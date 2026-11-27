@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	AttachDiagnostics, DiagnosticsAgent, DiagnosticsInit, type MessageScope,
+	AttachDiagnostics, DiagnosticsAgent, DiagnosticsInit, type IMessageScope,
 } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
 import { DiagnosticsHub } from "../Source/Engine/Diagnostics/DiagnosticsHub";
 import { PerfSamples } from "../Source/Engine/Diagnostics/PerfProbe";
@@ -39,7 +39,7 @@ it( "exports canonical diagnostics enums with stable values", () => {
 /** A worker stand-in: what the hub posts reaches an agent attached to it. */
 function FakeWorker(): {
 	postMessage( message: unknown, transfer: Transferable[] ): void;
-	Scope: MessageScope;
+	Scope: IMessageScope;
 } {
 	const listeners: ( ( event: MessageEvent ) => void )[] = [];
 
@@ -253,7 +253,7 @@ describe( "the diagnostics link", () => {
 	);
 
 	it( "attaches to the worker's own scope by default", () => {
-		const scope = globalThis as unknown as { self?: MessageScope; };
+		const scope = globalThis as unknown as { self?: IMessageScope; };
 		const listener = vi.fn();
 
 		scope.self = { addEventListener: listener };

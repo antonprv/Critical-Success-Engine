@@ -31,7 +31,7 @@ export const TraceStride = 4;
  * What one thread recorded, as it goes to the page (structured clone, no
  * encoding).
  */
-export interface ThreadTrace {
+export interface FThreadTrace {
 	Thread: string;
 	/** The names the events point to. */
 	Names: string[];
@@ -122,7 +122,7 @@ export class TraceRecorder {
 	 * Ends the recording and hands over what it has (the recorder keeps
 	 * nothing).
 	 */
-	public Stop(): ThreadTrace {
+	public Stop(): FThreadTrace {
 		if ( this._waits.size > 0 ) {
 			const end = this._now();
 
@@ -140,7 +140,7 @@ export class TraceRecorder {
 			events.set( chunk.subarray( 0, length ), offset );
 			offset += length;
 		}
-		const trace: ThreadTrace = {
+		const trace: FThreadTrace = {
 			Thread: this._thread,
 			Names: [...this._names],
 			Events: events,
@@ -238,3 +238,6 @@ export const Trace = new TraceRecorder( "Main" );
 
 /** @deprecated Use ETraceKind. */
 export { ETraceKind as TraceKind };
+
+/** @deprecated Use FThreadTrace. */
+export type { FThreadTrace as ThreadTrace };

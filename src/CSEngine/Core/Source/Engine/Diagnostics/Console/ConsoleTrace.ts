@@ -3,7 +3,7 @@
 
 import type { DiagnosticsHub } from "../DiagnosticsHub";
 import { FpsBuckets, SummarizeFrames } from "../FrameStats";
-import { ETraceKind, TraceStride, type ThreadTrace } from "../Trace";
+import { ETraceKind, TraceStride, type FThreadTrace } from "../Trace";
 import type { IConsoleOutput } from "./ConsoleManager";
 
 /** What a finished recording becomes (CseTrace writes it to a file). */
@@ -11,7 +11,7 @@ export interface FTraceCapture {
 	/** Epoch milliseconds. */
 	Started: number;
 	Ended: number;
-	Threads: ThreadTrace[];
+	Threads: FThreadTrace[];
 	Bookmarks: { At: number; Name: string; }[];
 }
 
@@ -31,7 +31,7 @@ export interface IConsoleTraceHost {
  * A frame's intervals from a recording: every Frame event of the thread that
  * draws.
  */
-export function FrameIntervals( threads: readonly ThreadTrace[] ): number[] {
+export function FrameIntervals( threads: readonly FThreadTrace[] ): number[] {
 	const render = threads.find( ( thread ) => thread.Thread === "Render" )
 		?? threads[0];
 	const intervals: number[] = [];

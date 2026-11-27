@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Decode, Encode } from "@cse/datastream";
-import type { ThreadTrace } from "./Trace";
+import type { FThreadTrace } from "./Trace";
 
 /** The extension of the profiler's files. */
 export const TraceExtension = ".csetrace";
@@ -13,7 +13,7 @@ export const TraceFormat = 1;
  * A garbage collection, from the browser's DevTools (the desktop shell, the
  * perf stand).
  */
-export interface GcEvent {
+export interface FGcEvent {
 	Thread: string;
 	/** Epoch milliseconds. */
 	Start: number;
@@ -27,7 +27,7 @@ export interface GcEvent {
 }
 
 /** What a collection threw away: where it was made, and how much of it. */
-export interface CollectedSite {
+export interface FCollectedSite {
 	Thread: string;
 	/** The function and its place (file:line). */
 	Site: string;
@@ -36,7 +36,7 @@ export interface CollectedSite {
 }
 
 /** A page resource entry from the browser's timing buffer. */
-export interface ResourceLoad {
+export interface FResourceLoad {
 	Url: string;
 	Initiator: string;
 	/** Epoch milliseconds; may precede the trace. */
@@ -48,9 +48,9 @@ export interface ResourceLoad {
 }
 
 /** What the host saw from outside the page: collections and what they took. */
-export interface HostTrace {
-	Gc: GcEvent[];
-	Collected: CollectedSite[];
+export interface FHostTrace {
+	Gc: FGcEvent[];
+	Collected: FCollectedSite[];
 	/**
 	 * A confirmed Chromium monotonic timestamp matched to the page's epoch
 	 * clock.
@@ -60,14 +60,14 @@ export interface HostTrace {
 	 * Raw DevTools sampling profiles; optional in recordings made without CPU
 	 * sampling.
 	 */
-	Cpu?: CpuSampleProfile[];
+	Cpu?: FCpuSampleProfile[];
 }
 
 /**
  * A DevTools CPU profile retains generated URLs and zero-based source
  * coordinates.
  */
-export interface CpuSampleProfile {
+export interface FCpuSampleProfile {
 	Thread: string;
 	Profile: {
 		startTime: number;
@@ -88,7 +88,7 @@ export interface CpuSampleProfile {
 }
 
 /** One recording, as the profiler opens it. */
-export interface CseTraceFile {
+export interface FCseTraceFile {
 	Format: number;
 	Kind: "csetrace";
 	/** What was recorded (the project, the scene). */
@@ -96,26 +96,26 @@ export interface CseTraceFile {
 	/** Epoch milliseconds. */
 	Started: number;
 	Ended: number;
-	Threads: ThreadTrace[];
+	Threads: FThreadTrace[];
 	Bookmarks: { At: number; Name: string; }[];
 	/** Buffered page requests, including those before the trace began. */
-	Resources?: ResourceLoad[];
-	Host: HostTrace | null;
+	Resources?: FResourceLoad[];
+	Host: FHostTrace | null;
 }
 
 /**
  * How a thread's events lie in the file: numbers (text), or the raw
  * little-endian doubles (binary).
  */
-type StoredThread = Omit<ThreadTrace, "Events">
+type FStoredThread = Omit<FThreadTrace, "Events">
 	& { Events: number[] | Uint8Array; };
 
 /**
  * The file's bytes: readable JSON in a dev build, MessagePack (the events as
  * raw doubles) in a release one - the engine's rule for files.
  */
-export function EncodeTrace( file: CseTraceFile, binary: boolean ): Uint8Array {
-	const threads: StoredThread[] = file.Threads.map( ( thread ) => ( {
+export function EncodeTrace( file: FCseTraceFile, binary: boolean ): Uint8Array {
+	const threads: FStoredThread[] = file.Threads.map( ( thread ) => ( {
 		...thread,
 		Events: binary
 			? new Uint8Array(
@@ -133,11 +133,11 @@ export function EncodeTrace( file: CseTraceFile, binary: boolean ): Uint8Array {
 }
 
 /** Reads a file of either form (JSON starts with `{`). */
-export function DecodeTrace( bytes: Uint8Array ): CseTraceFile {
+export function DecodeTrace( bytes: Uint8Array ): FCseTraceFile {
 	const stored = ( bytes[0] === 0x7b
 		? JSON.parse( new TextDecoder().decode( bytes ) )
-		: Decode( bytes ) ) as Omit<CseTraceFile, "Threads">
-			& { Threads: StoredThread[]; };
+		: Decode( bytes ) ) as Omit<FCseTraceFile, "Threads">
+			& { Threads: FStoredThread[]; };
 
 	if ( stored.Kind !== "csetrace" ) {
 		throw new Error( "not a profiler trace (.csetrace)" );
@@ -158,3 +158,21 @@ export function DecodeTrace( bytes: Uint8Array ): CseTraceFile {
 		} ) ),
 	};
 }
+
+/** @deprecated Use FGcEvent. */
+export type { FGcEvent as GcEvent };
+
+/** @deprecated Use FCollectedSite. */
+export type { FCollectedSite as CollectedSite };
+
+/** @deprecated Use FResourceLoad. */
+export type { FResourceLoad as ResourceLoad };
+
+/** @deprecated Use FHostTrace. */
+export type { FHostTrace as HostTrace };
+
+/** @deprecated Use FCpuSampleProfile. */
+export type { FCpuSampleProfile as CpuSampleProfile };
+
+/** @deprecated Use FCseTraceFile. */
+export type { FCseTraceFile as CseTraceFile };

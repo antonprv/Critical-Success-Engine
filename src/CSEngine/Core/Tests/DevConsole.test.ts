@@ -14,7 +14,7 @@ import type {
 import type { PerfSummary } from "../Source/Engine/Diagnostics/PerfProbe";
 import {
 	ETraceKind,
-	type ThreadTrace,
+	type FThreadTrace,
 } from "../Source/Engine/Diagnostics/Trace";
 
 function Summary(
@@ -26,7 +26,7 @@ function Summary(
 }
 
 /** A hub stand-in: the threads' newest stats are set by the test. */
-function FakeHub( traces: ThreadTrace[] = [] ) {
+function FakeHub( traces: FThreadTrace[] = [] ) {
 	const stats = new Map<string, ThreadStats>();
 
 	return {
@@ -57,7 +57,7 @@ function FakeHub( traces: ThreadTrace[] = [] ) {
 
 function Make(
 	host: Partial<IDevConsoleHost> = {},
-	traces: ThreadTrace[] = [],
+	traces: FThreadTrace[] = [],
 ) {
 	const hub = FakeHub( traces );
 	let now = 1_000;
@@ -324,7 +324,7 @@ describe( "DevConsole", () => {
 			),
 		);
 		const started = vi.fn();
-		const trace: ThreadTrace = {
+		const trace: FThreadTrace = {
 			Thread: "Render",
 			Names: [],
 			Events: new Float64Array(),
@@ -496,7 +496,7 @@ describe( "the console's helpers", () => {
 	} );
 
 	it( "takes the frames of the render thread, else the first", () => {
-		const one: ThreadTrace = {
+		const one: FThreadTrace = {
 			Thread: "Main",
 			Names: ["Frame"],
 			Events: Float64Array.of( ETraceKind.Frame, 0, 0, 7 ),

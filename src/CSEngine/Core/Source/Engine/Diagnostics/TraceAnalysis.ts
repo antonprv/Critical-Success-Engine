@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	CollectedSite,
-	CseTraceFile,
-	GcEvent,
-	HostTrace,
+	FCollectedSite,
+	FCseTraceFile,
+	FGcEvent,
+	FHostTrace,
 } from "./CseTrace";
 import { CpuTree, type CpuTreeNode } from "./CpuSamples";
 export type { CpuTreeNode } from "./CpuSamples";
@@ -115,7 +115,7 @@ export function SplitError( text: string ): {
 }
 
 /** A collection, on the recording's clock. */
-export type TimelineGc = Omit<GcEvent, "Start"> & { Start: number; };
+export type TimelineGc = Omit<FGcEvent, "Start"> & { Start: number; };
 
 export interface TraceReport {
 	Title: string;
@@ -131,12 +131,12 @@ export interface TraceReport {
 	Counters: CounterSeries[];
 	Leaks: Leak[];
 	Gc: TimelineGc[];
-	Collected: CollectedSite[];
+	Collected: FCollectedSite[];
 	Cpu: CpuTreeNode[];
-	CpuSource: HostTrace | null;
+	CpuSource: FHostTrace | null;
 	Bookmarks: { At: number; Name: string; }[];
 	Truncated: string[];
-	Resources: CseTraceFile["Resources"] | null;
+	Resources: FCseTraceFile["Resources"] | null;
 	/** Every error the threads logged, in time order. */
 	Errors: TraceError[];
 }
@@ -347,7 +347,7 @@ export function ScriptStem( url: string ): string {
 }
 
 /** Reads a recording into what the profiler shows. */
-export function Analyze( file: CseTraceFile ): TraceReport {
+export function Analyze( file: FCseTraceFile ): TraceReport {
 	const origin = file.Started;
 	const threads: ThreadTimeline[] = [];
 	const counters: CounterSeries[] = [];

@@ -10,7 +10,7 @@ import {
 import {
 	DecodeTrace,
 	EncodeTrace,
-	type CseTraceFile,
+	type FCseTraceFile,
 } from "../Source/Engine/Diagnostics/CseTrace";
 import { Encode } from "@cse/datastream";
 
@@ -81,7 +81,7 @@ describe( "FpsBuckets", () => {
 } );
 
 describe( "the .csetrace file", () => {
-	const File = (): CseTraceFile => ( {
+	const File = (): FCseTraceFile => ( {
 		Format: 1,
 		Kind: "csetrace",
 		Title: "Coin Hunt",

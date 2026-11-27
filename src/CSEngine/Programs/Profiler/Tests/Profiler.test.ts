@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EncodeTrace, type CseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
-import { ETraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
+import { EncodeTrace, type FCseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
+import { ETraceKind, TraceStride, type FThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
 import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
 import type {
 	DataGridController, FrameTrackController, LabelController, LineChartController, MenuController, StatusBarController, TimingViewController, CSUiDocument, UiManifest, WindowController,
@@ -23,7 +23,7 @@ const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf
 const Documents = Object.fromEntries(Manifest.Documents.map((d) => [d.Path, readFileSync(join(Content, d.Path), "utf8")]));
 
 /** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
-function Thread(thread: string, rows: [ETraceKind, string, number, number][]): ThreadTrace {
+function Thread(thread: string, rows: [ETraceKind, string, number, number][]): FThreadTrace {
 	const names: string[] = [];
 	const events = new Float64Array(rows.length * TraceStride);
 	rows.forEach(([kind, name, start, value], i) => {
@@ -34,7 +34,7 @@ function Thread(thread: string, rows: [ETraceKind, string, number, number][]): T
 }
 
 /** A recording: 200 frames (two slow), the logic's work and a wait, the heap growing on, a collection. */
-function Trace(truncated = false): CseTraceFile {
+function Trace(truncated = false): FCseTraceFile {
 	const frames: [ETraceKind, string, number, number][] = Array.from({ length: 200 }, (_, i) => [ETraceKind.Frame, "Frame", i * 2, i === 50 ? 30 : i === 120 ? 12 : 2]);
 	const heap: [ETraceKind, string, number, number][] = Array.from({ length: 8 }, (_, i) => [ETraceKind.Counter, "Memory.JsHeapUsed", i * 50, (10 + i) * 1024 * 1024]);
 	const render = Thread("Render", [...frames, [ETraceKind.Span, "render", 100, 25]]);

@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import { ETraceKind } from "../Source/Engine/Diagnostics/Trace";
 import {
 	EncodeTrace,
-	type CseTraceFile,
+	type FCseTraceFile,
 } from "../Source/Engine/Diagnostics/CseTrace";
 
 it(
@@ -18,7 +18,7 @@ it(
 		const folder = mkdtempSync( join( tmpdir(), "cse-cpu-cli-" ) );
 		const trace = join( folder, "capture.csetrace" );
 		const map = join( folder, "x.js.map" );
-		const file: CseTraceFile = {
+		const file: FCseTraceFile = {
 			Format: 1, Kind: "csetrace", Title: "CLI", Started: 1000,
 			Ended: 2000,
 			Resources: [

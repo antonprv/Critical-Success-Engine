@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CpuSampleProfile } from "./CseTrace";
+import type { FCpuSampleProfile } from "./CseTrace";
 
 /**
  * A sampled call-tree node; times are estimates, not instrumented call
@@ -22,9 +22,9 @@ export interface CpuTreeNode {
 }
 
 interface IndexedProfile {
-	samples: CpuSampleProfile["Profile"]["samples"];
-	deltas: CpuSampleProfile["Profile"]["timeDeltas"];
-	nodes: CpuSampleProfile["Profile"]["nodes"];
+	samples: FCpuSampleProfile["Profile"]["samples"];
+	deltas: FCpuSampleProfile["Profile"]["timeDeltas"];
+	nodes: FCpuSampleProfile["Profile"]["nodes"];
 	parents: Map<number, number | null>;
 	children: Map<number, number[]>;
 	starts: number[];
@@ -36,7 +36,7 @@ const indexed = new WeakMap<object, IndexedProfile>();
 
 function IndexOf(
 	thread: string,
-	profile: CpuSampleProfile["Profile"],
+	profile: FCpuSampleProfile["Profile"],
 ): IndexedProfile {
 	const known = indexed.get( profile );
 
@@ -116,7 +116,7 @@ function FirstOverlapping( ends: readonly number[], start: number ): number {
  * only the samples that overlap it.
  */
 export function CpuTree(
-	profiles: CpuSampleProfile[],
+	profiles: FCpuSampleProfile[],
 	window?: { StartUs: number; EndUs: number; },
 ): CpuTreeNode[] {
 	const result: CpuTreeNode[] = [];

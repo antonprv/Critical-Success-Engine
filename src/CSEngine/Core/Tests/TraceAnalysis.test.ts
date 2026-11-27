@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import type { CseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
+import type { FCseTraceFile } from "../Source/Engine/Diagnostics/CseTrace";
 import {
 	Analyze, Causes, ClipMs, CpuCallees, CpuCallers, CpuFrame, CpuSubtree,
 	FindLeaks, IdleGaps, IsGauge, Nest, ScriptStem,
@@ -12,7 +12,7 @@ import {
 import {
 	ETraceKind,
 	TraceStride,
-	type ThreadTrace,
+	type FThreadTrace,
 } from "../Source/Engine/Diagnostics/Trace";
 
 /** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
@@ -20,7 +20,7 @@ function Thread(
 	thread: string,
 	rows: [ETraceKind, string, number, number][],
 	truncated = false,
-): ThreadTrace {
+): FThreadTrace {
 	const names: string[] = [];
 	const events = new Float64Array( rows.length * TraceStride );
 
@@ -42,9 +42,9 @@ function Thread(
 }
 
 function File(
-	threads: ThreadTrace[],
-	host: CseTraceFile["Host"] = null,
-): CseTraceFile {
+	threads: FThreadTrace[],
+	host: FCseTraceFile["Host"] = null,
+): FCseTraceFile {
 	return {
 		Format: 1,
 		Kind: "csetrace",
@@ -60,7 +60,7 @@ function File(
 describe( "TraceAnalysis", () => {
 	it( "uses a confirmed clock to select sampled CPU in a frame", () => {
 		const frame = { Index: 0, Start: 2, Ms: 2 };
-		const host: NonNullable<CseTraceFile["Host"]> = {
+		const host: NonNullable<FCseTraceFile["Host"]> = {
 			Gc: [],
 			Collected: [],
 			Clock: { TraceUs: 1000, EpochMs: 1000 },

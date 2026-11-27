@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { CpuTree } from "../Source/Engine/Diagnostics/CpuSamples";
-import type { CpuSampleProfile } from "../Source/Engine/Diagnostics/CseTrace";
+import type { FCpuSampleProfile } from "../Source/Engine/Diagnostics/CseTrace";
 
 describe( "sampled CPU call trees", () => {
 	it( "clips sample intervals at both frame boundaries", () => {
-		const profile: CpuSampleProfile = { Thread: "Render", Profile: {
+		const profile: FCpuSampleProfile = { Thread: "Render", Profile: {
 			startTime: 1000, endTime: 6000,
 			nodes: [
 				{
@@ -39,7 +39,7 @@ describe( "sampled CPU call trees", () => {
 					columnNumber: id + 1,
 				}, ...( children ? { children } : {} ),
 			} );
-			const profile: CpuSampleProfile = { Thread: "Render", Profile: {
+			const profile: FCpuSampleProfile = { Thread: "Render", Profile: {
 				startTime: 0, endTime: 10000,
 				nodes: [
 					node( 1, [2, 3, 77, 2] ),
@@ -100,7 +100,7 @@ describe( "sampled CPU call trees", () => {
 					columnNumber: -1,
 				},
 			};
-			const profile: CpuSampleProfile = {
+			const profile: FCpuSampleProfile = {
 				Thread: "Main",
 				Profile: { startTime: 0, endTime: 0, nodes: [node] },
 			};

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { SourceMapGenerator } from "source-map-js";
-import type { CseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
+import type { FCseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { ETraceKind, TraceStride } from "@cse/core/Engine/Diagnostics/Trace";
 
 /** A Test build's map of its obfuscated chunk 1a2b.js: column 200 of line 1 is CsrWorkerScene.Tick. */
@@ -13,7 +13,7 @@ export function TestMap(): string {
 	return map.toString();
 }
 
-export function ErrorTrace(): CseTraceFile {
+export function ErrorTrace(): FCseTraceFile {
 	const names = ["[Render] frame\nError: boom\n    at a (http://127.0.0.1/assets/1a2b.js:1:200)\n    at http://127.0.0.1/assets/1a2b.js?v=1:1:301\n    at c (http://127.0.0.1/assets/other.js:5:5)\n    at native code"];
 	const events = new Float64Array(TraceStride);
 	events.set([ETraceKind.Error, 0, 1010, 0]);

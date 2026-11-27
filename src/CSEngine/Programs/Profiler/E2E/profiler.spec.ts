@@ -5,8 +5,8 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EncodeTrace, type CseTraceFile } from "../../../Core/Source/Engine/Diagnostics/CseTrace.ts";
-import { ETraceKind, TraceStride, type ThreadTrace } from "../../../Core/Source/Engine/Diagnostics/Trace.ts";
+import { EncodeTrace, type FCseTraceFile } from "../../../Core/Source/Engine/Diagnostics/CseTrace.ts";
+import { ETraceKind, TraceStride, type FThreadTrace } from "../../../Core/Source/Engine/Diagnostics/Trace.ts";
 import { Out } from "./global-setup.ts";
 
 const shots = process.env["PROFILER_SHOTS"] ?? join(tmpdir(), "cse-profiler-shots");
@@ -14,7 +14,7 @@ let sandbox = "";
 let app: ElectronApplication;
 
 /** A thread's trace from [kind, name, start (ms), value] rows, on a clock that starts at 1000. */
-function Thread(thread: string, rows: [ETraceKind, string, number, number][]): ThreadTrace {
+function Thread(thread: string, rows: [ETraceKind, string, number, number][]): FThreadTrace {
 	const names: string[] = [];
 	const events = new Float64Array(rows.length * TraceStride);
 	rows.forEach(([kind, name, start, value], i) => {
@@ -25,7 +25,7 @@ function Thread(thread: string, rows: [ETraceKind, string, number, number][]): T
 }
 
 /** Three seconds of a game at about 500 fps: two hitches (one with a collection in it), a stall, a growing heap, an error. */
-function Recording(): CseTraceFile {
+function Recording(): FCseTraceFile {
 	const render: [ETraceKind, string, number, number][] = [];
 	const logic: [ETraceKind, string, number, number][] = [];
 	let at = 0;

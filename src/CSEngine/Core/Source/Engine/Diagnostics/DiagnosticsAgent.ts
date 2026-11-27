@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { PerfSamples, PerfSummary } from "./PerfProbe";
-import { Trace, type ThreadTrace } from "./Trace";
+import { Trace, type FThreadTrace } from "./Trace";
 import { ManagedTrace } from "./ManagedTrace";
 
 /** The message that brings a worker its diagnostics port: `{ type, port }`. */
 export const DiagnosticsInit = "cse:diagnostics";
 
 /** What the page asks a thread over its diagnostics port. */
-export type ToAgent =
+export type FToAgent =
 	/** Stat overlays on or off: while on, a summary a few times a second. */
 	| { Op: "stats"; On: boolean; }
 	/** The profiler starts: record, and sample the gauges every so often. */
@@ -21,17 +21,17 @@ export type ToAgent =
 	| { Op: "memory"; };
 
 /** What a thread tells the page. */
-export type FromAgent =
+export type FFromAgent =
 	| {
 		Op: "stats";
 		Thread: string;
 		Summary: Record<string, PerfSummary>;
 		Gauges: Record<string, number>;
 	}
-	| { Op: "trace"; Trace: ThreadTrace; }
+	| { Op: "trace"; Trace: FThreadTrace; }
 	| { Op: "memory"; Thread: string; Gauges: Record<string, number>; };
 
-export interface AgentOptions {
+export interface FAgentOptions {
 	/** The thread's samples (frame, render, physics...): its stat lines. */
 	Perf?: PerfSamples;
 	/**
@@ -47,7 +47,7 @@ export interface AgentOptions {
 /**
  * What a scope that gets messages offers (a worker's self, the page's window).
  */
-export interface MessageScope {
+export interface IMessageScope {
 	addEventListener(
 		type: "message",
 		listener: ( event: MessageEvent ) => void,
@@ -55,7 +55,7 @@ export interface MessageScope {
 }
 
 /** Chromium's heap numbers, where it has them (not a standard). */
-interface ChromiumMemory {
+interface FChromiumMemory {
 	usedJSHeapSize: number;
 	totalJSHeapSize: number;
 }
@@ -77,7 +77,7 @@ export class DiagnosticsAgent {
 	public constructor(
 		private readonly _thread: string,
 		/** What it reports: a worker fills it in as its parts start. */
-		public readonly Options: AgentOptions = {},
+		public readonly Options: FAgentOptions = {},
 	) {
 		Trace.Thread = _thread;
 		this._managed = __DEV__ && ( _thread === "Physics"
@@ -87,7 +87,7 @@ export class DiagnosticsAgent {
 	/** Listens on the port the page sent. */
 	public Connect( port: MessagePort ): void {
 		this._port = port;
-		port.onmessage = ( event: MessageEvent<ToAgent> ) => (
+		port.onmessage = ( event: MessageEvent<FToAgent> ) => (
 			this.Handle( event.data )
 		);
 	}
@@ -95,7 +95,7 @@ export class DiagnosticsAgent {
 	/** The thread's gauges now, with the JS heap where the browser tells it. */
 	public Gauges(): Record<string, number> {
 		const memory = ( performance as unknown as {
-			memory?: ChromiumMemory;
+			memory?: FChromiumMemory;
 		} ).memory;
 
 		return {
@@ -109,7 +109,7 @@ export class DiagnosticsAgent {
 		};
 	}
 
-	public Handle( message: ToAgent ): void {
+	public Handle( message: FToAgent ): void {
 		switch ( message.Op ) {
 			case "stats":
 				this.StatsInternal( message.On );
@@ -172,7 +172,7 @@ export class DiagnosticsAgent {
 		}
 	}
 
-	private PostInternal( message: FromAgent, transfer: Transferable[] = [] ): void {
+	private PostInternal( message: FFromAgent, transfer: Transferable[] = [] ): void {
 		this._port?.postMessage( message, transfer );
 	}
 }
@@ -184,8 +184,8 @@ export class DiagnosticsAgent {
  */
 export function AttachDiagnostics(
 	thread: string,
-	options: AgentOptions = {},
-	scope: MessageScope = self,
+	options: FAgentOptions = {},
+	scope: IMessageScope = self,
 ): DiagnosticsAgent {
 	const agent = new DiagnosticsAgent( thread, options );
 
@@ -198,3 +198,15 @@ export function AttachDiagnostics(
 	} );
 	return agent;
 }
+
+/** @deprecated Use FToAgent. */
+export type { FToAgent as ToAgent };
+
+/** @deprecated Use FFromAgent. */
+export type { FFromAgent as FromAgent };
+
+/** @deprecated Use FAgentOptions. */
+export type { FAgentOptions as AgentOptions };
+
+/** @deprecated Use IMessageScope. */
+export type { IMessageScope as MessageScope };

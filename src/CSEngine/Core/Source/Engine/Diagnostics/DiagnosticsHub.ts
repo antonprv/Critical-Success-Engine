@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	DiagnosticsInit, type FromAgent, type ToAgent,
+	DiagnosticsInit, type FFromAgent, type FToAgent,
 } from "./DiagnosticsAgent";
 import type { PerfSummary } from "./PerfProbe";
-import type { ThreadTrace } from "./Trace";
+import type { FThreadTrace } from "./Trace";
 
 /** What a thread's stat summary says (the newest of each thread). */
 export interface ThreadStats {
@@ -31,7 +31,7 @@ export class DiagnosticsHub {
 
 	private readonly _stats = new Map<string, ThreadStats>();
 
-	private _traces: ThreadTrace[] | null = null;
+	private _traces: FThreadTrace[] | null = null;
 
 	private _memory: { Thread: string; Gauges: Record<string, number>; }[]
 		| null = null;
@@ -72,7 +72,7 @@ export class DiagnosticsHub {
 	}
 
 	private ListenInternal( port: MessagePort ): void {
-		port.onmessage = ( event: MessageEvent<FromAgent> ) => (
+		port.onmessage = ( event: MessageEvent<FFromAgent> ) => (
 			this.ReceiveInternal( event.data )
 		);
 		this._ports.push( port );
@@ -103,7 +103,7 @@ export class DiagnosticsHub {
 	 * Stops the recording; what every thread recorded (those that answer in
 	 * time).
 	 */
-	public async StopTrace( timeoutMs = 5000 ): Promise<ThreadTrace[]> {
+	public async StopTrace( timeoutMs = 5000 ): Promise<FThreadTrace[]> {
 		this._traces = [];
 		this.SendInternal( { Op: "trace-stop" } );
 		const traces = await this.GatherInternal( () => this._traces!, timeoutMs );
@@ -124,7 +124,7 @@ export class DiagnosticsHub {
 		return memory;
 	}
 
-	private ReceiveInternal( message: FromAgent ): void {
+	private ReceiveInternal( message: FFromAgent ): void {
 		switch ( message.Op ) {
 			case "stats":
 				if ( this._statsOn ) {
@@ -168,7 +168,7 @@ export class DiagnosticsHub {
 		} );
 	}
 
-	private SendInternal( message: ToAgent ): void {
+	private SendInternal( message: FToAgent ): void {
 		for ( const port of this._ports ) {
 			port.postMessage( message );
 		}

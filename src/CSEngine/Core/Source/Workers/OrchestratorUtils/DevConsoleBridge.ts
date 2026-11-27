@@ -11,8 +11,8 @@ import {
 	EncodeTrace,
 	TraceExtension,
 	TraceFormat,
-	type HostTrace,
-	type ResourceLoad,
+	type FHostTrace,
+	type FResourceLoad,
 } from "../../Engine/Diagnostics/CseTrace";
 import { DiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
 import {
@@ -44,7 +44,7 @@ export interface DesktopProfiler {
 	 * trace's clock); `Started`: when the recording started (epoch ms).
 	 */
 	StopHostTrace?( sync: { SyncEpoch: number; Started: number; } ): Promise<
-		HostTrace
+		FHostTrace
 	>;
 	CollectGarbage?(): Promise<boolean>;
 }
@@ -76,7 +76,7 @@ export interface ConsolePage {
 	readonly Storage: Pick<Storage, "getItem" | "setItem"> | null;
 	readonly Title: string;
 	/** Page resource entries still retained by the browser. */
-	Resources?(): ResourceLoad[];
+	Resources?(): FResourceLoad[];
 }
 
 const HistoryKey = "cse.console.history";
