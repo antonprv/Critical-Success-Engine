@@ -74,7 +74,7 @@ namespace CSPhysics.Utilities
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		unsafe static void Transpose( M* m, M* transposed )
+		unsafe static void TransposeInternal( M* m, M* transposed )
 		{
 			//A weird function! Why?
 			//1) Missing some helpful instructions for actual SIMD accelerated transposition. (TODO: This is no longer the case! Could improve this!)
@@ -99,7 +99,7 @@ namespace CSPhysics.Utilities
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe static void Transpose( Matrix3x3* m, Matrix3x3* transposed )
 		{
-			Transpose( (M*)m, (M*)transposed );
+			TransposeInternal( (M*)m, (M*)transposed );
 		}
 
 		/// <summary>                                                                                                
