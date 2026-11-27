@@ -8,8 +8,6 @@ import { GameInstaller } from "./GameInstaller";
 import { PadCounter, VisitPad } from "./Scripts/Pads";
 import { TopDownCameraSetup } from "./Scripts/TopDownCameraSetup";
 import { CSharpComponent } from "@cse/core/Engine/Components/CSharp";
-import { StrategyCamera } from "@cse/core/Engine/Components/Camera/StrategyCamera";
-import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { MoverComponent } from "@cse/core/Engine/Components/Mover/MoverComponent";
 import { StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { HudText } from "@cse/core/Engine/Gameplay/Scripts";
@@ -21,11 +19,9 @@ export default class TemplateProjectModule extends GameModule {
 		);
 		engine.Scenes.RegisterMapComponent( "CSharpComponent", CSharpComponent );
 		engine.Scenes.RegisterMapComponent( "HudText", HudText );
-		engine.Scenes.RegisterMapComponent( "MeshRenderer", MeshRenderer );
 		engine.Scenes.RegisterMapComponent( "MoverComponent", MoverComponent );
 		engine.Scenes.RegisterMapComponent( "PadCounter", PadCounter );
 		engine.Scenes.RegisterMapComponent( "StaticBody", StaticBody );
-		engine.Scenes.RegisterMapComponent( "StrategyCamera", StrategyCamera );
 		engine.Scenes.RegisterMapComponent( "TopDownCameraSetup", TopDownCameraSetup );
 		engine.Scenes.RegisterMapComponent( "VisitPad", VisitPad );
 		// the game's DI entry point (its components' @Inject fields)

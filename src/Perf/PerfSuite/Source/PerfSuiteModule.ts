@@ -8,10 +8,8 @@ import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { CSharpComponent } from "@cse/core/Engine/Components/CSharp";
-import { FixedCamera } from "@cse/core/Engine/Components/Camera/CameraComponent";
 import { KinematicBody, RigidBody, StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { Light } from "@cse/core/Engine/Components/Light";
-import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
 import { SdfWorm } from "@cse/core/Engine/Components/Sdf/SdfWorm";
 import { BallGun } from "./Scripts/BallGun";
@@ -39,12 +37,10 @@ export default class PerfSuiteModule extends GameModule {
 		for ( const [name, component] of Object.entries( {
 			BallGun,
 			CSharpComponent,
-			FixedCamera,
 			Flyover,
 			InteropLoad,
 			KinematicBody,
 			Light,
-			MeshRenderer,
 			Orbit,
 			RigidBody,
 			SdfBody,

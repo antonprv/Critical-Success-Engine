@@ -16,6 +16,10 @@ import type { IEngineContext } from "./Core/EngineContext";
 import type { FProjectInput } from "./Input/InputActions";
 import { GetPageUi, type IPageUi } from "./Core/PageUi";
 import { ModuleInterface } from "./Modules/ModuleManager";
+import { CameraComponent, FixedCamera } from "./Components/Camera/CameraComponent";
+import { StrategyCamera } from "./Components/Camera/StrategyCamera";
+import { Follower } from "./Components/Follower";
+import { MeshRenderer } from "./Components/MeshRenderer";
 import { SceneRegistry } from "./Scenes/SceneRegistry";
 
 /**
@@ -74,6 +78,14 @@ export default class EngineModule extends ModuleInterface {
 	 */
 	public get PageUi(): IPageUi | null {
 		return GetPageUi();
+	}
+
+	public override StartupModule(): void {
+		for ( const [name, component] of Object.entries( {
+			CameraComponent, FixedCamera, Follower, MeshRenderer, StrategyCamera,
+		} ) ) {
+			this.Scenes.RegisterMapComponent( name, component );
+		}
 	}
 
 	/** The engine never unloads while the program runs. */

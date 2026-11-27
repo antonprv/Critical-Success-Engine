@@ -663,3 +663,20 @@ it( "rejects programmatic scenes in the engine map registry", async () => {
 	engine.Scenes.RegisterMap( Catalog[0]! );
 	expect( engine.Scenes.SceneInfos ).toEqual( Catalog );
 } );
+
+it( "resolves core map components without project registrations", async () => {
+	const { default: EngineModule } = await import( "../Source/Engine/EngineModule" );
+	const engine = new EngineModule();
+
+	engine.StartupModule();
+	const types = ["CameraComponent", "FixedCamera", "Follower", "MeshRenderer", "StrategyCamera"];
+	const manifest = engine.Scenes.ResolveMapManifest( {
+		...MapDocument, entities: [{
+			name: "Fixture", localEntityId: "fixture",
+			components: types.map( ( type ) => ( { type, props: {} } ) ),
+		}],
+	} );
+
+	expect( manifest.entities[0]?.components.map( ( entry ) => entry.type.name ) )
+		.toEqual( types );
+} );
