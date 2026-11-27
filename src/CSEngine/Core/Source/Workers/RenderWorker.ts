@@ -8,7 +8,7 @@ import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
 import { ERenderMsg, ERendOpType as RendOp } from "./Common/CommonEnums";
-import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
+import type { IWorkerRegistry, IWorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
@@ -42,7 +42,7 @@ const MaxOutstanding = PhysicsSnapshotLeaseLimit;
 
 // Only for "resize", which may arrive before "init"; everything after init gets
 // the scene and registry passed in.
-let renderScene: WorkerScene | null = null;
+let renderScene: IWorkerScene | null = null;
 
 function Backend( run: () => void ): void {
 	run();
@@ -126,7 +126,7 @@ type InitMessage = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
 async function Csr(
 	message: InitMessage,
 	part: NonNullable<typeof CsRenderPart>,
-): Promise<{ Scene: WorkerScene; Registry: WorkerRegistry; }> {
+): Promise<{ Scene: IWorkerScene; Registry: IWorkerRegistry; }> {
 	const csr = await part.Create( message );
 
 	// the SDF world's chunks (a build with the Sdf module has its port)
@@ -243,7 +243,7 @@ async function Init( message: InitMessage ): Promise<void> {
  * Applies the newest game state (true when there was one) and asks for more.
  */
 function BeforeRender(
-	scene: WorkerScene,
+	scene: IWorkerScene,
 	Post: (
 		message: FRenderToGameLogicMessage,
 		transfer?: Transferable[],
@@ -324,8 +324,8 @@ function FrameReceived( frameId: number ): void {
 
 function HandleGameLogicMessage(
 	message: FGameLogicToRenderMessage,
-	renderScene: WorkerScene,
-	registry: WorkerRegistry,
+	renderScene: IWorkerScene,
+	registry: IWorkerRegistry,
 	Post: ( message: FRenderToGameLogicMessage ) => void,
 	snapshots: PhysicsSnapshotWindow | null,
 ): void {

@@ -18,14 +18,14 @@ interface Entry {
 	Current: boolean;
 }
 
-export interface PhysicsSnapshotLease {
+export interface IPhysicsSnapshotLease {
 	readonly Epoch: number;
 	readonly FirstStep: number;
 	readonly LastStep: number;
 	readonly Count: number;
 }
 
-interface Lease extends PhysicsSnapshotLease {
+interface ITrackedPhysicsSnapshotLease extends IPhysicsSnapshotLease {
 	Poses: PhysicsPoseFrame;
 	FrameId: number;
 	Epoch: number;
@@ -63,7 +63,7 @@ export class PhysicsSnapshotWindow {
 
 	private _count = 0;
 
-	private readonly _leases: Lease[] = Array.from(
+	private readonly _leases: ITrackedPhysicsSnapshotLease[] = Array.from(
 		{ length: PhysicsSnapshotLeaseLimit },
 		() => ( {
 			Poses: new PhysicsPoseFrame(),
@@ -176,7 +176,7 @@ export class PhysicsSnapshotWindow {
 	}
 
 	/** The returned metadata belongs to this frame only until Release/Clear. */
-	public Retain( frameId: number ): PhysicsSnapshotLease | null {
+	public Retain( frameId: number ): IPhysicsSnapshotLease | null {
 		const previous = this.FindInternal( frameId );
 
 		if ( previous ) {
@@ -316,7 +316,7 @@ export class PhysicsSnapshotWindow {
 		}
 	}
 
-	private FindInternal( frameId: number ): Lease | undefined {
+	private FindInternal( frameId: number ): ITrackedPhysicsSnapshotLease | undefined {
 		if ( frameId > 0 ) {
 			for ( let i = 0; i < this._leases.length; i++ ) {
 				const lease = this._leases[i]!;
@@ -329,7 +329,7 @@ export class PhysicsSnapshotWindow {
 		return undefined;
 	}
 
-	private FreeLeaseInternal(): Lease | undefined {
+	private FreeLeaseInternal(): ITrackedPhysicsSnapshotLease | undefined {
 		for ( let i = 0; i < this._leases.length; i++ ) {
 			const lease = this._leases[i]!;
 
@@ -377,3 +377,6 @@ export class PhysicsSnapshotWindow {
 		);
 	}
 }
+
+/** @deprecated Use IPhysicsSnapshotLease. */
+export type { IPhysicsSnapshotLease as PhysicsSnapshotLease };

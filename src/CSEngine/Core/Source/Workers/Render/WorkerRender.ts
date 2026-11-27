@@ -16,7 +16,7 @@ type FTuple3 = [number, number, number];
  * What the render worker draws with (the CSRender module's CsrWorkerScene),
  * behind these calls.
  */
-export interface WorkerScene {
+export interface IWorkerScene {
 	readonly Perf: PerfSamples;
 	readonly GpuInfo: Record<string, unknown>;
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
@@ -56,7 +56,7 @@ export interface WorkerScene {
 }
 
 /** The game's entities, by id, in a WorkerScene. */
-export interface WorkerRegistry {
+export interface IWorkerRegistry {
 	OnGltfLoaded?: ( entityId: number ) => void;
 	/** Queue asynchronous scene mutations with the backend's FIFO work. */
 	Dispatch?: ( run: () => void ) => void;
@@ -83,3 +83,9 @@ export interface WorkerRegistry {
 	/** Blender-world poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
 	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;
 }
+
+/** @deprecated Use IWorkerScene. */
+export type { IWorkerScene as WorkerScene };
+
+/** @deprecated Use IWorkerRegistry. */
+export type { IWorkerRegistry as WorkerRegistry };

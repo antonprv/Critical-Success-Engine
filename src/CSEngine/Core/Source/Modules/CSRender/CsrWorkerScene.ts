@@ -21,7 +21,7 @@ import type {
 import type {
 	FMainToRenderMessage,
 } from "../../Workers/Protocol/RenderProtocol";
-import type { WorkerScene } from "../../Workers/Render/WorkerRender";
+import type { IWorkerScene } from "../../Workers/Render/WorkerRender";
 import { CsrFrameScheduler } from "./CsrFrameScheduler";
 import { CsrGpuTiming } from "./CsrGpuTiming";
 
@@ -43,7 +43,7 @@ function DisposeProbeLighting( probes: LoadedProbeLighting ): void {
  * The render worker's scene on CSRender: at the display's rate, or uncapped:
  * only when there is something new, with at most a few frames on the GPU.
  */
-export class CsrWorkerScene implements WorkerScene {
+export class CsrWorkerScene implements IWorkerScene {
 	public readonly Perf = new PerfSamples();
 
 	/** The scene: a new entity is drawn plain until its shader is compiled. */

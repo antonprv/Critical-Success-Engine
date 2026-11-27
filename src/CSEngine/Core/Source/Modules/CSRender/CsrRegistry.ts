@@ -25,7 +25,7 @@ import {
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import type {
-	WorkerRegistry,
+	IWorkerRegistry,
 } from "../../Workers/Render/WorkerRender";
 
 import { CsrModelCache } from "./CsrModelCache";
@@ -80,7 +80,7 @@ const DefaultColor: FTuple3 = [ 0.75, 0.78, 0.82 ];
  * address; their completed spawn is reported through
  * {@link OnGltfLoaded}).
  */
-export class CsrRegistry implements WorkerRegistry {
+export class CsrRegistry implements IWorkerRegistry {
 	public OnGltfLoaded?: ( entityId: number ) => void;
 
 	public Dispatch?: ( run: () => void ) => void;
