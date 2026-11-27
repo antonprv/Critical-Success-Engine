@@ -170,7 +170,7 @@ namespace CSPhysics.Utilities.Memory
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private void AddAllocation( ulong id, long start, long end,
+		private void AddAllocationInternal( ulong id, long start, long end,
 			ref Allocation allocation, ref Allocation nextAllocation )
 		{
 			var newAllocation = new Allocation
@@ -225,14 +225,14 @@ namespace CSPhysics.Utilities.Memory
 					//But we need contiguous space so the two areas have to be tested independently.
 					if ( Capacity - allocation.End >= size )
 					{
-						AddAllocation( id, outputStart = allocation.End, allocation.End + size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
+						AddAllocationInternal( id, outputStart = allocation.End, allocation.End + size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
 						return true;
 					}
 					else
 					{
 						if ( nextAllocation.Start >= size )
 						{
-							AddAllocation( id, outputStart = 0, size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
+							AddAllocationInternal( id, outputStart = 0, size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
 							return true;
 						}
 					}
@@ -242,7 +242,7 @@ namespace CSPhysics.Utilities.Memory
 					//The next allocation is in order.
 					if ( nextAllocation.Start - allocation.End >= size )
 					{
-						AddAllocation( id, outputStart = allocation.End, allocation.End + size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
+						AddAllocationInternal( id, outputStart = allocation.End, allocation.End + size, ref allocations.Values[ allocationIndex ], ref allocations.Values[ nextAllocationIndex ] );
 						return true;
 					}
 
@@ -446,7 +446,7 @@ namespace CSPhysics.Utilities.Memory
 		}
 
 		[Conditional( "DEBUG" )]
-		private void ValidatePointers()
+		private void ValidatePointersInternal()
 		{
 			if ( allocations.Count == 0 )
 				return;

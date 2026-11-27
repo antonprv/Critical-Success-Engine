@@ -125,7 +125,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Resize( ref Buffer<T> newSpan, out Buffer<T> oldSpan )
 		{
-			Validate();
+			ValidateInternal();
 			Debug.Assert( Span.Length != newSpan.Length, "Resizing without changing the size is pretty peculiar. Is something broken?" );
 			var oldQueue = this;
 			//Truncate length.
@@ -204,7 +204,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <param name="pool">Pool to pull from if necessary.</param>
 		public void Compact( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			var targetCapacity = pool.GetCapacityForCount<T>( Count );
 			if ( targetCapacity < Span.Length )
 				Resize( targetCapacity, pool );
@@ -218,7 +218,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T EnqueueUnsafely()
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 			++Count;
 			return ref Span[ ( LastIndex = ( ( LastIndex + 1 ) & CapacityMask ) ) ];
@@ -232,7 +232,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T EnqueueFirstUnsafely()
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 			++Count;
 			return ref Span[ ( FirstIndex = ( ( FirstIndex - 1 ) & CapacityMask ) ) ];
@@ -244,7 +244,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T Enqueue( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == Span.Length )
 				Resize( Span.Length * 2, pool );
 			return ref EnqueueUnsafely();
@@ -257,7 +257,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T EnqueueFirst( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == Span.Length )
 				Resize( Span.Length * 2, pool );
 			return ref EnqueueFirstUnsafely();
@@ -314,7 +314,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public T Dequeue()
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == 0 )
 				throw new InvalidOperationException( "The queue is empty." );
 			var element = Span[ FirstIndex ];
@@ -330,7 +330,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public T DequeueLast()
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == 0 )
 				throw new InvalidOperationException( "The queue is empty." );
 			var element = Span[ LastIndex ];
@@ -346,7 +346,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool TryDequeue( out T element )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count > 0 )
 			{
 				element = Span[ FirstIndex ];
@@ -366,7 +366,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool TryDequeueLast( out T element )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count > 0 )
 			{
 				element = Span[ LastIndex ];
@@ -386,7 +386,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T DequeueUnsafely()
 		{
-			Validate();
+			ValidateInternal();
 			Debug.Assert( Count > 0, "Can't dequeue from an empty queue." );
 			ref var element = ref Span[ FirstIndex ];
 			IncrementFirst();
@@ -402,7 +402,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T DequeueLastUnsafely()
 		{
-			Validate();
+			ValidateInternal();
 			Debug.Assert( Count > 0, "Can't dequeue from an empty queue." );
 			ref var element = ref Span[ LastIndex ];
 			DecrementLast();
@@ -428,7 +428,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <param name="queueIndex">Index in the queue to remove. The index is in terms of the conceptual queue, not the backing array.</param>
 		public void RemoveAt( int queueIndex )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateIndex( queueIndex );
 			var arrayIndex = GetBackingArrayIndex( queueIndex );
 			if ( LastIndex == arrayIndex )
@@ -465,7 +465,7 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ClearSpan( ref Buffer<T> span, int firstIndex, int lastIndex, int count )
+		private static void ClearSpanInternal( ref Buffer<T> span, int firstIndex, int lastIndex, int count )
 		{
 			if ( lastIndex >= firstIndex )
 			{
@@ -484,8 +484,8 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Clear()
 		{
-			Validate();
-			ClearSpan( ref Span, FirstIndex, LastIndex, Count );
+			ValidateInternal();
+			ClearSpanInternal( ref Span, FirstIndex, LastIndex, Count );
 			Count = 0;
 			FirstIndex = 0;
 			LastIndex = CapacityMask;
@@ -569,7 +569,7 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		private void Validate()
+		private void ValidateInternal()
 		{
 			Debug.Assert( Span.Length > 0, "Any QuickQueue in use should have a nonzero length Span. Was this instance default constructed without further initialization?" );
 			ValidateSpanCapacity( ref Span, CapacityMask );

@@ -233,7 +233,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <param name="pool">Pool used for spans.</param>   
 		public void Compact( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			var targetCapacity = pool.GetCapacityForCount<T>( Count );
 			if ( targetCapacity < Span.Length )
 				Resize( Count, pool );
@@ -249,7 +249,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool GetTableIndices( ref T element, out int tableIndex, out int elementIndex )
 		{
-			Validate();
+			ValidateInternal();
 			//The table lengths are guaranteed to be a power of 2, so the modulo is a simple binary operation.
 			tableIndex = HashHelper.Rehash( EqualityComparer.Hash( ref element ) ) & TableMask;
 			//0 in the table means 'not taken'; all other values are offset by 1 upward. That is, 1 is actually index 0, 2 is actually index 1, and so on.
@@ -324,7 +324,7 @@ namespace CSPhysics.Utilities.Collections
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)] //TODO: Test performance of full chain inline.
 		public bool AddAndReplaceUnsafely( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			if ( GetTableIndices( ref element, out int tableIndex, out int elementIndex ) )
 			{
 				//Already present!
@@ -362,7 +362,7 @@ namespace CSPhysics.Utilities.Collections
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)] //TODO: Test performance of full chain inline.
 		public bool AddUnsafely( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			if ( GetTableIndices( ref element, out int tableIndex, out int elementIndex ) )
 			{
 				//Already present!
@@ -523,7 +523,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the element was found and removed, false otherwise.</returns>
 		public bool FastRemove( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			//Find it.
 			if ( GetTableIndices( ref element, out int tableIndex, out int elementIndex ) )
 			{
@@ -581,7 +581,7 @@ namespace CSPhysics.Utilities.Collections
 
 		public Enumerator GetEnumerator()
 		{
-			Validate();
+			ValidateInternal();
 			return new Enumerator( ref Span, Count );
 		}
 
@@ -632,7 +632,7 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		private void Validate()
+		private void ValidateInternal()
 		{
 			Debug.Assert( Span.Length != 0 && Table.Length != 0, "The QuickSet must have its internal buffers and pools available; default-constructed or disposed sets should not be used." );
 			ValidateSpanCapacity( ref Span, ref Table );

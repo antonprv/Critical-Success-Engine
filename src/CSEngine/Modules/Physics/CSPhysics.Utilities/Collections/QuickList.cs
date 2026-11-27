@@ -97,7 +97,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Resize( ref Buffer<T> newSpan, out Buffer<T> oldSpan )
 		{
-			Validate();
+			ValidateInternal();
 			oldSpan = Span;
 			Debug.Assert( oldSpan.Length != newSpan.Length, "Resizing without changing the size is pretty peculiar. Is something broken?" );
 			Span = newSpan;
@@ -162,7 +162,7 @@ namespace CSPhysics.Utilities.Collections
 		/// </summary>
 		public void Compact( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			var targetLength = pool.GetCapacityForCount<T>( Count );
 			if ( targetLength != Span.Length )
 				Resize( targetLength, pool );
@@ -177,7 +177,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void AddRangeUnsafely( Buffer<T> span, int start, int count )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
@@ -228,7 +228,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void AddRangeUnsafely( Span<T> span, int start, int count )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
@@ -279,7 +279,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void AddRangeUnsafely( ReadOnlySpan<T> span, int start, int count )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
@@ -387,7 +387,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void AddUnsafely( in T element )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 			AllocateUnsafely() = element;
 		}
@@ -400,7 +400,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Add( in T element, IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == Span.Length )
 				Resize( Count * 2, pool );
 			AddUnsafely( element );
@@ -414,7 +414,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int IndexOf( T element )
 		{
-			Validate();
+			ValidateInternal();
 			return Span.IndexOf( ref element, 0, Count );
 		}
 
@@ -427,7 +427,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int IndexOf( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			return Span.IndexOf( ref element, 0, Count );
 		}
 
@@ -439,7 +439,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int IndexOf<TPredicate>( ref TPredicate predicate ) where TPredicate : IPredicate<T>
 		{
-			Validate();
+			ValidateInternal();
 			return Span.IndexOf( ref predicate, 0, Count );
 		}
 
@@ -451,7 +451,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool Remove( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			var index = IndexOf( ref element );
 			if ( index >= 0 )
 			{
@@ -480,7 +480,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool Remove<TPredicate>( ref TPredicate predicate ) where TPredicate : IPredicate<T>
 		{
-			Validate();
+			ValidateInternal();
 			var index = Span.IndexOf( ref predicate, 0, Count );
 			if ( index >= 0 )
 			{
@@ -500,7 +500,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool FastRemove( ref T element )
 		{
-			Validate();
+			ValidateInternal();
 			var index = IndexOf( element );
 			if ( index >= 0 )
 			{
@@ -529,7 +529,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool FastRemove<TPredicate>( ref TPredicate predicate ) where TPredicate : IPredicate<T>
 		{
-			Validate();
+			ValidateInternal();
 			var index = Span.IndexOf( ref predicate, 0, Count );
 			if ( index >= 0 )
 			{
@@ -546,7 +546,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void RemoveAt( int index )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateIndex( index );
 			--Count;
 			if ( index < Count )
@@ -565,7 +565,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void FastRemoveAt( int index )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateIndex( index );
 			--Count;
 			if ( index < Count )
@@ -584,7 +584,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Pop( out T element )
 		{
-			Validate();
+			ValidateInternal();
 			Debug.Assert( Count > 0, "It's up to the user to guarantee that the count is actually positive when using the unconditional pop." );
 			Count--;
 			element = Span[ Count ];
@@ -598,7 +598,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool TryPop( out T element )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count > 0 )
 			{
 				Count--;
@@ -655,7 +655,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Clear()
 		{
-			Validate();
+			ValidateInternal();
 			Span.Clear( 0, Count );
 			Count = 0;
 		}
@@ -729,7 +729,7 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		private void Validate()
+		private void ValidateInternal()
 		{
 			Debug.Assert( Span.Length > 0, "Any QuickList in use should have a nonzero length Span. Was this instance default constructed without further initialization?" );
 		}

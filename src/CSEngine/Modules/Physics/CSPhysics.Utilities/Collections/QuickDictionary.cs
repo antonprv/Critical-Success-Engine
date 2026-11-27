@@ -296,7 +296,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <param name="pool">Pool used for spans.</param>
 		public void Compact( IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 			var targetKeyCapacity = pool.GetCapacityForCount<TKey>( Count );
 			if ( targetKeyCapacity < Keys.Length )
 				Resize( Count, pool );
@@ -314,7 +314,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool GetTableIndices( ref TKey element, out int tableIndex, out int elementIndex )
 		{
-			Validate();
+			ValidateInternal();
 
 			//The table lengths are guaranteed to be a power of 2, so the modulo is a simple binary operation.
 			tableIndex = HashHelper.Rehash( EqualityComparer.Hash( ref element ) ) & TableMask;
@@ -341,7 +341,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>The index of the key if the key exists in the dictionary, -1 otherwise.</returns>
 		public int IndexOf( TKey key )
 		{
-			Validate();
+			ValidateInternal();
 			GetTableIndices( ref key, out int tableIndex, out int objectIndex );
 			return objectIndex;
 		}
@@ -354,7 +354,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>The index of the key if the key exists in the dictionary, -1 otherwise.</returns>
 		public int IndexOf( ref TKey key )
 		{
-			Validate();
+			ValidateInternal();
 			GetTableIndices( ref key, out int tableIndex, out int objectIndex );
 			return objectIndex;
 		}
@@ -366,7 +366,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the key already belongs to the dictionary, false otherwise.</returns>
 		public bool ContainsKey( TKey key )
 		{
-			Validate();
+			ValidateInternal();
 			return GetTableIndices( ref key, out int tableIndex, out int objectIndex );
 		}
 
@@ -377,7 +377,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the key already belongs to the dictionary, false otherwise.</returns>
 		public bool ContainsKey( ref TKey key )
 		{
-			Validate();
+			ValidateInternal();
 			return GetTableIndices( ref key, out int tableIndex, out int objectIndex );
 		}
 
@@ -389,7 +389,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if a value was found, false otherwise.</returns>
 		public bool TryGetValue( TKey key, out TValue value )
 		{
-			Validate();
+			ValidateInternal();
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
 				value = Values[ elementIndex ];
@@ -407,7 +407,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if a value was found, false otherwise.</returns>
 		public bool TryGetValue( ref TKey key, out TValue value )
 		{
-			Validate();
+			ValidateInternal();
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
 				value = Values[ elementIndex ];
@@ -426,7 +426,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the key was already present in the dictionary, false otherwise.</returns>
 		public bool FindOrAllocateSlotUnsafely( ref TKey key, out int slotIndex )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 			if ( GetTableIndices( ref key, out int tableIndex, out slotIndex ) )
 				return true;
@@ -461,7 +461,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the key was already present in the dictionary, false otherwise.</returns>
 		public bool FindOrAllocateSlot( ref TKey key, BufferPool pool, out int slotIndex )
 		{
-			Validate();
+			ValidateInternal();
 			if ( Count == Keys.Length )
 			{
 				//There's no room left; resize.
@@ -504,7 +504,7 @@ namespace CSPhysics.Utilities.Collections
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)] //TODO: Test performance of full chain inline.
 		public bool AddAndReplaceUnsafely( ref TKey key, in TValue value )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
@@ -545,7 +545,7 @@ namespace CSPhysics.Utilities.Collections
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)] //TODO: Test performance of full chain inline.
 		public bool AddUnsafely( ref TKey key, in TValue value )
 		{
-			Validate();
+			ValidateInternal();
 			ValidateUnsafeAdd();
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
@@ -620,7 +620,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool Add( ref TKey key, in TValue value, IUnmanagedMemoryPool pool )
 		{
-			Validate();
+			ValidateInternal();
 
 			if ( Count == Keys.Length )
 			{
@@ -711,7 +711,7 @@ namespace CSPhysics.Utilities.Collections
 		/// <returns>True if the key was found and removed, false otherwise.</returns>
 		public bool FastRemove( ref TKey key )
 		{
-			Validate();
+			ValidateInternal();
 			//Find it.
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
@@ -770,7 +770,7 @@ namespace CSPhysics.Utilities.Collections
 
 		public Enumerator GetEnumerator()
 		{
-			Validate();
+			ValidateInternal();
 			return new Enumerator( ref Keys, ref Values, Count );
 		}
 
@@ -823,7 +823,7 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		private void Validate()
+		private void ValidateInternal()
 		{
 			Debug.Assert( Keys.Length != 0 && Values.Length != 0 && Table.Length != 0, "The QuickDictionary must have its internal buffers and pools available; default-constructed or disposed QuickDictionary should not be used." );
 			ValidateSpanCapacity( ref Keys, ref Values, ref Table );
