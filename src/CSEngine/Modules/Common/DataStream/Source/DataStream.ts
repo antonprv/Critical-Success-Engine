@@ -9,7 +9,7 @@ import {
 	type FStreamBatch,
 } from "./SlotCodec.ts";
 
-type Handler = ( value: unknown ) => void;
+type IStreamHandler = ( value: unknown ) => void;
 
 /**
  * The other side of a stream: another worker, the main thread, or the .NET
@@ -47,8 +47,8 @@ const Message = 2;
  * Subscribers of one tag: a dense array whose removed slots are null until the
  * delivery in progress ends.
  */
-interface Listeners {
-	Handlers: ( Handler | null )[];
+interface FStreamListeners {
+	Handlers: ( IStreamHandler | null )[];
 	Live: number;
 	Dirty: boolean;
 }
@@ -68,11 +68,11 @@ interface Listeners {
  *   C# sees them as its own types.
  */
 export class CSDataStream {
-	private readonly _listeners: ( Listeners | undefined )[] = [];
+	private readonly _listeners: ( FStreamListeners | undefined )[] = [];
 
 	private _delivering = 0;
 
-	private readonly _dirty: Listeners[] = [];
+	private readonly _dirty: FStreamListeners[] = [];
 
 	private readonly _onError: ( error: unknown ) => void;
 
@@ -173,7 +173,7 @@ export class CSDataStream {
 			listeners = { Handlers: [], Live: 0, Dirty: false };
 			this._listeners[resolved.Id] = listeners;
 		}
-		const stored = handler as Handler;
+		const stored = handler as IStreamHandler;
 		listeners.Handlers.push( stored );
 		listeners.Live++;
 		if ( listeners.Live === 1 && this._link ) {

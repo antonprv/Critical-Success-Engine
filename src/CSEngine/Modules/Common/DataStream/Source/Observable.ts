@@ -6,9 +6,9 @@ export interface IDisposable {
 	Dispose(): void;
 }
 
-type Next<T> = ( value: T ) => void;
-type Fail = ( error: unknown ) => void;
-type Producer<T> = ( next: Next<T>, error: Fail ) => () => void;
+type TObserverNext<T> = ( value: T ) => void;
+type IObserverError = ( error: unknown ) => void;
+type TObservableProducer<T> = ( next: TObserverNext<T>, error: IObserverError ) => () => void;
 
 /** A subscription that runs its teardown once. */
 export class CSSubscription implements IDisposable {
@@ -29,7 +29,7 @@ export class CSSubscription implements IDisposable {
 	}
 }
 
-const Rethrow: Fail = ( error ) => {
+const Rethrow: IObserverError = ( error ) => {
 	throw error;
 };
 
@@ -39,9 +39,9 @@ const Rethrow: Fail = ( error ) => {
  * nothing allocated per value. Values arrive synchronously.
  */
 export class CSObservable<T> {
-	private readonly _produce: Producer<T>;
+	private readonly _produce: TObservableProducer<T>;
 
-	private constructor( produce: Producer<T> ) {
+	private constructor( produce: TObservableProducer<T> ) {
 		this._produce = produce;
 	}
 
@@ -50,7 +50,7 @@ export class CSObservable<T> {
 	 * stops it.
 	 */
 	public static From<T>(
-		subscribe: ( next: Next<T> ) => () => void,
+		subscribe: ( next: TObserverNext<T> ) => () => void,
 	): CSObservable<T> {
 		return new CSObservable<T>( ( next ) => subscribe( next ) );
 	}
@@ -70,8 +70,8 @@ export class CSObservable<T> {
 	 * Starts receiving. An exception in an operator or in `next` goes to
 	 * `error`, or is thrown when there is none.
 	 */
-	public Subscribe( next: Next<T>, error: Fail = Rethrow ): CSSubscription {
-		const guarded: Next<T> = ( value ) => {
+	public Subscribe( next: TObserverNext<T>, error: IObserverError = Rethrow ): CSSubscription {
+		const guarded: TObserverNext<T> = ( value ) => {
 			try {
 				next( value );
 			}
@@ -169,7 +169,7 @@ export class CSObservable<T> {
 	 * An operator: `step` gets each value and the next stage; exceptions go to
 	 * `error`.
 	 */
-	private PipeInternal<R>( step: ( value: T, next: Next<R> ) => void ): CSObservable<
+	private PipeInternal<R>( step: ( value: T, next: TObserverNext<R> ) => void ): CSObservable<
 		R
 	> {
 		return new CSObservable<R>(
