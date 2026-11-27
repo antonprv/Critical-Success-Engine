@@ -817,3 +817,26 @@ it( "orders a startup map first and rejects a stale startup ID", () => {
 		rmSync( fixture, { recursive: true, force: true } );
 	}
 } );
+it( "accepts positive entity scale and rejects malformed scale tuples", () => {
+	const read = ( scale: unknown ) => ReadMapDocument( JSON.stringify( {
+		...MapDocument, entities: [{
+			name: "Scaled", localEntityId: "scaled", components: [], scale,
+		}],
+	} ) );
+
+	expect( read( [2, 3, 5] ).entities[0]?.scale ).toEqual( [2, 3, 5] );
+	for ( const scale of [2, [2, 3], [2, "3", 5], [2, 0, 5], [2, -3, 5]] ) {
+		expect( () => read( scale ) ).toThrow( /invalid/i );
+	}
+} );
+
+it( "rejects invalid headers, duplicate entity IDs and malformed components", () => {
+	const entity = { name: "Fixture", localEntityId: "fixture", components: [] };
+	expect( () => ReadMapDocument( "{}" ) ).toThrow( "Invalid entity map header" );
+	expect( () => ReadMapDocument( JSON.stringify( {
+		...MapDocument, entities: [entity, entity],
+	} ) ) ).toThrow( "Duplicate map entity ID" );
+	expect( () => ReadMapDocument( JSON.stringify( {
+		...MapDocument, entities: [{ ...entity, components: [null] }],
+	} ) ) ).toThrow( /invalid component/i );
+} );
