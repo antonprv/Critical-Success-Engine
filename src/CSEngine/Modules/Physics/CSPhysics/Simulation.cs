@@ -211,7 +211,7 @@ public partial class Simulation : IDisposable
 
 
 
-	private static int ValidateAndCountShapefulBodies( ref BodySet bodySet, ref Tree tree, ref Buffer<CollidableReference> leaves )
+	private static int ValidateAndCountShapefulBodiesInternal( ref BodySet bodySet, ref Tree tree, ref Buffer<CollidableReference> leaves )
 	{
 		int shapefulBodyCount = 0;
 		for ( int i = 0; i < bodySet.Count; ++i )
@@ -232,7 +232,7 @@ public partial class Simulation : IDisposable
 	[Conditional( "DEBUG" )]
 	internal void ValidateCollidables()
 	{
-		var activeShapefulBodyCount = ValidateAndCountShapefulBodies( ref Bodies.ActiveSet, ref BroadPhase.ActiveTree, ref BroadPhase.ActiveLeaves );
+		var activeShapefulBodyCount = ValidateAndCountShapefulBodiesInternal( ref Bodies.ActiveSet, ref BroadPhase.ActiveTree, ref BroadPhase.ActiveLeaves );
 		Debug.Assert( BroadPhase.ActiveTree.LeafCount == activeShapefulBodyCount );
 
 		int inactiveShapefulBodyCount = 0;
@@ -242,7 +242,7 @@ public partial class Simulation : IDisposable
 			ref var set = ref Bodies.Sets[ setIndex ];
 			if ( set.Allocated )
 			{
-				inactiveShapefulBodyCount += ValidateAndCountShapefulBodies( ref set, ref BroadPhase.StaticTree, ref BroadPhase.StaticLeaves );
+				inactiveShapefulBodyCount += ValidateAndCountShapefulBodiesInternal( ref set, ref BroadPhase.StaticTree, ref BroadPhase.StaticLeaves );
 			}
 		}
 		Debug.Assert( inactiveShapefulBodyCount + Statics.Count == BroadPhase.StaticTree.LeafCount );

@@ -151,7 +151,7 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void SelectForEdge(
+		private static void SelectForEdgeInternal(
 			ref Vector<float> edgeDepth, ref Vector3Wide edgeLocalNormal, ref Vector<int> edgeDirectionIndex,
 			ref Vector<float> edgeDepthCandidate, ref Vector3Wide edgeLocalNormalCandidate, Vector<int> edgeDirectionIndexCandidate )
 		{
@@ -214,13 +214,13 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 				localCapsuleAxis.Z, localCapsuleAxis.X, localCapsuleAxis.Y,
 				b.HalfLength, b.HalfWidth, b.HalfHeight,
 				out var edgeDepthCandidate, out edgeLocalNormalCandidate.Z, out edgeLocalNormalCandidate.X, out edgeLocalNormalCandidate.Y );
-			SelectForEdge( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, Vector<int>.One );
+			SelectForEdgeInternal( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, Vector<int>.One );
 			//Swizzle XYZ -> XYZ
 			TestBoxEdge( localOffsetA.X, localOffsetA.Y, localOffsetA.Z,
 				localCapsuleAxis.X, localCapsuleAxis.Y, localCapsuleAxis.Z,
 				b.HalfWidth, b.HalfHeight, b.HalfLength,
 				out edgeDepthCandidate, out edgeLocalNormalCandidate.X, out edgeLocalNormalCandidate.Y, out edgeLocalNormalCandidate.Z );
-			SelectForEdge( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, new Vector<int>( 2 ) );
+			SelectForEdgeInternal( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, new Vector<int>( 2 ) );
 
 			//We can skip the edge finalization if they aren't ever used.
 			if ( Vector.LessThanAny( edgeDepth, depth ) )

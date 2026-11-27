@@ -335,7 +335,7 @@ namespace CSPhysics.Constraints
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private unsafe static bool AllowFallbackBundleAllocation( ref TBodyReferences bundle, Vector<int>* broadcastedBodyIndices )
+		private unsafe static bool AllowFallbackBundleAllocationInternal( ref TBodyReferences bundle, Vector<int>* broadcastedBodyIndices )
 		{
 			//TODO: depending on codegen, there's a chance that doing special cases for the 1, 2, 3, and 4 body cases would be worth it. No need for loop jumps and such.
 			//The type batches are always held in pinned memory, this is not a GC hole.
@@ -359,7 +359,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static int GetInnerIndexForFallbackAllocation( ref TBodyReferences bundle )
+		private static int GetInnerIndexForFallbackAllocationInternal( ref TBodyReferences bundle )
 		{
 			//The type batches are always held in pinned memory, this is not a GC hole.
 			var bundleBodyIndices = Unsafe.As<TBodyReferences, Vector<int>>( ref bundle );
@@ -368,14 +368,14 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private unsafe static bool ProbeBundleForFallback( Buffer<TBodyReferences> typeBatchBodyIndices, Vector<int>* broadcastedBodyIndices, Span<int> encodedBodyIndices, int bundleIndex, ref int targetBundleIndex, ref int targetInnerIndex )
+		private unsafe static bool ProbeBundleForFallbackInternal( Buffer<TBodyReferences> typeBatchBodyIndices, Vector<int>* broadcastedBodyIndices, Span<int> encodedBodyIndices, int bundleIndex, ref int targetBundleIndex, ref int targetInnerIndex )
 		{
 			ref var bundle = ref typeBatchBodyIndices[ bundleIndex ];
-			if ( AllowFallbackBundleAllocation( ref bundle, broadcastedBodyIndices ) )
+			if ( AllowFallbackBundleAllocationInternal( ref bundle, broadcastedBodyIndices ) )
 			{
 				//We've found a place to put the allocation.
 				targetBundleIndex = bundleIndex;
-				targetInnerIndex = GetInnerIndexForFallbackAllocation( ref bundle );
+				targetInnerIndex = GetInnerIndexForFallbackAllocationInternal( ref bundle );
 				SetBodyReferencesLane( ref bundle, targetInnerIndex, encodedBodyIndices );
 				return true;
 			}
@@ -484,7 +484,7 @@ namespace CSPhysics.Constraints
 				//The fallback batch is small; there's no need to do a stochastic insertion. Just enumerate all bundles.
 				for ( int bundleIndexInTypeBatch = 0; bundleIndexInTypeBatch < bundleCount; ++bundleIndexInTypeBatch )
 				{
-					if ( ProbeBundleForFallback( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, bundleIndexInTypeBatch, ref targetBundleIndex, ref targetInnerIndex ) )
+					if ( ProbeBundleForFallbackInternal( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, bundleIndexInTypeBatch, ref targetBundleIndex, ref targetInnerIndex ) )
 						break;
 				}
 			}
@@ -497,7 +497,7 @@ namespace CSPhysics.Constraints
 				//First, probe the final bundle just in case it's nice and simple, then do stochastic probes.
 				//Stochastic probing works by pseudorandomly choosing a starting point, then picking probe locations based on that starting point.
 				var lastBundleIndex = bundleCount - 1;
-				if ( !ProbeBundleForFallback( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, lastBundleIndex, ref targetBundleIndex, ref targetInnerIndex ) )
+				if ( !ProbeBundleForFallbackInternal( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, lastBundleIndex, ref targetBundleIndex, ref targetInnerIndex ) )
 				{
 					//No room in the final bundle; keep looking with stochastic probes.
 					var nextProbeIndex = ( HashHelper.Rehash( handle.Value ) & 0x7FFF_FFFF ) % lastBundleIndex;
@@ -505,7 +505,7 @@ namespace CSPhysics.Constraints
 					var remainder = lastBundleIndex - bundleJump * probeLocationCount;
 					for ( int probeIndex = 0; probeIndex < probeLocationCount; ++probeIndex )
 					{
-						if ( ProbeBundleForFallback( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, nextProbeIndex, ref targetBundleIndex, ref targetInnerIndex ) )
+						if ( ProbeBundleForFallbackInternal( typeBatchBodyIndices, broadcastedBodyIndices, encodedBodyIndices, nextProbeIndex, ref targetBundleIndex, ref targetInnerIndex ) )
 							break;
 						nextProbeIndex += bundleJump;
 						if ( probeIndex < remainder )

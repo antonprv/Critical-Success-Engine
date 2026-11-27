@@ -106,7 +106,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ComputeJacobian( in Vector3Wide localOffsetA, in Vector3Wide localSwivelAxisA, in Vector3Wide localOffsetB, in Vector3Wide localHingeAxisB, in QuaternionWide orientationA, in QuaternionWide orientationB,
+		private static void ComputeJacobianInternal( in Vector3Wide localOffsetA, in Vector3Wide localSwivelAxisA, in Vector3Wide localOffsetB, in Vector3Wide localHingeAxisB, in QuaternionWide orientationA, in QuaternionWide orientationB,
 			out Vector3Wide swivelAxis, out Vector3Wide hingeAxis, out Vector3Wide offsetA, out Vector3Wide offsetB, out Vector3Wide swivelHingeJacobian )
 		{
 			Matrix3x3Wide.CreateFromQuaternion( orientationA, out var orientationMatrixA );
@@ -125,7 +125,7 @@ namespace CSPhysics.Constraints
 
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, ref SwivelHingePrestepData prestep, ref Vector4Wide accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobian( prestep.LocalOffsetA, prestep.LocalSwivelAxisA, prestep.LocalOffsetB, prestep.LocalHingeAxisB, orientationA, orientationB,
+			ComputeJacobianInternal( prestep.LocalOffsetA, prestep.LocalSwivelAxisA, prestep.LocalOffsetB, prestep.LocalHingeAxisB, orientationA, orientationB,
 				out _, out _, out var offsetA, out var offsetB, out var swivelHingeJacobian );
 			ApplyImpulse( offsetA, offsetB, swivelHingeJacobian, inertiaA, inertiaB, ref accumulatedImpulses, ref wsvA, ref wsvB );
 		}
@@ -136,7 +136,7 @@ namespace CSPhysics.Constraints
 			//[ I, skew(offsetA),   -I, -skew(offsetB)    ]
 			//[ 0, swivelA x hingeB, 0, -swivelA x hingeB ]
 
-			ComputeJacobian( prestep.LocalOffsetA, prestep.LocalSwivelAxisA, prestep.LocalOffsetB, prestep.LocalHingeAxisB, orientationA, orientationB,
+			ComputeJacobianInternal( prestep.LocalOffsetA, prestep.LocalSwivelAxisA, prestep.LocalOffsetB, prestep.LocalHingeAxisB, orientationA, orientationB,
 				out var swivelAxis, out var hingeAxis, out var offsetA, out var offsetB, out var swivelHingeJacobian );
 
 			//The upper left 3x3 block is just the ball socket.

@@ -106,7 +106,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void TryAddTriangleAVertex( in Vector3Wide vertex, in Vector2Wide flattenedVertex, in Vector<int> vertexId,
+		private static void TryAddTriangleAVertexInternal( in Vector3Wide vertex, in Vector2Wide flattenedVertex, in Vector<int> vertexId,
 			in Vector3Wide tangentBX, in Vector3Wide tangentBY, in Vector3Wide triangleCenterB, in Vector3Wide contactNormal, in Vector3Wide faceNormalB,
 			in Vector2Wide edgeAB, in Vector2Wide edgeBC, in Vector2Wide edgeCA, in Vector2Wide bA, in Vector2Wide bB,
 			in Vector<int> allowContacts, in Vector<float> inverseContactNormalDotFaceNormalB, in Vector<float> minimumDepth,
@@ -146,7 +146,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipEdge(
+		private static void ClipEdgeInternal(
 			in Vector2Wide edgeStartB, in Vector2Wide edgeOffsetB,
 			in Vector2Wide edgeStartA, in Vector2Wide edgeOffsetA, in Vector<float> inverseEdgeLengthSquaredA, in Vector<float> edgeStartADotNormal, in Vector<float> edgeOffsetADotNormal,
 			out Vector<int> intersectionExists, out Vector<float> tB, out Vector<float> depthContributionA )
@@ -168,7 +168,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipBEdgeAgainstABounds( //maybe we should have.. MORE parameters
+		private static void ClipBEdgeAgainstABoundsInternal( //maybe we should have.. MORE parameters
 			 in Vector2Wide aA, in Vector2Wide aB, in Vector2Wide aC,
 			 in Vector2Wide edgeOffsetABOnA, in Vector2Wide edgeOffsetBCOnA, in Vector2Wide edgeOffsetCAOnA,
 			 in Vector<float> inverseEdgeOffsetABOnALengthSquared, in Vector<float> inverseEdgeOffsetBCOnALengthSquared, in Vector<float> inverseEdgeOffsetCAOnALengthSquared,
@@ -184,9 +184,9 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			//The edgeCenterOffsetId is the amount to add when you move along the boxEdgeCenterOffsetDirection to the other vertex.
 			//We have three edge planes created by the edges of triangle A.
 			//We want to test the triangle B edge against all three of the edges.
-			ClipEdge( flatEdgeStartB, flatEdgeOffsetB, aA, edgeOffsetABOnA, inverseEdgeOffsetABOnALengthSquared, aDotNormalOnA, abDotNormalOnA, out var abIntersected, out var tAB, out var depthContributionABOnA );
-			ClipEdge( flatEdgeStartB, flatEdgeOffsetB, aB, edgeOffsetBCOnA, inverseEdgeOffsetBCOnALengthSquared, bDotNormalOnA, bcDotNormalOnA, out var bcIntersected, out var tBC, out var depthContributionBCOnA );
-			ClipEdge( flatEdgeStartB, flatEdgeOffsetB, aC, edgeOffsetCAOnA, inverseEdgeOffsetCAOnALengthSquared, cDotNormalOnA, caDotNormalOnA, out var caIntersected, out var tCA, out var depthContributionCAOnA );
+			ClipEdgeInternal( flatEdgeStartB, flatEdgeOffsetB, aA, edgeOffsetABOnA, inverseEdgeOffsetABOnALengthSquared, aDotNormalOnA, abDotNormalOnA, out var abIntersected, out var tAB, out var depthContributionABOnA );
+			ClipEdgeInternal( flatEdgeStartB, flatEdgeOffsetB, aB, edgeOffsetBCOnA, inverseEdgeOffsetBCOnALengthSquared, bDotNormalOnA, bcDotNormalOnA, out var bcIntersected, out var tBC, out var depthContributionBCOnA );
+			ClipEdgeInternal( flatEdgeStartB, flatEdgeOffsetB, aC, edgeOffsetCAOnA, inverseEdgeOffsetCAOnALengthSquared, cDotNormalOnA, caDotNormalOnA, out var caIntersected, out var tCA, out var depthContributionCAOnA );
 			var minValue = new Vector<float>( float.MinValue );
 			var maxValue = new Vector<float>( float.MaxValue );
 			var entryAB = Vector.ConditionalSelect( abIntersected, tAB, maxValue );
@@ -450,9 +450,9 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				//(Adding these first allows us to simply skip capacity tests, since there can only be a total of three bVertex-aFace contacts.)
 				//Note that division by zero is protected by useFaceCaseForB. These contacts aren't relevant for the edge case anyway.
 				var inverseContactNormalDotFaceNormalB = Vector<float>.One / localNormalDotFaceNormalB;
-				TryAddTriangleAVertex( a.A, flatVertexAOnA, Vector<int>.Zero, tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
-				TryAddTriangleAVertex( a.B, flatVertexBOnA, Vector<int>.One, tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
-				TryAddTriangleAVertex( a.C, flatVertexCOnA, new Vector<int>( 2 ), tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
+				TryAddTriangleAVertexInternal( a.A, flatVertexAOnA, Vector<int>.Zero, tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
+				TryAddTriangleAVertexInternal( a.B, flatVertexBOnA, Vector<int>.One, tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
+				TryAddTriangleAVertexInternal( a.C, flatVertexCOnA, new Vector<int>( 2 ), tangentBX, tangentBY, localTriangleCenterB, localNormal, faceNormalB, flatEdgeABOnB, flatEdgeBCOnB, flatEdgeCAOnB, flatVertexAOnB, flatVertexBOnB, useFaceCaseForB, inverseContactNormalDotFaceNormalB, minimumDepth, ref candidates, ref candidateCount, pairCount );
 			}
 			//Note that edge cases will also add triangle B vertices that are within triangle A's bounds, so no B vertex case is required.
 			var three = new Vector<int>( 3 );
@@ -477,9 +477,9 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				Vector3Wide.Dot( localNormal, abA, out var abDotNormalOnA );
 				Vector3Wide.Dot( localNormal, bcA, out var bcDotNormalOnA );
 				Vector3Wide.Dot( localNormal, caA, out var caDotNormalOnA );
-				ClipBEdgeAgainstABounds( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexAOnB, flatEdgeABOnB, bA, abB, new Vector<int>( 3 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
-				ClipBEdgeAgainstABounds( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexBOnB, flatEdgeBCOnB, bB, bcB, new Vector<int>( 4 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
-				ClipBEdgeAgainstABounds( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexCOnB, flatEdgeCAOnB, bC, caB, new Vector<int>( 5 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
+				ClipBEdgeAgainstABoundsInternal( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexAOnB, flatEdgeABOnB, bA, abB, new Vector<int>( 3 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
+				ClipBEdgeAgainstABoundsInternal( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexBOnB, flatEdgeBCOnB, bB, bcB, new Vector<int>( 4 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
+				ClipBEdgeAgainstABoundsInternal( flatVertexAOnA, flatVertexBOnA, flatVertexCOnA, flatEdgeABOnA, flatEdgeBCOnA, flatEdgeCAOnA, inverseFlatEdgeOffsetABOnALengthSquared, inverseFlatEdgeOffsetBCOnALengthSquared, inverseFlatEdgeOffsetCAOnALengthSquared, aDotNormalOnA, bDotNormalOnA, cDotNormalOnA, abDotNormalOnA, bcDotNormalOnA, caDotNormalOnA, flatVertexCOnB, flatEdgeCAOnB, bC, caB, new Vector<int>( 5 ), three, localTriangleCenterB, tangentBX, tangentBY, localNormal, minimumDepth, stillCouldUseClippingContacts, ref candidates, ref candidateCount, pairCount );
 			}
 
 			//Create a scale-sensitive epsilon for comparisons based on the size of the involved shapes. This helps avoid varying behavior based on how large involved objects are.

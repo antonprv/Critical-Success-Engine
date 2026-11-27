@@ -92,7 +92,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void SquishMaximumContactCount( Vector<int> rawContactCount, int pairCount, ref int maxCandidateCount, out Vector<int> maskedContactCount )
+		private static void SquishMaximumContactCountInternal( Vector<int> rawContactCount, int pairCount, ref int maxCandidateCount, out Vector<int> maskedContactCount )
 		{
 			//See if we can avoid visiting some of the higher indices.
 			//Mask out any contacts generated on the pairs which don't actually exist. They can waste time and cause problems.
@@ -270,7 +270,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			out ManifoldCandidate contact0, out ManifoldCandidate contact1, out ManifoldCandidate contact2, out ManifoldCandidate contact3,
 			out Vector<int> contact0Exists, out Vector<int> contact1Exists, out Vector<int> contact2Exists, out Vector<int> contact3Exists )
 		{
-			SquishMaximumContactCount( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
+			SquishMaximumContactCountInternal( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
 			ComputeDepthsForReduction( ref maxCandidateCount, faceNormalA, inverseFaceNormalDotNormal, faceCenterBToFaceCenterA, tangentBX, tangentBY, minimumDepth, maskedContactCount, ref candidates );
 			InternalReduce( ref candidates, maxCandidateCount, epsilonScale, minimumDepth, maskedContactCount, out contact0, out contact1, out contact2, out contact3, out contact0Exists, out contact1Exists, out contact2Exists, out contact3Exists );
 		}
@@ -279,7 +279,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			out ManifoldCandidate contact0, out ManifoldCandidate contact1, out ManifoldCandidate contact2, out ManifoldCandidate contact3,
 			out Vector<int> contact0Exists, out Vector<int> contact1Exists, out Vector<int> contact2Exists, out Vector<int> contact3Exists )
 		{
-			SquishMaximumContactCount( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
+			SquishMaximumContactCountInternal( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
 			InternalReduce( ref candidates, maxCandidateCount, epsilonScale, minimumDepth, maskedContactCount, out contact0, out contact1, out contact2, out contact3, out contact0Exists, out contact1Exists, out contact2Exists, out contact3Exists );
 		}
 

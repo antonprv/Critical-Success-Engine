@@ -240,13 +240,13 @@ namespace CSPhysics
 			while ( ( index = Interlocked.Increment( ref _next ) ) < _sensors.Count )
 			{
 				Sensor sensor = _sensors[ index ];
-				GetPose( sensor.Collidable, out RigidPose pose, out TypedIndex shape );
+				GetPoseInternal( sensor.Collidable, out RigidPose pose, out TypedIndex shape );
 				_simulation.Shapes.UpdateBounds( pose, shape, out BoundingBox bounds );
 				sensor.Updated = _invalid || sensor.Hits.Count > 0 || sensor.Collidable.Mobility != CollidableMobility.Static ||
-					AnyVisitorAwake( sensor ) || AnyAwake( bounds, pool );
+					AnyVisitorAwake( sensor ) || AnyAwakeInternal( bounds, pool );
 				if ( sensor.Updated )
 				{
-					FindVisitors( sensor, pose, shape, bounds, found, pool );
+					FindVisitorsInternal( sensor, pose, shape, bounds, found, pool );
 				}
 			}
 		}
@@ -268,14 +268,14 @@ namespace CSPhysics
 		}
 
 		/// <summary>Whether any awake body's bounds overlap <paramref name="bounds"/> (only those can have moved in or out).</summary>
-		private bool AnyAwake( in BoundingBox bounds, BufferPool pool )
+		private bool AnyAwakeInternal( in BoundingBox bounds, BufferPool pool )
 		{
 			Any any = default;
 			_simulation.BroadPhase.ActiveTree.GetOverlaps( bounds, pool, ref any );
 			return any.Found;
 		}
 
-		private void GetPose( CollidableReference collidable, out RigidPose pose, out TypedIndex shape )
+		private void GetPoseInternal( CollidableReference collidable, out RigidPose pose, out TypedIndex shape )
 		{
 			if ( collidable.Mobility == CollidableMobility.Static )
 			{
@@ -289,7 +289,7 @@ namespace CSPhysics
 			shape = body.Collidable.Shape;
 		}
 
-		private void FindVisitors( Sensor sensor, in RigidPose pose, TypedIndex shape, in BoundingBox bounds,
+		private void FindVisitorsInternal( Sensor sensor, in RigidPose pose, TypedIndex shape, in BoundingBox bounds,
 			List<CollidableReference> found, BufferPool pool )
 		{
 			(sensor.Previous, sensor.Current) = (sensor.Current, sensor.Previous);

@@ -11,7 +11,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		public static int BatchSize => 32;
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void Bounce( in Vector3Wide lineOrigin, in Vector3Wide lineDirection, in Vector<float> t, in CylinderWide b, in Vector<float> radiusSquared, out Vector3Wide p, out Vector3Wide clamped )
+		private static void BounceInternal( in Vector3Wide lineOrigin, in Vector3Wide lineDirection, in Vector<float> t, in CylinderWide b, in Vector<float> radiusSquared, out Vector3Wide p, out Vector3Wide clamped )
 		{
 			//Clamp the point on the capsule line to the bounds of the cylinder, and then project the clamped result back onto the line.
 			p.X = lineDirection.X * t + lineOrigin.X;
@@ -38,7 +38,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			var laneDeactivated = inactiveLanes;
 			for ( int i = 0; i < 12; ++i )
 			{
-				Bounce( lineOrigin, lineDirection, t, b, radiusSquared, out _, out var clamped );
+				BounceInternal( lineOrigin, lineDirection, t, b, radiusSquared, out _, out var clamped );
 				Vector3Wide.Dot( clamped, lineDirection, out var conservativeNewT );
 				conservativeNewT = FMathWide.Max( min, FMathWide.Min( max, conservativeNewT - originDot ) );
 				var change = conservativeNewT - t;
@@ -63,7 +63,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				t = Vector.ConditionalSelect( laneDeactivated, t, newT );
 
 			}
-			Bounce( lineOrigin, lineDirection, t, b, radiusSquared, out var pointOnLine, out var clampedToCylinder );
+			BounceInternal( lineOrigin, lineDirection, t, b, radiusSquared, out var pointOnLine, out var clampedToCylinder );
 			Vector3Wide.Subtract( pointOnLine, clampedToCylinder, out offsetFromCylinderToLineSegment );
 		}
 

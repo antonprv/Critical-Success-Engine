@@ -194,7 +194,7 @@ namespace CSPhysics
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private void ApplyCompression( int sourceBatchIndex, ref ConstraintBatch sourceBatch, ref Compression compression )
+		private void ApplyCompressionInternal( int sourceBatchIndex, ref ConstraintBatch sourceBatch, ref Compression compression )
 		{
 			var constraintLocation = Solver.HandleToConstraint[ compression.ConstraintHandle.Value ];
 			var typeProcessor = Solver.TypeProcessors[ constraintLocation.TypeId ];
@@ -368,7 +368,7 @@ namespace CSPhysics
 					for ( int i = 0; i < compressionsToSort.Count && i < maximumCompressionCount; ++i )
 					{
 						ref var target = ref compressionsToSort[ i ];
-						ApplyCompression( nextBatchIndex, ref sourceBatch, ref workerCompressions[ target.WorkerIndex ][ target.Index ] );
+						ApplyCompressionInternal( nextBatchIndex, ref sourceBatch, ref workerCompressions[ target.WorkerIndex ][ target.Index ] );
 					}
 
 					compressionsToSort.Dispose( pool );
@@ -383,7 +383,7 @@ namespace CSPhysics
 					ref var compressions = ref workerCompressions[ i ];
 					for ( int j = compressions.Count - 1; j >= 0 && compressionsApplied < maximumCompressionCount; --j )
 					{
-						ApplyCompression( nextBatchIndex, ref sourceBatch, ref compressions[ j ] );
+						ApplyCompressionInternal( nextBatchIndex, ref sourceBatch, ref compressions[ j ] );
 						++compressionsApplied;
 					}
 

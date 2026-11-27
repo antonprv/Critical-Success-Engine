@@ -131,7 +131,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void AddBoxAVertices( in Vector3Wide faceCenterB, in Vector3Wide faceTangentBX, in Vector3Wide faceTangentBY, in Vector<float> halfSpanBX, in Vector<float> halfSpanBY,
+		private static void AddBoxAVerticesInternal( in Vector3Wide faceCenterB, in Vector3Wide faceTangentBX, in Vector3Wide faceTangentBY, in Vector<float> halfSpanBX, in Vector<float> halfSpanBY,
 			in Vector3Wide faceNormalB, in Vector3Wide contactNormal,
 			in Vector3Wide v00, in Vector3Wide v01, in Vector3Wide v10, in Vector3Wide v11,
 			in Vector<int> f00, in Vector<int> f01, in Vector<int> f10, in Vector<int> f11,
@@ -159,7 +159,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipBoxBEdgeAgainstBoxAFace( in Vector3Wide edgeDirection,
+		private static void ClipBoxBEdgeAgainstBoxAFaceInternal( in Vector3Wide edgeDirection,
 			in Vector3Wide edgeStartB0ToEdgeAnchorA00, in Vector3Wide edgeStartB0ToEdgeAnchorA11,
 			in Vector3Wide edgeStartB1ToEdgeAnchorA00, in Vector3Wide edgeStartB1ToEdgeAnchorA11,
 			in Vector3Wide boxEdgePlaneNormal,
@@ -200,9 +200,9 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			Vector3Wide.Subtract( vertexA11, edgeStartB0, out var edgeStartB0ToVA11 );
 			Vector3Wide.Subtract( vertexA00, edgeStartB1, out var edgeStartB1ToVA00 );
 			Vector3Wide.Subtract( vertexA11, edgeStartB1, out var edgeStartB1ToVA11 );
-			ClipBoxBEdgeAgainstBoxAFace( edgeDirectionB, edgeStartB0ToVA00, edgeStartB0ToVA11, edgeStartB1ToVA00, edgeStartB1ToVA11, edgePlaneNormalAX,
+			ClipBoxBEdgeAgainstBoxAFaceInternal( edgeDirectionB, edgeStartB0ToVA00, edgeStartB0ToVA11, edgeStartB1ToVA00, edgeStartB1ToVA11, edgePlaneNormalAX,
 				out var minX0, out var maxX0, out var minX1, out var maxX1 );
-			ClipBoxBEdgeAgainstBoxAFace( edgeDirectionB, edgeStartB0ToVA00, edgeStartB0ToVA11, edgeStartB1ToVA00, edgeStartB1ToVA11, edgePlaneNormalAY,
+			ClipBoxBEdgeAgainstBoxAFaceInternal( edgeDirectionB, edgeStartB0ToVA00, edgeStartB0ToVA11, edgeStartB1ToVA00, edgeStartB1ToVA11, edgePlaneNormalAY,
 				out var minY0, out var maxY0, out var minY1, out var maxY1 );
 			var negativeHalfSpanB = -halfSpanB;
 			//Note that we are computing the intersection of the two intervals.
@@ -241,7 +241,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void CreateEdgeContacts(
+		private static void CreateEdgeContactsInternal(
 			in Vector3Wide faceCenterB, in Vector3Wide faceTangentBX, in Vector3Wide faceTangentBY, in Vector<float> halfSpanBX, in Vector<float> halfSpanBY,
 			in Vector3Wide vertexA00, in Vector3Wide vertexA11, in Vector3Wide faceTangentAX, in Vector3Wide faceTangentAY, in Vector3Wide contactNormal,
 			in Vector<int> featureIdX0, in Vector<int> featureIdX1, in Vector<int> featureIdY0, in Vector<int> featureIdY1,
@@ -499,7 +499,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			var edgeIdBY0 = axisIdBX + twiceAxisIdBY + axisZEdgeIdContribution;
 			var edgeIdBY1 = axisIdBX * three + twiceAxisIdBY + axisZEdgeIdContribution;
 			var candidateCount = Vector<int>.Zero;
-			CreateEdgeContacts( faceCenterB, tangentBX, tangentBY, halfSpanBX, halfSpanBY, vertexA00, vertexA11, tangentAX, tangentAY, manifold.Normal,
+			CreateEdgeContactsInternal( faceCenterB, tangentBX, tangentBY, halfSpanBX, halfSpanBY, vertexA00, vertexA11, tangentAX, tangentAY, manifold.Normal,
 				edgeIdBX0, edgeIdBX1, edgeIdBY0, edgeIdBY1, epsilonScale, ref candidates, ref candidateCount, pairCount, allowContacts );
 
 			//Face A vertices
@@ -511,7 +511,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			Vector3Wide.Subtract( vertexA1, edgeOffsetAY, out var vertexA10 );
 			var vertexId10 = -( axisIdAZ + axisIdAX );
 			var vertexId11 = -( axisIdAZ + axisIdAX + axisIdAY );
-			AddBoxAVertices( faceCenterB, tangentBX, tangentBY, halfSpanBX, halfSpanBY, normalB, manifold.Normal,
+			AddBoxAVerticesInternal( faceCenterB, tangentBX, tangentBY, halfSpanBX, halfSpanBY, normalB, manifold.Normal,
 				vertexA00, vertexA01, vertexA10, vertexA11, vertexId00, vertexId01, vertexId10, vertexId11, ref candidates, ref candidateCount, pairCount, allowContacts );
 
 			ManifoldCandidateHelper.Reduce( ref candidates, candidateCount, 8, normalA, new Vector<float>( -1f ) / FMathWide.Abs( calibrationDotA ), faceCenterBToFaceCenterA, tangentBX, tangentBY, epsilonScale, minimumDepth, pairCount,

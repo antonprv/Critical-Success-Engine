@@ -14,7 +14,7 @@ namespace CSPhysics
 	{
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void WriteGatherInertia( int index, int bodyIndexInBundle, ref Buffer<BodyDynamics> states, ref BodyInertiaWide gatheredInertias )
+		private static void WriteGatherInertiaInternal( int index, int bodyIndexInBundle, ref Buffer<BodyDynamics> states, ref BodyInertiaWide gatheredInertias )
 		{
 			ref var source = ref states[ index ].Inertia.World;
 			ref var targetSlot = ref GetOffsetInstance( ref gatheredInertias, bodyIndexInBundle );
@@ -28,7 +28,7 @@ namespace CSPhysics
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void WriteGatherMotionState( int index, int bodyIndexInBundle, ref Buffer<BodyDynamics> states,
+		private static void WriteGatherMotionStateInternal( int index, int bodyIndexInBundle, ref Buffer<BodyDynamics> states,
 			ref Vector3Wide position, ref QuaternionWide orientation, ref BodyVelocityWide velocity )
 		{
 			ref var state = ref states[ index ].Motion;

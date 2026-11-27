@@ -413,7 +413,7 @@ namespace CSPhysics
 		}
 
 		[Conditional( "DEBUG" )]
-		private void ValidateBodyReference( int body, int expectedCount, ref ConstraintBatch batch )
+		private void ValidateBodyReferenceInternal( int body, int expectedCount, ref ConstraintBatch batch )
 		{
 			int referencesToBody = 0;
 			for ( int i = 0; i < batch.TypeBatches.Count; ++i )
@@ -771,7 +771,7 @@ namespace CSPhysics
 							expectedCount = 0;
 						}
 					}
-					ValidateBodyReference( bodyReference, expectedCount, ref batch );
+					ValidateBodyReferenceInternal( bodyReference, expectedCount, ref batch );
 				}
 				//No inactive bodies should be present in the active set solver batch referenced handles.
 				for ( int inactiveBodySetIndex = 1; inactiveBodySetIndex < bodies.Sets.Length; ++inactiveBodySetIndex )

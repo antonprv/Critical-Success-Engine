@@ -486,7 +486,7 @@ namespace CSPhysics.Trees
 
 
 
-		readonly void GetSelfOverlaps2<TOverlapHandler>( ref TOverlapHandler results, int start, int end ) where TOverlapHandler : IOverlapHandler
+		readonly void GetSelfOverlaps2Internal<TOverlapHandler>( ref TOverlapHandler results, int start, int end ) where TOverlapHandler : IOverlapHandler
 		{
 			Debug.Assert( end >= 0 && end <= NodeCount && start >= 0 && start < NodeCount );
 			for ( int i = end - 1; i >= start; --i )
@@ -506,9 +506,9 @@ namespace CSPhysics.Trees
 		/// Reports all bounding box overlaps between leaves in the tree to the given <typeparamref name="TOverlapHandler"/>.
 		/// </summary>
 		/// <param name="results">Handler to report results to.</param>
-		public readonly void GetSelfOverlaps2<TOverlapHandler>( ref TOverlapHandler results ) where TOverlapHandler : IOverlapHandler
+		public readonly void GetSelfOverlaps2Internal<TOverlapHandler>( ref TOverlapHandler results ) where TOverlapHandler : IOverlapHandler
 		{
-			GetSelfOverlaps2( ref results, 0, NodeCount );
+			GetSelfOverlaps2Internal( ref results, 0, NodeCount );
 		}
 
 		unsafe struct SelfTestContext<TOverlapHandler> where TOverlapHandler : unmanaged, IThreadedOverlapHandler
@@ -536,12 +536,12 @@ namespace CSPhysics.Trees
 			var taskEnd = (int)( taskStartAndEnd >> 32 );
 			ref var context = ref *(SelfTestContext<TOverlapHandler>*)untypedContext;
 			var wrapped = new WrappedOverlapHandler<TOverlapHandler> { Inner = context.Results, WorkerIndex = workerIndex, ManagedContext = dispatcher.ManagedContext };
-			context.Tree.GetSelfOverlaps2( ref wrapped, taskStart, taskEnd );
+			context.Tree.GetSelfOverlaps2Internal( ref wrapped, taskStart, taskEnd );
 		}
 
 
 
-		private unsafe void GetSelfOverlaps2<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool,
+		private unsafe void GetSelfOverlaps2Internal<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool,
 		int workerIndex, TaskStack* taskStack, IThreadDispatcher threadDispatcher, bool internallyDispatch, int workerCount, int targetTaskBudget, object managedContext = null ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
 		{
 			if ( targetTaskBudget < 0 )
@@ -624,10 +624,10 @@ namespace CSPhysics.Trees
 		/// <param name="pool">Pool used for ephemeral allocations.</param>
 		/// <param name="threadDispatcher">Thread dispatcher used during the overlap testing.</param>
 		/// <param name="managedContext">Managed context to provide to the overlap handler, if any.</param>
-		public unsafe void GetSelfOverlaps2<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool, IThreadDispatcher threadDispatcher, object managedContext = null ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
+		public unsafe void GetSelfOverlaps2Internal<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool, IThreadDispatcher threadDispatcher, object managedContext = null ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
 		{
 			var taskStack = new TaskStack( pool, threadDispatcher, threadDispatcher.ThreadCount );
-			GetSelfOverlaps2( ref results, pool, 0, &taskStack, threadDispatcher, true, threadDispatcher.ThreadCount, threadDispatcher.ThreadCount, managedContext );
+			GetSelfOverlaps2Internal( ref results, pool, 0, &taskStack, threadDispatcher, true, threadDispatcher.ThreadCount, threadDispatcher.ThreadCount, managedContext );
 			taskStack.Dispose( pool, threadDispatcher );
 		}
 
@@ -642,10 +642,10 @@ namespace CSPhysics.Trees
 		/// <param name="workerIndex">Index of the worker calling the function.</param>
 		/// <param name="targetTaskCount">Number of tasks the overlap testing should try to create during execution. If negative, uses <see cref="IThreadDispatcher.ThreadCount"/>.</param>
 		/// <remarks>This does not dispatch workers on the <see cref="IThreadDispatcher"/> directly. If the overlap handler requires managed context, that should be provided by whatever dispatched the workers.</remarks>
-		public unsafe void GetSelfOverlaps2<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool,
+		public unsafe void GetSelfOverlaps2Internal<TOverlapHandler>( ref TOverlapHandler results, BufferPool pool,
 			 IThreadDispatcher threadDispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount = -1 ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
 		{
-			GetSelfOverlaps2( ref results, pool, workerIndex, taskStack, threadDispatcher, false, threadDispatcher.ThreadCount, targetTaskCount );
+			GetSelfOverlaps2Internal( ref results, pool, workerIndex, taskStack, threadDispatcher, false, threadDispatcher.ThreadCount, targetTaskCount );
 		}
 	}
 }

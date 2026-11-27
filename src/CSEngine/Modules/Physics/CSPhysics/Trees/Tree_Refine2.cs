@@ -266,7 +266,7 @@ public partial struct Tree
 	/// <summary>
 	/// Checks if a child should be a subtree in the root refinement. If so, it's added to the list. Otherwise, it's pushed onto the stack.
 	/// </summary>
-	private static void TryPushChildForRootRefinement(
+	private static void TryPushChildForRootRefinementInternal(
 		 int subtreeRefinementSize, Buffer<Vector<int>> subtreeRefinementRootBundles, int nodeTotalLeafCount, int subtreeBudget, in NodeChild child, ref QuickList<(int nodeIndex, int subtreeBudget)> stack, ref QuickList<NodeChild> rootRefinementSubtrees )
 	{
 		//We automatically accept any child as a subtree for the refinement process if:
@@ -317,8 +317,8 @@ public partial struct Tree
 			var aSubtreeBudget = useSmallerForA ? lowerSubtreeBudget : higherSubtreeBudget;
 			var bSubtreeBudget = useSmallerForA ? higherSubtreeBudget : lowerSubtreeBudget;
 
-			TryPushChildForRootRefinement( subtreeRefinementSize, subtreeRefinementTargetBundles, nodeTotalLeafCount, bSubtreeBudget, node.B, ref rootStack, ref rootRefinementSubtrees );
-			TryPushChildForRootRefinement( subtreeRefinementSize, subtreeRefinementTargetBundles, nodeTotalLeafCount, aSubtreeBudget, node.A, ref rootStack, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinementInternal( subtreeRefinementSize, subtreeRefinementTargetBundles, nodeTotalLeafCount, bSubtreeBudget, node.B, ref rootStack, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinementInternal( subtreeRefinementSize, subtreeRefinementTargetBundles, nodeTotalLeafCount, aSubtreeBudget, node.A, ref rootStack, ref rootRefinementSubtrees );
 		}
 		rootStack.Dispose( pool );
 	}
@@ -438,7 +438,7 @@ public partial struct Tree
 	/// <summary>
 	/// Checks if a child should be a subtree in the root refinement. If so, it's added to the list. Otherwise, it's pushed onto the stack.
 	/// </summary>
-	private void TryPushChildForRootRefinement2(
+	private void TryPushChildForRootRefinement2Internal(
 		 int subtreeRefinementSize, int nodeTotalLeafCount, Buffer<Vector<int>> subtreeRefinementRootBundles, ref NodeChild child, ref BinaryHeap heap, ref QuickList<NodeChild> rootRefinementSubtrees )
 	{
 		if ( child.Index < 0 )
@@ -481,8 +481,8 @@ public partial struct Tree
 			ref var node = ref Nodes[ entry.Index ];
 			var nodeTotalLeafCount = node.A.LeafCount + node.B.LeafCount;
 
-			TryPushChildForRootRefinement2( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.B, ref heap, ref rootRefinementSubtrees );
-			TryPushChildForRootRefinement2( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.A, ref heap, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinement2Internal( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.B, ref heap, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinement2Internal( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.A, ref heap, ref rootRefinementSubtrees );
 		}
 		//The traversal has added any subtrees that represent either 1. a leaf or 2. a subtree refinement target.
 		//The heap contains all the other subtrees that need to be added in index form; add them all now.
@@ -690,7 +690,7 @@ public partial struct Tree
 
 	}
 
-	private unsafe void Refine2( int rootRefinementSize, ref int subtreeRefinementStartIndex, int subtreeRefinementCount, int subtreeRefinementSize, BufferPool pool, int workerIndex, TaskStack* taskStack, IThreadDispatcher threadDispatcher, bool internallyDispatch, int workerCount, int targetTaskBudget, bool deterministic, bool usePriorityQueue )
+	private unsafe void Refine2Internal( int rootRefinementSize, ref int subtreeRefinementStartIndex, int subtreeRefinementCount, int subtreeRefinementSize, BufferPool pool, int workerIndex, TaskStack* taskStack, IThreadDispatcher threadDispatcher, bool internallyDispatch, int workerCount, int targetTaskBudget, bool deterministic, bool usePriorityQueue )
 	{
 		//No point refining anything with two leaves. This condition also avoids having to special case for an incomplete root node.
 		if ( LeafCount <= 2 )
@@ -776,7 +776,7 @@ public partial struct Tree
 	public unsafe void Refine2( int rootRefinementSize, ref int subtreeRefinementStartIndex, int subtreeRefinementCount, int subtreeRefinementSize, BufferPool pool, IThreadDispatcher threadDispatcher, bool deterministic = false, bool usePriorityQueue = true )
 	{
 		var taskStack = new TaskStack( pool, threadDispatcher, threadDispatcher.ThreadCount );
-		Refine2( rootRefinementSize, ref subtreeRefinementStartIndex, subtreeRefinementCount, subtreeRefinementSize, pool, 0, &taskStack, threadDispatcher, true, threadDispatcher.ThreadCount, threadDispatcher.ThreadCount, deterministic, usePriorityQueue );
+		Refine2Internal( rootRefinementSize, ref subtreeRefinementStartIndex, subtreeRefinementCount, subtreeRefinementSize, pool, 0, &taskStack, threadDispatcher, true, threadDispatcher.ThreadCount, threadDispatcher.ThreadCount, deterministic, usePriorityQueue );
 		taskStack.Dispose( pool, threadDispatcher );
 	}
 
@@ -801,6 +801,6 @@ public partial struct Tree
 	public unsafe void Refine2( int rootRefinementSize, ref int subtreeRefinementStartIndex, int subtreeRefinementCount, int subtreeRefinementSize,
 		BufferPool pool, IThreadDispatcher threadDispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount = -1, bool deterministic = false, bool usePriorityQueue = true )
 	{
-		Refine2( rootRefinementSize, ref subtreeRefinementStartIndex, subtreeRefinementCount, subtreeRefinementSize, pool, workerIndex, taskStack, threadDispatcher, false, threadDispatcher.ThreadCount, targetTaskCount, deterministic, usePriorityQueue );
+		Refine2Internal( rootRefinementSize, ref subtreeRefinementStartIndex, subtreeRefinementCount, subtreeRefinementSize, pool, workerIndex, taskStack, threadDispatcher, false, threadDispatcher.ThreadCount, targetTaskCount, deterministic, usePriorityQueue );
 	}
 }

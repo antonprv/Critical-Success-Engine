@@ -151,7 +151,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static bool ShouldBlockNormal( in TestTriangle triangle, Vector3 meshSpaceContact, Vector3 meshSpaceNormal )
+		private static bool ShouldBlockNormalInternal( in TestTriangle triangle, Vector3 meshSpaceContact, Vector3 meshSpaceNormal )
 		{
 			//While we don't have a decent way to do truly scaling SIMD operations within the context of a single manifold vs triangle test, we can at least use 4-wide operations
 			//to accelerate each individual contact test. 
@@ -369,7 +369,7 @@ namespace CSPhysics.CollisionDetection
 						for ( int j = 0; j < count; ++j )
 						{
 							ref var targetTriangle = ref activeTriangles[ j ];
-							if ( ShouldBlockNormal( targetTriangle, meshSpaceContact, meshSpaceNormal ) )
+							if ( ShouldBlockNormalInternal( targetTriangle, meshSpaceContact, meshSpaceNormal ) )
 							{
 								sourceTriangle.Blocked = true;
 								sourceTriangle.CorrectedNormal = new Vector3( targetTriangle.NX.X, targetTriangle.NY.X, targetTriangle.NZ.X );
@@ -478,7 +478,7 @@ namespace CSPhysics.CollisionDetection
 							}
 							ref var targetTriangle = ref testTriangles.Values[ triangleIndex ];
 
-							if ( ShouldBlockNormal( targetTriangle, meshSpaceContact, meshSpaceNormal ) )
+							if ( ShouldBlockNormalInternal( targetTriangle, meshSpaceContact, meshSpaceNormal ) )
 							{
 								sourceTriangle.Blocked = true;
 								sourceTriangle.CorrectedNormal = new Vector3( targetTriangle.NX.X, targetTriangle.NY.X, targetTriangle.NZ.X );

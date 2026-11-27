@@ -187,7 +187,7 @@ namespace CSPhysics
 
 			Vector3 travel = end.Position - start.Position;
 			Quaternion delta = Quaternion.Concatenate( Quaternion.Conjugate( start.Orientation ), end.Orientation );
-			BodyVelocity velocity = new BodyVelocity { Linear = travel, Angular = LogVector( delta ) * 2 };
+			BodyVelocity velocity = new BodyVelocity { Linear = travel, Angular = LogVectorInternal( delta ) * 2 };
 			Vector3 size = from.Max - from.Min;
 			float sizeEstimate = FMath.Max( 1e-3f, 0.25f * FMath.Min( size.X, FMath.Min( size.Y, size.Z ) ) );
 			float travelLength = travel.Length();
@@ -279,7 +279,7 @@ namespace CSPhysics
 		public void ShapeChanged( TypedIndex shape ) => _extents.Remove( shape.Packed );
 
 		/// <summary>The vector part of log(q) for a unit quaternion: axis * (angle / 2), the short way round.</summary>
-		private static Vector3 LogVector( Quaternion q )
+		private static Vector3 LogVectorInternal( Quaternion q )
 		{
 			float sign = q.W < 0 ? -1 : 1;
 			Vector3 v = new Vector3( q.X, q.Y, q.Z ) * sign;

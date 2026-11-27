@@ -280,7 +280,7 @@ namespace CSPhysics
 			this.broadPhase = broadPhase;
 			Callbacks = callbacks;
 			predictBoundingBoxesWorker = PredictBoundingBoxesWorker;
-			integrateAfterSubsteppingWorker = IntegrateAfterSubsteppingWorker;
+			integrateAfterSubsteppingWorker = IntegrateAfterSubsteppingWorkerInternal;
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -694,7 +694,7 @@ namespace CSPhysics
 
 		Action<int> integrateAfterSubsteppingWorker;
 		IndexSet constrainedBodies;
-		private void IntegrateAfterSubsteppingWorker( int workerIndex )
+		private void IntegrateAfterSubsteppingWorkerInternal( int workerIndex )
 		{
 			var bundleCount = BundleIndexing.GetBundleCount( bodies.ActiveSet.Count );
 			var substepDt = cachedDt / substepCount;

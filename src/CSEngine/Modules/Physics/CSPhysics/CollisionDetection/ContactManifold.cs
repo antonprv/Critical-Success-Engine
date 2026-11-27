@@ -209,12 +209,12 @@ namespace CSPhysics.CollisionDetection
 		{
 			get
 			{
-				ValidateIndex( contactIndex );
+				ValidateIndexInternal( contactIndex );
 				return Unsafe.Add( ref Contact0, contactIndex );
 			}
 			set
 			{
-				ValidateIndex( contactIndex );
+				ValidateIndexInternal( contactIndex );
 				Unsafe.Add( ref Contact0, contactIndex ) = value;
 			}
 		}
@@ -225,14 +225,14 @@ namespace CSPhysics.CollisionDetection
 		public const int MaximumContactCount = 4;
 
 		[Conditional( "DEBUG" )]
-		private readonly void ValidateIndex( int contactIndex )
+		private readonly void ValidateIndexInternal( int contactIndex )
 		{
 			Debug.Assert( contactIndex >= 0 && contactIndex < Count, "Contact index must be within the contact count." );
 		}
 
 		public void GetContact( int contactIndex, out Vector3 offset, out Vector3 normal, out float depth, out int featureId )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			ref var contact = ref Unsafe.Add( ref Contact0, contactIndex );
 			offset = contact.Offset;
 			normal = contact.Normal;
@@ -242,62 +242,62 @@ namespace CSPhysics.CollisionDetection
 
 		public void GetContact( int contactIndex, out Contact contactData )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			contactData = Unsafe.Add( ref Contact0, contactIndex );
 		}
 
 
 		public float GetDepth( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).Depth;
 		}
 
 		public Vector3 GetNormal( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).Normal;
 		}
 
 		public Vector3 GetOffset( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).Offset;
 		}
 		public int GetFeatureId( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).FeatureId;
 		}
 
 
 		public static ref float GetDepthReference( ref NonconvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).Depth;
 		}
 
 		public static ref Vector3 GetNormalReference( ref NonconvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).Normal;
 		}
 
 		public static ref Vector3 GetOffsetReference( ref NonconvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).Offset;
 		}
 
 		public static ref int GetFeatureIdReference( ref NonconvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).FeatureId;
 		}
 
 		public static ref Contact GetNonconvexContactReference( ref NonconvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex );
 		}
 
@@ -375,7 +375,7 @@ namespace CSPhysics.CollisionDetection
 			}
 			set
 			{
-				ValidateIndex( contactIndex );
+				ValidateIndexInternal( contactIndex );
 				ref var target = ref Unsafe.Add( ref Contact0, contactIndex );
 				target.Offset = value.Offset;
 				Normal = value.Normal;
@@ -385,7 +385,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[Conditional( "DEBUG" )]
-		private void ValidateIndex( int contactIndex )
+		private void ValidateIndexInternal( int contactIndex )
 		{
 			Debug.Assert( contactIndex >= 0 && contactIndex < Count, "Contact index must be within the contact count." );
 		}
@@ -401,7 +401,7 @@ namespace CSPhysics.CollisionDetection
 		/// Feature ids represent which parts of the collidables formed the contact and can be used to track unique contacts across frames.</param>
 		public void GetContact( int contactIndex, out Vector3 offset, out Vector3 normal, out float depth, out int featureId )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			ref var contact = ref Unsafe.Add( ref Contact0, contactIndex );
 			offset = contact.Offset;
 			normal = Normal;
@@ -410,7 +410,7 @@ namespace CSPhysics.CollisionDetection
 		}
 		public void GetContact( int contactIndex, out Contact contactData )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			ref var contact = ref Unsafe.Add( ref Contact0, contactIndex );
 			contactData.Offset = contact.Offset;
 			contactData.Normal = Normal;
@@ -420,24 +420,24 @@ namespace CSPhysics.CollisionDetection
 		}
 		public float GetDepth( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).Depth;
 		}
 
 		public Vector3 GetNormal( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Normal;
 		}
 
 		public Vector3 GetOffset( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).Offset;
 		}
 		public int GetFeatureId( int contactIndex )
 		{
-			ValidateIndex( contactIndex );
+			ValidateIndexInternal( contactIndex );
 			return Unsafe.Add( ref Contact0, contactIndex ).FeatureId;
 		}
 		public static void FastRemoveAt( ref ConvexContactManifold manifold, int index )
@@ -451,25 +451,25 @@ namespace CSPhysics.CollisionDetection
 
 		public static ref float GetDepthReference( ref ConvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).Depth;
 		}
 
 		public static ref Vector3 GetNormalReference( ref ConvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref manifold.Normal;
 		}
 
 		public static ref Vector3 GetOffsetReference( ref ConvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).Offset;
 		}
 
 		public static ref int GetFeatureIdReference( ref ConvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex ).FeatureId;
 		}
 
@@ -480,7 +480,7 @@ namespace CSPhysics.CollisionDetection
 
 		public static ref ConvexContact GetConvexContactReference( ref ConvexContactManifold manifold, int contactIndex )
 		{
-			manifold.ValidateIndex( contactIndex );
+			manifold.ValidateIndexInternal( contactIndex );
 			return ref Unsafe.Add( ref manifold.Contact0, contactIndex );
 		}
 	}

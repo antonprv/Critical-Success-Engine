@@ -121,7 +121,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipTriangleEdgeAgainstPlanes( in Vector3Wide edgeDirection, in Vector3Wide triangleEdgeStartToBoxEdgeAnchor0, in Vector3Wide triangleEdgeStartToBoxEdgeAnchor1,
+		private static void ClipTriangleEdgeAgainstPlanesInternal( in Vector3Wide edgeDirection, in Vector3Wide triangleEdgeStartToBoxEdgeAnchor0, in Vector3Wide triangleEdgeStartToBoxEdgeAnchor1,
 			in Vector3Wide boxEdgePlaneNormal, out Vector<float> min, out Vector<float> max )
 		{
 			Vector3Wide.Dot( triangleEdgeStartToBoxEdgeAnchor0, boxEdgePlaneNormal, out var distance0 );
@@ -143,15 +143,15 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipTriangleEdgeAgainstBoxFace( in Vector3Wide edgeStart, in Vector3Wide edgeDirection, in Vector<int> edgeId,
+		private static void ClipTriangleEdgeAgainstBoxFaceInternal( in Vector3Wide edgeStart, in Vector3Wide edgeDirection, in Vector<int> edgeId,
 			in Vector3Wide boxVertex00, in Vector3Wide boxVertex11, in Vector3Wide edgePlaneNormalX, in Vector3Wide edgePlaneNormalY,
 			in Vector3Wide triangleCenter, in Vector3Wide triangleTangentX, in Vector3Wide triangleTangentY,
 			in Vector<int> allowContacts, ref ManifoldCandidate candidates, ref Vector<int> candidateCount, int pairCount )
 		{
 			Vector3Wide.Subtract( boxVertex00, edgeStart, out var triangleEdgeStartToV00 );
 			Vector3Wide.Subtract( boxVertex11, edgeStart, out var triangleEdgeStartToV11 );
-			ClipTriangleEdgeAgainstPlanes( edgeDirection, triangleEdgeStartToV00, triangleEdgeStartToV11, edgePlaneNormalX, out var minX, out var maxX );
-			ClipTriangleEdgeAgainstPlanes( edgeDirection, triangleEdgeStartToV00, triangleEdgeStartToV11, edgePlaneNormalY, out var minY, out var maxY );
+			ClipTriangleEdgeAgainstPlanesInternal( edgeDirection, triangleEdgeStartToV00, triangleEdgeStartToV11, edgePlaneNormalX, out var minX, out var maxX );
+			ClipTriangleEdgeAgainstPlanesInternal( edgeDirection, triangleEdgeStartToV00, triangleEdgeStartToV11, edgePlaneNormalY, out var minY, out var maxY );
 			var min = FMathWide.Max( minX, minY );
 			var max = FMathWide.Min( Vector<float>.One, FMathWide.Min( maxX, maxY ) );
 			Vector3Wide.Scale( edgeDirection, min, out var minLocation );
@@ -189,7 +189,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ClipTriangleEdgesAgainstBoxFace(
+		private static void ClipTriangleEdgesAgainstBoxFaceInternal(
 			in Vector3Wide a, in Vector3Wide b, in Vector3Wide c, in Vector3Wide triangleCenter, in Vector3Wide triangleTangentX, in Vector3Wide triangleTangentY,
 			in Vector3Wide ab, in Vector3Wide bc, in Vector3Wide ca,
 			in Vector3Wide boxVertex00, in Vector3Wide boxVertex11, in Vector3Wide boxTangentX, in Vector3Wide boxTangentY, in Vector3Wide contactNormal,
@@ -212,9 +212,9 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			//Note that winding is important- need to follow the edge vectors consistently so that the max of one edge butts up against the min of the next edge.
 			//We assume that when deciding what contacts to create for each edge (only max endpoints generate contacts when unbounded by a box face).
 			var baseId = new Vector<int>( 4 );
-			ClipTriangleEdgeAgainstBoxFace( a, ab, baseId, boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
-			ClipTriangleEdgeAgainstBoxFace( b, bc, baseId + Vector<int>.One, boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
-			ClipTriangleEdgeAgainstBoxFace( c, ca, baseId + new Vector<int>( 2 ), boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
+			ClipTriangleEdgeAgainstBoxFaceInternal( a, ab, baseId, boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
+			ClipTriangleEdgeAgainstBoxFaceInternal( b, bc, baseId + Vector<int>.One, boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
+			ClipTriangleEdgeAgainstBoxFaceInternal( c, ca, baseId + new Vector<int>( 2 ), boxVertex00, boxVertex11, edgePlaneNormalX, edgePlaneNormalY, triangleCenter, triangleTangentX, triangleTangentY, allowContacts, ref candidates, ref candidateCount, pairCount );
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -660,7 +660,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 
 			//Note that triangle edges will also add triangle vertices that are within the box's bounds, so no triangle vertex case is required.
 			//Note that these functions will have to check capacity since we might have added up to four contacts in the box vertex pass.
-			ClipTriangleEdgesAgainstBoxFace( vA, vB, vC, localTriangleCenter, triangleTangentX, triangleTangentY, ab, bc, ca,
+			ClipTriangleEdgesAgainstBoxFaceInternal( vA, vB, vC, localTriangleCenter, triangleTangentX, triangleTangentY, ab, bc, ca,
 				boxVertex00, boxVertex11, boxTangentX, boxTangentY, localNormal, allowContacts, ref candidates, ref candidateCount, pairCount );
 
 			Vector3Wide.Subtract( boxFaceCenter, localTriangleCenter, out var faceCenterBToFaceCenterA );
