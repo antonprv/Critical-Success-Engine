@@ -777,14 +777,25 @@ it( "requires a versioned map settings document with a string map ID", () => {
 	}
 } );
 it( "orders a startup map first and rejects a stale startup ID", () => {
-	const root = mkdtempSync( join( tmpdir(), "cse-map-startup-" ) );
+	const fixture = mkdtempSync( join( tmpdir(), "cse-map-startup-" ) );
+	const root = join( fixture, "Game" );
 	const path = join( root, "Content", "Maps.json" );
 	const project = {
 		File: join( root, "Game.cseproject" ), Directory: root,
-		Project: ParseProject( '{"Name":"Game"}' ),
+		Project: ParseProject( JSON.stringify( {
+			Name: "Game", Modules: [
+				{ Name: "Game", Entry: "Source/Game.ts" },
+				{ Name: "Shared", Entry: "../Shared/Source/Shared.ts" },
+				{ Name: "Parent", Entry: "../Source/Parent.ts" },
+			],
+		} ) ),
 	};
 	try {
-		mkdirSync( join( root, "Content" ) );
+		mkdirSync( join( root, "Content" ), { recursive: true } );
+		const shared = join( fixture, "Shared", "Content" );
+		mkdirSync( shared, { recursive: true } );
+		writeFileSync( join( shared, "Shared.csemap" ),
+			JSON.stringify( { ...MapDocument, id: "shared" } ) );
 		for ( const id of ["arena", "training"] ) {
 			writeFileSync( join( root, "Content", id + ".csemap" ),
 				JSON.stringify( { ...MapDocument, id } ) );
@@ -795,14 +806,14 @@ it( "orders a startup map first and rejects a stale startup ID", () => {
 			path, JSON.stringify( { FileVersion: 1, LoadFirst } ),
 		);
 
-		expect( ids() ).toEqual( ["arena", "training"] );
+		expect( ids() ).toEqual( ["arena", "training", "shared"] );
 		configure( "" );
-		expect( ids() ).toEqual( ["arena", "training"] );
-		configure( "training" );
-		expect( ids() ).toEqual( ["training", "arena"] );
+		expect( ids() ).toEqual( ["arena", "training", "shared"] );
+		configure( "shared" );
+		expect( ids() ).toEqual( ["shared", "arena", "training"] );
 		configure( "deleted" );
 		expect( ids ).toThrow( 'Startup map "deleted" was not found.' );
 	} finally {
-		rmSync( root, { recursive: true, force: true } );
+		rmSync( fixture, { recursive: true, force: true } );
 	}
 } );
