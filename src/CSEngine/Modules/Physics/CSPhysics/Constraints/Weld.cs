@@ -82,7 +82,7 @@ namespace CSPhysics.Constraints
 	public struct WeldFunctions : ITwoBodyConstraintFunctions<WeldPrestepData, WeldAccumulatedImpulses>
 	{
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		private static void ApplyImpulse( in BodyInertiaWide inertiaA, in BodyInertiaWide inertiaB, in Vector3Wide offset, in Vector3Wide orientationCSI, in Vector3Wide offsetCSI, ref BodyVelocityWide velocityA, ref BodyVelocityWide velocityB )
+		private static void ApplyImpulseInternal( in BodyInertiaWide inertiaA, in BodyInertiaWide inertiaB, in Vector3Wide offset, in Vector3Wide orientationCSI, in Vector3Wide offsetCSI, ref BodyVelocityWide velocityA, ref BodyVelocityWide velocityB )
 		{
 			//Recall the jacobians:
 			//J = [ 0, I,                                          0, -I ]
@@ -116,7 +116,7 @@ namespace CSPhysics.Constraints
 			ref WeldPrestepData prestep, ref WeldAccumulatedImpulses accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
 			Transform( prestep.LocalOffset, orientationA, out var offset );
-			ApplyImpulse( inertiaA, inertiaB, offset, accumulatedImpulses.Orientation, accumulatedImpulses.Offset, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( inertiaA, inertiaB, offset, accumulatedImpulses.Orientation, accumulatedImpulses.Offset, ref wsvA, ref wsvB );
 		}
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static void Solve( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, float dt, float inverseDt,
@@ -205,7 +205,7 @@ namespace CSPhysics.Constraints
 			accumulatedImpulses.Offset.Y += offsetCSI.Y;
 			accumulatedImpulses.Offset.Z += offsetCSI.Z;
 
-			ApplyImpulse( inertiaA, inertiaB, offset, orientationCSI, offsetCSI, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( inertiaA, inertiaB, offset, orientationCSI, offsetCSI, ref wsvA, ref wsvB );
 		}
 
 

@@ -100,7 +100,7 @@ namespace CSPhysics.Constraints.Contact
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void CopyContactData( int contactCount, ref NonconvexContactPrestepData sourceContacts, ref NonconvexConstraintContactData targetContacts )
+		private static void CopyContactDataInternal( int contactCount, ref NonconvexContactPrestepData sourceContacts, ref NonconvexConstraintContactData targetContacts )
 		{
 			for ( int i = 0; i < contactCount; ++i )
 			{
@@ -134,7 +134,7 @@ namespace CSPhysics.Constraints.Contact
 
 			ref var descriptionContacts = ref TDescription.GetFirstContact( ref description );
 			ref var prestepContacts = ref TPrestep.GetContact( ref prestep, 0 );
-			CopyContactData( TPrestep.ContactCount, ref prestepContacts, ref descriptionContacts );
+			CopyContactDataInternal( TPrestep.ContactCount, ref prestepContacts, ref descriptionContacts );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -158,7 +158,7 @@ namespace CSPhysics.Constraints.Contact
 
 			ref var descriptionContacts = ref TDescription.GetFirstContact( ref description );
 			ref var prestepContacts = ref TPrestep.GetContact( ref prestep, 0 );
-			CopyContactData( TPrestep.ContactCount, ref prestepContacts, ref descriptionContacts );
+			CopyContactDataInternal( TPrestep.ContactCount, ref prestepContacts, ref descriptionContacts );
 		}
 	}
 
