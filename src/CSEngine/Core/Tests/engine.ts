@@ -4,10 +4,10 @@
 import { SentCommands } from "./SentCommands";
 import { DataAssets } from "../Source/Engine/Data/DataAsset";
 import {
-	MemoryBackend,
-	SettingsStorage,
+	CSMemoryBackend,
+	CSSettingsStorage,
 } from "../Source/Engine/Storage/SettingsStorage";
-import { SettingsService } from "../Source/Engine/Services/SettingsService";
+import { CSSettingsService } from "../Source/Engine/Services/SettingsService";
 import { CheatsService } from "../Source/Engine/Services/CheatsService";
 import { TestProjectInput } from "./InputFixture";
 import { vi } from "vitest";
@@ -125,9 +125,9 @@ export function MakeEngine() {
 		Render: new RenderService( ports.render as never ),
 		Input: input,
 		Ui: new UiService( ports.ui as never ),
-		Settings: new SettingsService(),
+		Settings: new CSSettingsService(),
 		Cheats: new CheatsService(),
-		Storage: new SettingsStorage( new MemoryBackend() ),
+		Storage: new CSSettingsStorage( new CSMemoryBackend() ),
 		// no project data: components use their classes' defaults (a test gives
 		// its own)
 		Data: DataAssets.Loaded( {} ),

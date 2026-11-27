@@ -5,8 +5,8 @@ import type { CSDataStream } from "@cse/datastream";
 import type { CSContainer } from "@cse/di";
 import type { ScriptRuntime } from "@cse/scripting";
 import type { DataAssets } from "../Data/DataAsset";
-import type { SettingsStorage } from "../Storage/SettingsStorage";
-import type { SettingsService } from "../Services/SettingsService";
+import type { CSSettingsStorage } from "../Storage/SettingsStorage";
+import type { CSSettingsService } from "../Services/SettingsService";
 import type { CheatsService } from "../Services/CheatsService";
 import type { AudioService } from "../Services/AudioService";
 import type { InputService } from "../Services/InputService";
@@ -51,7 +51,7 @@ export interface IEngineContext {
 	 * Game settings: the engine's general ones and the current game's own (the
 	 * player changes them in the menu).
 	 */
-	readonly Settings: SettingsService;
+	readonly Settings: CSSettingsService;
 	/**
 	 * The game's cheats: commands of the developer console (`~`) that the game
 	 * logic runs; none in a Prod build.
@@ -61,7 +61,7 @@ export interface IEngineContext {
 	 * Where the project keeps what the player chose (as Unity's PlayerPrefs):
 	 * JSON by key, kept between sessions.
 	 */
-	readonly Storage: SettingsStorage;
+	readonly Storage: CSSettingsStorage;
 	/**
 	 * The project's data assets (.csedata), loaded at start: typed parameters
 	 * editable without a rebuild.

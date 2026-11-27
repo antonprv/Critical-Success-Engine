@@ -6,8 +6,8 @@ import type EngineModule from "../Engine/EngineModule";
 import { ModuleManager } from "../Engine/Modules/ModuleManager";
 import { InitEngine } from "../Engine/Modules/Plugins";
 import {
-	IndexedDbBackend,
-	SettingsStorage,
+	CSIndexedDbBackend,
+	CSSettingsStorage,
 } from "../Engine/Storage/SettingsStorage";
 import { CSGameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
@@ -44,8 +44,8 @@ for ( const module of EngineModules ) {
 }
 // What the player chose (settings, rebound controls), kept between sessions:
 // IndexedDB, one database per project.
-const storage = new SettingsStorage(
-	new IndexedDbBackend( `cse:${ GameProject.Name }` ),
+const storage = new CSSettingsStorage(
+	new CSIndexedDbBackend( `cse:${ GameProject.Name }` ),
 );
 const started = Task.WhenAll(
 	[InitEngine( GameProject, InstalledPlugins, modules ), storage.Open()],

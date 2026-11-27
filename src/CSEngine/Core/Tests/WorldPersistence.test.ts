@@ -9,13 +9,13 @@ import {
 } from "@cse/world-persistence";
 import { expect, it, vi } from "vitest";
 import { Encode } from "../../Modules/Common/DataStream/Source/MessagePack.ts";
-import { IndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
+import { CSIndexedDbBackend } from "../Source/Engine/Storage/SettingsStorage";
 import SaveModule from "../../Modules/Engine/Save/Source/SaveModule.ts";
 
 const door = { locationId: "town", instanceId: "east", localEntityId: "door" };
 
 it( "prepares the configured exit checkpoint through the Save module", async () => {
-	const backend = new IndexedDbBackend( "world-save-module-exit", indexedDB, true );
+	const backend = new CSIndexedDbBackend( "world-save-module-exit", indexedDB, true );
 	const storage = new StorageSubsystem( backend );
 	const save = new SaveSubsystem( storage );
 	const module = new SaveModule();
@@ -37,7 +37,7 @@ it( "prepares the configured exit checkpoint through the Save module", async () 
 } );
 
 it( "allows a failed final checkpoint to be retried without restarting autosave", async () => {
-	const backend = new IndexedDbBackend( "world-exit-retry", indexedDB, true );
+	const backend = new CSIndexedDbBackend( "world-exit-retry", indexedDB, true );
 	const storage = new StorageSubsystem( backend );
 	const save = new SaveSubsystem( storage );
 	let progress = 6;
@@ -61,7 +61,7 @@ it( "commits one final autosave after an in-flight write", async () => {
 	vi.useFakeTimers();
 	try {
 		let finishWrite!: () => void;
-		const backend = new IndexedDbBackend( "world-exit-save", indexedDB, true );
+		const backend = new CSIndexedDbBackend( "world-exit-save", indexedDB, true );
 		const write = vi.spyOn( backend, "Write" ).mockImplementationOnce(
 			() => new Promise<void>( resolve => {
 				finishWrite = resolve;
@@ -125,7 +125,7 @@ it( "retries autosave after failure, waits for writes and stops scheduling", asy
 
 it( "migrates a legacy piece and preserves loaded state on incompatible versions", async () => {
 	const storage = new StorageSubsystem(
-		new IndexedDbBackend( "world-save-migration", indexedDB, true ),
+		new CSIndexedDbBackend( "world-save-migration", indexedDB, true ),
 	);
 	const records = storage.Scope( "game-saves" );
 	await records.Write( "old", [2, "Old", 1, [["progress", 3], ["other", false]]] );
@@ -147,7 +147,7 @@ it( "migrates a legacy piece and preserves loaded state on incompatible versions
 
 it( "lists old and new saves, resumes the latest and deletes it", async () => {
 	const storage = new StorageSubsystem(
-		new IndexedDbBackend( "world-save-catalog", indexedDB, true ),
+		new CSIndexedDbBackend( "world-save-catalog", indexedDB, true ),
 	);
 	const save = new SaveSubsystem( storage );
 	expect( await save.LoadLatest() ).toBe( false );
@@ -180,7 +180,7 @@ it( "lists old and new saves, resumes the latest and deletes it", async () => {
 
 it( "restores a world piece and keeps a committed save after capture fails", async () => {
 	const open = () => new SaveSubsystem( new StorageSubsystem(
-		new IndexedDbBackend( "world-save-record", indexedDB, true ),
+		new CSIndexedDbBackend( "world-save-record", indexedDB, true ),
 	) );
 	const save = open();
 	save.Register( "positions", async () => Array.from( WriteWorldPositionSave(
@@ -205,7 +205,7 @@ it( "restores a world piece and keeps a committed save after capture fails", asy
 } );
 
 it( "isolates world snapshots from other namespaces and legacy entries", async () => {
-	const backend = new IndexedDbBackend( "scoped-world-position", indexedDB, true );
+	const backend = new CSIndexedDbBackend( "scoped-world-position", indexedDB, true );
 	const storage = new StorageSubsystem( backend );
 	const world = storage.Scope( "world" );
 	const other = storage.Scope( "world:other" );
@@ -222,7 +222,7 @@ it( "isolates world snapshots from other namespaces and legacy entries", async (
 } );
 
 it( "reads only the requested world snapshot from IndexedDB", async () => {
-	const backend = new IndexedDbBackend( "world-position-test", indexedDB, true );
+	const backend = new CSIndexedDbBackend( "world-position-test", indexedDB, true );
 	const store = new WorldPositionStore( backend, "town" );
 	const load = vi.spyOn( backend, "Load" );
 	expect( ( await store.Load() )( door ) ).toBeUndefined();

@@ -12,8 +12,8 @@ import {
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSInputBindings } from "../Input/InputBindings";
 import { DataAssets } from "../Data/DataAsset";
-import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
-import { SettingsService } from "../Services/SettingsService";
+import { CSMemoryBackend, CSSettingsStorage } from "../Storage/SettingsStorage";
+import { CSSettingsService } from "../Services/SettingsService";
 import type { FProjectInput } from "../Input/InputActions";
 import { CSChannelHub } from "../Core/Channels";
 import { CheatsService } from "../Services/CheatsService";
@@ -158,7 +158,7 @@ export class CSGameLogicRuntime {
 		registry: SceneRegistry,
 		channels: CSChannelHub = new CSChannelHub(),
 		input: FProjectInput = { Manifests: {}, Default: "" },
-		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
+		storage: CSSettingsStorage = new CSSettingsStorage( new CSMemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),
 		scripts: FScriptsLoader | null = null,
 		installers: readonly CSInstaller<IEngineContext>[] = [],
@@ -211,7 +211,7 @@ export class CSGameLogicRuntime {
 			Render: this._render,
 			Input: this._input,
 			Ui: this._ui,
-			Settings: new SettingsService( this._channels, storage ),
+			Settings: new CSSettingsService( this._channels, storage ),
 			Cheats: new CheatsService( this._channels ),
 			Storage: storage,
 			Data: data,

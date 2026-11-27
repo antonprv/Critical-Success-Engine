@@ -6,7 +6,7 @@ import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	GeneralSettings,
 	SettingsChannel,
-	SettingsService,
+	CSSettingsService,
 	type FSettingDefinition,
 } from "../Source/Engine/Services/SettingsService";
 
@@ -44,7 +44,7 @@ function Wired() {
 			sent.push( payload as never );
 		}
 	} );
-	return { channels, sent, settings: new SettingsService( channels ) };
+	return { channels, sent, settings: new CSSettingsService( channels ) };
 }
 
 describe(
@@ -106,17 +106,17 @@ describe(
 			+ "kept",
 			async () => {
 				const {
-					MemoryBackend,
-					SettingsStorage,
+					CSMemoryBackend,
+					CSSettingsStorage,
 				} = await import( "../Source/Engine/Storage/SettingsStorage" );
-				const storage = new SettingsStorage( new MemoryBackend() );
+				const storage = new CSSettingsStorage( new CSMemoryBackend() );
 				await storage.Open();
 				storage.Set(
 					"Settings",
 					{ MouseSensitivity: 2, FieldOfView: 85, Bogus: "x" },
 				);
 				const channels = new CSChannelHub();
-				const settings = new SettingsService( channels, storage );
+				const settings = new CSSettingsService( channels, storage );
 				expect( settings.Number( "MouseSensitivity" ) ).toBe( 2 );
 				expect( settings.Declare( Fov ) ).toBe( 85 );
 				channels.Deliver(
@@ -133,7 +133,7 @@ describe(
 				storage.Set( "Settings", "broken" as never );
 				// a broken entry: defaults
 				expect(
-					new SettingsService( undefined, storage ).Number(
+					new CSSettingsService( undefined, storage ).Number(
 						"MouseSensitivity",
 					),
 				).toBe( 1 );
@@ -187,7 +187,7 @@ describe(
 				+ "options "
 			+ "takes nothing",
 			() => {
-				const settings = new SettingsService();
+				const settings = new CSSettingsService();
 				settings.Declare(
 					{
 						Key: "Halves",
@@ -217,7 +217,7 @@ describe(
 		it(
 			"works without a page (a test engine): nothing is sent anywhere",
 			() => {
-				const settings = new SettingsService();
+				const settings = new CSSettingsService();
 				settings.Declare( EdgeScroll );
 				settings.Set( "EdgeScroll", true );
 				expect( settings.Toggle( "EdgeScroll" ) ).toBe( true );

@@ -1,12 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as StorageApi from "../Source/Engine/Storage/SettingsStorage";
+import * as SettingsApi from "../Source/Engine/Services/SettingsService";
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import {
-	IndexedDbBackend,
-	MemoryBackend,
-	SettingsStorage,
+	CSIndexedDbBackend,
+	CSMemoryBackend,
+	CSSettingsStorage,
 	type IStorageBackend,
 } from "../Source/Engine/Storage/SettingsStorage";
 import { Decode } from "@cse/datastream";
@@ -15,7 +17,7 @@ let databases = 0;
 const Fresh = () => `test-${ ++databases }`;
 
 it( "rejects an IndexedDB write aborted after the request succeeds", async () => {
-	const backend = new IndexedDbBackend( Fresh(), indexedDB, false );
+	const backend = new CSIndexedDbBackend( Fresh(), indexedDB, false );
 	await backend.Write( "Position", 1 );
 	const put = IDBObjectStore.prototype.put;
 	const abortWrite = vi.spyOn( IDBObjectStore.prototype, "put" )
@@ -45,7 +47,7 @@ describe(
 				+ "key "
 			+ "gives the fallback",
 			async () => {
-				const storage = new SettingsStorage( new MemoryBackend() );
+				const storage = new CSSettingsStorage( new CSMemoryBackend() );
 				await storage.Open();
 				expect( storage.Get( "Settings", { MouseSensitivity: 1 } ) )
 					.toEqual( { MouseSensitivity: 1 } );
@@ -70,7 +72,7 @@ describe(
 				+ "what "
 			+ "is stored",
 			async () => {
-				const storage = new SettingsStorage( new MemoryBackend() );
+				const storage = new CSSettingsStorage( new CSMemoryBackend() );
 				await storage.Open();
 				const value = { List: [1, 2] };
 				storage.Set( "Thing", value );
@@ -93,8 +95,8 @@ describe(
 				const flags = globalThis as { __DEV__?: boolean; };
 
 				flags.__DEV__ = false;
-				const storage = new SettingsStorage(
-					new IndexedDbBackend( name ),
+				const storage = new CSSettingsStorage(
+					new CSIndexedDbBackend( name ),
 				);
 
 				flags.__DEV__ = true;
@@ -135,7 +137,7 @@ describe(
 				// a development build's write (or where nothing defines
 				// __DEV__): readable text
 				delete flags.__DEV__;
-				const dev = new SettingsStorage( new IndexedDbBackend( name ) );
+				const dev = new CSSettingsStorage( new CSIndexedDbBackend( name ) );
 
 				flags.__DEV__ = true;
 
@@ -144,8 +146,8 @@ describe(
 				await dev.Flush();
 				expect( await read( "Dev" ) ).toBe( "{\"Text\":\"yes\"}" );
 				database.close();
-				const again = new SettingsStorage(
-					new IndexedDbBackend( name ),
+				const again = new CSSettingsStorage(
+					new CSIndexedDbBackend( name ),
 				);
 				await again.Open();
 				expect( again.Get( "Dev", {} ) ).toEqual( { Text: "yes" } );
@@ -161,8 +163,8 @@ describe(
 			+ "same database); projects don't share",
 			async () => {
 				const name = Fresh();
-				const first = new SettingsStorage(
-					new IndexedDbBackend( name ),
+				const first = new CSSettingsStorage(
+					new CSIndexedDbBackend( name ),
 				);
 				await first.Open();
 				expect( first.Backend ).toBe( "IndexedDB" );
@@ -183,8 +185,8 @@ describe(
 				first.Set( "Gone", 1 );
 				first.Delete( "Gone" );
 				await first.Flush();
-				const again = new SettingsStorage(
-					new IndexedDbBackend( name ),
+				const again = new CSSettingsStorage(
+					new CSIndexedDbBackend( name ),
 				);
 				await again.Open();
 				expect( again.Get( "Settings", {} ) )
@@ -203,8 +205,8 @@ describe(
 						},
 					);
 				expect( again.Has( "Gone" ) ).toBe( false );
-				const other = new SettingsStorage(
-					new IndexedDbBackend( Fresh() ),
+				const other = new CSSettingsStorage(
+					new CSIndexedDbBackend( Fresh() ),
 				);
 				await other.Open();
 				expect( other.Keys ).toEqual( [] );
@@ -224,7 +226,7 @@ describe(
 					Write: () => Promise.resolve(),
 					Remove: () => Promise.resolve(),
 				};
-				const storage = new SettingsStorage( broken );
+				const storage = new CSSettingsStorage( broken );
 				await storage.Open();
 				expect( [storage.Backend, storage.Problem] )
 					.toEqual( ["Memory", "Broken: blocked by the browser"] );
@@ -237,18 +239,18 @@ describe(
 					Write: () => Promise.reject( new Error( "quota" ) ),
 					Remove: () => Promise.reject( new Error( "quota" ) ),
 				};
-				const flaky = new SettingsStorage( failingWrites );
+				const flaky = new CSSettingsStorage( failingWrites );
 				await flaky.Open();
 				flaky.Set( "A", 1 );
 				flaky.Delete( "A" );
 				// a failed write doesn't stop the next ones or break the cache
 				await flaky.Flush();
 				expect( flaky.Problem ).toBe( "Flaky: quota" );
-				expect( new IndexedDbBackend( "x", undefined ).Name )
+				expect( new CSIndexedDbBackend( "x", undefined ).Name )
 					.toBe( "IndexedDB" );
 				// a platform without IndexedDB
-				const missing = new SettingsStorage(
-					new IndexedDbBackend( "x", null ),
+				const missing = new CSSettingsStorage(
+					new CSIndexedDbBackend( "x", null ),
 				);
 				await missing.Open();
 				expect( [missing.Backend, missing.Problem] )
@@ -260,7 +262,7 @@ describe(
 			"exports everything as one readable JSON and imports it back (a "
 			+ "player's own backup); a bad file changes nothing",
 			async () => {
-				const storage = new SettingsStorage( new MemoryBackend() );
+				const storage = new CSSettingsStorage( new CSMemoryBackend() );
 				await storage.Open();
 				storage.Set( "Settings", { InvertLook: true } );
 				const text = storage.Export();
@@ -268,7 +270,7 @@ describe(
 					.toEqual( { Settings: { InvertLook: true } } );
 				// indented: a person can read it
 				expect( text ).toContain( "\n  " );
-				const other = new SettingsStorage( new MemoryBackend() );
+				const other = new CSSettingsStorage( new CSMemoryBackend() );
 				await other.Open();
 				other.Set( "Old", 1 );
 				other.Import( text );
@@ -340,8 +342,8 @@ describe( "SettingsStorage when IndexedDB fails", () => {
 	}
 
 	it( "a database that won't open: memory, and why", async () => {
-		const storage = new SettingsStorage(
-			new IndexedDbBackend( "x", Flaky( true ) ),
+		const storage = new CSSettingsStorage(
+			new CSIndexedDbBackend( "x", Flaky( true ) ),
 		);
 		await storage.Open();
 		expect( [storage.Backend, storage.Problem] )
@@ -349,8 +351,8 @@ describe( "SettingsStorage when IndexedDB fails", () => {
 	} );
 
 	it( "reads that fail: memory, and why", async () => {
-		const storage = new SettingsStorage(
-			new IndexedDbBackend( "x", Flaky( false ) ),
+		const storage = new CSSettingsStorage(
+			new CSIndexedDbBackend( "x", Flaky( false ) ),
 		);
 		await storage.Open();
 		expect( storage.Problem ).toBe( "IndexedDB: read failed" );
@@ -359,11 +361,22 @@ describe( "SettingsStorage when IndexedDB fails", () => {
 	it(
 		"writes that fail: the cache keeps the value, and the problem is told",
 		async () => {
-			const backend = new IndexedDbBackend( "x", Flaky( false ) );
+			const backend = new CSIndexedDbBackend( "x", Flaky( false ) );
 			await expect( backend.Write( "A", 1 ) ).rejects
 				.toThrow( "write failed" );
 			await expect( backend.Remove( "A" ) ).rejects
 				.toThrow( "write failed" );
 		},
 	);
+} );
+
+it( "keeps legacy settings exports on the same constructors", () => {
+	expect( StorageApi.SettingsStorage )
+		.toBe( StorageApi.CSSettingsStorage );
+	expect( StorageApi.MemoryBackend )
+		.toBe( StorageApi.CSMemoryBackend );
+	expect( StorageApi.IndexedDbBackend )
+		.toBe( StorageApi.CSIndexedDbBackend );
+	expect( SettingsApi.SettingsService )
+		.toBe( SettingsApi.CSSettingsService );
 } );

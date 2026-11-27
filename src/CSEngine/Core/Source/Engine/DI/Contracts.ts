@@ -10,9 +10,9 @@ import type { SceneManager } from "../Scenes/SceneManager";
 import type { CSMapLoader } from "../Scenes/CSMapLoader";
 import type { InputService } from "../Services/InputService";
 import type { RenderService } from "../Services/RenderService";
-import type { SettingsService } from "../Services/SettingsService";
+import type { CSSettingsService } from "../Services/SettingsService";
 import type { UiService } from "../Services/UiService";
-import type { SettingsStorage } from "../Storage/SettingsStorage";
+import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 
 // The core's subsystems as contracts: a component asks for the interface
 // (`@Inject( IInputSubsystem ) private readonly _input!: IInputSubsystem;`),
@@ -38,14 +38,14 @@ export const IRenderSubsystem = Contract<IRenderSubsystem>(
 export type IUiSubsystem = TPublicOf<UiService>;
 export const IUiSubsystem = Contract<IUiSubsystem>( "IUiSubsystem" );
 
-/** The game's settings: the engine's and the game's own (SettingsService). */
-export type ISettingsSubsystem = TPublicOf<SettingsService>;
+/** The game's settings: the engine's and the game's own (CSSettingsService). */
+export type ISettingsSubsystem = TPublicOf<CSSettingsService>;
 export const ISettingsSubsystem = Contract<ISettingsSubsystem>(
 	"ISettingsSubsystem",
 );
 
-/** What the player chose, kept between sessions (SettingsStorage). */
-export type IStorage = TPublicOf<SettingsStorage>;
+/** What the player chose, kept between sessions (CSSettingsStorage). */
+export type IStorage = TPublicOf<CSSettingsStorage>;
 export const IStorage = Contract<IStorage>( "IStorage" );
 
 /** The project's data assets (DataAssets). */

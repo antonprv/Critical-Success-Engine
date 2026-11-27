@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SettingsStorage } from "../Storage/SettingsStorage";
+import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 import type { InputService } from "../Services/InputService";
 import {
 	TouchKindOf,
@@ -14,7 +14,7 @@ import {
 /**
  * The game side of the controls screen: on the "input" plugin channel it tells
  * the page the manifest in use, its action maps and their bindings, and applies
- * the player's rebinding - kept at once in the SettingsStorage (key "Input").
+ * the player's rebinding - kept at once in the CSSettingsStorage (key "Input").
  */
 
 export const InputChannel = "input";
@@ -67,7 +67,7 @@ export class CSInputBindings {
 
 	public constructor(
 		private readonly _input: InputService,
-		private readonly _storage: SettingsStorage,
+		private readonly _storage: CSSettingsStorage,
 		private readonly _channels: IInputBindingChannels,
 	) {
 		this._system = _input.System;

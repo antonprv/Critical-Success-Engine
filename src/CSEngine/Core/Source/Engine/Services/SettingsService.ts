@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { FJsonValue, SettingsStorage } from "../Storage/SettingsStorage";
+import type { FJsonValue, CSSettingsStorage } from "../Storage/SettingsStorage";
 
 /**
  * Game settings the player changes in the pause menu. The engine's general ones
  * (touch controls, mouse sensitivity...) are always there; a game's own are
  * declared by the components that use them when their scene starts, and go with
  * the scene (the player's values stay). The player's values live in the
- * SettingsStorage (key "Settings"); the page shows the settings and sends
+ * CSSettingsStorage (key "Settings"); the page shows the settings and sends
  * changes over the "settings" plugin channel.
  */
 
@@ -115,7 +115,7 @@ function Fit( definition: FSettingDefinition, value: unknown ): FSettingValue
 	}
 }
 
-export class SettingsService {
+export class CSSettingsService {
 	private readonly _definitions = new Map<string, FSettingDefinition>(
 		GeneralSettings.map( ( d ) => [d.Key, d] ),
 	);
@@ -132,7 +132,7 @@ export class SettingsService {
 	 */
 	public constructor(
 		private readonly _channels?: ISettingsChannels,
-		private readonly _storage?: SettingsStorage,
+		private readonly _storage?: CSSettingsStorage,
 	) {
 		const kept = _storage?.Get<FJsonValue>( StorageKey, {} );
 
@@ -256,3 +256,6 @@ export type { FSettingValue as SettingValue };
 
 /** @deprecated Use FSettingDefinition. */
 export type { FSettingDefinition as SettingDefinition };
+
+/** @deprecated Use CSSettingsService. */
+export { CSSettingsService as SettingsService };

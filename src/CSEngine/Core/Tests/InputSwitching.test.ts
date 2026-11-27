@@ -91,10 +91,10 @@ describe( "the player's bindings in the storage", () => {
 			+ "are in",
 		async () => {
 			const {
-				MemoryBackend,
-				SettingsStorage,
+				CSMemoryBackend,
+				CSSettingsStorage,
 			} = await import( "../Source/Engine/Storage/SettingsStorage" );
-			const storage = new SettingsStorage( new MemoryBackend() );
+			const storage = new CSSettingsStorage( new CSMemoryBackend() );
 			await storage.Open();
 			storage.Set(
 				"Input",

@@ -10,8 +10,8 @@ import {
 import { type FInputManifest } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
 import {
-	MemoryBackend,
-	SettingsStorage,
+	CSMemoryBackend,
+	CSSettingsStorage,
 } from "../Source/Engine/Storage/SettingsStorage";
 
 const City: FInputManifest = {
@@ -46,7 +46,7 @@ async function Make() {
 	const input = new InputService();
 	const system = input.System;
 	system.Install( { Manifests: { City }, Default: "City" } );
-	const storage = new SettingsStorage( new MemoryBackend() );
+	const storage = new CSSettingsStorage( new CSMemoryBackend() );
 	await storage.Open();
 	const channels = new CSChannelHub();
 	const told: { op: string; [key: string]: unknown; }[] = [];
@@ -230,7 +230,7 @@ describe(
 				channels.Connect( ( _c, payload ) => sent.push( payload ) );
 				new CSInputBindings(
 					new InputService(),
-					new SettingsStorage( new MemoryBackend() ),
+					new CSSettingsStorage( new CSMemoryBackend() ),
 					channels,
 				);
 				channels.Deliver( InputChannel, { op: "request" } );
@@ -339,7 +339,7 @@ describe(
 				page( { op: "request" } );
 				expect( told.at( -1 )!["touchLayout"] ).toEqual( {} );
 				const channels = new CSChannelHub();
-				const store = new SettingsStorage( new MemoryBackend() );
+				const store = new CSSettingsStorage( new CSMemoryBackend() );
 				new CSInputBindings( new InputService(), store, channels );
 				channels.Deliver(
 					InputChannel,

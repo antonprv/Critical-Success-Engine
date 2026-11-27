@@ -7,7 +7,7 @@
 
 import { SentCommands } from "./SentCommands";
 import type { DataAssets } from "../Source/Engine/Data/DataAsset";
-import type { SettingsStorage } from "../Source/Engine/Storage/SettingsStorage";
+import type { CSSettingsStorage } from "../Source/Engine/Storage/SettingsStorage";
 import type { FProjectInput } from "../Source/Engine/Input/InputActions";
 import { GamesSampleData, HarnessInput } from "./InputFixture";
 // the scenes' games use the UI plugin (Coin Hunt's HUD)
@@ -107,7 +107,7 @@ export class Harness {
 		registry: SceneRegistry,
 		channels?: CSChannelHub,
 		input: FProjectInput = HarnessInput(),
-		storage?: SettingsStorage,
+		storage?: CSSettingsStorage,
 		data: DataAssets = GamesSampleData(),
 		scripts: FScriptsLoader | null = null,
 		installers: readonly Installer<IEngineContext>[] = TemplateInstallers(),

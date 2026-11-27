@@ -29,7 +29,7 @@ export interface IStorageBackend {
 }
 
 /** Nothing outside this process: tests, and the fallback. */
-export class MemoryBackend implements IStorageBackend {
+export class CSMemoryBackend implements IStorageBackend {
 	public readonly Name = "Memory";
 
 	public async Load(): Promise<Record<string, FJsonValue>> {
@@ -53,7 +53,7 @@ const Store = "entries";
  * value as JSON text, readable in the browser's tools; a release build as
  * MessagePack bytes. Either reads back, whichever wrote it.
  */
-export class IndexedDbBackend implements IStorageBackend {
+export class CSIndexedDbBackend implements IStorageBackend {
 	public readonly Name = "IndexedDB";
 
 	private _database: Task<IDBDatabase> | null = null;
@@ -163,7 +163,7 @@ const Copy = <T extends FJsonValue>( value: T ): T => JSON.parse(
 	JSON.stringify( value ),
 ) as T;
 
-export class SettingsStorage {
+export class CSSettingsStorage {
 	private readonly _cache = new Map<string, FJsonValue>();
 
 	private _backend: IStorageBackend;
@@ -210,7 +210,7 @@ export class SettingsStorage {
 		} catch ( error ) {
 			this._problem =
 				`${ this._backend.Name }: ${ ( error as Error ).message }`;
-			this._backend = new MemoryBackend();
+			this._backend = new CSMemoryBackend();
 		}
 	}
 
@@ -284,3 +284,12 @@ export type { IStorageBackend as StorageBackend };
 
 /** @deprecated Use FJsonValue. */
 export type { FJsonValue as JsonValue };
+
+/** @deprecated Use CSSettingsStorage. */
+export { CSSettingsStorage as SettingsStorage };
+
+/** @deprecated Use CSMemoryBackend. */
+export { CSMemoryBackend as MemoryBackend };
+
+/** @deprecated Use CSIndexedDbBackend. */
+export { CSIndexedDbBackend as IndexedDbBackend };
