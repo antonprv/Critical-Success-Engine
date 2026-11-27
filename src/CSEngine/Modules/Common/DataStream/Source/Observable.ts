@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Something to stop: a subscription, a link. Disposing twice is harmless. */
-export interface Disposable {
+export interface IDisposable {
 	Dispose(): void;
 }
 
@@ -11,7 +11,7 @@ type Fail = ( error: unknown ) => void;
 type Producer<T> = ( next: Next<T>, error: Fail ) => () => void;
 
 /** A subscription that runs its teardown once. */
-export class Subscription implements Disposable {
+export class CSSubscription implements IDisposable {
 	private _teardown: ( () => void ) | null;
 
 	public constructor( teardown: () => void ) {
@@ -38,7 +38,7 @@ const Rethrow: Fail = ( error ) => {
  * build a chain of plain functions on Subscribe - no subjects, no schedulers,
  * nothing allocated per value. Values arrive synchronously.
  */
-export class Observable<T> {
+export class CSObservable<T> {
 	private readonly _produce: Producer<T>;
 
 	private constructor( produce: Producer<T> ) {
@@ -51,13 +51,13 @@ export class Observable<T> {
 	 */
 	public static From<T>(
 		subscribe: ( next: Next<T> ) => () => void,
-	): Observable<T> {
-		return new Observable<T>( ( next ) => subscribe( next ) );
+	): CSObservable<T> {
+		return new CSObservable<T>( ( next ) => subscribe( next ) );
 	}
 
 	/** Every value of every source, as they come. */
-	public static Merge<T>( ...sources: Observable<T>[] ): Observable<T> {
-		return new Observable<T>( ( next, error ) => {
+	public static Merge<T>( ...sources: CSObservable<T>[] ): CSObservable<T> {
+		return new CSObservable<T>( ( next, error ) => {
 			const teardowns = sources.map(
 				( source ) => source._produce( next, error ),
 			);
@@ -70,7 +70,7 @@ export class Observable<T> {
 	 * Starts receiving. An exception in an operator or in `next` goes to
 	 * `error`, or is thrown when there is none.
 	 */
-	public Subscribe( next: Next<T>, error: Fail = Rethrow ): Subscription {
+	public Subscribe( next: Next<T>, error: Fail = Rethrow ): CSSubscription {
 		const guarded: Next<T> = ( value ) => {
 			try {
 				next( value );
@@ -80,10 +80,10 @@ export class Observable<T> {
 			}
 		};
 
-		return new Subscription( this._produce( guarded, error ) );
+		return new CSSubscription( this._produce( guarded, error ) );
 	}
 
-	public Where( predicate: ( value: T ) => boolean ): Observable<T> {
+	public Where( predicate: ( value: T ) => boolean ): CSObservable<T> {
 		return this.PipeInternal( ( value, next ) => {
 			if ( predicate( value ) ) {
 				next( value );
@@ -91,13 +91,13 @@ export class Observable<T> {
 		} );
 	}
 
-	public Select<R>( selector: ( value: T ) => R ): Observable<R> {
+	public Select<R>( selector: ( value: T ) => R ): CSObservable<R> {
 		return this.PipeInternal<R>( ( value, next ) => next( selector( value ) ) );
 	}
 
 	/** Drops values equal (Object.is) to the one before. */
-	public DistinctUntilChanged(): Observable<T> {
-		return new Observable<T>( ( next, error ) => {
+	public DistinctUntilChanged(): CSObservable<T> {
+		return new CSObservable<T>( ( next, error ) => {
 			let has = false;
 			let last: T | undefined;
 
@@ -111,8 +111,8 @@ export class Observable<T> {
 		} );
 	}
 
-	public Skip( count: number ): Observable<T> {
-		return new Observable<T>( ( next, error ) => {
+	public Skip( count: number ): CSObservable<T> {
+		return new CSObservable<T>( ( next, error ) => {
 			let skipped = 0;
 
 			return this._produce( ( value ) => {
@@ -127,8 +127,8 @@ export class Observable<T> {
 	}
 
 	/** The first `count` values, then lets go of the source. */
-	public Take( count: number ): Observable<T> {
-		return new Observable<T>( ( next, error ) => {
+	public Take( count: number ): CSObservable<T> {
+		return new CSObservable<T>( ( next, error ) => {
 			let taken = 0;
 			let teardown: ( () => void ) | null = null;
 			let ended = count <= 0;
@@ -169,10 +169,10 @@ export class Observable<T> {
 	 * An operator: `step` gets each value and the next stage; exceptions go to
 	 * `error`.
 	 */
-	private PipeInternal<R>( step: ( value: T, next: Next<R> ) => void ): Observable<
+	private PipeInternal<R>( step: ( value: T, next: Next<R> ) => void ): CSObservable<
 		R
 	> {
-		return new Observable<R>(
+		return new CSObservable<R>(
 			( next, error ) => this._produce( ( value ) => {
 				try {
 					step( value, next );
@@ -184,3 +184,12 @@ export class Observable<T> {
 		);
 	}
 }
+
+/** @deprecated Use CSSubscription. */
+export { CSSubscription as Subscription };
+
+/** @deprecated Use CSObservable. */
+export { CSObservable as Observable };
+
+/** @deprecated Use IDisposable. */
+export type { IDisposable as Disposable };

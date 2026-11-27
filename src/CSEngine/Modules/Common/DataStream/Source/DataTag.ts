@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-const Tags = new Map<string, DataTag<unknown>>();
-const TagsById: DataTag<unknown>[] = [];
+const Tags = new Map<string, CSDataTag<unknown>>();
+const TagsById: CSDataTag<unknown>[] = [];
 
 /**
  * The label a message travels under. Publishers and subscribers share only the
@@ -11,7 +11,7 @@ const TagsById: DataTag<unknown>[] = [];
  * lookup rather than a string hash. The type parameter is the message's type
  * (for the compiler only).
  */
-export class DataTag<T> {
+export class CSDataTag<T> {
 	private constructor(
 		public readonly Name: string,
 		public readonly Id: number,
@@ -19,19 +19,19 @@ export class DataTag<T> {
 	}
 
 	/** The tag of this name (made on first use). */
-	public static For<T>( name: string ): DataTag<T> {
+	public static For<T>( name: string ): CSDataTag<T> {
 		let tag = Tags.get( name );
 
 		if ( !tag ) {
-			tag = new DataTag<unknown>( name, TagsById.length );
+			tag = new CSDataTag<unknown>( name, TagsById.length );
 			Tags.set( name, tag );
 			TagsById.push( tag );
 		}
-		return tag as DataTag<T>;
+		return tag as CSDataTag<T>;
 	}
 
 	/** The tag with this id (made earlier in this thread). */
-	public static ById( id: number ): DataTag<unknown> {
+	public static ById( id: number ): CSDataTag<unknown> {
 		return TagsById[id]!;
 	}
 
@@ -40,15 +40,21 @@ export class DataTag<T> {
 	}
 
 	/**
-	 * Phantom member that keeps DataTag<A> and DataTag<B> apart for the
+	 * Phantom member that keeps CSDataTag<A> and CSDataTag<B> apart for the
 	 * compiler.
 	 */
 	declare private readonly _type?: T;
 }
 
 /** A tag, or its name. */
-export type TagLike<T> = DataTag<T> | string;
+export type TTagLike<T> = CSDataTag<T> | string;
 
-export function TagOf<T>( tag: TagLike<T> ): DataTag<T> {
-	return typeof tag === "string" ? DataTag.For<T>( tag ) : tag;
+export function TagOf<T>( tag: TTagLike<T> ): CSDataTag<T> {
+	return typeof tag === "string" ? CSDataTag.For<T>( tag ) : tag;
 }
+
+/** @deprecated Use TTagLike. */
+export type { TTagLike as TagLike };
+
+/** @deprecated Use CSDataTag. */
+export { CSDataTag as DataTag };

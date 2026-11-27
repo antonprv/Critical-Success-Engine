@@ -11,7 +11,7 @@
 // Uint8Array (bin), arrays, plain objects and Maps with string keys (map).
 
 /** A number always written as float64, even when it is whole (2 -> 2.0). */
-export class Float64 {
+export class FFloat64 {
 	public constructor( public readonly Value: number ) {
 	}
 }
@@ -28,7 +28,7 @@ const ShortString = 32;
  * Writes MessagePack into a buffer it grows and reuses: Reset() and write the
  * next message without allocating.
  */
-export class MessagePackWriter {
+export class CSMessagePackWriter {
 	private _bytes: Uint8Array;
 
 	private _view: DataView;
@@ -256,7 +256,7 @@ export class MessagePackWriter {
 		if ( value === null ) {
 			this.WriteNil();
 		}
-		else if ( value instanceof Float64 ) {
+		else if ( value instanceof FFloat64 ) {
 			this.WriteFloat64( value.Value );
 		}
 		else if ( value instanceof Uint8Array ) {
@@ -390,7 +390,7 @@ export class MessagePackWriter {
  * Reads MessagePack values one after another from a byte array (or a view into
  * one).
  */
-export class MessagePackReader {
+export class CSMessagePackReader {
 	private readonly _bytes: Uint8Array;
 
 	private readonly _view: DataView;
@@ -663,7 +663,7 @@ export class MessagePackReader {
 	}
 }
 
-const SharedWriter = new MessagePackWriter();
+const SharedWriter = new CSMessagePackWriter();
 
 /** One value as MessagePack (a new array the caller owns). */
 export function Encode( value: unknown ): Uint8Array {
@@ -674,7 +674,7 @@ export function Encode( value: unknown ): Uint8Array {
 
 /** The one value in `bytes`; anything after it is an error. */
 export function Decode( bytes: Uint8Array ): unknown {
-	const reader = new MessagePackReader( bytes );
+	const reader = new CSMessagePackReader( bytes );
 	const value = reader.Read();
 
 	if ( !reader.Done ) {
@@ -685,3 +685,12 @@ export function Decode( bytes: Uint8Array ): unknown {
 	}
 	return value;
 }
+
+/** @deprecated Use FFloat64. */
+export { FFloat64 as Float64 };
+
+/** @deprecated Use CSMessagePackReader. */
+export { CSMessagePackReader as MessagePackReader };
+
+/** @deprecated Use CSMessagePackWriter. */
+export { CSMessagePackWriter as MessagePackWriter };

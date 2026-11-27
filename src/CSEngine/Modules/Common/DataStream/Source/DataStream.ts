@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Cross } from "./Crossings.ts";
-import { DataTag, TagOf, type TagLike } from "./DataTag.ts";
-import { Observable, Subscription } from "./Observable.ts";
+import { CSDataTag, TagOf, type TTagLike } from "./DataTag.ts";
+import { CSObservable, CSSubscription } from "./Observable.ts";
 import {
 	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue,
 	type FStreamBatch,
@@ -60,7 +60,7 @@ interface Listeners {
  * - `Publish` delivers synchronously to the tag's subscribers, in subscription
  *   order; `Post` queues (a ring buffer) and `Flush` delivers the queue, once a
  *   frame.
- * - `Observe` gives an {@link Observable} with R3-style operators.
+ * - `Observe` gives an {@link CSObservable} with R3-style operators.
  * - `Connect` joins another stream (a worker, C#): a message crosses only to
  *   tags the other side subscribes to, written into typed areas (a count, then
  *   each entry's kind, tag and value; SlotCodec.ts) and sent in one batch per
@@ -77,7 +77,7 @@ export class CSDataStream {
 	private readonly _onError: ( error: unknown ) => void;
 
 	// The Post queue: a ring of (tag, value) pairs.
-	private _queueTags: DataTag<unknown>[];
+	private _queueTags: CSDataTag<unknown>[];
 
 	private _queueValues: unknown[];
 
@@ -103,7 +103,7 @@ export class CSDataStream {
 			) );
 		this._out.Number( 0 );
 		const capacity = options.QueueCapacity ?? 64;
-		this._queueTags = new Array<DataTag<unknown>>( capacity );
+		this._queueTags = new Array<CSDataTag<unknown>>( capacity );
 		this._queueValues = new Array<unknown>( capacity );
 	}
 
@@ -112,7 +112,7 @@ export class CSDataStream {
 		return this._count;
 	}
 
-	public SubscriberCount( tag: TagLike<unknown> ): number {
+	public SubscriberCount( tag: TTagLike<unknown> ): number {
 		return this._listeners[TagOf( tag ).Id]?.Live ?? 0;
 	}
 
@@ -120,7 +120,7 @@ export class CSDataStream {
 	 * Delivers `value` now to the tag's subscribers (and, at the next Flush, to
 	 * the other side's).
 	 */
-	public Publish<T>( tag: TagLike<T>, value: T ): void {
+	public Publish<T>( tag: TTagLike<T>, value: T ): void {
 		const resolved = TagOf( tag );
 		this.DeliverInternal( resolved.Id, value );
 		if ( this._remote.has( resolved.Id ) ) {
@@ -129,12 +129,12 @@ export class CSDataStream {
 	}
 
 	/** Queues `value`; Flush delivers it, in order. */
-	public Post<T>( tag: TagLike<T>, value: T ): void {
+	public Post<T>( tag: TTagLike<T>, value: T ): void {
 		if ( this._count === this._queueTags.length ) {
 			this.GrowQueueInternal();
 		}
 		const index = ( this._head + this._count ) % this._queueTags.length;
-		this._queueTags[index] = TagOf( tag ) as DataTag<unknown>;
+		this._queueTags[index] = TagOf( tag ) as CSDataTag<unknown>;
 		this._queueValues[index] = value;
 		this._count++;
 	}
@@ -163,9 +163,9 @@ export class CSDataStream {
 	}
 
 	public Subscribe<T>(
-		tag: TagLike<T>,
+		tag: TTagLike<T>,
 		handler: ( value: T ) => void,
-	): Subscription {
+	): CSSubscription {
 		const resolved = TagOf( tag );
 		let listeners = this._listeners[resolved.Id];
 
@@ -180,8 +180,8 @@ export class CSDataStream {
 			this.EnqueueInternal( Announce, resolved.Name );
 		}
 
-		// (a Subscription runs this once)
-		return new Subscription( () => {
+		// (a CSSubscription runs this once)
+		return new CSSubscription( () => {
 			const index = listeners.Handlers.indexOf( stored );
 			listeners.Live--;
 			if ( this._delivering > 0 ) {
@@ -200,9 +200,9 @@ export class CSDataStream {
 		} );
 	}
 
-	/** The tag's messages as an Observable. */
-	public Observe<T>( tag: TagLike<T> ): Observable<T> {
-		return Observable.From<T>( ( next ) => {
+	/** The tag's messages as an CSObservable. */
+	public Observe<T>( tag: TTagLike<T> ): CSObservable<T> {
+		return CSObservable.From<T>( ( next ) => {
 			const subscription = this.Subscribe( tag, next );
 
 			return () => subscription.Dispose();
@@ -218,7 +218,7 @@ export class CSDataStream {
 		link.OnReceive( ( batch ) => this.ReceiveInternal( batch ) );
 		this._listeners.forEach( ( listeners, id ) => {
 			if ( listeners && listeners.Live > 0 ) {
-				this.EnqueueInternal( Announce, DataTag.ById( id ).Name );
+				this.EnqueueInternal( Announce, CSDataTag.ById( id ).Name );
 			}
 		} );
 	}
@@ -322,7 +322,7 @@ export class CSDataStream {
 
 	private GrowQueueInternal(): void {
 		const capacity = this._queueTags.length * 2;
-		const tags = new Array<DataTag<unknown>>( capacity );
+		const tags = new Array<CSDataTag<unknown>>( capacity );
 		const values = new Array<unknown>( capacity );
 
 		for ( let i = 0; i < this._count; i++ ) {

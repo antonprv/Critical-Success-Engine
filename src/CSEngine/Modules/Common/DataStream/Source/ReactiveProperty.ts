@@ -2,21 +2,21 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSDataStream } from "./DataStream.ts";
-import type { TagLike } from "./DataTag.ts";
+import type { TTagLike } from "./DataTag.ts";
 import {
-	Observable,
-	type Disposable,
-	type Subscription,
+	CSObservable,
+	type IDisposable,
+	type CSSubscription,
 } from "./Observable.ts";
 
 /**
- * A value that says when it changes (R3's ReactiveProperty): a subscriber gets
+ * A value that says when it changes (R3's CSReactiveProperty): a subscriber gets
  * the current value at once, then every change; setting an equal value
  * (Object.is) is not a change. `PublishTo` puts the changes on a CSDataStream tag
  * too, so a HUD, a save system or a C# script can follow it without a
  * reference to its owner.
  */
-export class ReactiveProperty<T> implements Disposable {
+export class CSReactiveProperty<T> implements IDisposable {
 	private _value: T;
 
 	private readonly _handlers = new Set<( value: T ) => void>();
@@ -42,12 +42,12 @@ export class ReactiveProperty<T> implements Disposable {
 		this._publish?.( value );
 	}
 
-	public Subscribe( handler: ( value: T ) => void ): Subscription {
+	public Subscribe( handler: ( value: T ) => void ): CSSubscription {
 		return this.Observe().Subscribe( handler );
 	}
 
-	public Observe(): Observable<T> {
-		return Observable.From<T>( ( next ) => {
+	public Observe(): CSObservable<T> {
+		return CSObservable.From<T>( ( next ) => {
 			this._handlers.add( next );
 			next( this._value );
 			return () => this._handlers.delete( next );
@@ -55,7 +55,7 @@ export class ReactiveProperty<T> implements Disposable {
 	}
 
 	/** Publishes every change on `tag` of `stream`; returns this. */
-	public PublishTo( stream: CSDataStream, tag: TagLike<T> ): this {
+	public PublishTo( stream: CSDataStream, tag: TTagLike<T> ): this {
 		this._publish = ( value ) => stream.Publish( tag, value );
 		return this;
 	}
@@ -66,3 +66,6 @@ export class ReactiveProperty<T> implements Disposable {
 		this._handlers.clear();
 	}
 }
+
+/** @deprecated Use CSReactiveProperty. */
+export { CSReactiveProperty as ReactiveProperty };
