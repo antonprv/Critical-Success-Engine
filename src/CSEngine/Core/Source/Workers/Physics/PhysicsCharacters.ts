@@ -6,7 +6,7 @@ import type {
 	FCharacterMoveOptionsDescriptor, FCharacterMoverDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
-import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import { ReadView, type IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type FTuple3 = [number, number, number];
 
@@ -64,7 +64,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 	private readonly _characters = new Map<number, CharacterEntry<TBody>>();
 
 	public constructor(
-		private readonly _bridge: PhysicsBridgeExports,
+		private readonly _bridge: IPhysicsBridgeExports,
 		private readonly _entities: ReadonlyMap<number, TBody>,
 		private readonly _bodyIdToEntity: ReadonlyMap<number, TBody>,
 		private readonly _setPoseAwake: (

@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
 import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
-import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
 import { PhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
@@ -38,9 +38,9 @@ let failed = false;
  * The bridge: the native library where a desktop host gave one (PhysicsHost.ts,
  * Electron's utility process), else the WebAssembly build.
  */
-function LoadBridge(): Promise<PhysicsBridgeExports> {
+function LoadBridge(): Promise<IPhysicsBridgeExports> {
 	const native = ( globalThis as {
-		__cseNativePhysics?: () => Promise<PhysicsBridgeExports>;
+		__cseNativePhysics?: () => Promise<IPhysicsBridgeExports>;
 	} ).__cseNativePhysics;
 
 	return native ? native() : new PhysicsWasmLoader().Load();

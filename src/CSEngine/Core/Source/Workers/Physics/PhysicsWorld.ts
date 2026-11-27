@@ -11,7 +11,7 @@ import type {
 	FPhysicsToGameLogicMessage,
 	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import { ReadView, type IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsBodies, type FBodyEntry } from "./PhysicsBodies";
 import { PhysicsCharacters } from "./PhysicsCharacters";
 import { PhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
@@ -40,7 +40,7 @@ export interface FPhysicsStepOutput {
  * (PhysicsWorker).
  */
 export class PhysicsWorld {
-	private readonly _bridge: PhysicsBridgeExports;
+	private readonly _bridge: IPhysicsBridgeExports;
 
 	private readonly _bodies: PhysicsBodies;
 
@@ -68,7 +68,7 @@ export class PhysicsWorld {
 
 	public readonly RenderPoses: PhysicsRenderPoseStore | null;
 
-	public constructor( bridge: PhysicsBridgeExports, renderPoses = false ) {
+	public constructor( bridge: IPhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
 		this._sdf = new PhysicsSdfSurface( bridge );
 		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;

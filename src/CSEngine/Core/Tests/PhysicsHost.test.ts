@@ -11,7 +11,7 @@ import {
 	DesktopPhysics,
 } from "../Source/Workers/OrchestratorUtils/DesktopPhysics";
 import type {
-	PhysicsBridgeExports,
+	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 
 /**
@@ -84,7 +84,7 @@ describe( "the physics host (the desktop's utility process)", () => {
 			const scope: Record<string, unknown> = {};
 
 			vi.stubGlobal( "self", undefined );
-			const bridge = {} as PhysicsBridgeExports;
+			const bridge = {} as IPhysicsBridgeExports;
 			const load = vi.fn( () => bridge );
 			const deliver = HostPhysics(
 				"C:/game/physics-native/PhysicsBridge.dll",

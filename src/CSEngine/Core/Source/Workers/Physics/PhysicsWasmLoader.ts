@@ -4,8 +4,8 @@
 import { Logger } from "../../Logging/Logger";
 import {
 	WasmBridge,
-	type DotnetRuntimeApi,
-	type PhysicsBridgeExports,
+	type IDotnetRuntimeApi,
+	type IPhysicsBridgeExports,
 } from "./PhysicsBridgeContract";
 
 /**
@@ -61,7 +61,7 @@ export class PhysicsWasmLoader {
 	}
 
 	/** Boots dotnet.js and resolves the PhysicsBridge's [JSExport] surface. */
-	public async Load(): Promise<PhysicsBridgeExports> {
+	public async Load(): Promise<IPhysicsBridgeExports> {
 		// A non-literal specifier is used on purpose: it's not one of this
 		// repo's own TS modules, so neither tsc nor the bundler should try to
 		// statically resolve/type it - Vite leaves a genuinely dynamic
@@ -79,7 +79,7 @@ export class PhysicsWasmLoader {
 						integrity: string,
 						behavior: string,
 					) => string | Promise<Response | undefined> | undefined
-				): { create(): Promise<DotnetRuntimeApi>; };
+				): { create(): Promise<IDotnetRuntimeApi>; };
 			};
 		};
 

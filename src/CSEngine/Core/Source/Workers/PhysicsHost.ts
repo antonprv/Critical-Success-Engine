@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { LoadNativePhysics } from "./Physics/PhysicsNativeBridge";
 
 /**
@@ -64,7 +64,7 @@ export function WebPort( port: IMainPort ): MessagePort {
  */
 export function HostPhysics(
 	library: string,
-	load: ( path: string ) => PhysicsBridgeExports = LoadNativePhysics,
+	load: ( path: string ) => IPhysicsBridgeExports = LoadNativePhysics,
 ): ( data: FHostMessage, ports: IMainPort[] ) => void {
 	const listeners: ( ( event: { data: unknown; } ) => void )[] = [];
 	const scope = globalThis as unknown as Record<string, unknown>;

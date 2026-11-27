@@ -5,11 +5,11 @@ import { EPhysShape } from "../Common/CommonEnums";
 import type {
 	FPhysicsShapeDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type FTuple3 = [number, number, number];
 
-type ShapeSource = Pick<PhysicsBridgeExports,
+type ShapeSource = Pick<IPhysicsBridgeExports,
 	"AddBoxShape" | "AddSphereShape" | "AddCapsuleShape"
 	| "AddCylinderShape" | "AddConvexHullShape" | "AddTriangleMeshShape">;
 

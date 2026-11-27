@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	BridgeView,
-	PhysicsBridgeExports,
-	WritableBridgeView,
+	TBridgeView,
+	IPhysicsBridgeExports,
+	IWritableBridgeView,
 } from "./PhysicsBridgeContract";
 
 /** The bridge methods whose answer is a view of the browser build's memory. */
-type Viewed = "ChunkBuffer" | "Step" | "GetLastOverlapEvents"
+type FViewedBridgeMethod = "ChunkBuffer" | "Step" | "GetLastOverlapEvents"
 	| "GetCharacterStates" | "GetStepPhases";
 
 /**
@@ -18,8 +18,8 @@ type Viewed = "ChunkBuffer" | "Step" | "GetLastOverlapEvents"
  * its memory comes as a typed array of its own, and the SDF chunk is written
  * with ChunkWrite.
  */
-export interface PhysicsNativeModule
-	extends Omit<PhysicsBridgeExports, Viewed> {
+export interface IPhysicsNativeModule
+	extends Omit<IPhysicsBridgeExports, FViewedBridgeMethod> {
 	Step( dt: number ): Float64Array<ArrayBuffer>;
 	GetLastOverlapEvents(): Int32Array<ArrayBuffer>;
 	GetCharacterStates(): Float64Array<ArrayBuffer>;
@@ -39,9 +39,9 @@ export interface PhysicsNativeModule
  * is enough - nothing is made per call).
  */
 function Views<T extends Float64Array<ArrayBuffer> | Int32Array<ArrayBuffer>>():
-( array: T ) => BridgeView<T> {
+( array: T ) => TBridgeView<T> {
 	let current: T | null = null;
-	const view: BridgeView<T> = {
+	const view: TBridgeView<T> = {
 		get length(): number {
 			return current?.length ?? 0;
 		},
@@ -59,15 +59,15 @@ function Views<T extends Float64Array<ArrayBuffer> | Int32Array<ArrayBuffer>>():
 
 /** The native module with the surface PhysicsWorld works with. */
 export function NativeBridge(
-	native: PhysicsNativeModule,
-): PhysicsBridgeExports {
+	native: IPhysicsNativeModule,
+): IPhysicsBridgeExports {
 	const step = Views<Float64Array<ArrayBuffer>>();
 	const events = Views<Int32Array<ArrayBuffer>>();
 	const characters = Views<Float64Array<ArrayBuffer>>();
 	const phases = Views<Float64Array<ArrayBuffer>>();
 	let chunkBytes = 0;
 	let query: Float64Array | null = null;
-	const chunk: WritableBridgeView = {
+	const chunk: IWritableBridgeView = {
 		get length(): number {
 			return chunkBytes;
 		},
@@ -101,11 +101,11 @@ export function LoadNativePhysics(
 	path: string,
 	dlopen: ( module: { exports: unknown; }, path: string ) => void
 		= ( module, file ) => NodeProcess().dlopen( module, file ),
-): PhysicsBridgeExports {
+): IPhysicsBridgeExports {
 	const module = { exports: {} };
 
 	dlopen( module, path );
-	return NativeBridge( module.exports as PhysicsNativeModule );
+	return NativeBridge( module.exports as IPhysicsNativeModule );
 }
 
 /** Node's process (the engine's sources are typed for the browser). */
@@ -118,3 +118,6 @@ export function NodeProcess(): {
 		process: ReturnType<typeof NodeProcess>;
 	} ).process;
 }
+
+/** @deprecated Use IPhysicsNativeModule. */
+export type { IPhysicsNativeModule as PhysicsNativeModule };

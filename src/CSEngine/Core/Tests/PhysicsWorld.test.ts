@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
 import type {
-	PhysicsBridgeExports,
+	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import {
 	EPhysBodyType,
@@ -165,7 +165,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 	beforeEach( () => {
 		bridge = new FakeBridge();
-		world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports );
+		world = new PhysicsWorld( bridge as unknown as IPhysicsBridgeExports );
 		world.CreateWorld( { gravity: [0, -20, 0] } );
 		replies = [];
 	} );
@@ -181,7 +181,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		() => {
 			expect( world.RenderPoses ).toBeNull();
 			world = new PhysicsWorld(
-				bridge as unknown as PhysicsBridgeExports,
+				bridge as unknown as IPhysicsBridgeExports,
 				true,
 			);
 			const spawn = (
@@ -294,7 +294,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "origins",
 		() => {
 			world = new PhysicsWorld(
-				bridge as unknown as PhysicsBridgeExports,
+				bridge as unknown as IPhysicsBridgeExports,
 				true,
 			);
 			const spawn = {

@@ -7,14 +7,14 @@ import type {
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { RotateBasis } from "./PhysicsBasis";
-import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 /** Runs bridge queries and packages their answers for the command batch. */
 export class PhysicsQueries {
 	private readonly _queryAnswers = new PhysicsAnswerBuffer();
 
 	public constructor(
-		private readonly _bridge: PhysicsBridgeExports,
+		private readonly _bridge: IPhysicsBridgeExports,
 		private readonly _getMovableHandle: (
 			entityId: number,
 		) => number | undefined,

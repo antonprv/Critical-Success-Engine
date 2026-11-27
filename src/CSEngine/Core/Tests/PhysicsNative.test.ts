@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
-	LoadNativePhysics, NativeBridge, type PhysicsNativeModule,
+	LoadNativePhysics, NativeBridge, type IPhysicsNativeModule,
 } from "../Source/Workers/Physics/PhysicsNativeBridge";
 import { ReadView } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
@@ -38,7 +38,7 @@ describe( "the native physics (desktop)", () => {
 				GetStepPhases: vi.fn( () => new Float64Array( 10 ) ),
 				QueryResult: vi.fn( () => new Float64Array( 12 ) ),
 				ChunkWrite: vi.fn(),
-			} as unknown as PhysicsNativeModule;
+			} as unknown as IPhysicsNativeModule;
 			const bridge = NativeBridge( native );
 
 			expect( bridge.AddBoxShape( 1, 1, 1 ) ).toBe( 3 );

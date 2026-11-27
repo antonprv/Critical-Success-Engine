@@ -4,7 +4,7 @@
 import type { SdfAppliedState, SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
 import { EPhysObjectKind, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
-import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 
 /** Installs streamed SDF collision meshes and tracks their applied state. */
@@ -29,7 +29,7 @@ export class PhysicsSdfSurface {
 	/** Rebuilt chunks and the messages that are waiting on them. */
 	private readonly _sdfQueue = new PhysicsSdfQueue();
 
-	public constructor( private readonly _bridge: PhysicsBridgeExports ) {
+	public constructor( private readonly _bridge: IPhysicsBridgeExports ) {
 	}
 
 	/** Forget the chunks discarded by a native world recreation. */

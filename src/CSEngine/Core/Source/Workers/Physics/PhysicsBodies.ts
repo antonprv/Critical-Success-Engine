@@ -7,7 +7,7 @@ import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
-import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
+import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 import type { PhysicsCharacters } from "./PhysicsCharacters";
 import type { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
@@ -42,7 +42,7 @@ export class PhysicsBodies {
 	private readonly _shapes: PhysicsShapeCache;
 
 	public constructor(
-		private readonly _bridge: PhysicsBridgeExports,
+		private readonly _bridge: IPhysicsBridgeExports,
 		private readonly _renderPoses: PhysicsRenderPoseStore | null,
 	) {
 		this._shapes = new PhysicsShapeCache( _bridge );

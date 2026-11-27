@@ -5,28 +5,28 @@
  * Flat number array as the .NET JS marshaller hands it back (a plain
  * `number[]`; typed arrays are accepted too).
  */
-export type FlatNumbers = ArrayLike<number>;
+export type FFlatNumbers = ArrayLike<number>;
 
 /**
  * A view of the bridge's own memory (.NET's JSType.MemoryView): no per-number
  * marshalling. It is valid until the bridge's next Step: copy it out (`slice`)
  * and `dispose` it, as `ReadView` does.
  */
-export interface BridgeView<T> {
+export interface TBridgeView<T> {
 	readonly length: number;
 	slice(): T;
 	dispose(): void;
 }
 
 /** A view of bridge memory JS writes into (`set`), then disposes. */
-export interface WritableBridgeView {
+export interface IWritableBridgeView {
 	readonly length: number;
 	set( source: Uint8Array, targetOffset?: number ): void;
 	dispose(): void;
 }
 
 /** Copies a bridge view out and lets the bridge have its memory back. */
-export function ReadView<T>( view: BridgeView<T> ): T {
+export function ReadView<T>( view: TBridgeView<T> ): T {
 	try {
 		return view.slice();
 	} finally {
@@ -39,7 +39,7 @@ export function ReadView<T>( view: BridgeView<T> ): T {
  * because the wasm build is not part of the TypeScript build. Ids are minted by
  * the bridge; `ownerId` is echoed back in events and sweeps (the entity id).
  */
-export interface PhysicsBridgeExports {
+export interface IPhysicsBridgeExports {
 	//#region World
 
 	CreateWorld(
@@ -50,7 +50,7 @@ export interface PhysicsBridgeExports {
 		frictionCoefficient: number,
 		maximumRecoveryVelocity: number
 	): void;
-	CreateWorldZUp?: PhysicsBridgeExports["CreateWorld"];
+	CreateWorldZUp?: IPhysicsBridgeExports["CreateWorld"];
 	DestroyWorld(): void;
 
 	//#endregion
@@ -66,7 +66,7 @@ export interface PhysicsBridgeExports {
 	AddCapsuleShape( radius: number, cylinderLength: number ): number;
 	AddCylinderShape( radius: number, height: number ): number;
 	/** Returns [shapeId, centroidOffsetX, centroidOffsetY, centroidOffsetZ]. */
-	AddConvexHullShape( points: number[], mass: number ): FlatNumbers;
+	AddConvexHullShape( points: number[], mass: number ): FFlatNumbers;
 	/**
 	 * Static-only. `triangleVertices` is a flat triangle soup (length % 9 ==
 	 * 0).
@@ -82,7 +82,7 @@ export interface PhysicsBridgeExports {
 	 * positions (Float32Array bytes) and then its indices (Uint16Array bytes)
 	 * in, and dispose it.
 	 */
-	ChunkBuffer( bytes: number ): WritableBridgeView;
+	ChunkBuffer( bytes: number ): IWritableBridgeView;
 	/**
 	 * Static-only: a mesh from the chunk in ChunkBuffer. 0 when no triangle
 	 * has area.
@@ -130,7 +130,7 @@ export interface PhysicsBridgeExports {
 	BodyExists( bodyId: number ): boolean;
 
 	/** Returns [posX, posY, posZ, quatX, quatY, quatZ, quatW]. */
-	GetBodyPose( bodyId: number ): FlatNumbers;
+	GetBodyPose( bodyId: number ): FFlatNumbers;
 	SetBodyPose(
 		bodyId: number,
 		posX: number, posY: number, posZ: number,
@@ -150,9 +150,9 @@ export interface PhysicsBridgeExports {
 	SetAwakeState( bodyId: number, awake: boolean ): void;
 	GetAwakeState( bodyId: number ): boolean;
 
-	GetLinearVelocity( bodyId: number ): FlatNumbers;
+	GetLinearVelocity( bodyId: number ): FFlatNumbers;
 	SetLinearVelocity( bodyId: number, x: number, y: number, z: number ): void;
-	GetAngularVelocity( bodyId: number ): FlatNumbers;
+	GetAngularVelocity( bodyId: number ): FFlatNumbers;
 	SetAngularVelocity( bodyId: number, x: number, y: number, z: number ): void;
 
 	ApplyImpulse(
@@ -180,7 +180,7 @@ export interface PhysicsBridgeExports {
 		skinWidth: number,
 		maxFloorAngleDegrees: number,
 		floorProbeDistance: number
-	): FlatNumbers;
+	): FFlatNumbers;
 
 	/**
 	 * Makes a kinematic capsule body a character moved inside the step: its
@@ -217,7 +217,7 @@ export interface PhysicsBridgeExports {
 	 * phase, collisions, flush, solve, continuous, optimize, before the
 	 * timestep (characters, kinematics), after it (contacts, sensors).
 	 */
-	GetStepPhases(): BridgeView<Float64Array<ArrayBuffer>>;
+	GetStepPhases(): TBridgeView<Float64Array<ArrayBuffer>>;
 
 	/**
 	 * What the character wants; a jump is held until a step uses it. With
@@ -237,7 +237,7 @@ export interface PhysicsBridgeExports {
 	 * The controlled characters after the last Step, 12 doubles each: [bodyId,
 	 * position(3), velocity(3), onFloor(0/1), floorNormal(3), groundOwnerId].
 	 */
-	GetCharacterStates(): BridgeView<Float64Array<ArrayBuffer>>;
+	GetCharacterStates(): TBridgeView<Float64Array<ArrayBuffer>>;
 
 	/**
 	 * Answers in QueryResult: [hit(0/1), posX, posY, posZ, pointX, pointY,
@@ -283,14 +283,14 @@ export interface PhysicsBridgeExports {
 	 * state): BODY_STRIDE (14) doubles each, [bodyId, pos(3), quat(4),
 	 * linearVelocity(3), angularVelocity(3)].
 	 */
-	Step( dt: number ): BridgeView<Float64Array<ArrayBuffer>>;
+	Step( dt: number ): TBridgeView<Float64Array<ArrayBuffer>>;
 
 	/**
 	 * [ownerA, ownerB, entered(0/1)] triples from the most recent Step:
 	 * contacts that began or ended, and bodies entering or leaving a trigger
 	 * (ownerA is the trigger).
 	 */
-	GetLastOverlapEvents(): BridgeView<Int32Array<ArrayBuffer>>;
+	GetLastOverlapEvents(): TBridgeView<Int32Array<ArrayBuffer>>;
 
 	//#endregion
 }
@@ -302,7 +302,7 @@ export const QUERY_RESULT_LENGTH = 12;
  * The browser build's [JSExport] surface as dotnet.js gives it: QueryResult is
  * not a method there, its address is.
  */
-export type PhysicsWasmExports = Omit<PhysicsBridgeExports, "QueryResult"> & {
+export type IPhysicsWasmExports = Omit<IPhysicsBridgeExports, "QueryResult"> & {
 	/** Where QueryResult is in the module's memory (bytes). */
 	QueryResultAddress(): number;
 };
@@ -311,10 +311,10 @@ export type PhysicsWasmExports = Omit<PhysicsBridgeExports, "QueryResult"> & {
  * Minimal slice of the generated `dotnet.js` boot API (net10.0 wasm-tools) that
  * we actually use.
  */
-export interface DotnetRuntimeApi {
+export interface IDotnetRuntimeApi {
 	getConfig(): { mainAssemblyName: string; };
 	getAssemblyExports( assemblyName: string ): Promise<{
-		Physics: { Wasm: { PhysicsBridge: PhysicsWasmExports; }; };
+		Physics: { Wasm: { PhysicsBridge: IPhysicsWasmExports; }; };
 	}>;
 	/** The module's memory as doubles (the same array until it grows). */
 	localHeapViewF64(): Float64Array;
@@ -325,14 +325,14 @@ export interface DotnetRuntimeApi {
  * answer's address, made again only when the memory has grown.
  */
 export function WasmBridge(
-	exports: PhysicsWasmExports,
+	exports: IPhysicsWasmExports,
 	heap: () => Float64Array,
-): PhysicsBridgeExports {
+): IPhysicsBridgeExports {
 	const start = exports.QueryResultAddress() / 8;
 	let memory: Float64Array | null = null;
 	let view: Float64Array = new Float64Array( 0 );
 
-	return Object.assign( Object.create( exports ) as PhysicsWasmExports, {
+	return Object.assign( Object.create( exports ) as IPhysicsWasmExports, {
 		QueryResult: (): Float64Array => {
 			const current = heap();
 
@@ -344,3 +344,21 @@ export function WasmBridge(
 		},
 	} );
 }
+
+/** @deprecated Use FFlatNumbers. */
+export type { FFlatNumbers as FlatNumbers };
+
+/** @deprecated Use TBridgeView. */
+export type { TBridgeView as BridgeView };
+
+/** @deprecated Use IWritableBridgeView. */
+export type { IWritableBridgeView as WritableBridgeView };
+
+/** @deprecated Use IPhysicsBridgeExports. */
+export type { IPhysicsBridgeExports as PhysicsBridgeExports };
+
+/** @deprecated Use IPhysicsWasmExports. */
+export type { IPhysicsWasmExports as PhysicsWasmExports };
+
+/** @deprecated Use IDotnetRuntimeApi. */
+export type { IDotnetRuntimeApi as DotnetRuntimeApi };

@@ -26,7 +26,7 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsBridgeExports,
+	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
 import { UiController } from "../Source/Workers/Ui/UiController";
@@ -188,7 +188,7 @@ describe( "PhysicsWorld edge commands", () => {
 			},
 		);
 		const world = new PhysicsWorld(
-			bridge as unknown as PhysicsBridgeExports,
+			bridge as unknown as IPhysicsBridgeExports,
 		);
 		world.CreateWorld( { gravity: [0, -20, 0] } );
 		return { bridge, world };

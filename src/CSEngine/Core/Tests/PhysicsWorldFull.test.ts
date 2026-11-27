@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
 import { BridgeView } from "./helpers";
 import type {
-	PhysicsBridgeExports,
+	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import {
 	EPhysBodyType,
@@ -28,7 +28,7 @@ import {
 import { SilenceConsole } from "./helpers";
 
 type Fn = ReturnType<typeof vi.fn>;
-type FakeBridge = Record<keyof PhysicsBridgeExports, Fn>;
+type FakeBridge = Record<keyof IPhysicsBridgeExports, Fn>;
 
 function MakeBridge(): FakeBridge {
 	let id = 1;
@@ -103,7 +103,7 @@ const Capsule: FPhysicsShapeDescriptor = {
 
 function Setup( renderPoses = false ) {
 	const bridge = MakeBridge();
-	const world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports, renderPoses );
+	const world = new PhysicsWorld( bridge as unknown as IPhysicsBridgeExports, renderPoses );
 	world.CreateWorld( { gravity: [0, -20, 0] } );
 	const replies: FPhysicsToGameLogicMessage[] = [];
 	const apply = ( ...commands: FPhysicsCommand[] ): void => (
@@ -162,7 +162,7 @@ describe(
 		} );
 
 		it( "rejects native Z-up when the bridge has no Z-up export", () => {
-			const bridge = MakeBridge() as unknown as PhysicsBridgeExports;
+			const bridge = MakeBridge() as unknown as IPhysicsBridgeExports;
 			delete bridge.CreateWorldZUp;
 			const world = new PhysicsWorld( bridge );
 
@@ -210,7 +210,7 @@ describe(
 			try {
 				const bridge = MakeBridge();
 				const { CreateWorldZUp: _missing, ...legacy } = bridge;
-				const world = new PhysicsWorld( legacy as unknown as PhysicsBridgeExports );
+				const world = new PhysicsWorld( legacy as unknown as IPhysicsBridgeExports );
 				world.CreateWorld( { gravity: [0, -10, 0], zUp: true, legacyGameCoordinates: true } );
 				expect( bridge.CreateWorld ).toHaveBeenCalledWith( 0, -10, 0, 8, 1, false, 0.8, 2 );
 			} finally {
