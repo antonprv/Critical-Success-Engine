@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { CMaterial } from "../Source/Engine/Components/Material";
 import { ResolveMapMesh } from "../Source/Engine/Components/MapMeshSelection";
@@ -300,4 +300,37 @@ it( "rejects invalid authored collision settings before spawning a body", () => 
 	expect( engine.Commands().filter(
 		( command ) => command.operation === EPhysOpType.SpawnBody,
 	) ).toEqual( [] );
+} );
+
+it( "expires unanswered collision requests and ignores late replies", async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal( "location", { href: "https://game.test/project/" } );
+	try {
+		const port = new FakePort();
+		const render = new RenderService( port as never );
+		const mesh = {
+			shape: ERendMesh.Gltf as const,
+			rootUrl: "Content/", sceneFilename: "Model.gltf",
+		};
+		const request = render.LoadModelCollisionPoints( mesh );
+		expect( port.sent ).toEqual( [{
+			operation: ERendOpType.LoadModelCollision, token: 1,
+			url: "https://game.test/project/Content/Model.gltf",
+		}] );
+		const rejection = expect( request ).rejects.toThrow( "timed out" );
+		await vi.advanceTimersByTimeAsync( 30_000 );
+		await rejection;
+		render.AcknowledgeModelCollision( 1, { points: [1, 2, 3] } );
+		expect( vi.getTimerCount() ).toBe( 0 );
+
+		vi.spyOn( port, "postMessage" ).mockImplementationOnce( () => {
+			throw new Error( "render channel closed" );
+		} );
+		await expect( render.LoadModelCollisionPoints( mesh ) ).rejects
+			.toThrow( "render channel closed" );
+		expect( vi.getTimerCount() ).toBe( 0 );
+	} finally {
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+	}
 } );
