@@ -5,7 +5,7 @@ import { Task, TaskCompletionSource } from "@cse/task";
 
 import { Logger } from "../../Logging/Logger";
 import { Trace } from "../Diagnostics/Trace";
-import type { EngineContext } from "../Core/EngineContext";
+import type { IEngineContext } from "../Core/EngineContext";
 import type { FSceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
@@ -33,7 +33,7 @@ export interface ScenePoseSnapshot {
 export class SceneManager {
 	private readonly _registry: SceneRegistry;
 
-	private _engine!: EngineContext;
+	private _engine!: IEngineContext;
 
 	private _currentId: string | null = null;
 
@@ -52,7 +52,7 @@ export class SceneManager {
 	 * Two-phase construction: the context owns the manager, the manager needs
 	 * the context.
 	 */
-	public Attach( engine: EngineContext ): void {
+	public Attach( engine: IEngineContext ): void {
 		this._engine = engine;
 	}
 

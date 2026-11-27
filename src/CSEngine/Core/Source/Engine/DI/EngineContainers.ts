@@ -4,7 +4,7 @@
 import {
 	CSContainerBuilder, type CSContainer, type CSInstaller,
 } from "@cse/di";
-import type { EngineContext } from "../Core/EngineContext";
+import type { IEngineContext } from "../Core/EngineContext";
 import { EngineInstaller } from "./EngineInstaller";
 
 /**
@@ -19,9 +19,9 @@ export class EngineContainers {
 	private _scene: CSContainer | null = null;
 
 	public constructor(
-		private readonly _engine: EngineContext,
-		installers: readonly CSInstaller<EngineContext>[],
-		modules: readonly CSInstaller<EngineContext>[] = [],
+		private readonly _engine: IEngineContext,
+		installers: readonly CSInstaller<IEngineContext>[],
+		modules: readonly CSInstaller<IEngineContext>[] = [],
 	) {
 		const builder = new CSContainerBuilder();
 		builder.Install( new EngineInstaller(), _engine );
@@ -41,7 +41,7 @@ export class EngineContainers {
 	/**
 	 * A new scene: the last one's container goes, this one's (if any) comes.
 	 */
-	public BeginScene( installer: CSInstaller<EngineContext> | undefined ): void {
+	public BeginScene( installer: CSInstaller<IEngineContext> | undefined ): void {
 		this._scene?.Dispose();
 		this._scene = installer
 			? this.Root.CreateChild(

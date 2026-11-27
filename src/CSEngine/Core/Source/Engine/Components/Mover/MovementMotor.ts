@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Vec3 } from "../../Math/Vec3";
-import type { IMovementTrait, MovementContext } from "./MovementTypes";
+import type { IMovementTrait, FMovementContext } from "./MovementTypes";
 
 /**
  * Port of MovementMotor: owns the velocity vector and runs the trait list over
@@ -21,7 +21,7 @@ export class MovementMotor {
 		this._traits = traits;
 	}
 
-	public Simulate( delta: number, ctx: MovementContext ): void {
+	public Simulate( delta: number, ctx: FMovementContext ): void {
 		ctx.Delta = delta;
 
 		for ( const trait of this._traits ) {

@@ -15,7 +15,7 @@ import {
 /**
  * Shared state for coordinate views of one pose; histories always use Blender.
  */
-interface TransformState {
+interface FTransformState {
 	Slot: number;
 	Arrays: { Poses: Float64Array; };
 	Previous: { Poses: Float64Array; };
@@ -43,7 +43,7 @@ export class Transform {
 		return this._state.Slot;
 	}
 
-	private readonly _state: TransformState;
+	private readonly _state: FTransformState;
 
 	/**
 	 * store: the world's - the pose lives in its dense arrays (a slot taken
@@ -53,7 +53,7 @@ export class Transform {
 		private readonly _store: TransformStore | null = null,
 		public readonly Basis: "blender" | "legacy" = "blender",
 		/** @internal Shared only by InBasis; not a second pose allocation. */
-		shared?: TransformState,
+		shared?: FTransformState,
 	) {
 		const slot = shared ? shared.Slot : _store?.Take() ?? -1;
 		const identity = (): { Poses: Float64Array; } => ( {

@@ -63,7 +63,7 @@ import { Bumper, RangeFinder } from "../Source/Examples/PhysicsExamples";
 import { WindTrait } from "../Source/Examples/PlayerExamples";
 import {
 	MProfile,
-	type MovementContext,
+	type FMovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import {
 	EPhysOpType,
@@ -828,8 +828,8 @@ describe( "recipes", () => {
 		() => {
 			const trait = new DoubleJumpTrait();
 			const ctx = (
-				over: Partial<MovementContext>,
-			): MovementContext => ( {
+				over: Partial<FMovementContext>,
+			): FMovementContext => ( {
 				WishDirection: new Vec3(), JumpRequested: false,
 				JumpConsumed: false, Delta: 1 / 60,
 				IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
@@ -1090,7 +1090,7 @@ describe( "guide examples", () => {
 
 	it( "WindTrait pushes only while airborne", () => {
 		const trait = new WindTrait();
-		const ctx = ( onFloor: boolean ): MovementContext => ( {
+		const ctx = ( onFloor: boolean ): FMovementContext => ( {
 			WishDirection: new Vec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1, IsOnFloor: onFloor,
 			Gravity: new Vec3( 0, -20, 0 ), Profile: new MProfile(),

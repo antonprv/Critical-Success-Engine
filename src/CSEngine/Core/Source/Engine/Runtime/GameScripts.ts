@@ -8,7 +8,7 @@ import {
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { Logger } from "../../Logging/Logger";
-import type { EngineContext } from "../Core/EngineContext";
+import type { IEngineContext } from "../Core/EngineContext";
 import { MissingModuleMessage } from "../Modules/MissingModule";
 
 /** Boots the .NET runtime of the project's C# scripts (when it has some). */
@@ -20,7 +20,7 @@ export type ScriptsLoader = () => Promise<ScriptBackend>;
  */
 export async function StartGameScripts(
 	load: ScriptsLoader,
-	context: EngineContext,
+	context: IEngineContext,
 	install: ( runtime: ScriptRuntime ) => void,
 ): Promise<void> {
 	try {
@@ -64,7 +64,7 @@ export async function StartGameScripts(
  * @Implements( contract ), else the current container's binding.
  */
 function ImplementationFor(
-	context: EngineContext,
+	context: IEngineContext,
 	contract: TContract<unknown>,
 	entity: number,
 ): object | null {
@@ -78,7 +78,7 @@ function ImplementationFor(
 
 /** What the C# components reach of this world. */
 function ScriptWorld(
-	{ World: world, Ui: ui }: EngineContext, version: 1 | 2,
+	{ World: world, Ui: ui }: IEngineContext, version: 1 | 2,
 ): ScriptHostWorld {
 	const basis = version === 2 ? "Transform" : "LegacyTransform";
 

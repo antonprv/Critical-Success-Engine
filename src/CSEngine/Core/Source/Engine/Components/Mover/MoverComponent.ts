@@ -14,7 +14,7 @@ import { MovementMotor } from "./MovementMotor";
 import { CreateMovementPreset } from "./MovementPresets";
 import {
 	EMovementPreset, MProfile, type IMovementProfile, type IMovementTrait,
-	type MovementContext,
+	type FMovementContext,
 } from "./MovementTypes";
 import {
 	Doom3AccelerateTrait, Doom3FrictionTrait, Doom3JumpTrait, GravityTrait,
@@ -64,7 +64,7 @@ export class MoverComponent extends CharacterBody {
 
 	private _motor!: MovementMotor;
 
-	private readonly _context: MovementContext = {
+	private readonly _context: FMovementContext = {
 		WishDirection: new Vec3(),
 		JumpRequested: false,
 		JumpConsumed: false,

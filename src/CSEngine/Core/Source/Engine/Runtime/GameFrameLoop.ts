@@ -6,7 +6,7 @@ import { FMath } from "@cse/fastmath";
 import { EScriptHook } from "@cse/scripting";
 import { PlayerLoop } from "@cse/task";
 import { Logger } from "../../Logging/Logger";
-import type { EngineContext } from "../Core/EngineContext";
+import type { IEngineContext } from "../Core/EngineContext";
 import type { PerfSamples } from "../Diagnostics/PerfProbe";
 import { Trace } from "../Diagnostics/Trace";
 import { EmptyFrame } from "../Services/RenderService";
@@ -22,7 +22,7 @@ export class GameFrameLoop {
 	private _lastFrameMs: number | null = null;
 
 	public constructor(
-		private readonly _context: EngineContext,
+		private readonly _context: IEngineContext,
 		private readonly _perf: PerfSamples,
 		private readonly _framePause: GameFramePause,
 		private readonly _physicsSteps: GamePhysicsSteps,

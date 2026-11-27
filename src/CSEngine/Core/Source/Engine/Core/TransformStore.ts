@@ -9,7 +9,7 @@ import { PoseHistoryStore } from "./PoseHistoryStore";
 export const PoseStride = 7;
 
 /** Where a view points: an array that may be replaced (the store grows). */
-interface PoseArrays {
+interface FPoseArrays {
 	Poses: Float64Array;
 }
 
@@ -19,7 +19,7 @@ interface PoseArrays {
  * object. A slot is reused after its entity is gone; the arrays grow by
  * doubling (the views read `Poses` anew each time).
  */
-export class TransformStore implements PoseArrays {
+export class TransformStore implements FPoseArrays {
 	/** Compact history slots only for transforms that receive physics poses. */
 	public readonly History = new PoseHistoryStore();
 
@@ -114,7 +114,7 @@ export class TransformStore implements PoseArrays {
  * set their fields before the view knows its store), and a detached view's
  * values live: a pose of its own.
  */
-function OwnPose(): PoseArrays {
+function OwnPose(): FPoseArrays {
 	return { Poses: new Float64Array( PoseStride ) };
 }
 
@@ -125,11 +125,11 @@ const Constructing = OwnPose();
  * Vec3 method works on it, writing through to the store.
  */
 export class StoredVec3 extends Vec3 {
-	declare private _arrays: PoseArrays;
+	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;
 
-	public constructor( arrays: PoseArrays, at: number, legacy = false ) {
+	public constructor( arrays: FPoseArrays, at: number, legacy = false ) {
 		super();
 		this._arrays = arrays;
 		this._at = at;
@@ -141,7 +141,7 @@ export class StoredVec3 extends Vec3 {
 	/**
 	 * Rebind a shared coordinate view after its entity releases a dense slot.
 	 */
-	public Rebind( arrays: PoseArrays, at: number ): void {
+	public Rebind( arrays: FPoseArrays, at: number ): void {
 		this._arrays = arrays;
 		this._at = at;
 	}
@@ -161,11 +161,11 @@ export class StoredVec3 extends Vec3 {
 
 /** A Quat that is four numbers of a store (a transform's rotation). */
 export class StoredQuat extends Quat {
-	declare private _arrays: PoseArrays;
+	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;
 
-	public constructor( arrays: PoseArrays, at: number, legacy = false ) {
+	public constructor( arrays: FPoseArrays, at: number, legacy = false ) {
 		super();
 		this._arrays = arrays;
 		this._at = at;
@@ -177,7 +177,7 @@ export class StoredQuat extends Quat {
 	/**
 	 * Rebind a shared coordinate view after its entity releases a dense slot.
 	 */
-	public Rebind( arrays: PoseArrays, at: number ): void {
+	public Rebind( arrays: FPoseArrays, at: number ): void {
 		this._arrays = arrays;
 		this._at = at;
 	}
@@ -209,7 +209,7 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 		_at: { value: 0, writable: true },
 		_legacy: { value: false, writable: true },
 	};
-	type Storage = { _arrays: PoseArrays; _at: number; _legacy: boolean; };
+	type Storage = { _arrays: FPoseArrays; _at: number; _legacy: boolean; };
 
 	names.forEach( ( name, k ) => {
 		numbers[name] = {

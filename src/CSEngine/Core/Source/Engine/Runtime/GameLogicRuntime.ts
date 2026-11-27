@@ -23,7 +23,7 @@ import type {
 	InputEvent,
 	MainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
-import type { EngineContext, TimeInfo } from "../Core/EngineContext";
+import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
 import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
@@ -87,11 +87,11 @@ export interface GameLogicPorts {
  * messages on one thread, so scripts never run concurrently.
  */
 export class GameLogicRuntime {
-	public readonly Context: EngineContext;
+	public readonly Context: IEngineContext;
 
 	private readonly _ports: GameLogicPorts;
 
-	private readonly _time: TimeInfo;
+	private readonly _time: FTimeInfo;
 
 	private readonly _world: EntityWorld;
 
@@ -161,7 +161,7 @@ export class GameLogicRuntime {
 		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),
 		scripts: ScriptsLoader | null = null,
-		installers: readonly CSInstaller<EngineContext>[] = [],
+		installers: readonly CSInstaller<IEngineContext>[] = [],
 		maps: readonly FMapAsset[] = [],
 	) {
 		this._ports = ports;
@@ -226,7 +226,7 @@ export class GameLogicRuntime {
 					"[DataStream] a subscriber failed:",
 				),
 			} ),
-		} as Omit<EngineContext, "World" | "Scripts" | "Container"> & {
+		} as Omit<IEngineContext, "World" | "Scripts" | "Container"> & {
 			World?: EntityWorld;
 		};
 		Object.defineProperty( context, "Scripts", {
@@ -240,7 +240,7 @@ export class GameLogicRuntime {
 			get: () => this._containers.Current,
 		} );
 
-		this._world = new EntityWorld( context as EngineContext );
+		this._world = new EntityWorld( context as IEngineContext );
 		if ( PhysicsPart && ports.physics ) {
 			ConnectPhysicsRenderBindings(
 				this._physics,
@@ -249,7 +249,7 @@ export class GameLogicRuntime {
 			);
 		}
 		context.World = this._world;
-		this.Context = context as EngineContext;
+		this.Context = context as IEngineContext;
 		this._scenes.Attach( this.Context );
 		// the engine modules' installers: those of the build's modules
 		const modules = [

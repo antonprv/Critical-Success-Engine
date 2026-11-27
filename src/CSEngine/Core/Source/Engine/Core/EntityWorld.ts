@@ -8,7 +8,7 @@ import type { InputService } from "../Services/InputService";
 import type { UiService } from "../Services/UiService";
 import { Component } from "./Component";
 import { PrepareComponentCoordinates } from "./ComponentCoordinates";
-import type { EngineContext } from "./EngineContext";
+import type { IEngineContext } from "./EngineContext";
 import { Entity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
@@ -58,7 +58,7 @@ function HasHook( component: Component, hook: number ): boolean {
  * after it, so no hook sees the collection change.
  */
 export class EntityWorld {
-	private readonly _engine: EngineContext;
+	private readonly _engine: IEngineContext;
 
 	private readonly _byId = new Map<number, Entity>();
 
@@ -143,7 +143,7 @@ export class EntityWorld {
 		}
 	}
 
-	public constructor( engine: EngineContext ) {
+	public constructor( engine: IEngineContext ) {
 		this._engine = engine;
 	}
 

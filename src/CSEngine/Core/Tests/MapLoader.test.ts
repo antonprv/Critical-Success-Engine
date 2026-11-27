@@ -6,7 +6,7 @@ import { CompileMapDocument } from
 	"../Source/Engine/Scenes/CompiledMapDocument";
 import { IMapLoader } from "../Source/Engine/DI/Contracts";
 import { EngineInstaller } from "../Source/Engine/DI/EngineInstaller";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
@@ -378,7 +378,7 @@ it(
 		const builder = new ContainerBuilder();
 		const Scenes = new SceneManager( new SceneRegistry(), ownedLoader );
 
-		builder.Install( new EngineInstaller(), { Scenes } as EngineContext );
+		builder.Install( new EngineInstaller(), { Scenes } as IEngineContext );
 		const container = builder.Build();
 		const loader = container.Resolve( IMapLoader );
 		const callback = vi.fn();

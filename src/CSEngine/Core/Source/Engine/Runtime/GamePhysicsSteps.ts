@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EPhysObjectKind } from "../../Workers/Common/CommonEnums";
-import type { TimeInfo } from "../Core/EngineContext";
+import type { FTimeInfo } from "../Core/EngineContext";
 import type { EntityWorld } from "../Core/EntityWorld";
 import { PhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { InputService } from "../Services/InputService";
@@ -15,7 +15,7 @@ export class GamePhysicsSteps {
 	private _sdfPhysicsEpoch = 0;
 
 	public constructor(
-		private readonly _time: TimeInfo,
+		private readonly _time: FTimeInfo,
 		private readonly _world: EntityWorld,
 		private readonly _physics: PhysicsService,
 		private readonly _input: InputService,

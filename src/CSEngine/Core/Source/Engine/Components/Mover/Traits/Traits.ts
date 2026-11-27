@@ -11,7 +11,7 @@ import { Vec3 } from "../../../Math/Vec3";
 import {
 	Doom3Constants,
 	MovementTrait,
-	type MovementContext,
+	type FMovementContext,
 } from "../MovementTypes";
 
 /**
@@ -36,7 +36,7 @@ function AccelerateAlong(
 
 export class GravityTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -61,7 +61,7 @@ export class JumpTrait extends MovementTrait {
 
 	private _coyote = 0;     // seconds remaining in the coyote window
 
-	public override PreProcess( ctx: MovementContext ): void {
+	public override PreProcess( ctx: FMovementContext ): void {
 		if ( ctx.JumpRequested ) {
 			this._jumpBuffer = ctx.Profile.JumpBufferTime;
 		}
@@ -75,7 +75,7 @@ export class JumpTrait extends MovementTrait {
 	}
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -97,7 +97,7 @@ export class JumpTrait extends MovementTrait {
 
 export class GroundAccelerationTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -139,7 +139,7 @@ export class NoFrictionTrait extends MovementTrait {
 	public PassiveDamping = 0.98;
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		_delta: number,
 	): void {
@@ -157,7 +157,7 @@ export class NoFrictionTrait extends MovementTrait {
 
 export class QuakeAirStrafeTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -186,7 +186,7 @@ export class QuakeAirStrafeTrait extends MovementTrait {
 
 export class Doom3AccelerateTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -213,7 +213,7 @@ export class Doom3AccelerateTrait extends MovementTrait {
 
 export class Doom3FrictionTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -264,7 +264,7 @@ export class Doom3JumpTrait extends MovementTrait {
 	public MaxJumpHeightInches = 48;
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		_delta: number,
 	): void {
@@ -285,7 +285,7 @@ export class Doom3JumpTrait extends MovementTrait {
 
 export class Doom3GroundAccelTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -313,7 +313,7 @@ export class Doom3GroundAccelTrait extends MovementTrait {
 
 export class StrafeAirControlTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -343,7 +343,7 @@ export class StrafeAirControlTrait extends MovementTrait {
 
 export class HybridGroundTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -368,7 +368,7 @@ export class HybridGroundTrait extends MovementTrait {
  */
 export abstract class LerpAirControlTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -402,7 +402,7 @@ export class HybridAirControlTrait extends LerpAirControlTrait {
 
 export class GroundFrictionTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -427,7 +427,7 @@ export class GroundFrictionTrait extends MovementTrait {
 
 export class RealisticGroundAccelTrait extends MovementTrait {
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {
@@ -464,7 +464,7 @@ export class SmoothStopTrait extends MovementTrait {
 	public StopLerpSpeed = 10;
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {

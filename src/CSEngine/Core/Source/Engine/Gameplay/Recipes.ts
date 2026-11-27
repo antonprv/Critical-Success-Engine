@@ -20,7 +20,7 @@ import {
 import {
 	MovementTrait,
 	type IMovementTrait,
-	type MovementContext,
+	type FMovementContext,
 } from "../Components/Mover/MovementTypes";
 import { CharacterBody } from "../Components/Physics/CharacterBody";
 import { RigidBody } from "../Components/Physics/PhysicsBodies";
@@ -179,7 +179,7 @@ export class DoubleJumpTrait extends MovementTrait {
 	private _airJumpsLeft = 0;
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		_delta: number,
 	): void {

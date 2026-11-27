@@ -17,7 +17,7 @@ import type { UiService } from "../Services/UiService";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { EntityWorld } from "./EntityWorld";
 
-export interface TimeInfo {
+export interface FTimeInfo {
 	/** Seconds of the last rendered frame. */
 	Delta: number;
 	/** Seconds per physics step (constant). */
@@ -39,7 +39,7 @@ export interface TimeInfo {
  * GameLogic worker; built by GameLogicRuntime. This is deliberately a flat bag
  * of services (no globals, no singletons) so tests can assemble their own.
  */
-export interface EngineContext {
+export interface IEngineContext {
 	readonly World: EntityWorld;
 	readonly Physics: PhysicsService;
 	/** The scene's SDF world: edits made in play, raycasts, distances. */
@@ -69,7 +69,7 @@ export interface EngineContext {
 	readonly Data: DataAssets;
 	readonly Audio: AudioService;
 	readonly Scenes: SceneManager;
-	readonly Time: TimeInfo;
+	readonly Time: FTimeInfo;
 	/**
 	 * The DataStream: tagged messages between components that don't know each
 	 * other, in TypeScript and in C# alike (`Publish`, `Subscribe`, `Observe`).
@@ -87,3 +87,9 @@ export interface EngineContext {
 	 */
 	readonly Container: CSContainer | null;
 }
+
+/** @deprecated Use IEngineContext. */
+export type { IEngineContext as EngineContext };
+
+/** @deprecated Use FTimeInfo. */
+export type { FTimeInfo as TimeInfo };

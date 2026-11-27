@@ -85,7 +85,7 @@ export class MProfile implements IMovementProfile {
  * mutable object passed by reference).
  * WishDirection, Gravity and motor velocity use Blender XYZ (Z up, +Y forward).
  */
-export interface MovementContext {
+export interface FMovementContext {
 	WishDirection: Vec3;
 	JumpRequested: boolean;
 	/** Set by whichever trait actually fires the jump. */
@@ -103,9 +103,9 @@ export interface MovementContext {
  * matters.
  */
 export interface IMovementTrait {
-	PreProcess( ctx: MovementContext ): void;
-	Process( ctx: MovementContext, velocity: Vec3, delta: number ): void;
-	PostProcess( ctx: MovementContext ): void;
+	PreProcess( ctx: FMovementContext ): void;
+	Process( ctx: FMovementContext, velocity: Vec3, delta: number ): void;
+	PostProcess( ctx: FMovementContext ): void;
 }
 
 export interface IMovementPreset {
@@ -117,19 +117,22 @@ export interface IMovementPreset {
  * Convenience base: no-op Pre/PostProcess, like most traits in the original.
  */
 export abstract class MovementTrait implements IMovementTrait {
-	public PreProcess( _ctx: MovementContext ): void {
+	public PreProcess( _ctx: FMovementContext ): void {
 		/* nothing */
 	}
 
 	public abstract Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number
 	): void;
-	public PostProcess( _ctx: MovementContext ): void {
+	public PostProcess( _ctx: FMovementContext ): void {
 		/* nothing */
 	}
 }
 
 /** @deprecated Use EMovementPreset. */
 export { EMovementPreset as MovementPreset };
+
+/** @deprecated Use FMovementContext. */
+export type { FMovementContext as MovementContext };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Component, ComponentConstructor } from "./Component";
-import type { EngineContext } from "./EngineContext";
+import type { IEngineContext } from "./EngineContext";
 import { Transform } from "./Transform";
 
 /**
@@ -27,7 +27,7 @@ export class Entity {
 	 */
 	public readonly LegacyTransform: Transform;
 
-	public readonly Engine: EngineContext;
+	public readonly Engine: IEngineContext;
 
 	private _active = true;
 
@@ -39,7 +39,7 @@ export class Entity {
 	public constructor(
 		id: number,
 		name: string,
-		engine: EngineContext,
+		engine: IEngineContext,
 		transform: Transform = new Transform(),
 		localEntityId?: string,
 	) {

@@ -12,8 +12,8 @@ import { CheatsService } from "../Source/Engine/Services/CheatsService";
 import { TestProjectInput } from "./InputFixture";
 import { vi } from "vitest";
 import type {
-	EngineContext,
-	TimeInfo,
+	IEngineContext,
+	FTimeInfo,
 } from "../Source/Engine/Core/EngineContext";
 import type { EntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { AudioService } from "../Source/Engine/Services/AudioService";
@@ -102,7 +102,7 @@ export function MakeEngine() {
 		ui: new FakePort(),
 		audio: new FakePort(),
 	};
-	const time: TimeInfo = {
+	const time: FTimeInfo = {
 		Delta: 1 / 60,
 		FixedDelta: 1 / 60,
 		Elapsed: 0,
@@ -145,7 +145,7 @@ export function MakeEngine() {
 	let physicsSeen = 0;
 
 	return {
-		engine: engine as EngineContext, world: world as EntityWorld, ports,
+		engine: engine as IEngineContext, world: world as EntityWorld, ports,
 		time, scenes, physics, input,
 
 		/**

@@ -4,7 +4,7 @@
 import { Contract } from "@cse/di";
 import type { CSDataStream } from "@cse/datastream";
 import type { EntityWorld } from "../Core/EntityWorld";
-import type { TimeInfo } from "../Core/EngineContext";
+import type { FTimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { CSMapLoader } from "../Scenes/CSMapLoader";
@@ -65,7 +65,7 @@ export type IWorld = PublicOf<EntityWorld>;
 export const IWorld = Contract<IWorld>( "IWorld" );
 
 /** Frame and step times. */
-export type ITime = TimeInfo;
+export type ITime = FTimeInfo;
 export const ITime = Contract<ITime>( "ITime" );
 
 /** The DataStream: tagged messages, TypeScript and C# alike. */

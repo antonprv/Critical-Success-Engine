@@ -14,7 +14,7 @@ import { GamesSampleData, HarnessInput } from "./InputFixture";
 import "./GameUiFixture";
 import type { ChannelHub } from "../Source/Engine/Core/Channels";
 import type { Installer } from "@cse/di";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
 	GameLogicRuntime, type ScriptsLoader,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
@@ -110,7 +110,7 @@ export class Harness {
 		storage?: SettingsStorage,
 		data: DataAssets = GamesSampleData(),
 		scripts: ScriptsLoader | null = null,
-		installers: readonly Installer<EngineContext>[] = TemplateInstallers(),
+		installers: readonly Installer<IEngineContext>[] = TemplateInstallers(),
 	) {
 		this.runtime = new GameLogicRuntime(
 			{
@@ -255,7 +255,7 @@ export class Harness {
 }
 
 /** The templates' DI entry points, as Games Sample's modules install them. */
-export function TemplateInstallers(): Installer<EngineContext>[] {
+export function TemplateInstallers(): Installer<IEngineContext>[] {
 	return [
 		new BlankInstaller(),
 		new FirstPersonInstaller(),

@@ -3,7 +3,7 @@
 
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { IScriptBridge } from "@cse/scripting";
-import type { EngineContext } from "../../Engine/Core/EngineContext";
+import type { IEngineContext } from "../../Engine/Core/EngineContext";
 
 /**
  * The CSharpScripting module's bindings: calls into C# (contracts of
@@ -11,10 +11,10 @@ import type { EngineContext } from "../../Engine/Core/EngineContext";
  * bridge of the project's C# scripts. Only in a build with the module (its
  * game logic part brings it).
  */
-export class CSharpScriptingInstaller extends CSInstaller<EngineContext> {
+export class CSharpScriptingInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
-		engine: EngineContext,
+		engine: IEngineContext,
 	): void {
 		builder.Bind( IScriptBridge ).FromFactory( () => {
 			if ( !engine.Scripts ) {

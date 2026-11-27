@@ -5,10 +5,10 @@
 // as the game grows: builder.Install( new EnemiesInstaller() ).
 
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
-import type { EngineContext } from "@cse/core/Engine/Core/EngineContext";
+import type { IEngineContext } from "@cse/core/Engine/Core/EngineContext";
 import { GameUiInstaller } from "@cse/ui/game";
 
-export class GameInstaller extends CSInstaller<EngineContext> {
+export class GameInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings( builder: CSContainerBuilder ): void {
 		// the UI plugin's GameUi, as IGameUi
 		builder.Install( new GameUiInstaller() );

@@ -7,7 +7,7 @@ import {
 } from "@cse/di";
 import { Harness } from "./Harness";
 import { Component } from "../Source/Engine/Core/Component";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
 	Comp,
 	Ent,
@@ -37,15 +37,15 @@ const IRoom = Contract<IRoom>( "IRoom" );
 
 const Disposed: string[] = [];
 
-class GameInstaller extends Installer<EngineContext> {
+class GameInstaller extends Installer<IEngineContext> {
 	public InstallBindings( builder: ContainerBuilder ): void {
 		builder.Bind( IScore ).FromFactory( () => ( { Points: 0 } ) )
 			.AsSingle();
 	}
 }
 
-const RoomInstaller = ( name: string ): Installer<EngineContext> => (
-	new class extends Installer<EngineContext> {
+const RoomInstaller = ( name: string ): Installer<IEngineContext> => (
+	new class extends Installer<IEngineContext> {
 		public InstallBindings( builder: ContainerBuilder ): void {
 			builder.Bind( IRoom )
 				.FromFactory(

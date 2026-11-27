@@ -8,7 +8,7 @@ import {
 	CollisionLayer, ECollisionLayer,
 } from "../Source/Engine/Core/CollisionLayer";
 import * as Layers from "../Source/Engine/Core/CollisionLayer";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { MeshForShape, Meshes, Shapes } from "../Source/Engine/Core/Shapes";
@@ -21,7 +21,7 @@ import { EPhysShape, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 
 function CreateWorld(): EntityWorld {
 	const context = {} as { World?: EntityWorld; };
-	const world = new EntityWorld( context as EngineContext );
+	const world = new EntityWorld( context as IEngineContext );
 	context.World = world;
 	return world;
 }
@@ -417,7 +417,7 @@ describe( "EntityWorld", () => {
 			}
 
 			const context = {} as { World?: EntityWorld; };
-			const world = new EntityWorld( context as EngineContext );
+			const world = new EntityWorld( context as IEngineContext );
 			context.World = world;
 			world.Spawn( Ent( "Parent", [Comp( Spawner )] ) );
 			world.FlushLifecycle();

@@ -8,7 +8,7 @@ import {
 import { MovementMotor } from "../Source/Engine/Components/Mover/MovementMotor";
 import {
 	Doom3Constants, EMovementPreset, MovementPreset, MovementTrait, MProfile,
-	type MovementContext,
+	type FMovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import * as T from "../Source/Engine/Components/Mover/Traits/Traits";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
@@ -24,7 +24,7 @@ it( "keeps the movement preset alias and wire ordinals", () => {
 	] ).toEqual( [0, 1, 2, 3, 4, 5] );
 } );
 
-function Context( over: Partial<MovementContext> = {} ): MovementContext {
+function Context( over: Partial<FMovementContext> = {} ): FMovementContext {
 	return {
 		WishDirection: new Vec3(), JumpRequested: false, JumpConsumed: false,
 		Delta: dt,
@@ -565,10 +565,10 @@ describe( "MovementMotor", () => {
 		() => {
 			const log: string[] = [];
 			const make = ( name: string ) => ( {
-				PreProcess: ( ctx: MovementContext ) => log.push(
+				PreProcess: ( ctx: FMovementContext ) => log.push(
 					`${ name }.pre(delta=${ ctx.Delta })`,
 				),
-				Process: ( _ctx: MovementContext, velocity: Vec3 ) => {
+				Process: ( _ctx: FMovementContext, velocity: Vec3 ) => {
 					velocity.X += 1;
 					log.push( `${ name }.process(x=${ velocity.X })` );
 				},

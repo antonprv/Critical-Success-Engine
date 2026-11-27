@@ -4,7 +4,7 @@
 import { vi, type MockInstance } from "vitest";
 import { Component } from "../Source/Engine/Core/Component";
 import { DataStream } from "@cse/datastream";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import type { Entity } from "../Source/Engine/Core/Entity";
 import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
 
@@ -12,8 +12,8 @@ import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
  * An EntityWorld wired to a bare engine object - enough for entities and
  * components that only need the world.
  */
-export function MakeWorld( extra: Partial<EngineContext> = {} ): {
-	engine: EngineContext;
+export function MakeWorld( extra: Partial<IEngineContext> = {} ): {
+	engine: IEngineContext;
 	world: EntityWorld;
 } {
 	// every world has a DataStream and no C# scripts, unless the test says
@@ -21,10 +21,10 @@ export function MakeWorld( extra: Partial<EngineContext> = {} ): {
 		Stream: new DataStream(), Scripts: null, Container: null, ...extra,
 	} as {
 		World?: EntityWorld;
-	} & Partial<EngineContext>;
-	const world = new EntityWorld( engine as EngineContext );
+	} & Partial<IEngineContext>;
+	const world = new EntityWorld( engine as IEngineContext );
 	engine.World = world;
-	return { engine: engine as EngineContext, world };
+	return { engine: engine as IEngineContext, world };
 }
 
 /**

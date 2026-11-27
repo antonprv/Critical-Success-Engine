@@ -11,7 +11,7 @@ import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import {
 	EMovementPreset,
 	MProfile,
-	type MovementContext,
+	type FMovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import {
 	KinematicBody,
@@ -154,8 +154,8 @@ describe( "recipes (guide 08)", () => {
 
 	describe( "DoubleJumpTrait", () => {
 		const context = (
-			over: Partial<MovementContext>,
-		): MovementContext => ( {
+			over: Partial<FMovementContext>,
+		): FMovementContext => ( {
 			WishDirection: new Vec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1 / 60,
 			IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),

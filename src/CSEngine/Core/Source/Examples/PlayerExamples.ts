@@ -13,7 +13,7 @@ import {
 	MovementTrait,
 	MProfile,
 	type IMovementTrait,
-	type MovementContext,
+	type FMovementContext,
 } from "../Engine/Components/Mover/MovementTypes";
 import { MoverComponent } from "../Engine/Components/Mover/MoverComponent";
 import { Vec3 } from "../Engine/Math/Vec3";
@@ -64,7 +64,7 @@ export class WindTrait extends MovementTrait {
 	public Push = new Vec3( 3, 0, 0 ); // m/s^2
 
 	public override Process(
-		ctx: MovementContext,
+		ctx: FMovementContext,
 		velocity: Vec3,
 		delta: number,
 	): void {

@@ -17,7 +17,7 @@ import {
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { Logger } from "../Source/Logging/Logger";
-import type { EngineContext } from "../Source/Engine/Core/EngineContext";
+import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
 	IArena, IEmpty, type Hit,
 } from "../../Modules/Scripting/Tests/Contracts/Arena.contract.ts";
@@ -139,7 +139,7 @@ class Pit extends Component implements IArena {
 }
 
 /** The game's service, implemented in C#, bound for TypeScript's @Inject. */
-class ArenaInstaller extends Installer<EngineContext> {
+class ArenaInstaller extends Installer<IEngineContext> {
 	public InstallBindings( builder: ContainerBuilder ): void {
 		builder.Bind( IArena ).FromCSharp();
 		builder.BindInstance( IEmpty, {} );

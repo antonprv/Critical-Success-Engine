@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EngineContext } from "./EngineContext";
+import type { IEngineContext } from "./EngineContext";
 import type { Entity } from "./Entity";
 import type { Transform } from "./Transform";
 import type { InputService } from "../Services/InputService";
@@ -29,7 +29,7 @@ export abstract class Component {
 	 */
 	public Enabled = true;
 
-	public get Engine(): EngineContext {
+	public get Engine(): IEngineContext {
 		return this.Entity.Engine;
 	}
 
