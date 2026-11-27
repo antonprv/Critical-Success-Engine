@@ -50,7 +50,7 @@ export class SceneComponentEdits {
 
 	/** Copies the last item of an editable list, or adds an empty text item. */
 	public Append(declared: string): string {
-		const found = this.ListAt(declared, false);
+		const found = this.ListAtInternal(declared, false);
 		if (typeof found === "string") return found;
 		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
 		let next: Json = "";
@@ -59,22 +59,22 @@ export class SceneComponentEdits {
 			catch { return `${found.Name} cannot be extended.`; }
 		}
 		found.List.push(next);
-		this.Remember(found.Component, found.Type, declared, before);
+		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} extended`;
 	}
 
 	/** Removes one item from an editable list. */
 	public DropItem(declared: string): string {
-		const found = this.ListAt(declared, true);
+		const found = this.ListAtInternal(declared, true);
 		if (typeof found === "string") return found;
 		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
 		found.List.splice(found.Index, 1);
-		this.Remember(found.Component, found.Type, declared, before);
+		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} removed`;
 	}
 
 	/** Finds an editable list. Item paths end with a numeric index. */
-	private ListAt(declared: string, item: boolean): string | {
+	private ListAtInternal(declared: string, item: boolean): string | {
 		Name: string;
 		Type: string;
 		Component: TextComponent;
@@ -109,7 +109,7 @@ export class SceneComponentEdits {
 	}
 
 	/** Records a list mutation after it succeeds. */
-	private Remember(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
+	private RememberInternal(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
 		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
 	}

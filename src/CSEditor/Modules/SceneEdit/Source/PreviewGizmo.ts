@@ -68,7 +68,7 @@ export class PreviewGizmo {
 		this._camera.fov = fov * 180 / Math.PI;
 		this._camera.updateProjectionMatrix();
 		this._camera.updateMatrixWorld();
-		this.Draw();
+		this.DrawInternal();
 	}
 
 	public Sync(marks: readonly ViewportMark[]): void {
@@ -150,7 +150,7 @@ export class PreviewGizmo {
 		const direction = basis[axis] ?? normal;
 		const raw = free.input && Number.isFinite(Number(free.input)) ? Number(free.input) : undefined;
 		const bounds = this._canvas.getBoundingClientRect();
-		const center = this.Project(start)?.add(new Vector2(bounds.left, bounds.top)) ?? free.start;
+		const center = this.ProjectInternal(start)?.add(new Vector2(bounds.left, bounds.top)) ?? free.start;
 		const initial = free.start.clone().sub(center);
 		const current = initial.clone().add(new Vector2(dx, dy));
 		const options = this._snapOptions;
@@ -161,7 +161,7 @@ export class PreviewGizmo {
 			const units = 2 * depth * Math.tan(this._camera.fov * Math.PI / 360) / Math.max(1, this._canvas.clientHeight);
 			const motion = new Vector2(dx * units, -dy * units);
 			const delta = axis < 0 ? new Vector3(motion.x, motion.y, 0).applyQuaternion(view)
-				: this.ConstrainedMove(motion, plane ? basis.filter((_value, index) => index !== axis) : [direction]);
+				: this.ConstrainedMoveInternal(motion, plane ? basis.filter((_value, index) => index !== axis) : [direction]);
 			if (raw !== undefined) {
 				if (axis >= 0 && !plane) delta.copy(direction).multiplyScalar(raw);
 				else if (delta.lengthSq()) delta.normalize().multiplyScalar(raw);
@@ -212,14 +212,14 @@ export class PreviewGizmo {
 			free.edit = { Name: mark.Name, Size: size };
 		}
 		this._preview(free.edit);
-		this.Draw(free.edit);
+		this.DrawInternal(free.edit);
 		const label = mode === "move" ? "Move" : mode === "rotate" ? (free.trackball ? "Trackball rotation" : "Rotate") : "Scale";
 		const constraint = axis < 0 ? "" : `${local ? "Local" : "World"} ${plane ? ["YZ", "XZ", "XY"][axis] : "XYZ"[axis]}`;
 		this._controls.Feedback?.([label, constraint, free.input].filter(Boolean).join(" · "));
 	}
 
 	public Pick(event: MouseEvent): string {
-		const point = this.Point(event);
+		const point = this.PointInternal(event);
 		const rect = this._canvas.getBoundingClientRect();
 		this._caster.setFromCamera(new Vector2(2 * point.x / rect.width - 1, 1 - 2 * point.y / rect.height), this._camera);
 		const ray = this._caster.ray;
@@ -246,13 +246,13 @@ export class PreviewGizmo {
 	public Begin(event: PointerEvent): boolean {
 		if (event.button !== 0 || event.altKey || event.shiftKey) return false;
 		const mark = this._marks.find((item) => item.Name === this._selected);
-		if (!mark || !this.Eligible(mark)) return false;
-		const point = this.Point(event);
-		const center = this.Project(Position(mark));
+		if (!mark || !this.EligibleInternal(mark)) return false;
+		const point = this.PointInternal(event);
+		const center = this.ProjectInternal(Position(mark));
 		if (!center) return false;
 		let nearest = 9;
-		for (const [axis, direction] of this.Axes(mark).entries()) {
-			const path = this.Handle(mark, direction);
+		for (const [axis, direction] of this.AxesInternal(mark).entries()) {
+			const path = this.HandleInternal(mark, direction);
 			if (!path.length || (this._mode !== "rotate" && point.distanceTo(center) < 12)) continue;
 			for (let i = 1; i < path.length; i++) {
 				const a = path[i - 1]!;
@@ -264,7 +264,7 @@ export class PreviewGizmo {
 				const distance = a.clone().addScaledVector(tangent, along).distanceTo(point);
 				if (distance >= nearest) continue;
 				nearest = distance;
-				const gain = this._mode === "rotate" ? 1 / Math.max(24, center.distanceTo(point)) : this.Radius(mark) / length;
+				const gain = this._mode === "rotate" ? 1 / Math.max(24, center.distanceTo(point)) : this.RadiusInternal(mark) / length;
 				this._drag = { mark, axis, direction, start: point, tangent, gain };
 			}
 		}
@@ -274,7 +274,7 @@ export class PreviewGizmo {
 	public Drag(event: PointerEvent): void {
 		const drag = this._drag;
 		if (!drag) return;
-		const delta = this.Point(event).sub(drag.start).dot(drag.tangent) * drag.gain;
+		const delta = this.PointInternal(event).sub(drag.start).dot(drag.tangent) * drag.gain;
 		const extentAxis = ExtentAxes[drag.axis]!;
 		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : drag.mark.Size![extentAxis] * 0.25;
 		const movement = this._mode === "scale" ? 2 * delta : delta;
@@ -283,7 +283,7 @@ export class PreviewGizmo {
 			if (drag.edit) {
 				delete drag.edit;
 				this._preview();
-				this.Draw();
+				this.DrawInternal();
 			}
 			return;
 		}
@@ -303,7 +303,7 @@ export class PreviewGizmo {
 			drag.edit = { Name: drag.mark.Name, Size: size };
 		}
 		this._preview(drag.edit);
-		this.Draw(drag.edit);
+		this.DrawInternal(drag.edit);
 	}
 
 	public End(): void {
@@ -318,22 +318,22 @@ export class PreviewGizmo {
 		if (this._free) this._controls.Feedback?.("");
 		this._free = undefined;
 		if (editing) this._preview();
-		this.Draw();
+		this.DrawInternal();
 	}
 
-	private Eligible(mark: ViewportMark): boolean {
+	private EligibleInternal(mark: ViewportMark): boolean {
 		if (this._mode === "select" || this._mode === "freeflow") return false;
 		if (this._mode === "scale") return mark.Size !== undefined;
 		if (this._mode === "rotate") return mark.CanRotate !== false;
 		return true;
 	}
 
-	private Axes(mark: ViewportMark): Vector3[] {
+	private AxesInternal(mark: ViewportMark): Vector3[] {
 		return Directions.map((direction) => this._local || this._mode === "scale"
 			? direction.clone().applyQuaternion(Orientation(mark)) : direction.clone());
 	}
 
-	private ConstrainedMove(motion: Vector2, axes: readonly Vector3[]): Vector3 {
+	private ConstrainedMoveInternal(motion: Vector2, axes: readonly Vector3[]): Vector3 {
 		const inverseView = this._camera.quaternion.clone().invert();
 		const screenAxes = axes.map((axis) => {
 			const projected = axis.clone().applyQuaternion(inverseView);
@@ -354,14 +354,14 @@ export class PreviewGizmo {
 			.addScaledVector(axes[1]!, (a * y - b * x) / determinant);
 	}
 
-	private Radius(mark: ViewportMark): number {
+	private RadiusInternal(mark: ViewportMark): number {
 		const depth = -Position(mark).applyMatrix4(this._camera.matrixWorldInverse).z;
 		return 81 * 2 * Math.tan(Math.PI / 6) * depth / Math.max(1, this._canvas.clientHeight);
 	}
 
-	private Handle(mark: ViewportMark, axis: Vector3): Vector2[] {
+	private HandleInternal(mark: ViewportMark, axis: Vector3): Vector2[] {
 		const origin = Position(mark);
-		const radius = this.Radius(mark);
+		const radius = this.RadiusInternal(mark);
 		const points: Vector3[] = [origin, origin.clone().addScaledVector(axis, radius)];
 		if (this._mode === "rotate") {
 			const side = axis.clone().cross(Math.abs(axis.y) < 0.9 ? Directions[2]! : Directions[0]!).normalize();
@@ -372,23 +372,23 @@ export class PreviewGizmo {
 				points.push(origin.clone().addScaledVector(side, Math.cos(angle) * radius * 0.8).addScaledVector(up, Math.sin(angle) * radius * 0.8));
 			}
 		}
-		const projected = points.map((point) => this.Project(point));
+		const projected = points.map((point) => this.ProjectInternal(point));
 		return projected.every((point) => point !== undefined) ? projected as Vector2[] : [];
 	}
 
-	private Project(position: Vector3): Vector2 | undefined {
+	private ProjectInternal(position: Vector3): Vector2 | undefined {
 		const point = position.clone().project(this._camera);
 		const rect = this._canvas.getBoundingClientRect();
 		if (point.z < -1 || point.z > 1 || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined;
 		return new Vector2((1 + point.x) * rect.width / 2, (1 - point.y) * rect.height / 2);
 	}
 
-	private Point(event: MouseEvent): Vector2 {
+	private PointInternal(event: MouseEvent): Vector2 {
 		const rect = this._canvas.getBoundingClientRect();
 		return new Vector2(event.clientX - rect.left, event.clientY - rect.top);
 	}
 
-	private Draw(edit?: PreviewEdit): void {
+	private DrawInternal(edit?: PreviewEdit): void {
 		const overlay = this._controls.Overlay;
 		const index = this._marks.findIndex((item) => item.Name === this._selected);
 		const mark = this._marks[index];
@@ -400,7 +400,7 @@ export class PreviewGizmo {
 		const ns = "http://www.w3.org/2000/svg";
 		const nodes: SVGElement[] = [];
 		const outline = document.createElementNS(ns, "polygon");
-		const bounds = this.Bounds(current, index);
+		const bounds = this.BoundsInternal(current, index);
 		if (bounds.length > 2) {
 			outline.setAttribute("data-preview-selection", "");
 			outline.setAttribute("points", bounds.map(({ x, y }) => `${x},${y}`).join(" "));
@@ -409,9 +409,9 @@ export class PreviewGizmo {
 			outline.setAttribute("stroke-width", "2");
 			nodes.push(outline);
 		}
-		if (!this.Eligible(mark)) { overlay.replaceChildren(...nodes); return; }
-		for (const [index, direction] of this.Axes(current).entries()) {
-			const path = this.Handle(current, direction);
+		if (!this.EligibleInternal(mark)) { overlay.replaceChildren(...nodes); return; }
+		for (const [index, direction] of this.AxesInternal(current).entries()) {
+			const path = this.HandleInternal(current, direction);
 			const tip = path.at(-1);
 			if (!tip) continue;
 			const color = this._drag?.axis === index ? "#ffe17b" : Colors[index]!;
@@ -441,7 +441,7 @@ export class PreviewGizmo {
 		overlay.replaceChildren(...nodes);
 	}
 
-	private Bounds(mark: ViewportMark, index: number): Vector2[] {
+	private BoundsInternal(mark: ViewportMark, index: number): Vector2[] {
 		const origin = Position(mark);
 		const size = mark.ModelBounds?.Size ?? mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
 		const points: Vector3[] = [];
@@ -456,7 +456,7 @@ export class PreviewGizmo {
 				points.push(new Vector3(Math.cos(angle) * 0.5, Math.sin(angle) * 0.5, 0).applyQuaternion(this._camera.quaternion).add(origin));
 			}
 		}
-		const projected = points.map((point) => this.Project(point));
+		const projected = points.map((point) => this.ProjectInternal(point));
 		return projected.every((point) => point !== undefined) ? Hull(projected as Vector2[]) : [];
 	}
 }

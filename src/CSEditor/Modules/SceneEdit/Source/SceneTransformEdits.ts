@@ -46,7 +46,7 @@ export class SceneTransformEdits {
 
 	/** One gesture contributes one undo entry, regardless of pointer updates. */
 	public EditPreview(edit: PreviewEdit): string {
-		return this.ApplyTransform(edit);
+		return this.ApplyTransformInternal(edit);
 	}
 
 	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
@@ -66,10 +66,10 @@ export class SceneTransformEdits {
 			else if (axis === "Position") edit.Position = BlenderToLegacyVector(values);
 			else edit.Size = BlenderToLegacyExtents(values);
 		}
-		return this.ApplyTransform(edit, true);
+		return this.ApplyTransformInternal(edit, true);
 	}
 
-	private ApplyTransform(edit: PreviewEdit, inspector = false): string {
+	private ApplyTransformInternal(edit: PreviewEdit, inspector = false): string {
 		const entity = this._entity();
 		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
 		const before: PreviewEdit = { Name: entity.Name };

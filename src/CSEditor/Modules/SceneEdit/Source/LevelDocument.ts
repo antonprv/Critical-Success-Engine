@@ -57,11 +57,11 @@ export class LevelSession {
 	public SelectedInstance = "";
 
 	public OpenLevel(text: string): boolean {
-		return this.Store(ReadLevelDocument(text));
+		return this.StoreInternal(ReadLevelDocument(text));
 	}
 
 	public OpenWorld(text: string): boolean {
-		return this.Store(ReadWorldDocument(text));
+		return this.StoreInternal(ReadWorldDocument(text));
 	}
 
 	public LevelIds(): readonly string[] {
@@ -101,7 +101,7 @@ export class LevelSession {
 		});
 	}
 
-	private Store(read: DocumentRead<LevelDocument>): boolean {
+	private StoreInternal(read: DocumentRead<LevelDocument>): boolean {
 		if ("Diagnostic" in read) {
 			this.Diagnostic = read.Diagnostic;
 			return false;

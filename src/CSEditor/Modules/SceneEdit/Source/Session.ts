@@ -57,7 +57,7 @@ export class EditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, InspectorSource>();
-	private readonly _history = new SceneHistory((step, forward) => this.Apply(step, forward));
+	private readonly _history = new SceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: SceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
@@ -71,15 +71,15 @@ export class EditorSession {
 		this._csharp = csharp;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		this._components = new SceneComponentEdits(
-			this.Scene, () => this.Entity(), () => this.Rows(), this._history,
+			this.Scene, () => this.EntityInternal(), () => this.Rows(), this._history,
 		);
 		this._clipboard = new SceneClipboard(
-			this.Scene, this._history, () => this.Entity(),
+			this.Scene, this._history, () => this.EntityInternal(),
 		() => this.Selected, (name) => { this.Selected = name; },
 		);
 		this._transforms = new SceneTransformEdits(
-			this.Scene, this._history, () => this.Entity(), () => this.Rows(),
-			(name) => { this.Selected = name; }, (step) => this.Apply(step, true),
+			this.Scene, this._history, () => this.EntityInternal(), () => this.Rows(),
+			(name) => { this.Selected = name; }, (step) => this.ApplyInternal(step, true),
 		);
 		this._entities = new SceneEntityEdits(
 			this.Scene, this._history, () => this.Selected, (name) => { this.Selected = name; },
@@ -121,13 +121,13 @@ export class EditorSession {
 	public Undo(): string {
 		const step = this._history.Undo();
 		if (!step) return "Nothing to undo.";
-		return this.StepText(step, "undone");
+		return this.StepTextInternal(step, "undone");
 	}
 
 	public Redo(): string {
 		const step = this._history.Redo();
 		if (!step) return "Nothing to redo.";
-		return this.StepText(step, "redone");
+		return this.StepTextInternal(step, "redone");
 	}
 
 	public Names(): string[] {
@@ -161,7 +161,7 @@ export class EditorSession {
 	}
 
 	public Address(): { LocationId?: string; InstanceId?: string; LocalId: string; } | null {
-		return this._placement.Address(this.Entity()?.LocalId);
+		return this._placement.Address(this.EntityInternal()?.LocalId);
 	}
 
 	public Placement(): { LocationId: string; InstanceId: string; } | null {
@@ -185,11 +185,11 @@ export class EditorSession {
 	}
 
 	public PlaceInWorld(localId: string): string {
-		return AssignLocalId(this.Scene.Entities, this.Entity(), localId);
+		return AssignLocalId(this.Scene.Entities, this.EntityInternal(), localId);
 	}
 
 	public Rows(): InspectorRow[] {
-		const entity = this.Entity();
+		const entity = this.EntityInternal();
 		return entity ? BuildInspectorRows(entity, this._types, this._typescript, this._csharp) : [];
 	}
 
@@ -311,18 +311,18 @@ export class EditorSession {
 		return true;
 	}
 
-	private Entity(): TextEntity | undefined {
+	private EntityInternal(): TextEntity | undefined {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	private Apply(step: HistoryStep, forward: boolean): boolean {
+	private ApplyInternal(step: HistoryStep, forward: boolean): boolean {
 		const selected = ApplyHistoryStep(this.Scene.Entities, step, forward);
 		if (selected === undefined) return false;
 		this.Selected = selected;
 		return true;
 	}
 
-	private StepText(step: HistoryStep, done: "undone" | "redone"): string {
+	private StepTextInternal(step: HistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
 		if (step.Kind === "parent" || step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;

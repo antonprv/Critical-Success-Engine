@@ -13,15 +13,15 @@ export class PreviewEnvironment {
 	private readonly _original: Scene["background"];
 	private readonly _lines = new Group();
 	private readonly _fadeDistance = uniform(1);
-	private readonly _layers: ReturnType<PreviewEnvironment["MakeLines"]>[];
-	private readonly _axes: ReturnType<PreviewEnvironment["MakeLines"]>;
+	private readonly _layers: ReturnType<PreviewEnvironment["MakeLinesInternal"]>[];
+	private readonly _axes: ReturnType<PreviewEnvironment["MakeLinesInternal"]>;
 	private _texture?: CanvasTexture;
 	private _colors = "";
 
 	public constructor(private readonly _scene: Scene) {
 		this._original = _scene.background;
-		this._layers = Spacing.map((step) => this.Layer(step));
-		this._axes = this.MakeLines(
+		this._layers = Spacing.map((step) => this.LayerInternal(step));
+		this._axes = this.MakeLinesInternal(
 			[-1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1],
 			[1, .12, .15, .62, 1, .12, .15, .62, .14, .46, 1, .62, .14, .46, 1, .62, .25, .8, .18, .62, .25, .8, .18, .62],
 		);
@@ -82,7 +82,7 @@ export class PreviewEnvironment {
 		}
 	}
 
-	private Layer(step: number): ReturnType<PreviewEnvironment["MakeLines"]> {
+	private LayerInternal(step: number): ReturnType<PreviewEnvironment["MakeLinesInternal"]> {
 		const position: number[] = [], colors: number[] = [];
 		for (let i = -Radius; i <= Radius; i++) {
 			if (i % 10 === 0 && step !== Spacing.at(-1)) continue;
@@ -90,7 +90,7 @@ export class PreviewEnvironment {
 			position.push(at, 0, -end, at, 0, end, -end, 0, at, end, 0, at);
 			for (let vertex = 0; vertex < 4; vertex++) colors.push(1, 1, 1, step >= 1 ? .5 : .30);
 		}
-		const lines = this.MakeLines(position, colors);
+		const lines = this.MakeLinesInternal(position, colors);
 		const distance = positionWorld.distance(cameraPosition);
 		const fade = smoothstep(step * 6, step * 26, distance).oneMinus();
 		const horizon = smoothstep(this._fadeDistance.mul(0.25), this._fadeDistance, distance).oneMinus();
@@ -99,7 +99,7 @@ export class PreviewEnvironment {
 		return lines;
 	}
 
-	private MakeLines(position: number[], colors: number[]): LineSegments<BufferGeometry, LineBasicNodeMaterial> {
+	private MakeLinesInternal(position: number[], colors: number[]): LineSegments<BufferGeometry, LineBasicNodeMaterial> {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
 		geometry.setAttribute("color", new Float32BufferAttribute(colors, 4));

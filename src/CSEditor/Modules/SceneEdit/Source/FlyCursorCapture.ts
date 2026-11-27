@@ -34,21 +34,21 @@ export class FlyCursorCapture {
 			// Mouse-up, blur or disposal may precede an asynchronous lock grant.
 			if (!this._wanted || this._disposed) this._document?.exitPointerLock();
 			else this._locked = true;
-			if (this._disposed) this.Unlisten();
+			if (this._disposed) this.UnlistenInternal();
 		} else if (this._locked) {
 			this._locked = false; this._wanted = false; this._lost();
 		}
 	};
 	private readonly Failed = (): void => {
 		this._pending = false; this._wanted = false;
-		if (this._disposed) this.Unlisten();
+		if (this._disposed) this.UnlistenInternal();
 	};
-	private Unlisten(): void {
+	private UnlistenInternal(): void {
 		this._document?.removeEventListener("pointerlockchange", this.Changed);
 		this._document?.removeEventListener("pointerlockerror", this.Failed);
 	}
 	public Dispose(): void {
 		this._disposed = true; this.End();
-		if (!this._pending) this.Unlisten();
+		if (!this._pending) this.UnlistenInternal();
 	}
 }
