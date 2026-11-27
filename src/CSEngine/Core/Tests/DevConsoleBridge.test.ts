@@ -97,6 +97,28 @@ describe( "DevConsoleBridge", () => {
 		vi.unstubAllGlobals();
 	} );
 
+	it( "attaches diagnostics when deferred gameplay workers start", () => {
+		const workers = Workers();
+		workers.RenderWorker = null;
+		workers.PhysicsWorker = null;
+		workers.SdfWorker = null;
+		const bridge = new CSDevConsoleBridge(
+			workers, () => undefined, Page().Page,
+		);
+		const render = Worker();
+		const physics = Worker();
+		const before = bridge.Hub.Threads;
+
+		workers.OnGameplayWorkerStarted!( render as unknown as globalThis.Worker );
+		workers.OnGameplayWorkerStarted!( physics as unknown as globalThis.Worker );
+		for ( const worker of [render, physics] ) {
+			expect( worker.postMessage ).toHaveBeenCalledOnce();
+			expect( worker.postMessage.mock.calls[0]![0] ).toMatchObject( {
+				type: DiagnosticsInit,
+			} );
+		}
+		expect( bridge.Hub.Threads ).toBe( before + 2 );
+	} );
 	it(
 		"links every worker there is (not the remote physics) and the page "
 			+ "itself",
