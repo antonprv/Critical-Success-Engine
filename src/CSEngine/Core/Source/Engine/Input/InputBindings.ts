@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSSettingsStorage } from "../Storage/SettingsStorage";
-import type { InputService } from "../Services/InputService";
+import type { CSInputService } from "../Services/InputService";
 import {
 	TouchKindOf,
 	type FActionBinding,
@@ -66,7 +66,7 @@ export class CSInputBindings {
 	private readonly _system: CSInputSystem;
 
 	public constructor(
-		private readonly _input: InputService,
+		private readonly _input: CSInputService,
 		private readonly _storage: CSSettingsStorage,
 		private readonly _channels: IInputBindingChannels,
 	) {

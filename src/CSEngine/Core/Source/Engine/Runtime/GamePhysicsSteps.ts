@@ -5,7 +5,7 @@ import { EPhysObjectKind } from "../../Workers/Common/CommonEnums";
 import type { FTimeInfo } from "../Core/EngineContext";
 import type { EntityWorld } from "../Core/EntityWorld";
 import { CSPhysicsStepClock } from "../Core/PhysicsStepClock";
-import type { InputService } from "../Services/InputService";
+import type { CSInputService } from "../Services/InputService";
 import type { FOverlapEventData, CSPhysicsService } from "../Services/PhysicsService";
 
 /** Applies a completed physics step to the game world in lifecycle order. */
@@ -18,7 +18,7 @@ export class CSGamePhysicsSteps {
 		private readonly _time: FTimeInfo,
 		private readonly _world: EntityWorld,
 		private readonly _physics: CSPhysicsService,
-		private readonly _input: InputService,
+		private readonly _input: CSInputService,
 		private readonly _isLoading: () => boolean,
 		private readonly _runScripts: ( dt: number ) => void,
 	) {

@@ -3,13 +3,13 @@
 
 import type { EntityWorld } from "../Core/EntityWorld";
 import type { CSPhysicsService } from "../Services/PhysicsService";
-import type { RenderService } from "../Services/RenderService";
+import type { CSRenderService } from "../Services/RenderService";
 
 /** Relays physics binding changes only for interpolated world poses. */
 export function ConnectPhysicsRenderBindings(
 	physics: Pick<CSPhysicsService, "OnRenderBinding" | "Failed" | "NotifyRenderInterpolation">,
 	world: Pick<EntityWorld, "Poses">,
-	render: Pick<RenderService, "QueuePhysicsBinding">,
+	render: Pick<CSRenderService, "QueuePhysicsBinding">,
 ): void {
 	physics.OnRenderBinding = ( id, binding, active ) => {
 		render.QueuePhysicsBinding(

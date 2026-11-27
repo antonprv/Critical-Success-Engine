@@ -24,7 +24,7 @@ import {
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { CSharp, CSharpComponent } from "../Source/Engine/Components/CSharp";
 import { Component } from "../Source/Engine/Core/Component";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { Logger } from "../Source/Logging/Logger";
 import {
 	EInputEvtType,
@@ -516,7 +516,7 @@ describe( "InputService.Snapshot (what C# sees)", () => {
 		"lists the pressed and just pressed actions, the values above 0 and "
 			+ "the move vector",
 		() => {
-			const input = new InputService();
+			const input = new CSInputService();
 			input.System.Install( HarnessInput() );
 			input.CapturePlayerInput = true;
 			input.Handle( { kind: EInputEvtType.KeyDown, code: "Space" } );

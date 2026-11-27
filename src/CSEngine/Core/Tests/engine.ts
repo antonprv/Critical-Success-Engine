@@ -8,7 +8,7 @@ import {
 	CSSettingsStorage,
 } from "../Source/Engine/Storage/SettingsStorage";
 import { CSSettingsService } from "../Source/Engine/Services/SettingsService";
-import { CheatsService } from "../Source/Engine/Services/CheatsService";
+import { CSCheatsService } from "../Source/Engine/Services/CheatsService";
 import { TestProjectInput } from "./InputFixture";
 import { vi } from "vitest";
 import type {
@@ -16,11 +16,11 @@ import type {
 	FTimeInfo,
 } from "../Source/Engine/Core/EngineContext";
 import type { EntityWorld } from "../Source/Engine/Core/EntityWorld";
-import { AudioService } from "../Source/Engine/Services/AudioService";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSAudioService } from "../Source/Engine/Services/AudioService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
-import { RenderService } from "../Source/Engine/Services/RenderService";
-import { UiService } from "../Source/Engine/Services/UiService";
+import { CSRenderService } from "../Source/Engine/Services/RenderService";
+import { CSUiService } from "../Source/Engine/Services/UiService";
 import {
 	EInputEvtType,
 	EPhysState,
@@ -116,22 +116,22 @@ export function MakeEngine() {
 		Load: vi.fn( () => Promise.resolve() ),
 	};
 	const physics = new CSPhysicsService( ports.physics as never );
-	const input = new InputService();
+	const input = new CSInputService();
 	// the usual controls (a test fixture: the engine has no actions of its own)
 	input.System.Install( TestProjectInput );
 
 	const { engine, world } = MakeWorld( {
 		Physics: physics,
-		Render: new RenderService( ports.render as never ),
+		Render: new CSRenderService( ports.render as never ),
 		Input: input,
-		Ui: new UiService( ports.ui as never ),
+		Ui: new CSUiService( ports.ui as never ),
 		Settings: new CSSettingsService(),
-		Cheats: new CheatsService(),
+		Cheats: new CSCheatsService(),
 		Storage: new CSSettingsStorage( new CSMemoryBackend() ),
 		// no project data: components use their classes' defaults (a test gives
 		// its own)
 		Data: DataAssets.Loaded( {} ),
-		Audio: new AudioService( ports.audio as never ),
+		Audio: new CSAudioService( ports.audio as never ),
 		Scenes: scenes as never,
 		Time: time,
 	} );

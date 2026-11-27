@@ -3,13 +3,13 @@
 
 import { Component } from "../Core/Component";
 import { Quat } from "../Math/Quat";
-import type { UiService } from "../Services/UiService";
+import type { CSUiService } from "../Services/UiService";
 
 /** Static text lines on the HUD. */
 export class CHudText extends Component {
 	public Lines: string[] = [];
 
-	public override OnUIUpdate( ui: UiService ): void {
+	public override OnUIUpdate( ui: CSUiService ): void {
 		// the keys made once, the lines written when one changed
 		for ( let i = 0; i < this.Lines.length; i++ ) {
 			const line = this.Lines[i]!;

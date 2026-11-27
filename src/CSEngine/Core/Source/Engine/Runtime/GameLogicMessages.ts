@@ -6,7 +6,7 @@ import type { FInputEvent, FMainToGameLogicMessage } from "../../Workers/Protoco
 import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { CSChannelHub } from "../Core/Channels";
 import type { SceneManager } from "../Scenes/SceneManager";
-import type { InputService } from "../Services/InputService";
+import type { CSInputService } from "../Services/InputService";
 import type { CSGameFramePause } from "./GameFramePause";
 
 export function DispatchMainMessage(
@@ -37,7 +37,7 @@ export function DispatchMainMessage(
 export function DispatchUiMessage(
 	message: FUiToGameLogicMessage, channels: Pick<CSChannelHub, "Receive">,
 	scenes: Pick<SceneManager, "Load">,
-	input: Pick<InputService, "CapturePlayerInput">,
+	input: Pick<CSInputService, "CapturePlayerInput">,
 ): void {
 	switch ( message.type ) {
 		case EUiMsg.Channel:

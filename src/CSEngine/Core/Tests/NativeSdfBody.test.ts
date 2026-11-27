@@ -6,7 +6,7 @@ import { ESdfShape } from "@cse/sdf";
 import { SdfBody } from "../Source/Engine/Components/Sdf/SdfBody";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { MakeEngine } from "./engine";
@@ -29,7 +29,7 @@ describe( "Native SdfBody", () => {
            + "source",
 				() => {
 					const t=MakeEngine(),
-						sdf=new SdfService( null );
+						sdf=new CSSdfService( null );
 					Object.assign( t.engine,{Sdf:sdf} );sdf.Load( null );
 					const props={
 						Shape:shape,

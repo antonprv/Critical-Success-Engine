@@ -7,13 +7,13 @@ import type { ScriptRuntime } from "@cse/scripting";
 import type { DataAssets } from "../Data/DataAsset";
 import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 import type { CSSettingsService } from "../Services/SettingsService";
-import type { CheatsService } from "../Services/CheatsService";
-import type { AudioService } from "../Services/AudioService";
-import type { InputService } from "../Services/InputService";
+import type { CSCheatsService } from "../Services/CheatsService";
+import type { CSAudioService } from "../Services/AudioService";
+import type { CSInputService } from "../Services/InputService";
 import type { CSPhysicsService } from "../Services/PhysicsService";
-import type { SdfService } from "../Services/SdfService";
-import type { RenderService } from "../Services/RenderService";
-import type { UiService } from "../Services/UiService";
+import type { CSSdfService } from "../Services/SdfService";
+import type { CSRenderService } from "../Services/RenderService";
+import type { CSUiService } from "../Services/UiService";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { EntityWorld } from "./EntityWorld";
 
@@ -43,10 +43,10 @@ export interface IEngineContext {
 	readonly World: EntityWorld;
 	readonly Physics: CSPhysicsService;
 	/** The scene's SDF world: edits made in play, raycasts, distances. */
-	readonly Sdf: SdfService;
-	readonly Render: RenderService;
-	readonly Input: InputService;
-	readonly Ui: UiService;
+	readonly Sdf: CSSdfService;
+	readonly Render: CSRenderService;
+	readonly Input: CSInputService;
+	readonly Ui: CSUiService;
 	/**
 	 * Game settings: the engine's general ones and the current game's own (the
 	 * player changes them in the menu).
@@ -56,7 +56,7 @@ export interface IEngineContext {
 	 * The game's cheats: commands of the developer console (`~`) that the game
 	 * logic runs; none in a Prod build.
 	 */
-	readonly Cheats: CheatsService;
+	readonly Cheats: CSCheatsService;
 	/**
 	 * Where the project keeps what the player chose (as Unity's PlayerPrefs):
 	 * JSON by key, kept between sessions.
@@ -67,7 +67,7 @@ export interface IEngineContext {
 	 * editable without a rebuild.
 	 */
 	readonly Data: DataAssets;
-	readonly Audio: AudioService;
+	readonly Audio: CSAudioService;
 	readonly Scenes: SceneManager;
 	readonly Time: FTimeInfo;
 	/**

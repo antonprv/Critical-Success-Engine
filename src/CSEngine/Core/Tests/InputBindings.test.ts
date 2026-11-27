@@ -8,7 +8,7 @@ import {
 	InputChannel,
 } from "../Source/Engine/Input/InputBindings";
 import { type FInputManifest } from "../Source/Engine/Input/InputActions";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import {
 	CSMemoryBackend,
 	CSSettingsStorage,
@@ -43,7 +43,7 @@ const City: FInputManifest = {
 };
 
 async function Make() {
-	const input = new InputService();
+	const input = new CSInputService();
 	const system = input.System;
 	system.Install( { Manifests: { City }, Default: "City" } );
 	const storage = new CSSettingsStorage( new CSMemoryBackend() );
@@ -229,7 +229,7 @@ describe(
 				const sent: unknown[] = [];
 				channels.Connect( ( _c, payload ) => sent.push( payload ) );
 				new CSInputBindings(
-					new InputService(),
+					new CSInputService(),
 					new CSSettingsStorage( new CSMemoryBackend() ),
 					channels,
 				);
@@ -340,7 +340,7 @@ describe(
 				expect( told.at( -1 )!["touchLayout"] ).toEqual( {} );
 				const channels = new CSChannelHub();
 				const store = new CSSettingsStorage( new CSMemoryBackend() );
-				new CSInputBindings( new InputService(), store, channels );
+				new CSInputBindings( new CSInputService(), store, channels );
 				channels.Deliver(
 					InputChannel,
 					{

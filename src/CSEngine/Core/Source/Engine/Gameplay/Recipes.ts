@@ -27,7 +27,7 @@ import { CRigidBody } from "../Components/Physics/PhysicsBodies";
 import { CTriggerArea } from "../Components/Physics/TriggerAreas";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
-import type { InputService } from "../Services/InputService";
+import type { CSInputService } from "../Services/InputService";
 
 /**
  * A sliding door: rises while the player is within `TriggerDistance`, sinks
@@ -256,7 +256,7 @@ export class CSprint extends Component {
 		this._baseSpeed = this._mover.Profile!.MaxSpeed;
 	}
 
-	public override OnInputUpdate( input: InputService ): void {
+	public override OnInputUpdate( input: CSInputService ): void {
 		this._mover.Profile!.MaxSpeed = this._baseSpeed * ( input.IsActionDown(
 			this.Action,
 		) ? this.Multiplier : 1 );

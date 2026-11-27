@@ -18,7 +18,7 @@ import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
 import type { FBodyState } from "../../Services/PhysicsService";
-import type { RenderService } from "../../Services/RenderService";
+import type { CSRenderService } from "../../Services/RenderService";
 import { LegacyToBlenderPoints } from "../../Math/WorldBasis";
 import { IsMapModelPath } from "../../Projects/MapModelPath";
 import type {
@@ -159,7 +159,7 @@ abstract class CAuthoredPhysicsBody extends CPhysicsBody {
 	public static PrepareMapProps(
 		props: Readonly<Record<string, unknown>>,
 		components: readonly FComponentManifest[],
-		render: RenderService,
+		render: CSRenderService,
 	): Promise<Record<string, unknown>> | undefined {
 		const convex = props["CollisionMode"] === "Convex";
 		let mesh: FMeshDescriptor | null | undefined;

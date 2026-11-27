@@ -7,8 +7,8 @@ import {
 } from "../../Workers/Protocol/TransformProtocol";
 import type { EntityWorld } from "../Core/EntityWorld";
 import { PoseStride } from "../Core/TransformStore";
-import type { RenderService } from "../Services/RenderService";
-import type { SdfService } from "../Services/SdfService";
+import type { CSRenderService } from "../Services/RenderService";
+import type { CSSdfService } from "../Services/SdfService";
 
 /** Where the SDF worker meshes without a camera: the origin. */
 const NoCameraPose = [ 0, 0, 0, 0, 0, 0, 1 ] as const;
@@ -26,8 +26,8 @@ const FrameBytes = 64 * TRANSFORM_STRIDE * 8;
 export class CSGameRenderFrames {
 	public constructor(
 		private readonly _world: EntityWorld,
-		private readonly _render: RenderService,
-		private readonly _sdf: SdfService,
+		private readonly _render: CSRenderService,
+		private readonly _sdf: CSSdfService,
 	) {
 	}
 

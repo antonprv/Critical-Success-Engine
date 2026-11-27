@@ -8,10 +8,10 @@ import type { FTimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { CSMapLoader } from "../Scenes/CSMapLoader";
-import type { InputService } from "../Services/InputService";
-import type { RenderService } from "../Services/RenderService";
+import type { CSInputService } from "../Services/InputService";
+import type { CSRenderService } from "../Services/RenderService";
 import type { CSSettingsService } from "../Services/SettingsService";
-import type { UiService } from "../Services/UiService";
+import type { CSUiService } from "../Services/UiService";
 import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 
 // The core's subsystems as contracts: a component asks for the interface
@@ -25,17 +25,17 @@ import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 export type TPublicOf<T> = { [K in keyof T]: T[K] };
 
 /** The player's input: actions, keys, the pointer (InputService). */
-export type IInputSubsystem = TPublicOf<InputService>;
+export type IInputSubsystem = TPublicOf<CSInputService>;
 export const IInputSubsystem = Contract<IInputSubsystem>( "IInputSubsystem" );
 
 /** The renderer: meshes, the camera, the environment (RenderService). */
-export type IRenderSubsystem = TPublicOf<RenderService>;
+export type IRenderSubsystem = TPublicOf<CSRenderService>;
 export const IRenderSubsystem = Contract<IRenderSubsystem>(
 	"IRenderSubsystem",
 );
 
 /** The page's HUD, toasts, loading screen (UiService). */
-export type IUiSubsystem = TPublicOf<UiService>;
+export type IUiSubsystem = TPublicOf<CSUiService>;
 export const IUiSubsystem = Contract<IUiSubsystem>( "IUiSubsystem" );
 
 /** The game's settings: the engine's and the game's own (CSSettingsService). */

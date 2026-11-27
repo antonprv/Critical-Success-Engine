@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { AudioService } from "../../Engine/Services/AudioService";
+import { CSAudioService } from "../../Engine/Services/AudioService";
 import { AudioInstaller } from "./Installer";
 
 /**
@@ -9,4 +9,4 @@ import { AudioInstaller } from "./Installer";
  * (`this.Engine.Audio`). Reached through virtual:cse/part/AudioGameLogic,
  * only in a build with the module.
  */
-export const Part = { Service: AudioService, Installer: AudioInstaller };
+export const Part = { Service: CSAudioService, Installer: AudioInstaller };

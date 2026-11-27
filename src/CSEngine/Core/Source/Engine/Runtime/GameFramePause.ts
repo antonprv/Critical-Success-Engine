@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { InputService } from "../Services/InputService";
-import type { SdfService } from "../Services/SdfService";
+import type { CSInputService } from "../Services/InputService";
+import type { CSSdfService } from "../Services/SdfService";
 
 /** Coordinates the physics and SDF acknowledgments for a paused frame. */
 export class CSGameFramePause {
@@ -14,8 +14,8 @@ export class CSGameFramePause {
 
 	public constructor(
 		private readonly bHasPhysics: boolean,
-		private readonly _input: Pick<InputService, "SetFramePaused">,
-		private readonly _sdf: Pick<SdfService, "SetFramePaused">,
+		private readonly _input: Pick<CSInputService, "SetFramePaused">,
+		private readonly _sdf: Pick<CSSdfService, "SetFramePaused">,
 		private readonly _resetFrameClock: () => void,
 		private readonly _ready: ( token: number ) => void,
 	) {

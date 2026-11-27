@@ -14,7 +14,7 @@ import { EUiMsg } from "../../Workers/Common/CommonEnums";
  * GameLogic's handle on the UI. HUD lines are keyed per owner and sent at most
  * every `HudIntervalMs`.
  */
-export class UiService {
+export class CSUiService {
 	private static readonly HudIntervalMs = 100;
 
 	private readonly _port: MessagePort;
@@ -115,7 +115,7 @@ export class UiService {
 	/** Called by the runtime once per frame. */
 	public Flush( nowMs: number ): void {
 		if ( ( !this.bHudDirty && !this.bBarsDirty )
-			|| nowMs - this._lastHudSend < UiService.HudIntervalMs ) {
+			|| nowMs - this._lastHudSend < CSUiService.HudIntervalMs ) {
 			return;
 		}
 		this._lastHudSend = nowMs;
@@ -130,3 +130,6 @@ export class UiService {
 		}
 	}
 }
+
+/** @deprecated Use CSUiService. */
+export { CSUiService as UiService };

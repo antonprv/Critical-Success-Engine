@@ -4,14 +4,14 @@
 import { Contract } from "@cse/di";
 import type { TPublicOf } from "../../Engine/DI/Contracts";
 import { MissingModuleMessage } from "../../Engine/Modules/MissingModule";
-import type { AudioService } from "../../Engine/Services/AudioService";
+import type { CSAudioService } from "../../Engine/Services/AudioService";
 
 // The Audio module's contracts: a project whose rules files don't name
 // the module can't import them (the build says so), and nothing is bound to
 // them in its game.
 
 /** Sound (AudioService). */
-export type IAudioSubsystem = TPublicOf<AudioService>;
+export type IAudioSubsystem = TPublicOf<CSAudioService>;
 export const IAudioSubsystem = Contract<IAudioSubsystem>(
 	"IAudioSubsystem",
 	MissingModuleMessage( "Audio", "IAudioSubsystem" ),

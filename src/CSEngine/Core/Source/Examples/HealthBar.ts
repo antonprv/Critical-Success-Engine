@@ -6,7 +6,7 @@
 // <<health
 import { FMath } from "@cse/fastmath";
 import { Component } from "../Engine/Core/Component";
-import type { UiService } from "../Engine/Services/UiService";
+import type { CSUiService } from "../Engine/Services/UiService";
 
 /**
  * Hit points with a bar on the HUD. Anything that wants to hurt this entity
@@ -21,7 +21,7 @@ export class Health extends Component {
 		this.Current = FMath.Max( 0, this.Current - amount );
 	}
 
-	public override OnUIUpdate( ui: UiService ): void {
+	public override OnUIUpdate( ui: CSUiService ): void {
 		ui.SetBar(
 			"hp",
 			`HP ${ this.Current }/${ this.Max }`,

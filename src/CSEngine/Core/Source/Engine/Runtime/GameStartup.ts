@@ -7,7 +7,7 @@ import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import type { CSPhysicsService } from "../Services/PhysicsService";
-import type { UiService } from "../Services/UiService";
+import type { CSUiService } from "../Services/UiService";
 
 /** Coordinates readiness and the initial scene load. */
 export class CSGameStartup {
@@ -21,7 +21,7 @@ export class CSGameStartup {
 
 	public constructor(
 		private readonly _registry: SceneRegistry,
-		private readonly _ui: UiService,
+		private readonly _ui: CSUiService,
 		private readonly _physics: CSPhysicsService,
 		private readonly _scenes: SceneManager,
 		private readonly _requestWorkers: ( sceneId: string ) => void,

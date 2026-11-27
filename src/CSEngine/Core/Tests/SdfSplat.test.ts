@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import type { FromSdfWorker, ToSdfWorker } from "@cse/sdf";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
@@ -24,7 +24,7 @@ const settle = async (): Promise<void> => {
 /** A splat flying from the origin, with an SDF service of its own. */
 function Thrown( port: MessagePort | null = null ) {
 	const t = MakeEngine();
-	const sdf = new SdfService( port );
+	const sdf = new CSSdfService( port );
 
 	sdf.Load( null );
 	Object.assign( t.engine, { Sdf: sdf } );

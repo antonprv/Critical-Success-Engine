@@ -8,7 +8,7 @@ import type {
 import type { Vec3 } from "../Math/Vec3";
 import { BlenderToLegacyVector } from "../Math/WorldBasis";
 
-export class AudioService {
+export class CSAudioService {
 	private readonly _port: MessagePort;
 
 	public constructor( port: MessagePort ) {
@@ -31,3 +31,6 @@ export class AudioService {
 		this._port.postMessage( message );
 	}
 }
+
+/** @deprecated Use CSAudioService. */
+export { CSAudioService as AudioService };

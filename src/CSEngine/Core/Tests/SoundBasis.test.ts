@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { AudioService } from "../Source/Engine/Services/AudioService";
+import { CSAudioService } from "../Source/Engine/Services/AudioService";
 import { ESoundAction } from "../Source/Workers/Common/CommonEnums";
 
 class Port {
@@ -16,7 +16,7 @@ class Port {
 
 function Played( position: Vec3 ): unknown {
 	const port = new Port();
-	const audio = new AudioService( port as unknown as MessagePort );
+	const audio = new CSAudioService( port as unknown as MessagePort );
 
 	audio.PlaySound( "blip", position );
 	return port.sent[0];

@@ -20,7 +20,7 @@ import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import {
 	IDataAssets, IDataStream, IScenes, ISettingsSubsystem, IUiSubsystem, IWorld,
 } from "@cse/core/Engine/DI/Contracts";
-import type { InputService } from "@cse/core/Engine/Services/InputService";
+import type { CSInputService } from "@cse/core/Engine/Services/InputService";
 import { IGameUi } from "@cse/ui/game";
 import { IRound, IStreaks } from "../Contracts/CoinHunt.contract.ts";
 
@@ -189,7 +189,7 @@ export class GameRules extends Component implements IRound {
 		}
 	}
 
-	public override OnInputUpdate( input: InputService ): void {
+	public override OnInputUpdate( input: CSInputService ): void {
 		if ( this.State !== ECoinHuntState.Playing
 			&& input.ActionJustPressed( "Restart" ) ) {
 			const scene = this._scenes.CurrentSceneId;

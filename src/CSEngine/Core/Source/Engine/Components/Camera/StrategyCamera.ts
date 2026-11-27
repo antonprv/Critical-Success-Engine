@@ -7,7 +7,7 @@ import type {
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
-import type { InputService } from "../../Services/InputService";
+import type { CSInputService } from "../../Services/InputService";
 import { CCameraComponent } from "./CameraComponent";
 
 /**
@@ -103,7 +103,7 @@ export class CStrategyCamera extends CCameraComponent {
 		this.UpdatePitchInternal();
 	}
 
-	public override OnInputUpdate( input: InputService, dt: number ): void {
+	public override OnInputUpdate( input: CSInputService, dt: number ): void {
 		const [dx, dy] = input.ConsumeLookDelta();
 		const wheel = input.ConsumeWheel();
 		const padZoom = input.ActionValue( "ZoomOut" ) - input.ActionValue(

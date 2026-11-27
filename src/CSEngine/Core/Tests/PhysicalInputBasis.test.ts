@@ -4,7 +4,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import {
 	EGameLogicMsg,
 	EInputEvtType,
@@ -52,7 +52,7 @@ it(
 			event: { kind: EInputEvtType.KeyDown, code: "KeyW" },
 		} );
 
-		const input = new InputService();
+		const input = new CSInputService();
 
 		input.System.Install( TestProjectInput );
 		input.CapturePlayerInput = true;

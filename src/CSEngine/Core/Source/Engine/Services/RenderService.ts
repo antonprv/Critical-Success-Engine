@@ -40,7 +40,7 @@ export interface ICameraSource {
 	GetPose( at: number ): FCameraPose;
 }
 
-export class RenderService {
+export class CSRenderService {
 	private readonly _port: MessagePort;
 
 	private readonly _sync = new SyncTracker();
@@ -322,3 +322,6 @@ function WriteCamera(
 		frame[at + 8] = camera.fov;
 	}
 }
+
+/** @deprecated Use CSRenderService. */
+export { CSRenderService as RenderService };

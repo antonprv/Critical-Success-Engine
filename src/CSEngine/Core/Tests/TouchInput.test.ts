@@ -7,7 +7,7 @@ import {
 	TouchKindOf,
 	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 const A = ( Name: string, keys: [string, string], Touch?: string ) => ( {
@@ -72,7 +72,7 @@ describe( "InputService: actions pressed from the screen", () => {
 		] as never }],
 	};
 	function Service() {
-		const input = new InputService();
+		const input = new CSInputService();
 		input.System.Install( { Manifests: { M: Manifest }, Default: "M" } );
 		input.CapturePlayerInput = true;
 		return input;

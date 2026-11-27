@@ -3,7 +3,7 @@
 
 import { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type { FRenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import type { RenderService } from "../Services/RenderService";
+import type { CSRenderService } from "../Services/RenderService";
 import type { CSGameFrameLoop } from "./GameFrameLoop";
 import type { CSGameRenderFrames } from "./GameRenderFrames";
 import type { CSGameStartup } from "./GameStartup";
@@ -11,7 +11,7 @@ import type { CSGameStartup } from "./GameStartup";
 export function DispatchGameRenderMessage(
 	message: FRenderToGameLogicMessage,
 	startup: Pick<CSGameStartup, "RenderReady">,
-	render: Pick<RenderService,
+	render: Pick<CSRenderService,
 		"ReturnPhysicsBindingBuffers" | "AcknowledgeSync" | "AcknowledgeModelCollision"
 	>,
 	renderFrames: Pick<CSGameRenderFrames, "ReturnFrameBuffer">,

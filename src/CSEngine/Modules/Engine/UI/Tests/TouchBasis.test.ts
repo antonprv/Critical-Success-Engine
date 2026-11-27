@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { InputService } from "@cse/core/Engine/Services/InputService";
+import { CSInputService } from "@cse/core/Engine/Services/InputService";
 import { nextTick, reactive } from "vue";
 import { expect, it, vi } from "vitest";
 import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
@@ -53,7 +53,7 @@ it(
 			sent.push( payload as never );
 		} );
 		const touch = new TouchControls( channels, page );
-		const input = new InputService();
+		const input = new CSInputService();
 
 		input.CapturePlayerInput = true;
 		channels.Deliver( "settings", {

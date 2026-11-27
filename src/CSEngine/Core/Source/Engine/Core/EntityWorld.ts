@@ -4,8 +4,8 @@
 import { Logger } from "../../Logging/Logger";
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
-import type { InputService } from "../Services/InputService";
-import type { UiService } from "../Services/UiService";
+import type { CSInputService } from "../Services/InputService";
+import type { CSUiService } from "../Services/UiService";
 import { Component } from "./Component";
 import { PrepareComponentCoordinates } from "./ComponentCoordinates";
 import type { IEngineContext } from "./EngineContext";
@@ -375,7 +375,7 @@ export class EntityWorld {
 		return hooked;
 	}
 
-	public RunInputUpdate( input: InputService, dt: number ): void {
+	public RunInputUpdate( input: CSInputService, dt: number ): void {
 		this.ForEachComponentInternal(
 			( c ) => c.OnInputUpdate( input, dt ),
 			"OnInputUpdate",
@@ -386,7 +386,7 @@ export class EntityWorld {
 		this.ForEachComponentInternal( ( c ) => c.Update( dt ), "Update" );
 	}
 
-	public RunUiUpdate( ui: UiService, dt: number ): void {
+	public RunUiUpdate( ui: CSUiService, dt: number ): void {
 		this.ForEachComponentInternal( ( c ) => c.OnUIUpdate( ui, dt ), "OnUIUpdate" );
 	}
 

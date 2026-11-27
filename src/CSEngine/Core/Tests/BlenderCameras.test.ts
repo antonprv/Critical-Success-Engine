@@ -13,7 +13,7 @@ import {
 	WriteBlenderPose,
 	WriteLegacyPose,
 } from "../Source/Engine/Math/WorldBasis";
-import { RenderService } from "../Source/Engine/Services/RenderService";
+import { CSRenderService } from "../Source/Engine/Services/RenderService";
 import type {
 	FCameraPose,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
@@ -115,7 +115,7 @@ describe( "Blender camera boundaries", () => {
 	it(
 		"packs native and untagged custom cameras into either frame basis once",
 		() => {
-			const render = new RenderService(
+			const render = new CSRenderService(
 				new FakePort() as unknown as MessagePort,
 			);
 			const native: FFlatTransform = [

@@ -22,7 +22,7 @@ import { CRigidBody } from "../Components/Physics/PhysicsBodies";
 import { CTriggerArea } from "../Components/Physics/TriggerAreas";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
-import type { InputService } from "../Services/InputService";
+import type { CSInputService } from "../Services/InputService";
 
 export { CHudText, CSpinner, HudText, Spinner } from "./PresentationScripts";
 
@@ -30,7 +30,7 @@ export { CHudText, CSpinner, HudText, Spinner } from "./PresentationScripts";
 export class CJumpOnSpace extends Component {
 	public Impulse = 6;
 
-	public override OnInputUpdate( input: InputService ): void {
+	public override OnInputUpdate( input: CSInputService ): void {
 		if ( input.ActionJustPressed( "Jump" ) ) {
 			this.Entity.RequireComponent( CRigidBody )
 				.ApplyLegacyImpulse( new Vec3( 0, this.Impulse, 0 ) );
@@ -121,7 +121,7 @@ export class CShooter extends Component {
 
 	private _bullets: EntityPool | null = null;
 
-	public override OnInputUpdate( input: InputService ): void {
+	public override OnInputUpdate( input: CSInputService ): void {
 		if ( !input.ActionJustPressed( "Fire" ) ) {
 			return;
 		}

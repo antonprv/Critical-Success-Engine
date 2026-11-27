@@ -13,7 +13,7 @@ import {
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 import { FakePort } from "./Harness";
-import { RenderService } from "../Source/Engine/Services/RenderService";
+import { CSRenderService } from "../Source/Engine/Services/RenderService";
 import { DispatchGameRenderMessage } from "../Source/Engine/Runtime/GameRenderMessages";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 
@@ -102,7 +102,7 @@ it( "applies authored legacy scale to both the rendered and physical box", () =>
 
 it( "uses decoded model geometry to prepare both collision modes", async () => {
 	const port = new FakePort();
-	const render = new RenderService(
+	const render = new CSRenderService(
 		port as never, "https://game.test/project/",
 	);
 	const path = "Content/Models/Tetrahedron.gltf";
@@ -247,7 +247,7 @@ it(
 it( "prepares custom glTF renderers and rejects incomplete hull geometry", async () => {
 	class CustomRenderer extends MeshRenderer {}
 	const port = new FakePort();
-	const render = new RenderService( port as never, "https://game.test/" );
+	const render = new CSRenderService( port as never, "https://game.test/" );
 	const path = "Content/Model.gltf";
 	const mesh = ResolveMapMesh( "", path )!;
 	const props = { CollisionMode: "Convex" };
@@ -307,7 +307,7 @@ it( "expires unanswered collision requests and ignores late replies", async () =
 	vi.stubGlobal( "location", { href: "https://game.test/project/" } );
 	try {
 		const port = new FakePort();
-		const render = new RenderService( port as never );
+		const render = new CSRenderService( port as never );
 		const mesh = {
 			shape: ERendMesh.Gltf as const,
 			rootUrl: "Content/", sceneFilename: "Model.gltf",

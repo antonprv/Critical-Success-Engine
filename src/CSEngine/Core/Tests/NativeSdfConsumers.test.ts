@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { SdfWorm } from "../Source/Engine/Components/Sdf/SdfWorm";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
@@ -20,7 +20,7 @@ describe( "Native procedural SDF consumers", () => {
 			`grows from version ${ version } pose in native XY with Z rise`,
 			()=>{
 				const t=MakeEngine(),
-					sdf=new SdfService( null );sdf.Load( null );
+					sdf=new CSSdfService( null );sdf.Load( null );
 				Object.assign( t.engine,{Sdf:sdf} );
 				const source={
 					id:"worm",
@@ -97,7 +97,7 @@ describe( "Native procedural SDF consumers", () => {
 				+ `with ${ direction.join( "," ) }`,
 			()=>{
 				const t=MakeEngine(),
-					sdf=new SdfService( null );sdf.Load( null );
+					sdf=new CSSdfService( null );sdf.Load( null );
 				Object.assign( t.engine,{Sdf:sdf} );
 				const e=t.world.Spawn(
 					Ent(
@@ -142,7 +142,7 @@ describe( "Native procedural SDF consumers", () => {
 			+ "vectors",
 		()=>{
 			const t=MakeEngine(),
-				sdf=new SdfService( null );sdf.Load( null );
+				sdf=new CSSdfService( null );sdf.Load( null );
 			Object.assign( t.engine,{Sdf:sdf} );
 			const e=t.world.Spawn(
 				Ent(
@@ -184,7 +184,7 @@ describe( "Native procedural SDF consumers", () => {
 		"preserves the established wandering trajectory including area turns",
 		() => {
 			const t=MakeEngine(),
-				sdf=new SdfService( null );sdf.Load( null );
+				sdf=new CSSdfService( null );sdf.Load( null );
 			Object.assign( t.engine,{Sdf:sdf} );
 			const e=t.world.Spawn(
 				Ent(

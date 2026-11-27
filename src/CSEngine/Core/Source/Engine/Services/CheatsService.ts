@@ -37,7 +37,7 @@ export type FCheatRun = ( args: string[] ) => string | string[] | void;
  * } );
  * ```
  */
-export class CheatsService {
+export class CSCheatsService {
 	private readonly _cheats = new Map<
 		string,
 		{ Name: string; Help: string; Run: FCheatRun; }
@@ -134,3 +134,6 @@ export type { FCheatsMessage as CheatsMessage };
 
 /** @deprecated Use FCheatRun. */
 export type { FCheatRun as CheatRun };
+
+/** @deprecated Use CSCheatsService. */
+export { CSCheatsService as CheatsService };

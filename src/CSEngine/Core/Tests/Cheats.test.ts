@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	CheatsChannel,
-	CheatsService,
+	CSCheatsService,
 } from "../Source/Engine/Services/CheatsService";
 import {
 	CSDevConsoleBridge,
@@ -85,7 +85,7 @@ describe( "the game's cheats", () => {
 		"are console commands that run in the game logic and say what they did",
 		() => {
 			const link = Link();
-			const cheats = new CheatsService( link.Logic );
+			const cheats = new CSCheatsService( link.Logic );
 			let god = false;
 
 			cheats.Add( "God", "Toggles taking no damage.", () => {
@@ -143,7 +143,7 @@ describe( "the game's cheats", () => {
 	);
 
 	it( "say why they couldn't, and run nothing unknown", () => {
-		const cheats = new CheatsService( undefined, true );
+		const cheats = new CSCheatsService( undefined, true );
 
 		cheats.Add( "Crash", "", () => {
 			throw new Error( "no world" );
@@ -156,7 +156,7 @@ describe( "the game's cheats", () => {
 
 	it( "are not there in a Prod build", () => {
 		const link = Link();
-		const cheats = new CheatsService( link.Logic, false );
+		const cheats = new CSCheatsService( link.Logic, false );
 		const run = vi.fn();
 
 		cheats.Add( "God", "", run )();

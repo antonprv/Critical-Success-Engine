@@ -7,15 +7,15 @@ import {
 	MissingModule,
 	MissingModuleMessage,
 } from "../Modules/MissingModule";
-import type { SdfService } from "./SdfService";
+import type { CSSdfService } from "./SdfService";
 
 /**
  * `this.Engine.Sdf` in a build without the Sdf module: the engine's frame
  * and a scene without an SDF world go on as without an SDF worker; a scene
  * with one, or a script's edit or question, says the module is missing.
  */
-export function MissingSdf(): SdfService {
-	return MissingModule<SdfService>( "Sdf", {
+export function MissingSdf(): CSSdfService {
+	return MissingModule<CSSdfService>( "Sdf", {
 		Loaded: true,
 		LoadError: null,
 		Load: ( scene: SdfSceneDescriptor | null ): void => {

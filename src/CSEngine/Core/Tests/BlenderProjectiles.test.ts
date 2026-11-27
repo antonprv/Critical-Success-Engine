@@ -9,7 +9,7 @@ import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { BulletHit } from "../Source/Engine/Gameplay/Scripts";
 import { Shapes } from "../Source/Engine/Core/Shapes";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import type { FVec3Tuple } from "../Source/Engine/Math/Vec3";
@@ -113,7 +113,7 @@ describe( "Blender projectile consumers", () => {
 		() => {
 			for ( const axis of axes ) {
 				const t = MakeEngine();
-				const sdf = new SdfService( null );
+				const sdf = new CSSdfService( null );
 				Object.assign( t.engine, { Sdf: sdf } );
 				const entity = t.world.Spawn( Ent( "Splat", [
 					Comp( Projectile ), Comp( SdfSplat ),
@@ -133,7 +133,7 @@ describe( "Blender projectile consumers", () => {
 				}
 				const point = new Vec3( 17, 19, 23 );
 				const normal = Vec3.FromTuple( axis.native );
-				const expected = new SdfService( null );
+				const expected = new CSSdfService( null );
 
 				expected.Splat( {
 					Position: [17, 23, -19], Normal: axis.wire,

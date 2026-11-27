@@ -6,11 +6,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { AudioService } from "../Source/Engine/Services/AudioService";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSAudioService } from "../Source/Engine/Services/AudioService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
-import { RenderService } from "../Source/Engine/Services/RenderService";
-import { UiService } from "../Source/Engine/Services/UiService";
+import { CSRenderService } from "../Source/Engine/Services/RenderService";
+import { CSUiService } from "../Source/Engine/Services/UiService";
+import * as AudioApi from "../Source/Engine/Services/AudioService";
+import * as UiApi from "../Source/Engine/Services/UiService";
+import * as CheatsApi from "../Source/Engine/Services/CheatsService";
+import * as InputApi from "../Source/Engine/Services/InputService";
+import * as SdfApi from "../Source/Engine/Services/SdfService";
+import * as RenderApi from "../Source/Engine/Services/RenderService";
 import {
 	EInputEvtType,
 	EPhysBodyType,
@@ -49,7 +55,7 @@ const asPort = ( port: FakePort ): MessagePort => (
 );
 
 describe( "InputService", () => {
-	const key = ( service: InputService, code: string, down = true ): void => (
+	const key = ( service: CSInputService, code: string, down = true ): void => (
 		service.Handle(
 			down
 				? { kind: EInputEvtType.KeyDown, code }
@@ -58,7 +64,7 @@ describe( "InputService", () => {
 	);
 
 	it( "keeps held input when frame pause state is unchanged", () => {
-		const input = new InputService();
+		const input = new CSInputService();
 		input.CapturePlayerInput = true;
 		key( input, "KeyW" );
 		input.SetFramePaused( false );
@@ -72,7 +78,7 @@ describe( "InputService", () => {
 	it(
 		"reports nothing while input is not captured, and ignores events",
 		() => {
-			const input = new InputService();
+			const input = new CSInputService();
 			expect( input.CapturePlayerInput ).toBe( false );
 			key( input, "KeyW" );
 			input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
@@ -88,7 +94,7 @@ describe( "InputService", () => {
 	it(
 		"tracks keys and mouse buttons, and the two 'just pressed' clocks",
 		() => {
-			const input = new InputService();
+			const input = new CSInputService();
 			input.CapturePlayerInput = true;
 
 			key( input, "Space" );
@@ -115,7 +121,7 @@ describe( "InputService", () => {
 	);
 
 	it( "accumulates mouse look and hands it out once", () => {
-		const input = new InputService();
+		const input = new CSInputService();
 		input.CapturePlayerInput = true;
 		input.Handle( { kind: EInputEvtType.PointerMove, dx: 3, dy: -1 } );
 		input.Handle( { kind: EInputEvtType.PointerMove, dx: 2, dy: -2 } );
@@ -128,7 +134,7 @@ describe( "InputService", () => {
 			+ "diagonals",
 		async () => {
 			const { TestProjectInput } = await import( "./InputFixture" );
-			const input = new InputService();
+			const input = new CSInputService();
 			input.System.Install( TestProjectInput );
 			expect( input.GetInputVector() ).toEqual( [0, 0] ); // not captured
 			input.CapturePlayerInput = true;
@@ -165,7 +171,7 @@ describe( "InputService", () => {
 		"releasing capture, or a ReleaseAll event, drops everything that was "
 			+ "held",
 		() => {
-			const input = new InputService();
+			const input = new CSInputService();
 			input.CapturePlayerInput = true;
 			key( input, "KeyW" );
 			input.Handle( { kind: EInputEvtType.PointerMove, dx: 4, dy: 4 } );
@@ -190,7 +196,7 @@ describe( "UiService", () => {
 		"forwards scene lists, load progress/results and toasts as messages",
 		() => {
 			const port = new FakePort();
-			const ui = new UiService( asPort( port ) );
+			const ui = new CSUiService( asPort( port ) );
 			ui.PublishScenes( [{ id: "a", name: "A", description: "d" }] );
 			ui.LoadProgress( "a", "working", 0.5 );
 			ui.LoadFinished( "a" );
@@ -216,7 +222,7 @@ describe( "UiService", () => {
 
 	it( "coalesces HUD changes and sends them at most every 100 ms", () => {
 		const port = new FakePort();
-		const ui = new UiService( asPort( port ) );
+		const ui = new CSUiService( asPort( port ) );
 
 		ui.Flush( 1000 );
 		expect( port.sent ).toEqual( [] ); // nothing changed
@@ -244,7 +250,7 @@ describe( "UiService", () => {
 
 	it( "bars: clamps, replaces, removes, and only sends what changed", () => {
 		const port = new FakePort();
-		const ui = new UiService( asPort( port ) );
+		const ui = new CSUiService( asPort( port ) );
 
 		ui.SetBar( "hp", "HP", 2 );
 		ui.SetBar( "mp", "MP", -1 );
@@ -285,7 +291,7 @@ describe( "UiService", () => {
 			+ "empty HUD)",
 		() => {
 			const port = new FakePort();
-			const ui = new UiService( asPort( port ) );
+			const ui = new CSUiService( asPort( port ) );
 			ui.ClearHud();
 			ui.Flush( 1000 );
 			expect( port.sent ).toEqual( [] );
@@ -313,7 +319,7 @@ describe( "AudioService", () => {
 		"asks the audio worker to play a sound, with or without a position",
 		() => {
 			const port = new FakePort();
-			const audio = new AudioService( asPort( port ) );
+			const audio = new CSAudioService( asPort( port ) );
 			audio.PlaySound( "coin" );
 			audio.PlaySound( "coin", new Vec3( 1, 2, 3 ) );
 			expect( port.sent ).toEqual( [
@@ -332,7 +338,7 @@ describe( "AudioService", () => {
 describe( "RenderService", () => {
 	it( "forwards baked lighting and shader sync", async () => {
 		const port = new FakePort();
-		const render = new RenderService(
+		const render = new CSRenderService(
 			asPort( port ), "https://example.test/game/",
 		);
 		const hash = "1".repeat( 64 );
@@ -352,7 +358,7 @@ describe( "RenderService", () => {
 		};
 		const lightmap = { ...probeLighting, path: "surface.ktx2" };
 		const pose = [0, 0, 0, 0, 0, 0, 1] as
-			Parameters<RenderService["Spawn"]>[2];
+			Parameters<CSRenderService["Spawn"]>[2];
 		render.Spawn( 1, { ...mesh, lightmap }, pose, undefined, 0 );
 		render.Spawn( 2, mesh, [0, 0, 0, 0, 0, 0, 1] );
 		render.SetEnvironment( [0.1, 0.2, 0.3], probeLighting );
@@ -386,7 +392,7 @@ describe( "RenderService", () => {
 				messages.push( message );
 			},
 		};
-		const render = new RenderService(
+		const render = new CSRenderService(
 			port as unknown as MessagePort, "https://example.test/game/",
 		);
 		const mesh = {
@@ -437,7 +443,7 @@ describe( "RenderService", () => {
 						}
 					},
 				};
-				const render = new RenderService(
+				const render = new CSRenderService(
 					port as unknown as MessagePort,
 				);
 				const binding = {
@@ -481,7 +487,7 @@ describe( "RenderService", () => {
 		"grows binding batches and clears unsent changes with the scene",
 		() => {
 			const port = new FakePort();
-			const render = new RenderService( asPort( port ) );
+			const render = new CSRenderService( asPort( port ) );
 			const binding = {
 				Slot: 0,
 				Version: 7,
@@ -512,7 +518,7 @@ describe( "RenderService", () => {
 		"posts spawn/remove/visibility/colour/environment/clear messages",
 		() => {
 			const port = new FakePort();
-			const render = new RenderService( asPort( port ) );
+			const render = new CSRenderService( asPort( port ) );
 			const transform: [
 				number,
 				number,
@@ -579,7 +585,7 @@ describe( "RenderService", () => {
 		"Sync resolves on acknowledgement; PostFrame transfers the buffer",
 		async () => {
 			const port = new FakePort();
-			const render = new RenderService( asPort( port ) );
+			const render = new CSRenderService( asPort( port ) );
 			const sync = render.Sync();
 			expect( port.sent[0] )
 				.toEqual( { operation: ERendOpType.Sync, token: 1 } );
@@ -637,7 +643,7 @@ describe( "RenderService", () => {
 
 	it( "marks loading replies separately from ordinary empty frames", () => {
 		const port = new FakePort();
-		const render = new RenderService( asPort( port ) );
+		const render = new CSRenderService( asPort( port ) );
 
 		render.PostFrame(
 			1, 0, new ArrayBuffer( 0 ), null, null, 0,
@@ -1564,12 +1570,12 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 			+ "steps add up until read, only while playing",
 		async () => {
 			const {
-				InputService,
+				CSInputService,
 			} = await import( "../Source/Engine/Services/InputService" );
 			const {
 				EInputEvtType,
 			} = await import( "../Source/Workers/Common/CommonEnums" );
-			const input = new InputService();
+			const input = new CSInputService();
 			expect( input.Cursor ).toBeNull();
 			input.Handle(
 				{
@@ -1614,13 +1620,13 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 
 	it( "UiService reports a finished scene with its cursor mode", async () => {
 		const {
-			UiService,
+			CSUiService,
 		} = await import( "../Source/Engine/Services/UiService" );
 		const {
 			EUiMsg,
 		} = await import( "../Source/Workers/Common/CommonEnums" );
 		const sent: unknown[] = [];
-		const ui = new UiService(
+		const ui = new CSUiService(
 			{ postMessage: ( m: unknown ) => sent.push( m ) } as never,
 		);
 		ui.LoadFinished( "top-down", "free" );
@@ -1641,4 +1647,13 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 				],
 			);
 	} );
+} );
+
+it( "preserves legacy Core service constructors", () => {
+	expect( AudioApi.AudioService ).toBe( AudioApi.CSAudioService );
+	expect( UiApi.UiService ).toBe( UiApi.CSUiService );
+	expect( CheatsApi.CheatsService ).toBe( CheatsApi.CSCheatsService );
+	expect( InputApi.InputService ).toBe( InputApi.CSInputService );
+	expect( SdfApi.SdfService ).toBe( SdfApi.CSSdfService );
+	expect( RenderApi.RenderService ).toBe( RenderApi.CSRenderService );
 } );

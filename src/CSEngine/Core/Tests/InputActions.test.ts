@@ -13,7 +13,7 @@ import {
 	type FActionDefinition,
 	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 const A = (
@@ -449,7 +449,7 @@ describe(
 		+ "a gamepad at once",
 	() => {
 		function Service() {
-			const input = new InputService();
+			const input = new CSInputService();
 			input.System.Register( "City", City );
 			input.System.Register( "Arena", Arena );
 			input.System.UseManifest( "City" );
@@ -529,7 +529,7 @@ describe(
 				+ "map "
 			+ "(keys and stick), never longer than 1",
 			() => {
-				const input = new InputService();
+				const input = new CSInputService();
 				const moves: FInputManifest = {
 					FileVersion: 1,
 					Name: "M",

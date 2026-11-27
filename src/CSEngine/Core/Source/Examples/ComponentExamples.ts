@@ -16,8 +16,8 @@ import { MeshRenderer } from "../Engine/Components/MeshRenderer";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
 import { Vec3, type FVec3Tuple } from "../Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../Engine/Math/WorldBasis";
-import type { InputService } from "../Engine/Services/InputService";
-import type { UiService } from "../Engine/Services/UiService";
+import type { CSInputService } from "../Engine/Services/InputService";
+import type { CSUiService } from "../Engine/Services/UiService";
 // >>
 
 // <<hover
@@ -111,7 +111,7 @@ export class BallGun extends Component {
 
 	private _balls: EntityPool | null = null;
 
-	public override OnInputUpdate( input: InputService ): void {
+	public override OnInputUpdate( input: CSInputService ): void {
 		if ( !input.ActionJustPressed( "Fire" ) ) {
 			return;
 		}
@@ -160,7 +160,7 @@ export class BallGun extends Component {
 // <<fps-counter
 /** HUD line with the frame rate. */
 export class FpsCounter extends Component {
-	public override OnUIUpdate( ui: UiService, dt: number ): void {
+	public override OnUIUpdate( ui: CSUiService, dt: number ): void {
 		if ( dt > 0 ) {
 			ui.SetHud( "fps", `FPS: ${ ( 1 / dt ).toFixed( 0 ) }` );
 		}
@@ -173,7 +173,7 @@ export class FpsCounter extends Component {
 export class CrossingsHud extends Component {
 	private _last = Crossings.Count;
 
-	public override OnUIUpdate( ui: UiService ): void {
+	public override OnUIUpdate( ui: CSUiService ): void {
 		const crossed = Crossings.Count - this._last;
 
 		ui.SetHud( "crossings", `C#: ${ crossed } a frame` );

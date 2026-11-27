@@ -8,13 +8,13 @@ import { SdfWorm } from "../Source/Engine/Components/Sdf/SdfWorm";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { MakeEngine } from "./engine";
 
 /** A test engine with an SDF service of its own. */
 function WithSdf() {
 	const t = MakeEngine();
-	const sdf = new SdfService( null );
+	const sdf = new CSSdfService( null );
 
 	sdf.Load( null );
 	Object.assign( t.engine, { Sdf: sdf } );
@@ -120,7 +120,7 @@ describe( "SdfWorm", () => {
 
 describe( "SdfService curves", () => {
 	it( "adds a curve's pieces as edits", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 
 		sdf.Load( null );
 

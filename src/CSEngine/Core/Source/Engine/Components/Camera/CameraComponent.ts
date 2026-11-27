@@ -12,7 +12,7 @@ import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
-import type { InputService } from "../../Services/InputService";
+import type { CSInputService } from "../../Services/InputService";
 import { FPhysicsSweepHit } from "../../Services/PhysicsService";
 import type { ICameraSource } from "../../Services/RenderService";
 
@@ -87,7 +87,7 @@ export class CCameraComponent extends Component implements ICameraSource {
 		this._target = this.Engine.World.FindByName( this.TargetName );
 	}
 
-	public override OnInputUpdate( input: InputService, dt: number ): void {
+	public override OnInputUpdate( input: CSInputService, dt: number ): void {
 		// consumed either way: nothing saved up for when look comes back
 		const [dx, dy] = input.ConsumeLookDelta();
 

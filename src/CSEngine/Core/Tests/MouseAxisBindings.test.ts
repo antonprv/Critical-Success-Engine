@@ -6,11 +6,11 @@ import {
 	MouseAxes,
 	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
-import { InputService } from "../Source/Engine/Services/InputService";
+import { CSInputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
-function Service(): InputService {
-	const input = new InputService();
+function Service(): CSInputService {
+	const input = new CSInputService();
 	const manifest: FInputManifest = {
 		FileVersion: 1,
 		Name: "Mouse",

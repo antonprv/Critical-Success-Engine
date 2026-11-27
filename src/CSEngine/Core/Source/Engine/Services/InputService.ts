@@ -35,7 +35,7 @@ function Empty( set: Set<string> ): void {
  */
 const DeadZone = 0.2;
 
-export class InputService {
+export class CSInputService {
 	/**
 	 * The project's input manifests and the action map in force (the engine
 	 * defines no actions of its own).
@@ -429,3 +429,6 @@ export class InputService {
 		Empty( this._touchJustPhysics );
 	}
 }
+
+/** @deprecated Use CSInputService. */
+export { CSInputService as InputService };

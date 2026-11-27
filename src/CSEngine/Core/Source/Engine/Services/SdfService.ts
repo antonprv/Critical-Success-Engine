@@ -67,7 +67,7 @@ function NativeSnapshot<T extends FSdfEditGeometry>( edit: T | undefined ): T
  * are answered a frame later. Without an SDF worker (or without SDF in the
  * scene) edits are kept but go nowhere, and questions answer null.
  */
-export class SdfService {
+export class CSSdfService {
 	private readonly _client: SdfClient;
 
 	/** How far ahead of the camera the world is meshed (the scene says). */
@@ -397,3 +397,6 @@ export class SdfService {
 	/** The scene has an SDF world. */
 	private bHasWorld = false;
 }
+
+/** @deprecated Use CSSdfService. */
+export { CSSdfService as SdfService };

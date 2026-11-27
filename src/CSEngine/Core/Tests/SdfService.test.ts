@@ -3,7 +3,7 @@
 
 import { ESdfOp, ESdfShape, ESdfDynamicFlags, type ToSdfWorker } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
-import { SdfService } from "../Source/Engine/Services/SdfService";
+import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import type {
 	FSdfSceneSource,
 } from "../Source/Engine/Scenes/SdfSceneCoordinates";
@@ -24,7 +24,7 @@ class FakePort {
 
 describe( "SdfService", () => {
 	it( "adds and updates asymmetric edits in native axes", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 		const id = sdf.AddNative( {
 			Shape: ESdfShape.Box, Position: [2, -5, 3],
 			Rotation: [.5, -.5, .5, .5], Params: [1, 2, 3, .25],
@@ -57,7 +57,7 @@ describe( "SdfService", () => {
 	it(
 		"keeps dynamic snapshots detached and preserves sizes on shape changes",
 		() => {
-			const sdf = new SdfService( null );
+			const sdf = new CSSdfService( null );
 			const id = sdf.AddDynamicNative( {
 				Shape: ESdfShape.Box, Position: [2, -3, 4], Params: [1, 2, 3, 0],
 				Flags: ESdfDynamicFlags.Physics,
@@ -81,7 +81,7 @@ describe( "SdfService", () => {
 	);
 
 	it( "returns curve pieces in order at their Blender midpoints", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 		const ids = sdf.AddCurveNative( {
 			Points: [[1, 2, 3], [3, 4, 7], [5, -2, 9]], Radii: [.1, .2],
 			Segments: 1,
@@ -92,7 +92,7 @@ describe( "SdfService", () => {
 	} );
 
 	it( "expires native edit IDs when the oldest edit folds", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 
 		sdf.Load( { Base: { Url: "level.sdf" }, MaxEdits: 1 } );
 		const id = sdf.AddNative( { Shape: ESdfShape.Sphere } );
@@ -107,7 +107,7 @@ describe( "SdfService", () => {
 
 	it( "loads a Blender bake and streams around its authored start", () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 		const source: FSdfSceneSource = {
 			coordinateVersion: 2,
 			Start: [2, -5, 3],
@@ -163,7 +163,7 @@ describe( "SdfService", () => {
 			+ "intact",
 		() => {
 			const port = new FakePort();
-			const sdf = new SdfService( port as unknown as MessagePort );
+			const sdf = new CSSdfService( port as unknown as MessagePort );
 			const julia = [0.2, -0.3, 0.5] as const;
 			const params = { offset: [2, 3, 4] };
 
@@ -201,7 +201,7 @@ describe( "SdfService", () => {
 		"keeps baked asset URLs and accepts legacy coordinates by default",
 		() => {
 			const port = new FakePort();
-			const sdf = new SdfService( port as unknown as MessagePort );
+			const sdf = new CSSdfService( port as unknown as MessagePort );
 			const base = { Url: "level.sdf" };
 
 			sdf.Load( { Base: base, Start: [1, 2, 3] } );
@@ -218,7 +218,7 @@ describe( "SdfService", () => {
 	);
 
 	it( "selects installed state using the frame's raw physics time", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 
 		sdf.Load( null );
 		const body = sdf.AddDynamic( {
@@ -241,7 +241,7 @@ describe( "SdfService", () => {
 
 	it( "sends the scene, the edits and the focus to the SDF worker", () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 
 		sdf.Load( { Base: { Url: "level.sdf" }, MaxEdits: 1 } );
 		expect( port.sent[0] ).toMatchObject( { Type: "load", Epoch: 1 } );
@@ -266,7 +266,7 @@ describe( "SdfService", () => {
 
 	it( "answers questions with what the SDF worker says", async () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 
 		sdf.Load( null );
 		port.Receive( { Type: "loaded", Epoch: 1, Error: null } );
@@ -301,7 +301,7 @@ describe( "SdfService", () => {
 			+ "worker data",
 		async () => {
 			const port = new FakePort();
-			const sdf = new SdfService( port as unknown as MessagePort );
+			const sdf = new CSSdfService( port as unknown as MessagePort );
 			const origin: [number, number, number] = [1, -3, 7];
 			const direction: [number, number, number] = [2, 4, -6];
 			const hit = sdf.Raycast( origin, direction, 12 );
@@ -345,7 +345,7 @@ describe( "SdfService", () => {
 		"retains explicit legacy queries for version-1 descriptor callers",
 		async () => {
 			const port = new FakePort();
-			const sdf = new SdfService( port as unknown as MessagePort );
+			const sdf = new CSSdfService( port as unknown as MessagePort );
 			const hit = sdf.RaycastLegacy( [1, 2, 3], [0, -2, 0], 8 );
 			const distance = sdf.DistanceLegacy( [4, 5, 6] );
 			const [ray, point] = port.sent as Array<
@@ -373,7 +373,7 @@ describe( "SdfService", () => {
 
 	it( "meshes ahead of the camera as far as the scene says", () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 
 		sdf.Load( { Base: { Url: "a.sdf" }, FocusAhead: 10 } );
 		// turned 90 degrees to the left: looking along -X
@@ -388,7 +388,7 @@ describe( "SdfService", () => {
 
 	it( "streams the same pitched focus for native and legacy cameras", () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 
 		sdf.Load( { Base: { Url: "a.sdf" }, FocusAhead: 10 } );
 		sdf.Tick( [1, -3, 2, 0.5, 0.5, 0.5, 0.5] );
@@ -400,7 +400,7 @@ describe( "SdfService", () => {
 
 	it( "keeps the dynamic edits for the renderer, not the SDF worker", () => {
 		const port = new FakePort();
-		const sdf = new SdfService( port as unknown as MessagePort );
+		const sdf = new CSSdfService( port as unknown as MessagePort );
 
 		sdf.Load( { Base: { Url: "level.sdf" } } );
 		expect( sdf.TakeDynamic() ).toBeNull();
@@ -426,7 +426,7 @@ describe( "SdfService", () => {
 	} );
 
 	it( "sticks splats as edits of the world", () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 
 		sdf.Load( null );
 
@@ -437,7 +437,7 @@ describe( "SdfService", () => {
 	} );
 
 	it( "answers null without an SDF worker", async () => {
-		const sdf = new SdfService( null );
+		const sdf = new CSSdfService( null );
 
 		sdf.Load( null );
 		sdf.Add( { Shape: ESdfShape.Sphere } );

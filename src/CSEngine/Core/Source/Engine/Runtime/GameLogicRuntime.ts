@@ -16,7 +16,7 @@ import { CSMemoryBackend, CSSettingsStorage } from "../Storage/SettingsStorage";
 import { CSSettingsService } from "../Services/SettingsService";
 import type { FProjectInput } from "../Input/InputActions";
 import { CSChannelHub } from "../Core/Channels";
-import { CheatsService } from "../Services/CheatsService";
+import { CSCheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
 import type {
@@ -28,8 +28,8 @@ import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
-import type { AudioService } from "../Services/AudioService";
-import { InputService } from "../Services/InputService";
+import type { CSAudioService } from "../Services/AudioService";
+import { CSInputService } from "../Services/InputService";
 import type {
 	FOverlapEventData,
 	CSPhysicsService,
@@ -37,14 +37,14 @@ import type {
 import { MissingPhysics } from "../Services/MissingPhysics";
 import { Part as PhysicsPart } from "virtual:cse/part/PhysicsGameLogic";
 import { MissingSdf } from "../Services/MissingSdf";
-import type { SdfService } from "../Services/SdfService";
+import type { CSSdfService } from "../Services/SdfService";
 import { Part as SdfGameLogicPart } from "virtual:cse/part/SdfGameLogic";
 import { Part as AudioGameLogicPart } from "virtual:cse/part/AudioGameLogic";
 import {
 	MissingModule,
 } from "../Modules/MissingModule";
-import { RenderService } from "../Services/RenderService";
-import { UiService } from "../Services/UiService";
+import { CSRenderService } from "../Services/RenderService";
+import { CSUiService } from "../Services/UiService";
 import { DispatchGameRenderMessage } from "./GameRenderMessages";
 import { DispatchMainMessage, DispatchUiMessage } from "./GameLogicMessages";
 import { WireGameLogicPorts } from "./GameLogicPortWiring";
@@ -97,21 +97,21 @@ export class CSGameLogicRuntime {
 
 	private readonly _physics: CSPhysicsService;
 
-	private readonly _sdf: SdfService;
+	private readonly _sdf: CSSdfService;
 
-	private readonly _render: RenderService;
+	private readonly _render: CSRenderService;
 
-	private readonly _input: InputService;
+	private readonly _input: CSInputService;
 
 	/**
 	 * The player's input: the project's input manifests, the one in use and its
 	 * action map (level 1 and 2).
 	 */
-	public get Input(): InputService {
+	public get Input(): CSInputService {
 		return this._input;
 	}
 
-	private readonly _ui: UiService;
+	private readonly _ui: CSUiService;
 
 	private readonly _scenes: SceneManager;
 
@@ -182,15 +182,15 @@ export class CSGameLogicRuntime {
 		this._sdf = SdfGameLogicPart
 			? new SdfGameLogicPart.Service( ports.sdf ?? null )
 			: MissingSdf();
-		this._render = new RenderService( ports.render, ports.assetBase );
-		this._input = new InputService();
+		this._render = new CSRenderService( ports.render, ports.assetBase );
+		this._input = new CSInputService();
 		// the project's actions and bindings (the engine has none of its own)
 		this._input.System.Install( input );
 		// and the player's rebinding, kept between sessions
 		this._input.System.Load( storage.Get( "Input", {} ) as never );
 		// the controls screen rebinds them over the "input" channel
 		new CSInputBindings( this._input, storage, this._channels );
-		this._ui = new UiService( ports.ui );
+		this._ui = new CSUiService( ports.ui );
 		for ( const asset of maps ) {
 			registry.RegisterMap( asset );
 		}
@@ -211,12 +211,12 @@ export class CSGameLogicRuntime {
 			Input: this._input,
 			Ui: this._ui,
 			Settings: new CSSettingsService( this._channels, storage ),
-			Cheats: new CheatsService( this._channels ),
+			Cheats: new CSCheatsService( this._channels ),
 			Storage: storage,
 			Data: data,
 			Audio: AudioGameLogicPart && ports.audio
 				? new AudioGameLogicPart.Service( ports.audio )
-				: MissingModule<AudioService>( "Audio", {} ),
+				: MissingModule<CSAudioService>( "Audio", {} ),
 			Scenes: this._scenes,
 			Time: this._time,
 			Stream: new CSDataStream( {

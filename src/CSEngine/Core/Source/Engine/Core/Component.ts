@@ -4,8 +4,8 @@
 import type { IEngineContext } from "./EngineContext";
 import type { Entity } from "./Entity";
 import type { Transform } from "./Transform";
-import type { InputService } from "../Services/InputService";
-import type { UiService } from "../Services/UiService";
+import type { CSInputService } from "../Services/InputService";
+import type { CSUiService } from "../Services/UiService";
 
 /**
  * Base class of everything attached to an {@link Entity}: subclass it, override
@@ -61,13 +61,13 @@ export abstract class Component {
 	}
 
 	public OnInputUpdate(
-		_input: InputService,
+		_input: CSInputService,
 		_dt: number,
 	): void {
 		/* hook */
 	}
 
-	public OnUIUpdate( _ui: UiService, _dt: number ): void {
+	public OnUIUpdate( _ui: CSUiService, _dt: number ): void {
 		/* hook */
 	}
 

@@ -6,8 +6,8 @@ import { Logger } from "../../../Logging/Logger";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
-import type { InputService } from "../../Services/InputService";
-import type { UiService } from "../../Services/UiService";
+import type { CSInputService } from "../../Services/InputService";
+import type { CSUiService } from "../../Services/UiService";
 import { CCameraComponent } from "../Camera/CameraComponent";
 import { CCharacterBody } from "../Physics/CharacterBody";
 import { MovementMotor } from "./MovementMotor";
@@ -140,7 +140,7 @@ export class CMoverComponent extends CCharacterBody {
 
 	//#region Hooks
 
-	public override OnInputUpdate( input: InputService, _dt: number ): void {
+	public override OnInputUpdate( input: CSInputService, _dt: number ): void {
 		if ( input.ActionJustPressed( "Noclip" ) ) {
 			this.SetNoclip( !this.bNoclipEnabled );
 		}
@@ -198,7 +198,7 @@ export class CMoverComponent extends CCharacterBody {
 		}
 	}
 
-	public override OnUIUpdate( ui: UiService, _dt: number ): void {
+	public override OnUIUpdate( ui: CSUiService, _dt: number ): void {
 		if ( !this.ShowHud ) {
 			return;
 		}
