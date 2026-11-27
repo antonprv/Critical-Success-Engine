@@ -1,3 +1,5 @@
+import { PerfScenes } from "../../../Perf/PerfSuite/Source/Scenes/PerfScenes";
+import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -57,3 +59,39 @@ it.each( Cases )(
 		expect( registry.ResolveMapManifest( authored ) ).toEqual( expected );
 	},
 );
+
+it( "preserves the PerfSuite map catalog and scene data", () => {
+	const root = resolve( import.meta.dirname, "../../../Perf/PerfSuite" );
+	const maps = ReadProjectMaps( root, false );
+	const registry = new SceneRegistry();
+
+	expect( maps.map( ( map ) => map.asset.id ) )
+		.toEqual( PerfScenes.map( ( scene ) => scene.id ) );
+	for ( const [index, scene] of PerfScenes.entries() ) {
+		for ( const entity of scene.entities ) {
+			for ( const { type } of entity.components ) {
+				registry.RegisterMapComponent( type.name, type );
+			}
+		}
+		const authored = ReadMapDocument( readFileSync( maps[index]!.file, "utf8" ) );
+
+		const expected = {
+			...scene,
+			entities: scene.entities.map( ( entity, index ) => ( {
+				...entity,
+				localEntityId: entity.localEntityId ?? `entity-${ index + 1 }`,
+				components: entity.components.map( ( component ) => ( {
+					...component, props: component.props ?? {},
+				} ) ),
+			} ) ),
+		};
+		// JSON represents both signs of zero identically.
+		const Normalize = ( value: FSceneManifest ): unknown => JSON.parse(
+			JSON.stringify( value, ( _, item ) => typeof item === "function"
+				? item.name : item ),
+		);
+
+		expect( Normalize( registry.ResolveMapManifest( authored ) ) )
+			.toEqual( Normalize( expected ) );
+	}
+} );

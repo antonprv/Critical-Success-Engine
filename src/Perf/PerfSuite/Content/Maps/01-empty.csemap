@@ -1,0 +1,15 @@
+{
+	"version": 1,
+	"id": "empty",
+	"name": "Empty",
+	"description": "A camera and nothing else.",
+	"input": "PerfSuite",
+	"clearColor": [
+		0.06,
+		0.08,
+		0.12
+	],
+	"entities": [
+		{"name":"Camera","components":[{"coordinateVersion":2,"type":"FixedCamera","props":{"LookAt":[0,0,0],"FovDegrees":60}}],"position":[0,5,10],"localEntityId":"entity-1"}
+	]
+}

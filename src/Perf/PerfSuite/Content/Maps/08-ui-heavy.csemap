@@ -1,0 +1,16 @@
+{
+	"version": 1,
+	"id": "ui-heavy",
+	"name": "Busy UI",
+	"description": "A UI document of 120 labels, every one changed every frame.",
+	"input": "PerfSuite",
+	"clearColor": [
+		0.06,
+		0.08,
+		0.12
+	],
+	"entities": [
+		{"name":"Ui","components":[{"type":"UiLoad","props":{"Labels":120}}],"localEntityId":"entity-1"},
+		{"name":"Camera","components":[{"coordinateVersion":2,"type":"FixedCamera","props":{"LookAt":[0,0,0],"FovDegrees":60}}],"position":[0,5,10],"localEntityId":"entity-2"}
+	]
+}

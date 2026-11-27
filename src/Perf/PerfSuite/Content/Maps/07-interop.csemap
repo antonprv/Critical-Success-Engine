@@ -1,0 +1,16 @@
+{
+	"version": 1,
+	"id": "interop",
+	"name": "C# and TypeScript calls",
+	"description": "500 calls a frame each way through a contract.",
+	"input": "PerfSuite",
+	"clearColor": [
+		0.06,
+		0.08,
+		0.12
+	],
+	"entities": [
+		{"name":"Interop","components":[{"type":"InteropLoad","props":{"CallsPerFrame":500}},{"type":"CSharpComponent","props":{"Class":"InteropTarget","Fields":{"CallsPerFrame":500}}}],"localEntityId":"entity-1"},
+		{"name":"Camera","components":[{"coordinateVersion":2,"type":"FixedCamera","props":{"LookAt":[0,0,0],"FovDegrees":60}}],"position":[0,5,10],"localEntityId":"entity-2"}
+	]
+}

@@ -1,0 +1,52 @@
+{
+	"version": 1,
+	"id": "sdf-fractal",
+	"name": "SDF fractal cave",
+	"description": "Inside an inverted Mandelbulb, meshed with levels of detail, flown round.",
+	"input": "PerfSuite",
+	"clearColor": [
+		0.06,
+		0.08,
+		0.12
+	],
+	"sdf": {
+		"Start": [
+			12,
+			2,
+			0
+		],
+		"Base": {
+			"Analytic": {
+				"Kind": "Formula",
+				"Options": {
+					"Source": "// z^2 + c without trigonometry\nparam vec3 juliaC = vec3(0.166791, 0.651987, 0.07568);\n\ninit {\n\tc = juliaC;\n}\n\niterate {\n\tfloat rho = sqrt(z.x * z.x + z.y * z.y);\n\tfloat s = 0;\n\n\tif (rho > 0) {\n\t\ts = 2 * z.z / rho;\n\t}\n\tdr = 2 * r * dr;\n\tz = vec3(s * (z.x * z.x - z.y * z.y), s * 2 * z.x * z.y,\n\t\tz.z * z.z - rho * rho) + c;\n}\n",
+					"Frame": {
+						"Iterations": 12,
+						"Bailout": 4,
+						"Invert": 1,
+						"Scale": 20,
+						"Thickness": 0.02
+					}
+				}
+			},
+			"Spacing": 0.08
+		},
+		"CellSize": 0.08,
+		"ChunkCells": 12,
+		"Radius": 2,
+		"Levels": 5,
+		"Shadows": false,
+		"VolumeBounds": [
+			-32,
+			-32,
+			-32,
+			32,
+			32,
+			32
+		],
+		"VolumeTexels": 64
+	},
+	"entities": [
+		{"name":"Camera","components":[{"type":"FixedCamera","props":{"LookAt":[0,0,0],"FovDegrees":60}},{"type":"Flyover","props":{"Radius":12,"Height":2}}],"position":[12,2,0],"localEntityId":"entity-1"}
+	]
+}
