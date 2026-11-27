@@ -35,11 +35,11 @@ namespace CSPhysics.Utilities.Collections
 		{
 			//Remember; the bundles are 64 flags wide. A default of 128 supports up to 8192 indices without needing resizing...
 			Flags = new Buffer<ulong>();
-			ResizeInternal( pool, initialCapacity );
+			InternalResize( pool, initialCapacity );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void ResizeInternal( IUnmanagedMemoryPool pool, int capacity )
+		void InternalResize( IUnmanagedMemoryPool pool, int capacity )
 		{
 			InternalResizeForBundleCount( pool, GetBundleCapacity( capacity ) );
 		}
@@ -177,7 +177,7 @@ namespace CSPhysics.Utilities.Collections
 		{
 			if ( ( Flags.Length << shift ) < indexCapacity )
 			{
-				ResizeInternal( pool, indexCapacity );
+				InternalResize( pool, indexCapacity );
 			}
 		}
 

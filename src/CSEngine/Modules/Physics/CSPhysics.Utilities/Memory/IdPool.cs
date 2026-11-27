@@ -93,7 +93,7 @@ namespace CSPhysics.Utilities.Memory
 			availableIdCount = 0;
 		}
 
-		void ResizeInternal( int newSize, IUnmanagedMemoryPool pool )
+		void InternalResize( int newSize, IUnmanagedMemoryPool pool )
 		{
 			var oldAvailableIds = availableIds;
 			pool.TakeAtLeast( newSize, out availableIds );
@@ -117,7 +117,7 @@ namespace CSPhysics.Utilities.Memory
 			else
 			{
 				if ( availableIds.Length < count )
-					ResizeInternal( count, pool );
+					InternalResize( count, pool );
 			}
 		}
 
@@ -131,7 +131,7 @@ namespace CSPhysics.Utilities.Memory
 			var targetLength = BufferPool.GetCapacityForCount<int>( FMath.Max( minimumCount, availableIdCount ) );
 			if ( availableIds.Length > targetLength )
 			{
-				ResizeInternal( targetLength, pool );
+				InternalResize( targetLength, pool );
 			}
 		}
 
@@ -151,7 +151,7 @@ namespace CSPhysics.Utilities.Memory
 				var targetLength = BufferPool.GetCapacityForCount<int>( FMath.Max( count, availableIdCount ) );
 				if ( availableIds.Length != targetLength )
 				{
-					ResizeInternal( targetLength, pool );
+					InternalResize( targetLength, pool );
 				}
 			}
 		}
