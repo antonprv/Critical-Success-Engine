@@ -1305,10 +1305,13 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( workers.AudioPlayer ).toBeNull();
 			if ( paused ) {
 				const ready = workers.FramePause.Pause();
+
 				for ( const [type, listener] of [...listen.mock.calls] ) {
-					if ( type === "message" ) listener( new MessageEvent( "message", {
-						data: { type: "frame-pause-ready", token: 1 },
-					} ) );
+					if ( type === "message" ) {
+						listener( new MessageEvent( "message", {
+							data: { type: "frame-pause-ready", token: 1 },
+						} ) );
+					}
 				}
 				await ready;
 			}
@@ -1335,7 +1338,7 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "closes reserved worker ports if gameplay never starts", async () => {
 		const { CSGameWorkers } = await import(
-			"../Source/Workers/OrchestratorUtils/GameWorkers"
+			"../Source/Workers/OrchestratorUtils/GameWorkers",
 		);
 		const channels: MessageChannel[] = [];
 		const OriginalChannel = MessageChannel;
@@ -1355,6 +1358,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			workers.Dispose();
 			expect( channels ).toHaveLength( 8 );
 			const uiTransfer = ( workers.UiWorker as unknown as FakeWorker ).sent[0]!.transfer;
+
 			for ( const { port2 } of channels.filter( ( channel ) => !uiTransfer?.includes( channel.port2 ) ) ) {
 				expect( port2.close ).toHaveBeenCalled();
 			}
@@ -1366,24 +1370,32 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "starts deferred rendering when optional gameplay modules are absent", async () => {
 		const parts = ["PhysicsPage", "SdfWorker", "AudioPage"];
+
 		for ( const part of parts ) {
 			vi.doMock( "virtual:cse/part/" + part, () => ( { Part: null } ) );
 		}
 		const listen = vi.spyOn( FakeWorker.prototype, "addEventListener" );
+
 		try {
 			const { CSGameWorkers } = await import(
-				"../Source/Workers/OrchestratorUtils/GameWorkers"
+				"../Source/Workers/OrchestratorUtils/GameWorkers",
 			);
 			const workers = new CSGameWorkers( Canvas(), true, true );
+
 			try {
 				const listeners = [...listen.mock.calls];
+
 				for ( const [type, listener] of listeners ) {
-					if ( type !== "message" ) continue;
+					if ( type !== "message" ) {
+						continue;
+					}
 					listener( new MessageEvent( "message", { data: {} } ) );
 				}
 				expect( workers.RenderWorker ).toBeNull();
 				for ( const [type, listener] of listeners ) {
-					if ( type !== "message" ) continue;
+					if ( type !== "message" ) {
+						continue;
+					}
 					listener( new MessageEvent( "message", {
 						data: { type: "gameplay-workers-needed", sceneId: "level" },
 					} ) );
@@ -1397,7 +1409,9 @@ describe( "GameWorkers and Orchestrator", () => {
 			}
 		} finally {
 			listen.mockRestore();
-			for ( const part of parts ) vi.doUnmock( "virtual:cse/part/" + part );
+			for ( const part of parts ) {
+				vi.doUnmock( "virtual:cse/part/" + part );
+			}
 		}
 	} );
 
