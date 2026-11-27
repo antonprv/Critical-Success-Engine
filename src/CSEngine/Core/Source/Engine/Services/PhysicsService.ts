@@ -29,23 +29,23 @@ import {
 	BlenderToLegacyVector,
 } from "../Math/WorldBasis";
 import {
-	LegacyBodyArgs, PhysicsBodyPoseCommands, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
+	LegacyBodyArgs, CSPhysicsBodyPoseCommands, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
 	type FSpawnBodyArgs,
 } from "./PhysicsBodyCommands";
 import {
-	PhysicsRenderBindings,
+	CSPhysicsRenderBindings,
 	type FPhysicsRenderBinding,
 } from "./PhysicsRenderBindings";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 import {
-	PhysicsEntityStates, type FBodyState, type FCharacterState,
+	CSPhysicsEntityStates, type FBodyState, type FCharacterState,
 } from "./PhysicsEntityStates";
 
 import type { SweepHit } from "./PhysicsQueryAnswers";
-import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
-import { PhysicsCharacterCommands } from "./PhysicsCharacterCommands";
-import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
+import { CSPhysicsCommandTransport } from "./PhysicsCommandTransport";
+import { CSPhysicsCharacterCommands } from "./PhysicsCharacterCommands";
+import { CSPhysicsPendingQueries } from "./PhysicsPendingQueries";
 import { WriteProjectileSweep, WriteSphereSweep } from "./PhysicsSweepCommands";
 import { ReadPhysicsOverlaps, type FOverlapEventData } from "./PhysicsOverlapEvents";
 export type { FOverlapEventData } from "./PhysicsOverlapEvents";
@@ -61,11 +61,11 @@ export type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
  * is addressed by entity id; queries return promises.
  */
 export class PhysicsService {
-	private readonly _transport: PhysicsCommandTransport;
+	private readonly _transport: CSPhysicsCommandTransport;
 
-	private readonly _characterCommands: PhysicsCharacterCommands;
+	private readonly _characterCommands: CSPhysicsCharacterCommands;
 
-	private readonly _states = new PhysicsEntityStates();
+	private readonly _states = new CSPhysicsEntityStates();
 
 	/**
 	 * Body lifecycle and confirmation, consumed by the runtime's render link.
@@ -75,13 +75,13 @@ export class PhysicsService {
 		active: boolean,
 	) => void ) | null = null;
 
-	private readonly _bindings = new PhysicsRenderBindings(
+	private readonly _bindings = new CSPhysicsRenderBindings(
 		( entityId, binding, active ) => {
 			this.OnRenderBinding?.( entityId, binding, active );
 		},
 	);
 
-	private readonly _pendingQueries = new PhysicsPendingQueries();
+	private readonly _pendingQueries = new CSPhysicsPendingQueries();
 
 	private readonly _sync: CSPhysicsWorldSync;
 
@@ -137,12 +137,12 @@ export class PhysicsService {
 	 */
 	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
-		this._transport = new PhysicsCommandTransport( port, remote );
+		this._transport = new CSPhysicsCommandTransport( port, remote );
 		this._sync = new CSPhysicsWorldSync(
 			( token ) => this._transport.Writer.Sync( token ),
 		);
-		this._bodyPoses = new PhysicsBodyPoseCommands( this._transport.Writer );
-		this._characterCommands = new PhysicsCharacterCommands( this._transport.Writer );
+		this._bodyPoses = new CSPhysicsBodyPoseCommands( this._transport.Writer );
+		this._characterCommands = new CSPhysicsCharacterCommands( this._transport.Writer );
 	}
 
 	//#region Commands
@@ -176,7 +176,7 @@ export class PhysicsService {
 		this._transport.Writer.RemoveBody( entityId );
 	}
 
-	private readonly _bodyPoses: PhysicsBodyPoseCommands;
+	private readonly _bodyPoses: CSPhysicsBodyPoseCommands;
 
 	/** Teleport a body using a Blender world pose. */
 	public SetPose( entityId: number, transform: FFlatTransform ): void {

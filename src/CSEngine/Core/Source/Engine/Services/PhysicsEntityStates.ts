@@ -13,7 +13,7 @@ import type { Vec3 } from "../Math/Vec3";
 import { WriteBlenderPose } from "../Math/WorldBasis";
 import type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
 import type {
-	PhysicsRenderBindings, FRenderBindingRecord,
+	CSPhysicsRenderBindings, FRenderBindingRecord,
 } from "./PhysicsRenderBindings";
 
 /**
@@ -49,7 +49,7 @@ interface FTrackedBodyState extends FBodyState {
 }
 
 /** Holds reusable views of the latest simulation state. */
-export class PhysicsEntityStates {
+export class CSPhysicsEntityStates {
 	private readonly _kinds = new Map<number, EPhysObjectKind>();
 
 	private readonly _bodies = new Map<number, FTrackedBodyState>();
@@ -154,7 +154,7 @@ export class PhysicsEntityStates {
 	public Apply(
 		bodyBuffer: ArrayBuffer, bodyCount: number,
 		characterBuffer: ArrayBuffer, characterCount: number,
-		bindings: Pick<PhysicsRenderBindings, "NotePose">,
+		bindings: Pick<CSPhysicsRenderBindings, "NotePose">,
 	): void {
 		const bodies = new Float64Array( bodyBuffer );
 
@@ -226,3 +226,6 @@ export type { FBodyState as BodyState };
 
 /** @deprecated Use FCharacterState. */
 export type { FCharacterState as CharacterState };
+
+/** @deprecated Use CSPhysicsEntityStates. */
+export { CSPhysicsEntityStates as PhysicsEntityStates };

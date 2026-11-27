@@ -20,7 +20,7 @@ interface FPendingQuery {
 }
 
 /** Tracks query IDs across world resets and matches answers to callers. */
-export class PhysicsPendingQueries {
+export class CSPhysicsPendingQueries {
 	private _nextQueryId = 1;
 
 	private readonly _queries = new Map<number, FPendingQuery>();
@@ -110,3 +110,6 @@ export class PhysicsPendingQueries {
 		}
 	}
 }
+
+/** @deprecated Use CSPhysicsPendingQueries. */
+export { CSPhysicsPendingQueries as PhysicsPendingQueries };

@@ -6,7 +6,7 @@ import type { FCharacterMoveOptionsDescriptor } from "../../Workers/Protocol/Phy
 import type { Vec3 } from "../Math/Vec3";
 
 /** Encodes character movement for the physics worker's legacy basis. */
-export class PhysicsCharacterCommands {
+export class CSPhysicsCharacterCommands {
 	private readonly _intentVelocity = new Float64Array( 3 );
 
 	public constructor( private readonly _writer: PhysicsCommandWriter ) {
@@ -40,3 +40,6 @@ export class PhysicsCharacterCommands {
 		);
 	}
 }
+
+/** @deprecated Use CSPhysicsCharacterCommands. */
+export { CSPhysicsCharacterCommands as PhysicsCharacterCommands };

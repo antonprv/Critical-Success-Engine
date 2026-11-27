@@ -25,7 +25,7 @@ export interface FRenderBindingRecord extends FPhysicsRenderBinding {
  * Slot and version ledger for dynamic bodies the renderer may sample.
  * PhysicsService still owns body commands and notifies after a pose enqueue.
  */
-export class PhysicsRenderBindings {
+export class CSPhysicsRenderBindings {
 	private readonly _byEntity = new Map<number, FRenderBindingRecord>();
 
 	private readonly _bySlot: ( FRenderBindingRecord | undefined )[] = [];
@@ -199,3 +199,6 @@ export type { FPhysicsRenderBinding as PhysicsRenderBinding };
 
 /** @deprecated Use FRenderBindingRecord. */
 export type { FRenderBindingRecord as RenderBindingRecord };
+
+/** @deprecated Use CSPhysicsRenderBindings. */
+export { CSPhysicsRenderBindings as PhysicsRenderBindings };

@@ -5,6 +5,13 @@ import { expect, it } from "vitest";
 import { CSPhysicsWorldSync } from "../Source/Engine/Services/PhysicsWorldSync";
 import * as SyncApi from "../Source/Engine/Services/PhysicsWorldSync";
 import * as ClockApi from "../Source/Engine/Core/PhysicsStepClock";
+import * as QueriesApi from "../Source/Engine/Services/PhysicsPendingQueries";
+
+it( "retains the physics pending query constructor", () => {
+	expect( QueriesApi.PhysicsPendingQueries ).toBe(
+		QueriesApi.CSPhysicsPendingQueries,
+	);
+} );
 
 it( "retains the physics clock and world sync constructors", () => {
 	expect( SyncApi.PhysicsWorldSync ).toBe( SyncApi.CSPhysicsWorldSync );

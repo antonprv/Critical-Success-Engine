@@ -9,7 +9,7 @@ import type {
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 
 /** Owns command batches and the buffers exchanged with physics. */
-export class PhysicsCommandTransport {
+export class CSPhysicsCommandTransport {
 	public readonly Writer = new PhysicsCommandWriter();
 
 	public constructor(
@@ -90,3 +90,6 @@ export class PhysicsCommandTransport {
 		}
 	}
 }
+
+/** @deprecated Use CSPhysicsCommandTransport. */
+export { CSPhysicsCommandTransport as PhysicsCommandTransport };

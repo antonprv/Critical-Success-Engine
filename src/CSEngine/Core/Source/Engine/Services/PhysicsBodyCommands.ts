@@ -88,7 +88,7 @@ export function WriteBodyImpulse(
 }
 
 /** Encodes body poses with a reusable conversion buffer for Blender input. */
-export class PhysicsBodyPoseCommands {
+export class CSPhysicsBodyPoseCommands {
 	private readonly _scratch: FFlatTransform = [0, 0, 0, 0, 0, 0, 1];
 
 	public constructor( private readonly _writer: PhysicsCommandWriter ) {
@@ -108,3 +108,6 @@ export class PhysicsBodyPoseCommands {
 
 /** @deprecated Use FSpawnBodyArgs. */
 export type { FSpawnBodyArgs as SpawnBodyArgs };
+
+/** @deprecated Use CSPhysicsBodyPoseCommands. */
+export { CSPhysicsBodyPoseCommands as PhysicsBodyPoseCommands };
