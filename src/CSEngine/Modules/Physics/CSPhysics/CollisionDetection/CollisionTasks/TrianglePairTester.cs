@@ -28,7 +28,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			depth = FMathWide.Min( maxA - minB, maxB - minA );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void TestEdgeEdge(
+		static void TestEdgeEdgeInternal(
 			in Vector3Wide edgeDirectionA, in Vector3Wide edgeDirectionB,
 			in Vector3Wide aA, in Vector3Wide bA, in Vector3Wide cA, in Vector3Wide aB, in Vector3Wide bB, in Vector3Wide cB,
 			out Vector<float> depth, out Vector3Wide normal )
@@ -85,7 +85,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Select(
+		static void SelectInternal(
 			ref Vector<float> depth, ref Vector3Wide normal,
 			in Vector<float> depthCandidate, in Vector3Wide normalCandidate )
 		{
@@ -94,7 +94,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			depth = FMathWide.Min( depth, depthCandidate );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Select(
+		static void SelectInternal(
 			ref Vector<float> depth, ref Vector3Wide normal,
 			in Vector<float> depthCandidate, in Vector<float> nxCandidate, in Vector<float> nyCandidate, in Vector<float> nzCandidate )
 		{
@@ -293,39 +293,39 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 
 
 			//A AB x *
-			TestEdgeEdge( abA, abB, a.A, a.B, a.C, bA, bB, bC, out var depth, out var localNormal );
-			TestEdgeEdge( abA, bcB, a.A, a.B, a.C, bA, bB, bC, out var depthCandidate, out var localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
-			TestEdgeEdge( abA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( abA, abB, a.A, a.B, a.C, bA, bB, bC, out var depth, out var localNormal );
+			TestEdgeEdgeInternal( abA, bcB, a.A, a.B, a.C, bA, bB, bC, out var depthCandidate, out var localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( abA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
 
 			//A BC x *
-			TestEdgeEdge( bcA, abB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
-			TestEdgeEdge( bcA, bcB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
-			TestEdgeEdge( bcA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( bcA, abB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( bcA, bcB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( bcA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
 
 			//A CA x *
-			TestEdgeEdge( caA, abB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
-			TestEdgeEdge( caA, bcB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
-			TestEdgeEdge( caA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( caA, abB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( caA, bcB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
+			TestEdgeEdgeInternal( caA, caB, a.A, a.B, a.C, bA, bB, bC, out depthCandidate, out localNormalCandidate );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, localNormalCandidate );
 
 			//Face normals
 			Vector3Wide.CrossWithoutOverlap( abA, caA, out var faceNormalA );
 			Vector3Wide.Length( faceNormalA, out var faceNormalALength );
 			Vector3Wide.Scale( faceNormalA, Vector<float>.One / faceNormalALength, out faceNormalA );
 			GetDepthForNormalInternal( a.A, a.B, a.C, bA, bB, bC, faceNormalA, out depthCandidate );
-			Select( ref depth, ref localNormal, depthCandidate, faceNormalA );
+			SelectInternal( ref depth, ref localNormal, depthCandidate, faceNormalA );
 			Vector3Wide.CrossWithoutOverlap( abB, caB, out var faceNormalB );
 			Vector3Wide.Length( faceNormalB, out var faceNormalBLength );
 			Vector3Wide.Scale( faceNormalB, Vector<float>.One / faceNormalBLength, out faceNormalB );
 			GetDepthForNormalInternal( a.A, a.B, a.C, bA, bB, bC, faceNormalB, out var faceDepthB );
-			Select( ref depth, ref localNormal, faceDepthB, faceNormalB );
+			SelectInternal( ref depth, ref localNormal, faceDepthB, faceNormalB );
 
 			Vector3Wide.LengthSquared( abA, out var abALengthSquared );
 			Vector3Wide.LengthSquared( abB, out var abBLengthSquared );
@@ -362,7 +362,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			//    //Don't try to use distances that are so small that the resulting normal will be numerically bad. That's close enough to intersecting that the previous normals will handle it.
 			//    GetDepthForNormalInternal(a.A, a.B, a.C, bA, bB, bC, localNormalCandidate, out depthCandidate);
 			//    depthCandidate = Vector.ConditionalSelect(Vector.GreaterThan(distance, new Vector<float>(1e-7f)), depthCandidate, new Vector<float>(float.MaxValue));
-			//    Select(ref depth, ref localNormal, depthCandidate, localNormalCandidate);
+			//    SelectInternal(ref depth, ref localNormal, depthCandidate, localNormalCandidate);
 			//}
 
 			//Point the normal from B to A by convention.

@@ -18,7 +18,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Select( ref Vector<float> distanceSquared, ref Vector3Wide localNormal, ref Vector<float> distanceSquaredCandidate, ref Vector3Wide localNormalCandidate )
+		static void SelectInternal( ref Vector<float> distanceSquared, ref Vector3Wide localNormal, ref Vector<float> distanceSquaredCandidate, ref Vector3Wide localNormalCandidate )
 		{
 			var useCandidate = Vector.LessThan( distanceSquaredCandidate, distanceSquared );
 			distanceSquared = FMathWide.Min( distanceSquaredCandidate, distanceSquared );
