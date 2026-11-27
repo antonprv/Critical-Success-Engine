@@ -1516,6 +1516,29 @@ describe( "RenderWorker", () => {
 		expect( rows.some( ( row ) => row[0] === ETraceKind.Wait && row[1] === "frame.responses" ) ).toBe( true );
 	} );
 
+	it( "replies to model collision requests with the original token", async () => {
+		const { registry } = await Start();
+		const port = await Init();
+		const url = "https://game.test/Content/Model.gltf";
+		const points = [0, 1, 2];
+
+		registry.LoadModelCollisionPoints.mockResolvedValueOnce( points )
+			.mockRejectedValueOnce( new Error( "Model unavailable" ) );
+		for ( const token of [7, 12] ) {
+			port.Receive( { operation: ERendOpType.LoadModelCollision, token, url } );
+		}
+		await vi.waitFor( () => {
+			expect( port.sent ).toContainEqual( {
+				type: ERenderMsg.ModelCollision, token: 7, result: { points },
+			} );
+			expect( port.sent ).toContainEqual( {
+				type: ERenderMsg.ModelCollision, token: 12,
+				result: { error: expect.stringContaining( "Model unavailable" ) },
+			} );
+		} );
+		expect( registry.LoadModelCollisionPoints.mock.calls ).toEqual( [[url], [url]] );
+	} );
+
 	/** The render worker on a CSRender part that hands out these fakes. */
 	async function Start() {
 		const scene = {
@@ -1550,6 +1573,7 @@ describe( "RenderWorker", () => {
 			SetColor: vi.fn(),
 			Clear: vi.fn(),
 			ApplyTransformBatch: vi.fn(),
+			LoadModelCollisionPoints: vi.fn(),
 			OnGltfLoaded: undefined as ( ( id: number ) => void ) | undefined,
 			Dispatch: undefined as ( ( run: () => void ) => void ) | undefined,
 		};

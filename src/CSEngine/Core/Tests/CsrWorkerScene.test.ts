@@ -1211,6 +1211,7 @@ describe( "the game's entities in CSRender", () => {
 		const { scene, loads, registry } = Registry();
 		const prepared = registry.PrepareModel( "/prepared.glb" );
 		const duplicate = registry.PrepareModel( "/prepared.glb" );
+		const collision = registry.LoadModelCollisionPoints( "/prepared.glb" );
 		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
 
 		expect( duplicate ).toBe( prepared );
@@ -1218,6 +1219,11 @@ describe( "the game's entities in CSRender", () => {
 		expect( scene.Has( 71 ) ).toBe( false );
 		loads[0]!.resolve( model );
 		await expect( prepared ).resolves.toBe( model );
+		const points = await collision;
+		expect( points ).toHaveLength( 24 );
+		expect( Math.max( ...points ) ).toBe( 0.5 );
+		expect( Math.min( ...points ) ).toBe( -0.5 );
+		expect( scene.Has( 71 ) ).toBe( false );
 		registry.Spawn( 71, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "prepared.glb" }, Pose );
 		await vi.waitFor( () => expect( scene.Has( 71 ) ).toBe( true ) );
 		expect( loads ).toHaveLength( 1 );
