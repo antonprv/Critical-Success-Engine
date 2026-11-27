@@ -1110,7 +1110,7 @@ describe( "scene helpers", () => {
 		() => {
 			const plain = StaticBox( "Wall", [1, 2, 3], [0, 0, 0], [1, 1, 1] );
 			expect( plain.components.map( ( c ) => c.type.name ) )
-				.toEqual( ["MeshRenderer", "StaticBody"] );
+				.toEqual( ["CMeshRenderer", "CStaticBody"] );
 			expect( plain.rotation ).toBeUndefined();
 
 			const rotation = Quat.FromAxisAngle( Vec3.Right(), 0.25 ).ToTuple();
@@ -1152,7 +1152,7 @@ describe( "scene helpers", () => {
 	it( "DynamicBox and DynamicShape build rigid props", () => {
 		const box = DynamicBox( "Crate", [1, 1, 1], [0, 1, 0], [1, 0, 0], 4 );
 		expect( box.components.map( ( c ) => c.type.name ) )
-			.toEqual( ["MeshRenderer", "RigidBody"] );
+			.toEqual( ["CMeshRenderer", "CRigidBody"] );
 		expect( box.components[1]!.props ).toMatchObject( { Mass: 4 } );
 
 		const shape = DynamicShape(

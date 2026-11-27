@@ -6,7 +6,7 @@ import { EditorLivePoseScene } from "../Source/EditorLivePoseScene";
 
 it("matches only the captured scene until reset", () => {
 	const scene = new EditorLivePoseScene();
-	const text = 'export const scene = { id: "first", entities: [Ent("Lamp", [])] };';
+	const text = JSON.stringify({ version: 1, id: "first", name: "First", description: "", entities: [{ localEntityId: "lamp", name: "Lamp", components: [] }] });
 	const next = text.replace('"first"', '"second"');
 	const snapshot = { sceneId: "first", entities: [] };
 

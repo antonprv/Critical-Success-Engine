@@ -56,7 +56,8 @@ it( "replaces a map mesh as the active camera crosses sector bounds", () => {
 		MainCamera: { GetPose: () => pose }, Spawn: vi.fn(), Remove: vi.fn(),
 	};
 	renderer.Entity = {
-		Id: 12, Transform: { ToFlat: () => [], Slot: 0 },
+		Id: 12, Scale: [1, 1, 1], GetComponent: () => undefined,
+		Transform: { ToFlat: () => [], Slot: 0 },
 		Engine: {
 			Render: render, Time: { RenderStep: 0 },
 			World: { AddRenderable: vi.fn() },
