@@ -18,7 +18,7 @@ import {
 	StrafeAirControlTrait,
 } from "../Components/Mover/Traits/Traits";
 import {
-	MovementTrait,
+	CSMovementTrait,
 	type IMovementTrait,
 	type FMovementContext,
 } from "../Components/Mover/MovementTypes";
@@ -173,7 +173,7 @@ export class CHazard extends CComponent {
  * every physics step; this one only acts when a jump was requested this tick,
  * nobody else consumed it (`ctx.JumpConsumed`) and we are airborne.
  */
-export class DoubleJumpTrait extends MovementTrait {
+export class DoubleJumpTrait extends CSMovementTrait {
 	public MaxAirJumps = 1;
 
 	private _airJumpsLeft = 0;

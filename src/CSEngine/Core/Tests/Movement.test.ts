@@ -785,3 +785,10 @@ it( "preserves the legacy movement motor constructor", async () => {
 	);
 	expect( api.MovementMotor ).toBe( api.CSMovementMotor );
 } );
+
+it( "preserves the legacy movement trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/MovementTypes",
+	);
+	expect( api.MovementTrait ).toBe( api.CSMovementTrait );
+} );

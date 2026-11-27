@@ -115,8 +115,9 @@ export interface IMovementPreset {
 
 /**
  * Convenience base: no-op Pre/PostProcess, like most traits in the original.
+ * Subclass registration order is owned by the presets, not by this base.
  */
-export abstract class MovementTrait implements IMovementTrait {
+export abstract class CSMovementTrait implements IMovementTrait {
 	public PreProcess( _ctx: FMovementContext ): void {
 		/* nothing */
 	}
@@ -136,3 +137,6 @@ export { EMovementPreset as MovementPreset };
 
 /** @deprecated Use FMovementContext. */
 export type { FMovementContext as MovementContext };
+
+/** Legacy constructor name. Same function as {@link CSMovementTrait}. */
+export { CSMovementTrait as MovementTrait };

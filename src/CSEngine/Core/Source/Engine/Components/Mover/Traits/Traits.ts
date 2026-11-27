@@ -10,7 +10,7 @@ import { FMath } from "@cse/fastmath";
 import { Vec3 } from "../../../Math/Vec3";
 import {
 	Doom3Constants,
-	MovementTrait,
+	CSMovementTrait,
 	type FMovementContext,
 } from "../MovementTypes";
 
@@ -34,7 +34,7 @@ function AccelerateAlong(
 
 //#region Common
 
-export class GravityTrait extends MovementTrait {
+export class GravityTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -56,7 +56,7 @@ export class GravityTrait extends MovementTrait {
  * Jump with a "buffer" (press slightly before landing still jumps) and "coyote
  * time" (slightly after leaving a ledge).
  */
-export class JumpTrait extends MovementTrait {
+export class JumpTrait extends CSMovementTrait {
 	private _jumpBuffer = 0; // seconds remaining in the jump buffer window
 
 	private _coyote = 0;     // seconds remaining in the coyote window
@@ -95,7 +95,7 @@ export class JumpTrait extends MovementTrait {
 
 //#region Quake
 
-export class GroundAccelerationTrait extends MovementTrait {
+export class GroundAccelerationTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -131,7 +131,7 @@ export class GroundAccelerationTrait extends MovementTrait {
 	}
 }
 
-export class NoFrictionTrait extends MovementTrait {
+export class NoFrictionTrait extends CSMovementTrait {
 	/**
 	 * Per-tick multiplier applied to horizontal speed when grounded with no
 	 * input (tick-rate dependent, like the original).
@@ -155,7 +155,7 @@ export class NoFrictionTrait extends MovementTrait {
 	}
 }
 
-export class QuakeAirStrafeTrait extends MovementTrait {
+export class QuakeAirStrafeTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -184,7 +184,7 @@ export class QuakeAirStrafeTrait extends MovementTrait {
 
 //#region Doom 3
 
-export class Doom3AccelerateTrait extends MovementTrait {
+export class Doom3AccelerateTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -211,7 +211,7 @@ export class Doom3AccelerateTrait extends MovementTrait {
 	}
 }
 
-export class Doom3FrictionTrait extends MovementTrait {
+export class Doom3FrictionTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -260,7 +260,7 @@ export class Doom3FrictionTrait extends MovementTrait {
  * Jump straight off the ground at a height given in inches - no buffering, no
  * coyote time (Doom 3 style).
  */
-export class Doom3JumpTrait extends MovementTrait {
+export class Doom3JumpTrait extends CSMovementTrait {
 	public MaxJumpHeightInches = 48;
 
 	public override Process(
@@ -283,7 +283,7 @@ export class Doom3JumpTrait extends MovementTrait {
 
 //#region Custom (the QuakeStrafeDoom2016 preset's building blocks)
 
-export class Doom3GroundAccelTrait extends MovementTrait {
+export class Doom3GroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -311,7 +311,7 @@ export class Doom3GroundAccelTrait extends MovementTrait {
 	}
 }
 
-export class StrafeAirControlTrait extends MovementTrait {
+export class StrafeAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -341,7 +341,7 @@ export class StrafeAirControlTrait extends MovementTrait {
 
 //#region Hybrid
 
-export class HybridGroundTrait extends MovementTrait {
+export class HybridGroundTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -366,7 +366,7 @@ export class HybridGroundTrait extends MovementTrait {
  * Pulls horizontal velocity towards `AirMaxSpeed` along the wish direction,
  * `AirControl` per second, in the air only.
  */
-export abstract class LerpAirControlTrait extends MovementTrait {
+export abstract class LerpAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -400,7 +400,7 @@ export class HybridAirControlTrait extends LerpAirControlTrait {
 
 //#region Realistic
 
-export class GroundFrictionTrait extends MovementTrait {
+export class GroundFrictionTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -425,7 +425,7 @@ export class GroundFrictionTrait extends MovementTrait {
 	}
 }
 
-export class RealisticGroundAccelTrait extends MovementTrait {
+export class RealisticGroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -460,7 +460,7 @@ export class RealisticGroundAccelTrait extends MovementTrait {
 	}
 }
 
-export class SmoothStopTrait extends MovementTrait {
+export class SmoothStopTrait extends CSMovementTrait {
 	public StopLerpSpeed = 10;
 
 	public override Process(
