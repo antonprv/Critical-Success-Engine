@@ -4,6 +4,7 @@
 import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
 import { Transform } from "./Transform";
+import type { FVec3Tuple } from "../Math/Vec3";
 
 /**
  * A bag of components with a transform. Ids are unique across the whole session
@@ -16,6 +17,9 @@ export class Entity {
 	public readonly LocalEntityId: string | undefined;
 
 	public Name: string;
+
+	/** Authored local scale in native axes. */
+	public Scale: FVec3Tuple = [1, 1, 1];
 
 	public readonly Tags = new Set<string>();
 

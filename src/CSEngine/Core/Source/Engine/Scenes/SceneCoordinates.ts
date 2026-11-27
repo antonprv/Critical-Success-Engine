@@ -4,6 +4,7 @@
 import type { FSceneManifest } from "../Core/EntityManifest";
 import { PrepareComponentCoordinates } from "../Core/ComponentCoordinates";
 import {
+	LegacyToBlenderExtents,
 	BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../Math/WorldBasis";
 import type { FVec3Tuple } from "../Math/Vec3";
@@ -59,6 +60,9 @@ export function ToRuntimeScene( scene: FSceneManifest ): FSceneManifest {
 			return {
 				...entity,
 				coordinateVersion: 2 as const,
+				...( entity.scale && { scale: poseVersion === 2
+					? [...entity.scale] as FVec3Tuple
+					: LegacyToBlenderExtents( entity.scale ) } ),
 				...( entity.position && { position: poseVersion === 2
 					? [...entity.position] as FVec3Tuple
 					: LegacyToBlenderVector( entity.position ) } ),

@@ -9,6 +9,7 @@ import type { FVec3Tuple } from "../Math/Vec3";
 import { NativeRenderMesh } from "../Services/RenderMeshBasis";
 import { CMaterial } from "./Material";
 import { ResolveMapMesh, type EMapMeshPreset } from "./MapMeshSelection";
+import { ERendMesh } from "../../Workers/Common/CommonEnums";
 
 /**
  * Draws a mesh at the entity's transform. The mesh lives in the render worker;
@@ -53,9 +54,16 @@ export class CMeshRenderer extends Component {
 		}
 
 		this.Color = this.Entity.GetComponent( CMaterial )?.Color ?? this.Color;
+		const [x, y, z] = this.Entity.Scale;
+		const mesh = this.Mesh.shape === ERendMesh.Box
+			? { ...this.Mesh, size: [
+				this.Mesh.size[0] * x, this.Mesh.size[1] * y, this.Mesh.size[2] * z,
+			] as FVec3Tuple }
+			: this.Mesh;
+
 		this.Engine.Render.Spawn(
 			this.Entity.Id,
-			this.Mesh,
+			mesh,
 			this.Transform.ToFlat(),
 			this.Color,
 			this.Transform.Slot,

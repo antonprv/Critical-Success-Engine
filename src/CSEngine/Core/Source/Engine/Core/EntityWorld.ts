@@ -199,6 +199,11 @@ export class EntityWorld {
 
 		const pose = version === 2 ? entity.Transform : entity.LegacyTransform;
 
+		if ( manifest.scale ) {
+			const [x, y, z] = manifest.scale;
+			entity.Scale = version === 2 ? [x, y, z] : [x, z, y];
+		}
+
 		if ( manifest.position ) {
 			pose.Teleport( Vec3.FromTuple( manifest.position ) );
 		}

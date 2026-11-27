@@ -4,6 +4,7 @@
 import {
 	EPhysBodyType,
 	EPhysObjectKind,
+	EPhysShape,
 	ERendMesh,
 } from "../../../Workers/Common/CommonEnums";
 import type {
@@ -81,10 +82,15 @@ export abstract class CPhysicsBody extends Component {
 	}
 
 	protected CreateBody(): void {
+		const shape = this.ResolveCollisionShapeProtected();
+		const [x, y, z] = this.Entity.Scale;
+
 		this.Engine.Physics.SpawnBody( {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
-			shape: this.ResolveCollisionShapeProtected(),
+			shape: shape.shape === EPhysShape.Box
+				? Shapes.Box( shape.size[0] * x, shape.size[1] * y, shape.size[2] * z )
+				: shape,
 			transform: this.Transform.ToFlat(),
 			layer: this.Layer,
 			mask: this.Mask,

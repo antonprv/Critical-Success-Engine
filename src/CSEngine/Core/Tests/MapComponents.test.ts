@@ -14,6 +14,26 @@ import {
 import { MakeEngine } from "./engine";
 import { FakePort } from "./Harness";
 import { RenderService } from "../Source/Engine/Services/RenderService";
+import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
+
+it( "applies authored legacy scale to both the rendered and physical box", () => {
+	const engine = MakeEngine();
+	const scene = ToRuntimeScene( {
+		id: "scale", name: "Scale", description: "",
+		entities: [{
+			name: "Box", scale: [2, 3, 4],
+			components: [Comp( MeshRenderer, { Preset: "Box" } ), Comp( CStaticBody )],
+		}],
+	} );
+	engine.world.Spawn( scene.entities[0]! );
+	engine.world.FlushLifecycle();
+	expect( engine.ports.render.sent[0] ).toMatchObject( {
+		mesh: { shape: ERendMesh.Box, size: [2, 3, 4] },
+	} );
+	expect( engine.Commands() ).toContainEqual( expect.objectContaining( {
+		shape: Shapes.Box( 2, 3, 4 ),
+	} ) );
+} );
 
 it( "uses decoded model geometry to prepare both collision modes", async () => {
 	const port = new FakePort();

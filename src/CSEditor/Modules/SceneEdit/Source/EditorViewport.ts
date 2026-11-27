@@ -46,7 +46,7 @@ export interface ViewportRenderer {
 export interface ViewportScene {
 	PoseCamera(pose: CsPose, fov: number): void;
 	SetAspect(aspect: number): void;
-	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert", surface?: { DoubleSided?: boolean; Wireframe?: boolean }): void;
+	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert" | "Basic", surface?: { DoubleSided?: boolean; Wireframe?: boolean }): void;
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
