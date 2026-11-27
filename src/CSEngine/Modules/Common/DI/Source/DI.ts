@@ -41,10 +41,10 @@ export function Contract<T>( name: string, unbound?: string ): Contract<T> {
 	} as Contract<T>;
 }
 
-type Class<T> = new () => T;
+type TServiceConstructor<T> = new () => T;
 
 /** Any class (what an object's constructor is). */
-type AnyClass = abstract new ( ...args: never[] ) => unknown;
+type IInjectionConstructor = abstract new ( ...args: never[] ) => unknown;
 
 /** A field of a class that @Inject fills. */
 export interface Injection {
@@ -60,7 +60,7 @@ export interface Injection {
 // @Inject fields declared by each class itself, by prototype
 const Declared = new WeakMap<object, Injection[]>();
 // every class's whole list (its bases' first), made once
-const Flattened = new Map<AnyClass, Injection[]>();
+const Flattened = new Map<IInjectionConstructor, Injection[]>();
 
 /**
  * Marks a field to be filled from the container (before Awake, for a
@@ -108,7 +108,7 @@ export const CSharpBindings: {
  * The fields @Inject fills on an instance of this class, its base classes'
  * first.
  */
-export function InjectionsOf( type: AnyClass ): Injection[] {
+export function InjectionsOf( type: IInjectionConstructor ): Injection[] {
 	let list = Flattened.get( type );
 
 	if ( !list ) {
@@ -132,7 +132,7 @@ const enum Lifetime {
 	Transient,
 }
 
-interface Binding {
+interface FBinding {
 	Contract: Contract<unknown>;
 	Lifetime: Lifetime;
 	Eager: boolean;
@@ -145,14 +145,14 @@ interface Binding {
 
 /** `builder.Bind( IScore )` - where it comes from, then how long it lives. */
 export class BindingBuilder<T> {
-	public constructor( private readonly _binding: Binding ) {
+	public constructor( private readonly _binding: FBinding ) {
 	}
 
 	/**
 	 * An instance of the class (made with no arguments; its @Inject fields
 	 * filled).
 	 */
-	public To( type: Class<T> ): this {
+	public To( type: TServiceConstructor<T> ): this {
 		this._binding.Make = ( container ) => container.Inject(
 			new type() as object,
 		);
@@ -234,7 +234,7 @@ export abstract class Installer<TContext = unknown> {
 
 /** Collects bindings, then builds the container. */
 export class ContainerBuilder {
-	private readonly _bindings: Binding[] = [];
+	private readonly _bindings: FBinding[] = [];
 
 	private readonly _installed = new Set<unknown>();
 
@@ -242,7 +242,7 @@ export class ContainerBuilder {
 		if ( this._bindings.some( ( b ) => b.Contract === contract ) ) {
 			throw new Error( `${ contract.Name } is bound twice` );
 		}
-		const binding: Binding = {
+		const binding: FBinding = {
 			Contract: contract as Contract<unknown>,
 			Lifetime: Lifetime.Single,
 			Eager: false,
@@ -299,24 +299,24 @@ export class ContainerBuilder {
 	}
 }
 
-interface Disposable {
+interface IDisposable {
 	Dispose(): void;
 }
 
-interface Initializable {
+interface IInitializable {
 	Initialize(): void;
 }
 
 /** Resolves contracts: an array slot by contract id here, then the parent's. */
 export class Container {
-	private readonly _slots: ( Binding | undefined )[] = [];
+	private readonly _slots: ( FBinding | undefined )[] = [];
 
-	private readonly _bindings: Binding[];
+	private readonly _bindings: FBinding[];
 
 	private _disposed = false;
 
 	public constructor(
-		bindings: Binding[],
+		bindings: FBinding[],
 		private readonly _parent: Container | null,
 	) {
 		this._bindings = bindings;
@@ -351,7 +351,7 @@ export class Container {
 		const fields = target as Record<string, unknown>;
 
 		for ( const { Field, Contract: contract, Resolve } of InjectionsOf(
-			target.constructor as AnyClass,
+			target.constructor as IInjectionConstructor,
 		) ) {
 			if ( Resolve ) {
 				fields[Field] = Resolve( this, target );
@@ -394,7 +394,7 @@ export class Container {
 		this._disposed = true;
 		for ( const binding of this._bindings ) {
 			if ( binding.Made && binding.Owned ) {
-				( binding.Instance as Partial<Disposable> ).Dispose?.();
+				( binding.Instance as Partial<IDisposable> ).Dispose?.();
 			}
 		}
 	}
@@ -404,7 +404,7 @@ export class Container {
 		for ( const binding of this._bindings ) {
 			if ( binding.Eager ) {
 				( this.ResolveBindingInternal( binding ) as Partial<
-					Initializable
+					IInitializable
 				> ).Initialize?.();
 			}
 		}
@@ -412,7 +412,7 @@ export class Container {
 
 	private FindBindingInternal( contract: Contract<unknown> ): {
 		container: Container;
-		binding: Binding;
+		binding: FBinding;
 	} | null {
 		const binding = this._slots[contract.Id];
 
@@ -422,7 +422,7 @@ export class Container {
 		return this._parent ? this._parent.FindBindingInternal( contract ) : null;
 	}
 
-	private ResolveBindingInternal( binding: Binding ): unknown {
+	private ResolveBindingInternal( binding: FBinding ): unknown {
 		if ( this._disposed ) {
 			throw new Error(
 				`The container of ${ binding.Contract.Name } is disposed`,
