@@ -431,6 +431,19 @@ it.each([["training", "arena"], ["deleted", "arena"], ["training", ""]])("replac
 		Text: expect.any(String),
 	});
 	expect(JSON.parse(JSON.parse(String(post?.[1]?.body)).Text)).toMatchObject({ LoadFirst: replacement, Extra: true });
+	if (configured === "deleted") {
+		first.Choose(first.Options.findIndex(({ Value }) => Value === configured));
+		expect(await preferences.Save()).toBe(false);
+		expect(dialogs.Open.at(-1)?.MessageBox?.Text).toBe("Select an available startup map.");
+		expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+
+		// The option list can be cleared while its old selection index remains.
+		first.Options.splice(0);
+		expect(first.SelectedOption).toBeNull();
+		expect(await preferences.Save()).toBe(true);
+		const automatic = fetch.mock.calls.findLast(([, init]) => init?.method === "POST");
+		expect(JSON.parse(JSON.parse(String(automatic?.[1]?.body)).Text).LoadFirst).toBe("");
+	}
 });
 
 it("ignores startup map data that arrives after preferences close", async () => {
