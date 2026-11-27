@@ -631,7 +631,7 @@ namespace CSPhysics.Trees
 			resources.RefineFlags[ 0 ] = Metanodes[ nodeIndex ].RefineFlag;
 
 
-			//ValidateStaging(stagingNodes, sweepSubtrees, ref subtreeReferences, parent, indexInParent);
+			//ValidateStagingInternal(stagingNodes, sweepSubtrees, ref subtreeReferences, parent, indexInParent);
 
 			//Note that updating only when it improves often results in a suboptimal local minimum. Allowing it to worsen locally often leads to better global scores.
 			if ( true )//newTreeletCost < originalTreeletCost)

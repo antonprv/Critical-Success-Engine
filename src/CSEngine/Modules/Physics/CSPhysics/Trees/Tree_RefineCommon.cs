@@ -225,12 +225,12 @@ namespace CSPhysics.Trees
 		}
 
 
-		unsafe void ValidateStaging( Node* stagingNodes, ref QuickList<int> subtreeNodePointers, int treeletParent, int treeletIndexInParent, BufferPool pool )
+		unsafe void ValidateStagingInternal( Node* stagingNodes, ref QuickList<int> subtreeNodePointers, int treeletParent, int treeletIndexInParent, BufferPool pool )
 		{
 			var collectedSubtreeReferences = new QuickList<int>( subtreeNodePointers.Count, pool );
 			var internalReferences = new QuickList<int>( subtreeNodePointers.Count, pool );
 			internalReferences.Add( 0, pool );
-			ValidateStaging( stagingNodes, 0, ref subtreeNodePointers, ref collectedSubtreeReferences, ref internalReferences, pool, out int foundSubtrees, out int foundLeafCount );
+			ValidateStagingInternal( stagingNodes, 0, ref subtreeNodePointers, ref collectedSubtreeReferences, ref internalReferences, pool, out int foundSubtrees, out int foundLeafCount );
 			if ( treeletParent < -1 || treeletParent >= NodeCount )
 				throw new Exception( "Bad treelet parent." );
 			if ( treeletIndexInParent < -1 || ( treeletParent >= 0 && treeletIndexInParent >= 2 ) )
@@ -251,7 +251,7 @@ namespace CSPhysics.Trees
 			collectedSubtreeReferences.Dispose( pool );
 			internalReferences.Dispose( pool );
 		}
-		unsafe void ValidateStaging( Node* stagingNodes, int stagingNodeIndex,
+		unsafe void ValidateStagingInternal( Node* stagingNodes, int stagingNodeIndex,
 			ref QuickList<int> subtreeNodePointers, ref QuickList<int> collectedSubtreeReferences,
 			ref QuickList<int> internalReferences, BufferPool pool, out int foundSubtrees, out int foundLeafCount )
 		{
@@ -266,7 +266,7 @@ namespace CSPhysics.Trees
 					if ( internalReferences.Contains( child.Index ) )
 						throw new Exception( "A child points to an internal node that was visited. Possible loop, or just general invalid." );
 					internalReferences.Add( child.Index, pool );
-					ValidateStaging( stagingNodes, child.Index, ref subtreeNodePointers, ref collectedSubtreeReferences, ref internalReferences, pool, out int childFoundSubtrees, out int childFoundLeafCount );
+					ValidateStagingInternal( stagingNodes, child.Index, ref subtreeNodePointers, ref collectedSubtreeReferences, ref internalReferences, pool, out int childFoundSubtrees, out int childFoundLeafCount );
 
 					if ( childFoundLeafCount != child.LeafCount )
 						throw new Exception( "Bad leaf count." );

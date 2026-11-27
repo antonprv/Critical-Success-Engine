@@ -73,13 +73,13 @@ public partial struct Tree
 		public Tree* Tree;
 	}
 
-	static unsafe void ReifyRootRefinementTask( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void ReifyRootRefinementTaskInternal( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(ReifyRefinementContext*)untypedContext;
 		ReifyRootRefinement( context.StartIndex, context.EndIndex, *context.RefinementNodeIndices, *context.RefinementNodes, *context.Tree );
 	}
 
-	readonly unsafe void ReifyRootRefinementMT( QuickList<int>* refinementNodeIndices, Buffer<Node>* refinementNodes, int targetTaskCount, int workerIndex, TaskStack* taskStack, IThreadDispatcher dispatcher )
+	readonly unsafe void ReifyRootRefinementMTInternal( QuickList<int>* refinementNodeIndices, Buffer<Node>* refinementNodes, int targetTaskCount, int workerIndex, TaskStack* taskStack, IThreadDispatcher dispatcher )
 	{
 		var nodesPerTask = refinementNodeIndices->Count / targetTaskCount;
 		var remainder = refinementNodeIndices->Count - targetTaskCount * nodesPerTask;
@@ -99,7 +99,7 @@ public partial struct Tree
 			context.StartIndex = previousEnd;
 			previousEnd += count;
 			context.EndIndex = previousEnd;
-			tasks[ i ] = new Task( &ReifyRootRefinementTask, contexts + i, i );
+			tasks[ i ] = new Task( &ReifyRootRefinementTaskInternal, contexts + i, i );
 		}
 
 		taskStack->RunTasks( tasks, workerIndex, dispatcher );
@@ -149,13 +149,13 @@ public partial struct Tree
 		ReifySubtreeRefinement( 0, refinementNodeIndices.Count, refinementNodeIndices, refinementNodes, this );
 	}
 
-	static unsafe void ReifySubtreeRefinementTask( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void ReifySubtreeRefinementTaskInternal( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(ReifyRefinementContext*)untypedContext;
 		ReifySubtreeRefinement( context.StartIndex, context.EndIndex, *context.RefinementNodeIndices, *context.RefinementNodes, *context.Tree );
 	}
 
-	readonly unsafe void ReifySubtreeRefinementMT( QuickList<int>* refinementNodeIndices, Buffer<Node>* refinementNodes, int targetTaskCount, int workerIndex, TaskStack* taskStack, IThreadDispatcher dispatcher )
+	readonly unsafe void ReifySubtreeRefinementMTInternal( QuickList<int>* refinementNodeIndices, Buffer<Node>* refinementNodes, int targetTaskCount, int workerIndex, TaskStack* taskStack, IThreadDispatcher dispatcher )
 	{
 		var nodesPerTask = refinementNodeIndices->Count / targetTaskCount;
 		var remainder = refinementNodeIndices->Count - targetTaskCount * nodesPerTask;
@@ -175,7 +175,7 @@ public partial struct Tree
 			context.StartIndex = previousEnd;
 			previousEnd += count;
 			context.EndIndex = previousEnd;
-			tasks[ i ] = new Task( &ReifySubtreeRefinementTask, contexts + i, i );
+			tasks[ i ] = new Task( &ReifySubtreeRefinementTaskInternal, contexts + i, i );
 		}
 
 		taskStack->RunTasks( tasks, workerIndex, dispatcher );
@@ -300,7 +300,7 @@ public partial struct Tree
 		}
 	}
 
-	unsafe void CollectSubtreesForRootRefinement( int rootRefinementSize, int subtreeRefinementSize, BufferPool pool, in QuickList<int> subtreeRefinementTargets, ref QuickList<int> rootRefinementNodeIndices, ref QuickList<NodeChild> rootRefinementSubtrees )
+	unsafe void CollectSubtreesForRootRefinementInternal( int rootRefinementSize, int subtreeRefinementSize, BufferPool pool, in QuickList<int> subtreeRefinementTargets, ref QuickList<int> rootRefinementNodeIndices, ref QuickList<NodeChild> rootRefinementSubtrees )
 	{
 		var rootStack = new QuickList<(int nodeIndex, int subtreeBudget)>( rootRefinementSize, pool );
 		rootStack.AllocateUnsafely() = (0, rootRefinementSize);
@@ -554,7 +554,7 @@ public partial struct Tree
 			if ( usePriorityQueue )
 				CollectSubtreesForRootRefinementWithPriorityQueue( rootRefinementSize, subtreeRefinementSize, pool, subtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
 			else
-				CollectSubtreesForRootRefinement( rootRefinementSize, subtreeRefinementSize, pool, subtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
+				CollectSubtreesForRootRefinementInternal( rootRefinementSize, subtreeRefinementSize, pool, subtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
 
 			//Now that we have a list of nodes to refine, we can run the root refinement.
 			Debug.Assert( rootRefinementNodeIndices.Count == rootRefinementSubtrees.Count - 1 );
@@ -610,7 +610,7 @@ public partial struct Tree
 		public Tree Tree;
 	}
 
-	unsafe static void ExecuteRootRefinementTask( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void ExecuteRootRefinementTaskInternal( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(RefinementContext*)untypedContext;
 		var pool = dispatcher.WorkerPools[ workerIndex ];
@@ -632,7 +632,7 @@ public partial struct Tree
 		if ( context.UsePriorityQueue )
 			context.Tree.CollectSubtreesForRootRefinementWithPriorityQueue( context.RootRefinementSize, context.SubtreeRefinementSize, pool, context.SubtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
 		else
-			context.Tree.CollectSubtreesForRootRefinement( context.RootRefinementSize, context.SubtreeRefinementSize, pool, context.SubtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
+			context.Tree.CollectSubtreesForRootRefinementInternal( context.RootRefinementSize, context.SubtreeRefinementSize, pool, context.SubtreeRefinementTargets, ref rootRefinementNodeIndices, ref rootRefinementSubtrees );
 
 		//Now that we have a list of nodes to refine, we can run the root refinement.
 		Debug.Assert( rootRefinementNodeIndices.Count == rootRefinementSubtrees.Count - 1 );
@@ -641,7 +641,7 @@ public partial struct Tree
 		if ( taskCount > 1 )
 		{
 			BinnedBuild( rootRefinementSubtrees, rootRefinementNodes, default, default, pool, dispatcher, context.TaskStack, workerIndex, context.WorkerCount, taskCount, deterministic: context.Deterministic );
-			context.Tree.ReifyRootRefinementMT( &rootRefinementNodeIndices, &rootRefinementNodes, taskCount, workerIndex, context.TaskStack, dispatcher );
+			context.Tree.ReifyRootRefinementMTInternal( &rootRefinementNodeIndices, &rootRefinementNodes, taskCount, workerIndex, context.TaskStack, dispatcher );
 		}
 		else
 		{
@@ -653,7 +653,7 @@ public partial struct Tree
 		rootRefinementNodeIndices.Dispose( pool );
 		rootRefinementNodes.Dispose( pool );
 	}
-	unsafe static void ExecuteSubtreeRefinementTask( long subtreeRefinementTarget, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void ExecuteSubtreeRefinementTaskInternal( long subtreeRefinementTarget, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(RefinementContext*)untypedContext;
 		var pool = dispatcher.WorkerPools[ workerIndex ];
@@ -675,7 +675,7 @@ public partial struct Tree
 		{
 			BinnedBuild( subtreeRefinementLeaves, refinementNodes, default, default, pool, dispatcher, context.TaskStack,
 				workerIndex: workerIndex, workerCount: context.WorkerCount, targetTaskCount: taskCount, deterministic: context.Deterministic );
-			context.Tree.ReifySubtreeRefinementMT( &subtreeRefinementNodeIndices, &refinementNodes, taskCount, workerIndex, context.TaskStack, dispatcher );
+			context.Tree.ReifySubtreeRefinementMTInternal( &subtreeRefinementNodeIndices, &refinementNodes, taskCount, workerIndex, context.TaskStack, dispatcher );
 		}
 		else
 		{
@@ -740,10 +740,10 @@ public partial struct Tree
 		};
 		for ( int i = 0; i < subtreeRefinementTargets.Count; ++i )
 		{
-			tasks[ i ] = new Task( &ExecuteSubtreeRefinementTask, &context, subtreeRefinementTargets[ i ] );
+			tasks[ i ] = new Task( &ExecuteSubtreeRefinementTaskInternal, &context, subtreeRefinementTargets[ i ] );
 		}
 		if ( rootRefinementSize > 0 )
-			tasks[ ^1 ] = new Task( &ExecuteRootRefinementTask, &context );
+			tasks[ ^1 ] = new Task( &ExecuteRootRefinementTaskInternal, &context );
 		if ( internallyDispatch )
 		{
 			//There isn't an active dispatch, so we need to do it.

@@ -44,7 +44,7 @@ partial struct Tree
 		public TaskStack* TaskStack;
 		public int LeafCountPerTask;
 	}
-	unsafe readonly void Refit2WithTaskSpawning( ref NodeChild childInParent, RefitContext* context, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe readonly void Refit2WithTaskSpawningInternal( ref NodeChild childInParent, RefitContext* context, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		Debug.Assert( LeafCount >= 2 );
 		ref var node = ref Nodes[ childInParent.Index ];
@@ -55,10 +55,10 @@ partial struct Tree
 		{
 			//Both children are big enough to warrant a task. Spawn one task for B and recurse on A.
 			//(We always punt B because, if any cache optimizer-ish stuff is going on, A will be more likely to be contiguous in memory.)
-			var task = new Task( &Refit2Task, context, childInParent.Index );
+			var task = new Task( &Refit2TaskInternal, context, childInParent.Index );
 			var continuation = context->TaskStack->AllocateContinuationAndPush( new Span<Task>( ref task ), workerIndex, dispatcher );
 			Debug.Assert( a.Index >= 0 );
-			Refit2WithTaskSpawning( ref a, context, workerIndex, dispatcher );
+			Refit2WithTaskSpawningInternal( ref a, context, workerIndex, dispatcher );
 			//Wait until B is fully done before continuing.
 			context->TaskStack->WaitForCompletion( continuation, workerIndex, dispatcher );
 		}
@@ -68,14 +68,14 @@ partial struct Tree
 			if ( a.Index >= 0 )
 			{
 				if ( a.LeafCount >= context->LeafCountPerTask )
-					Refit2WithTaskSpawning( ref a, context, workerIndex, dispatcher );
+					Refit2WithTaskSpawningInternal( ref a, context, workerIndex, dispatcher );
 				else
 					Refit2( ref a );
 			}
 			if ( b.Index >= 0 )
 			{
 				if ( b.LeafCount >= context->LeafCountPerTask )
-					Refit2WithTaskSpawning( ref b, context, workerIndex, dispatcher );
+					Refit2WithTaskSpawningInternal( ref b, context, workerIndex, dispatcher );
 				else
 					Refit2( ref b );
 			}
@@ -83,17 +83,17 @@ partial struct Tree
 		BoundingBox.CreateMergedUnsafeWithPreservation( a, b, out childInParent );
 	}
 
-	static unsafe void Refit2Task( long parentNodeIndex, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void Refit2TaskInternal( long parentNodeIndex, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		var context = (RefitContext*)untypedContext;
 		ref var node = ref context->Tree.Nodes[ (int)parentNodeIndex ];
-		context->Tree.Refit2WithTaskSpawning( ref node.B, context, workerIndex, dispatcher );
+		context->Tree.Refit2WithTaskSpawningInternal( ref node.B, context, workerIndex, dispatcher );
 	}
-	static unsafe void RefitRootEntryTask( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void RefitRootEntryTaskInternal( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		var context = (RefitContext*)untypedContext;
 		NodeChild stub = default;
-		context->Tree.Refit2WithTaskSpawning( ref stub, context, workerIndex, dispatcher );
+		context->Tree.Refit2WithTaskSpawningInternal( ref stub, context, workerIndex, dispatcher );
 		context->TaskStack->RequestStop();
 	}
 
@@ -109,13 +109,13 @@ partial struct Tree
 		var refitContext = new RefitContext { LeafCountPerTask = leafCountPerTask, TaskStack = taskStack, Tree = this };
 		if ( internallyDispatch )
 		{
-			taskStack->PushUnsafely( new Task( &RefitRootEntryTask, &refitContext ), workerIndex, dispatcher );
+			taskStack->PushUnsafely( new Task( &RefitRootEntryTaskInternal, &refitContext ), workerIndex, dispatcher );
 			TaskStack.DispatchWorkers( dispatcher, taskStack, FMath.Min( dispatcher.ThreadCount, targetTaskCount ) );
 		}
 		else
 		{
 			NodeChild stub = default;
-			Refit2WithTaskSpawning( ref stub, &refitContext, workerIndex, dispatcher );
+			Refit2WithTaskSpawningInternal( ref stub, &refitContext, workerIndex, dispatcher );
 		}
 	}
 
@@ -236,7 +236,7 @@ partial struct Tree
 			oldNodes.Dispose( pool );
 	}
 
-	static unsafe void Refit2WithCacheOptimizationAndTaskSpawning(
+	static unsafe void Refit2WithCacheOptimizationAndTaskSpawningInternal(
 		int sourceNodeIndex, int parentIndex, int childIndexInParent, ref NodeChild childInParent, RefitWithCacheOptimizationContext* context, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		Debug.Assert( context->Tree.LeafCount >= 2 );
@@ -262,10 +262,10 @@ partial struct Tree
 			targetA.LeafCount = sourceA.LeafCount;
 			targetB.Index = targetIndexB;
 			targetB.LeafCount = sourceB.LeafCount;
-			var task = new Task( &Refit2WithCacheOptimizationTask, context, (long)childInParent.Index | ( (long)sourceNodeIndex << 32 ) );
+			var task = new Task( &Refit2WithCacheOptimizationTaskInternal, context, (long)childInParent.Index | ( (long)sourceNodeIndex << 32 ) );
 			var continuation = context->TaskStack->AllocateContinuationAndPush( new Span<Task>( ref task ), workerIndex, dispatcher );
 			Debug.Assert( sourceA.Index >= 0 );
-			Refit2WithCacheOptimizationAndTaskSpawning( sourceA.Index, targetNodeIndex, 0, ref targetA, context, workerIndex, dispatcher );
+			Refit2WithCacheOptimizationAndTaskSpawningInternal( sourceA.Index, targetNodeIndex, 0, ref targetA, context, workerIndex, dispatcher );
 			//Wait until B is fully done before continuing.
 			context->TaskStack->WaitForCompletion( continuation, workerIndex, dispatcher );
 		}
@@ -277,7 +277,7 @@ partial struct Tree
 				targetA.Index = targetIndexA;
 				targetA.LeafCount = sourceA.LeafCount;
 				if ( sourceA.LeafCount >= context->LeafCountPerTask )
-					Refit2WithCacheOptimizationAndTaskSpawning( sourceA.Index, targetNodeIndex, 0, ref targetA, context, workerIndex, dispatcher );
+					Refit2WithCacheOptimizationAndTaskSpawningInternal( sourceA.Index, targetNodeIndex, 0, ref targetA, context, workerIndex, dispatcher );
 				else
 					Refit2WithCacheOptimization( sourceA.Index, targetNodeIndex, 0, ref targetA, ref *context );
 			}
@@ -292,7 +292,7 @@ partial struct Tree
 				targetB.Index = targetIndexB;
 				targetB.LeafCount = sourceB.LeafCount;
 				if ( sourceB.LeafCount >= context->LeafCountPerTask )
-					Refit2WithCacheOptimizationAndTaskSpawning( sourceB.Index, targetNodeIndex, 1, ref targetB, context, workerIndex, dispatcher );
+					Refit2WithCacheOptimizationAndTaskSpawningInternal( sourceB.Index, targetNodeIndex, 1, ref targetB, context, workerIndex, dispatcher );
 				else
 					Refit2WithCacheOptimization( sourceB.Index, targetNodeIndex, 1, ref targetB, ref *context );
 			}
@@ -305,20 +305,20 @@ partial struct Tree
 		BoundingBox.CreateMergedUnsafeWithPreservation( targetA, targetB, out childInParent );
 	}
 
-	static unsafe void Refit2WithCacheOptimizationTask( long parentNodeIndices, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void Refit2WithCacheOptimizationTaskInternal( long parentNodeIndices, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		var context = (RefitWithCacheOptimizationContext*)untypedContext;
 		var sourceParentIndex = (int)( parentNodeIndices >> 32 );
 		var targetParentIndex = (int)parentNodeIndices;
 		ref var sourceParentNode = ref context->SourceNodes[ sourceParentIndex ];
 		ref var targetParentNode = ref context->Tree.Nodes[ targetParentIndex ];
-		Refit2WithCacheOptimizationAndTaskSpawning( sourceParentNode.B.Index, targetParentIndex, 1, ref targetParentNode.B, context, workerIndex, dispatcher );
+		Refit2WithCacheOptimizationAndTaskSpawningInternal( sourceParentNode.B.Index, targetParentIndex, 1, ref targetParentNode.B, context, workerIndex, dispatcher );
 	}
-	static unsafe void RefitWithCacheOptimizationRootEntryTask( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	static unsafe void RefitWithCacheOptimizationRootEntryTaskInternal( long id, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		var context = (RefitWithCacheOptimizationContext*)untypedContext;
 		NodeChild stub = default;
-		Refit2WithCacheOptimizationAndTaskSpawning( 0, -1, -1, ref stub, context, workerIndex, dispatcher );
+		Refit2WithCacheOptimizationAndTaskSpawningInternal( 0, -1, -1, ref stub, context, workerIndex, dispatcher );
 		context->TaskStack->RequestStop();
 	}
 	unsafe void Refit2WithCacheOptimization( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount, bool internallyDispatch, Buffer<Node> sourceNodes )
@@ -340,13 +340,13 @@ partial struct Tree
 		};
 		if ( internallyDispatch )
 		{
-			taskStack->PushUnsafely( new Task( &RefitWithCacheOptimizationRootEntryTask, &refitContext ), workerIndex, dispatcher );
+			taskStack->PushUnsafely( new Task( &RefitWithCacheOptimizationRootEntryTaskInternal, &refitContext ), workerIndex, dispatcher );
 			TaskStack.DispatchWorkers( dispatcher, taskStack, FMath.Min( dispatcher.ThreadCount, targetTaskCount ) );
 		}
 		else
 		{
 			NodeChild stub = default;
-			Refit2WithCacheOptimizationAndTaskSpawning( 0, -1, -1, ref stub, &refitContext, workerIndex, dispatcher );
+			Refit2WithCacheOptimizationAndTaskSpawningInternal( 0, -1, -1, ref stub, &refitContext, workerIndex, dispatcher );
 		}
 	}
 
