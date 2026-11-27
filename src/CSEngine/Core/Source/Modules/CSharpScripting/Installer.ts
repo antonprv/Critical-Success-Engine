@@ -11,7 +11,7 @@ import type { IEngineContext } from "../../Engine/Core/EngineContext";
  * bridge of the project's C# scripts. Only in a build with the module (its
  * game logic part brings it).
  */
-export class CSharpScriptingInstaller extends CSInstaller<IEngineContext> {
+export class CSCSharpScriptingInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
 		engine: IEngineContext,
@@ -28,3 +28,6 @@ export class CSharpScriptingInstaller extends CSInstaller<IEngineContext> {
 			.AsTransient();
 	}
 }
+
+/** @deprecated Use CSCSharpScriptingInstaller. */
+export { CSCSharpScriptingInstaller as CSharpScriptingInstaller };

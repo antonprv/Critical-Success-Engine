@@ -9,7 +9,7 @@ import { IPhysicsSubsystem } from "./Contracts";
  * The Physics module's bindings: installed after the engine's own, only in
  * a build with the module (its game logic part brings it).
  */
-export class PhysicsInstaller extends CSInstaller<IEngineContext> {
+export class CSPhysicsInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
 		engine: IEngineContext,
@@ -18,3 +18,6 @@ export class PhysicsInstaller extends CSInstaller<IEngineContext> {
 			.AsTransient();
 	}
 }
+
+/** @deprecated Use CSPhysicsInstaller. */
+export { CSPhysicsInstaller as PhysicsInstaller };

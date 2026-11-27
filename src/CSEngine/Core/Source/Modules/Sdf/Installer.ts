@@ -9,7 +9,7 @@ import { ISdfWorld } from "./Contracts";
  * The Sdf module's bindings: installed after the engine's own, only in
  * a build with the module (its game logic part brings it).
  */
-export class SdfInstaller extends CSInstaller<IEngineContext> {
+export class CSSdfInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
 		engine: IEngineContext,
@@ -18,3 +18,6 @@ export class SdfInstaller extends CSInstaller<IEngineContext> {
 			.AsTransient();
 	}
 }
+
+/** @deprecated Use CSSdfInstaller. */
+export { CSSdfInstaller as SdfInstaller };

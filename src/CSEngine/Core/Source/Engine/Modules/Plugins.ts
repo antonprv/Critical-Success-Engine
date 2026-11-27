@@ -42,7 +42,7 @@ export interface FProjectDescriptor {
  * IPluginManager: knows the installed plugins, enables the ones a project uses
  * and registers their modules.
  */
-export class PluginManager {
+export class CSPluginManager {
 	private readonly _plugins = new Map<string, FPluginDescriptor>();
 
 	private readonly _enabled: FPluginDescriptor[] = [];
@@ -166,7 +166,7 @@ export async function InitEngine(
 	for ( const module of project.Modules ) {
 		modules.Register( module );
 	}
-	const manager = new PluginManager( modules );
+	const manager = new CSPluginManager( modules );
 
 	for ( const plugin of plugins ) {
 		manager.AddPlugin( plugin );
@@ -188,3 +188,6 @@ export type { FProjectDescriptor as ProjectDescriptor };
 
 /** @deprecated Use FEngineInitResult. */
 export type { FEngineInitResult as EngineInitResult };
+
+/** @deprecated Use CSPluginManager. */
+export { CSPluginManager as PluginManager };

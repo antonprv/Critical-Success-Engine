@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { LoadScriptsWasm, ScriptRuntime } from "@cse/scripting";
-import { CSharpScriptingInstaller } from "./Installer";
+import { CSCSharpScriptingInstaller } from "./Installer";
 
 /**
  * The CSharpScripting module's part in the game logic worker: the .NET
@@ -12,5 +12,5 @@ import { CSharpScriptingInstaller } from "./Installer";
 export const Part = {
 	Runtime: ScriptRuntime,
 	Load: LoadScriptsWasm,
-	Installer: CSharpScriptingInstaller,
+	Installer: CSCSharpScriptingInstaller,
 };

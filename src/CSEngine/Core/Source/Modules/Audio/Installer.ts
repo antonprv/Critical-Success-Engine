@@ -9,7 +9,7 @@ import { IAudioSubsystem } from "./Contracts";
  * The Audio module's bindings: installed after the engine's own, only in
  * a build with the module (its game logic part brings it).
  */
-export class AudioInstaller extends CSInstaller<IEngineContext> {
+export class CSAudioInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
 		engine: IEngineContext,
@@ -18,3 +18,6 @@ export class AudioInstaller extends CSInstaller<IEngineContext> {
 			.AsTransient();
 	}
 }
+
+/** @deprecated Use CSAudioInstaller. */
+export { CSAudioInstaller as AudioInstaller };

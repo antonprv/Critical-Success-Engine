@@ -10,7 +10,7 @@ import {
 import * as Modules from "../Source/Engine/Modules/ModuleManager";
 import {
 	InitEngine,
-	PluginManager,
+	CSPluginManager,
 	type FPluginDescriptor,
 	type FProjectDescriptor,
 } from "../Source/Engine/Modules/Plugins";
@@ -454,7 +454,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			+ "become loadable",
 		() => {
 			const manager = new CSModuleManager();
-			const plugins = new PluginManager( manager );
+			const plugins = new CSPluginManager( manager );
 			plugins.AddPlugin( Plugin( "UiToolkit" ) )
 				.AddPlugin(
 					Plugin(
@@ -497,7 +497,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			+ "listed",
 		() => {
 			const manager = new CSModuleManager();
-			const plugins = new PluginManager( manager );
+			const plugins = new CSPluginManager( manager );
 			plugins.AddPlugin(
 				Plugin(
 					"Broken",
@@ -524,7 +524,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			expect( plugins.GetEnabledPlugins().map( ( p ) => p.Name ) )
 				.toEqual( ["Default"] );
 			expect(
-				new PluginManager( new CSModuleManager() ).Mount(
+				new CSPluginManager( new CSModuleManager() ).Mount(
 					{ Name: "Empty", Modules: [] },
 				),
 			).toEqual( [] );
@@ -596,7 +596,7 @@ describe( "plugin dependency chains and the engine module", () => {
 			+ "chain",
 		() => {
 			const manager = new CSModuleManager();
-			const plugins = new PluginManager( manager );
+			const plugins = new CSPluginManager( manager );
 			plugins
 				.AddPlugin( Plugin( "Core" ) )
 				.AddPlugin(
@@ -747,4 +747,9 @@ it( "preserves legacy module base constructors", () => {
 	expect( Modules.ModuleInterface ).toBe( Modules.CSModule );
 	expect( Modules.GameModule ).toBe( Modules.CSGameModule );
 	expect( Modules.CSGameModule.prototype ).toBeInstanceOf( Modules.CSModule );
+} );
+
+it( "preserves the legacy plugin manager constructor", async () => {
+	const api = await import( "../Source/Engine/Modules/Plugins" );
+	expect( api.PluginManager ).toBe( api.CSPluginManager );
 } );

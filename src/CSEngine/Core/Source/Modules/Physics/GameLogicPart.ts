@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSPhysicsService } from "../../Engine/Services/PhysicsService";
-import { PhysicsInstaller } from "./Installer";
+import { CSPhysicsInstaller } from "./Installer";
 
 /**
  * The Physics module's part in the game logic worker: the simulation as the
  * scripts and the components see it (`this.Engine.Physics`). Reached through
  * virtual:cse/part/PhysicsGameLogic, only in a build with the module.
  */
-export const Part = { Service: CSPhysicsService, Installer: PhysicsInstaller };
+export const Part = { Service: CSPhysicsService, Installer: CSPhysicsInstaller };
