@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EventHub } from "@cse/core/events";
-import type { SettingsStorage } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { CSSettingsStorage } from "@cse/core/Engine/Storage/SettingsStorage";
 import { CSUiScript, type CSUiDocument, type CSUiManager, type UiManifest, type CSUiScriptRegistry } from "@cse/ui";
 import type { IProgramNative } from "./Native";
 
@@ -34,7 +34,7 @@ export interface IProgramHost {
 	Manager: CSUiManager;
 	Scripts: CSUiScriptRegistry;
 	Native: IProgramNative;
-	Settings: SettingsStorage;
+	Settings: CSSettingsStorage;
 }
 
 /** A form class: a CSUiScript with no constructor arguments. */
@@ -104,7 +104,7 @@ export const GApplication = new CSProgramApplication();
 export class CSProgramForm extends CSUiScript {
 	protected get Application(): CSProgramApplication { return GApplication; }
 	/** The program's settings (kept between runs). */
-	protected get Settings(): SettingsStorage { return GApplication.Host.Settings; }
+	protected get Settings(): CSSettingsStorage { return GApplication.Host.Settings; }
 	/** The system's dialogs and the files they pick. */
 	protected get Native(): IProgramNative { return GApplication.Host.Native; }
 }

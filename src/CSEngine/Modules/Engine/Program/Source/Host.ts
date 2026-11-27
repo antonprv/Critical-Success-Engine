@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createApp, h, reactive, type App } from "vue";
-import { IndexedDbBackend, SettingsStorage, type IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import { CSIndexedDbBackend, CSSettingsStorage, type IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { ProjectWidgets, CSUiManager, CSUiScriptRegistry, WinNativeFrame, EWinKit, WinThemeProvider, EWinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
 import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
@@ -81,7 +81,7 @@ export async function StartProgram(mount: Element, page: FProgramPage): Promise<
 	app.mount(mount);
 	const native = chromeNative;
 	await native.SetTitle(page.Name);
-	const settings = new SettingsStorage(page.Storage ?? new IndexedDbBackend(`cse-program-${page.Name}`));
+	const settings = new CSSettingsStorage(page.Storage ?? new CSIndexedDbBackend(`cse-program-${page.Name}`));
 	await GApplication.Start({ Manifest: page.Manifest, Manager: manager, Scripts: scripts, Native: native, Settings: settings }, page.Main);
 	return app;
 }

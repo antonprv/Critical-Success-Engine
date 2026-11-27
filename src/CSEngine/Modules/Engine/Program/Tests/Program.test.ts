@@ -4,7 +4,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { h } from "vue";
 import { describe, expect, it, vi } from "vitest";
-import { MemoryBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import { CSMemoryBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import type { ButtonController, TextBoxController, UiManifest } from "@cse/ui";
 import { Application, BrowserNative, DefaultProgramTheme, Form, GApplication, NativeOf, ProgramLook, SetProgramTheme, StartProgram, type ProgramNative } from "../Source/Index";
 
@@ -57,7 +57,7 @@ describe("a program", () => {
 	it("registers project components before main opens an existing document", async () => {
 		const layout = JSON.parse(Layout("Main")); layout.Root.Children.push({Name:"Custom",Type:"project:Local",X:0,Y:80,Width:100,Height:30,Props:{}});
 		const element = document.createElement("div");
-		const app = await StartProgram(element, {Name:"Components",Manifest:Manifest(),Documents:{"Main.ui.json":JSON.stringify(layout)},Native:Native(),Storage:new MemoryBackend(),Components:{"Local.vue":{default:{ui:{name:"Local",category:"Game"},render:()=>h("span",{"data-local-component":""},"Local component")}}},Main:async()=>{await Application.Host.Manager.Show("Main");}});
+		const app = await StartProgram(element, {Name:"Components",Manifest:Manifest(),Documents:{"Main.ui.json":JSON.stringify(layout)},Native:Native(),Storage:new CSMemoryBackend(),Components:{"Local.vue":{default:{ui:{name:"Local",category:"Game"},render:()=>h("span",{"data-local-component":""},"Local component")}}},Main:async()=>{await Application.Host.Manager.Show("Main");}});
 		await flushPromises(); expect(element.querySelector("[data-local-component]")?.textContent).toBe("Local component"); app.unmount();
 	});
 	it("starts: its settings, its args, main, the main form in its theme; closing the main form ends it", async () => {
@@ -70,7 +70,7 @@ describe("a program", () => {
 		Application.Events.On("exit", exit);
 		let args: string[] = [];
 		const app = await StartProgram(mount, {
-			Name: "Hello", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main"), "Tool.ui.json": Layout("Tool") }, Native: native, Storage: new MemoryBackend(),
+			Name: "Hello", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main"), "Tool.ui.json": Layout("Tool") }, Native: native, Storage: new CSMemoryBackend(),
 			Main: async (a) => {
 				args = a;
 				await Application.Run(Greeter, "Main");
@@ -115,7 +115,7 @@ describe("a program", () => {
 		const native = Native();
 		native.SetChrome = vi.fn(async () => undefined);
 		const app = await StartProgram(mount, {
-			Name: "Themed", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main") }, Native: native, Storage: new MemoryBackend(),
+			Name: "Themed", Manifest: Manifest(), Documents: { "Main.ui.json": Layout("Main") }, Native: native, Storage: new CSMemoryBackend(),
 			Theme: { Kit: "tailwind", Theme: "xp-blue", Tailwind: { Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "md" } },
 			Main: () => undefined,
 		});
@@ -143,7 +143,7 @@ describe("a program", () => {
 	it("says which document is missing, and that it must start first", async () => {
 		const mount = document.createElement("div");
 		const app = await StartProgram(mount, {
-			Name: "Broken", Manifest: Manifest(), Documents: {}, Native: Native(), Storage: new MemoryBackend(), Main: () => undefined,
+			Name: "Broken", Manifest: Manifest(), Documents: {}, Native: Native(), Storage: new CSMemoryBackend(), Main: () => undefined,
 		});
 		await expect(Application.Run(Greeter, "Main")).rejects.toThrow(/Main.ui.json is not among the program's documents/);
 		app.unmount();
