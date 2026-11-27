@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
 import { DesignerMode, type DesignerController } from "../Source/DesignerController";
 import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme } from "@cse/ui";
-import { UiScript, UiScriptRegistry } from "@cse/ui";
+import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
 import { BuildPlayerDocument, BuildPlayerLaunch } from "../Source/UiPlayer";
@@ -31,7 +31,7 @@ class Greeter extends UiScript {
 
 function Mount(props: Record<string, unknown> = {}) {
 	localStorage.removeItem("cse.designer.nodesSide");
-	const wrapper = mount(WinDesigner, { props: { scripts: new UiScriptRegistry().Register("Greeter", Greeter), ...props }, attachTo: document.body });
+	const wrapper = mount(WinDesigner, { props: { scripts: new CSUiScriptRegistry().Register("Greeter", Greeter), ...props }, attachTo: document.body });
 	const designer = (wrapper.vm as unknown as { designer: DesignerController; }).designer;
 	return { wrapper, designer };
 }
@@ -678,7 +678,7 @@ describe("WinDesigner: play", () => {
 		const { wrapper, designer } = Mount({ layout });
 		await nextTick();
 		const designBefore = (wrapper.vm as unknown as { $: { setupState: { designDocument: unknown; }; }; }).$.setupState.designDocument;
-		const player = BuildPlayerDocument(designer.Layout, { Scripts: new UiScriptRegistry().Register("Greeter", Greeter) });
+		const player = BuildPlayerDocument(designer.Layout, { Scripts: new CSUiScriptRegistry().Register("Greeter", Greeter) });
 		expect(player).not.toBe(designBefore);
 		const playerView = mount(WinLayoutView, { props: { document: player, width: 800, height: 500 }, attachTo: document.body });
 		await playerView.get('[data-name="Button1"] button').trigger("keydown", { code: "Enter" });
@@ -1078,7 +1078,7 @@ describe("WinDesigner: dock shell", () => {
 		expect(wrapper.get(".win-designer__dock").classes()).toContain("win-dock--hide-side");
 		vi.restoreAllMocks();
 		localStorage.setItem("cse.designer.nodesSide", "0");
-		const hidden = mount(WinDesigner, { props: { scripts: new UiScriptRegistry().Register("Greeter", Greeter) }, attachTo: document.body });
+		const hidden = mount(WinDesigner, { props: { scripts: new CSUiScriptRegistry().Register("Greeter", Greeter) }, attachTo: document.body });
 		await hidden.get('[data-view="nodes"]').trigger("click");
 		await nextTick();
 		expect(hidden.get(".win-designer__dock").classes()).toContain("win-dock--hide-side");

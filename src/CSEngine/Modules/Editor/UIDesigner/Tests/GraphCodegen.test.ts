@@ -12,8 +12,8 @@ import { DialogService } from "@cse/ui";
 import { ActionType, CheckCondition, ChoiceCondition, GraphNodeKind, type UiGraph } from "@cse/ui";
 import { GenerateGraphScript } from "../Source/GraphCodegen";
 import { CreateNode, NewLayout, WidgetType, type UiLayout } from "@cse/ui";
-import { UiDocument } from "@cse/ui";
-import { UiScript, UiScriptRegistry } from "@cse/ui";
+import { CSUiDocument } from "@cse/ui";
+import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 
 /** A main screen with a button that opens a settings window, a check box that disables a text box, and a status bar. */
 function Screen(graph: UiGraph): UiLayout {
@@ -108,7 +108,7 @@ describe("the generated code does what the graph does", () => {
 		const Script = await Compile(GenerateGraphScript(layout));
 		delete layout.Graph;
 		layout.Script = "Generated";
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Generated", Script) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Generated", Script) });
 		document.Controller<ButtonController>("OpenSettings").PerformClick();
 		expect(document.Controller<WindowController>("Settings").Visible).toBe(true);
 		expect(document.Controller<StatusBarController>("Status").Panels[0]!.Text).toBe("Settings opened");
@@ -130,14 +130,14 @@ describe("the generated code does what the graph does", () => {
 			],
 			Links: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((to, i, all) => ({ From: i === 0 ? "e" : all[i - 1]!, To: to })),
 		};
-		const State = (document: UiDocument, dialogs: DialogService) => [
+		const State = (document: CSUiDocument, dialogs: DialogService) => [
 			document.Controller<ButtonController>("OpenSettings").Visible, document.Controller<TextBoxController>("Server").Visible,
 			document.Controller<WindowController>("Settings").Visible, document.Controller<StatusBarController>("Status").Enabled,
 			document.Controller<TextBoxController>("Server").Enabled, document.Controller<WindowController>("Settings").Title,
 			document.Controller<StatusBarController>("Status").Focused, dialogs.Open[0]?.MessageBox?.Text, document.Result,
 		];
 		const byGraph = new DialogService();
-		const graphDocument = new UiDocument(Screen(graph), { Dialogs: byGraph });
+		const graphDocument = new CSUiDocument(Screen(graph), { Dialogs: byGraph });
 		graphDocument.Controller<ButtonController>("OpenSettings").PerformClick();
 
 		const layout = Screen(graph);
@@ -145,7 +145,7 @@ describe("the generated code does what the graph does", () => {
 		delete layout.Graph;
 		layout.Script = "Generated";
 		const byCode = new DialogService();
-		const codeDocument = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Generated", Script), Dialogs: byCode });
+		const codeDocument = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Generated", Script), Dialogs: byCode });
 		codeDocument.Controller<ButtonController>("OpenSettings").PerformClick();
 
 		expect(State(codeDocument, byCode)).toEqual(State(graphDocument, byGraph));
@@ -185,8 +185,8 @@ describe("the generated code does what the graph does", () => {
 		expect(code).toContain('this.SetText("Status", this.Format("Best: {Best}"));');
 		expect(code.indexOf("DeclareVariable")).toBeLessThan(code.indexOf("OnVariable"));
 
-		const State = (document: UiDocument) => [{ ...document.Variables }, document.Controller<StatusBarController>("Status").Panels[0]!.Text];
-		const Play = (document: UiDocument) => {
+		const State = (document: CSUiDocument) => [{ ...document.Variables }, document.Controller<StatusBarController>("Status").Panels[0]!.Text];
+		const Play = (document: CSUiDocument) => {
 			const states = [State(document)];
 			document.Controller<CheckBoxController>("Offline").Toggle();
 			states.push(State(document));
@@ -194,18 +194,18 @@ describe("the generated code does what the graph does", () => {
 			states.push(State(document));
 			return states;
 		};
-		const byGraph = Play(new UiDocument(Screen(graph)));
+		const byGraph = Play(new CSUiDocument(Screen(graph)));
 		const layout = Screen(graph);
 		const Script = await Compile(code);
 		delete layout.Graph;
 		layout.Script = "Generated";
-		const byCode = Play(new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Generated", Script) }));
+		const byCode = Play(new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Generated", Script) }));
 		expect(byCode).toEqual(byGraph);
 		expect(byGraph[1]![0]).toMatchObject({ Offline: true, Mode: "hard" });
 		// with the graph still in the layout, the script's declarations leave its variables alone
 		const both = Screen(graph);
 		both.Script = "Generated";
-		const document = new UiDocument(both, { Scripts: new UiScriptRegistry().Register("Generated", Script), Variables: { Score: 3 } });
+		const document = new CSUiDocument(both, { Scripts: new CSUiScriptRegistry().Register("Generated", Script), Variables: { Score: 3 } });
 		expect(document.Variables["Score"]).toBe(3);
 	});
 

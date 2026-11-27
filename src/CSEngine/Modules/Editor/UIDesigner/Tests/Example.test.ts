@@ -10,10 +10,10 @@ import type { TextBoxController } from "@cse/ui";
 import LoginDialog from "../Source/Examples/LoginDialog.ui.json?raw";
 import { ExampleScripts, LoginDialogScript } from "../Source/Examples/LoginDialog";
 import { ParseLayout } from "@cse/ui";
-import { UiDocument } from "@cse/ui";
+import { CSUiDocument } from "@cse/ui";
 
 describe("the login dialog example: a layout made in the designer, brought to life by a script", () => {
-	const Open = () => new UiDocument(ParseLayout(LoginDialog), { Scripts: ExampleScripts() });
+	const Open = () => new CSUiDocument(ParseLayout(LoginDialog), { Scripts: ExampleScripts() });
 
 	it("is a valid layout file that names its script", () => {
 		const layout = ParseLayout(LoginDialog);

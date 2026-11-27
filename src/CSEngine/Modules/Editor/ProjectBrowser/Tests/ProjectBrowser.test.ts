@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { IsEmbeddedInWindow, ParseLayout, UiManager, WidgetType, type ButtonController, type ComboBoxController, type LabelController, type LayoutNode, type ListViewController, type TextBoxController } from "@cse/ui";
+import { IsEmbeddedInWindow, ParseLayout, CSUiManager, WidgetType, type ButtonController, type ComboBoxController, type LabelController, type LayoutNode, type ListViewController, type TextBoxController } from "@cse/ui";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
@@ -22,7 +22,7 @@ const Project = (Name: string, Exists = true, Template = "Blank"): ProjectRow =>
 
 async function Make(projects: ProjectRow[] = [Project("Starfall"), Project("Lost", false)]) {
 	const documents: Record<string, string> = { [BrowserId]: BrowserText, [NewProjectId]: NewProjectText };
-	const manager = new UiManager({ Manifest: { FileVersion: 1, Documents: Object.keys(documents).map((id) => ({ Id: id, Path: id, Script: "" })) }, Load: async (path) => documents[path]! });
+	const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: Object.keys(documents).map((id) => ({ Id: id, Path: id, Script: "" })) }, Load: async (path) => documents[path]! });
 	const api = new MemoryProjectsApi(projects, Templates, "/home/anton/Games");
 	const wear = vi.fn();
 	const browser = new ProjectBrowser(manager, api, wear, 5);
