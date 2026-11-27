@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
-import { CancelableEvent } from "../Core/EventHub";
+import { CSCancelableEvent } from "../Core/EventHub";
 
 export interface FTabInfo {
 	Id: string;
@@ -21,7 +21,7 @@ export interface FKeyModifiers {
 }
 
 /** Cancel() keeps the current tab (e.g. a property page with invalid input). */
-export class TabSelectingEvent extends CancelableEvent {
+export class TabSelectingEvent extends CSCancelableEvent {
 	public constructor(public readonly To: string, public readonly From: string | null) {
 		super();
 	}

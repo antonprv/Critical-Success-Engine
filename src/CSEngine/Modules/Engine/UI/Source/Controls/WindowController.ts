@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { CSControlBase, type FControlOptions } from "../Core/ControlBase";
-import { CancelableEvent } from "../Core/EventHub";
+import { CSCancelableEvent } from "../Core/EventHub";
 
 export const enum EWindowState {
 	Normal = 0,
@@ -47,7 +47,7 @@ export type FWindowEvents = {
 	move: [x: number, y: number];
 	resize: [width: number, height: number];
 	"state-change": [state: EWindowState];
-	closing: [event: CancelableEvent];
+	closing: [event: CSCancelableEvent];
 	close: [];
 	activate: [];
 	deactivate: [];
@@ -189,7 +189,7 @@ export class WindowController extends CSControlBase<FWindowEvents> {
 	/** Asks subscribers first ("closing" can be canceled); returns whether the window closed. */
 	public RequestClose(): boolean {
 		if (!this.Closable || this._closed) return false;
-		const closing = new CancelableEvent();
+		const closing = new CSCancelableEvent();
 		this.EmitProtected("closing", closing);
 		if (closing.Canceled) return false;
 		this._closed = true;

@@ -4,7 +4,7 @@
 import * as Vue from "vue";
 import { defineComponent, getCurrentInstance, h, ref, Suspense, type Component } from "vue";
 import { UseControl } from "../Core/UseControl";
-import { EventHub } from "../Core/EventHub";
+import { CSEventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
 import { BuiltInWidgets, IsValidProp, KindCheck, EPropKind, type FPropDefinition, type PropValue, type CSWidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
@@ -14,7 +14,7 @@ export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
 type UiProp = { label?: string; kind?: EPropKind; choices?: string[]; };
 type ProjectVue = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | UiProp | boolean; }>; emits?: string[] | Record<string, unknown>; };
 export class ProjectComponentController {
-	public readonly Events = new EventHub<Record<string, unknown[]>>();
+	public readonly Events = new CSEventHub<Record<string, unknown[]>>();
 	public constructor(public readonly Properties: Record<string, PropValue>) {}
 	public SetProp(key: string, value: PropValue): void {
 		if (!IsJson(value)) throw new Error("A component property must be JSON");

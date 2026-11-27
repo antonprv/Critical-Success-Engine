@@ -7,7 +7,7 @@ import { CSSplitController, SplitWeights } from "../Controls/SplitController";
 import { Logger } from "../../../../../Core/Source/Logging/Logger";
 import type { CSButtonController } from "../Controls/ButtonController";
 import type { CSWindowController } from "../Controls/WindowController";
-import { CancelableEvent, EventHub } from "../Core/EventHub";
+import { CSCancelableEvent, CSEventHub } from "../Core/EventHub";
 import { EDialogResult } from "./DialogResult";
 import type { CSDialogService } from "./Dialogs";
 import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type EVariableKind } from "./Graph";
@@ -41,7 +41,7 @@ export interface UiWidget {
 }
 
 /** WinForms' FormClosingEvent: the result the form is closing with; Cancel() keeps it open. */
-export class FormClosingEvent extends CancelableEvent {
+export class FormClosingEvent extends CSCancelableEvent {
 	public constructor(public readonly Result: EDialogResult) {
 		super();
 	}
@@ -88,7 +88,7 @@ export type UiDocumentEvents = {
 	closed: [result: EDialogResult];
 };
 
-type Subscribable = { Events: EventHub<Record<string, unknown[]>>; };
+type Subscribable = { Events: CSEventHub<Record<string, unknown[]>>; };
 
 /** Events the document adds to every widget: focus (WinForms Enter/Leave) and the result of a validating button. */
 const DocumentEvents = new Set(["enter", "leave", "validated"]);
@@ -100,7 +100,7 @@ let NextDocumentId = 1;
  * behaviour of WinForms (lifecycle, focus events, validation, dialog results, accept and cancel buttons).
  */
 export class UiDocument {
-	public readonly Events = new EventHub<UiDocumentEvents>();
+	public readonly Events = new CSEventHub<UiDocumentEvents>();
 	/** Unique per document: views key on it, so a rebuilt document gets fresh components (they bind their controller once). */
 	public readonly Id = NextDocumentId++;
 	/** Set when the layout names a script the registry doesn't have. */
@@ -408,11 +408,11 @@ export class UiDocument {
 					.On("closing", (event) => {
 						if (this.IsMainWindowInternal(node.Name)) {
 							if (!this.Close(EDialogResult.Cancel)) {
-								(event as CancelableEvent).Cancel();
+								(event as CSCancelableEvent).Cancel();
 							}
 						}
 						else {
-							(event as CancelableEvent).Cancel();
+							(event as CSCancelableEvent).Cancel();
 							this.CloseWindow(node.Name, EDialogResult.Cancel);
 						}
 					})

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { CancelableEvent, EventHub } from "../Source/Engine/Core/EventHub";
+import { CSCancelableEvent, CSEventHub } from "../Source/Engine/Core/EventHub";
 
 describe( "EventHub", () => {
 	type Events = { change: [value: number, previous: number]; ping: []; };
@@ -10,7 +10,7 @@ describe( "EventHub", () => {
 	it(
 		"calls subscribers in subscription order with the event arguments",
 		() => {
-			const hub = new EventHub<Events>();
+			const hub = new CSEventHub<Events>();
 			const seen: string[] = [];
 			hub.On(
 				"change",
@@ -25,7 +25,7 @@ describe( "EventHub", () => {
 	);
 
 	it( "On returns an unsubscribe function; Once fires a single time", () => {
-		const hub = new EventHub<Events>();
+		const hub = new CSEventHub<Events>();
 		const handler = vi.fn();
 		const off = hub.On( "ping", handler );
 		const once = vi.fn();
@@ -44,7 +44,7 @@ describe( "EventHub", () => {
 		"a handler that unsubscribes during an emit does not disturb the "
 			+ "others",
 		() => {
-			const hub = new EventHub<Events>();
+			const hub = new CSEventHub<Events>();
 			const seen: string[] = [];
 			const off = hub.On( "ping", () => {
 				seen.push( "first" ); off();
@@ -59,7 +59,7 @@ describe( "EventHub", () => {
 	it(
 		"emitting with no subscribers is fine, and Clear removes everything",
 		() => {
-			const hub = new EventHub<Events>();
+			const hub = new CSEventHub<Events>();
 			expect( () => hub.Emit( "ping" ) ).not.toThrow();
 			hub.On( "ping", vi.fn() );
 			hub.On( "change", vi.fn() );
@@ -72,9 +72,15 @@ describe( "EventHub", () => {
 	);
 
 	it( "CancelableEvent records cancellation", () => {
-		const event = new CancelableEvent();
+		const event = new CSCancelableEvent();
 		expect( event.Canceled ).toBe( false );
 		event.Cancel();
 		expect( event.Canceled ).toBe( true );
 	} );
+} );
+
+it( "preserves the legacy event constructors", async () => {
+	const api = await import( "../Source/Engine/Core/EventHub" );
+	expect( api.EventHub ).toBe( api.CSEventHub );
+	expect( api.CancelableEvent ).toBe( api.CSCancelableEvent );
 } );

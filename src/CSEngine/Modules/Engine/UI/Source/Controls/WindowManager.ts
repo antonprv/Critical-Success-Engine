@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EventHub } from "../Core/EventHub";
+import { CSEventHub } from "../Core/EventHub";
 import { EWindowState, type CSWindowController } from "./WindowController";
 
 export interface FWindowManagerOptions {
@@ -13,7 +13,7 @@ export type FWindowManagerEvents = { "active-change": [window: CSWindowControlle
 
 /** The desktop's window stack: z-order, the one active window, and who becomes active when it goes away. */
 export class WindowManager {
-	public readonly Events = new EventHub<FWindowManagerEvents>();
+	public readonly Events = new CSEventHub<FWindowManagerEvents>();
 
 	private readonly _windows: CSWindowController[] = [];
 	private readonly _taskOrder: CSWindowController[] = [];

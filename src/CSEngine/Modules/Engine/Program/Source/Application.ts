@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EventHub } from "@cse/core/events";
+import { CSEventHub } from "@cse/core/events";
 import type { CSSettingsStorage } from "@cse/core/Engine/Storage/SettingsStorage";
 import { CSUiScript, type CSUiDocument, type CSUiManager, type UiManifest, type CSUiScriptRegistry } from "@cse/ui";
 import type { IProgramNative } from "./Native";
@@ -41,7 +41,7 @@ export interface IProgramHost {
 export type IFormConstructor = new () => CSProgramForm;
 
 export class CSProgramApplication {
-	public readonly Events = new EventHub<FApplicationEvents>();
+	public readonly Events = new CSEventHub<FApplicationEvents>();
 	private _host: IProgramHost | null = null;
 	private _args: string[] = [];
 	private _main: string | null = null;

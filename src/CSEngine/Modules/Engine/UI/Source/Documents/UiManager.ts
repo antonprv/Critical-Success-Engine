@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { markRaw, reactive } from "vue";
-import { EventHub } from "../Core/EventHub";
+import { CSEventHub } from "../Core/EventHub";
 import type { EDialogResult } from "./DialogResult";
 import type { GraphValue } from "./Graph";
 import { CSDialogService } from "./Dialogs";
@@ -39,7 +39,7 @@ export type UiManagerEvents = { shown: [id: string, document: CSUiDocument]; hid
  *   await ui.Show("Hud");     ui.Hide("PauseMenu");     const result = await ui.ShowDialog("ConfirmQuit");
  */
 export class UiManager {
-	public readonly Events = new EventHub<UiManagerEvents>();
+	public readonly Events = new CSEventHub<UiManagerEvents>();
 	public readonly Dialogs: CSDialogService;
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
 	public readonly Shown: FShownDocument[] = reactive([]);

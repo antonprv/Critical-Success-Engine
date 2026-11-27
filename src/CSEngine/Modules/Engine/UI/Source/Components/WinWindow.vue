@@ -4,7 +4,7 @@ import { computed, inject, onUnmounted, provide, ref, watch } from "vue";
 import { PanelRowMetrics } from "../Controls/ProfilerControllers";
 import { EResizeEdge, CSWindowController, EWindowState } from "../Controls/WindowController";
 import type { CSWindowManager } from "../Controls/WindowManager";
-import type { CancelableEvent } from "../Core/EventHub";
+import type { CSCancelableEvent } from "../Core/EventHub";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 import { PreviewShare, ZoneOf, type DockZone } from "../Documents/DockTree";
@@ -14,7 +14,7 @@ import { DesktopAreaKey, WindowChromeKey, WindowManagerKey } from "./Keys";
 const props = defineProps<{ controller: CSWindowController; manager?: CSWindowManager; document?: CSUiDocument; dockId?: string; }>();
 const emit = defineEmits<{
 	move: [x: number, y: number]; resize: [width: number, height: number]; "state-change": [state: EWindowState];
-	closing: [event: CancelableEvent]; close: []; activate: []; deactivate: [];
+	closing: [event: CSCancelableEvent]; close: []; activate: []; deactivate: [];
 }>();
 
 const c = UseControl(props.controller);

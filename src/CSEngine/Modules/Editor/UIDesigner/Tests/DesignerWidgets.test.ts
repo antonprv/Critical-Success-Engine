@@ -5,7 +5,7 @@
 import { mount } from "@vue/test-utils";
 import { defineComponent, h, type PropType } from "vue";
 import { describe, expect, it } from "vitest";
-import { EventHub } from "@cse/ui";
+import { CSEventHub } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { DesignerController } from "../Source/DesignerController";
 import { type LayoutNode } from "@cse/ui";
@@ -14,7 +14,7 @@ import WinDesigner from "../Source/WinDesigner.vue";
 
 // A widget written by "the user": its own controller and its own Vue component.
 class RatingController {
-	public readonly Events = new EventHub<{ change: [value: number]; }>();
+	public readonly Events = new CSEventHub<{ change: [value: number]; }>();
 	public constructor(public Max: number, public Value: number) {}
 	public Rate(value: number): void {
 		this.Value = value;

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 
-import { EventHub } from "../Core/EventHub.ts";
+import { CSEventHub } from "../Core/EventHub.ts";
 
 /**
  * Modules in the manner of Unreal Engine. A module is a class with
@@ -200,7 +200,7 @@ export class ModuleManager {
 		return ModuleManager._instance = new ModuleManager( options );
 	}
 
-	public readonly Events = new EventHub<FModuleManagerEvents>();
+	public readonly Events = new CSEventHub<FModuleManagerEvents>();
 
 	public readonly Target: EBuildTarget;
 

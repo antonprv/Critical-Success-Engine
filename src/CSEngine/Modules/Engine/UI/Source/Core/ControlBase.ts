@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EventHub, type FEventMap } from "./EventHub";
+import { CSEventHub, type FEventMap } from "./EventHub";
 
 export interface FControlOptions {
 	Enabled?: boolean;
@@ -20,7 +20,7 @@ export type FControlEvents = {
  * code can read and change it directly; the Vue components only draw it and forward DOM input.
  */
 export abstract class ControlBase<E extends FEventMap = FControlEvents> {
-	public readonly Events = new EventHub<E & FControlEvents>();
+	public readonly Events = new CSEventHub<E & FControlEvents>();
 
 	private _enabled: boolean;
 	private _visible: boolean;
@@ -86,11 +86,11 @@ export abstract class ControlBase<E extends FEventMap = FControlEvents> {
 
 	/** @deprecated Use EmitProtected. Existing subclass overrides remain in the dispatch path. */
 	protected Emit<K extends keyof E>(event: K, ...args: E[K]): void {
-		(this.Events as unknown as EventHub<E>).Emit(event, ...args);
+		(this.Events as unknown as CSEventHub<E>).Emit(event, ...args);
 	}
 
 	private EmitControlInternal<K extends keyof FControlEvents>(event: K, ...args: FControlEvents[K]): void {
-		(this.Events as unknown as EventHub<FControlEvents>).Emit(event, ...args);
+		(this.Events as unknown as CSEventHub<FControlEvents>).Emit(event, ...args);
 	}
 
 	/** Subclass hooks: let go of transient state (a pressed button) when focus is lost or the control is disabled. */

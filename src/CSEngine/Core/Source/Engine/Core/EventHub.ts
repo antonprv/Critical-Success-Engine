@@ -9,7 +9,7 @@ type FEventHandler = ( ...args: unknown[] ) => void;
 /**
  * Typed publish/subscribe. Every toolkit controller exposes one as `Events`.
  */
-export class EventHub<E extends FEventMap> {
+export class CSEventHub<E extends FEventMap> {
 	private readonly _handlers = new Map<keyof E, FEventHandler[]>();
 
 	/** Subscribes and returns the function that unsubscribes. */
@@ -67,7 +67,7 @@ export class EventHub<E extends FEventMap> {
  * Passed to "-ing" events (closing, selecting...): a subscriber may call
  * Cancel() to stop the action.
  */
-export class CancelableEvent {
+export class CSCancelableEvent {
 	private bIsCanceled = false;
 
 	public get Canceled(): boolean {
@@ -81,3 +81,9 @@ export class CancelableEvent {
 
 /** @deprecated Use FEventMap. */
 export type { FEventMap as EventMap };
+
+/** @deprecated Use CSEventHub. */
+export { CSEventHub as EventHub };
+
+/** @deprecated Use CSCancelableEvent. */
+export { CSCancelableEvent as CancelableEvent };

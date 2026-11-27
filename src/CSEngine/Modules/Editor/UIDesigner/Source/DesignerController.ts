@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { EventHub } from "@cse/ui";
+import { CSEventHub } from "@cse/ui";
 import { PartInfo, type PartStyle, type Skin, type ESkinPart, type ESkinState } from "@cse/ui";
 import type { FKeyModifiers } from "@cse/ui";
 import { EAnchorMode, Reanchor } from "@cse/ui";
@@ -52,7 +52,7 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** The UI designer's document and every editing operation on it. No DOM: the Vue editor only draws this and forwards input. */
 export class DesignerController {
-	public readonly Events = new EventHub<FDesignerEvents>();
+	public readonly Events = new CSEventHub<FDesignerEvents>();
 	public Grid = 8;
 	public Snap = true;
 

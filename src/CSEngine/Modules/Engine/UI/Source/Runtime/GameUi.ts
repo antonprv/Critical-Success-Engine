@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Task, TaskCompletionSource } from "@cse/task";
-import { EventHub } from "../Core/EventHub";
+import { CSEventHub } from "../Core/EventHub";
 import type { GraphValue } from "../Documents/Graph";
 import type { JsonValue } from "../Documents/Json";
 import type { FDialogOutcome, FQuasarOptions } from "../Quasar/QuasarServices";
@@ -47,7 +47,7 @@ const Key = (id: string, widget: string, event: string): string => `${id}\u0000$
 
 export class GameUi {
 	/** "error": what the page could not do (an unknown document or widget). */
-	public readonly Events = new EventHub<{ error: [message: string]; }>();
+	public readonly Events = new CSEventHub<{ error: [message: string]; }>();
 	private readonly _handlers = new Map<string, Set<(...args: unknown[]) => void>>();
 	private readonly _variables = new Map<string, GraphValue>();
 	private readonly _replies = new Map<number, TaskCompletionSource<FDialogOutcome>>();
