@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { DataStream, IStreamLink } from "./DataStream.ts";
-import { BatchBuffers, type StreamBatch } from "./SlotCodec.ts";
+import { BatchBuffers, type FStreamBatch } from "./SlotCodec.ts";
 
 /**
  * The part of a MessagePort / Worker / DedicatedWorkerGlobalScope a link needs.
  */
-export interface PortLike {
+export interface IStreamPort {
 	postMessage( message: unknown, transfer: ArrayBuffer[] ): void;
 	addEventListener(
 		type: "message",
@@ -20,7 +20,7 @@ export interface PortLike {
  * transferred (no copy); anything on the port that isn't a batch is ignored,
  * so the port can carry other messages too.
  */
-export function WorkerLink( port: PortLike ): IStreamLink {
+export function WorkerLink( port: IStreamPort ): IStreamLink {
 	return {
 		Send: ( batch ) => port.postMessage(
 			{ StreamBatch: batch },
@@ -29,7 +29,7 @@ export function WorkerLink( port: PortLike ): IStreamLink {
 		OnReceive: ( receive ) => port.addEventListener(
 			"message",
 			( event ) => {
-				const batch = ( event.data as { StreamBatch?: StreamBatch; }
+				const batch = ( event.data as { StreamBatch?: FStreamBatch; }
 					| null )
 					?.StreamBatch;
 
@@ -48,11 +48,11 @@ export function WorkerLink( port: PortLike ): IStreamLink {
 export function LinkStreams(
 	a: DataStream,
 	b: DataStream,
-	spy?: ( batch: StreamBatch ) => void,
+	spy?: ( batch: FStreamBatch ) => void,
 ): void {
 	// Connect hands over each side's receiver before anything can be sent.
-	let toA!: ( batch: StreamBatch ) => void;
-	let toB!: ( batch: StreamBatch ) => void;
+	let toA!: ( batch: FStreamBatch ) => void;
+	let toB!: ( batch: FStreamBatch ) => void;
 
 	a.Connect( {
 		Send: ( batch ) => {
@@ -73,3 +73,6 @@ export function LinkStreams(
 		},
 	} );
 }
+
+/** @deprecated Use IStreamPort. */
+export type { IStreamPort as PortLike };

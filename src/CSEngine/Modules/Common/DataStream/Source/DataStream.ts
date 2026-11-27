@@ -6,7 +6,7 @@ import { DataTag, TagOf, type TagLike } from "./DataTag.ts";
 import { Observable, Subscription } from "./Observable.ts";
 import {
 	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
-	type StreamBatch,
+	type FStreamBatch,
 } from "./SlotCodec.ts";
 
 type Handler = ( value: unknown ) => void;
@@ -17,12 +17,12 @@ type Handler = ( value: unknown ) => void;
  * (SlotCodec.ts), nothing encoded.
  */
 export interface IStreamLink {
-	Send( batch: StreamBatch ): void;
+	Send( batch: FStreamBatch ): void;
 	/**
 	 * Called once on connect with the function that takes the other side's
 	 * batches.
 	 */
-	OnReceive( receive: ( batch: StreamBatch ) => void ): void;
+	OnReceive( receive: ( batch: FStreamBatch ) => void ): void;
 }
 
 /** @deprecated Use IStreamLink. */
@@ -287,7 +287,7 @@ export class DataStream {
 		this._outCount++;
 	}
 
-	private ReceiveInternal( batch: StreamBatch ): void {
+	private ReceiveInternal( batch: FStreamBatch ): void {
 		Cross( BatchBytes( batch ) );
 		try {
 			const reader = new SlotReader( batch );
@@ -337,7 +337,7 @@ export class DataStream {
 }
 
 /** The bytes a batch takes. */
-function BatchBytes( batch: StreamBatch ): number {
+function BatchBytes( batch: FStreamBatch ): number {
 	return batch.Numbers.byteLength + batch.Chars.byteLength
 		+ batch.Bytes.byteLength;
 }

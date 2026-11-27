@@ -16,7 +16,7 @@
 //   a nullable value: a number (1 there, 0 null) before it.
 
 /** The three areas, as a reader sees them. */
-export interface SlotView {
+export interface FSlotView {
 	Numbers: Float64Array;
 	Chars: Uint16Array;
 	Bytes: Uint8Array;
@@ -26,10 +26,10 @@ export interface SlotView {
  * A batch on its own (a DataStream batch): areas of exactly what was written,
  * in buffers of their own - a worker link transfers them, nothing is copied.
  */
-export type StreamBatch = SlotView;
+export type FStreamBatch = FSlotView;
 
 /** A batch's buffers, to transfer it to another thread (postMessage). */
-export function BatchBuffers( batch: StreamBatch ): ArrayBuffer[] {
+export function BatchBuffers( batch: FStreamBatch ): ArrayBuffer[] {
 	return [
 		batch.Numbers.buffer as ArrayBuffer,
 		batch.Chars.buffer as ArrayBuffer,
@@ -38,7 +38,7 @@ export function BatchBuffers( batch: StreamBatch ): ArrayBuffer[] {
 }
 
 /** Where a writer puts its values: the three areas, which may grow. */
-export interface SlotAreas extends SlotView {
+export interface FSlotAreas extends FSlotView {
 	/**
 	 * Room for at least `count` items in an area (what was written stays);
 	 * the areas are asked again after.
@@ -47,8 +47,8 @@ export interface SlotAreas extends SlotView {
 }
 
 /** Areas of their own, in this realm (a fallback, and tests). */
-export function LocalAreas(): SlotAreas {
-	const areas: SlotAreas = {
+export function LocalAreas(): FSlotAreas {
+	const areas: FSlotAreas = {
 		Numbers: new Float64Array( 64 ),
 		Chars: new Uint16Array( 256 ),
 		Bytes: new Uint8Array( 256 ),
@@ -77,10 +77,10 @@ export class SlotWriter {
 
 	public ByteCount = 0;
 
-	public constructor( public Areas: SlotAreas ) {
+	public constructor( public Areas: FSlotAreas ) {
 	}
 
-	public Reset( areas: SlotAreas = this.Areas ): this {
+	public Reset( areas: FSlotAreas = this.Areas ): this {
 		this.Areas = areas;
 		this.NumberCount = this.CharCount = this.ByteCount = 0;
 		return this;
@@ -148,7 +148,7 @@ export class SlotWriter {
 	 * A batch embedded: its three lengths, then its areas, each at its own
 	 * cursor (read back with {@link SlotReader.Batch}).
 	 */
-	public Append( batch: StreamBatch ): void {
+	public Append( batch: FStreamBatch ): void {
 		this.Number( batch.Numbers.length );
 		this.Number( batch.Chars.length );
 		this.Number( batch.Bytes.length );
@@ -156,7 +156,7 @@ export class SlotWriter {
 	}
 
 	/** What was written, as a batch of its own (copied out). */
-	public ToBatch(): StreamBatch {
+	public ToBatch(): FStreamBatch {
 		return {
 			Numbers: this.Areas.Numbers.slice( 0, this.NumberCount ),
 			Chars: this.Areas.Chars.slice( 0, this.CharCount ),
@@ -200,10 +200,10 @@ export class SlotReader {
 
 	private _byte = 0;
 
-	public constructor( private _areas: SlotView ) {
+	public constructor( private _areas: FSlotView ) {
 	}
 
-	public Reset( areas: SlotView = this._areas ): this {
+	public Reset( areas: FSlotView = this._areas ): this {
 		this._areas = areas;
 		this._number = this._char = this._byte = 0;
 		return this;
@@ -266,7 +266,7 @@ export class SlotReader {
 	}
 
 	/** A batch {@link SlotWriter.Append} embedded, copied out. */
-	public Batch(): StreamBatch {
+	public Batch(): FStreamBatch {
 		const numbers = this.Number();
 		const chars = this.Number();
 		const bytes = this.Number();
@@ -374,3 +374,12 @@ export function ReadValue( r: SlotReader ): unknown {
 		default: return null;
 	}
 }
+
+/** @deprecated Use FSlotView. */
+export type { FSlotView as SlotView };
+
+/** @deprecated Use FStreamBatch. */
+export type { FStreamBatch as StreamBatch };
+
+/** @deprecated Use FSlotAreas. */
+export type { FSlotAreas as SlotAreas };
