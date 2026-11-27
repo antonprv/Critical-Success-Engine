@@ -197,7 +197,7 @@ namespace CSPhysics.Trees
 						if ( a.LeafCount + b.LeafCount <= leafThreshold )
 							jobs.Add( new Job { A = a.Index, B = b.Index }, Pool );
 						else
-							GetJobsBetweenDifferentNodes( ref Tree.Nodes[ a.Index ], ref Tree.Nodes[ b.Index ], ref results );
+							GetJobsBetweenDifferentNodesInternal( ref Tree.Nodes[ a.Index ], ref Tree.Nodes[ b.Index ], ref results );
 
 					}
 					else
@@ -218,7 +218,7 @@ namespace CSPhysics.Trees
 				}
 			}
 
-			void GetJobsBetweenDifferentNodes( ref Node a, ref Node b, ref TOverlapHandler results )
+			void GetJobsBetweenDifferentNodesInternal( ref Node a, ref Node b, ref TOverlapHandler results )
 			{
 				//There are no shared children, so test them all.
 

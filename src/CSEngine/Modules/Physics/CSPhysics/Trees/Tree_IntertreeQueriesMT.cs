@@ -60,7 +60,7 @@ namespace CSPhysics.Trees
 				if ( treeA.LeafCount >= 2 && treeB.LeafCount >= 2 )
 				{
 					//Both trees have complete nodes; we can use a general case.
-					GetJobsBetweenDifferentNodes( ref treeA.Nodes[ 0 ], ref treeB.Nodes[ 0 ], ref OverlapHandlers[ 0 ] );
+					GetJobsBetweenDifferentNodesInternal( ref treeA.Nodes[ 0 ], ref treeB.Nodes[ 0 ], ref OverlapHandlers[ 0 ] );
 				}
 				else if ( treeA.LeafCount == 1 && treeB.LeafCount >= 2 )
 				{
@@ -219,7 +219,7 @@ namespace CSPhysics.Trees
 						if ( a.LeafCount + b.LeafCount <= leafThreshold )
 							jobs.Add( new Job { A = a.Index, B = b.Index }, Pool );
 						else
-							GetJobsBetweenDifferentNodes( ref TreeA.Nodes[ a.Index ], ref TreeB.Nodes[ b.Index ], ref results );
+							GetJobsBetweenDifferentNodesInternal( ref TreeA.Nodes[ a.Index ], ref TreeB.Nodes[ b.Index ], ref results );
 
 					}
 					else
@@ -240,7 +240,7 @@ namespace CSPhysics.Trees
 				}
 			}
 
-			void GetJobsBetweenDifferentNodes( ref Node a, ref Node b, ref TOverlapHandler results )
+			void GetJobsBetweenDifferentNodesInternal( ref Node a, ref Node b, ref TOverlapHandler results )
 			{
 				//There are no shared children, so test them all.
 

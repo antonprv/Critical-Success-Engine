@@ -59,7 +59,7 @@ namespace CSPhysics.Trees
 
 		}
 
-		readonly void Validate( int nodeIndex, int expectedParentIndex, int expectedIndexInParent, ref Vector3 expectedMin, ref Vector3 expectedMax, out int foundLeafCount )
+		readonly void ValidateInternal( int nodeIndex, int expectedParentIndex, int expectedIndexInParent, ref Vector3 expectedMin, ref Vector3 expectedMax, out int foundLeafCount )
 		{
 			ref var node = ref Nodes[ nodeIndex ];
 			ref var metanode = ref Metanodes[ nodeIndex ];
@@ -86,7 +86,7 @@ namespace CSPhysics.Trees
 				{
 					if ( child.Index >= NodeCount )
 						throw new Exception( $"Implied existence of node {child} is outside of count {NodeCount}." );
-					Validate( child.Index, nodeIndex, i, ref child.Min, ref child.Max, out int childFoundLeafCount );
+					ValidateInternal( child.Index, nodeIndex, i, ref child.Min, ref child.Max, out int childFoundLeafCount );
 					if ( childFoundLeafCount != child.LeafCount )
 						throw new Exception( $"Bad leaf count for child {i} of node {nodeIndex}." );
 					foundLeafCount += childFoundLeafCount;
@@ -174,7 +174,7 @@ namespace CSPhysics.Trees
 
 			var standInBounds = new BoundingBox();
 
-			Validate( 0, -1, -1, ref standInBounds.Min, ref standInBounds.Max, out int foundLeafCount );
+			ValidateInternal( 0, -1, -1, ref standInBounds.Min, ref standInBounds.Max, out int foundLeafCount );
 			if ( foundLeafCount != LeafCount )
 				throw new Exception( $"{foundLeafCount} leaves found in tree, expected {LeafCount}." );
 
