@@ -53,7 +53,7 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 	public Lightmap?: SurfaceLightmap;
 	private sector: string | undefined;
 
-	private ViewSector(): string | undefined {
+	private ViewSectorInternal(): string | undefined {
 		if ( !this.Geometry.SectorBounds?.size ) {
 			return undefined;
 		}
@@ -73,10 +73,10 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 	}
 
 	public override Awake(): void {
-		this.SpawnSector( this.ViewSector() );
+		this.SpawnSectorInternal( this.ViewSectorInternal() );
 	}
 
-	private SpawnSector( sector: string | undefined ): void {
+	private SpawnSectorInternal( sector: string | undefined ): void {
 		this.Mesh = CreateCompiledLevelMeshRenderer(
 			this.Geometry, undefined, sector, this.Lightmap,
 		).props.Mesh;
@@ -85,11 +85,11 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 	}
 
 	public override Update(): void {
-		const sector = this.ViewSector();
+		const sector = this.ViewSectorInternal();
 		if ( sector === this.sector ) {
 			return;
 		}
 		this.Engine.Render.Remove( this.Entity.Id );
-		this.SpawnSector( sector );
+		this.SpawnSectorInternal( sector );
 	}
 }

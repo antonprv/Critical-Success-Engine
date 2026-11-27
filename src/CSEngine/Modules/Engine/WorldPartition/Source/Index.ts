@@ -135,12 +135,12 @@ export class WorldPartition {
 			) )
 			.slice( 0, this.budget )
 			.map( ( [id] ) => id ) );
-		const result = this.tail.then( () => this.Reconcile( wanted ) );
+		const result = this.tail.then( () => this.ReconcileInternal( wanted ) );
 		this.tail = result.catch( () => undefined );
 		await result;
 	}
 
-	private async Reconcile( wanted: ReadonlySet<string> ): Promise<void> {
+	private async ReconcileInternal( wanted: ReadonlySet<string> ): Promise<void> {
 		for ( const [id, instances] of this.resident ) {
 			if ( wanted.has( id ) && !this.retiring.has( id ) ) {
 				continue;

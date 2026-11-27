@@ -141,7 +141,7 @@ export class WorldPositionStore {
 	): Promise<WorldEntityPositionReader> {
 		const bytes = this.backend.Read
 			? await this.backend.Read( this.key )
-			: await this.ReadFromEntries();
+			: await this.ReadFromEntriesInternal();
 		if ( bytes === undefined ) {
 			return () => undefined;
 		}
@@ -157,7 +157,7 @@ export class WorldPositionStore {
 		);
 	}
 
-	private async ReadFromEntries(): Promise<JsonValue | undefined> {
+	private async ReadFromEntriesInternal(): Promise<JsonValue | undefined> {
 		const entries = await this.backend.Load();
 		return Object.hasOwn( entries, this.key ) ? entries[this.key] : undefined;
 	}

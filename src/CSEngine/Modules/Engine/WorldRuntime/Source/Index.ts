@@ -64,27 +64,27 @@ export class WorldRuntime<T> {
 	}
 
 	public getActive( address: WorldInstanceAddress ): T | undefined {
-		const state = this._instances.get(this.Key(address));
+		const state = this._instances.get(this.KeyInternal(address));
 		return state?.retiring ? undefined : state?.active?.value;
 	}
 
 	public async load( address: WorldInstanceAddress ): Promise<T> {
 		const { locationId, instanceId } = address;
-		const key = this.Key(address);
+		const key = this.KeyInternal(address);
 		const existing = this._instances.get(key);
 		if (existing?.retiring) {
 			await this.unload({ locationId, instanceId });
 			return this.load({ locationId, instanceId });
 		}
 
-		const state = existing ?? this.Start(key, locationId, instanceId);
+		const state = existing ?? this.StartInternal(key, locationId, instanceId);
 		const active = await state.activation;
 		state.controller.signal.throwIfAborted();
 		return active.value;
 	}
 
 	public unload( address: WorldInstanceAddress ): Promise<void> {
-		const key = this.Key(address);
+		const key = this.KeyInternal(address);
 		const state = this._instances.get(key);
 		if (!state) {
 			return Promise.resolve();
@@ -92,7 +92,7 @@ export class WorldRuntime<T> {
 		state.retiring = true;
 		// Install the shared retirement before notifying synchronous abort listeners.
 		state.retirement ??= state.activation
-			.then(() => this.Release(state), () => this.Release(state))
+			.then(() => this.ReleaseInternal(state), () => this.ReleaseInternal(state))
 			.then(() => { this._instances.delete(key); })
 			.finally(() => { delete state.retirement; });
 		const retirement = state.retirement;
@@ -100,7 +100,7 @@ export class WorldRuntime<T> {
 		return retirement;
 	}
 
-	private async Release( state: InstanceState<T> ): Promise<void> {
+	private async ReleaseInternal( state: InstanceState<T> ): Promise<void> {
 		await state.active?.release();
 		delete state.active;
 		while (state.resources.length > 0) {
@@ -109,7 +109,7 @@ export class WorldRuntime<T> {
 		}
 	}
 
-	private Start( key: string, locationId: string, instanceId: string ): InstanceState<T> {
+	private StartInternal( key: string, locationId: string, instanceId: string ): InstanceState<T> {
 		const placement = this.catalog.findPlacement(locationId, instanceId);
 		if (!placement) {
 			throw new Error(`Unknown world instance "${locationId}/${instanceId}"`);
@@ -138,7 +138,7 @@ export class WorldRuntime<T> {
 				if (!state.retiring) {
 					state.retiring = true;
 					try {
-						await this.Release(state);
+						await this.ReleaseInternal(state);
 					} catch (releaseError) {
 						throw new AggregateError([error, releaseError], "World instance preparation or activation cleanup failed");
 					}
@@ -153,7 +153,7 @@ export class WorldRuntime<T> {
 		return state;
 	}
 
-	private Key( { locationId, instanceId }: WorldInstanceAddress ): string {
+	private KeyInternal( { locationId, instanceId }: WorldInstanceAddress ): string {
 		return JSON.stringify([locationId, instanceId]);
 	}
 }
