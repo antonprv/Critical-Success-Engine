@@ -39,10 +39,28 @@ export class CSFramePause {
 
 	public constructor(
 		private readonly _logic: Worker,
-		private readonly _physics: Worker | null,
+		private readonly _physics: Worker | null | ( () => Worker | null ),
 		private readonly _onPaused?: ( paused: boolean ) => void,
 	) {
 		_logic.addEventListener( "message", this._message );
+	}
+
+	private PhysicsInternal(): Worker | null {
+		return typeof this._physics === "function"
+			? this._physics() : this._physics;
+	}
+
+	/**
+	 * Deliver a pause barrier requested before the physics endpoint existed.
+	 */
+	public PhysicsStarted(): void {
+		const token = this._pending?.token;
+
+		if ( token !== undefined ) {
+			this.PhysicsInternal()?.postMessage( {
+				type: EPhysicsMsg.SetRunning, running: false, pauseToken: token,
+			} );
+		}
 	}
 
 	public Pause(): Promise<void> {
@@ -78,7 +96,7 @@ export class CSFramePause {
 			this._logic.postMessage(
 				{ type: EGameLogicMsg.AwaitPhysicsPause, token },
 			);
-			this._physics?.postMessage( {
+			this.PhysicsInternal()?.postMessage( {
 				type: EPhysicsMsg.SetRunning, running: false, pauseToken: token,
 			} );
 		} catch ( error ) {
@@ -119,7 +137,7 @@ export class CSFramePause {
 			failed = true;
 		}
 		try {
-			this._physics?.postMessage(
+			this.PhysicsInternal()?.postMessage(
 				{ type: EPhysicsMsg.SetRunning, running: true },
 			);
 		} catch ( cause ) {
@@ -145,7 +163,7 @@ export class CSFramePause {
 			/* A closed worker cannot be resumed. */
 		}
 		try {
-			this._physics?.postMessage(
+			this.PhysicsInternal()?.postMessage(
 				{ type: EPhysicsMsg.SetRunning, running: true },
 			);
 		} catch {

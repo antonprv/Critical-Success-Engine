@@ -9,7 +9,10 @@ import { Graphics, MapAssets } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { FMainToAudioMessage } from "../Protocol/AudioProtocol";
-import type { FGameLogicToMainMessage, FMainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
+import type {
+	FGameLogicToMainMessage,
+	FMainToGameLogicMessage,
+} from "../Protocol/GameLogicProtocol";
 import type { FMainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
 	FAntialiasing, FMainToRenderMessage,
@@ -67,7 +70,11 @@ export class CSGameWorkers {
 	};
 
 	/** The simulation; null in a build without the Physics module. */
-	public readonly PhysicsWorker: Worker | null;
+	private _physicsWorker: Worker | null = null;
+
+	public get PhysicsWorker(): Worker | null {
+		return this._physicsWorker;
+	}
 
 	/** The physics is in another process (the desktop's native one). */
 	private readonly _physicsRemote: boolean;
@@ -100,7 +107,11 @@ export class CSGameWorkers {
 	 * The SDF world: its edits, its meshes (in its own mesh workers); null in
 	 * a build without the Sdf module.
 	 */
-	public readonly SdfWorker: Worker | null;
+	private _sdfWorker: Worker | null = null;
+
+	public get SdfWorker(): Worker | null {
+		return this._sdfWorker;
+	}
 
 	/**
 	 * Owns the real AudioContext that AudioWorker's resolved sounds actually
@@ -121,7 +132,9 @@ export class CSGameWorkers {
 		const desktop = PhysicsPagePart ? DesktopPhysics() : null;
 
 		this._physicsRemote = desktop !== null;
-		this.PhysicsWorker = desktop ?? PhysicsPagePart?.Spawn() ?? null;
+		if ( !deferRenderer ) {
+			this._physicsWorker = desktop ?? PhysicsPagePart?.Spawn() ?? null;
+		}
 		this.GameLogicWorker = new Worker(
 			new URL( "../GameLogicWorker.ts", import.meta.url ),
 			{ type: "module" },
@@ -131,7 +144,7 @@ export class CSGameWorkers {
 		}
 
 		this.FramePause = new CSFramePause(
-			this.GameLogicWorker, this.PhysicsWorker,
+			this.GameLogicWorker, () => this.PhysicsWorker,
 			( paused ) => {
 				this.bAudioPaused = paused;
 				this.AudioPlayer?.SetFramePaused( paused );
@@ -141,12 +154,18 @@ export class CSGameWorkers {
 			new URL( "../UiWorker.ts", import.meta.url ),
 			{ type: "module" },
 		);
-		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
+
+		if ( !deferRenderer ) {
+			this._sdfWorker = SdfWorkerPart?.Spawn() ?? null;
+		}
 
 		if ( deferRenderer ) {
-			this.GameLogicWorker.addEventListener( "message", this._gameplayDemand );
+			this.GameLogicWorker.addEventListener(
+				"message",
+				this._gameplayDemand,
+			);
 		}
-		this.WireWorkersInternal( canvas, devMode, deferRenderer );
+		this.WireWorkersInternal( canvas, devMode, deferRenderer, desktop );
 	}
 
 	private CreateRendererInternal(): Worker {
@@ -165,26 +184,30 @@ export class CSGameWorkers {
 	 */
 	private WireWorkersInternal(
 		canvas: HTMLCanvasElement, devMode: boolean, deferRenderer: boolean,
+		desktop: Worker | null,
 	): void {
 		const render = new MessageChannel();
-		const physics = this.PhysicsWorker ? new MessageChannel() : null;
+		const physics = PhysicsPagePart ? new MessageChannel() : null;
 		const physicsSnapshotMode = new URLSearchParams( location.search )
 			.get( "physicsSnapshots" );
 		// Receive-only bring-up and experimental pose application are separate.
-		const physicsRender = this.PhysicsWorker
+		const physicsRender = PhysicsPagePart
 			&& ( physicsSnapshotMode === "1"
 				|| physicsSnapshotMode === "apply" )
 			? new MessageChannel() : null;
 		const audio = AudioPagePart ? new MessageChannel() : null;
 		const ui = new MessageChannel();
 		// no SDF worker: nobody gets an SDF port
-		const sdf = this.SdfWorker ? new MessageChannel() : null;
-		const sdfRender = this.SdfWorker ? new MessageChannel() : null;
+		const sdf = SdfWorkerPart ? new MessageChannel() : null;
+		const sdfRender = SdfWorkerPart ? new MessageChannel() : null;
 		// (the Sdf module needs Physics: an SDF worker has a physics one)
-		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
+		const sdfPhysics = SdfWorkerPart ? new MessageChannel() : null;
 
 		const startRenderer = (): void => {
-			this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
+			this.GameLogicWorker.removeEventListener(
+				"message",
+				this._gameplayDemand,
+			);
 			this._startGameplayWorkers = undefined;
 			this._closeDeferredPorts = undefined;
 			const worker = this._renderWorker ??= this.CreateRendererInternal();
@@ -196,9 +219,40 @@ export class CSGameWorkers {
 			this.OnGameplayWorkerStarted?.( worker );
 		};
 
+		const startSimulation = (): void => {
+			if ( this.PhysicsWorker ) {
+				this.InitPhysicsInternal(
+					this.PhysicsWorker,
+					physics!.port2,
+					sdfPhysics?.port2,
+					physicsRender?.port1,
+				);
+			}
+			if ( this.SdfWorker ) {
+				this.InitSdfInternal(
+					this.SdfWorker,
+					sdf!.port2,
+					sdfRender!.port1,
+					sdfPhysics!.port1,
+				);
+			}
+		};
+
 		if ( deferRenderer ) {
 			this._startGameplayWorkers = () => {
 				startRenderer();
+				this._physicsWorker = desktop
+					?? PhysicsPagePart?.Spawn()
+					?? null;
+				this._sdfWorker = SdfWorkerPart?.Spawn() ?? null;
+				startSimulation();
+				this.FramePause.PhysicsStarted();
+				if ( this._physicsWorker && !this._physicsRemote ) {
+					this.OnGameplayWorkerStarted?.( this._physicsWorker );
+				}
+				if ( this._sdfWorker ) {
+					this.OnGameplayWorkerStarted?.( this._sdfWorker );
+				}
 				this._audio = AudioPagePart?.Spawn() ?? null;
 				if ( this._audio && audio ) {
 					if ( this.bAudioPaused ) {
@@ -213,17 +267,16 @@ export class CSGameWorkers {
 				audio?.port2.close();
 				sdfRender?.port2.close();
 				physicsRender?.port2.close();
+				physicsRender?.port1.close();
+				physics?.port2.close();
+				sdf?.port2.close();
+				sdfRender?.port1.close();
+				sdfPhysics?.port1.close();
+				sdfPhysics?.port2.close();
 			};
 		} else {
 			startRenderer();
-		}
-		if ( this.PhysicsWorker ) {
-			this.InitPhysicsInternal(
-				this.PhysicsWorker,
-				physics!.port2,
-				sdfPhysics?.port2,
-				physicsRender?.port1,
-			);
+			startSimulation();
 		}
 		this.InitGameLogicInternal(
 			render.port1,
@@ -236,14 +289,7 @@ export class CSGameWorkers {
 			this.InitAudioInternal( this.AudioWorker, audio!.port2 );
 		}
 		this.InitUiInternal( ui.port2 );
-		if ( this.SdfWorker ) {
-			this.InitSdfInternal(
-				this.SdfWorker,
-				sdf!.port2,
-				sdfRender!.port1,
-				sdfPhysics!.port1,
-			);
-		}
+
 	}
 
 	private InitRenderInternal(
@@ -364,7 +410,10 @@ export class CSGameWorkers {
 		);
 	}
 
-	private InitAudioInternal( worker: Worker, gameLogicPort: MessagePort ): void {
+	private InitAudioInternal(
+		worker: Worker,
+		gameLogicPort: MessagePort,
+	): void {
 		const message: FMainToAudioMessage = {
 			type: EAudioMsg.Init,
 			gameLogicPort,
@@ -400,7 +449,10 @@ export class CSGameWorkers {
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {
 		this.FramePause.Dispose();
-		this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
+		this.GameLogicWorker.removeEventListener(
+			"message",
+			this._gameplayDemand,
+		);
 		this._startGameplayWorkers = undefined;
 		this._closeDeferredPorts?.();
 		this._closeDeferredPorts = undefined;
