@@ -15,7 +15,7 @@ import {
  * modules' installers (Source/Modules/<Module>/Installer.ts: only the ones the
  * build has), then the game's.
  */
-export class EngineInstaller extends CSInstaller<IEngineContext> {
+export class CSEngineInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings(
 		builder: CSContainerBuilder,
 		engine: IEngineContext,
@@ -44,3 +44,6 @@ export class EngineInstaller extends CSInstaller<IEngineContext> {
 			.AsTransient();
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSEngineInstaller}. */
+export { CSEngineInstaller as EngineInstaller };

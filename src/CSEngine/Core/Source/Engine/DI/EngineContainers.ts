@@ -5,7 +5,7 @@ import {
 	CSContainerBuilder, type CSContainer, type CSInstaller,
 } from "@cse/di";
 import type { IEngineContext } from "../Core/EngineContext";
-import { EngineInstaller } from "./EngineInstaller";
+import { CSEngineInstaller } from "./EngineInstaller";
 
 /**
  * The game's containers: the root (the engine's subsystems and the game's
@@ -24,7 +24,7 @@ export class EngineContainers {
 		modules: readonly CSInstaller<IEngineContext>[] = [],
 	) {
 		const builder = new CSContainerBuilder();
-		builder.Install( new EngineInstaller(), _engine );
+		builder.Install( new CSEngineInstaller(), _engine );
 		// the engine modules' (the build's: their parts bring them), then the
 		// game's
 		for ( const installer of [ ...modules, ...installers ] ) {

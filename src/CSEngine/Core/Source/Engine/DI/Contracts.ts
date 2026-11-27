@@ -16,7 +16,7 @@ import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 
 // The core's subsystems as contracts: a component asks for the interface
 // (`@Inject( IInputSubsystem ) private readonly _input!: IInputSubsystem;`),
-// the container gives whatever implements it (EngineInstaller binds the
+// the container gives whatever implements it (CSEngineInstaller binds the
 // engine's own). An interface is the public surface of the engine's class.
 // The optional modules' contracts are theirs: Source/Modules/<Module>/
 // Contracts.ts (IPhysicsSubsystem, ISdfWorld, IAudioSubsystem).
