@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface, ModuleManager } from "@cse/core/modules";
+import { ModuleInterface, CSModuleManager } from "@cse/core/modules";
 import { createApp, h, type App } from "vue";
 import { BuiltInWidgets } from "../Documents/Widgets";
 import { RegisterProjectComponent } from "../Documents/ProjectComponents";
@@ -42,7 +42,7 @@ export default class UiHostModule extends ModuleInterface {
 	private _element!: HTMLElement;
 
 	public override StartupModule(): void {
-		const engine = ModuleManager.Get().GetModuleChecked<PageEngine>("Engine");
+		const engine = CSModuleManager.Get().GetModuleChecked<PageEngine>("Engine");
 		// Quasar's LocalStorage (documents and their scripts may use it) keeps its data in a CSSettingsStorage.
 		const storage = new CSSettingsStorage(new CSIndexedDbBackend(QuasarStorageDatabase));
 		void storage.Open().then(() => ConfigureQuasarStorage(storage));

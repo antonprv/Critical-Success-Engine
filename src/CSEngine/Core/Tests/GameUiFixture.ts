@@ -5,7 +5,7 @@ import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	EModuleLoadingPhase,
 	ModuleInterface,
-	ModuleManager,
+	CSModuleManager,
 	EModuleThread,
 	EModuleType,
 } from "../Source/Engine/Modules/ModuleManager";
@@ -21,7 +21,7 @@ class TestEngine extends ModuleInterface {
 	public readonly Channels = new CSChannelHub();
 }
 
-const modules = ModuleManager.Get();
+const modules = CSModuleManager.Get();
 
 if ( !modules.QueryModule( "UIGame" ) ) {
 	const descriptor = {

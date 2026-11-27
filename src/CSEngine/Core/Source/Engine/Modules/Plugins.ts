@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ModuleManager,
+	CSModuleManager,
 	type FModuleDescriptor,
 	type FModuleFailure,
 } from "./ModuleManager";
@@ -47,7 +47,7 @@ export class PluginManager {
 
 	private readonly _enabled: FPluginDescriptor[] = [];
 
-	public constructor( private readonly _modules: ModuleManager ) {
+	public constructor( private readonly _modules: CSModuleManager ) {
 	}
 
 	public AddPlugin( plugin: FPluginDescriptor ): this {
@@ -147,7 +147,7 @@ export class PluginManager {
 }
 
 export interface FEngineInitResult {
-	Modules: ModuleManager;
+	Modules: CSModuleManager;
 	/** Plugins the project asked for that could not be enabled. */
 	Errors: string[];
 	/** Modules that failed to load during startup. */
@@ -161,7 +161,7 @@ export interface FEngineInitResult {
 export async function InitEngine(
 	project: FProjectDescriptor,
 	plugins: FPluginDescriptor[],
-	modules: ModuleManager = ModuleManager.Get(),
+	modules: CSModuleManager = CSModuleManager.Get(),
 ): Promise<FEngineInitResult> {
 	for ( const module of project.Modules ) {
 		modules.Register( module );

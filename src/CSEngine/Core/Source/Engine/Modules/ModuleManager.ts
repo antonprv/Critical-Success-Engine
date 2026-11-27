@@ -181,23 +181,23 @@ export type FModuleManagerEvents = {
 
 const CircularPrefix = "Circular dependency: ";
 
-export class ModuleManager {
-	private static _instance: ModuleManager | null = null;
+export class CSModuleManager {
+	private static _instance: CSModuleManager | null = null;
 
 	/** The manager of this thread (FModuleManager::Get()). */
-	public static Get(): ModuleManager {
-		return ModuleManager._instance ??= new ModuleManager();
+	public static Get(): CSModuleManager {
+		return CSModuleManager._instance ??= new CSModuleManager();
 	}
 
 	/**
 	 * Creates this thread's manager with its options (before anything calls
 	 * Get).
 	 */
-	public static Initialize( options: FModuleManagerOptions ): ModuleManager {
-		if ( ModuleManager._instance ) {
+	public static Initialize( options: FModuleManagerOptions ): CSModuleManager {
+		if ( CSModuleManager._instance ) {
 			throw new Error( "This thread's ModuleManager already exists." );
 		}
-		return ModuleManager._instance = new ModuleManager( options );
+		return CSModuleManager._instance = new CSModuleManager( options );
 	}
 
 	public readonly Events = new CSEventHub<FModuleManagerEvents>();
@@ -576,3 +576,6 @@ export type { FModuleManagerOptions as ModuleManagerOptions };
 
 /** @deprecated Use FModuleManagerEvents. */
 export type { FModuleManagerEvents as ModuleManagerEvents };
+
+/** @deprecated Use CSModuleManager. */
+export { CSModuleManager as ModuleManager };

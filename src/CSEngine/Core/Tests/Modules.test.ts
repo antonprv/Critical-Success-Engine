@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	EBuildTarget, EModuleChangeReason, EModuleLoadingPhase, EModuleLoadResult,
-	EModuleType, GameModule, LoadingPhases, ModuleInterface, ModuleManager,
+	EModuleType, GameModule, LoadingPhases, ModuleInterface, CSModuleManager,
 	type FModuleDescriptor,
 } from "../Source/Engine/Modules/ModuleManager";
 import * as Modules from "../Source/Engine/Modules/ModuleManager";
@@ -98,7 +98,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 			+ "then PostLoadCallback run, the change is reported",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			const descriptor = Module( "Inventory", log );
 			manager.Register( descriptor );
 			const changes: string[] = [];
@@ -141,7 +141,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 			+ "unload a module others depend on",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			manager.Register( Module( "Core", log ) )
 				.Register(
 					Module( "Physics", log, { Dependencies: ["Core"] } ),
@@ -169,7 +169,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 		"says why a module could not be loaded (ModuleLoadResult)",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager( { Target: EBuildTarget.Game } );
+			const manager = new CSModuleManager( { Target: EBuildTarget.Game } );
 			manager
 				.Register( Module( "Broken", log, {}, { Fails: true } ) )
 				.Register(
@@ -266,14 +266,14 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toThrow( "Module \"Broken\" is not loaded" );
 			expect( manager.IsModuleLoaded( "Broken" ) ).toBe( false );
 
-			const development = new ModuleManager(
+			const development = new CSModuleManager(
 				{ Target: EBuildTarget.Game, Development: true },
 			);
 			development.Register(
 				Module( "Profiler", log, { Type: EModuleType.Developer } ),
 			);
 			expect( await development.LoadModule( "Profiler" ) ).not.toBeNull();
-			const editor = new ModuleManager( { Target: EBuildTarget.Editor } );
+			const editor = new CSModuleManager( { Target: EBuildTarget.Editor } );
 			editor.Register(
 				Module( "Tools", log, { Type: EModuleType.Editor } ),
 			)
@@ -299,7 +299,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				EModuleLoadingPhase.PostEngineInit,
 			] );
 			const log: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			manager
 				.Register(
 					Module(
@@ -361,7 +361,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 			+ "marked Primary; there is only one",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			expect( manager.PrimaryGameModule ).toBeNull();
 			manager.Register(
 				Module( "Shooter", log, { Primary: true }, { Game: true } ),
@@ -393,7 +393,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 			+ "reverse load order; base hooks do nothing",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			manager.Register( Module( "Core", log, {}, { Reloadable: false } ) )
 				.Register( Module( "Game", log, { Dependencies: ["Core"] } ) );
 			await manager.LoadModuleChecked( "Game" );
@@ -434,8 +434,8 @@ describe( "ModuleManager (FModuleManager)", () => {
 	);
 
 	it( "ModuleManager.Get() is one manager per thread (realm)", () => {
-		expect( ModuleManager.Get() ).toBe( ModuleManager.Get() );
-		expect( ModuleManager.Get().Target ).toBe( EBuildTarget.Game );
+		expect( CSModuleManager.Get() ).toBe( CSModuleManager.Get() );
+		expect( CSModuleManager.Get().Target ).toBe( EBuildTarget.Game );
 	} );
 } );
 
@@ -453,7 +453,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 		"the project enables plugins (and what they need); their modules "
 			+ "become loadable",
 		() => {
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			const plugins = new PluginManager( manager );
 			plugins.AddPlugin( Plugin( "UiToolkit" ) )
 				.AddPlugin(
@@ -496,7 +496,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			+ "enabled; enabled-by-default plugins come on without being "
 			+ "listed",
 		() => {
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			const plugins = new PluginManager( manager );
 			plugins.AddPlugin(
 				Plugin(
@@ -524,7 +524,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			expect( plugins.GetEnabledPlugins().map( ( p ) => p.Name ) )
 				.toEqual( ["Default"] );
 			expect(
-				new PluginManager( new ModuleManager() ).Mount(
+				new PluginManager( new CSModuleManager() ).Mount(
 					{ Name: "Empty", Modules: [] },
 				),
 			).toEqual( [] );
@@ -536,7 +536,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 			+ "runs the loading phases",
 		async () => {
 			const order: string[] = [];
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			const project: FProjectDescriptor = {
 				Name: "Game",
 				Modules: [
@@ -595,7 +595,7 @@ describe( "plugin dependency chains and the engine module", () => {
 			+ "skipped; a missing plugin deep in a chain disables the whole "
 			+ "chain",
 		() => {
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			const plugins = new PluginManager( manager );
 			plugins
 				.AddPlugin( Plugin( "Core" ) )
@@ -647,7 +647,7 @@ describe( "plugin dependency chains and the engine module", () => {
 			const {
 				default: EngineModule,
 			} = await import( "../Source/Engine/EngineModule" );
-			const manager = new ModuleManager();
+			const manager = new CSModuleManager();
 			manager.Register(
 				{
 					Name: "Engine",
@@ -677,7 +677,7 @@ describe(
 					EModuleThread,
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				const log: string[] = [];
-				const main = new ModuleManager( {
+				const main = new CSModuleManager( {
 					Thread: EModuleThread.Main,
 				} );
 				main
@@ -708,9 +708,9 @@ describe(
 						"Unspecified",
 					) ).Reason,
 				).toBe( "Unspecified runs on the GameLogic thread, not Main" );
-				expect( new ModuleManager().Thread )
+				expect( new CSModuleManager().Thread )
 					.toBe( EModuleThread.GameLogic );
-				expect( ModuleManager.Get().Thread )
+				expect( CSModuleManager.Get().Thread )
 					.toBe( EModuleThread.GameLogic );
 			},
 		);
@@ -725,7 +725,7 @@ describe(
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				vi.resetModules();
 				const {
-					ModuleManager: Fresh,
+					CSModuleManager: Fresh,
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				const manager = Fresh.Initialize(
 					{ Thread: EModuleThread.Main },
@@ -738,3 +738,7 @@ describe(
 		);
 	},
 );
+
+it( "preserves the module manager constructor and singleton", () => {
+	expect( Modules.ModuleManager ).toBe( Modules.CSModuleManager );
+} );

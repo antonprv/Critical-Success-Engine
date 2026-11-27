@@ -4,7 +4,7 @@
 // Registers components used by the PerfSuite maps and installs the UI plugin.
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
-import { GameModule, ModuleManager } from "@cse/core/modules";
+import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { BallGun } from "./Scripts/BallGun";
@@ -26,7 +26,7 @@ class PerfInstaller extends CSInstaller {
 
 export default class PerfSuiteModule extends GameModule {
 	public override StartupModule(): void {
-		const engine = ModuleManager.Get()
+		const engine = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {

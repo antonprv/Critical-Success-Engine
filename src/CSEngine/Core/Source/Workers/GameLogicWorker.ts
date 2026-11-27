@@ -3,7 +3,7 @@
 
 import { DataAssets } from "../Engine/Data/DataAsset";
 import type EngineModule from "../Engine/EngineModule";
-import { ModuleManager } from "../Engine/Modules/ModuleManager";
+import { CSModuleManager } from "../Engine/Modules/ModuleManager";
 import { InitEngine } from "../Engine/Modules/Plugins";
 import {
 	CSIndexedDbBackend,
@@ -36,7 +36,7 @@ import { WorkerScope } from "./Common/WorkerScope";
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
 Logger.SetupAutoFlush();
 
-const modules = ModuleManager.Get();
+const modules = CSModuleManager.Get();
 let exitPreparation: Promise<void> | undefined;
 
 for ( const module of EngineModules ) {

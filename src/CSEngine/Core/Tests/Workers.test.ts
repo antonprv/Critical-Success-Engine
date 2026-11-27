@@ -257,8 +257,8 @@ describe( "GameLogicWorker", () => {
 			finishBoot = resolve;
 		} ) );
 		MockRuntime( boot );
-		const { ModuleManager } = await import( "../Source/Engine/Modules/ModuleManager" );
-		const prepare = vi.spyOn( ModuleManager.prototype, "PrepareForExit" )
+		const { CSModuleManager } = await import( "../Source/Engine/Modules/ModuleManager" );
+		const prepare = vi.spyOn( CSModuleManager.prototype, "PrepareForExit" )
 			.mockResolvedValueOnce( undefined )
 			.mockRejectedValueOnce( new Error( "Could not flush settings" ) );
 		await import( "../Source/Workers/GameLogicWorker" );
@@ -372,11 +372,11 @@ describe( "GameLogicWorker", () => {
 			// The runtime carries this thread's plugin channels (the Engine
 			// module's).
 			const {
-				ModuleManager,
+				CSModuleManager,
 			} = await import( "../Source/Engine/Modules/ModuleManager" );
 			expect( instances[0]!.channels )
 				.toBe(
-					ModuleManager.Get()
+					CSModuleManager.Get()
 						.GetModuleChecked<
 						{ Channels: unknown; }
 							& import( "../Source/Engine/Modules/ModuleManager" ).ModuleInterface
@@ -439,7 +439,7 @@ describe( "GameLogicWorker", () => {
 			const instances = MockRuntime();
 			await import( "../Source/Workers/GameLogicWorker" );
 			const {
-				ModuleManager,
+				CSModuleManager,
 			} = await import( "../Source/Engine/Modules/ModuleManager" );
 			fakeSelf.Send( {
 				type: EGameLogicMsg.Init,
@@ -453,7 +453,7 @@ describe( "GameLogicWorker", () => {
 			// the primary one. Games Sample is made of the templates' game
 			// modules, plus the UI plugin's game-thread half (its page half
 			// stays on the page).
-			expect( ModuleManager.Get().QueryModules()
+			expect( CSModuleManager.Get().QueryModules()
 				.map( ( m ) => [m.Name, m.IsLoaded] ) ).toEqual( [
 				// the engine's modules (Games Sample has all of them)
 				["Engine", true], ["Physics", true], ["Sdf", true],

@@ -7,7 +7,7 @@ import { CMoverComponent } from "../../Engine/Components/Mover/MoverComponent";
 import {
 	CJumpOnSpace, CPlatformMover, CShooter, CTriggerZone,
 } from "../../Engine/Gameplay/Scripts";
-import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
+import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Physics module of the engine: rigid bodies, colliders and character
@@ -18,7 +18,7 @@ import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManag
  */
 export default class PhysicsModule extends ModuleInterface {
 	public override StartupModule(): void {
-		const { Scenes } = ModuleManager.Get()
+		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {

@@ -1937,10 +1937,10 @@ describe( "App.ts (page bootstrap)", () => {
 			// The page is a thread of its own: its ModuleManager runs the
 			// engine (and the page's plugin modules).
 			const {
-				ModuleManager,
+				CSModuleManager,
 				EModuleThread,
 			} = await import( "../Source/Engine/Modules/ModuleManager" );
-			const modules = ModuleManager.Get();
+			const modules = CSModuleManager.Get();
 			expect( modules.Thread ).toBe( EModuleThread.Main );
 			expect( modules.IsModuleLoaded( "Engine" ) ).toBe( true );
 			expect( created[0]![3] )

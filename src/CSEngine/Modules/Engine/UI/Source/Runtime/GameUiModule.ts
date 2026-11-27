@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface, ModuleManager } from "@cse/core/modules";
+import { ModuleInterface, CSModuleManager } from "@cse/core/modules";
 import { Contract, CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { GameUi, type UiChannels } from "./GameUi";
 
@@ -13,13 +13,13 @@ export default class GameUiModule extends ModuleInterface {
 	public Ui!: GameUi;
 
 	public override StartupModule(): void {
-		this.Ui = new GameUi(ModuleManager.Get().GetModuleChecked<ModuleInterface & { Channels: UiChannels; }>("Engine").Channels);
+		this.Ui = new GameUi(CSModuleManager.Get().GetModuleChecked<ModuleInterface & { Channels: UiChannels; }>("Engine").Channels);
 	}
 }
 
 /** The game's UI: show documents by their manifest Id, change their widgets, hear their events. */
 export function GetGameUi(): GameUi {
-	return ModuleManager.Get().GetModuleChecked<GameUiModule>("UIGame").Ui;
+	return CSModuleManager.Get().GetModuleChecked<GameUiModule>("UIGame").Ui;
 }
 
 /** The game's UI as a contract: `@Inject( IGameUi ) private readonly _ui!: IGameUi;` in a component. */

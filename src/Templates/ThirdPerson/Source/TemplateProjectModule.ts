@@ -3,14 +3,14 @@
 // used by authored maps and the game's DI installer.
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
-import { GameModule, ModuleManager } from "@cse/core/modules";
+import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { CameraDistance } from "./Scripts/CameraDistance";
 import { DistanceHud } from "./Scripts/DistanceHud";
 
 export default class TemplateProjectModule extends GameModule {
 	public override StartupModule(): void {
-		const engine = ModuleManager.Get().GetModuleChecked<EngineModule>(
+		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
 		engine.Scenes.RegisterMapComponent( "CameraDistance", CameraDistance );

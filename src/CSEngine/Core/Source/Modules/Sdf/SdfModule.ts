@@ -4,7 +4,7 @@
 import type EngineModule from "../../Engine/EngineModule";
 import { CSdfBody } from "../../Engine/Components/Sdf/SdfBody";
 import { CSdfWorm } from "../../Engine/Components/Sdf/SdfWorm";
-import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
+import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Sdf module of the engine: the SDF world - its edits, meshes and ray-
@@ -15,7 +15,7 @@ import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManag
  */
 export default class SdfModule extends ModuleInterface {
 	public override StartupModule(): void {
-		const { Scenes } = ModuleManager.Get()
+		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {

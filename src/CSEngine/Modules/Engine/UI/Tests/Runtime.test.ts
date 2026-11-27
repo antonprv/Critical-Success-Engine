@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
-import { EModuleLoadingPhase, ModuleInterface, ModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
+import { EModuleLoadingPhase, ModuleInterface, CSModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
 import { h, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
@@ -237,7 +237,7 @@ describe("UiHostBridge (the page's side): commands from the game reach the UI do
 
 describe("the UI plugin's modules", () => {
 	it("UIGame gives the game its GameUi; UIHost draws the project's documents over the game, and goes away when unloaded", async () => {
-		const page = ModuleManager.Get();
+		const page = CSModuleManager.Get();
 		const engineChannels = new CSChannelHub();
 		class FakeEngine extends ModuleInterface {
 			public readonly Channels = engineChannels;
@@ -274,7 +274,7 @@ describe("the UI plugin's modules", () => {
 
 	it("on a page that offers its menu and loading screen, UIHost draws them as the engine's documents", async () => {
 		vi.resetModules();
-		const { ModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
+		const { CSModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
 		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		const { reactive } = await import("vue");
 		const page = {
@@ -328,7 +328,7 @@ describe("the UI plugin's modules", () => {
 
 	it("without the engine's own UI mount, the layer is appended to the page", async () => {
 		vi.resetModules();
-		const { ModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
+		const { CSModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
 		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		class FakeEngine extends Base {
 			public readonly Channels = new Hub();
