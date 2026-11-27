@@ -145,12 +145,12 @@ describe("WinJoystick and WinGameButton on the page", () => {
 	});
 
 	it("both are document widgets (in the designer's palette): their events reach the document's handlers", async () => {
-		const { BuiltInWidgets, WidgetType } = await import("../Source/Documents/Widgets");
+		const { BuiltInWidgets, EWidgetType } = await import("../Source/Documents/Widgets");
 		const { CreateNode, NewLayout } = await import("../Source/Documents/Layout");
 		const { CSUiDocument } = await import("../Source/Documents/UiDocument");
-		expect([BuiltInWidgets.Get(WidgetType.Joystick)!.Label, BuiltInWidgets.Get(WidgetType.GameButton)!.Label]).toEqual(["Stick (touch)", "Game button (touch)"]);
+		expect([BuiltInWidgets.Get(EWidgetType.Joystick)!.Label, BuiltInWidgets.Get(EWidgetType.GameButton)!.Label]).toEqual(["Stick (touch)", "Game button (touch)"]);
 		const layout = NewLayout("touch");
-		layout.Root.Children!.push(CreateNode(WidgetType.Joystick, "Stick", 10, 300), { ...CreateNode(WidgetType.GameButton, "Jump", 600, 340), Props: { Text: "Jump", Enabled: true } });
+		layout.Root.Children!.push(CreateNode(EWidgetType.Joystick, "Stick", 10, 300), { ...CreateNode(EWidgetType.GameButton, "Jump", 600, 340), Props: { Text: "Jump", Enabled: true } });
 		const document = new CSUiDocument(layout);
 		const seen: unknown[] = [];
 		document.On("Stick", "move", (x, y) => seen.push(["move", x, y]));

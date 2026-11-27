@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CreateNode, NewLayout, WidgetType } from "@cse/ui";
+import { CreateNode, NewLayout, EWidgetType } from "@cse/ui";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,7 @@ describe("Quasar widgets in the designer's model", () => {
 		expect(designer.ClearProp(button.Name, "anything")).toBe(true);
 		expect(designer.ClearProp(button.Name, "anything")).toBe(false);
 		expect(designer.ClearProp("Nobody", "label")).toBe(false);
-		const label = designer.Add(WidgetType.Label);
+		const label = designer.Add(EWidgetType.Label);
 		expect(designer.ClearProp(label.Name, "Text")).toBe(false); // the toolkit's widgets keep their props
 		expect(designer.SetProp(label.Name, "Other", "x")).toBe(false);
 
@@ -103,7 +103,7 @@ describe("Quasar widgets in the designer's model", () => {
 describe("Quasar widgets in the designer's window", () => {
 	it("the layout's keyboard shortcuts are written one per line", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		const field = wrapper.get('[data-field="Hotkeys"]');
 		// (setValue fires the field's change, as leaving it does)
 		await field.setValue("ctrl+s = Button1\n\nCtrl+Bad = Button1\nF2 = Nobody");

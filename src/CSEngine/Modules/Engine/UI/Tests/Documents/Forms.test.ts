@@ -10,7 +10,7 @@ import { MessageBoxButtons, MessageBoxIcon, MessageBoxResult } from "../../Sourc
 import type { TextBoxController } from "../../Source/Controls/TextBoxController";
 import type { WindowController } from "../../Source/Controls/WindowController";
 import { EDialogResult, DialogService } from "../../Source/Documents/Dialogs";
-import { CreateNode, NewLayout, WidgetType, type LayoutNode, type UiLayout } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, EWidgetType, type LayoutNode, type UiLayout } from "../../Source/Documents/Layout";
 import { CSUiDocument, ValidationContext } from "../../Source/Documents/UiDocument";
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 import WinDialogHost from "../../Source/Documents/WinDialogHost.vue";
@@ -23,15 +23,15 @@ const Props = (node: LayoutNode, props: Record<string, unknown>): LayoutNode => 
 function SignUp(script = ""): UiLayout {
 	const layout = NewLayout("Sign up");
 	layout.Script = script;
-	const window = Props(CreateNode(WidgetType.Window, "Form", 0, 0), { Title: "Sign up", AcceptButton: "OkButton", CancelButton: "CancelButton" });
+	const window = Props(CreateNode(EWidgetType.Window, "Form", 0, 0), { Title: "Sign up", AcceptButton: "OkButton", CancelButton: "CancelButton" });
 	window.Children!.push(
-		CreateNode(WidgetType.TextBox, "Name", 8, 8),
-		CreateNode(WidgetType.TextBox, "Age", 8, 40),
-		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
-		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
-		Props(CreateNode(WidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
+		CreateNode(EWidgetType.TextBox, "Name", 8, 8),
+		CreateNode(EWidgetType.TextBox, "Age", 8, 40),
+		Props(CreateNode(EWidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
+		Props(CreateNode(EWidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
+		Props(CreateNode(EWidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
 	);
-	layout.Root.Children!.push(window, CreateNode(WidgetType.TextBox, "Outside", 400, 0));
+	layout.Root.Children!.push(window, CreateNode(EWidgetType.TextBox, "Outside", 400, 0));
 	return layout;
 }
 

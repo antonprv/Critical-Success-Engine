@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ActionType, Chain, CheckCondition, ChoiceIndex, Coerce, Compare, GraphNodeKind, VariableEvent, WidgetType, type FGraphNode, type GraphParam, type FUiGraph, type FUiLayout, type FLayoutNode } from "@cse/ui";
+import { EActionType, Chain, ECheckCondition, ChoiceIndex, Coerce, ECompare, EGraphNodeKind, VariableEvent, EWidgetType, type FGraphNode, type GraphParam, type FUiGraph, type FUiLayout, type FLayoutNode } from "@cse/ui";
 
 /** Turns a layout's node graph into a UiScript class doing exactly what the graph does (editor tooling). */
 
@@ -27,27 +27,27 @@ function Amount(text: GraphParam | undefined): string {
 
 function Statement(graph: FUiGraph, node: FGraphNode): string {
 	const p = node.Params;
-	switch (node.Type as ActionType) {
-		case ActionType.EnabledFollowsCheck: return `this.EnabledFollowsCheck(${Str(p["Widget"])}, ${Str(p["Check"])}, ${p["Invert"] === true});`;
-		case ActionType.SetText: return `this.SetText(${Str(p["Widget"])}, ${Text(p["Text"])});`;
-		case ActionType.MessageBox: return `void this.MessageBox(${Text(p["Text"])}, ${Text(p["Title"])});`;
-		case ActionType.SetVariable: return `this.SetVariable(${Str(p["Variable"])}, ${Value(graph, p["Variable"], p["Value"])});`;
-		case ActionType.AddToVariable: return `this.AddToVariable(${Str(p["Variable"])}, ${Amount(p["Amount"])});`;
-		case ActionType.CloseForm: return `this.Close(DialogResult.${p["Result"] as string});`;
-		case ActionType.Notify: return `this.Notify(${Text(p["Text"])}, ${Text(p["Type"])});`;
-		case ActionType.ShowLoading: return `this.ShowLoading(${Text(p["Text"])});`;
-		case ActionType.HideLoading: return "this.HideLoading();";
-		case ActionType.ToggleFullscreen: return "this.ToggleFullscreen();";
-		case ActionType.Navigate: return `this.Navigate(${Text(p["Document"])});`;
-		case ActionType.GoBack: return "this.GoBack();";
-		case ActionType.CopyToClipboard: return `this.CopyToClipboard(${Text(p["Text"])});`;
-		default: return `this.${ActionMethods[node.Type as ActionType]}(${Str(p["Widget"])});`;
+	switch (node.Type as EActionType) {
+		case EActionType.EnabledFollowsCheck: return `this.EnabledFollowsCheck(${Str(p["Widget"])}, ${Str(p["Check"])}, ${p["Invert"] === true});`;
+		case EActionType.SetText: return `this.SetText(${Str(p["Widget"])}, ${Text(p["Text"])});`;
+		case EActionType.MessageBox: return `void this.MessageBox(${Text(p["Text"])}, ${Text(p["Title"])});`;
+		case EActionType.SetVariable: return `this.SetVariable(${Str(p["Variable"])}, ${Value(graph, p["Variable"], p["Value"])});`;
+		case EActionType.AddToVariable: return `this.AddToVariable(${Str(p["Variable"])}, ${Amount(p["Amount"])});`;
+		case EActionType.CloseForm: return `this.Close(DialogResult.${p["Result"] as string});`;
+		case EActionType.Notify: return `this.Notify(${Text(p["Text"])}, ${Text(p["Type"])});`;
+		case EActionType.ShowLoading: return `this.ShowLoading(${Text(p["Text"])});`;
+		case EActionType.HideLoading: return "this.HideLoading();";
+		case EActionType.ToggleFullscreen: return "this.ToggleFullscreen();";
+		case EActionType.Navigate: return `this.Navigate(${Text(p["Document"])});`;
+		case EActionType.GoBack: return "this.GoBack();";
+		case EActionType.CopyToClipboard: return `this.CopyToClipboard(${Text(p["Text"])});`;
+		default: return `this.${ActionMethods[node.Type as EActionType]}(${Str(p["Widget"])});`;
 	}
 }
 
-const ActionMethods: Partial<Record<ActionType, string>> = {
-	[ActionType.Show]: "Show", [ActionType.Hide]: "Hide", [ActionType.ToggleVisible]: "ToggleVisible",
-	[ActionType.Enable]: "Enable", [ActionType.Disable]: "Disable", [ActionType.Focus]: "Focus",
+const ActionMethods: Partial<Record<EActionType, string>> = {
+	[EActionType.Show]: "Show", [EActionType.Hide]: "Hide", [EActionType.ToggleVisible]: "ToggleVisible",
+	[EActionType.Enable]: "Enable", [EActionType.Disable]: "Disable", [EActionType.Focus]: "Focus",
 };
 
 function FindNode(node: FLayoutNode, name: string): FLayoutNode | undefined {
@@ -62,13 +62,13 @@ function FindNode(node: FLayoutNode, name: string): FLayoutNode | undefined {
 /** A variable event: OnVariable, with the event's test (none for any change). */
 function VariableHandler(graph: FUiGraph, node: FGraphNode, body: string[]): string {
 	const name = node.Params["Variable"];
-	const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
+	const compare = (node.Params["Compare"] as ECompare | undefined) ?? ECompare.Any;
 	const text = String(node.Params["Value"] ?? "");
 	const other = text.includes("{") ? `this.Read(${Str(name)}, ${Str(text)})` : Str(Coerce(KindOf(graph, name), text));
-	const lines = compare === Compare.Any
+	const lines = compare === ECompare.Any
 		? body.map((l) => `\t\t\t${l}`)
 		: [`\t\t\tif (this.Test(value, ${Str(compare)}, ${other})) {`, ...body.map((l) => `\t\t\t\t${l}`), "\t\t\t}"];
-	return [`\t\tthis.OnVariable(${Str(name)}, (${compare === Compare.Any ? "" : "value"}) => {`, ...lines, "\t\t});"].join("\n");
+	return [`\t\tthis.OnVariable(${Str(name)}, (${compare === ECompare.Any ? "" : "value"}) => {`, ...lines, "\t\t});"].join("\n");
 }
 
 /** "Main screen" -> "MainScreenNodes". */
@@ -84,7 +84,7 @@ export function GenerateGraphScript(layout: FUiLayout): string {
 	// The variables first: the handlers below may read them at once.
 	const handlers: string[] = (graph.Variables ?? []).map((variable) =>
 		`\t\tthis.DeclareVariable(${[variable.Name, variable.Kind, variable.Default, ...(variable.Widget ? [variable.Widget] : [])].map(Str).join(", ")});`);
-	for (const node of graph.Nodes.filter((n) => n.Kind === GraphNodeKind.Event)) {
+	for (const node of graph.Nodes.filter((n) => n.Kind === EGraphNodeKind.Event)) {
 		const body = Chain(graph, node.Id).map((action) => Statement(graph, action));
 		if (node.Type === VariableEvent) {
 			handlers.push(VariableHandler(graph, node, body));
@@ -95,13 +95,13 @@ export function GenerateGraphScript(layout: FUiLayout): string {
 		const option = node.Type === "change" ? ChoiceIndex(when) : null;
 		// The handler's own argument and the test it makes: a check box's state, a combo box's index, a radio button's value.
 		let argument = "", test = "";
-		if (when === CheckCondition.Checked || when === CheckCondition.Unchecked) {
+		if (when === ECheckCondition.Checked || when === ECheckCondition.Unchecked) {
 			argument = "state";
-			test = `state === CheckState.${when === CheckCondition.Checked ? "Checked" : "Unchecked"}`;
-		} else if (option !== null && widget?.Type === WidgetType.ComboBox) {
+			test = `state === CheckState.${when === ECheckCondition.Checked ? "Checked" : "Unchecked"}`;
+		} else if (option !== null && widget?.Type === EWidgetType.ComboBox) {
 			argument = "index";
 			test = `index === ${option}`;
-		} else if (option !== null && widget?.Type === WidgetType.RadioGroup) {
+		} else if (option !== null && widget?.Type === EWidgetType.RadioGroup) {
 			argument = "value";
 			test = `value === ${Str((widget.Props["Options"] as string[])[option])}`;
 		}

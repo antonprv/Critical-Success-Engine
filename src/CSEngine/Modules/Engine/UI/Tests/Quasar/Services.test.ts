@@ -7,8 +7,8 @@ import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { HidePortalTheme, ShowPortalTheme } from "../../Source/Core/KitContext";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
-import { ActionType, Actions, GraphNodeKind, VariableKind } from "../../Source/Documents/Graph";
-import { CreateNode, NewLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
+import { EActionType, Actions, EGraphNodeKind, EVariableKind } from "../../Source/Documents/Graph";
+import { CreateNode, NewLayout, SerializeLayout, EWidgetType } from "../../Source/Documents/Layout";
 import { CSUiManager } from "../../Source/Documents/UiManager";
 import { UiScript } from "../../Source/Documents/UiScript";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
@@ -185,12 +185,12 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 
 		// the same, as a node graph's actions
 		const layout = NewLayout("Graph");
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Go", 0, 0));
-		const node = (Id: string, Type: string, Params: Record<string, string>) => ({ Id, Kind: GraphNodeKind.Action, Type, X: 0, Y: 0, Params });
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Go", 0, 0));
+		const node = (Id: string, Type: string, Params: Record<string, string>) => ({ Id, Kind: EGraphNodeKind.Action, Type, X: 0, Y: 0, Params });
 		layout.Graph = {
-			Nodes: [{ Id: "e", Kind: GraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "Go" } }, node("n", ActionType.Notify, { Text: "Graph {Count}", Type: "info" }), node("l", ActionType.ShowLoading, { Text: "" }), node("h", ActionType.HideLoading, {}), node("f", ActionType.ToggleFullscreen, {})],
+			Nodes: [{ Id: "e", Kind: EGraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "Go" } }, node("n", EActionType.Notify, { Text: "Graph {Count}", Type: "info" }), node("l", EActionType.ShowLoading, { Text: "" }), node("h", EActionType.HideLoading, {}), node("f", EActionType.ToggleFullscreen, {})],
 			Links: [{ From: "e", To: "n" }, { From: "n", To: "l" }, { From: "l", To: "h" }, { From: "h", To: "f" }],
-			Variables: [{ Name: "Count", Kind: VariableKind.Number, Default: 3 }],
+			Variables: [{ Name: "Count", Kind: EVariableKind.Number, Default: 3 }],
 		};
 		const graph = new CSUiDocument(layout);
 		graph.Controller<ButtonController>("Go").PerformClick();
@@ -218,7 +218,7 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 		game.Connect((channel, payload) => page.Deliver(channel, structuredClone(payload)));
 		page.Connect((channel, payload) => game.Deliver(channel, structuredClone(payload)));
 		const layout = NewLayout("Form");
-		layout.Root.Children!.push({ ...CreateNode("q-select", "Pick", 0, 0) }, CreateNode(WidgetType.ListBox, "List", 0, 100), CreateNode(WidgetType.Label, "Plain", 0, 200));
+		layout.Root.Children!.push({ ...CreateNode("q-select", "Pick", 0, 0) }, CreateNode(EWidgetType.ListBox, "List", 0, 100), CreateNode(EWidgetType.Label, "Plain", 0, 200));
 		const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Form", Path: "Form.ui.json", Script: "" }] }, Load: async () => SerializeLayout(layout) });
 		const bridge = new UiHostBridge(manager, page);
 		const ui = new GameUi(game);

@@ -6,13 +6,13 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import type { App } from "vue";
 import { describe, expect, it, vi } from "vitest";
-import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, WidgetType, EWinKit, EWinTheme } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, EWidgetType, EWinKit, EWinTheme } from "@cse/ui";
 import PlayerView from "../Source/PlayerView.vue";
 import type { PlayerLaunch } from "../Source/UiPlayer";
 
 function Payload(theme: unknown = null): PlayerLaunch {
 	const layout = NewLayout("Hud");
-	layout.Root.Children!.push(CreateNode(WidgetType.Button, "Button1", 16, 16));
+	layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Button1", 16, 16));
 	return { layout: SerializeLayout(layout), theme, bounds: { x: 0, y: 0, width: 100, height: 80 } };
 }
 
@@ -39,7 +39,7 @@ describe("PlayerView", () => {
 	});
 	it("keeps input across resize updates, uses the screen size, and resets only a new run or layout", async () => {
 		const layout = NewLayout("Portrait");
-		layout.Root.Children!.push(CreateNode(WidgetType.TextBox, "Name", 16, 16));
+		layout.Root.Children!.push(CreateNode(EWidgetType.TextBox, "Name", 16, 16));
 		const launch: PlayerLaunch = { ...Payload(), layout: SerializeLayout(layout), run: 1, viewport: { width: 390, height: 844 } };
 		const send = async (payload: PlayerLaunch) => {
 			window.dispatchEvent(new MessageEvent("message", { data: { type: "cse-player", payload } }));

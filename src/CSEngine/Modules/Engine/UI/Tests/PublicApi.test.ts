@@ -8,6 +8,23 @@ import { CSJoystickController, JoystickController } from "../Source/Controls/Joy
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
+	it("exports canonical graph and widget enum names", () => {
+		expect(Ui).toHaveProperty("EGraphNodeKind.Event", "event");
+		expect(Ui).toHaveProperty("EWidgetType.Button", "button");
+		expect(Ui).toHaveProperty("EActionType.CloseForm", "close-form");
+		expect(Ui).toHaveProperty("EVariableKind.Boolean", "boolean");
+		expect(Ui).toHaveProperty("ECompare.Equal", "==");
+		expect(Ui).toHaveProperty("ECheckCondition.Always", "always");
+		expect(Ui).toHaveProperty("EPropKind.Choice", "choice");
+		for (const [api, legacy] of [
+			[Ui, "GraphNodeKind"], [Ui, "WidgetType"], [Ui, "ActionType"],
+			[Ui, "VariableKind"], [Ui, "Compare"], [Ui, "CheckCondition"],
+			[Ui, "PropKind"],
+		] as const) {
+			expect(Reflect.get(api, `E${legacy}`)).toBe(Reflect.get(api, legacy));
+		}
+	});
+
 	it("exports canonical anchor and dialog enum names", () => {
 		expect(Ui).toHaveProperty("EAnchorMode.Stretch", "stretch");
 		expect(Ui).toHaveProperty("EDialogResult.Cancel", "Cancel");

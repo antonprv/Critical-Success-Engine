@@ -28,7 +28,7 @@ import { EAnchorMode } from "@cse/ui";
 import { DesignerController, DesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
-import { PropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
+import { EPropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
 import { CSUiDocument } from "@cse/ui";
 import { CSUiScriptRegistry } from "@cse/ui";
 import { UseDesignerPreview } from "./DesignerPreview";
@@ -535,12 +535,12 @@ onMounted(() => {
 watch(canvasStage, () => { ObserveStage(); ReadCanvas(); });
 watch(centerView, () => { void nextTick(ReadCanvas); });
 
-function OnProp(kind: PropKind, key: string, event: Event): void {
+function OnProp(kind: EPropKind, key: string, event: Event): void {
 	const element = event.target as HTMLInputElement;
 	const name = designer.SelectedName!;
-	if (kind === PropKind.Boolean) designer.SetProp(name, key, element.checked);
-	else if (kind === PropKind.Lines) designer.SetProp(name, key, element.value.split("\n").filter((line) => line !== ""));
-	else if (kind === PropKind.Text || kind === PropKind.Choice) designer.SetProp(name, key, element.value);
+	if (kind === EPropKind.Boolean) designer.SetProp(name, key, element.checked);
+	else if (kind === EPropKind.Lines) designer.SetProp(name, key, element.value.split("\n").filter((line) => line !== ""));
+	else if (kind === EPropKind.Text || kind === EPropKind.Choice) designer.SetProp(name, key, element.value);
 	else designer.SetProp(name, key, parseFloat(element.value)); // a partial number ("", "-") is not a number: ignored
 }
 
@@ -555,7 +555,7 @@ function FixSelection(items: string[]): void {
 	const chosen = widgets.Get(node.Type)!.Props.find((prop) => prop.Key === "Selected");
 	if (!chosen) return;
 	const current = node.Props["Selected"];
-	if (chosen.Kind === PropKind.Number) designer.SetProp(node.Name, "Selected", FMath.Min(FMath.Max(Number(current), 0), items.length - 1));
+	if (chosen.Kind === EPropKind.Number) designer.SetProp(node.Name, "Selected", FMath.Min(FMath.Max(Number(current), 0), items.length - 1));
 	else if (!items.includes(current as string)) designer.SetProp(node.Name, "Selected", items[0]!);
 }
 
@@ -918,7 +918,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 						</div>
 						<WinQuasarInspector v-if="widgets.Get(selected.Type)!.OpenProps" :designer="designer" :node="selected" :widgets="widgets" />
 						<template v-for="prop in widgets.Get(selected.Type)!.Props" v-else :key="prop.Key">
-						<div v-if="prop.Kind === PropKind.Items" class="win-designer__items" :data-prop="prop.Key">
+						<div v-if="prop.Kind === EPropKind.Items" class="win-designer__items" :data-prop="prop.Key">
 							<label>{{ prop.Label }}
 								<input class="win-textbox" type="number" min="1" :max="MaxItems" :data-items-count="prop.Key" :value="ItemsOf(prop.Key).length" @keydown.enter="Commit" @focus="designer.BeginEdit()" @blur="designer.EndEdit()" @input="OnItemCount(prop, $event)">
 							</label>
@@ -927,12 +927,12 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 							</label>
 						</div>
 						<label v-else :class="`win-designer__prop--${prop.Kind}`">{{ prop.Label }}
-							<input v-if="prop.Kind === PropKind.Boolean" type="checkbox" :data-prop="prop.Key" :checked="Boolean(selected.Props[prop.Key])" @change="OnProp(prop.Kind, prop.Key, $event)">
-							<select v-else-if="prop.Kind === PropKind.Choice" class="win-textbox" :data-prop="prop.Key" :value="selected.Props[prop.Key]" @change="OnProp(prop.Kind, prop.Key, $event)">
+							<input v-if="prop.Kind === EPropKind.Boolean" type="checkbox" :data-prop="prop.Key" :checked="Boolean(selected.Props[prop.Key])" @change="OnProp(prop.Kind, prop.Key, $event)">
+							<select v-else-if="prop.Kind === EPropKind.Choice" class="win-textbox" :data-prop="prop.Key" :value="selected.Props[prop.Key]" @change="OnProp(prop.Kind, prop.Key, $event)">
 								<option v-for="choice in prop.Choices" :key="choice" :value="choice">{{ choice }}</option>
 							</select>
-							<textarea v-else-if="prop.Kind === PropKind.Lines" class="win-textbox" :data-prop="prop.Key" :value="(selected.Props[prop.Key] as string[]).join('\n')" @focus="designer.BeginEdit()" @blur="designer.EndEdit()" @input="OnProp(prop.Kind, prop.Key, $event)" />
-							<input v-else class="win-textbox" :type="prop.Kind === PropKind.Number ? 'number' : 'text'" :data-prop="prop.Key" :value="selected.Props[prop.Key]" @keydown.enter="Commit" @focus="designer.BeginEdit()" @blur="designer.EndEdit()" @input="OnProp(prop.Kind, prop.Key, $event)">
+							<textarea v-else-if="prop.Kind === EPropKind.Lines" class="win-textbox" :data-prop="prop.Key" :value="(selected.Props[prop.Key] as string[]).join('\n')" @focus="designer.BeginEdit()" @blur="designer.EndEdit()" @input="OnProp(prop.Kind, prop.Key, $event)" />
+							<input v-else class="win-textbox" :type="prop.Kind === EPropKind.Number ? 'number' : 'text'" :data-prop="prop.Key" :value="selected.Props[prop.Key]" @keydown.enter="Commit" @focus="designer.BeginEdit()" @blur="designer.EndEdit()" @input="OnProp(prop.Kind, prop.Key, $event)">
 						</label>
 						</template>
 					</fieldset>

@@ -7,21 +7,21 @@ import type { CheckBoxController } from "../Source/Controls/CheckBoxController";
 import type { LabelController } from "../Source/Controls/LabelController";
 import type { WindowController } from "../Source/Controls/WindowController";
 import { EDialogResult } from "../Source/Documents/DialogResult";
-import { ActionType, ChoiceCondition, GraphNodeKind, type GraphNode } from "../Source/Documents/Graph";
-import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
+import { EActionType, ChoiceCondition, EGraphNodeKind, type GraphNode } from "../Source/Documents/Graph";
+import { CreateNode, NewLayout, EWidgetType } from "../Source/Documents/Layout";
 import { CSUiDocument } from "../Source/Documents/UiDocument";
 
 /** A form: the main window (the first top-level one) and a second, nested-in-the-form one. */
 function Form(): CSUiDocument {
 	const layout = NewLayout( "Form" );
-	layout.Root.Children!.push( CreateNode( WidgetType.Window, "Main", 0, 0 ), CreateNode( WidgetType.Window, "Options", 0, 0 ) );
+	layout.Root.Children!.push( CreateNode( EWidgetType.Window, "Main", 0, 0 ), CreateNode( EWidgetType.Window, "Options", 0, 0 ) );
 	return new CSUiDocument( layout );
 }
 
 describe( "windows of a UI document", () => {
 	it( "the designer's panel menu option reaches the window controller", () => {
 		const layout = NewLayout( "Form" );
-		const node = CreateNode( WidgetType.Window, "Main", 0, 0 );
+		const node = CreateNode( EWidgetType.Window, "Main", 0, 0 );
 		node.Props["MenuButton"] = false;
 		layout.Root.Children!.push( node );
 		expect( new CSUiDocument( layout ).Controller<WindowController>( "Main" ).MenuButton ).toBe( false );
@@ -62,16 +62,16 @@ describe( "node graphs and window results", () => {
 	function Wired( widget: string, event: string, when: string | undefined ): CSUiDocument {
 		const layout = NewLayout( "Form" );
 		layout.Root.Children!.push(
-			CreateNode( WidgetType.Window, "Main", 0, 0 ),
-			CreateNode( WidgetType.Window, "Options", 0, 0 ),
-			CreateNode( WidgetType.Label, "Status", 0, 0 ),
-			CreateNode( WidgetType.CheckBox, "Sound", 0, 0 ),
+			CreateNode( EWidgetType.Window, "Main", 0, 0 ),
+			CreateNode( EWidgetType.Window, "Options", 0, 0 ),
+			CreateNode( EWidgetType.Label, "Status", 0, 0 ),
+			CreateNode( EWidgetType.CheckBox, "Sound", 0, 0 ),
 		);
-		const trigger: GraphNode = { Id: "e", Kind: GraphNodeKind.Event, Type: event, X: 0, Y: 0, Params: { Widget: widget } };
+		const trigger: GraphNode = { Id: "e", Kind: EGraphNodeKind.Event, Type: event, X: 0, Y: 0, Params: { Widget: widget } };
 		if ( when !== undefined ) {
 			trigger.Params["When"] = when;
 		}
-		const action: GraphNode = { Id: "a", Kind: GraphNodeKind.Action, Type: ActionType.SetText, X: 0, Y: 0, Params: { Widget: "Status", Text: "ran" } };
+		const action: GraphNode = { Id: "a", Kind: EGraphNodeKind.Action, Type: EActionType.SetText, X: 0, Y: 0, Params: { Widget: "Status", Text: "ran" } };
 		layout.Graph = { Nodes: [ trigger, action ], Links: [ { From: "e", To: "a" } ] };
 		return new CSUiDocument( layout );
 	}

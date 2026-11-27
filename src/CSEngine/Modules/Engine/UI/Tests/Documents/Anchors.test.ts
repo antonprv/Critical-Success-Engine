@@ -4,9 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import { EAnchorMode, NodeRect, NodeStyle, Reanchor } from "../../Source/Documents/Anchors";
-import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, ParseLayout, SerializeLayout, EWidgetType, type LayoutNode } from "../../Source/Documents/Layout";
 
-const Node = (anchors: Partial<LayoutNode> = {}): LayoutNode => ({ ...CreateNode(WidgetType.Button, "B", 10, 20), Width: 100, Height: 30, ...anchors });
+const Node = (anchors: Partial<LayoutNode> = {}): LayoutNode => ({ ...CreateNode(EWidgetType.Button, "B", 10, 20), Width: 100, Height: 30, ...anchors });
 
 describe("NodeStyle: anchors become CSS, so layouts reflow by themselves", () => {
 	it("Start / Start (the default) is a plain offset from the top-left corner", () => {

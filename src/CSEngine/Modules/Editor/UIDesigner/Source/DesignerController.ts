@@ -6,7 +6,7 @@ import { EventHub } from "@cse/ui";
 import { PartInfo, type PartStyle, type Skin, type ESkinPart, type ESkinState } from "@cse/ui";
 import type { FKeyModifiers } from "@cse/ui";
 import { EAnchorMode, Reanchor } from "@cse/ui";
-import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
+import { EVariableKind, type FGraphNode, type EGraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
 import { BuiltInWidgets, type CSWidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
@@ -222,7 +222,7 @@ export class DesignerController {
 	}
 
 	/** Adds an event or action node to the layout's graph, at a free id. */
-	public AddGraphNode(kind: GraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): FGraphNode {
+	public AddGraphNode(kind: EGraphNodeKind, type: string, x: number, y: number, params: Record<string, GraphParam>): FGraphNode {
 		return this.GraphEditsInternal().AddGraphNode(kind, type, x, y, params);
 	}
 
@@ -272,12 +272,12 @@ export class DesignerController {
 	//#region graph variables
 
 	/** Adds a variable at a free name (Variable1, Variable2...), starting at its kind's empty value. */
-	public AddGraphVariable(kind: VariableKind = VariableKind.Number): FGraphVariable {
+	public AddGraphVariable(kind: EVariableKind = EVariableKind.Number): FGraphVariable {
 		return this.GraphEditsInternal().AddGraphVariable(kind);
 	}
 
 	/** Changes a variable's kind (its default is read as the new kind), default, or the widget it follows (empty: none). */
-	public SetGraphVariable(name: string, change: { Kind?: VariableKind; Default?: GraphValue; Widget?: string; }): void {
+	public SetGraphVariable(name: string, change: { Kind?: EVariableKind; Default?: GraphValue; Widget?: string; }): void {
 		this.GraphEditsInternal().SetGraphVariable(name, change);
 	}
 

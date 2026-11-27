@@ -5,8 +5,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
-import { ActionType, Actions, GraphNodeKind, VariableKind } from "../../Source/Documents/Graph";
-import { CodeFromLabel, CreateNode, EnglishKey, HotkeyOf, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { EActionType, Actions, EGraphNodeKind, EVariableKind } from "../../Source/Documents/Graph";
+import { CodeFromLabel, CreateNode, EnglishKey, HotkeyOf, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, EWidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import { CSUiManager } from "../../Source/Documents/UiManager";
 import { UiScript } from "../../Source/Documents/UiScript";
@@ -19,10 +19,10 @@ describe("data binding", () => {
 		layout.Root.Children!.push(
 			{ ...CreateNode("q-input", "Query", 0, 0), Bindings: { "model-value": "Search", label: "Hint" } },
 			{ ...CreateNode("q-table", "Data", 0, 50), Bindings: { filter: "Search" } },
-			{ ...CreateNode(WidgetType.Label, "Plain", 0, 300), Bindings: { Text: "Search" } },
+			{ ...CreateNode(EWidgetType.Label, "Plain", 0, 300), Bindings: { Text: "Search" } },
 			{ ...CreateNode("q-badge", "Count", 0, 350), Bindings: { label: "NotSetYet" } },
 		);
-		layout.Graph = { Nodes: [], Links: [], Variables: [{ Name: "Search", Kind: VariableKind.Text, Default: "be" }] };
+		layout.Graph = { Nodes: [], Links: [], Variables: [{ Name: "Search", Kind: EVariableKind.Text, Default: "be" }] };
 		const document = new CSUiDocument(layout, { Variables: { Hint: "Find" } });
 		const query = document.Controller<QuasarController>("Query");
 		const data = document.Controller<QuasarController>("Data");
@@ -85,7 +85,7 @@ describe("keyboard shortcuts", () => {
 
 	it("press the widget they name while the document is shown", async () => {
 		const layout = NewLayout("Editor");
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Save", 0, 0), CreateNode("q-btn", "Open", 0, 40), CreateNode(WidgetType.Label, "Note", 0, 80));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Save", 0, 0), CreateNode("q-btn", "Open", 0, 40), CreateNode(EWidgetType.Label, "Note", 0, 80));
 		layout.Hotkeys = { "Ctrl+S": "Save", "Ctrl+O": "Open", "Ctrl+N": "Note", "Ctrl+X": "Nobody" };
 		const parsed = ParseLayout(JSON.stringify({ ...JSON.parse(SerializeLayout(layout)), Hotkeys: { "ctrl+s": "Save", "Bad+": "Save", "F1": 3 } }));
 		expect(parsed.Hotkeys).toEqual({ "Ctrl+S": "Save" });
@@ -120,7 +120,7 @@ describe("an app's screens", () => {
 	function Screens(): CSUiManager {
 		const screen = (name: string): UiLayout => {
 			const layout = NewLayout(name);
-			layout.Root.Children!.push(CreateNode(WidgetType.Button, "Next", 0, 0));
+			layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Next", 0, 0));
 			return layout;
 		};
 		return new CSUiManager({ Manifest: { FileVersion: 1, Documents: ["Home", "Settings", "About"].map((Id) => ({ Id, Path: `${Id}.ui.json`, Script: "" })) }, Load: async (path) => SerializeLayout(screen(path)) });
@@ -193,9 +193,9 @@ describe("an app's screens", () => {
 	it("the actions run from a node graph", async () => {
 		const manager = Screens();
 		const layout = NewLayout("Menu");
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Go", 0, 0));
-		const action = (Id: string, Type: ActionType, Params: Record<string, string>) => ({ Id, Kind: GraphNodeKind.Action, Type, X: 0, Y: 0, Params });
-		layout.Graph = { Nodes: [{ Id: "e", Kind: GraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "Go" } }, action("n", ActionType.Navigate, { Document: "About" }), action("c", ActionType.CopyToClipboard, { Text: "x" }), action("b", ActionType.GoBack, {})], Links: [{ From: "e", To: "n" }, { From: "n", To: "c" }, { From: "c", To: "b" }] };
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Go", 0, 0));
+		const action = (Id: string, Type: EActionType, Params: Record<string, string>) => ({ Id, Kind: EGraphNodeKind.Action, Type, X: 0, Y: 0, Params });
+		layout.Graph = { Nodes: [{ Id: "e", Kind: EGraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "Go" } }, action("n", EActionType.Navigate, { Document: "About" }), action("c", EActionType.CopyToClipboard, { Text: "x" }), action("b", EActionType.GoBack, {})], Links: [{ From: "e", To: "n" }, { From: "n", To: "c" }, { From: "c", To: "b" }] };
 		await manager.Navigate("Home");
 		const menu = new CSUiDocument(layout, { Navigator: manager });
 		menu.Controller<ButtonController>("Go").PerformClick();

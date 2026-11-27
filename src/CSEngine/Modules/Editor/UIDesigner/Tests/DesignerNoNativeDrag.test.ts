@@ -4,7 +4,7 @@
 
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { WidgetType } from "@cse/ui";
+import { EWidgetType } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import type { DesignerController } from "../Source/DesignerController";
 import { nextTick } from "vue";
@@ -21,7 +21,7 @@ describe("the designer canvas doesn't start a text selection or a native image d
 	it("the designer canvas, and images on it are not draggable", async () => {
 		const wrapper = mount(WinDesigner, { attachTo: document.body });
 		const designer = (wrapper.vm as unknown as { designer: DesignerController; }).designer;
-		const image = designer.Add(WidgetType.Image);
+		const image = designer.Add(EWidgetType.Image);
 		designer.SetProp(image.Name, "Source", "data:image/png;base64,AA");
 		await nextTick();
 		expect(Press(wrapper.get('.win-designer__canvas [data-name="Image1"]').element)).toBe(true);

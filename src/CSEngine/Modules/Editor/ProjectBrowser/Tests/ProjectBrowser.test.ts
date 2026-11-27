@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { IsEmbeddedInWindow, ParseLayout, CSUiManager, WidgetType, type ButtonController, type ComboBoxController, type LabelController, type LayoutNode, type ListViewController, type TextBoxController } from "@cse/ui";
+import { IsEmbeddedInWindow, ParseLayout, CSUiManager, EWidgetType, type ButtonController, type ComboBoxController, type LabelController, type LayoutNode, type ListViewController, type TextBoxController } from "@cse/ui";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
@@ -266,7 +266,7 @@ describe("the project browser's pages", () => {
 		const walk = (nodes: LayoutNode[]): Record<string, boolean> => {
 			const out: Record<string, boolean> = {};
 			for (const node of nodes) {
-				if (node.Type === WidgetType.ComboBox) out[node.Name] = IsEmbeddedInWindow(node);
+				if (node.Type === EWidgetType.ComboBox) out[node.Name] = IsEmbeddedInWindow(node);
 				if (node.Children) Object.assign(out, walk(node.Children));
 			}
 			return out;
@@ -280,7 +280,7 @@ describe("the project browser's pages", () => {
 	it("the action controls sit in one bar column (theme is not bottom-pinned)", () => {
 		const window = ParseLayout(BrowserText).Root.Children![0]!;
 		const column = window.Children!.find((node) => node.Name === "ActionsColumn");
-		expect(column?.Type).toBe(WidgetType.Bar);
+		expect(column?.Type).toBe(EWidgetType.Bar);
 		expect(column?.AnchorY).toBe("stretch");
 		expect(column?.Children?.map((node) => node.Name)).toEqual([
 			"NewButton", "EditorButton", "RegisterButton", "OpenButton", "RemoveButton", "RunButton", "RunPlatform", "RunMode", "RunOs",

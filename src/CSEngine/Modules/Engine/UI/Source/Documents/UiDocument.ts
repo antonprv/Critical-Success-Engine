@@ -10,10 +10,10 @@ import type { CSWindowController } from "../Controls/WindowController";
 import { CancelableEvent, EventHub } from "../Core/EventHub";
 import { EDialogResult } from "./DialogResult";
 import type { CSDialogService } from "./Dialogs";
-import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
+import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type EVariableKind } from "./Graph";
 import type { FLayoutNode, FUiLayout } from "./Layout";
 import type { CSUiScript, CSUiScriptRegistry } from "./UiScript";
-import { BuiltInWidgets, WidgetType, type CSWidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, EWidgetType, type CSWidgetRegistry } from "./Widgets";
 
 export interface FUiDocumentOptions {
 	/** Scripts the layout may name. */
@@ -160,7 +160,7 @@ export class UiDocument {
 	}
 
 	/** The kind of a declared variable. */
-	public KindOf(name: string): VariableKind | undefined {
+	public KindOf(name: string): EVariableKind | undefined {
 		return this._kinds.get(name);
 	}
 
@@ -393,7 +393,7 @@ export class UiDocument {
 						.On("focus-change", (focused) => report(focused ? "enter" : "leave", []))
 				);
 		}
-		if (node.Type === WidgetType.Button && node.Props["CausesValidation"]) {
+		if (node.Type === EWidgetType.Button && node.Props["CausesValidation"]) {
 			// Validation runs before the click handlers: they can read the outcome from the "validated" event.
 			this._subscriptions.push((controller as Subscribable).Events.On("click", () => {
 				const context = this.ValidateChildren(parent!.Name, {}, node.Name);
@@ -401,7 +401,7 @@ export class UiDocument {
 				report("validated", [context]);
 			}));
 		}
-		if (node.Type === WidgetType.Window && parent) {
+		if (node.Type === EWidgetType.Window && parent) {
 			this._subscriptions
 				.push((controller as Subscribable)
 					.Events
@@ -451,7 +451,7 @@ export class UiDocument {
 
 	private WireDialogResultsInternal(node: FLayoutNode): void {
 		const result = node.Props["DialogResult"] as EDialogResult | undefined;
-		if (node.Type === WidgetType.Button && result !== EDialogResult.None) {
+		if (node.Type === EWidgetType.Button && result !== EDialogResult.None) {
 
 			this._subscriptions
 				.push(

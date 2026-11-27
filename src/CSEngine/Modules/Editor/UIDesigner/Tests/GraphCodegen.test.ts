@@ -9,39 +9,39 @@ import type { StatusBarController } from "@cse/ui";
 import type { TextBoxController } from "@cse/ui";
 import type { WindowController } from "@cse/ui";
 import { DialogService } from "@cse/ui";
-import { ActionType, CheckCondition, ChoiceCondition, GraphNodeKind, type UiGraph } from "@cse/ui";
+import { EActionType, ECheckCondition, ChoiceCondition, EGraphNodeKind, type UiGraph } from "@cse/ui";
 import { GenerateGraphScript } from "../Source/GraphCodegen";
-import { CreateNode, NewLayout, WidgetType, type UiLayout } from "@cse/ui";
+import { CreateNode, NewLayout, EWidgetType, type UiLayout } from "@cse/ui";
 import { CSUiDocument } from "@cse/ui";
 import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 
 /** A main screen with a button that opens a settings window, a check box that disables a text box, and a status bar. */
 function Screen(graph: UiGraph): UiLayout {
 	const layout = NewLayout("Main screen");
-	const settings = { ...CreateNode(WidgetType.Window, "Settings", 300, 20), Props: { ...CreateNode(WidgetType.Window, "x", 0, 0).Props, Title: "Settings", Visible: false } };
+	const settings = { ...CreateNode(EWidgetType.Window, "Settings", 300, 20), Props: { ...CreateNode(EWidgetType.Window, "x", 0, 0).Props, Title: "Settings", Visible: false } };
 	layout.Root.Children!.push(
-		{ ...CreateNode(WidgetType.Button, "OpenSettings", 10, 10), Props: { ...CreateNode(WidgetType.Button, "x", 0, 0).Props, Text: "Settings..." } },
-		CreateNode(WidgetType.CheckBox, "Offline", 10, 40),
-		CreateNode(WidgetType.TextBox, "Server", 10, 70),
-		CreateNode(WidgetType.StatusBar, "Status", 0, 470),
+		{ ...CreateNode(EWidgetType.Button, "OpenSettings", 10, 10), Props: { ...CreateNode(EWidgetType.Button, "x", 0, 0).Props, Text: "Settings..." } },
+		CreateNode(EWidgetType.CheckBox, "Offline", 10, 40),
+		CreateNode(EWidgetType.TextBox, "Server", 10, 70),
+		CreateNode(EWidgetType.StatusBar, "Status", 0, 470),
 		settings,
 	);
 	layout.Graph = graph;
 	return layout;
 }
 
-const Event = (Id: string, Widget: string, EventName: string, extra: Record<string, string> = {}) => ({ Id, Kind: GraphNodeKind.Event, Type: EventName, X: 0, Y: 0, Params: { Widget, ...extra } });
-const Action = (Id: string, Type: ActionType, Params: Record<string, string | boolean>) => ({ Id, Kind: GraphNodeKind.Action, Type, X: 0, Y: 0, Params });
+const Event = (Id: string, Widget: string, EventName: string, extra: Record<string, string> = {}) => ({ Id, Kind: EGraphNodeKind.Event, Type: EventName, X: 0, Y: 0, Params: { Widget, ...extra } });
+const Action = (Id: string, Type: EActionType, Params: Record<string, string | boolean>) => ({ Id, Kind: EGraphNodeKind.Action, Type, X: 0, Y: 0, Params });
 
 const Example: UiGraph = {
 	Nodes: [
 		Event("e1", "OpenSettings", "click"),
-		Action("a1", ActionType.Show, { Widget: "Settings" }),
-		Action("a2", ActionType.SetText, { Widget: "Status", Text: "Settings opened" }),
-		Event("e2", "Offline", "change", { When: CheckCondition.Checked }),
-		Action("a3", ActionType.Disable, { Widget: "Server" }),
-		Event("e3", "Offline", "change", { When: CheckCondition.Unchecked }),
-		Action("a4", ActionType.Enable, { Widget: "Server" }),
+		Action("a1", EActionType.Show, { Widget: "Settings" }),
+		Action("a2", EActionType.SetText, { Widget: "Status", Text: "Settings opened" }),
+		Event("e2", "Offline", "change", { When: ECheckCondition.Checked }),
+		Action("a3", EActionType.Disable, { Widget: "Server" }),
+		Event("e3", "Offline", "change", { When: ECheckCondition.Unchecked }),
+		Action("a4", EActionType.Enable, { Widget: "Server" }),
 	],
 	Links: [{ From: "e1", To: "a1" }, { From: "a1", To: "a2" }, { From: "e2", To: "a3" }, { From: "e3", To: "a4" }],
 };
@@ -65,14 +65,14 @@ describe("code generation", () => {
 		const graph: UiGraph = {
 			Nodes: [
 				Event("e", "OpenSettings", "enter"),
-				Action("1", ActionType.Hide, { Widget: "A" }), Action("2", ActionType.ToggleVisible, { Widget: "B" }),
-				Action("3", ActionType.Enable, { Widget: "C" }), Action("4", ActionType.EnabledFollowsCheck, { Widget: "D", Check: "Offline", Invert: false }),
-				Action("5", ActionType.EnabledFollowsCheck, { Widget: "E", Check: "Offline", Invert: true }),
-				Action("6", ActionType.Focus, { Widget: "F" }), Action("7", ActionType.MessageBox, { Text: 'Say "hi"\\n', Title: "T" }),
-				Action("8", ActionType.CloseForm, { Result: "Cancel" }), Action("9", ActionType.SetText, { Widget: "G", Text: "x" }),
-				Action("10", ActionType.Notify, { Text: "Saved {Count}", Type: "positive" }), Action("11", ActionType.ShowLoading, { Text: "Wait" }),
-				Action("12", ActionType.HideLoading, {}), Action("13", ActionType.ToggleFullscreen, {}),
-				Action("14", ActionType.Navigate, { Document: "Settings" }), Action("15", ActionType.GoBack, {}), Action("16", ActionType.CopyToClipboard, { Text: "Id {Count}" }),
+				Action("1", EActionType.Hide, { Widget: "A" }), Action("2", EActionType.ToggleVisible, { Widget: "B" }),
+				Action("3", EActionType.Enable, { Widget: "C" }), Action("4", EActionType.EnabledFollowsCheck, { Widget: "D", Check: "Offline", Invert: false }),
+				Action("5", EActionType.EnabledFollowsCheck, { Widget: "E", Check: "Offline", Invert: true }),
+				Action("6", EActionType.Focus, { Widget: "F" }), Action("7", EActionType.MessageBox, { Text: 'Say "hi"\\n', Title: "T" }),
+				Action("8", EActionType.CloseForm, { Result: "Cancel" }), Action("9", EActionType.SetText, { Widget: "G", Text: "x" }),
+				Action("10", EActionType.Notify, { Text: "Saved {Count}", Type: "positive" }), Action("11", EActionType.ShowLoading, { Text: "Wait" }),
+				Action("12", EActionType.HideLoading, {}), Action("13", EActionType.ToggleFullscreen, {}),
+				Action("14", EActionType.Navigate, { Document: "Settings" }), Action("15", EActionType.GoBack, {}), Action("16", EActionType.CopyToClipboard, { Text: "Id {Count}" }),
 			],
 			Links: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"].map((to, i, all) => ({ From: i === 0 ? "e" : all[i - 1]!, To: to })),
 		};
@@ -122,11 +122,11 @@ describe("the generated code does what the graph does", () => {
 		const graph: UiGraph = {
 			Nodes: [
 				Event("e", "OpenSettings", "click"),
-				Action("1", ActionType.Hide, { Widget: "OpenSettings" }), Action("2", ActionType.ToggleVisible, { Widget: "Server" }),
-				Action("3", ActionType.Show, { Widget: "Settings" }), Action("4", ActionType.Disable, { Widget: "Status" }),
-				Action("5", ActionType.Enable, { Widget: "Status" }), Action("6", ActionType.EnabledFollowsCheck, { Widget: "Server", Check: "Offline", Invert: false }),
-				Action("7", ActionType.SetText, { Widget: "Settings", Text: "Options" }), Action("8", ActionType.Focus, { Widget: "Status" }),
-				Action("9", ActionType.MessageBox, { Text: "Hi", Title: "T" }), Action("10", ActionType.CloseForm, { Result: "Retry" }),
+				Action("1", EActionType.Hide, { Widget: "OpenSettings" }), Action("2", EActionType.ToggleVisible, { Widget: "Server" }),
+				Action("3", EActionType.Show, { Widget: "Settings" }), Action("4", EActionType.Disable, { Widget: "Status" }),
+				Action("5", EActionType.Enable, { Widget: "Status" }), Action("6", EActionType.EnabledFollowsCheck, { Widget: "Server", Check: "Offline", Invert: false }),
+				Action("7", EActionType.SetText, { Widget: "Settings", Text: "Options" }), Action("8", EActionType.Focus, { Widget: "Status" }),
+				Action("9", EActionType.MessageBox, { Text: "Hi", Title: "T" }), Action("10", EActionType.CloseForm, { Result: "Retry" }),
 			],
 			Links: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((to, i, all) => ({ From: i === 0 ? "e" : all[i - 1]!, To: to })),
 		};
@@ -154,19 +154,19 @@ describe("the generated code does what the graph does", () => {
 
 	it("variables: the script declares them, follows them with OnVariable and its tests, sets and adds to them, formats texts", async () => {
 		const { Compare, VariableEvent, VariableKind } = await import("@cse/ui");
-		const When = (Id: string, Variable: string, compare: string, Value: string) => ({ Id, Kind: GraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable, Compare: compare, Value } });
+		const When = (Id: string, Variable: string, compare: string, Value: string) => ({ Id, Kind: EGraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable, Compare: compare, Value } });
 		const graph: UiGraph = {
 			Variables: [
 				{ Name: "Score", Kind: VariableKind.Number, Default: 1 }, { Name: "Best", Kind: VariableKind.Number, Default: 0 },
 				{ Name: "Mode", Kind: VariableKind.Text, Default: "" }, { Name: "Offline", Kind: VariableKind.Boolean, Default: false, Widget: "Offline" },
 			],
 			Nodes: [
-				When("e1", "Score", Compare.Greater, "{Best}"), Action("a1", ActionType.SetVariable, { Variable: "Best", Value: "{Score}" }),
-				Action("a2", ActionType.SetText, { Widget: "Status", Text: "Best: {Best}" }),
-				When("e2", "Mode", Compare.Equal, "hard"), Action("a3", ActionType.AddToVariable, { Variable: "Score", Amount: "10" }),
-				When("e3", "Offline", Compare.Equal, "true"), Action("a4", ActionType.SetVariable, { Variable: "Mode", Value: "hard" }),
-				When("e4", "Score", Compare.Any, ""), Action("a5", ActionType.AddToVariable, { Variable: "Best", Amount: "{Score}" }),
-				Event("e5", "OpenSettings", "click"), Action("a6", ActionType.SetVariable, { Variable: "Score", Value: "5" }),
+				When("e1", "Score", Compare.Greater, "{Best}"), Action("a1", EActionType.SetVariable, { Variable: "Best", Value: "{Score}" }),
+				Action("a2", EActionType.SetText, { Widget: "Status", Text: "Best: {Best}" }),
+				When("e2", "Mode", Compare.Equal, "hard"), Action("a3", EActionType.AddToVariable, { Variable: "Score", Amount: "10" }),
+				When("e3", "Offline", Compare.Equal, "true"), Action("a4", EActionType.SetVariable, { Variable: "Mode", Value: "hard" }),
+				When("e4", "Score", Compare.Any, ""), Action("a5", EActionType.AddToVariable, { Variable: "Best", Amount: "{Score}" }),
+				Event("e5", "OpenSettings", "click"), Action("a6", EActionType.SetVariable, { Variable: "Score", Value: "5" }),
 			],
 			Links: [
 				{ From: "e1", To: "a1" }, { From: "a1", To: "a2" }, { From: "e2", To: "a3" }, { From: "e3", To: "a4" }, { From: "e4", To: "a5" }, { From: "e5", To: "a6" },
@@ -215,16 +215,16 @@ describe("the generated code does what the graph does", () => {
 		// params missing (an older file): any change; an empty value; an amount that isn't a number adds 0
 		const code = GenerateGraphScript(Screen({
 			Nodes: [
-				{ Id: "e", Kind: GraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Lives" } },
-				Action("a1", ActionType.SetVariable, { Variable: "Lives" }), Action("a2", ActionType.AddToVariable, { Variable: "Lives" }),
-				Action("a3", ActionType.AddToVariable, { Variable: "Lives", Amount: "lots" }),
+				{ Id: "e", Kind: EGraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Lives" } },
+				Action("a1", EActionType.SetVariable, { Variable: "Lives" }), Action("a2", EActionType.AddToVariable, { Variable: "Lives" }),
+				Action("a3", EActionType.AddToVariable, { Variable: "Lives", Amount: "lots" }),
 			],
 			Links: [{ From: "e", To: "a1" }, { From: "a1", To: "a2" }, { From: "a2", To: "a3" }],
 		}));
 		expect(code).toContain('this.OnVariable("Lives", () => {');
 		expect(code).toContain('this.SetVariable("Lives", "");');
 		expect(code).toContain('this.AddToVariable("Lives", 0);');
-		const tested = GenerateGraphScript(Screen({ Nodes: [{ Id: "e", Kind: GraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Lives", Compare: "==" } }], Links: [] }));
+		const tested = GenerateGraphScript(Screen({ Nodes: [{ Id: "e", Kind: EGraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Lives", Compare: "==" } }], Links: [] }));
 		expect(tested).toContain('if (this.Test(value, "==", "")) {');
 	});
 });
@@ -233,13 +233,13 @@ describe("code generation of option conditions", () => {
 	it("writes a test on the index for a combo box and on the option's name for radio buttons", () => {
 		const layout = NewLayout("Choices");
 		layout.Root.Children!.push(
-			{ ...CreateNode(WidgetType.ComboBox, "Mode", 0, 0), Props: { ...CreateNode(WidgetType.ComboBox, "x", 0, 0).Props, Options: ["Easy", "Hard"] } },
-			{ ...CreateNode(WidgetType.RadioGroup, "Size", 0, 30), Props: { ...CreateNode(WidgetType.RadioGroup, "x", 0, 0).Props, Options: ["Small", "Large"], Selected: "Small" } },
+			{ ...CreateNode(EWidgetType.ComboBox, "Mode", 0, 0), Props: { ...CreateNode(EWidgetType.ComboBox, "x", 0, 0).Props, Options: ["Easy", "Hard"] } },
+			{ ...CreateNode(EWidgetType.RadioGroup, "Size", 0, 30), Props: { ...CreateNode(EWidgetType.RadioGroup, "x", 0, 0).Props, Options: ["Small", "Large"], Selected: "Small" } },
 		);
 		layout.Graph = {
 			Nodes: [
-				Event("e1", "Mode", "change", { When: ChoiceCondition(1) }), Action("a1", ActionType.Show, { Widget: "A" }),
-				Event("e2", "Size", "change", { When: ChoiceCondition(0) }), Action("a2", ActionType.Hide, { Widget: "B" }),
+				Event("e1", "Mode", "change", { When: ChoiceCondition(1) }), Action("a1", EActionType.Show, { Widget: "A" }),
+				Event("e2", "Size", "change", { When: ChoiceCondition(0) }), Action("a2", EActionType.Hide, { Widget: "B" }),
 			],
 			Links: [{ From: "e1", To: "a1" }, { From: "e2", To: "a2" }],
 		};

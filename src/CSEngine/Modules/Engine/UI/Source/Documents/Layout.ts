@@ -6,9 +6,9 @@ import { AnchorModes, type EAnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
-import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type CSWidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, EWidgetType, type PropValue, type CSWidgetRegistry } from "./Widgets";
 
-export { GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
+export { EPropKind, EWidgetType, GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
 export type { FPropDefinition, PropDefinition, PropValue, FWidgetDefinition, WidgetDefinition } from "./Widgets";
 
 /** One widget in a layout: its name (what scripts use), type, rectangle relative to its parent, and properties. */
@@ -104,7 +104,7 @@ function FromTemplate(template: FChildTemplate, name: string, widgets: CSWidgetR
 }
 
 export function NewLayout(name: string): FUiLayout {
-	return { Format: 1, Name: name, Script: "", Root: CreateNode(WidgetType.Canvas, "Root", 0, 0) };
+	return { Format: 1, Name: name, Script: "", Root: CreateNode(EWidgetType.Canvas, "Root", 0, 0) };
 }
 
 export function SerializeLayout(layout: FUiLayout): string {
@@ -242,7 +242,7 @@ export function ParseLayout(text: string, widgets: CSWidgetRegistry = BuiltInWid
 	}
 	if (!IsObject(raw) || raw["Format"] !== 1 || typeof raw["Name"] !== "string") throw new LayoutError("missing Format 1 or Name");
 	const root = ParseNode(raw["Root"], new Set(), widgets);
-	if (root.Type !== WidgetType.Canvas) throw new LayoutError("the root must be a canvas");
+	if (root.Type !== EWidgetType.Canvas) throw new LayoutError("the root must be a canvas");
 	const layout: FUiLayout = { Format: 1, Name: raw["Name"], Script: typeof raw["Script"] === "string" ? raw["Script"] : "", Root: root };
 	if (raw["Graph"] !== undefined) layout.Graph = ParseGraph(raw["Graph"]);
 	if (typeof raw["ClickThrough"] === "boolean") layout.ClickThrough = raw["ClickThrough"];

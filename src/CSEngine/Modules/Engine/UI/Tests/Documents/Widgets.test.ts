@@ -8,10 +8,10 @@ import { describe, expect, it } from "vitest";
 import { EventHub } from "../../Source/Core/EventHub";
 import { UseControl } from "../../Source/Core/UseControl";
 import { MenuController } from "../../Source/Controls/MenuController";
-import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, ParseLayout, SerializeLayout, EWidgetType, type LayoutNode } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
-import { BuiltInWidgets, PropKind, WidgetRegistry } from "../../Source/Documents/Widgets";
+import { BuiltInWidgets, EPropKind, WidgetRegistry } from "../../Source/Documents/Widgets";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 // A widget written by "the user": its own controller and its own Vue component.
@@ -41,7 +41,7 @@ function Registry(): WidgetRegistry {
 	return BuiltInWidgets.Extend()
 		.Register({
 			Type: "rating", Label: "Rating", Container: false, Size: [100, 20], Events: ["change"],
-			Props: [{ Key: "Max", Label: "Stars", Kind: PropKind.Number, Default: 5 }, { Key: "Value", Label: "Value", Kind: PropKind.Number, Default: 3 }],
+			Props: [{ Key: "Max", Label: "Stars", Kind: EPropKind.Number, Default: 5 }, { Key: "Value", Label: "Value", Kind: EPropKind.Number, Default: 3 }],
 			CreateController: (node) => UseControl(new RatingController(node.Props["Max"] as number, node.Props["Value"] as number)),
 			Component: Rating,
 		})
@@ -50,10 +50,10 @@ function Registry(): WidgetRegistry {
 
 describe("WidgetRegistry", () => {
 	it("holds the built-in widgets; the canvas is a widget too, but never in the palette", () => {
-		expect(BuiltInWidgets.Types).toContain(WidgetType.Canvas);
-		expect(BuiltInWidgets.Palette).not.toContain(WidgetType.Canvas);
+		expect(BuiltInWidgets.Types).toContain(EWidgetType.Canvas);
+		expect(BuiltInWidgets.Palette).not.toContain(EWidgetType.Canvas);
 		expect(BuiltInWidgets.Get("teleporter")).toBeUndefined();
-		expect(BuiltInWidgets.Has(WidgetType.Button)).toBe(true);
+		expect(BuiltInWidgets.Has(EWidgetType.Button)).toBe(true);
 	});
 
 	it("Extend gives an app its own copy: what it registers doesn't leak into the shared built-ins; types are unique", () => {
@@ -102,7 +102,7 @@ describe("a custom widget goes through the whole pipeline", () => {
 
 	it("a menu bar is a widget whose items the form fills in", async () => {
 		const layout = NewLayout("Menu");
-		layout.Root.Children!.push(CreateNode(WidgetType.MenuBar, "Menu", 0, 0));
+		layout.Root.Children!.push(CreateNode(EWidgetType.MenuBar, "Menu", 0, 0));
 		const document = new CSUiDocument(layout);
 		const wrapper = mount(WinLayoutView, { props: { document } });
 		const menu = document.Find("Menu")!.Controller as MenuController;

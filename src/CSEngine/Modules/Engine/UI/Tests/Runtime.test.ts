@@ -8,17 +8,17 @@ import { h, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
 import type { ButtonController } from "../Source/Controls/ButtonController";
-import { CreateNode, NewLayout, SerializeLayout, WidgetType } from "../Source/Documents/Layout";
+import { CreateNode, NewLayout, SerializeLayout, EWidgetType } from "../Source/Documents/Layout";
 import { CSUiDocument } from "../Source/Documents/UiDocument";
 import { CSUiManager } from "../Source/Documents/UiManager";
-import { ActionType, Actions, GraphNodeKind, VariableEvent, VariableKind } from "../Source/Documents/Graph";
+import { EActionType, Actions, EGraphNodeKind, VariableEvent, EVariableKind } from "../Source/Documents/Graph";
 import { GameUi, UiChannel } from "../Source/Runtime/GameUi";
 import { UiHostBridge } from "../Source/Runtime/UiHostBridge";
 
 /** A HUD: a label and a button. */
 function Hud(): string {
 	const layout = NewLayout("Hud");
-	layout.Root.Children!.push({ ...CreateNode(WidgetType.Label, "Coins", 10, 10), Props: { Text: "Coins: 0", FontSize: 14, Bold: true } }, CreateNode(WidgetType.Button, "Restart", 10, 40));
+	layout.Root.Children!.push({ ...CreateNode(EWidgetType.Label, "Coins", 10, 10), Props: { Text: "Coins: 0", FontSize: 14, Bold: true } }, CreateNode(EWidgetType.Button, "Restart", 10, 40));
 	return SerializeLayout(layout);
 }
 
@@ -42,7 +42,7 @@ const settle = async () => {
 describe("labels are live widgets", () => {
 	it("a label has a controller: scripts change its text and visibility", () => {
 		const layout = NewLayout("x");
-		layout.Root.Children!.push(CreateNode(WidgetType.Label, "Title", 0, 0));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Label, "Title", 0, 0));
 		const document = new CSUiDocument(layout);
 		const label = document.Controller<LabelController>("Title");
 		expect(label.Label).toBe("Label");
@@ -243,7 +243,7 @@ describe("the UI plugin's modules", () => {
 			public readonly Channels = engineChannels;
 			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Components: {
 				"Custom.vue": async () => { await new Promise((resolve) => setTimeout(resolve, 8)); return { default: { ui: { name: "Custom", category: "Game" }, render: () => h("span", { "data-project-host": "" }, "Project component") } }; },
-			}, Load: async () => { const layout = JSON.parse(Hud()); layout.Root.Children.push({ ...CreateNode(WidgetType.Label, "Custom", 0, 60), Type: "project:Custom", Props: {} }); return JSON.stringify(layout); } };
+			}, Load: async () => { const layout = JSON.parse(Hud()); layout.Root.Children.push({ ...CreateNode(EWidgetType.Label, "Custom", 0, 60), Type: "project:Custom", Props: {} }); return JSON.stringify(layout); } };
 		}
 		const descriptor = (Name: string, Load: () => Promise<{ default: new () => ModuleInterface; }>) => ({ Name, Type: EModuleType.Runtime, LoadingPhase: EModuleLoadingPhase.Default, Thread: EModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
 		page.Register(descriptor("Engine", async () => ({ default: FakeEngine })))
@@ -348,8 +348,8 @@ describe("values, lists and loading screens", () => {
 	function Loading(): string {
 		const layout = NewLayout("Loading");
 		layout.Root.Children!.push(
-			CreateNode(WidgetType.ProgressBar, "Progress", 10, 10), CreateNode(WidgetType.Label, "Status", 10, 40),
-			CreateNode(WidgetType.ListBox, "Tips", 10, 70), CreateNode(WidgetType.Slider, "Volume", 10, 200),
+			CreateNode(EWidgetType.ProgressBar, "Progress", 10, 10), CreateNode(EWidgetType.Label, "Status", 10, 40),
+			CreateNode(EWidgetType.ListBox, "Tips", 10, 70), CreateNode(EWidgetType.Slider, "Volume", 10, 200),
 		);
 		return SerializeLayout(layout);
 	}
@@ -436,12 +436,12 @@ describe("variables: a component's parameters reach the document's graph", () =>
 	/** A HUD whose graph shows its Coins variable in a label. */
 	function CoinsHud(): string {
 		const layout = NewLayout("Hud");
-		layout.Root.Children!.push(CreateNode(WidgetType.Label, "Coins", 10, 10));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Label, "Coins", 10, 10));
 		layout.Graph = {
-			Variables: [{ Name: "Coins", Kind: VariableKind.Number, Default: 0 }],
+			Variables: [{ Name: "Coins", Kind: EVariableKind.Number, Default: 0 }],
 			Nodes: [
-				{ Id: "e", Kind: GraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Coins" } },
-				{ Id: "a", Kind: GraphNodeKind.Action, Type: ActionType.SetText, X: 0, Y: 0, Params: { Widget: "Coins", Text: "Coins: {Coins}" } },
+				{ Id: "e", Kind: EGraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable: "Coins" } },
+				{ Id: "a", Kind: EGraphNodeKind.Action, Type: EActionType.SetText, X: 0, Y: 0, Params: { Widget: "Coins", Text: "Coins: {Coins}" } },
 			],
 			Links: [{ From: "e", To: "a" }],
 		};
@@ -492,8 +492,8 @@ describe("labels: wrapping, colour, alignment", () => {
 		const { default: WinLayoutView } = await import("../Source/Documents/WinLayoutView.vue");
 		const layout = NewLayout("x");
 		layout.Root.Children!.push(
-			{ ...CreateNode(WidgetType.Label, "Hint", 0, 0), Props: { Text: "A long hint", Wrap: true, Color: "#ffffff", Align: "center" } },
-			CreateNode(WidgetType.Label, "Plain", 0, 30),
+			{ ...CreateNode(EWidgetType.Label, "Hint", 0, 0), Props: { Text: "A long hint", Wrap: true, Color: "#ffffff", Align: "center" } },
+			CreateNode(EWidgetType.Label, "Plain", 0, 30),
 		);
 		const view = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 		const hint = view.get('[data-name="Hint"] .win-layout__label').element as HTMLElement;
@@ -501,6 +501,6 @@ describe("labels: wrapping, colour, alignment", () => {
 		const plain = view.get('[data-name="Plain"] .win-layout__label').element as HTMLElement;
 		expect([plain.style.whiteSpace, plain.style.color, plain.style.textAlign]).toEqual(["nowrap", "", "left"]);
 		const { BuiltInWidgets } = await import("../Source/Documents/Widgets");
-		expect(BuiltInWidgets.Get(WidgetType.Label)!.Props.map((p) => p.Key)).toEqual(expect.arrayContaining(["Wrap", "Color", "Align"]));
+		expect(BuiltInWidgets.Get(EWidgetType.Label)!.Props.map((p) => p.Key)).toEqual(expect.arrayContaining(["Wrap", "Color", "Align"]));
 	});
 });

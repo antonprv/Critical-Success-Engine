@@ -4,8 +4,8 @@ import { computed, onUnmounted, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
 import { EDialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
-import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
-import { WidgetType, type CSWidgetRegistry } from "@cse/ui";
+import { ActionInfos, ActionTypes, ECheckCondition, ChoiceCondition, ChoiceIndex, ECompare, Compares, EGraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, EVariableKind, VariableKinds, type EActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
+import { EWidgetType, type CSWidgetRegistry } from "@cse/ui";
 /** The node scripting canvas: events and actions as cards, linked output to input. */
 const props = defineProps<{ designer: DesignerController; widgets: CSWidgetRegistry; }>();
 
@@ -31,17 +31,17 @@ const EventsOf = (name: GraphParam | undefined): string[] => {
 };
 
 const variables = computed(() => graph.value.Variables ?? []);
-const IsVariableEvent = (node: FGraphNode): boolean => node.Kind === GraphNodeKind.Event && node.Type === VariableEvent;
-const CompareOf = (node: FGraphNode): Compare => (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
+const IsVariableEvent = (node: FGraphNode): boolean => node.Kind === EGraphNodeKind.Event && node.Type === VariableEvent;
+const CompareOf = (node: FGraphNode): ECompare => (node.Params["Compare"] as ECompare | undefined) ?? ECompare.Any;
 
 function Title(node: FGraphNode): string {
-	if (node.Kind === GraphNodeKind.Group) return String(node.Params["Title"] || "Group");
-	if (node.Kind === GraphNodeKind.Output) return node.Type;
+	if (node.Kind === EGraphNodeKind.Group) return String(node.Params["Title"] || "Group");
+	if (node.Kind === EGraphNodeKind.Output) return node.Type;
 	if (IsVariableEvent(node)) {
 		const compare = CompareOf(node);
-		return `When ${node.Params["Variable"]} ${compare === Compare.Any ? "changes" : `${compare} ${node.Params["Value"]}`}`;
+		return `When ${node.Params["Variable"]} ${compare === ECompare.Any ? "changes" : `${compare} ${node.Params["Value"]}`}`;
 	}
-	return node.Kind === GraphNodeKind.Event ? `When ${node.Params["Widget"]} ${node.Type}` : ActionInfos[node.Type as ActionType].Label;
+	return node.Kind === EGraphNodeKind.Event ? `When ${node.Params["Widget"]} ${node.Type}` : ActionInfos[node.Type as EActionType].Label;
 }
 
 //#region adding
@@ -51,25 +51,25 @@ const Offset = (): number => 24 + graph.value.Nodes.length * 24;
 function AddEvent(): void {
 	const selected = live.value.find((n) => n.Name === props.designer.SelectedName) ?? live.value[0];
 	const widget = selected?.Name ?? "";
-	props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(widget)[0]!, Offset(), Offset(), { Widget: widget });
+	props.designer.AddGraphNode(EGraphNodeKind.Event, EventsOf(widget)[0]!, Offset(), Offset(), { Widget: widget });
 }
 
 /** A variable event: runs at the start and on every change of the variable, when its test holds. */
 function AddVariableEvent(): void {
-	props.designer.AddGraphNode(GraphNodeKind.Event, VariableEvent, Offset(), Offset(), { Variable: variables.value[0]?.Name ?? "", Compare: Compare.Any, Value: "" });
+	props.designer.AddGraphNode(EGraphNodeKind.Event, VariableEvent, Offset(), Offset(), { Variable: variables.value[0]?.Name ?? "", Compare: ECompare.Any, Value: "" });
 }
 
 function AddAction(event: Event): void {
 	const select = event.target as HTMLSelectElement;
-	const type = select.value as ActionType;
+	const type = select.value as EActionType;
 	select.value = "";
 	const firstWidget = live.value[0]?.Name ?? "";
-	const firstCheck = live.value.find((n) => n.Type === WidgetType.CheckBox)?.Name ?? firstWidget;
+	const firstCheck = live.value.find((n) => n.Type === EWidgetType.CheckBox)?.Name ?? firstWidget;
 	const params: Record<string, GraphParam> = {};
 	for (const param of ActionInfos[type].Params) {
 		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: EDialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
 	}
-	props.designer.AddGraphNode(GraphNodeKind.Action, type, Offset() + 260, Offset(), params);
+	props.designer.AddGraphNode(EGraphNodeKind.Action, type, Offset() + 260, Offset(), params);
 }
 
 //#endregion
@@ -84,7 +84,7 @@ function OnVariableName(variable: FGraphVariable, event: Event): void {
 
 function OnVariableDefault(variable: FGraphVariable, event: Event): void {
 	const input = event.target as HTMLInputElement;
-	props.designer.SetGraphVariable(variable.Name, { Default: variable.Kind === VariableKind.Boolean ? input.checked : input.value });
+	props.designer.SetGraphVariable(variable.Name, { Default: variable.Kind === EVariableKind.Boolean ? input.checked : input.value });
 }
 
 //#endregion
@@ -96,7 +96,7 @@ const Value = (event: Event): string => (event.target as HTMLInputElement).value
 function OnEventWidget(node: FGraphNode, event: Event): void {
 	const widget = Value(event);
 	// A choice condition names an option of the widget it was set for; checked/unchecked means the same on any check box.
-	const keepsCondition = TypeOf(node.Params["Widget"]) === WidgetType.CheckBox && TypeOf(widget) === WidgetType.CheckBox;
+	const keepsCondition = TypeOf(node.Params["Widget"]) === EWidgetType.CheckBox && TypeOf(widget) === EWidgetType.CheckBox;
 	props.designer.SetGraphParam(node.Id, "Widget", widget);
 	if (!EventsOf(widget).includes(node.Type)) props.designer.SetGraphNodeType(node.Id, EventsOf(widget)[0]!);
 	if (!keepsCondition) props.designer.SetGraphParam(node.Id, "When", undefined);
@@ -108,9 +108,9 @@ function OnEventType(node: FGraphNode, event: Event): void {
 	if (Value(event) !== "change") props.designer.SetGraphParam(node.Id, "When", undefined);
 }
 
-const HasCondition = (node: FGraphNode): boolean => TypeOf(node.Params["Widget"]) === WidgetType.CheckBox && node.Type === "change";
+const HasCondition = (node: FGraphNode): boolean => TypeOf(node.Params["Widget"]) === EWidgetType.CheckBox && node.Type === "change";
 
-const IsChoice = (type: string | undefined): boolean => type === WidgetType.ComboBox || type === WidgetType.RadioGroup;
+const IsChoice = (type: string | undefined): boolean => type === EWidgetType.ComboBox || type === EWidgetType.RadioGroup;
 /** Combo boxes and radio buttons: a different branch can run for each option that becomes the active one. */
 const HasChoiceCondition = (node: FGraphNode): boolean => IsChoice(TypeOf(node.Params["Widget"])) && node.Type === "change";
 // Only asked under HasChoiceCondition: the widget exists and is a combo box or a radio group, which always have Options.
@@ -135,13 +135,13 @@ const marquee = ref<{ left: number; top: number; width: number; height: number; 
 
 const MembersOf = (node: FGraphNode): string[] => GroupMembers(node);
 const OutputsOf = (node: FGraphNode): string[] => GroupOutputs(node);
-const Inside = (id: string): boolean => graph.value.Nodes.some((node) => node.Kind === GraphNodeKind.Group && MembersOf(node).includes(id));
+const Inside = (id: string): boolean => graph.value.Nodes.some((node) => node.Kind === EGraphNodeKind.Group && MembersOf(node).includes(id));
 const shown = computed(() => graph.value.Nodes.filter((node) => {
 	if (opened.value) {
-		if (node.Kind === GraphNodeKind.Output) return node.Params["Group"] === opened.value;
+		if (node.Kind === EGraphNodeKind.Output) return node.Params["Group"] === opened.value;
 		return MembersOf(graph.value.Nodes.find((n) => n.Id === opened.value) ?? node).includes(node.Id);
 	}
-	if (node.Kind === GraphNodeKind.Output) return false;
+	if (node.Kind === EGraphNodeKind.Output) return false;
 	return !Inside(node.Id);
 }));
 
@@ -151,8 +151,8 @@ const choices = computed((): Choice[] => {
 	const text = query.value.trim().toLowerCase();
 	if (at.Node) return [{ Label: "Delete", Add: DeleteSelected }];
 	const list: Choice[] = [
-		{ Label: "Event", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(live.value[0]?.Name)[0]!, at.X, at.Y, { Widget: live.value.find((n) => n.Name === props.designer.SelectedName)?.Name ?? live.value[0]?.Name ?? "" }) },
-		{ Label: "When variable", Add: () => props.designer.AddGraphNode(GraphNodeKind.Event, VariableEvent, at.X, at.Y, { Variable: variables.value[0]?.Name ?? "", Compare: Compare.Any, Value: "" }) },
+		{ Label: "Event", Add: () => props.designer.AddGraphNode(EGraphNodeKind.Event, EventsOf(live.value[0]?.Name)[0]!, at.X, at.Y, { Widget: live.value.find((n) => n.Name === props.designer.SelectedName)?.Name ?? live.value[0]?.Name ?? "" }) },
+		{ Label: "When variable", Add: () => props.designer.AddGraphNode(EGraphNodeKind.Event, VariableEvent, at.X, at.Y, { Variable: variables.value[0]?.Name ?? "", Compare: ECompare.Any, Value: "" }) },
 		...ActionTypes.map((type) => ({ Label: ActionInfos[type].Label, Add: () => AddActionAt(type, at.X, at.Y) })),
 		{ Label: "Group", Add: () => props.designer.CreateGroup(at.X, at.Y) },
 	];
@@ -160,14 +160,14 @@ const choices = computed((): Choice[] => {
 	return text === "" ? list : list.filter((item) => item.Label.toLowerCase().includes(text));
 });
 
-function AddActionAt(type: ActionType, x: number, y: number): void {
+function AddActionAt(type: EActionType, x: number, y: number): void {
 	const firstWidget = live.value[0]?.Name ?? "";
-	const firstCheck = live.value.find((n) => n.Type === WidgetType.CheckBox)?.Name ?? firstWidget;
+	const firstCheck = live.value.find((n) => n.Type === EWidgetType.CheckBox)?.Name ?? firstWidget;
 	const params: Record<string, GraphParam> = {};
 	for (const param of ActionInfos[type].Params) {
 		params[param.Key] = { widget: param.Key === "Check" ? firstCheck : firstWidget, text: "", boolean: false, result: EDialogResult.OK, variable: variables.value[0]?.Name ?? "" }[param.Kind];
 	}
-	props.designer.AddGraphNode(GraphNodeKind.Action, type, x, y, params);
+	props.designer.AddGraphNode(EGraphNodeKind.Action, type, x, y, params);
 }
 
 function OnCanvasMenu(event: MouseEvent): void {
@@ -224,7 +224,7 @@ function OnWidgetDrop(event: DragEvent): void {
 	if (!widget) return;
 	event.preventDefault();
 	const at = Local(event);
-	const node = props.designer.AddGraphNode(GraphNodeKind.Event, EventsOf(widget.Name)[0]!, at.X, at.Y, { Widget: widget.Name });
+	const node = props.designer.AddGraphNode(EGraphNodeKind.Event, EventsOf(widget.Name)[0]!, at.X, at.Y, { Widget: widget.Name });
 	selected.value = [node.Id];
 	canvas.value?.focus({ preventScroll: true });
 }
@@ -305,11 +305,11 @@ function OnHeaderPointerDown(node: FGraphNode, event: PointerEvent): void {
 		<div v-if="variables.length" class="win-nodes__variables">
 			<div v-for="variable in variables" :key="variable.Name" class="win-nodes__variable">
 				<input class="win-textbox" data-variable="Name" :value="variable.Name" aria-label="Name" @change="OnVariableName(variable, $event)">
-				<select class="win-textbox" data-variable="Kind" :value="variable.Kind" aria-label="Kind" @change="designer.SetGraphVariable(variable.Name, { Kind: Value($event) as VariableKind })">
+				<select class="win-textbox" data-variable="Kind" :value="variable.Kind" aria-label="Kind" @change="designer.SetGraphVariable(variable.Name, { Kind: Value($event) as EVariableKind })">
 					<option v-for="kind in VariableKinds" :key="kind" :value="kind">{{ kind }}</option>
 				</select>
-				<input v-if="variable.Kind === VariableKind.Boolean" type="checkbox" data-variable="Default" :checked="variable.Default === true" aria-label="Default" @change="OnVariableDefault(variable, $event)">
-				<input v-else class="win-textbox" data-variable="Default" :type="variable.Kind === VariableKind.Number ? 'number' : 'text'" :value="variable.Default" aria-label="Default" @input="OnVariableDefault(variable, $event)">
+				<input v-if="variable.Kind === EVariableKind.Boolean" type="checkbox" data-variable="Default" :checked="variable.Default === true" aria-label="Default" @change="OnVariableDefault(variable, $event)">
+				<input v-else class="win-textbox" data-variable="Default" :type="variable.Kind === EVariableKind.Number ? 'number' : 'text'" :value="variable.Default" aria-label="Default" @input="OnVariableDefault(variable, $event)">
 				<select class="win-textbox" data-variable="Widget" :value="variable.Widget ?? ''" aria-label="Follows widget" @change="designer.SetGraphVariable(variable.Name, { Widget: Value($event) })">
 					<option value="">(none)</option>
 					<option v-for="widget in live" :key="widget.Name" :value="widget.Name">{{ widget.Name }}</option>
@@ -347,15 +347,15 @@ function OnHeaderPointerDown(node: FGraphNode, event: PointerEvent): void {
 				:data-node="node.Id"
 				:style="{ left: `${node.X}px`, top: `${node.Y}px`, width: `${NodeWidth}px` }"
 			>
-				<header class="win-nodes__header" @pointerdown="OnHeaderPointerDown(node, $event)" @dblclick.stop="node.Kind === GraphNodeKind.Group ? opened = node.Id : undefined">
+				<header class="win-nodes__header" @pointerdown="OnHeaderPointerDown(node, $event)" @dblclick.stop="node.Kind === EGraphNodeKind.Group ? opened = node.Id : undefined">
 					<span class="win-nodes__title">{{ Title(node) }}</span>
 					<button type="button" class="win-nodes__delete" aria-label="Delete node" @pointerdown.stop @click="designer.DeleteGraphNode(node.Id)">×</button>
 				</header>
-				<span v-if="node.Kind === GraphNodeKind.Action || node.Kind === GraphNodeKind.Group || node.Kind === GraphNodeKind.Output" class="win-nodes__port win-nodes__port--in" @pointerup="OnPortIn(node)" />
-				<template v-if="node.Kind === GraphNodeKind.Group">
+				<span v-if="node.Kind === EGraphNodeKind.Action || node.Kind === EGraphNodeKind.Group || node.Kind === EGraphNodeKind.Output" class="win-nodes__port win-nodes__port--in" @pointerup="OnPortIn(node)" />
+				<template v-if="node.Kind === EGraphNodeKind.Group">
 					<span v-for="(pin, index) in OutputsOf(node)" :key="pin" class="win-nodes__port win-nodes__port--out" :data-pin="pin" :style="{ top: `${8 + index * 18}px` }" @pointerdown="OnPortOut(node, $event, pin)">{{ pin }}</span>
 				</template>
-				<span v-else-if="node.Kind !== GraphNodeKind.Output" class="win-nodes__port win-nodes__port--out" @pointerdown="OnPortOut(node, $event)" />
+				<span v-else-if="node.Kind !== EGraphNodeKind.Output" class="win-nodes__port win-nodes__port--out" @pointerdown="OnPortOut(node, $event)" />
 
 				<div class="win-nodes__body">
 					<template v-if="IsVariableEvent(node)">
@@ -366,14 +366,14 @@ function OnHeaderPointerDown(node: FGraphNode, event: PointerEvent): void {
 						</label>
 						<label>When
 							<select class="win-textbox" data-param="Compare" :value="CompareOf(node)" @change="designer.SetGraphParam(node.Id, 'Compare', Value($event))">
-								<option v-for="compare in Compares" :key="compare" :value="compare">{{ compare === Compare.Any ? "changes" : compare }}</option>
+								<option v-for="compare in Compares" :key="compare" :value="compare">{{ compare === ECompare.Any ? "changes" : compare }}</option>
 							</select>
 						</label>
 						<label>Value
-							<input class="win-textbox" data-param="Value" :value="node.Params['Value']" :disabled="CompareOf(node) === Compare.Any" placeholder="10, or {Variable}" @input="designer.SetGraphParam(node.Id, 'Value', Value($event))">
+							<input class="win-textbox" data-param="Value" :value="node.Params['Value']" :disabled="CompareOf(node) === ECompare.Any" placeholder="10, or {Variable}" @input="designer.SetGraphParam(node.Id, 'Value', Value($event))">
 						</label>
 					</template>
-					<template v-else-if="node.Kind === GraphNodeKind.Event">
+					<template v-else-if="node.Kind === EGraphNodeKind.Event">
 						<label>Widget
 							<select class="win-textbox" data-param="Widget" :value="node.Params['Widget']" @change="OnEventWidget(node, $event)">
 								<option v-for="widget in live" :key="widget.Name" :value="widget.Name">{{ widget.Name }}</option>
@@ -385,28 +385,28 @@ function OnHeaderPointerDown(node: FGraphNode, event: PointerEvent): void {
 							</select>
 						</label>
 						<label v-if="HasCondition(node)">When
-							<select class="win-textbox" data-param="When" :value="node.Params['When'] ?? CheckCondition.Always" @change="designer.SetGraphParam(node.Id, 'When', Value($event))">
-								<option :value="CheckCondition.Always">always</option>
-								<option :value="CheckCondition.Checked">checked</option>
-								<option :value="CheckCondition.Unchecked">unchecked</option>
+							<select class="win-textbox" data-param="When" :value="node.Params['When'] ?? ECheckCondition.Always" @change="designer.SetGraphParam(node.Id, 'When', Value($event))">
+								<option :value="ECheckCondition.Always">always</option>
+								<option :value="ECheckCondition.Checked">checked</option>
+								<option :value="ECheckCondition.Unchecked">unchecked</option>
 							</select>
 						</label>
 						<label v-if="HasChoiceCondition(node)">When
-							<select class="win-textbox" data-param="When" :value="node.Params['When'] ?? CheckCondition.Always" @change="designer.SetGraphParam(node.Id, 'When', Value($event))">
-								<option :value="CheckCondition.Always">any option</option>
+							<select class="win-textbox" data-param="When" :value="node.Params['When'] ?? ECheckCondition.Always" @change="designer.SetGraphParam(node.Id, 'When', Value($event))">
+								<option :value="ECheckCondition.Always">any option</option>
 								<option v-for="(option, index) in OptionsOf(node.Params['Widget'])" :key="index" :value="ChoiceCondition(index)">{{ index + 1 }}. {{ option }}</option>
 								<option v-if="MissingOption(node) !== null" :value="node.Params['When']">{{ MissingOption(node)! + 1 }}. (removed)</option>
 							</select>
 						</label>
 					</template>
-					<template v-else-if="node.Kind === GraphNodeKind.Group">
+					<template v-else-if="node.Kind === EGraphNodeKind.Group">
 						<label>Name <input class="win-textbox" data-param="Title" :value="node.Params['Title']" @change="designer.SetGraphParam(node.Id, 'Title', Value($event))"></label>
 						<button type="button" class="win-button" data-group="open" @click="opened = node.Id">Open</button>
 						<button type="button" class="win-button" data-group="output" @click="designer.AddGroupOutput(node.Id)">Add output</button>
 					</template>
-					<template v-else-if="node.Kind === GraphNodeKind.Output"><span>{{ node.Type }}</span></template>
+					<template v-else-if="node.Kind === EGraphNodeKind.Output"><span>{{ node.Type }}</span></template>
 					<template v-else>
-						<label v-for="param in ActionInfos[node.Type as ActionType].Params" :key="param.Key">{{ param.Label }}
+						<label v-for="param in ActionInfos[node.Type as EActionType].Params" :key="param.Key">{{ param.Label }}
 							<select v-if="param.Kind === 'widget'" class="win-textbox" :data-param="param.Key" :value="node.Params[param.Key]" @change="designer.SetGraphParam(node.Id, param.Key, Value($event))">
 								<option v-for="widget in live" :key="widget.Name" :value="widget.Name">{{ widget.Name }}</option>
 							</select>

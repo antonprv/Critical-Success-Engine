@@ -7,7 +7,7 @@ import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import WinWindow from "../Source/Components/WinWindow.vue";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
-import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
+import { CreateNode, NewLayout, EWidgetType } from "../Source/Documents/Layout";
 import { EAnchorMode } from "../Source/Documents/Anchors";
 import { CSUiDocument } from "../Source/Documents/UiDocument";
 import { DragWeights, PanelShown, SlotNodes, SplitController, SplitWeights } from "../Source/Controls/SplitController";
@@ -43,16 +43,16 @@ describe("SplitController", () => {
 describe("a split in a document", () => {
 	it("tiles its children, gives a hidden panel's space away, and drags the sash", async () => {
 		const layout = NewLayout("Panels");
-		const split = CreateNode(WidgetType.Split, "Row", 0, 0);
+		const split = CreateNode(EWidgetType.Split, "Row", 0, 0);
 		split.Props["Axis"] = "horizontal";
 		split.Props["Weights"] = [1, 3];
 		split.AnchorX = EAnchorMode.Stretch;
 		split.AnchorY = EAnchorMode.Stretch;
 		split.Right = 0;
 		split.Bottom = 0;
-		const left = CreateNode(WidgetType.Label, "Left", 0, 0);
-		const right = CreateNode(WidgetType.Window, "Right", 0, 0);
-		const box = CreateNode(WidgetType.GroupBox, "Box", 0, 0);
+		const left = CreateNode(EWidgetType.Label, "Left", 0, 0);
+		const right = CreateNode(EWidgetType.Window, "Right", 0, 0);
+		const box = CreateNode(EWidgetType.GroupBox, "Box", 0, 0);
 		split.Children = [left, right, box];
 		layout.Root.Children = [split];
 		const document = new CSUiDocument(layout);
@@ -94,7 +94,7 @@ describe("a split in a document", () => {
 
 	it("draws nothing when it has no children", async () => {
 		const layout = NewLayout("Empty");
-		const split = CreateNode(WidgetType.Split, "Empty", 0, 0);
+		const split = CreateNode(EWidgetType.Split, "Empty", 0, 0);
 		delete split.Children;
 		layout.Root.Children = [split];
 		const document = new CSUiDocument(layout);
@@ -107,10 +107,10 @@ describe("a split in a document", () => {
 
 	it("a vertical split follows the pointer's Y", async () => {
 		const layout = NewLayout("Stack");
-		const split = CreateNode(WidgetType.Split, "Stack", 0, 0);
+		const split = CreateNode(EWidgetType.Split, "Stack", 0, 0);
 		split.Props["Axis"] = "vertical";
-		const top = CreateNode(WidgetType.Label, "Top", 0, 0);
-		const bottom = CreateNode(WidgetType.Label, "Bottom", 0, 0);
+		const top = CreateNode(EWidgetType.Label, "Top", 0, 0);
+		const bottom = CreateNode(EWidgetType.Label, "Bottom", 0, 0);
 		split.Children = [top, bottom];
 		layout.Root.Children = [split];
 		const document = new CSUiDocument(layout);
@@ -130,12 +130,12 @@ describe("a split in a document", () => {
 
 	it("hides a child split that has no Children array", async () => {
 		const layout = NewLayout("EmptyInner");
-		const outer = CreateNode(WidgetType.Split, "Outer", 0, 0);
+		const outer = CreateNode(EWidgetType.Split, "Outer", 0, 0);
 		outer.Props["Axis"] = "horizontal";
 		outer.Props["Weights"] = [1, 1];
-		const inner = CreateNode(WidgetType.Split, "Inner", 0, 0);
+		const inner = CreateNode(EWidgetType.Split, "Inner", 0, 0);
 		delete inner.Children;
-		const keep = CreateNode(WidgetType.Label, "Keep", 0, 0);
+		const keep = CreateNode(EWidgetType.Label, "Keep", 0, 0);
 		outer.Children = [inner, keep];
 		layout.Root.Children = [outer];
 		const document = new CSUiDocument(layout);
@@ -147,15 +147,15 @@ describe("a split in a document", () => {
 
 	it("drops a nested split when every panel inside it is hidden", async () => {
 		const layout = NewLayout("Nested");
-		const outer = CreateNode(WidgetType.Split, "Outer", 0, 0);
+		const outer = CreateNode(EWidgetType.Split, "Outer", 0, 0);
 		outer.Props["Axis"] = "horizontal";
 		outer.Props["Weights"] = [1, 1];
-		const inner = CreateNode(WidgetType.Split, "Inner", 0, 0);
+		const inner = CreateNode(EWidgetType.Split, "Inner", 0, 0);
 		inner.Props["Axis"] = "vertical";
 		inner.Props["Weights"] = [1, 1];
-		const winA = CreateNode(WidgetType.Window, "WinA", 0, 0);
-		const winB = CreateNode(WidgetType.Window, "WinB", 0, 0);
-		const keep = CreateNode(WidgetType.Label, "Keep", 0, 0);
+		const winA = CreateNode(EWidgetType.Window, "WinA", 0, 0);
+		const winB = CreateNode(EWidgetType.Window, "WinB", 0, 0);
+		const keep = CreateNode(EWidgetType.Label, "Keep", 0, 0);
 		delete inner.Children;
 		inner.Children = [winA, winB];
 		outer.Children = [inner, keep];
@@ -175,11 +175,11 @@ describe("a split in a document", () => {
 
 	it("MoveDock rearranges the tree and bumps Structure.Revision", () => {
 		const layout = NewLayout("Dock");
-		const row = CreateNode(WidgetType.Split, "Row", 0, 0);
+		const row = CreateNode(EWidgetType.Split, "Row", 0, 0);
 		row.Props["Axis"] = "horizontal";
 		row.Props["Weights"] = [1, 1];
-		const a = CreateNode(WidgetType.Window, "DockA", 0, 0);
-		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
+		const a = CreateNode(EWidgetType.Window, "DockA", 0, 0);
+		const b = CreateNode(EWidgetType.Window, "DockB", 0, 0);
 		row.Children = [a, b];
 		layout.Root.Children = [row];
 		const document = new CSUiDocument(layout);
@@ -188,7 +188,7 @@ describe("a split in a document", () => {
 		expect(document.Structure.Revision).toBe(revision + 1);
 		expect(document.MoveDock("DockA", "DockA", "center")).toBe(false);
 		const vertLayout = NewLayout("Vert");
-		const vert = CreateNode(WidgetType.Split, "Vert", 0, 0);
+		const vert = CreateNode(EWidgetType.Split, "Vert", 0, 0);
 		vert.Props["Axis"] = "vertical";
 		delete vert.Children;
 		vertLayout.Root.Children = [vert];
@@ -203,12 +203,12 @@ describe("a split in a document", () => {
 
 	it("reindexes split axes", () => {
 		const layout = NewLayout("Axes");
-		const horiz = CreateNode(WidgetType.Split, "Horiz", 0, 0);
+		const horiz = CreateNode(EWidgetType.Split, "Horiz", 0, 0);
 		horiz.Props["Axis"] = "horizontal";
-		horiz.Children = [CreateNode(WidgetType.Label, "Label", 0, 0)];
-		const vert = CreateNode(WidgetType.Split, "Vert", 0, 0);
+		horiz.Children = [CreateNode(EWidgetType.Label, "Label", 0, 0)];
+		const vert = CreateNode(EWidgetType.Split, "Vert", 0, 0);
 		vert.Props["Axis"] = "vertical";
-		vert.Children = [CreateNode(WidgetType.Label, "Top", 0, 0)];
+		vert.Children = [CreateNode(EWidgetType.Label, "Top", 0, 0)];
 		layout.Root.Children = [horiz, vert];
 		const document = new CSUiDocument(layout);
 		document.Reindex();
@@ -218,11 +218,11 @@ describe("a split in a document", () => {
 
 	it("docks a panel through the title bar and panel menu", async () => {
 		const layout = NewLayout("Drag");
-		const row = CreateNode(WidgetType.Split, "Row", 0, 0);
+		const row = CreateNode(EWidgetType.Split, "Row", 0, 0);
 		row.Props["Axis"] = "horizontal";
 		row.Props["Weights"] = [1, 1];
-		const a = CreateNode(WidgetType.Window, "DockA", 0, 0);
-		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
+		const a = CreateNode(EWidgetType.Window, "DockA", 0, 0);
+		const b = CreateNode(EWidgetType.Window, "DockB", 0, 0);
 		row.Children = [a, b];
 		layout.Root.Children = [row];
 		const ui = new CSUiDocument(layout);

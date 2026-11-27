@@ -8,7 +8,7 @@ import { h, nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
 import { DesignerMode, type DesignerController } from "../Source/DesignerController";
-import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, WidgetType, EWinKit, EWinTheme, type ToolTheme } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, EGraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, EWidgetType, EWinKit, EWinTheme, type ToolTheme } from "@cse/ui";
 import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
@@ -69,7 +69,7 @@ describe("WinDesigner: building", () => {
 		expect(status(wrapper)).toEqual(["Ready", "Design", ""]);
 
 		const layout = NewLayout("Login");
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Go", 0, 0));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Go", 0, 0));
 		const { wrapper: other } = Mount({ layout });
 		expect(other.findAll(".win-designer__tree-item").map((i) => i.text())).toEqual(["Root", "Go"]);
 	});
@@ -85,7 +85,7 @@ describe("WinDesigner: building", () => {
 
 	it("dragging a palette item onto the canvas drops it where it was released, inside the container under the pointer", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Window, { X: 100, Y: 100 });
+		designer.Add(EWidgetType.Window, { X: 100, Y: 100 });
 		await nextTick();
 		const item = wrapper.findAll(".win-designer__palette-item")[7]!;
 		const setData = vi.fn();
@@ -124,7 +124,7 @@ describe("WinDesigner: building", () => {
 
 	it("on the canvas: a press selects, dragging moves (one undo step), the handles resize", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button, { X: 16, Y: 16 });
+		designer.Add(EWidgetType.Button, { X: 16, Y: 16 });
 		designer.Select(null);
 		await nextTick();
 		const node = () => wrapper.get('.win-designer__canvas [data-name="Button1"]');
@@ -158,8 +158,8 @@ describe("WinDesigner: building", () => {
 
 	it("the hierarchy selects, reorders, duplicates and deletes", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Label, { Parent: "Root" });
-		designer.Add(WidgetType.Button, { Parent: "Root" });
+		designer.Add(EWidgetType.Label, { Parent: "Root" });
+		designer.Add(EWidgetType.Button, { Parent: "Root" });
 		await nextTick();
 		await wrapper.findAll(".win-designer__tree-item")[1]!.trigger("click");
 		expect(designer.SelectedName).toBe("Label1");
@@ -181,7 +181,7 @@ describe("WinDesigner: building", () => {
 describe("WinDesigner: details panel", () => {
 	it("edits the name (refusing invalid ones), position and size", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await nextTick();
 		await field(wrapper, "Name").setValue("PlayButton");
 		expect(designer.SelectedName).toBe("PlayButton");
@@ -205,7 +205,7 @@ describe("WinDesigner: details panel", () => {
 
 	it("edits props by kind: text, number, check box, lines", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.ListBox);
+		designer.Add(EWidgetType.ListBox);
 		await nextTick();
 		await prop(wrapper, "Header").setValue("Files");
 		await prop(wrapper, "Items").setValue("a.txt\nb.txt\n");
@@ -213,7 +213,7 @@ describe("WinDesigner: details panel", () => {
 		expect(designer.Find("ListBox1")!.Props).toEqual({ FitContent: false, Header: "Files", Items: ["a.txt", "b.txt"], Enabled: false });
 		await prop(wrapper, "FitContent").setValue(true);
 		expect(designer.Find("ListBox1")!.Props["FitContent"]).toBe(true);
-		designer.Add(WidgetType.Spinner, { Parent: "Root" });
+		designer.Add(EWidgetType.Spinner, { Parent: "Root" });
 		await nextTick();
 		await prop(wrapper, "Max").setValue("10");
 		expect(designer.Find("Spinner1")!.Props["Max"]).toBe(10);
@@ -223,8 +223,8 @@ describe("WinDesigner: details panel", () => {
 
 	it("moves a widget into another container with the Parent field, refusing impossible moves", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Window, { Parent: "Root" });
-		designer.Add(WidgetType.Button, { Parent: "Root" });
+		designer.Add(EWidgetType.Window, { Parent: "Root" });
+		designer.Add(EWidgetType.Button, { Parent: "Root" });
 		await nextTick();
 		expect(field(wrapper, "Parent").findAll("option").map((o) => o.text())).toEqual(["Root", "Window1"]);
 		await field(wrapper, "Parent").setValue("Window1");
@@ -259,7 +259,7 @@ describe("WinDesigner: live editing", () => {
 
 	it("fields apply while typing (no Enter needed), and everything typed into one field is a single undo step", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await nextTick();
 		const text = wrapper.get('[data-prop="Text"]').element;
 		text.dispatchEvent(new FocusEvent("focus"));
@@ -284,7 +284,7 @@ describe("WinDesigner: live editing", () => {
 
 	it("focusing and leaving any field without changing it adds no undo step", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.ListBox);
+		designer.Add(EWidgetType.ListBox);
 		designer.SetSkinStyle("button" as never, "normal" as never, "Sprite", { Image: "a.png", Slice: [8, 8, 8, 8] });
 		const undoDepth = () => { let n = 0; while (designer.CanUndo) { designer.Undo(); n++; } return n; };
 		await nextTick();
@@ -303,7 +303,7 @@ describe("WinDesigner: live editing", () => {
 
 	it("a name applies as soon as it is valid; while it isn't, the field is marked and the name kept", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await nextTick();
 		const name = wrapper.get('[data-field="Name"]');
 		await typeInto(name.element, "Play Button");
@@ -357,9 +357,9 @@ describe("WinDesigner: live editing", () => {
 		expect(wrapper.find('[data-dock="hierarchy"]').exists()).toBe(true);
 		expect(localStorage.getItem("cse.designer.shell")).toBe("design");
 
-		designer.Add(WidgetType.Split);
-		designer.Add(WidgetType.Label, { Parent: "Split1" });
-		designer.Add(WidgetType.Label, { Parent: "Split1" });
+		designer.Add(EWidgetType.Split);
+		designer.Add(EWidgetType.Label, { Parent: "Split1" });
+		designer.Add(EWidgetType.Label, { Parent: "Split1" });
 		await nextTick();
 		const panes = wrapper.findAll(".win-split__pane");
 		expect(panes).toHaveLength(2);
@@ -475,7 +475,7 @@ describe("WinDesigner: menus, files, keys", () => {
 			await wrapper.findAll(".win-designer .win-menubar__item")[top]!.trigger("click");
 			await wrapper.findAll(".win-menu__item").find((i) => i.text().includes(item))!.trigger("click");
 		};
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await menu(1, "Duplicate");
 		expect(designer.Find("Button2")).toBeDefined();
 		await menu(1, "Delete");
@@ -511,7 +511,7 @@ describe("WinDesigner: menus, files, keys", () => {
 		const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 		const { wrapper, designer } = Mount();
 		designer.SetLayoutName("Main menu");
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await wrapper.findAll(".win-designer .win-menubar__item")[0]!.trigger("click");
 		await wrapper.findAll(".win-menu__item").find((i) => i.text().includes("Save"))!.trigger("click");
 		expect(click).toHaveBeenCalled();
@@ -525,7 +525,7 @@ describe("WinDesigner: menus, files, keys", () => {
 		expect(openClick).toHaveBeenCalled();
 
 		const layout = NewLayout("Other");
-		layout.Root.Children!.push(CreateNode(WidgetType.Label, "Hello", 0, 0));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Label, "Hello", 0, 0));
 		const choose = async (file: File | null) => {
 			Object.defineProperty(open.element, "files", { configurable: true, value: file ? [file] : [] });
 			await open.trigger("change");
@@ -547,7 +547,7 @@ describe("WinDesigner: menus, files, keys", () => {
 
 	it("keys reach the designer, except while typing in a field", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await nextTick();
 		await field(wrapper, "Name").trigger("keydown", { code: "Delete" });
 		expect(designer.Find("Button1")).toBeDefined();
@@ -636,7 +636,7 @@ describe("WinDesigner: preview", () => {
 	it("runs the layout with its script; widget events go to the log; back in design the canvas is editable again", async () => {
 		const layout = NewLayout("Hello");
 		layout.Script = "Greeter";
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Button1", 16, 16));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Button1", 16, 16));
 		const { wrapper, designer } = Mount({ layout });
 		designer.SetMode(DesignerMode.Preview);
 		await nextTick();
@@ -674,7 +674,7 @@ describe("WinDesigner: play", () => {
 	it("BuildPlayerDocument clones the layout and runs scripts without touching the design document", async () => {
 		const layout = NewLayout("Hello");
 		layout.Script = "Greeter";
-		layout.Root.Children!.push(CreateNode(WidgetType.Button, "Button1", 16, 16));
+		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Button1", 16, 16));
 		const { wrapper, designer } = Mount({ layout });
 		await nextTick();
 		const designBefore = (wrapper.vm as unknown as { $: { setupState: { designDocument: unknown; }; }; }).$.setupState.designDocument;
@@ -932,7 +932,7 @@ describe("WinDesigner: skin panel", () => {
 describe("WinDesigner: anchors and screen sizes", () => {
 	it("anchors are chosen per axis; the geometry fields follow the mode", async () => {
 		const { wrapper, designer } = Mount();
-		designer.Add(WidgetType.Button, { X: 16, Y: 16 });
+		designer.Add(EWidgetType.Button, { X: 16, Y: 16 });
 		await nextTick();
 		// jsdom has no layout: give the canvas's root container its size (again after each edit: the canvas is rebuilt).
 		const sizeRoot = () => {
@@ -1209,11 +1209,11 @@ describe("WinDesigner: dock shell", () => {
 			async SetTheme() { return "ok"; },
 		});
 		const { wrapper, designer } = Mount({ layout: hud, project });
-		designer.AddGraphNode(GraphNodeKind.Event, "click", 10, 10, { Widget: "" });
+		designer.AddGraphNode(EGraphNodeKind.Event, "click", 10, 10, { Widget: "" });
 		Object.assign(hud, JSON.parse(designer.Export()) as typeof hud);
 		designer.New("Shop");
-		designer.AddGraphNode(GraphNodeKind.Event, "click", 10, 10, { Widget: "" });
-		designer.AddGraphNode(GraphNodeKind.Action, "show", 40, 10, { Widget: "" });
+		designer.AddGraphNode(EGraphNodeKind.Event, "click", 10, 10, { Widget: "" });
+		designer.AddGraphNode(EGraphNodeKind.Action, "show", 40, 10, { Widget: "" });
 		Object.assign(shop, JSON.parse(designer.Export()) as typeof shop);
 		designer.Import(SerializeLayout(hud));
 		await wrapper.get('[data-view="nodes"]').trigger("click");

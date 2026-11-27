@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { CreateNode, DefaultTailwindTheme, DefaultToolTheme, GraphNodeKind, NewLayout, SerializeLayout, WidgetType, EWinKit, EWinTheme, type ToolTheme, type UiManifestEntry } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, DefaultToolTheme, EGraphNodeKind, NewLayout, SerializeLayout, EWidgetType, EWinKit, EWinTheme, type ToolTheme, type UiManifestEntry } from "@cse/ui";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { DesignerController } from "../Source/DesignerController";
@@ -15,7 +15,7 @@ const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((reso
 /** A project in memory, as the desktop app's main process keeps it on disk. */
 function MemoryProject() {
 	const hud = NewLayout("Coin Hunt HUD");
-	hud.Root.Children!.push(CreateNode(WidgetType.Label, "Coins", 10, 10));
+	hud.Root.Children!.push(CreateNode(EWidgetType.Label, "Coins", 10, 10));
 	const files = new Map<string, string>([["CoinHuntHud", SerializeLayout(hud)]]);
 	let documents: UiManifestEntry[] = [{ Id: "CoinHuntHud", Path: "CoinHuntHud.ui.json", Script: "" }];
 	const saved: { Id: string; Layout: string; Script?: { ClassName: string; Text: string; }; }[] = [];
@@ -71,11 +71,11 @@ describe("ProjectSession: the designer on a project's UI documents", () => {
 		const { api, saved } = MemoryProject();
 		const designer = new DesignerController();
 		const session = await ProjectSession.Start(api, "/p.cseproject", designer);
-		const pause = designer.Add(WidgetType.Button);
+		const pause = designer.Add(EWidgetType.Button);
 		expect(await session.Save(designer)).toBe("Saved CoinHuntHud to Moonrise");
 		expect([saved[0]!.Id, JSON.parse(saved[0]!.Layout).Root.Children.length, saved[0]!.Script]).toEqual(["CoinHuntHud", 2, undefined]);
 		expect(designer.Dirty).toBe(false);
-		designer.AddGraphNode(GraphNodeKind.Event, "click", 0, 0, { Widget: pause.Name });
+		designer.AddGraphNode(EGraphNodeKind.Event, "click", 0, 0, { Widget: pause.Name });
 		await session.Save(designer);
 		expect(saved[1]!.Script!.ClassName).toBe("CoinHuntHUDNodes"); // from the layout's name, "Coin Hunt HUD"
 		expect(await session.NewDocument("CoinHuntHud", designer)).toBe('There is a document called "CoinHuntHud" already');

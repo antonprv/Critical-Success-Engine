@@ -14,7 +14,7 @@ import { SpinnerController } from "../../Source/Controls/SpinnerController";
 import { StatusBarController } from "../../Source/Controls/StatusBarController";
 import { TextBoxController } from "../../Source/Controls/TextBoxController";
 import { WindowController } from "../../Source/Controls/WindowController";
-import { CreateNode, NewLayout, ParentType, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, ParentType, ParseLayout, SerializeLayout, EWidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
@@ -22,38 +22,38 @@ import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 describe("widget definitions", () => {
 	it("cover containers and every toolkit control, each with a palette label, a default size and typed props", () => {
 		const sample = NewLayout("Desk");
-		sample.Root.Children = [CreateNode(WidgetType.Label, "Leaf", 0, 0)];
+		sample.Root.Children = [CreateNode(EWidgetType.Label, "Leaf", 0, 0)];
 		expect(ParentType(sample.Root, "Root")).toBeNull();
 		expect(ParentType(sample.Root, "Leaf")).toBe("canvas");
 		expect(ParentType(sample.Root, "Missing")).toBeNull();
 		expect(BuiltInWidgets.Palette.filter((type) => !type.startsWith("q-"))).toEqual([
-			WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox, WidgetType.Bar, WidgetType.Split, WidgetType.Label, WidgetType.Image, WidgetType.Button, WidgetType.CheckBox,
-			WidgetType.RadioGroup, WidgetType.TextBox, WidgetType.Spinner, WidgetType.ComboBox, WidgetType.ProgressBar, WidgetType.Toast,
-			WidgetType.DevConsole, WidgetType.StatOverlay, WidgetType.FrameTrack, WidgetType.TimingView, WidgetType.LineChart,
-			WidgetType.Slider, WidgetType.Joystick, WidgetType.GameButton, WidgetType.ListBox, WidgetType.StatusBar, WidgetType.MenuBar, WidgetType.SolutionTree, WidgetType.DataGrid,
+			EWidgetType.Window, EWidgetType.Desktop, EWidgetType.GroupBox, EWidgetType.Bar, EWidgetType.Split, EWidgetType.Label, EWidgetType.Image, EWidgetType.Button, EWidgetType.CheckBox,
+			EWidgetType.RadioGroup, EWidgetType.TextBox, EWidgetType.Spinner, EWidgetType.ComboBox, EWidgetType.ProgressBar, EWidgetType.Toast,
+			EWidgetType.DevConsole, EWidgetType.StatOverlay, EWidgetType.FrameTrack, EWidgetType.TimingView, EWidgetType.LineChart,
+			EWidgetType.Slider, EWidgetType.Joystick, EWidgetType.GameButton, EWidgetType.ListBox, EWidgetType.StatusBar, EWidgetType.MenuBar, EWidgetType.SolutionTree, EWidgetType.DataGrid,
 		]);
-		for (const type of [WidgetType.Canvas, ...BuiltInWidgets.Palette]) {
+		for (const type of [EWidgetType.Canvas, ...BuiltInWidgets.Palette]) {
 			const definition = BuiltInWidgets.Get(type)!;
 			expect(definition.Label.length, type).toBeGreaterThan(0);
 			expect(definition.Size[0], type).toBeGreaterThan(0);
 			for (const prop of definition.Props) expect(prop.Default, `${type}.${prop.Key}`).toBeDefined();
 		}
-		expect([WidgetType.Canvas, WidgetType.Window, WidgetType.Desktop, WidgetType.GroupBox].every((t) => BuiltInWidgets.Get(t)!.Container)).toBe(true);
-		expect(BuiltInWidgets.Get(WidgetType.Button)!.Container).toBe(false);
+		expect([EWidgetType.Canvas, EWidgetType.Window, EWidgetType.Desktop, EWidgetType.GroupBox].every((t) => BuiltInWidgets.Get(t)!.Container)).toBe(true);
+		expect(BuiltInWidgets.Get(EWidgetType.Button)!.Container).toBe(false);
 	});
 
 	it("CreateNode fills in the default size and props", () => {
-		const node = CreateNode(WidgetType.Button, "OkButton", 16, 24);
-		expect(node).toEqual({ Name: "OkButton", Type: WidgetType.Button, X: 16, Y: 24, Width: 75, Height: 23, Props: { Text: "Button", Default: false, Enabled: true, CausesValidation: false, DialogResult: "None" } });
-		expect(CreateNode(WidgetType.Window, "Main", 0, 0).Children).toEqual([]);
+		const node = CreateNode(EWidgetType.Button, "OkButton", 16, 24);
+		expect(node).toEqual({ Name: "OkButton", Type: EWidgetType.Button, X: 16, Y: 24, Width: 75, Height: 23, Props: { Text: "Button", Default: false, Enabled: true, CausesValidation: false, DialogResult: "None" } });
+		expect(CreateNode(EWidgetType.Window, "Main", 0, 0).Children).toEqual([]);
 	});
 });
 
 describe("layout files", () => {
 	it("NewLayout is an empty canvas; Serialize/Parse round-trip", () => {
 		const layout = NewLayout("Main menu");
-		expect(layout).toMatchObject({ Format: 1, Name: "Main menu", Script: "", Root: { Name: "Root", Type: WidgetType.Canvas, Width: 800, Height: 500, Children: [] } });
-		layout.Root.Children!.push(CreateNode(WidgetType.Label, "Title", 10, 10));
+		expect(layout).toMatchObject({ Format: 1, Name: "Main menu", Script: "", Root: { Name: "Root", Type: EWidgetType.Canvas, Width: 800, Height: 500, Children: [] } });
+		layout.Root.Children!.push(CreateNode(EWidgetType.Label, "Title", 10, 10));
 		expect(ParseLayout(SerializeLayout(layout))).toEqual(layout);
 	});
 
@@ -85,25 +85,25 @@ describe("layout files", () => {
 
 function SampleLayout(): UiLayout {
 	const layout = NewLayout("Sample");
-	const window = CreateNode(WidgetType.Window, "LoginWindow", 20, 20);
+	const window = CreateNode(EWidgetType.Window, "LoginWindow", 20, 20);
 	window.Props["Title"] = "Log in";
 	window.Children!.push(
-		{ ...CreateNode(WidgetType.TextBox, "UserName", 10, 10), Props: { ...CreateNode(WidgetType.TextBox, "x", 0, 0).Props, Placeholder: "User" } },
-		CreateNode(WidgetType.Button, "OkButton", 10, 40),
+		{ ...CreateNode(EWidgetType.TextBox, "UserName", 10, 10), Props: { ...CreateNode(EWidgetType.TextBox, "x", 0, 0).Props, Placeholder: "User" } },
+		CreateNode(EWidgetType.Button, "OkButton", 10, 40),
 	);
 	layout.Root.Children!.push(
 		window,
-		CreateNode(WidgetType.Label, "Hint", 0, 0),
-		CreateNode(WidgetType.Image, "Logo", 0, 0),
-		CreateNode(WidgetType.GroupBox, "Group", 0, 0),
-		{ ...CreateNode(WidgetType.CheckBox, "Remember", 0, 0), Props: { Text: "Remember me", Checked: true, ThreeState: false, Enabled: false } },
-		{ ...CreateNode(WidgetType.RadioGroup, "Size", 0, 0), Props: { Options: ["Small", "Large"], Selected: "Large", Enabled: true } },
-		CreateNode(WidgetType.Spinner, "Count", 0, 0),
-		{ ...CreateNode(WidgetType.ComboBox, "Font", 0, 0), Props: { Options: ["Tahoma", "Arial"], Selected: 1, Enabled: true } },
-		CreateNode(WidgetType.ProgressBar, "Progress", 0, 0),
-		CreateNode(WidgetType.Slider, "Volume", 0, 0),
-		{ ...CreateNode(WidgetType.ListBox, "Files", 0, 0), Props: { Header: "Name", Items: ["a.txt", "b.txt"], Enabled: true } },
-		{ ...CreateNode(WidgetType.StatusBar, "Status", 0, 0), Props: { Panels: ["Ready", "Ln 1"] } },
+		CreateNode(EWidgetType.Label, "Hint", 0, 0),
+		CreateNode(EWidgetType.Image, "Logo", 0, 0),
+		CreateNode(EWidgetType.GroupBox, "Group", 0, 0),
+		{ ...CreateNode(EWidgetType.CheckBox, "Remember", 0, 0), Props: { Text: "Remember me", Checked: true, ThreeState: false, Enabled: false } },
+		{ ...CreateNode(EWidgetType.RadioGroup, "Size", 0, 0), Props: { Options: ["Small", "Large"], Selected: "Large", Enabled: true } },
+		CreateNode(EWidgetType.Spinner, "Count", 0, 0),
+		{ ...CreateNode(EWidgetType.ComboBox, "Font", 0, 0), Props: { Options: ["Tahoma", "Arial"], Selected: 1, Enabled: true } },
+		CreateNode(EWidgetType.ProgressBar, "Progress", 0, 0),
+		CreateNode(EWidgetType.Slider, "Volume", 0, 0),
+		{ ...CreateNode(EWidgetType.ListBox, "Files", 0, 0), Props: { Header: "Name", Items: ["a.txt", "b.txt"], Enabled: true } },
+		{ ...CreateNode(EWidgetType.StatusBar, "Status", 0, 0), Props: { Panels: ["Ready", "Ln 1"] } },
 	);
 	return layout;
 }
@@ -124,7 +124,7 @@ describe("UiDocument", () => {
 		expect(document.Controller<SliderController>("Volume")).toBeInstanceOf(SliderController);
 		expect(document.Controller<ListViewController<{ text: string; }>>("Files").Items.map((i) => i.text)).toEqual(["a.txt", "b.txt"]);
 		expect(document.Controller<StatusBarController>("Status").Panels.map((p) => p.Text)).toEqual(["Ready", "Ln 1"]);
-		expect(document.Find("Logo")).toMatchObject({ Node: { Type: WidgetType.Image }, Controller: null });
+		expect(document.Find("Logo")).toMatchObject({ Node: { Type: EWidgetType.Image }, Controller: null });
 		expect(document.Find("Nobody")).toBeUndefined();
 	});
 
@@ -235,9 +235,9 @@ describe("layout parsing edges", () => {
 	it("controllers follow the props: an unchecked box, a selected option that isn't offered, a length limit", () => {
 		const layout = NewLayout("x");
 		layout.Root.Children!.push(
-			CreateNode(WidgetType.CheckBox, "Box", 0, 0),
-			{ ...CreateNode(WidgetType.RadioGroup, "Radio", 0, 0), Props: { Options: ["A"], Selected: "Z", Enabled: true } },
-			{ ...CreateNode(WidgetType.TextBox, "Text", 0, 0), Props: { ...CreateNode(WidgetType.TextBox, "t", 0, 0).Props, MaxLength: 3 } },
+			CreateNode(EWidgetType.CheckBox, "Box", 0, 0),
+			{ ...CreateNode(EWidgetType.RadioGroup, "Radio", 0, 0), Props: { Options: ["A"], Selected: "Z", Enabled: true } },
+			{ ...CreateNode(EWidgetType.TextBox, "Text", 0, 0), Props: { ...CreateNode(EWidgetType.TextBox, "t", 0, 0).Props, MaxLength: 3 } },
 		);
 		const document = new CSUiDocument(layout);
 		expect(document.Controller<CheckBoxController>("Box").State).toBe(CheckState.Unchecked);

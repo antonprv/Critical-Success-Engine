@@ -8,7 +8,7 @@ import { nextTick } from "vue";
 import WinDataGrid from "../Source/Components/WinDataGrid.vue";
 import { DataGridController, NewRowId, ParseTsv, SortOrder, ToTsv, type DataGridColumn, type DataGridRow } from "../Source/Controls/DataGridController";
 import { UseControl } from "../Source/Core/UseControl";
-import { BuiltInWidgets, CreateNode, WidgetType } from "../Source/index";
+import { BuiltInWidgets, CreateNode, EWidgetType } from "../Source/index";
 
 const Columns: DataGridColumn[] = [
 	{ Key: "Name", Label: "Name", Editable: true },
@@ -377,8 +377,8 @@ describe("WinDataGrid", () => {
 
 describe("the data grid widget", () => {
 	it("is in the designer's palette with the resource editor's columns", () => {
-		const node = CreateNode(WidgetType.DataGrid, "Grid", 0, 0);
-		const controller = BuiltInWidgets.Get(WidgetType.DataGrid)!.CreateController!(node) as DataGridController;
+		const node = CreateNode(EWidgetType.DataGrid, "Grid", 0, 0);
+		const controller = BuiltInWidgets.Get(EWidgetType.DataGrid)!.CreateController!(node) as DataGridController;
 		expect(controller.Columns.map((column) => column.Key)).toEqual(["Name", "Value", "Comment"]);
 		expect(controller.AllowAdd).toBe(true);
 		expect(controller.RowHeight).toBe(24);

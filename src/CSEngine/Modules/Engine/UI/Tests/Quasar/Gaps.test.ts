@@ -7,7 +7,7 @@ import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import WinToast from "../../Source/Components/WinToast.vue";
 import { ToastController } from "../../Source/Controls/ToastController";
-import { NewLayout, ParseLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
+import { NewLayout, ParseLayout, SerializeLayout, EWidgetType } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 import { ValidateSkin } from "../../Source/Skins/Skin";
@@ -53,7 +53,7 @@ describe("corners of layouts", () => {
 			expect(style.background, fill).toContain(expected.split("(")[0]);
 			wrapper.unmount();
 		}
-		expect(WidgetType.Canvas).toBe("canvas");
+		expect(EWidgetType.Canvas).toBe("canvas");
 	});
 
 	it("a skin keeps its numbers only when they are numbers", () => {

@@ -6,12 +6,12 @@ import { defineComponent, getCurrentInstance, h, ref, Suspense, type Component }
 import { UseControl } from "../Core/UseControl";
 import { EventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
-import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type FPropDefinition, type PropValue, type CSWidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, KindCheck, EPropKind, type FPropDefinition, type PropValue, type CSWidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
 import type { FComponentBundle } from "./ComponentBundle";
 export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
 
-type UiProp = { label?: string; kind?: PropKind; choices?: string[]; };
+type UiProp = { label?: string; kind?: EPropKind; choices?: string[]; };
 type ProjectVue = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | UiProp | boolean; }>; emits?: string[] | Record<string, unknown>; };
 export class ProjectComponentController {
 	public readonly Events = new EventHub<Record<string, unknown[]>>();
@@ -29,8 +29,8 @@ function Properties(component: ProjectVue): FPropDefinition[] {
 		if (!prop.ui) return [];
 		const ui = typeof prop.ui === "object" ? prop.ui : {};
 		if (ui.choices && (!Array.isArray(ui.choices) || !ui.choices.length || ui.choices.some((choice) => typeof choice !== "string"))) throw new Error(`${key}: choices must be a nonempty list of strings`);
-		const kind = ui.kind ?? (ui.choices ? PropKind.Choice : prop.type === Number ? PropKind.Number : prop.type === Boolean ? PropKind.Boolean : prop.type === String ? PropKind.Text : PropKind.Json);
-		const fallback = kind === PropKind.Number ? 0 : kind === PropKind.Boolean ? false : kind === PropKind.Text ? "" : kind === PropKind.Choice ? ui.choices![0] : null;
+		const kind = ui.kind ?? (ui.choices ? EPropKind.Choice : prop.type === Number ? EPropKind.Number : prop.type === Boolean ? EPropKind.Boolean : prop.type === String ? EPropKind.Text : EPropKind.Json);
+		const fallback = kind === EPropKind.Number ? 0 : kind === EPropKind.Boolean ? false : kind === EPropKind.Text ? "" : kind === EPropKind.Choice ? ui.choices![0] : null;
 		const value = typeof prop.default === "function" ? (prop.default as () => unknown)() : prop.default ?? fallback;
 		if (!IsJson(value)) throw new Error(`${key}: an inspector property must have a JSON default`);
 		const definition: FPropDefinition = { Key: key, Label: typeof prop.ui === "string" ? prop.ui : ui.label ?? key, Kind: kind, Default: value, ...(ui.choices ? { Choices: ui.choices } : {}) };

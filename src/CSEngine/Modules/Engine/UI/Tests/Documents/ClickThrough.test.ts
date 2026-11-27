@@ -4,15 +4,15 @@
 
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { CreateNode, IsClickThrough, NewLayout, ParseLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
+import { CreateNode, IsClickThrough, NewLayout, ParseLayout, SerializeLayout, EWidgetType } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 function Menu() {
 	const layout = NewLayout("Menu");
-	const crosshair = CreateNode(WidgetType.Label, "Crosshair", 0, 0);
+	const crosshair = CreateNode(EWidgetType.Label, "Crosshair", 0, 0);
 	crosshair.ClickThrough = true;
-	layout.Root.Children!.push(crosshair, CreateNode(WidgetType.Button, "Resume", 0, 40));
+	layout.Root.Children!.push(crosshair, CreateNode(EWidgetType.Button, "Resume", 0, 40));
 	return layout;
 }
 

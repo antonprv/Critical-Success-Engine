@@ -3,7 +3,7 @@
 
 import { UseControl } from "../Core/UseControl";
 import type { JsonValue } from "../Documents/Json";
-import type { FPropDefinition, PropKind, FWidgetDefinition } from "../Documents/Widgets";
+import type { FPropDefinition, EPropKind, FWidgetDefinition } from "../Documents/Widgets";
 import { CSQuasarController } from "./QuasarController";
 import { QuasarComponentTable } from "./QuasarTable.generated";
 import type { FQuasarComponentRow } from "./QuasarTypes";
@@ -24,9 +24,9 @@ export function PaletteOrder(group: string): number {
 const Spaced = (name: string): string => name.replace(/(?<=[a-z0-9])([A-Z])/g, (letter) => ` ${letter.toLowerCase()}`);
 
 /** The kind a starter value is edited as (the designer's catalog knows every other prop). */
-function KindOfValue(value: JsonValue): PropKind {
+function KindOfValue(value: JsonValue): EPropKind {
 	const kind = typeof value === "boolean" ? "boolean" : typeof value === "number" ? "number" : typeof value === "string" ? "text" : "json";
-	return kind as PropKind;
+	return kind as EPropKind;
 }
 
 /** The props a widget is created with: its starters. Any other Quasar prop may be added (the definition is open). */

@@ -5,15 +5,15 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
-import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
+import { CreateNode, NewLayout, EWidgetType } from "../Source/Documents/Layout";
 import { CSUiDocument } from "../Source/Documents/UiDocument";
 import type { WindowController } from "../Source/Controls/WindowController";
 
 describe("a desktop in a UI document", () => {
 	it("lets its windows keep their own position so they can be dragged", () => {
 		const layout = NewLayout("Desk");
-		const desktop = CreateNode(WidgetType.Desktop, "Workspace", 0, 0);
-		const window = CreateNode(WidgetType.Window, "Panel", 24, 36);
+		const desktop = CreateNode(EWidgetType.Desktop, "Workspace", 0, 0);
+		const window = CreateNode(EWidgetType.Window, "Panel", 24, 36);
 		desktop.Children = [window];
 		layout.Root.Children = [desktop];
 		const document = new CSUiDocument(layout);

@@ -15,7 +15,7 @@ import type { CSUiDocument } from "./UiDocument";
 
 /** Node scripting: "when this happens, do that", stored in the layout and turned into a UiScript class on demand. */
 
-export const enum GraphNodeKind {
+export const enum EGraphNodeKind {
 	Event = "event",
 	Action = "action",
 	/** A collapsed set of nodes. It has named outputs; each output continues on its own links. */
@@ -24,7 +24,7 @@ export const enum GraphNodeKind {
 	Output = "output",
 }
 
-export const enum ActionType {
+export const enum EActionType {
 	Show = "show",
 	Hide = "hide",
 	ToggleVisible = "toggle-visible",
@@ -62,13 +62,13 @@ export const VariableEvent = "variable";
 
 export type GraphValue = string | number | boolean;
 
-export const enum VariableKind {
+export const enum EVariableKind {
 	Number = "number",
 	Text = "text",
 	Boolean = "boolean",
 }
 
-export const VariableKinds: readonly VariableKind[] = [VariableKind.Number, VariableKind.Text, VariableKind.Boolean];
+export const VariableKinds: readonly EVariableKind[] = [EVariableKind.Number, EVariableKind.Text, EVariableKind.Boolean];
 
 /**
  * A value of the document the graph reads, tests and changes. The game sets it (a component's parameter, through
@@ -76,14 +76,14 @@ export const VariableKinds: readonly VariableKind[] = [VariableKind.Number, Vari
  */
 export interface FGraphVariable {
 	Name: string;
-	Kind: VariableKind;
+	Kind: EVariableKind;
 	Default: GraphValue;
 	/** The widget whose value the variable follows: a check box's checked, a text box's or slider's value, a label's text. */
 	Widget?: string;
 }
 
 /** The test of a variable event, between the variable and its Value param. */
-export const enum Compare {
+export const enum ECompare {
 	Any = "any",
 	Equal = "==",
 	NotEqual = "!=",
@@ -93,17 +93,17 @@ export const enum Compare {
 	LessOrEqual = "<=",
 }
 
-export const Compares: readonly Compare[] = [Compare.Any, Compare.Equal, Compare.NotEqual, Compare.Greater, Compare.Less, Compare.GreaterOrEqual, Compare.LessOrEqual];
+export const Compares: readonly ECompare[] = [ECompare.Any, ECompare.Equal, ECompare.NotEqual, ECompare.Greater, ECompare.Less, ECompare.GreaterOrEqual, ECompare.LessOrEqual];
 
 /** A value read as a kind: "3" as 3 (not a number: 0), "true" / 1 as true. */
-export function Coerce(kind: VariableKind | undefined, value: GraphValue): GraphValue {
+export function Coerce(kind: EVariableKind | undefined, value: GraphValue): GraphValue {
 	switch (kind) {
-		case VariableKind.Number: {
+		case EVariableKind.Number: {
 			const number = Number(value);
 			return Number.isFinite(number) ? number : 0;
 		}
-		case VariableKind.Boolean: return value === true || value === "true" || value === 1;
-		case VariableKind.Text: return String(value);
+		case EVariableKind.Boolean: return value === true || value === "true" || value === 1;
+		case EVariableKind.Text: return String(value);
 		default: return value;
 	}
 }
@@ -114,14 +114,14 @@ export function Interpolate(text: string, variables: Readonly<Record<string, Gra
 }
 
 /** Whether a variable's value passes a test against another (both read as the variable's kind). */
-export function Test(value: GraphValue, compare: Compare, other: GraphValue): boolean {
+export function Test(value: GraphValue, compare: ECompare, other: GraphValue): boolean {
 	switch (compare) {
-		case Compare.Equal: return value === other;
-		case Compare.NotEqual: return value !== other;
-		case Compare.Greater: return value > other;
-		case Compare.Less: return value < other;
-		case Compare.GreaterOrEqual: return value >= other;
-		case Compare.LessOrEqual: return value <= other;
+		case ECompare.Equal: return value === other;
+		case ECompare.NotEqual: return value !== other;
+		case ECompare.Greater: return value > other;
+		case ECompare.Less: return value < other;
+		case ECompare.GreaterOrEqual: return value >= other;
+		case ECompare.LessOrEqual: return value <= other;
 		default: return true;
 	}
 }
@@ -129,7 +129,7 @@ export function Test(value: GraphValue, compare: Compare, other: GraphValue): bo
 //#endregion
 
 /** For change events of check boxes: run only when it became checked / unchecked. */
-export const enum CheckCondition {
+export const enum ECheckCondition {
 	Always = "always",
 	Checked = "checked",
 	Unchecked = "unchecked",
@@ -163,7 +163,7 @@ export type { FUiGraph as UiGraph };
 
 export interface FGraphNode {
 	Id: string;
-	Kind: GraphNodeKind;
+	Kind: EGraphNodeKind;
 	/** The event name (click, change...) or the ActionType. */
 	Type: string;
 	X: number;
@@ -207,29 +207,29 @@ export interface ActionInfo {
 
 const WidgetParam = { Key: "Widget", Label: "Widget", Kind: "widget" } as const;
 
-export const ActionInfos: Record<ActionType, ActionInfo> = {
-	[ActionType.Show]: { Label: "Show", Params: [WidgetParam] },
-	[ActionType.Hide]: { Label: "Hide", Params: [WidgetParam] },
-	[ActionType.ToggleVisible]: { Label: "Show / hide", Params: [WidgetParam] },
-	[ActionType.Enable]: { Label: "Enable", Params: [WidgetParam] },
-	[ActionType.Disable]: { Label: "Disable", Params: [WidgetParam] },
-	[ActionType.EnabledFollowsCheck]: { Label: "Enabled follows check box", Params: [WidgetParam, { Key: "Check", Label: "Check box", Kind: "widget" }, { Key: "Invert", Label: "Inverted", Kind: "boolean" }] },
-	[ActionType.SetText]: { Label: "Set text", Params: [WidgetParam, { Key: "Text", Label: "Text", Kind: "text" }] },
-	[ActionType.Focus]: { Label: "Focus", Params: [WidgetParam] },
-	[ActionType.MessageBox]: { Label: "Message box", Params: [{ Key: "Text", Label: "Text", Kind: "text" }, { Key: "Title", Label: "Title", Kind: "text" }] },
-	[ActionType.CloseForm]: { Label: "Close document", Params: [{ Key: "Result", Label: "Result", Kind: "result" }] },
-	[ActionType.SetVariable]: { Label: "Set variable", Params: [{ Key: "Variable", Label: "Variable", Kind: "variable" }, { Key: "Value", Label: "Value", Kind: "text" }] },
-	[ActionType.AddToVariable]: { Label: "Add to variable", Params: [{ Key: "Variable", Label: "Variable", Kind: "variable" }, { Key: "Amount", Label: "Amount", Kind: "text" }] },
-	[ActionType.Notify]: { Label: "Notify", Params: [{ Key: "Text", Label: "Text", Kind: "text" }, { Key: "Type", Label: "Type (positive, negative, warning, info)", Kind: "text" }] },
-	[ActionType.ShowLoading]: { Label: "Show loading screen", Params: [{ Key: "Text", Label: "Message", Kind: "text" }] },
-	[ActionType.HideLoading]: { Label: "Hide loading screen", Params: [] },
-	[ActionType.ToggleFullscreen]: { Label: "Full screen on / off", Params: [] },
-	[ActionType.Navigate]: { Label: "Go to screen", Params: [{ Key: "Document", Label: "Document (manifest Id)", Kind: "text" }] },
-	[ActionType.GoBack]: { Label: "Go back", Params: [] },
-	[ActionType.CopyToClipboard]: { Label: "Copy to clipboard", Params: [{ Key: "Text", Label: "Text", Kind: "text" }] },
+export const ActionInfos: Record<EActionType, ActionInfo> = {
+	[EActionType.Show]: { Label: "Show", Params: [WidgetParam] },
+	[EActionType.Hide]: { Label: "Hide", Params: [WidgetParam] },
+	[EActionType.ToggleVisible]: { Label: "Show / hide", Params: [WidgetParam] },
+	[EActionType.Enable]: { Label: "Enable", Params: [WidgetParam] },
+	[EActionType.Disable]: { Label: "Disable", Params: [WidgetParam] },
+	[EActionType.EnabledFollowsCheck]: { Label: "Enabled follows check box", Params: [WidgetParam, { Key: "Check", Label: "Check box", Kind: "widget" }, { Key: "Invert", Label: "Inverted", Kind: "boolean" }] },
+	[EActionType.SetText]: { Label: "Set text", Params: [WidgetParam, { Key: "Text", Label: "Text", Kind: "text" }] },
+	[EActionType.Focus]: { Label: "Focus", Params: [WidgetParam] },
+	[EActionType.MessageBox]: { Label: "Message box", Params: [{ Key: "Text", Label: "Text", Kind: "text" }, { Key: "Title", Label: "Title", Kind: "text" }] },
+	[EActionType.CloseForm]: { Label: "Close document", Params: [{ Key: "Result", Label: "Result", Kind: "result" }] },
+	[EActionType.SetVariable]: { Label: "Set variable", Params: [{ Key: "Variable", Label: "Variable", Kind: "variable" }, { Key: "Value", Label: "Value", Kind: "text" }] },
+	[EActionType.AddToVariable]: { Label: "Add to variable", Params: [{ Key: "Variable", Label: "Variable", Kind: "variable" }, { Key: "Amount", Label: "Amount", Kind: "text" }] },
+	[EActionType.Notify]: { Label: "Notify", Params: [{ Key: "Text", Label: "Text", Kind: "text" }, { Key: "Type", Label: "Type (positive, negative, warning, info)", Kind: "text" }] },
+	[EActionType.ShowLoading]: { Label: "Show loading screen", Params: [{ Key: "Text", Label: "Message", Kind: "text" }] },
+	[EActionType.HideLoading]: { Label: "Hide loading screen", Params: [] },
+	[EActionType.ToggleFullscreen]: { Label: "Full screen on / off", Params: [] },
+	[EActionType.Navigate]: { Label: "Go to screen", Params: [{ Key: "Document", Label: "Document (manifest Id)", Kind: "text" }] },
+	[EActionType.GoBack]: { Label: "Go back", Params: [] },
+	[EActionType.CopyToClipboard]: { Label: "Copy to clipboard", Params: [{ Key: "Text", Label: "Text", Kind: "text" }] },
 };
 
-export const ActionTypes = Object.keys(ActionInfos) as ActionType[];
+export const ActionTypes = Object.keys(ActionInfos) as EActionType[];
 
 //#region actions: shared by the graph runner and UiScript's helpers, so both behave the same
 
@@ -288,26 +288,26 @@ function Execute(document: CSUiDocument, node: FGraphNode): void {
 	const p = node.Params;
 	// Text params show variables: "Score: {Score}".
 	const text = (key: string): string => Interpolate(p[key] as string, document.Variables);
-	switch (node.Type as ActionType) {
-		case ActionType.Show: Actions.Show(document, text("Widget")); break;
-		case ActionType.Hide: Actions.Hide(document, text("Widget")); break;
-		case ActionType.ToggleVisible: Actions.ToggleVisible(document, text("Widget")); break;
-		case ActionType.Enable: Actions.Enable(document, text("Widget")); break;
-		case ActionType.Disable: Actions.Disable(document, text("Widget")); break;
-		case ActionType.EnabledFollowsCheck: Actions.EnabledFollowsCheck(document, text("Widget"), text("Check"), p["Invert"] === true); break;
-		case ActionType.SetText: Actions.SetText(document, text("Widget"), text("Text")); break;
-		case ActionType.Focus: Actions.Focus(document, text("Widget")); break;
-		case ActionType.MessageBox: Actions.MessageBox(document, text("Text"), text("Title")); break;
-		case ActionType.CloseForm: Actions.CloseForm(document, text("Result") as EDialogResult); break;
-		case ActionType.SetVariable: Actions.SetVariable(document, p["Variable"] as string, p["Value"] as string); break;
-		case ActionType.AddToVariable: Actions.AddToVariable(document, p["Variable"] as string, p["Amount"] as string); break;
-		case ActionType.Notify: Actions.Notify(text("Text"), text("Type")); break;
-		case ActionType.ShowLoading: Actions.ShowLoading(text("Text")); break;
-		case ActionType.HideLoading: Actions.HideLoading(); break;
-		case ActionType.ToggleFullscreen: Actions.ToggleFullscreen(); break;
-		case ActionType.Navigate: Actions.Navigate(document, text("Document")); break;
-		case ActionType.GoBack: Actions.GoBack(document); break;
-		case ActionType.CopyToClipboard: Actions.CopyToClipboard(text("Text")); break;
+	switch (node.Type as EActionType) {
+		case EActionType.Show: Actions.Show(document, text("Widget")); break;
+		case EActionType.Hide: Actions.Hide(document, text("Widget")); break;
+		case EActionType.ToggleVisible: Actions.ToggleVisible(document, text("Widget")); break;
+		case EActionType.Enable: Actions.Enable(document, text("Widget")); break;
+		case EActionType.Disable: Actions.Disable(document, text("Widget")); break;
+		case EActionType.EnabledFollowsCheck: Actions.EnabledFollowsCheck(document, text("Widget"), text("Check"), p["Invert"] === true); break;
+		case EActionType.SetText: Actions.SetText(document, text("Widget"), text("Text")); break;
+		case EActionType.Focus: Actions.Focus(document, text("Widget")); break;
+		case EActionType.MessageBox: Actions.MessageBox(document, text("Text"), text("Title")); break;
+		case EActionType.CloseForm: Actions.CloseForm(document, text("Result") as EDialogResult); break;
+		case EActionType.SetVariable: Actions.SetVariable(document, p["Variable"] as string, p["Value"] as string); break;
+		case EActionType.AddToVariable: Actions.AddToVariable(document, p["Variable"] as string, p["Amount"] as string); break;
+		case EActionType.Notify: Actions.Notify(text("Text"), text("Type")); break;
+		case EActionType.ShowLoading: Actions.ShowLoading(text("Text")); break;
+		case EActionType.HideLoading: Actions.HideLoading(); break;
+		case EActionType.ToggleFullscreen: Actions.ToggleFullscreen(); break;
+		case EActionType.Navigate: Actions.Navigate(document, text("Document")); break;
+		case EActionType.GoBack: Actions.GoBack(document); break;
+		case EActionType.CopyToClipboard: Actions.CopyToClipboard(text("Text")); break;
 	}
 }
 
@@ -321,11 +321,11 @@ export function Chain(graph: FUiGraph, from: string, visited = new Set<string>([
 		const node = graph.Nodes.find((n) => n.Id === link.To);
 		if (!node) continue;
 		visited.add(node.Id);
-		if (node.Kind === GraphNodeKind.Group) {
+		if (node.Kind === EGraphNodeKind.Group) {
 			out.push(...GroupChain(graph, node, visited));
 			continue;
 		}
-		if (node.Kind === GraphNodeKind.Output) continue;
+		if (node.Kind === EGraphNodeKind.Output) continue;
 		out.push(node, ...Chain(graph, node.Id, visited));
 	}
 	return out;
@@ -345,8 +345,8 @@ function GroupChain(graph: FUiGraph, group: FGraphNode, visited: Set<string>): F
 
 function WalkMember(graph: FUiGraph, group: FGraphNode, node: FGraphNode, visited: Set<string>): FGraphNode[] {
 	visited.add(node.Id);
-	if (node.Kind === GraphNodeKind.Output) return Chain(graph, group.Id, visited, node.Type);
-	const out: FGraphNode[] = node.Kind === GraphNodeKind.Action ? [node] : [];
+	if (node.Kind === EGraphNodeKind.Output) return Chain(graph, group.Id, visited, node.Type);
+	const out: FGraphNode[] = node.Kind === EGraphNodeKind.Action ? [node] : [];
 	for (const link of graph.Links) {
 		if (link.From !== node.Id || visited.has(link.To)) continue;
 		const next = graph.Nodes.find((n) => n.Id === link.To);
@@ -369,8 +369,8 @@ function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean
 		if (controller instanceof CSRadioGroupController) return controller.Options.findIndex((o) => o.Value === args[0]) === option;
 		return false;
 	}
-	if (node.Params["When"] === CheckCondition.Checked) return args[0] === ECheckState.Checked;
-	if (node.Params["When"] === CheckCondition.Unchecked) return args[0] === ECheckState.Unchecked;
+	if (node.Params["When"] === ECheckCondition.Checked) return args[0] === ECheckState.Checked;
+	if (node.Params["When"] === ECheckCondition.Unchecked) return args[0] === ECheckState.Unchecked;
 	return true;
 }
 
@@ -380,12 +380,12 @@ export class GraphRunner {
 
 	public constructor(document: CSUiDocument, graph: FUiGraph) {
 		for (const node of graph.Nodes) {
-			if (node.Kind === GraphNodeKind.Event && node.Type === VariableEvent) {
+			if (node.Kind === EGraphNodeKind.Event && node.Type === VariableEvent) {
 				this.WatchVariableInternal(document, graph, node);
 				continue;
 			}
 			const widget = node.Params["Widget"] as string;
-			if (node.Kind !== GraphNodeKind.Event || !document.Find(widget)?.Controller) continue;
+			if (node.Kind !== EGraphNodeKind.Event || !document.Find(widget)?.Controller) continue;
 			const actions = Chain(graph, node.Id);
 			const controller = document.Find(widget)?.Controller;
 			this._subscriptions.push(document.On(widget, node.Type, (...args) => {
@@ -397,7 +397,7 @@ export class GraphRunner {
 	/** Runs the chain now and on every change of the variable, when the test holds (Vue, synchronously: no frame to wait). */
 	private WatchVariableInternal(document: CSUiDocument, graph: FUiGraph, node: FGraphNode): void {
 		const name = node.Params["Variable"] as string;
-		const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
+		const compare = (node.Params["Compare"] as ECompare | undefined) ?? ECompare.Any;
 		const kind = graph.Variables?.find((variable) => variable.Name === name)?.Kind;
 		const actions = Chain(graph, node.Id);
 		this._subscriptions.push(watch(() => document.Variables[name], (value) => {
@@ -415,26 +415,26 @@ export class GraphRunner {
 //#region files
 
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const Kinds: string[] = [GraphNodeKind.Event, GraphNodeKind.Action, GraphNodeKind.Group, GraphNodeKind.Output];
+const Kinds: string[] = [EGraphNodeKind.Event, EGraphNodeKind.Action, EGraphNodeKind.Group, EGraphNodeKind.Output];
 
 function ReadNode(raw: unknown): FGraphNode | null {
 	if (!IsObject(raw) || typeof raw["Id"] !== "string" || !Kinds.includes(raw["Kind"] as string) || typeof raw["Type"] !== "string") return null;
-	if (raw["Kind"] === GraphNodeKind.Action && !ActionTypes.includes(raw["Type"] as ActionType)) return null;
-	if (raw["Kind"] === GraphNodeKind.Group && raw["Type"] !== "group") return null;
+	if (raw["Kind"] === EGraphNodeKind.Action && !ActionTypes.includes(raw["Type"] as EActionType)) return null;
+	if (raw["Kind"] === EGraphNodeKind.Group && raw["Type"] !== "group") return null;
 	if (typeof raw["X"] !== "number" || typeof raw["Y"] !== "number") return null;
 	const params: Record<string, GraphParam> = {};
 	for (const [key, value] of Object.entries(IsObject(raw["Params"]) ? raw["Params"] : {})) {
 		if (typeof value === "string" || typeof value === "boolean") params[key] = value;
 	}
-	return { Id: raw["Id"], Kind: raw["Kind"] as GraphNodeKind, Type: raw["Type"], X: raw["X"], Y: raw["Y"], Params: params };
+	return { Id: raw["Id"], Kind: raw["Kind"] as EGraphNodeKind, Type: raw["Type"], X: raw["X"], Y: raw["Y"], Params: params };
 }
 
 function ReadVariables(raw: unknown[]): FGraphVariable[] {
 	const out: FGraphVariable[] = [];
 	for (const item of raw) {
-		if (!IsObject(item) || typeof item["Name"] !== "string" || item["Name"] === "" || !VariableKinds.includes(item["Kind"] as VariableKind)) continue;
+		if (!IsObject(item) || typeof item["Name"] !== "string" || item["Name"] === "" || !VariableKinds.includes(item["Kind"] as EVariableKind)) continue;
 		if (out.some((variable) => variable.Name === item["Name"])) continue;
-		const kind = item["Kind"] as VariableKind;
+		const kind = item["Kind"] as EVariableKind;
 		const value = item["Default"];
 		const variable: FGraphVariable = { Name: item["Name"], Kind: kind, Default: Coerce(kind, typeof value === "number" || typeof value === "string" || typeof value === "boolean" ? value : "") };
 		if (typeof item["Widget"] === "string") variable.Widget = item["Widget"];
@@ -465,3 +465,18 @@ export function ParseGraph(raw: unknown): FUiGraph {
 //#endregion
 
 export { GraphRunner as CSGraphRunner };
+
+/** @deprecated Use EGraphNodeKind. */
+export { EGraphNodeKind as GraphNodeKind };
+
+/** @deprecated Use EActionType. */
+export { EActionType as ActionType };
+
+/** @deprecated Use EVariableKind. */
+export { EVariableKind as VariableKind };
+
+/** @deprecated Use ECompare. */
+export { ECompare as Compare };
+
+/** @deprecated Use ECheckCondition. */
+export { ECheckCondition as CheckCondition };

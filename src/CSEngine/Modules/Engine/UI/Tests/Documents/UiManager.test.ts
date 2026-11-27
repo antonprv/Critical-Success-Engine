@@ -7,7 +7,7 @@ import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { EDialogResult } from "../../Source/Documents/DialogResult";
-import { CreateNode, NewLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, SerializeLayout, EWidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest } from "../../Source/Documents/UiManifest";
 import { CSUiManager } from "../../Source/Documents/UiManager";
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
@@ -15,7 +15,7 @@ import WinUiHost from "../../Source/Documents/WinUiHost.vue";
 
 function Menu(name: string, button = "Resume"): UiLayout {
 	const layout = NewLayout(name);
-	const node = CreateNode(WidgetType.Button, button, 10, 10);
+	const node = CreateNode(EWidgetType.Button, button, 10, 10);
 	node.Props["DialogResult"] = EDialogResult.OK;
 	layout.Root.Children!.push(node);
 	return layout;

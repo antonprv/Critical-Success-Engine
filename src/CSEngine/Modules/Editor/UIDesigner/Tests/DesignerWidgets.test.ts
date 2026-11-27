@@ -9,7 +9,7 @@ import { EventHub } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { DesignerController } from "../Source/DesignerController";
 import { type LayoutNode } from "@cse/ui";
-import { BuiltInWidgets, PropKind, WidgetRegistry } from "@cse/ui";
+import { BuiltInWidgets, EPropKind, WidgetRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 
 // A widget written by "the user": its own controller and its own Vue component.
@@ -39,7 +39,7 @@ function Registry(): WidgetRegistry {
 	return BuiltInWidgets.Extend()
 		.Register({
 			Type: "rating", Label: "Rating", Container: false, Size: [100, 20], Events: ["change"],
-			Props: [{ Key: "Max", Label: "Stars", Kind: PropKind.Number, Default: 5 }, { Key: "Value", Label: "Value", Kind: PropKind.Number, Default: 3 }],
+			Props: [{ Key: "Max", Label: "Stars", Kind: EPropKind.Number, Default: 5 }, { Key: "Value", Label: "Value", Kind: EPropKind.Number, Default: 3 }],
 			CreateController: (node) => UseControl(new RatingController(node.Props["Max"] as number, node.Props["Value"] as number)),
 			Component: Rating,
 		})
@@ -137,7 +137,7 @@ describe("the items of combo boxes and radio buttons", () => {
 	it("a widget of the user's with items but no chosen option, and no default items, still gets numbered items", async () => {
 		const registry = BuiltInWidgets.Extend().Register({
 			Type: "tags", Label: "Tags", Container: false, Size: [100, 20], Events: [],
-			Props: [{ Key: "Tags", Label: "Tags", Kind: PropKind.Items, Default: [] }],
+			Props: [{ Key: "Tags", Label: "Tags", Kind: EPropKind.Items, Default: [] }],
 			Component: Panel,
 		});
 		const wrapper = mount(WinDesigner, { props: { widgets: registry }, attachTo: document.body });

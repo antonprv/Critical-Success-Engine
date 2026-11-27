@@ -8,7 +8,7 @@ import { nextTick } from "vue";
 import WinSolutionTree from "../Source/Components/WinSolutionTree.vue";
 import { SolutionIcon, SolutionTreeController, type SolutionTreeNode } from "../Source/Controls/SolutionTreeController";
 import { UseControl } from "../Source/Core/UseControl";
-import { BuiltInWidgets, CreateNode, WidgetType } from "../Source/index";
+import { BuiltInWidgets, CreateNode, EWidgetType } from "../Source/index";
 
 const File = (id: string, label: string, extra: Partial<SolutionTreeNode> = {}): SolutionTreeNode => ({ Id: id, Label: label, Kind: "File", Children: [], ...extra });
 const Folder = (id: string, label: string, children: SolutionTreeNode[], kind = "Folder"): SolutionTreeNode => ({ Id: id, Label: label, Kind: kind, Children: children });
@@ -410,9 +410,9 @@ describe("WinSolutionTree", () => {
 
 describe("the solution tree widget", () => {
 	it("is in the designer's palette with a sample project, and makes a live controller", () => {
-		expect(BuiltInWidgets.Palette).toContain(WidgetType.SolutionTree);
-		const node = CreateNode(WidgetType.SolutionTree, "Files", 0, 0);
-		const definition = BuiltInWidgets.Get(WidgetType.SolutionTree)!;
+		expect(BuiltInWidgets.Palette).toContain(EWidgetType.SolutionTree);
+		const node = CreateNode(EWidgetType.SolutionTree, "Files", 0, 0);
+		const definition = BuiltInWidgets.Get(EWidgetType.SolutionTree)!;
 		const controller = definition.CreateController!(node) as SolutionTreeController;
 		expect(controller.VisibleNodes.map((row) => row.Node.Label)).toEqual(["Solution 'Game' (1 project)", "Game", "Content", "Main.ts"]);
 		expect(controller.RowHeight).toBe(22);

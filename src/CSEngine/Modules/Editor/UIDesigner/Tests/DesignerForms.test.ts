@@ -7,8 +7,8 @@ import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import { DesignerController } from "../Source/DesignerController";
 import { EDialogResult } from "@cse/ui";
-import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode, type UiLayout } from "@cse/ui";
-import { PropKind } from "@cse/ui";
+import { CreateNode, NewLayout, ParseLayout, SerializeLayout, EWidgetType, type LayoutNode, type UiLayout } from "@cse/ui";
+import { EPropKind } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 
 const Props = (node: LayoutNode, props: Record<string, unknown>): LayoutNode => ({ ...node, Props: { ...node.Props, ...props } as LayoutNode["Props"] });
@@ -17,25 +17,25 @@ const Props = (node: LayoutNode, props: Record<string, unknown>): LayoutNode => 
 function SignUp(script = ""): UiLayout {
 	const layout = NewLayout("Sign up");
 	layout.Script = script;
-	const window = Props(CreateNode(WidgetType.Window, "Form", 0, 0), { Title: "Sign up", AcceptButton: "OkButton", CancelButton: "CancelButton" });
+	const window = Props(CreateNode(EWidgetType.Window, "Form", 0, 0), { Title: "Sign up", AcceptButton: "OkButton", CancelButton: "CancelButton" });
 	window.Children!.push(
-		CreateNode(WidgetType.TextBox, "Name", 8, 8),
-		CreateNode(WidgetType.TextBox, "Age", 8, 40),
-		Props(CreateNode(WidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
-		Props(CreateNode(WidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
-		Props(CreateNode(WidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
+		CreateNode(EWidgetType.TextBox, "Name", 8, 8),
+		CreateNode(EWidgetType.TextBox, "Age", 8, 40),
+		Props(CreateNode(EWidgetType.Button, "OkButton", 8, 80), { Text: "OK", CausesValidation: true, DialogResult: EDialogResult.OK }),
+		Props(CreateNode(EWidgetType.Button, "CancelButton", 96, 80), { Text: "Cancel", DialogResult: EDialogResult.Cancel }),
+		Props(CreateNode(EWidgetType.Button, "Check", 184, 80), { Text: "Check", CausesValidation: true }),
 	);
-	layout.Root.Children!.push(window, CreateNode(WidgetType.TextBox, "Outside", 400, 0));
+	layout.Root.Children!.push(window, CreateNode(EWidgetType.TextBox, "Outside", 400, 0));
 	return layout;
 }
 
 describe("the new props in the designer", () => {
 	it("button DialogResult is a choice; layout files keep a valid choice and drop an unknown one", () => {
 		const designer = new DesignerController();
-		const ok = designer.Add(WidgetType.Button);
+		const ok = designer.Add(EWidgetType.Button);
 		expect(designer.SetProp(ok.Name, "DialogResult", EDialogResult.OK)).toBe(true);
 		expect(designer.SetProp(ok.Name, "DialogResult", "Maybe")).toBe(false);
-		expect(designer.Widgets.Get(WidgetType.Button)!.Props.find((p) => p.Key === "DialogResult")!.Kind).toBe(PropKind.Choice);
+		expect(designer.Widgets.Get(EWidgetType.Button)!.Props.find((p) => p.Key === "DialogResult")!.Kind).toBe(EPropKind.Choice);
 		const text = SerializeLayout(designer.Layout).replace('"DialogResult": "OK"', '"DialogResult": "Maybe"');
 		expect(ParseLayout(text).Root.Children![0]!.Props["DialogResult"]).toBe(EDialogResult.None);
 	});
@@ -43,7 +43,7 @@ describe("the new props in the designer", () => {
 	it("the details panel edits a choice with a list", async () => {
 		const wrapper = mount(WinDesigner, { attachTo: document.body });
 		const designer = (wrapper.vm as unknown as { designer: DesignerController; }).designer;
-		designer.Add(WidgetType.Button);
+		designer.Add(EWidgetType.Button);
 		await nextTick();
 		const select = wrapper.get('[data-prop="DialogResult"]');
 		expect(select.element.tagName).toBe("SELECT");

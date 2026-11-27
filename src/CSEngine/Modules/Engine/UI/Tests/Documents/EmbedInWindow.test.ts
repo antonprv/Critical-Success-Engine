@@ -5,15 +5,15 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ComboBoxController } from "../../Source/Controls/ComboBoxController";
-import { CreateNode, IsEmbeddedInWindow, NewLayout, ParseLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
+import { CreateNode, IsEmbeddedInWindow, NewLayout, ParseLayout, SerializeLayout, EWidgetType } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 function Form(embedInWindow?: false) {
 	const layout = NewLayout("Form");
-	const combo = CreateNode(WidgetType.ComboBox, "Theme", 0, 0);
+	const combo = CreateNode(EWidgetType.ComboBox, "Theme", 0, 0);
 	if (embedInWindow === false) combo.EmbedInWindow = false;
-	layout.Root.Children!.push(combo, CreateNode(WidgetType.ComboBox, "Genre", 0, 40));
+	layout.Root.Children!.push(combo, CreateNode(EWidgetType.ComboBox, "Genre", 0, 40));
 	return layout;
 }
 
@@ -39,7 +39,7 @@ describe("Embed in window bounds: a flag every widget has, on by default", () =>
 
 	it("every widget type can carry it, not only combo boxes", () => {
 		const layout = Form();
-		const label = CreateNode(WidgetType.Label, "Caption", 0, 80);
+		const label = CreateNode(EWidgetType.Label, "Caption", 0, 80);
 		label.EmbedInWindow = false;
 		layout.Root.Children!.push(label);
 		expect(ParseLayout(SerializeLayout(layout)).Root.Children!.map((node) => node.EmbedInWindow)).toEqual([undefined, undefined, false]);

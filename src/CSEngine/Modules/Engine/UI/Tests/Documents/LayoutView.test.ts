@@ -6,7 +6,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
-import { CreateNode, NewLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
+import { CreateNode, NewLayout, EWidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
@@ -15,23 +15,23 @@ enableAutoUnmount(afterEach);
 
 function EveryWidget(): UiLayout {
 	const layout = NewLayout("All");
-	const window = CreateNode(WidgetType.Window, "Win", 10, 20);
-	const group = CreateNode(WidgetType.GroupBox, "Group", 5, 5);
-	group.Children!.push(CreateNode(WidgetType.Label, "Inside", 1, 2));
+	const window = CreateNode(EWidgetType.Window, "Win", 10, 20);
+	const group = CreateNode(EWidgetType.GroupBox, "Group", 5, 5);
+	group.Children!.push(CreateNode(EWidgetType.Label, "Inside", 1, 2));
 	window.Children!.push(group);
 	layout.Root.Children!.push(window);
-	for (const type of BuiltInWidgets.Palette.filter((t) => t !== WidgetType.Window && t !== WidgetType.GroupBox)) {
+	for (const type of BuiltInWidgets.Palette.filter((t) => t !== EWidgetType.Window && t !== EWidgetType.GroupBox)) {
 		layout.Root.Children!.push(CreateNode(type, `${type}X`, 0, 0));
 	}
-	layout.Root.Children!.push({ ...CreateNode(WidgetType.Image, "Picture", 0, 0), Props: { Source: "data:image/png;base64,AA", Fit: "cover" } });
-	layout.Root.Children!.push({ ...CreateNode(WidgetType.Label, "Big", 0, 0), Props: { Text: "Big", FontSize: 20, Bold: true } });
+	layout.Root.Children!.push({ ...CreateNode(EWidgetType.Image, "Picture", 0, 0), Props: { Source: "data:image/png;base64,AA", Fit: "cover" } });
+	layout.Root.Children!.push({ ...CreateNode(EWidgetType.Label, "Big", 0, 0), Props: { Text: "Big", FontSize: 20, Bold: true } });
 	return layout;
 }
 
 describe("WinLayoutView", () => {
 	it("a window with Frameless set draws no title bar and fills the space its anchors give it", () => {
 		const layout = NewLayout("Page");
-		const window = { ...CreateNode(WidgetType.Window, "Page", 0, 0), AnchorX: "stretch", AnchorY: "stretch", Right: 0, Bottom: 0 } as ReturnType<typeof CreateNode>;
+		const window = { ...CreateNode(EWidgetType.Window, "Page", 0, 0), AnchorX: "stretch", AnchorY: "stretch", Right: 0, Bottom: 0 } as ReturnType<typeof CreateNode>;
 		window.Props["Frameless"] = true;
 		layout.Root.Children!.push(window);
 		const wrapper = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
@@ -115,7 +115,7 @@ describe("WinLayoutView size and anchors", () => {
 	it("takes the given size (else fills its host) and draws each widget at its anchors", async () => {
 		const { EAnchorMode } = await import("../../Source/Documents/Anchors");
 		const layout = NewLayout("A");
-		layout.Root.Children!.push({ ...CreateNode(WidgetType.Button, "Ok", 16, 8), AnchorX: EAnchorMode.End, AnchorY: EAnchorMode.End });
+		layout.Root.Children!.push({ ...CreateNode(EWidgetType.Button, "Ok", 16, 8), AnchorX: EAnchorMode.End, AnchorY: EAnchorMode.End });
 		const sized = mount(WinLayoutView, { props: { document: new CSUiDocument(layout), width: 640, height: 480 } });
 		const view = sized.get(".win-layout").element as HTMLElement;
 		expect([view.style.width, view.style.height]).toEqual(["640px", "480px"]);
@@ -130,8 +130,8 @@ describe("hidden widgets", () => {
 	it("a widget whose controller is not Visible isn't drawn; showing it brings it back; a window hides through its transition", async () => {
 		const layout = NewLayout("A");
 		layout.Root.Children!.push(
-			CreateNode(WidgetType.Button, "Go", 0, 0),
-			{ ...CreateNode(WidgetType.Window, "Settings", 0, 0), Props: { ...CreateNode(WidgetType.Window, "x", 0, 0).Props, Visible: false } },
+			CreateNode(EWidgetType.Button, "Go", 0, 0),
+			{ ...CreateNode(EWidgetType.Window, "Settings", 0, 0), Props: { ...CreateNode(EWidgetType.Window, "x", 0, 0).Props, Visible: false } },
 		);
 		const document = new CSUiDocument(layout);
 		const view = mount(WinLayoutView, { props: { document } });

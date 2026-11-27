@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CloneJson, IsJson } from "../../Source/Documents/Json";
-import { CreateNode, GroupOf, NewLayout, ParseLayout, PropKind, SerializeLayout, ToolkitGroup, WidgetType } from "../../Source/Documents/Layout";
+import { CreateNode, GroupOf, NewLayout, ParseLayout, EPropKind, SerializeLayout, ToolkitGroup, EWidgetType } from "../../Source/Documents/Layout";
 import { BuiltInWidgets, IsValidProp } from "../../Source/Documents/Widgets";
 import { QuasarComponentTable } from "../../Source/Quasar/QuasarTable.generated";
 import { PaletteOrder, QuasarGroups } from "../../Source/Quasar/QuasarWidgets";
@@ -26,10 +26,10 @@ describe("JSON in layouts", () => {
 	});
 
 	it("checks the JSON and rules kinds", () => {
-		expect(IsValidProp({ Key: "rows", Label: "Rows", Kind: PropKind.Json, Default: [] }, [{ a: 1 }])).toBe(true);
-		expect(IsValidProp({ Key: "rows", Label: "Rows", Kind: PropKind.Json, Default: [] }, () => 1)).toBe(false);
-		expect(IsValidProp({ Key: "rules", Label: "Rules", Kind: PropKind.Rules, Default: [] }, ["email"])).toBe(true);
-		expect(IsValidProp({ Key: "rules", Label: "Rules", Kind: PropKind.Rules, Default: [] }, "email")).toBe(false);
+		expect(IsValidProp({ Key: "rows", Label: "Rows", Kind: EPropKind.Json, Default: [] }, [{ a: 1 }])).toBe(true);
+		expect(IsValidProp({ Key: "rows", Label: "Rows", Kind: EPropKind.Json, Default: [] }, () => 1)).toBe(false);
+		expect(IsValidProp({ Key: "rules", Label: "Rules", Kind: EPropKind.Rules, Default: [] }, ["email"])).toBe(true);
+		expect(IsValidProp({ Key: "rules", Label: "Rules", Kind: EPropKind.Rules, Default: [] }, "email")).toBe(false);
 	});
 });
 
@@ -40,7 +40,7 @@ describe("Quasar widgets in layout files", () => {
 			expect(definition.OpenProps, row.Name).toBe(true);
 			expect(GroupOf(definition)).toBe(`Quasar: ${row.Group}`);
 		}
-		expect(GroupOf(BuiltInWidgets.Get(WidgetType.Button)!)).toBe(ToolkitGroup);
+		expect(GroupOf(BuiltInWidgets.Get(EWidgetType.Button)!)).toBe(ToolkitGroup);
 		// every group has its place in the palette, after the toolkit's own
 		expect(new Set(QuasarComponentTable.map((row) => row.Group))).toEqual(new Set(QuasarGroups));
 		expect(PaletteOrder(ToolkitGroup)).toBe(0);
