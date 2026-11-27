@@ -131,7 +131,7 @@ namespace CSPhysics.Trees
 		}
 
 
-		unsafe void FindPartitionBinned( ref BinnedResources resources, int start, int count,
+		unsafe void FindPartitionBinnedInternal( ref BinnedResources resources, int start, int count,
 			   out int splitIndex, out BoundingBox a, out BoundingBox b, out int leafCountA, out int leafCountB )
 		{
 			//Initialize the per-axis candidate maps.
@@ -404,12 +404,12 @@ namespace CSPhysics.Trees
 
 
 
-		unsafe void SplitSubtreesIntoChildrenBinned( ref BinnedResources resources,
+		unsafe void SplitSubtreesIntoChildrenBinnedInternal( ref BinnedResources resources,
 			int start, int count,
 			int stagingNodeIndex, ref int stagingNodesCount, out float childrenTreeletsCost )
 		{
 			Debug.Assert( count > 2 );
-			FindPartitionBinned( ref resources, start, count, out int splitIndex, out BoundingBox aBounds, out BoundingBox bBounds, out int leafCountA, out int leafCountB );
+			FindPartitionBinnedInternal( ref resources, start, count, out int splitIndex, out BoundingBox aBounds, out BoundingBox bBounds, out int leafCountA, out int leafCountB );
 
 			//Recursion bottomed out. 
 			var stagingNode = resources.StagingNodes + stagingNodeIndex;
@@ -429,7 +429,7 @@ namespace CSPhysics.Trees
 			float costA, costB;
 			if ( subtreeCountA > 1 )
 			{
-				a.Index = CreateStagingNodeBinned( ref resources, start, subtreeCountA,
+				a.Index = CreateStagingNodeBinnedInternal( ref resources, start, subtreeCountA,
 					ref stagingNodesCount, out costA );
 				costA += ComputeBoundsMetric( ref aBounds ); //An internal node was created; measure its cost.
 			}
@@ -442,7 +442,7 @@ namespace CSPhysics.Trees
 			}
 			if ( subtreeCountB > 1 )
 			{
-				b.Index = CreateStagingNodeBinned( ref resources, splitIndex, subtreeCountB,
+				b.Index = CreateStagingNodeBinnedInternal( ref resources, splitIndex, subtreeCountB,
 					ref stagingNodesCount, out costB );
 				costB += ComputeBoundsMetric( ref bBounds ); //An internal node was created; measure its cost.
 			}
@@ -456,7 +456,7 @@ namespace CSPhysics.Trees
 			childrenTreeletsCost = costA + costB;
 		}
 
-		unsafe int CreateStagingNodeBinned(
+		unsafe int CreateStagingNodeBinnedInternal(
 			ref BinnedResources resources, int start, int count,
 			ref int stagingNodeCount, out float childTreeletsCost )
 		{
@@ -483,14 +483,14 @@ namespace CSPhysics.Trees
 				return stagingNodeIndex;
 			}
 
-			SplitSubtreesIntoChildrenBinned( ref resources, start, count, stagingNodeIndex, ref stagingNodeCount, out childTreeletsCost );
+			SplitSubtreesIntoChildrenBinnedInternal( ref resources, start, count, stagingNodeIndex, ref stagingNodeCount, out childTreeletsCost );
 
 			return stagingNodeIndex;
 
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		unsafe void ReifyChildren( int internalNodeIndex, Node* stagingNodes,
+		unsafe void ReifyChildrenInternal( int internalNodeIndex, Node* stagingNodes,
 			ref QuickList<int> subtrees, ref QuickList<int> treeletInternalNodes, ref int nextInternalNodeIndexToUse )
 		{
 			Debug.Assert( subtrees.Count > 1 );
@@ -501,7 +501,7 @@ namespace CSPhysics.Trees
 				ref var child = ref Unsafe.Add( ref internalNodeChildren, i );
 				if ( child.Index >= 0 )
 				{
-					child.Index = ReifyStagingNode( internalNodeIndex, i, stagingNodes, child.Index,
+					child.Index = ReifyStagingNodeInternal( internalNodeIndex, i, stagingNodes, child.Index,
 						ref subtrees, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
 				}
 				else
@@ -529,7 +529,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		unsafe int ReifyStagingNode( int parent, int indexInParent, Node* stagingNodes, int stagingNodeIndex,
+		unsafe int ReifyStagingNodeInternal( int parent, int indexInParent, Node* stagingNodes, int stagingNodeIndex,
 		   ref QuickList<int> subtrees, ref QuickList<int> treeletInternalNodes,
 		   ref int nextInternalNodeIndexToUse )
 		{
@@ -555,11 +555,11 @@ namespace CSPhysics.Trees
 			metanode.IndexInParent = indexInParent;
 
 
-			ReifyChildren( internalNodeIndex, stagingNodes, ref subtrees, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
+			ReifyChildrenInternal( internalNodeIndex, stagingNodes, ref subtrees, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
 			return internalNodeIndex;
 		}
 
-		unsafe void ReifyStagingNodes( int treeletRootIndex, Node* stagingNodes,
+		unsafe void ReifyStagingNodesInternal( int treeletRootIndex, Node* stagingNodes,
 			ref QuickList<int> subtrees, ref QuickList<int> treeletInternalNodes, ref int nextInternalNodeIndexToUse )
 		{
 			//We take the staging node's child bounds, child indices, leaf counts, and child count.
@@ -568,7 +568,7 @@ namespace CSPhysics.Trees
 			ref var internalNode = ref Nodes[ treeletRootIndex ];
 			internalNode.A = stagingNodes->A;
 			internalNode.B = stagingNodes->B;
-			ReifyChildren( treeletRootIndex, stagingNodes, ref subtrees, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
+			ReifyChildrenInternal( treeletRootIndex, stagingNodes, ref subtrees, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
 		}
 
 
@@ -626,7 +626,7 @@ namespace CSPhysics.Trees
 			int stagingNodeCount = 0;
 
 
-			CreateStagingNodeBinned( ref resources, 0, subtreeReferences.Count, ref stagingNodeCount, out float newTreeletCost );
+			CreateStagingNodeBinnedInternal( ref resources, 0, subtreeReferences.Count, ref stagingNodeCount, out float newTreeletCost );
 			//Copy the refine flag over from the treelet root so that it persists.
 			resources.RefineFlags[ 0 ] = Metanodes[ nodeIndex ].RefineFlag;
 
@@ -639,7 +639,7 @@ namespace CSPhysics.Trees
 				//The refinement is an actual improvement.
 				//Apply the staged nodes to real nodes!
 				int nextInternalNodeIndexToUse = 0;
-				ReifyStagingNodes( nodeIndex, resources.StagingNodes, ref subtreeReferences, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
+				ReifyStagingNodesInternal( nodeIndex, resources.StagingNodes, ref subtreeReferences, ref treeletInternalNodes, ref nextInternalNodeIndexToUse );
 			}
 		}
 

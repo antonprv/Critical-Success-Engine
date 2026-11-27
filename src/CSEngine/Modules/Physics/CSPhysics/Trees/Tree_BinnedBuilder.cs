@@ -179,7 +179,7 @@ partial struct Tree
 		if ( ( Vector128.ExtractMostSignificantBits( axisIsDegenerate ) & 0b111 ) == 0b111 )
 		{
 			//Looks like all the centroids are in the same spot; there's no meaningful way to split this.
-			HandleMicrosweepDegeneracy( ref leaves, subtrees, nodes, metanodes, nodeIndex, parentNodeIndex, childIndexInParent, centroidMin, centroidMax, context, workerIndex );
+			HandleMicrosweepDegeneracyInternal( ref leaves, subtrees, nodes, metanodes, nodeIndex, parentNodeIndex, childIndexInParent, centroidMin, centroidMax, context, workerIndex );
 			return;
 		}
 
@@ -303,7 +303,7 @@ partial struct Tree
 		if ( bestLeafCountB == 0 || bestLeafCountB == totalLeafCount || bestSAH == float.MaxValue || float.IsNaN( bestSAH ) || float.IsInfinity( bestSAH ) )
 		{
 			//Some form of major problem detected! Fall back to a degenerate split.
-			HandleMicrosweepDegeneracy( ref leaves, subtrees, nodes, metanodes, nodeIndex, parentNodeIndex, childIndexInParent, centroidMin, centroidMax, context, workerIndex );
+			HandleMicrosweepDegeneracyInternal( ref leaves, subtrees, nodes, metanodes, nodeIndex, parentNodeIndex, childIndexInParent, centroidMin, centroidMax, context, workerIndex );
 			return;
 		}
 
@@ -564,7 +564,7 @@ partial struct Tree
 
 		public void Dispose( BufferPool pool ) => pool.Return( ref PrepassWorkers );
 	}
-	unsafe static void CentroidPrepassWorker( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void CentroidPrepassWorkerInternal( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(CentroidPrepassTaskContext*)untypedContext;
 		Debug.Assert( context.TaskData.WorkerCount > 1 && context.TaskData.TaskCount > 1 && context.TaskData.WorkerCount < 100 );
@@ -583,7 +583,7 @@ partial struct Tree
 		}
 	}
 
-	unsafe static BoundingBox4 MultithreadedCentroidPrepass( MultithreadBinnedBuildContext* context, Buffer<BoundingBox4> bounds, in SharedTaskData taskData, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static BoundingBox4 MultithreadedCentroidPrepassInternal( MultithreadBinnedBuildContext* context, Buffer<BoundingBox4> bounds, in SharedTaskData taskData, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var worker = ref context->Workers[ workerIndex ];
 		var workerPool = dispatcher.WorkerPools[ workerIndex ];
@@ -610,7 +610,7 @@ partial struct Tree
 		//Technically, there's potential interference from other user tasks that have nothing to do with binned building, but... not too concerned at this point.)
 		var tagValue = (uint)workerIndex | JobFilterTagHeader;
 		var jobFilter = new EqualTagFilter( tagValue );
-		context->TaskStack->For( &CentroidPrepassWorker, &taskContext, 0, taskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
+		context->TaskStack->For( &CentroidPrepassWorkerInternal, &taskContext, 0, taskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
 
 		var centroidBounds = taskContext.PrepassWorkers[ 0 ];
 		for ( int i = 1; i < activeWorkerCount; ++i )
@@ -733,7 +733,7 @@ partial struct Tree
 			binLeafCounts[ binIndex ] += subtree.LeafCount;
 		}
 	}
-	unsafe static void BinSubtreesWorker( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void BinSubtreesWorkerInternal( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(BinSubtreesTaskContext*)untypedContext;
 		Debug.Assert( context.TaskData.WorkerCount > 1 && context.TaskData.TaskCount > 1 && context.TaskData.WorkerCount < 100 );
@@ -761,7 +761,7 @@ partial struct Tree
 			context.Subtrees.Slice( start, count ), worker.BinBoundingBoxes, worker.BinCentroidBoundingBoxes, worker.BinLeafCounts, context.BinIndices.Slice( start, count ) );
 	}
 
-	unsafe static void MultithreadedBinSubtrees( MultithreadBinnedBuildContext* context,
+	unsafe static void MultithreadedBinSubtreesInternal( MultithreadBinnedBuildContext* context,
 		Vector4 centroidBoundsMin, bool useX, bool useY, Vector128<int> permuteMask, int axisIndex, Vector4 offsetToBinIndex, Vector4 maximumBinIndex,
 		Buffer<NodeChild> subtrees, Buffer<byte> subtreeBinIndices, int binCount, in SharedTaskData taskData, int workerIndex, IThreadDispatcher dispatcher )
 	{
@@ -796,7 +796,7 @@ partial struct Tree
 		//Diving into a node at this point would stall the current node and favor more (and smaller) nodes.
 		var tagValue = (uint)workerIndex | JobFilterTagHeader;
 		var jobFilter = new EqualTagFilter( tagValue );
-		context->TaskStack->For( &BinSubtreesWorker, &taskContext, 0, taskContext.TaskData.TaskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
+		context->TaskStack->For( &BinSubtreesWorkerInternal, &taskContext, 0, taskContext.TaskData.TaskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
 
 		//Unless the number of threads and bins is really huge, there's no value in attempting to multithread the final compression.
 		//(Parallel reduction is an option, but even then... I suspect the single threaded version will be faster. And it's way simpler.)
@@ -873,7 +873,7 @@ partial struct Tree
 		}
 	}
 
-	unsafe static void PartitionSubtreesWorker( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void PartitionSubtreesWorkerInternal( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var context = ref *(PartitionTaskContext*)untypedContext;
 		Buffer<byte> binIndices = context.BinIndices;
@@ -939,7 +939,7 @@ partial struct Tree
 		}
 	}
 
-	unsafe static (int subtreeCountA, int subtreeCountB) MultithreadedPartition( MultithreadBinnedBuildContext* context,
+	unsafe static (int subtreeCountA, int subtreeCountB) MultithreadedPartitionInternal( MultithreadBinnedBuildContext* context,
 		Buffer<NodeChild> subtrees, Buffer<NodeChild> subtreesNext, Buffer<byte> binIndices, int binSplitIndex, in SharedTaskData taskData, int workerIndex, IThreadDispatcher dispatcher )
 	{
 		ref var worker = ref context->Workers[ workerIndex ];
@@ -949,7 +949,7 @@ partial struct Tree
 		//Diving into a node at this point would stall the current node and favor more (and smaller) nodes.
 		var tagValue = (uint)workerIndex | JobFilterTagHeader;
 		var jobFilter = new EqualTagFilter( tagValue );
-		context->TaskStack->For( &PartitionSubtreesWorker, &taskContext, 0, taskContext.TaskData.TaskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
+		context->TaskStack->For( &PartitionSubtreesWorkerInternal, &taskContext, 0, taskContext.TaskData.TaskCount, workerIndex, dispatcher, ref jobFilter, tagValue );
 		return (taskContext.Counters.SubtreeCountA, taskContext.Counters.SubtreeCountB);
 	}
 
@@ -962,7 +962,7 @@ partial struct Tree
 		public BoundingBox4 CentroidBounds;
 		//Subtree region start index, subtree count, and usePongBuffer status are all encoded into the task id.
 	}
-	unsafe static void BinnedBuilderNodeWorker<TLeaves, TThreading>( long taskId, void* context, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void BinnedBuilderNodeWorkerInternal<TLeaves, TThreading>( long taskId, void* context, int workerIndex, IThreadDispatcher dispatcher )
 		where TLeaves : unmanaged where TThreading : unmanaged, IBinnedBuilderThreading
 	{
 		var subtreeRegionStartIndex = (int)taskId;
@@ -1025,7 +1025,7 @@ partial struct Tree
 	}
 
 
-	static unsafe void HandleMicrosweepDegeneracy<TLeaves, TThreading>( ref TLeaves leaves,
+	static unsafe void HandleMicrosweepDegeneracyInternal<TLeaves, TThreading>( ref TLeaves leaves,
 		Buffer<NodeChild> subtrees, Buffer<Node> nodes, Buffer<Metanode> metanodes, int nodeIndex, int parentNodeIndex, int childIndexInParent, Vector4 centroidMin, Vector4 centroidMax, Context<TLeaves, TThreading>* context, int workerIndex )
 		where TLeaves : unmanaged where TThreading : unmanaged, IBinnedBuilderThreading
 	{
@@ -1067,7 +1067,7 @@ partial struct Tree
 				var taskData = new SharedTaskData( mtContext->Workers.Length, 0, subtrees.Length, MinimumSubtreesPerThreadForCentroidPrepass, mtContext->GetTargetTaskCountForInnerLoop( subtreeCount ) );
 				if ( taskData.TaskCount > 1 )
 				{
-					centroidBounds = MultithreadedCentroidPrepass(
+					centroidBounds = MultithreadedCentroidPrepassInternal(
 						mtContext, boundingBoxes, taskData, workerIndex, dispatcher );
 					useST = false;
 				}
@@ -1126,7 +1126,7 @@ partial struct Tree
 			var taskData = new SharedTaskData( mtContext->Workers.Length, 0, subtrees.Length, MinimumSubtreesPerThreadForBinning, mtContext->GetTargetTaskCountForInnerLoop( subtreeCount ) );
 			if ( taskData.TaskCount > 1 )
 			{
-				MultithreadedBinSubtrees(
+				MultithreadedBinSubtreesInternal(
 				   (MultithreadBinnedBuildContext*)Unsafe.AsPointer( ref context->Threading ),
 				   centroidBounds.Min, useX, useY, permuteMask, axisIndex, offsetToBinIndex, maximumBinIndex, subtrees, subtreeBinIndices, binCount, taskData, workerIndex, dispatcher );
 				useSTForBinning = false;
@@ -1229,7 +1229,7 @@ partial struct Tree
 				var taskData = new SharedTaskData( mtContext->Workers.Length, 0, subtrees.Length, MinimumSubtreesPerThreadForPartitioning, mtContext->GetTargetTaskCountForInnerLoop( subtreeCount ) );
 				if ( taskData.TaskCount > 1 )
 				{
-					(subtreeCountA, subtreeCountB) = MultithreadedPartition(
+					(subtreeCountA, subtreeCountB) = MultithreadedPartitionInternal(
 					   (MultithreadBinnedBuildContext*)Unsafe.AsPointer( ref context->Threading ),
 					   subtrees, subtreesNext, subtreeBinIndices, splitIndex, taskData, workerIndex, dispatcher );
 					useSTForPartitioning = false;
@@ -1303,7 +1303,7 @@ partial struct Tree
 			nodePushContext.CentroidBounds = bestCentroidBoundingBoxB;
 			//Note that we use the task id to store subtree start, subtree count, and the pong buffer flag. Don't have to do that, but no reason not to use it.
 			Debug.Assert( (uint)subtreeCountB < ( 1u << 31 ), "The task id encodes start, count, and a pong flag, so we don't have room for a full 32 bits of count." );
-			var task = new Task( &BinnedBuilderNodeWorker<TLeaves, TThreading>, &nodePushContext, (long)( subtreeRegionStartIndex + subtreeCountA ) | ( (long)subtreeCountB << 32 ) | ( usePongBuffer ? 1L << 63 : 0 ) );
+			var task = new Task( &BinnedBuilderNodeWorkerInternal<TLeaves, TThreading>, &nodePushContext, (long)( subtreeRegionStartIndex + subtreeCountA ) | ( (long)subtreeCountB << 32 ) | ( usePongBuffer ? 1L << 63 : 0 ) );
 			nodeBContinuation = threading.TaskStack->AllocateContinuationAndPush( new Span<Task>( &task, 1 ), workerIndex, dispatcher, 0 );
 		}
 		if ( subtreeCountA > 1 )
@@ -1450,7 +1450,7 @@ partial struct Tree
 				if ( dispatchInternally )
 				{
 					Debug.Assert( workerIndex == 0, "If we're dispatching internally, there shouldn't be any other active workers." );
-					taskStackPointer->PushUnsafely( new Task( &BinnedBuilderWorkerEntry<Buffer<Leaf>>, &context ), 0, dispatcher );
+					taskStackPointer->PushUnsafely( new Task( &BinnedBuilderWorkerEntryInternal<Buffer<Leaf>>, &context ), 0, dispatcher );
 					TaskStack.DispatchWorkers( dispatcher, taskStackPointer, workerCount );
 				}
 				else
@@ -1467,7 +1467,7 @@ partial struct Tree
 				if ( dispatchInternally )
 				{
 					Debug.Assert( workerIndex == 0, "If we're dispatching internally, there shouldn't be any other active workers." );
-					taskStackPointer->PushUnsafely( new Task( &BinnedBuilderWorkerEntry<LeavesHandledInPostPass>, &context ), 0, dispatcher );
+					taskStackPointer->PushUnsafely( new Task( &BinnedBuilderWorkerEntryInternal<LeavesHandledInPostPass>, &context ), 0, dispatcher );
 					TaskStack.DispatchWorkers( dispatcher, taskStackPointer, workerCount );
 				}
 				else
@@ -1483,7 +1483,7 @@ partial struct Tree
 		}
 	}
 
-	unsafe static void BinnedBuilderWorkerEntry<TLeaves>( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+	unsafe static void BinnedBuilderWorkerEntryInternal<TLeaves>( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 		where TLeaves : unmanaged
 	{
 		var context = (Context<TLeaves, MultithreadBinnedBuildContext>*)untypedContext;
