@@ -98,10 +98,9 @@ describe( "DevConsoleBridge", () => {
 	} );
 
 	it( "attaches diagnostics when deferred gameplay workers start", () => {
-		const workers = Workers();
-		workers.RenderWorker = null;
-		workers.PhysicsWorker = null;
-		workers.SdfWorker = null;
+		const workers = {
+			...Workers(), RenderWorker: null, PhysicsWorker: null, SdfWorker: null,
+		};
 		const bridge = new CSDevConsoleBridge(
 			workers, () => undefined, Page().Page,
 		);

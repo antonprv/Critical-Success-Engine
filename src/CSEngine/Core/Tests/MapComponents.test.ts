@@ -285,7 +285,7 @@ it( "rejects invalid authored collision settings before spawning a body", () => 
 	const cases = [
 		{ components: [Comp( CStaticBody, { CollisionMode: "Convex" } )],
 			error: "Convex collision requires a mesh renderer." },
-		{ components: [Comp( CStaticBody, { CollisionShape: "Missing" } )],
+		{ components: [{ type: CStaticBody, props: { CollisionShape: "Missing" } }],
 			error: "Unknown simple collision preset." },
 		{ components: [
 			Comp( CStaticBody, { CollisionMode: "Convex" } ),
