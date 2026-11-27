@@ -136,6 +136,9 @@ describe( "models in the scene", () => {
 		scene.SetPose( 1, [1, 2, 3, 0, 0, 0, 1] );
 		expect( scene.Scene.children.at( -1 )!.scale.toArray() )
 			.toEqual( [2, 4, 3] );
+		scene.SetModelScale( 99, [5, 6, 7] );
+		scene.SetModelScale( 1, [5, 6, 7] );
+		expect( scene.Scene.children.at( -1 )!.scale.toArray() ).toEqual( [5, 6, 7] );
 		expect( model.Root.scale.toArray() ).toEqual( [1, 1, 1] );
 	} );
 

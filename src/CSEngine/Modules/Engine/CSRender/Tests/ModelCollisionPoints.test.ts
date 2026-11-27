@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh } from "three/webgpu";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, InstancedMesh, SkinnedMesh } from "three/webgpu";
 import { ModelCollisionPoints } from "../Source/ModelCollisionPoints";
 
 it( "uses indexed geometry from visible descendants in model local space", () => {
@@ -27,4 +27,34 @@ it( "uses indexed geometry from visible descendants in model local space", () =>
 	] );
 	expect( geometry.getAttribute( "position" ).getX( 1 ) ).toBe( 1 );
 	expect( mesh.matrixWorld.elements[12] ).toBe( 0 );
+} );
+
+it( "uses the explicit matrix of an unindexed descendant", () => {
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( "position", new Float32BufferAttribute( [1, 2, 3], 3 ) );
+	const mesh = new Mesh( geometry );
+	mesh.matrixAutoUpdate = false;
+	mesh.matrix.makeTranslation( 2, 3, 4 );
+	const root = new Group().add( new Mesh( new BufferGeometry() ), mesh );
+	expect( ModelCollisionPoints( { Root: root, Animations: [] } ) )
+		.toEqual( [3, 5, 7] );
+} );
+
+it.each( [
+	new InstancedMesh( new BufferGeometry(), undefined, 1 ),
+	new SkinnedMesh( new BufferGeometry() ),
+] )( "rejects a mesh whose vertices require runtime deformation", ( mesh ) => {
+	expect( () => ModelCollisionPoints( { Root: mesh, Animations: [] } ) )
+		.toThrow( "Collision models require ordinary meshes." );
+} );
+
+it.each( [0, 1, 2] )( "rejects a nonfinite vertex on axis %i", ( axis ) => {
+	const vertex = [1, 2, 3];
+	vertex[axis] = 3e38;
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( "position", new Float32BufferAttribute( vertex, 3 ) );
+	const mesh = new Mesh( geometry );
+	mesh.scale.setComponent( axis, 1e300 );
+	expect( () => ModelCollisionPoints( { Root: new Group().add( mesh ), Animations: [] } ) )
+		.toThrow( "Model collision contains an invalid vertex." );
 } );
