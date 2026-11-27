@@ -35,3 +35,19 @@ test(
 		await game.ExpectHud( /^Speed: 0\.0 m\/s\s+Vertical: 0\.0$/ );
 	},
 );
+
+test( "the FirstPerson player walks from the ramp onto the deck", async ( { game, page } ) => {
+	await game.Open();
+	await game.Play();
+	await game.SwitchScene( "Character test room" );
+	await game.ExpectHud( /^Floor: Floor$/, 45_000 );
+	await game.Hold( "KeyA", 1000 );
+	await page.keyboard.down( "KeyW" );
+	try {
+		await game.ExpectHud( /^Floor: Ramp$/ );
+		await game.ExpectHud( /^Floor: Deck$/ );
+	} finally {
+		await page.keyboard.up( "KeyW" );
+	}
+	await game.ExpectHud( /^Floor: Deck$/ );
+} );
