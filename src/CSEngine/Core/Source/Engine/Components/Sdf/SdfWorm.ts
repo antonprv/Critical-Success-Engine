@@ -12,7 +12,7 @@ import { Component } from "../../Core/Component";
  * swells and thins along its length. A worm, a root, a vine; with Op
  * Subtract, a burrow.
  */
-export class SdfWorm extends Component {
+export class CSdfWorm extends Component {
 	/** Metres a second the head moves. */
 	public Speed = 1.5;
 
@@ -136,3 +136,8 @@ export class SdfWorm extends Component {
 		return this.Radius * ( 1 + this.Pulse * Math.sin( length * 1.7 ) );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CSdfWorm as SdfWorm,
+};

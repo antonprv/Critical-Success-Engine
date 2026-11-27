@@ -12,27 +12,27 @@ import { Comp, Ent } from "../Core/EntityManifest";
 import { EntityPool } from "../Core/EntityPool";
 import type { Entity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
-import { CameraComponent } from "../Components/Camera/CameraComponent";
+import { CCameraComponent } from "../Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import {
-	Projectile,
+	CProjectile,
 	type IProjectileHitListener,
 } from "../Components/Physics/Projectile";
-import { RigidBody } from "../Components/Physics/PhysicsBodies";
-import { TriggerArea } from "../Components/Physics/TriggerAreas";
+import { CRigidBody } from "../Components/Physics/PhysicsBodies";
+import { CTriggerArea } from "../Components/Physics/TriggerAreas";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
 
-export { HudText, Spinner } from "./PresentationScripts";
+export { CHudText, CSpinner, HudText, Spinner } from "./PresentationScripts";
 
 /** Space = kick this rigid body upwards (the original demo's jumping ball). */
-export class JumpOnSpace extends Component {
+export class CJumpOnSpace extends Component {
 	public Impulse = 6;
 
 	public override OnInputUpdate( input: InputService ): void {
 		if ( input.ActionJustPressed( "Jump" ) ) {
-			this.Entity.RequireComponent( RigidBody )
+			this.Entity.RequireComponent( CRigidBody )
 				.ApplyLegacyImpulse( new Vec3( 0, this.Impulse, 0 ) );
 		}
 	}
@@ -42,7 +42,7 @@ export class JumpOnSpace extends Component {
  * Prints a toast + recolours the entity's mesh while something stands inside
  * the trigger volume.
  */
-export class TriggerZone extends TriggerArea {
+export class CTriggerZone extends CTriggerArea {
 	public IdleColor: FVec3Tuple = [0.2, 0.6, 0.9];
 
 	public ActiveColor: FVec3Tuple = [0.2, 0.9, 0.35];
@@ -67,7 +67,7 @@ export class TriggerZone extends TriggerArea {
  * KinematicBody pushes whatever pose is on the Transform at that moment to the
  * simulation.
  */
-export class PlatformMover extends Component {
+export class CPlatformMover extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -109,7 +109,7 @@ export class PlatformMover extends Component {
  * Click to shoot. Bullets come from a pool of `MaxBullets`; when all are in
  * flight, the oldest one is reused.
  */
-export class Shooter extends Component {
+export class CShooter extends Component {
 	public CameraName = "Camera";
 
 	public Speed = 40;
@@ -127,7 +127,7 @@ export class Shooter extends Component {
 		}
 
 		const camera = this.Engine.World.FindByName( this.CameraName )
-			?.GetComponent( CameraComponent );
+			?.GetComponent( CCameraComponent );
 
 		if ( !camera ) {
 			return;
@@ -136,14 +136,14 @@ export class Shooter extends Component {
 		const forward = camera.GetForwardDirection();
 		this._bullets ??= new EntityPool(
 			this.Engine.World,
-			Shooter.BulletInternal,
+			CShooter.BulletInternal,
 			{ MaxSize: this.MaxBullets },
 		);
 		this.ShotsFired++;
 		this._bullets.Acquire(
 			forward.Mul( 1.2 ).Add( camera.Transform.Position ),
 			( bullet ) => {
-				bullet.RequireComponent( Projectile ).Velocity.Set(
+				bullet.RequireComponent( CProjectile ).Velocity.Set(
 					forward.X * this.Speed, forward.Y * this.Speed,
 					forward.Z * this.Speed,
 				);
@@ -160,7 +160,7 @@ export class Shooter extends Component {
 				{ Mesh: MeshForShape( shape ), Color: [1, 0.8, 0.2] },
 			),
 			Comp(
-				Projectile,
+				CProjectile,
 				{
 					Radius: 0.1,
 					ApplyGravity: true,
@@ -169,7 +169,7 @@ export class Shooter extends Component {
 					Mask: ECollisionLayer.World | ECollisionLayer.Prop,
 				},
 			),
-			Comp( BulletHit ),
+			Comp( CBulletHit ),
 		] );
 	}
 }
@@ -178,7 +178,7 @@ export class Shooter extends Component {
  * Pushes rigid bodies a projectile hits (IProjectileHitListener: called once on
  * the first hit).
  */
-export class BulletHit extends Component implements IProjectileHitListener {
+export class CBulletHit extends Component implements IProjectileHitListener {
 	public PushStrength = 4;
 
 	public OnProjectileHit(
@@ -186,14 +186,23 @@ export class BulletHit extends Component implements IProjectileHitListener {
 		_normal: Vec3,
 		hit: Entity | undefined,
 	): void {
-		const body = hit?.GetComponent( RigidBody );
+		const body = hit?.GetComponent( CRigidBody );
 
 		if ( !body ) {
 			return;
 		}
 
-		const direction = this.Entity.RequireComponent( Projectile ).Velocity
+		const direction = this.Entity.RequireComponent( CProjectile ).Velocity
 			.Normalized();
 		body.ApplyImpulse( direction.Mul( this.PushStrength ), point );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CJumpOnSpace as JumpOnSpace,
+	CTriggerZone as TriggerZone,
+	CPlatformMover as PlatformMover,
+	CShooter as Shooter,
+	CBulletHit as BulletHit,
+};

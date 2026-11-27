@@ -17,14 +17,14 @@ import type { Entity } from "../../Core/Entity";
 import { Shapes } from "../../Core/Shapes";
 import { Clamp } from "../../Math/MathUtils";
 import { Vec3 } from "../../Math/Vec3";
-import { PhysicsBody } from "./PhysicsBodies";
+import { CPhysicsBody } from "./PhysicsBodies";
 
 /**
  * Non-solid sensor volume (Godot's Area3D). Override `OnBodyEntered` /
  * `OnBodyExited`. `BuildAsStatic = false` makes it follow the entity's
  * Transform.
  */
-export class TriggerArea extends PhysicsBody {
+export class CTriggerArea extends CPhysicsBody {
 	public BuildAsStatic = true;
 
 	protected override readonly ObjectKind = EPhysObjectKind.Trigger;
@@ -86,11 +86,11 @@ export class TriggerArea extends PhysicsBody {
  * Sphere and Capsule; the target is a point, so inflate the shape by its
  * radius.
  */
-export class SimpleTriggerArea extends Component {
+export class CSimpleTriggerArea extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		return PhysicsBody.ToNativeSceneProps( props );
+		return CPhysicsBody.ToNativeSceneProps( props );
 	}
 
 	public Shape: FPhysicsShapeDescriptor = Shapes.Box( 2, 2, 2 );
@@ -201,7 +201,7 @@ export class SimpleTriggerArea extends Component {
 
 		switch ( shape.shape ) {
 			case EPhysShape.Box:
-				return SimpleTriggerArea.SegmentIntersectsBoxInternal(
+				return CSimpleTriggerArea.SegmentIntersectsBoxInternal(
 					from,
 					to,
 					new Vec3(
@@ -211,13 +211,13 @@ export class SimpleTriggerArea extends Component {
 					),
 				);
 			case EPhysShape.Sphere:
-				return SimpleTriggerArea.SegmentIntersectsSphereInternal(
+				return CSimpleTriggerArea.SegmentIntersectsSphereInternal(
 					from,
 					to,
 					shape.radius,
 				);
 			case EPhysShape.Capsule:
-				return SimpleTriggerArea.SegmentSegmentDistanceSquaredInternal(
+				return CSimpleTriggerArea.SegmentSegmentDistanceSquaredInternal(
 					from, to, new Vec3( 0, 0, -shape.cylinderLength * 0.5 ),
 					new Vec3( 0, 0, shape.cylinderLength * 0.5 ),
 				) <= shape.radius * shape.radius;
@@ -236,19 +236,19 @@ export class SimpleTriggerArea extends Component {
 		const direction = to.Sub( from );
 		const range = { enter: 0, exit: 1 };
 
-		return SimpleTriggerArea.ClipAxisInternal(
+		return CSimpleTriggerArea.ClipAxisInternal(
 			from.X,
 			direction.X,
 			halfExtents.X,
 			range,
 		)
-			&& SimpleTriggerArea.ClipAxisInternal(
+			&& CSimpleTriggerArea.ClipAxisInternal(
 				from.Y,
 				direction.Y,
 				halfExtents.Y,
 				range,
 			)
-			&& SimpleTriggerArea.ClipAxisInternal(
+			&& CSimpleTriggerArea.ClipAxisInternal(
 				from.Z,
 				direction.Z,
 				halfExtents.Z,
@@ -373,3 +373,9 @@ export class SimpleTriggerArea extends Component {
 
 	//#endregion
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CTriggerArea as TriggerArea,
+	CSimpleTriggerArea as SimpleTriggerArea,
+};

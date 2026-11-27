@@ -21,7 +21,7 @@ import type { FBodyState } from "../../Services/PhysicsService";
  * project): collision layer/mask fields and registering/removing the body with
  * the physics world under this entity's id.
  */
-export abstract class PhysicsBody extends Component {
+export abstract class CPhysicsBody extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -98,7 +98,7 @@ export abstract class PhysicsBody extends Component {
  * Immobile level geometry (Godot StaticBody3D wrapper). Any shape, including
  * Shapes.TriangleMesh. Baked into the broadphase - never moves.
  */
-export class StaticBody extends PhysicsBody {
+export class CStaticBody extends CPhysicsBody {
 	protected readonly BodyType = EPhysBodyType.Static;
 }
 
@@ -106,7 +106,7 @@ export class StaticBody extends PhysicsBody {
  * Regular dynamic object (Godot RigidBody3D wrapper): the simulation owns its
  * pose, this component copies it onto the Transform.
  */
-export class RigidBody extends PhysicsBody {
+export class CRigidBody extends CPhysicsBody {
 	public Mass = 1;
 
 	/** Sweep-based collision for fast, small bodies. */
@@ -238,7 +238,7 @@ export class RigidBody extends PhysicsBody {
  * physics step the pose is pushed to the simulation, which derives velocity
  * from the movement since last time.
  */
-export class KinematicBody extends PhysicsBody {
+export class CKinematicBody extends CPhysicsBody {
 	protected readonly BodyType = EPhysBodyType.Kinematic;
 
 	public override OnPhysicsSync(): void {
@@ -264,3 +264,11 @@ export class KinematicBody extends PhysicsBody {
 		);
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CPhysicsBody as PhysicsBody,
+	CStaticBody as StaticBody,
+	CRigidBody as RigidBody,
+	CKinematicBody as KinematicBody,
+};

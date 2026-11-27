@@ -16,11 +16,11 @@ import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
  * (the floor, with SmoothUnion: a fillet that slides along with it). Give
  * the entity a body of the same size for the physics.
  */
-export class SdfBody extends Component {
+export class CSdfBody extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const params = props["Params"] as SdfBody["Params"] | undefined;
+		const params = props["Params"] as CSdfBody["Params"] | undefined;
 
 		return params ? {
 			...props,
@@ -102,3 +102,8 @@ export class SdfBody extends Component {
 		}
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CSdfBody as SdfBody,
+};

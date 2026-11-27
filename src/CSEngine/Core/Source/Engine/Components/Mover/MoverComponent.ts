@@ -8,8 +8,8 @@ import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import type { InputService } from "../../Services/InputService";
 import type { UiService } from "../../Services/UiService";
-import { CameraComponent } from "../Camera/CameraComponent";
-import { CharacterBody } from "../Physics/CharacterBody";
+import { CCameraComponent } from "../Camera/CameraComponent";
+import { CCharacterBody } from "../Physics/CharacterBody";
 import { MovementMotor } from "./MovementMotor";
 import { CreateMovementPreset } from "./MovementPresets";
 import {
@@ -41,7 +41,7 @@ const PresetKeys: readonly ( readonly [string, EMovementPreset] )[] = [
 	["Digit5", EMovementPreset.QuakeStrafeDoom2016],
 ];
 
-export class MoverComponent extends CharacterBody {
+export class CMoverComponent extends CCharacterBody {
 	public RotationSpeed = 6;
 
 	public Profile: IMovementProfile | null = null;
@@ -76,7 +76,7 @@ export class MoverComponent extends CharacterBody {
 
 	private _currentMode = EMovementPreset.QuakeStrafeDoom2016;
 
-	private _camera: CameraComponent | undefined;
+	private _camera: CCameraComponent | undefined;
 
 	private readonly _inputDirection = new Vec3();
 
@@ -134,7 +134,7 @@ export class MoverComponent extends CharacterBody {
 
 	public override Start(): void {
 		const cameraEntity = this.Engine.World.FindByName( this.CameraName );
-		this._camera = cameraEntity?.GetComponent( CameraComponent );
+		this._camera = cameraEntity?.GetComponent( CCameraComponent );
 		this.HandToPhysicsInternal();
 	}
 
@@ -406,7 +406,7 @@ export class MoverComponent extends CharacterBody {
 		const inPhysics = this.MoveInPhysics
 			&& this._currentMode !== EMovementPreset.Custom
 			&& this.BuildTraitsForPreset
-				=== MoverComponent.prototype.BuildTraitsForPreset;
+				=== CMoverComponent.prototype.BuildTraitsForPreset;
 
 		if ( !inPhysics && !this.bIsInPhysics ) {
 			return;
@@ -509,3 +509,8 @@ export class MoverComponent extends CharacterBody {
 
 	//#endregion
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CMoverComponent as MoverComponent,
+};

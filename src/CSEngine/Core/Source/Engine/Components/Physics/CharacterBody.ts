@@ -9,7 +9,7 @@ import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
-import { PhysicsBody } from "./PhysicsBodies";
+import { CPhysicsBody } from "./PhysicsBodies";
 
 /**
  * Kinematic capsule character (port of Godot CharacterBody3D wrapper): set
@@ -18,7 +18,7 @@ import { PhysicsBody } from "./PhysicsBodies";
  * OnPhysicsSync, so scripts see the same sequence of values as with Godot's
  * synchronous call, one step later.
  */
-export class CharacterBody extends PhysicsBody {
+export class CCharacterBody extends CPhysicsBody {
 	/**
 	 * Total capsule height including both caps (Godot CapsuleShape3D.Height);
 	 * `Radius` is the cap/cylinder radius.
@@ -179,3 +179,8 @@ export class CharacterBody extends PhysicsBody {
 		this.Transform.Rotation.CopyFrom( rotation );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CCharacterBody as CharacterBody,
+};

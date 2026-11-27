@@ -16,13 +16,13 @@ import type { IEngineContext } from "./Core/EngineContext";
 import type { FProjectInput } from "./Input/InputActions";
 import { GetPageUi, type IPageUi } from "./Core/PageUi";
 import { ModuleInterface } from "./Modules/ModuleManager";
-import { CameraComponent, FixedCamera } from "./Components/Camera/CameraComponent";
-import { StrategyCamera } from "./Components/Camera/StrategyCamera";
-import { Follower } from "./Components/Follower";
-import { Light } from "./Components/Light";
+import { CCameraComponent, CFixedCamera } from "./Components/Camera/CameraComponent";
+import { CStrategyCamera } from "./Components/Camera/StrategyCamera";
+import { CFollower } from "./Components/Follower";
+import { CLight } from "./Components/Light";
 import { CMaterial } from "./Components/Material";
 import { CMeshRenderer } from "./Components/MeshRenderer";
-import { HudText, Spinner } from "./Gameplay/PresentationScripts";
+import { CHudText, CSpinner } from "./Gameplay/PresentationScripts";
 import { SceneRegistry } from "./Scenes/SceneRegistry";
 
 /**
@@ -85,8 +85,15 @@ export default class EngineModule extends ModuleInterface {
 
 	public override StartupModule(): void {
 		for ( const [name, component] of Object.entries( {
-			CameraComponent, CMaterial, FixedCamera, Follower, HudText, Light,
-			MeshRenderer: CMeshRenderer, Spinner, StrategyCamera,
+			CameraComponent: CCameraComponent,
+			CMaterial,
+			FixedCamera: CFixedCamera,
+			Follower: CFollower,
+			HudText: CHudText,
+			Light: CLight,
+			MeshRenderer: CMeshRenderer,
+			Spinner: CSpinner,
+			StrategyCamera: CStrategyCamera,
 		} ) ) {
 			this.Scenes.RegisterMapComponent( name, component );
 		}

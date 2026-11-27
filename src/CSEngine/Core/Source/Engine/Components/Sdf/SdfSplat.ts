@@ -10,7 +10,7 @@ import { Component } from "../../Core/Component";
 import type { Entity } from "../../Core/Entity";
 import { Vec3 } from "../../Math/Vec3";
 import {
-	Projectile,
+	CProjectile,
 	type IProjectileHitListener,
 } from "../Physics/Projectile";
 
@@ -22,7 +22,7 @@ import {
  * Engine.Sdf.SplatNative leaves an edit flattened against the surface. Any
  * number thrown pile up (the oldest fold into the world's base).
  */
-export class SdfSplat extends Component implements IProjectileHitListener {
+export class CSdfSplat extends Component implements IProjectileHitListener {
 	/** Its size (the edit it leaves keeps this volume). */
 	public Radius = 0.25;
 
@@ -77,7 +77,7 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 			return;
 		}
 
-		const velocity = this.Entity.RequireComponent( Projectile ).Velocity;
+		const velocity = this.Entity.RequireComponent( CProjectile ).Velocity;
 		const speed = velocity.Length();
 		// longer along its flight, thinner across (its volume kept)
 		const along = this.Radius * ( 1 + speed * this.Stretch );
@@ -155,3 +155,8 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 		}
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CSdfSplat as SdfSplat,
+};

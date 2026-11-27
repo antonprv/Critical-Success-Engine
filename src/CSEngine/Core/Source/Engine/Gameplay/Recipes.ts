@@ -12,7 +12,7 @@ import { Comp, Ent } from "../Core/EntityManifest";
 import type { Entity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
-import { MoverComponent } from "../Components/Mover/MoverComponent";
+import { CMoverComponent } from "../Components/Mover/MoverComponent";
 import {
 	Doom3FrictionTrait, Doom3GroundAccelTrait, GravityTrait, JumpTrait,
 	StrafeAirControlTrait,
@@ -22,9 +22,9 @@ import {
 	type IMovementTrait,
 	type FMovementContext,
 } from "../Components/Mover/MovementTypes";
-import { CharacterBody } from "../Components/Physics/CharacterBody";
-import { RigidBody } from "../Components/Physics/PhysicsBodies";
-import { TriggerArea } from "../Components/Physics/TriggerAreas";
+import { CCharacterBody } from "../Components/Physics/CharacterBody";
+import { CRigidBody } from "../Components/Physics/PhysicsBodies";
+import { CTriggerArea } from "../Components/Physics/TriggerAreas";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
@@ -35,7 +35,7 @@ import type { InputService } from "../Services/InputService";
  * KinematicBody (it moves the Transform, the body then reports that pose to the
  * physics world).
  */
-export class Door extends Component {
+export class CDoor extends Component {
 	public PlayerName = "Player";
 
 	public TriggerDistance = 4;
@@ -77,7 +77,7 @@ export class Door extends Component {
  * Drops a physics crate above this entity every few seconds; once `MaxCrates`
  * exist, the oldest one disappears.
  */
-export class CrateSpawner extends Component {
+export class CCrateSpawner extends Component {
 	public IntervalSeconds = 2;
 
 	public MaxCrates = 10;
@@ -116,7 +116,7 @@ export class CrateSpawner extends Component {
 					{ Mesh: MeshForShape( shape ), Color: [0.75, 0.55, 0.3] },
 				),
 				Comp(
-					RigidBody,
+					CRigidBody,
 					{ Shape: shape, Mass: 1, Layer: ECollisionLayer.Prop },
 				),
 			],
@@ -132,7 +132,7 @@ export class CrateSpawner extends Component {
  * Sends the player back to a spawn point when they get closer than `Radius`
  * (move this entity with PlatformMover for a patrol).
  */
-export class Hazard extends Component {
+export class CHazard extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -162,7 +162,7 @@ export class Hazard extends Component {
 			return;
 		}
 
-		player.GetComponent( CharacterBody )
+		player.GetComponent( CCharacterBody )
 			?.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
 		this.Engine.Ui.Toast( "Ouch!" );
 	}
@@ -205,7 +205,7 @@ export class DoubleJumpTrait extends MovementTrait {
  * The QuakeStrafeDoom2016 preset's traits plus a double jump. Use it with
  * `InitialMode: MovementPreset.Custom`.
  */
-export class DoubleJumpMover extends MoverComponent {
+export class CDoubleJumpMover extends CMoverComponent {
 	protected override GetCustomTraits(): IMovementTrait[] {
 		return [
 			new GravityTrait(),
@@ -224,11 +224,11 @@ export class DoubleJumpMover extends MoverComponent {
  * callbacks run inside the physics step, right before every OnPhysicsUpdate -
  * which is exactly where the mover reads its velocity.
  */
-export class LaunchPad extends TriggerArea {
+export class CLaunchPad extends CTriggerArea {
 	public Speed = 14;
 
 	protected override OnBodyEntered( body: Entity ): void {
-		const mover = body.GetComponent( MoverComponent );
+		const mover = body.GetComponent( CMoverComponent );
 
 		if ( mover ) {
 			mover.Velocity.Z = this.Speed;
@@ -240,7 +240,7 @@ export class LaunchPad extends TriggerArea {
  * Hold Left Shift to run faster. Works by scaling the mover's profile (the
  * profile is shared by all movement modes).
  */
-export class Sprint extends Component {
+export class CSprint extends Component {
 	public Multiplier = 1.6;
 
 	/** The input action that sprints (Shift, the left stick's click). */
@@ -248,10 +248,10 @@ export class Sprint extends Component {
 
 	private _baseSpeed = 0;
 
-	private _mover!: MoverComponent;
+	private _mover!: CMoverComponent;
 
 	public override Start(): void {
-		this._mover = this.Entity.RequireComponent( MoverComponent );
+		this._mover = this.Entity.RequireComponent( CMoverComponent );
 		// the mover created its profile in Awake, which ran before every Start
 		this._baseSpeed = this._mover.Profile!.MaxSpeed;
 	}
@@ -262,3 +262,13 @@ export class Sprint extends Component {
 		) ? this.Multiplier : 1 );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CDoor as Door,
+	CCrateSpawner as CrateSpawner,
+	CHazard as Hazard,
+	CDoubleJumpMover as DoubleJumpMover,
+	CLaunchPad as LaunchPad,
+	CSprint as Sprint,
+};

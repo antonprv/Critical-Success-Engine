@@ -14,7 +14,7 @@ import { LegacyToBlenderVector } from "../Math/WorldBasis";
  * drift apart on screen. Typical use: the little "forward" marker on the player
  * capsule.
  */
-export class Follower extends Component {
+export class CFollower extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -67,3 +67,8 @@ export class Follower extends Component {
 		this.Transform.Rotation.CopyFrom( rotation );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CFollower as Follower,
+};

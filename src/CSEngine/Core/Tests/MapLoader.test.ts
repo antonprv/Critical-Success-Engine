@@ -682,9 +682,7 @@ it( "resolves core map components without project registrations", async () => {
 	} );
 
 	expect( manifest.entities[0]?.components.map( ( entry ) => entry.type.name ) )
-		.toEqual( types.map( ( type ) => (
-			type === "MeshRenderer" ? "CMeshRenderer" : type
-		) ) );
+		.toEqual( types.map( ( type ) => "C" + type ) );
 	for ( const type of [
 		"RigidBody", "MoverComponent", "SdfBody", "CSharpComponent",
 		"JumpOnSpace", "PlatformMover", "Shooter", "TriggerZone",

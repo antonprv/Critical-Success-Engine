@@ -11,7 +11,7 @@ import { CMeshRenderer } from "./MeshRenderer";
  * hidden as the entity is. Many of them are drawn with Forward+ (clustered
  * lights, CSRender's Auto lighting); few, with Forward.
  */
-export class Light extends CMeshRenderer {
+export class CLight extends CMeshRenderer {
 	public Kind: "Point" | "Spot" = "Point";
 
 	/** Candela (three.js's units). */
@@ -40,3 +40,8 @@ export class Light extends CMeshRenderer {
 		super.Awake();
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CLight as Light,
+};

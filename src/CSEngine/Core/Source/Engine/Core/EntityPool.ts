@@ -25,7 +25,7 @@ export interface FEntityPoolOptions {
 /**
  * Marks an entity as owned by a pool, so `Despawn` knows to return it there.
  */
-export class PooledEntity extends Component {
+export class CPooledEntity extends Component {
 	public Pool: EntityPool | null = null;
 }
 
@@ -133,7 +133,7 @@ export class EntityPool {
 					? LegacyToBlenderRotation( manifest.rotation )
 					: manifest.rotation } ) },
 		);
-		entity.AddComponent( new PooledEntity() ).Pool = this;
+		entity.AddComponent( new CPooledEntity() ).Pool = this;
 		prepare?.( entity );
 		this._active.push( entity );
 		return entity;
@@ -162,7 +162,7 @@ export class EntityPool {
 
 /** Returns a pooled entity to its pool, or destroys any other entity. */
 export function Despawn( entity: Entity ): void {
-	const pool = entity.GetComponent( PooledEntity )?.Pool;
+	const pool = entity.GetComponent( CPooledEntity )?.Pool;
 
 	if ( pool ) {
 		pool.Release( entity );
@@ -174,3 +174,8 @@ export function Despawn( entity: Entity ): void {
 
 /** @deprecated Use FEntityPoolOptions. */
 export type { FEntityPoolOptions as EntityPoolOptions };
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CPooledEntity as PooledEntity,
+};

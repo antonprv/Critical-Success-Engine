@@ -98,3 +98,14 @@ it("discovers a component inheriting the previous renderer export", () => {
 	]);
 	expect(session.Catalog.map(({ Name }) => Name)).toEqual(["CMeshRenderer", "CProjectRenderer"]);
 });
+
+it("shows exposed fields for a legacy map key after a component rename", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "legacy", name: "Legacy", description: "",
+		entities: [{ localEntityId: "camera", name: "Camera", components: [{ type: "CameraComponent", props: { Fov: 65 } }] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new EditorSession(scene);
+	session.SetTypes(TypeBodies("export class CCameraComponent extends Component {\n @Expose\n public Fov = 60;\n}\nexport { CCameraComponent as CameraComponent };", "ts"));
+	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "CameraComponent.Fov", Text: "65" }));
+});

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ComponentCatalog, type ComponentKind } from "./Components";
+import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { SceneClipboard } from "./SceneClipboard";
@@ -102,6 +102,10 @@ export class EditorSession {
 			if (entry.Language !== "ts") continue;
 			const key = entry.DisplayName ?? DefaultComponentDisplayName(entry.Name);
 			if (!this._types.has(key)) this._types.set(key, entry);
+		}
+		for (const [name, alias] of ComponentExportAliases(typescript.join("\n"))) {
+			const entry = this._types.get(name);
+			if (entry?.Language === "ts" && !this._types.has(alias)) this._types.set(alias, entry);
 		}
 		if (entries.length > 0) {
 			this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"))

@@ -6,7 +6,7 @@ import { Quat } from "../Math/Quat";
 import type { UiService } from "../Services/UiService";
 
 /** Static text lines on the HUD. */
-export class HudText extends Component {
+export class CHudText extends Component {
 	public Lines: string[] = [];
 
 	public override OnUIUpdate( ui: UiService ): void {
@@ -33,7 +33,7 @@ export class HudText extends Component {
  * Spins an entity around Z (script-driven transform, no physics) - the simplest
  * possible Update example.
  */
-export class Spinner extends Component {
+export class CSpinner extends Component {
 	public RadiansPerSecond = 1;
 
 	// this frame's turn, kept: an Update that makes nothing has nothing for
@@ -46,3 +46,9 @@ export class Spinner extends Component {
 		);
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CHudText as HudText,
+	CSpinner as Spinner,
+};

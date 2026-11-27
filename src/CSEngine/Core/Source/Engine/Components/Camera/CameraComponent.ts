@@ -22,7 +22,7 @@ import type { ICameraSource } from "../../Services/RenderService";
  * the mover steers by `GetForwardDirection` / `GetRightDirection`. Public
  * poses/directions use Blender axes: +Y forward, +Z up.
  */
-export class CameraComponent extends Component implements ICameraSource {
+export class CCameraComponent extends Component implements ICameraSource {
 	public TargetName = "Player";
 
 	public MouseSensitivity = 0.1;
@@ -255,7 +255,7 @@ export class CameraComponent extends Component implements ICameraSource {
  * A camera that never moves: put it at `Transform.Position`, looking at
  * `LookAt`.
  */
-export class FixedCamera extends Component implements ICameraSource {
+export class CFixedCamera extends Component implements ICameraSource {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -311,3 +311,9 @@ export class FixedCamera extends Component implements ICameraSource {
 
 	private _from: number[] = [];
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CCameraComponent as CameraComponent,
+	CFixedCamera as FixedCamera,
+};

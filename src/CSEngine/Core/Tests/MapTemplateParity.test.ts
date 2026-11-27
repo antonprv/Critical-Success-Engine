@@ -21,7 +21,6 @@ import {
 import type { FSceneManifest } from "../Source/Engine/Core/EntityManifest";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { CMeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 
 const Cases: [string, string, FSceneManifest][] = [
 	["Blank", "BouncingBall", BouncingBallScene],
@@ -40,11 +39,11 @@ it.each( Cases )(
 		);
 		const authored = ReadMapDocument( readFileSync( path, "utf8" ) );
 		const registry = new SceneRegistry();
-		registry.RegisterMapComponent( "MeshRenderer", CMeshRenderer );
 
 		for ( const entity of scene.entities ) {
 			for ( const { type } of entity.components ) {
 				registry.RegisterMapComponent( type.name, type );
+				registry.RegisterMapComponent( type.name.replace( /^C(?=[A-Z])/, "" ), type );
 			}
 		}
 		const expected = {
@@ -66,7 +65,6 @@ it( "preserves the PerfSuite map catalog and scene data", () => {
 	const root = resolve( import.meta.dirname, "../../../Perf/PerfSuite" );
 	const maps = ReadProjectMaps( root, false );
 	const registry = new SceneRegistry();
-	registry.RegisterMapComponent( "MeshRenderer", CMeshRenderer );
 
 	expect( maps.map( ( map ) => map.asset.id ) )
 		.toEqual( PerfScenes.map( ( scene ) => scene.id ) );
@@ -74,6 +72,7 @@ it( "preserves the PerfSuite map catalog and scene data", () => {
 		for ( const entity of scene.entities ) {
 			for ( const { type } of entity.components ) {
 				registry.RegisterMapComponent( type.name, type );
+				registry.RegisterMapComponent( type.name.replace( /^C(?=[A-Z])/, "" ), type );
 			}
 		}
 		const authored = ReadMapDocument( readFileSync( maps[index]!.file, "utf8" ) );

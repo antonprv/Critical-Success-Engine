@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type EngineModule from "../../Engine/EngineModule";
-import { KinematicBody, RigidBody, StaticBody } from "../../Engine/Components/Physics/PhysicsBodies";
-import { MoverComponent } from "../../Engine/Components/Mover/MoverComponent";
+import { CKinematicBody, CRigidBody, CStaticBody } from "../../Engine/Components/Physics/PhysicsBodies";
+import { CMoverComponent } from "../../Engine/Components/Mover/MoverComponent";
 import {
-	JumpOnSpace, PlatformMover, Shooter, TriggerZone,
+	CJumpOnSpace, CPlatformMover, CShooter, CTriggerZone,
 } from "../../Engine/Gameplay/Scripts";
 import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
@@ -22,8 +22,14 @@ export default class PhysicsModule extends ModuleInterface {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			JumpOnSpace, KinematicBody, MoverComponent, PlatformMover,
-			RigidBody, Shooter, StaticBody, TriggerZone,
+			JumpOnSpace: CJumpOnSpace,
+			KinematicBody: CKinematicBody,
+			MoverComponent: CMoverComponent,
+			PlatformMover: CPlatformMover,
+			RigidBody: CRigidBody,
+			Shooter: CShooter,
+			StaticBody: CStaticBody,
+			TriggerZone: CTriggerZone,
 		} ) ) {
 			Scenes.RegisterMapComponent( name, component );
 		}

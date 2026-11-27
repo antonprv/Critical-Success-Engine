@@ -11,7 +11,7 @@ import { Shapes } from "../../Core/Shapes";
 import { Despawn } from "../../Core/EntityPool";
 import { Vec3 } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
-import { PhysicsBody } from "./PhysicsBodies";
+import { CPhysicsBody } from "./PhysicsBodies";
 import { DefaultGravity } from "../../../Workers/Common/EngineConstants";
 
 /**
@@ -40,7 +40,7 @@ function IsHitListener(
  * sweep.
  * Velocity and hit callback vectors use Blender world axes (+Y forward, Z up).
  */
-export class Projectile extends PhysicsBody {
+export class CProjectile extends CPhysicsBody {
 	public Radius = 0.05;
 
 	public MaxLifetimeSeconds = 5;
@@ -166,3 +166,8 @@ export class Projectile extends PhysicsBody {
 			} );
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CProjectile as Projectile,
+};

@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type EngineModule from "../../Engine/EngineModule";
-import { SdfBody } from "../../Engine/Components/Sdf/SdfBody";
-import { SdfWorm } from "../../Engine/Components/Sdf/SdfWorm";
+import { CSdfBody } from "../../Engine/Components/Sdf/SdfBody";
+import { CSdfWorm } from "../../Engine/Components/Sdf/SdfWorm";
 import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
@@ -19,7 +19,7 @@ export default class SdfModule extends ModuleInterface {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			SdfBody, SdfWorm,
+			SdfBody: CSdfBody, SdfWorm: CSdfWorm,
 		} ) ) {
 			Scenes.RegisterMapComponent( name, component );
 		}

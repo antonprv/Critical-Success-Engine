@@ -8,7 +8,7 @@ import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import type { InputService } from "../../Services/InputService";
-import { CameraComponent } from "./CameraComponent";
+import { CCameraComponent } from "./CameraComponent";
 
 /**
  * A top-down view as in Baldur's Gate 3, Divinity: Original Sin 2 or Solasta
@@ -21,7 +21,7 @@ import { CameraComponent } from "./CameraComponent";
  * gamepad's right stick moves the view, its d-pad zooms. The mover walks
  * relative to it, like any camera.
  */
-export class StrategyCamera extends CameraComponent {
+export class CStrategyCamera extends CCameraComponent {
 	/**
 	 * Distance from the focus along the view; the wheel changes it between
 	 * ZoomMin and ZoomMax.
@@ -259,3 +259,8 @@ export class StrategyCamera extends CameraComponent {
 		this.Following = false;
 	}
 }
+
+/** @deprecated Use the C-prefixed component names. */
+export {
+	CStrategyCamera as StrategyCamera,
+};
