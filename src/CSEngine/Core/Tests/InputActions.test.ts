@@ -1,10 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as InputActionsApi from "../Source/Engine/Input/InputActions";
+import * as InputBindingsApi from "../Source/Engine/Input/InputBindings";
 import { describe, expect, it } from "vitest";
 import {
-	InputMap,
-	InputSystem,
+	CSInputMap,
+	CSInputSystem,
 	PadAxes,
 	PadButtons,
 	ParseInputManifest,
@@ -231,8 +233,8 @@ describe( "InputMap: one action map and what presses its actions", () => {
 		"starts from the map's defaults; nothing of its own (the engine "
 			+ "defines no actions)",
 		() => {
-			expect( new InputMap().Actions ).toEqual( [] );
-			const map = new InputMap( City.ActionMaps[0]!.Actions );
+			expect( new CSInputMap().Actions ).toEqual( [] );
+			const map = new CSInputMap( City.ActionMaps[0]!.Actions );
 			expect( map.Actions.map( ( a ) => a.Name ) )
 				.toEqual( ["MoveForward", "Jump", "EnterCar"] );
 			expect( map.Binding( "MoveForward" ) )
@@ -252,7 +254,7 @@ describe( "InputMap: one action map and what presses its actions", () => {
 		"Codes is asked again after every change of a binding (it is kept "
 			+ "between them)",
 		() => {
-			const map = new InputMap( City.ActionMaps[0]!.Actions );
+			const map = new CSInputMap( City.ActionMaps[0]!.Actions );
 			const before = map.Codes( "Jump" );
 			expect( map.Codes( "Jump" ) ).toBe( before );
 			map.Rebind( "Jump", "KeyboardPrimary", "KeyJ" );
@@ -267,7 +269,7 @@ describe( "InputMap: one action map and what presses its actions", () => {
 	it(
 		"the map in force follows the manifest and the action map in use",
 		() => {
-			const system = new InputSystem();
+			const system = new CSInputSystem();
 			system.Register( "City", City );
 			system.UseManifest( "City" );
 			const onFoot = system.Map;
@@ -285,7 +287,7 @@ describe( "InputMap: one action map and what presses its actions", () => {
 		"rebinds main, spare and gamepad; resets one or all; saves and loads "
 			+ "(skipping what doesn't fit)",
 		() => {
-			const map = new InputMap( City.ActionMaps[0]!.Actions );
+			const map = new CSInputMap( City.ActionMaps[0]!.Actions );
 			map.Rebind( "Jump", "KeyboardPrimary", "KeyJ" );
 			map.Rebind( "Jump", "KeyboardSecondary", "Numpad0" );
 			map.Rebind( "Jump", "Gamepad", "Pad:B" );
@@ -301,7 +303,7 @@ describe( "InputMap: one action map and what presses its actions", () => {
 			// an empty slot binds nothing
 			expect( map.Codes( "Jump" ) ).toEqual( ["Pad:A"] );
 			map.Reset();
-			const other = new InputMap( City.ActionMaps[0]!.Actions );
+			const other = new CSInputMap( City.ActionMaps[0]!.Actions );
 			other.Load(
 				{
 					...saved,
@@ -325,7 +327,7 @@ describe(
 		+ "maps (level 2)",
 	() => {
 		function System() {
-			const system = new InputSystem();
+			const system = new CSInputSystem();
 			system.Register( "City", City );
 			system.Register( "Arena", Arena );
 			return system;
@@ -334,7 +336,7 @@ describe(
 		it(
 			"nothing is active until a manifest is used: no actions at all",
 			() => {
-				const system = new InputSystem();
+				const system = new CSInputSystem();
 				expect(
 					[
 						system.ActiveManifest,
@@ -572,7 +574,7 @@ describe( "InputSystem: installing a project, and the edges", () => {
 		"Install takes the project's manifests and puts the default in use; a "
 			+ "project with none has nothing in use",
 		() => {
-			const system = new InputSystem();
+			const system = new CSInputSystem();
 			system.Install( { Manifests: { City, Arena }, Default: "Arena" } );
 			expect(
 				[
@@ -582,7 +584,7 @@ describe( "InputSystem: installing a project, and the edges", () => {
 					system.ActiveMap,
 				],
 			).toEqual( [["City", "Arena"], "Arena", "Arena", "Main"] );
-			const empty = new InputSystem();
+			const empty = new CSInputSystem();
 			empty.Install( { Manifests: {}, Default: "" } );
 			expect( [empty.Default, empty.ActiveManifest] )
 				.toEqual( [null, null] );
@@ -593,7 +595,7 @@ describe( "InputSystem: installing a project, and the edges", () => {
 		"registering a manifest again after its maps were used drops them: the "
 			+ "new actions are in force",
 		() => {
-			const system = new InputSystem();
+			const system = new CSInputSystem();
 			system.Register( "Arena", Arena );
 			system.Register( "City", City );
 			system.MapOf( "City", "OnFoot" )
@@ -622,7 +624,7 @@ describe( "InputSystem: installing a project, and the edges", () => {
 		"loading keeps the maps a save doesn't mention; an action with no "
 			+ "default binding binds nothing",
 		() => {
-			const system = new InputSystem();
+			const system = new CSInputSystem();
 			system.Register( "City", City );
 			system.MapOf( "City", "Vehicle" )
 				.Rebind( "Horn", "KeyboardPrimary", "KeyB" );
@@ -645,4 +647,11 @@ describe( "InputSystem: installing a project, and the edges", () => {
 				.toEqual( { Keyboard: ["", ""], Gamepad: "" } );
 		},
 	);
+} );
+
+it( "keeps legacy input exports on the same constructors", () => {
+	expect( InputActionsApi.InputMap ).toBe( InputActionsApi.CSInputMap );
+	expect( InputActionsApi.InputSystem ).toBe( InputActionsApi.CSInputSystem );
+	expect( InputBindingsApi.InputBindings )
+		.toBe( InputBindingsApi.CSInputBindings );
 } );

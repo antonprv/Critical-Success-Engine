@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import {
-	InputMap,
+	CSInputMap,
 	ParseInputManifest,
 } from "../Source/Engine/Input/InputActions";
 
@@ -35,7 +35,7 @@ it(
 				},
 			),
 		);
-		const map = new InputMap( manifest.ActionMaps[0]!.Actions );
+		const map = new CSInputMap( manifest.ActionMaps[0]!.Actions );
 		expect( map.Codes( "Jump" ) )
 			.toEqual( ["Space", "KeyJ", "Pad:A", "Mouse4", "KeyK", "Pad:B"] );
 		map.Rebind( "Jump", "KeyboardPrimary", "KeyL" );

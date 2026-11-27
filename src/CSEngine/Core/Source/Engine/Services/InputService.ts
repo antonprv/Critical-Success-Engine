@@ -6,11 +6,11 @@ import type { InputSnapshot } from "@cse/scripting";
 import { EInputEvtType } from "../../Workers/Common/CommonEnums";
 import type { FInputEvent } from "../../Workers/Protocol/GameLogicProtocol";
 import {
-	InputSystem,
+	CSInputSystem,
 	MouseAxes,
 	PadAxes,
 	PadButtons,
-	type InputMap,
+	type CSInputMap,
 } from "../Input/InputActions";
 
 /**
@@ -40,10 +40,10 @@ export class InputService {
 	 * The project's input manifests and the action map in force (the engine
 	 * defines no actions of its own).
 	 */
-	public readonly System = new InputSystem();
+	public readonly System = new CSInputSystem();
 
 	/** The action map in force. */
-	public get Map(): InputMap {
+	public get Map(): CSInputMap {
 		return this.System.Map;
 	}
 

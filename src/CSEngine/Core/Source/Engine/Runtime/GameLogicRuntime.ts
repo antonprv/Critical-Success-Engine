@@ -10,7 +10,7 @@ import {
 	type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
-import { InputBindings } from "../Input/InputBindings";
+import { CSInputBindings } from "../Input/InputBindings";
 import { DataAssets } from "../Data/DataAsset";
 import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
 import { SettingsService } from "../Services/SettingsService";
@@ -188,7 +188,7 @@ export class CSGameLogicRuntime {
 		// and the player's rebinding, kept between sessions
 		this._input.System.Load( storage.Get( "Input", {} ) as never );
 		// the controls screen rebinds them over the "input" channel
-		new InputBindings( this._input, storage, this._channels );
+		new CSInputBindings( this._input, storage, this._channels );
 		this._ui = new UiService( ports.ui );
 		for ( const asset of maps ) {
 			registry.RegisterMap( asset );

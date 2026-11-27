@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
-	InputBindings,
+	CSInputBindings,
 	InputChannel,
 } from "../Source/Engine/Input/InputBindings";
 import { type FInputManifest } from "../Source/Engine/Input/InputActions";
@@ -55,7 +55,7 @@ async function Make() {
 			told.push( payload as never );
 		}
 	} );
-	new InputBindings( input, storage, channels );
+	new CSInputBindings( input, storage, channels );
 	const page = ( message: unknown ) => channels.Deliver(
 		InputChannel,
 		message,
@@ -228,7 +228,7 @@ describe(
 				const channels = new CSChannelHub();
 				const sent: unknown[] = [];
 				channels.Connect( ( _c, payload ) => sent.push( payload ) );
-				new InputBindings(
+				new CSInputBindings(
 					new InputService(),
 					new SettingsStorage( new MemoryBackend() ),
 					channels,
@@ -340,7 +340,7 @@ describe(
 				expect( told.at( -1 )!["touchLayout"] ).toEqual( {} );
 				const channels = new CSChannelHub();
 				const store = new SettingsStorage( new MemoryBackend() );
-				new InputBindings( new InputService(), store, channels );
+				new CSInputBindings( new InputService(), store, channels );
 				channels.Deliver(
 					InputChannel,
 					{

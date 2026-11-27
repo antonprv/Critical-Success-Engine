@@ -257,7 +257,7 @@ const NoCodes: readonly string[] = [];
  * One action map: its actions and what presses them now (the defaults, or the
  * player's).
  */
-export class InputMap {
+export class CSInputMap {
 	private readonly _bindings = new Map<string, FActionBinding>();
 
 	public constructor(
@@ -372,16 +372,16 @@ export interface FProjectInput {
  * The project's input manifests by Id; the one in use (level 1) and its action
  * map in force (level 2).
  */
-export class InputSystem {
+export class CSInputSystem {
 	private readonly _manifests = new Map<string, FInputManifest>();
 
 	/**
 	 * Every map of every manifest, made once: the player's rebinding outlives
 	 * switching.
 	 */
-	private readonly _maps = new Map<string, InputMap>();
+	private readonly _maps = new Map<string, CSInputMap>();
 
-	private readonly _empty = new InputMap();
+	private readonly _empty = new CSInputMap();
 
 	private _manifest: string | null = null;
 
@@ -408,7 +408,7 @@ export class InputSystem {
 	}
 
 	/** The action map in force (an empty one before any manifest is in use). */
-	public get Map(): InputMap {
+	public get Map(): CSInputMap {
 		if ( this._manifest === null ) {
 			return this._empty;
 		}
@@ -418,7 +418,7 @@ export class InputSystem {
 	}
 
 	/** The map in force, once found (Map). */
-	private _current: InputMap | null = null;
+	private _current: CSInputMap | null = null;
 
 	/** Takes the project's manifests and puts its default one in use. */
 	public Install( project: FProjectInput ): void {
@@ -473,7 +473,7 @@ export class InputSystem {
 	 * A map of a manifest, with the player's bindings (what a settings screen
 	 * edits).
 	 */
-	public MapOf( id: string, mapName: string ): InputMap {
+	public MapOf( id: string, mapName: string ): CSInputMap {
 		const key = `${ id }\u0000${ mapName }`;
 		const existing = this._maps.get( key );
 
@@ -488,7 +488,7 @@ export class InputSystem {
 				`Input manifest "${ id }" has no action map "${ mapName }"`,
 			);
 		}
-		const map = new InputMap( definition.Actions );
+		const map = new CSInputMap( definition.Actions );
 		this._maps.set( key, map );
 		return map;
 	}
@@ -557,3 +557,9 @@ export type { FBindingSlot as BindingSlot };
 
 /** @deprecated Use FProjectInput. */
 export type { FProjectInput as ProjectInput };
+
+/** @deprecated Use CSInputMap. */
+export { CSInputMap as InputMap };
+
+/** @deprecated Use CSInputSystem. */
+export { CSInputSystem as InputSystem };

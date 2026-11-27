@@ -7,7 +7,7 @@ import {
 	TouchKindOf,
 	type FActionBinding,
 	type FBindingSlot,
-	type InputSystem,
+	type CSInputSystem,
 	type FTouchKind,
 } from "./InputActions";
 
@@ -62,8 +62,8 @@ interface IInputBindingChannels {
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
 
-export class InputBindings {
-	private readonly _system: InputSystem;
+export class CSInputBindings {
+	private readonly _system: CSInputSystem;
 
 	public constructor(
 		private readonly _input: InputService,
@@ -179,3 +179,6 @@ export type { FTouchLayout as TouchLayout };
 
 /** @deprecated Use FBindingsSnapshot. */
 export type { FBindingsSnapshot as BindingsSnapshot };
+
+/** @deprecated Use CSInputBindings. */
+export { CSInputBindings as InputBindings };
