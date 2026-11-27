@@ -56,31 +56,31 @@ namespace FastMath
 		public static float FastAtan( float x, bool precise = false )
 		{
 			// Split sign bit and absolute value without a branch.
-			int xBits = FloatToInt32Bits( x );
+			int xBits = FloatToInt32BitsInternal( x );
 			int signBit = xBits & SIGN_BIT_MASK;
 			int absXInt = xBits & ABS_MASK;
-			float absX = Int32BitsToFloat( absXInt );
+			float absX = Int32BitsToFloatInternal( absXInt );
 
 			float result;
 
 			if ( absX <= 1f )
 			{
 				// Direct polynomial for |x| ≤ 1.
-				result = precise ? AtanUnitPrecise( absX ) : AtanUnit( absX );
+				result = precise ? AtanUnitPreciseInternal( absX ) : AtanUnitInternal( absX );
 			}
 			else
 			{
 				// Identity: atan(x) = π/2 − atan(1/|x|)  for |x| > 1.
 				// One division is cheaper than a full atan branch tree.
 				float inv = 1f / absX;
-				result = HALF_PI - ( precise ? AtanUnitPrecise( inv ) : AtanUnit( inv ) );
+				result = HALF_PI - ( precise ? AtanUnitPreciseInternal( inv ) : AtanUnitInternal( inv ) );
 			}
 
 			// Restore original sign in one OR - result is always ≥ 0 here,
 			// so its sign bit is 0 and we can safely OR in the input sign bit.
-			int resBits = FloatToInt32Bits( result );
+			int resBits = FloatToInt32BitsInternal( result );
 			int signed = resBits | signBit;
-			return Int32BitsToFloat( signed );
+			return Int32BitsToFloatInternal( signed );
 		}
 
 		/// <summary>
@@ -97,9 +97,9 @@ namespace FastMath
 		public static float FastAtan2( float y, float x, bool precise = false )
 		{
 			// Absolute value of y: clear sign bit (no branch, no float mask).
-			int yBits = FloatToInt32Bits( y );
+			int yBits = FloatToInt32BitsInternal( y );
 			int absYInt = yBits & ABS_MASK;
-			float absY = Int32BitsToFloat( absYInt );
+			float absY = Int32BitsToFloatInternal( absYInt );
 
 			// Degenerate case: x = 0.
 			if ( x == 0f )
@@ -131,7 +131,7 @@ namespace FastMath
 			}
 
 			// Subtract atan(r) - both fast and precise polys handle negative r correctly.
-			angle -= precise ? AtanUnitPrecise( r ) : AtanUnit( r );
+			angle -= precise ? AtanUnitPreciseInternal( r ) : AtanUnitInternal( r );
 
 			// Restore sign of y: negate if y < 0.
 			return ( yBits & SIGN_BIT_MASK ) != 0 ? -angle : angle;
@@ -149,7 +149,7 @@ namespace FastMath
 		/// Naturally odd (handles negative x correctly).
 		/// </summary>
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static float AtanUnit( float x )
+		private static float AtanUnitInternal( float x )
 		  => ( ATAN_C1 + ATAN_C3 * x * x ) * x;
 
 		/// <summary>
@@ -157,7 +157,7 @@ namespace FastMath
 		/// Naturally odd (handles negative x correctly).
 		/// </summary>
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static float AtanUnitPrecise( float x )
+		private static float AtanUnitPreciseInternal( float x )
 		{
 			float x2 = x * x;
 			return x * ( ATAN_P0 + x2 * ( ATAN_P2 + x2 * ATAN_P4 ) );

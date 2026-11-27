@@ -188,9 +188,9 @@ namespace FastMath
 		// ----------------------------------------------------------------
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static unsafe int FloatToInt32Bits( float value ) => *(int*)&value;
+		private static unsafe int FloatToInt32BitsInternal( float value ) => *(int*)&value;
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static unsafe float Int32BitsToFloat( int value ) => *(float*)&value;
+		private static unsafe float Int32BitsToFloatInternal( int value ) => *(float*)&value;
 	}
 }
