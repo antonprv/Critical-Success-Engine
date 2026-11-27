@@ -164,3 +164,5 @@ export class WorldPartition {
 		}
 	}
 }
+
+export { WorldPartition as CSWorldPartition };

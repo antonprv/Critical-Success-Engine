@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { SaveSubsystem } from "@cse/save";
 import { StorageSubsystem } from "@cse/storage";
 import {
+	CSWorldPositionStore,
 	ReadWorldPositionSave,
 	WorldPositionStore,
 	WriteWorldPositionSave,
@@ -320,3 +321,8 @@ it(
 			.toThrow( "Invalid world position row" );
 	},
 );
+
+
+it( "exports the existing constructor under its canonical name", () => {
+	expect( CSWorldPositionStore ).toBe( WorldPositionStore );
+} );

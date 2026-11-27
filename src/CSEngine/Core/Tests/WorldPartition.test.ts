@@ -1,5 +1,5 @@
 import { CreateWorldCatalog } from "@cse/world-data";
-import { WorldPartition } from "@cse/world-partition";
+import { CSWorldPartition, WorldPartition } from "@cse/world-partition";
 import { WorldRuntime } from "@cse/world-runtime";
 import { expect, it } from "vitest";
 
@@ -102,4 +102,9 @@ it( "rejects malformed bounds and invalid source snapshots", async () => {
 		{ Position: [0, 0, 0], Radius: -1, Priority: 1 },
 	] ) ).rejects.toThrow( "Invalid partition source" );
 	expect( runtime.getActive( east ) ).toBe( true );
+} );
+
+
+it( "exports the existing constructor under its canonical name", () => {
+	expect( CSWorldPartition ).toBe( WorldPartition );
 } );

@@ -162,3 +162,5 @@ export class WorldPositionStore {
 		return Object.hasOwn( entries, this.key ) ? entries[this.key] : undefined;
 	}
 }
+
+export { WorldPositionStore as CSWorldPositionStore };
