@@ -1,4 +1,4 @@
-import type { SceneManager } from "../../../../Core/Source/Engine/Scenes/SceneManager";
+import type { CSSceneManager } from "../../../../Core/Source/Engine/Scenes/SceneManager";
 import type { CSTransform } from "../../../../Core/Source/Engine/Core/Transform";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
@@ -95,7 +95,7 @@ export function PrepareAnchoredPlayerSceneTransition(
 
 /** Maps authored endpoints to scenes for the single-player linear profile. */
 export function PreparePlayerSceneTransition<T>(
-	scenes: Pick<SceneManager, "CurrentSceneId" | "IsLoading" | "TryLoad">,
+	scenes: Pick<CSSceneManager, "CurrentSceneId" | "IsLoading" | "TryLoad">,
 	sceneFor: ( endpoint: TransitionEndpoint ) => string | undefined,
 	state?: PlayerSceneState<T>,
 	canDepart?: ( actorId: string, source: TransitionEndpoint ) => boolean,

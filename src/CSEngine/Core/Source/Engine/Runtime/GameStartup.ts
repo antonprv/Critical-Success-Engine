@@ -4,7 +4,7 @@
 import { TaskCompletionSource } from "@cse/task";
 import { Logger } from "../../Logging/Logger";
 import { WithTimeout } from "../Core/SyncTracker";
-import type { SceneManager } from "../Scenes/SceneManager";
+import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSSceneRegistry } from "../Scenes/SceneRegistry";
 import type { CSPhysicsService } from "../Services/PhysicsService";
 import type { CSUiService } from "../Services/UiService";
@@ -23,7 +23,7 @@ export class CSGameStartup {
 		private readonly _registry: CSSceneRegistry,
 		private readonly _ui: CSUiService,
 		private readonly _physics: CSPhysicsService,
-		private readonly _scenes: SceneManager,
+		private readonly _scenes: CSSceneManager,
 		private readonly _requestWorkers: ( sceneId: string ) => void,
 		private readonly _startScripts: ( () => Promise<void> ) | null,
 	) {

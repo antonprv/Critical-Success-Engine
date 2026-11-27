@@ -5,14 +5,14 @@ import { EGameLogicMsg, EUiMsg } from "../../Workers/Common/CommonEnums";
 import type { FInputEvent, FMainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
 import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { CSChannelHub } from "../Core/Channels";
-import type { SceneManager } from "../Scenes/SceneManager";
+import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSInputService } from "../Services/InputService";
 import type { CSGameFramePause } from "./GameFramePause";
 
 export function DispatchMainMessage(
 	message: FMainToGameLogicMessage, input: ( event: FInputEvent ) => void,
 	pause: Pick<CSGameFramePause, "SetPaused" | "AwaitPhysics">,
-	scenes: Pick<SceneManager, "CaptureAuthoredPoses">,
+	scenes: Pick<CSSceneManager, "CaptureAuthoredPoses">,
 ): void {
 	if ( message.type === EGameLogicMsg.Input ) {
 		input( message.event );
@@ -36,7 +36,7 @@ export function DispatchMainMessage(
 
 export function DispatchUiMessage(
 	message: FUiToGameLogicMessage, channels: Pick<CSChannelHub, "Receive">,
-	scenes: Pick<SceneManager, "Load">,
+	scenes: Pick<CSSceneManager, "Load">,
 	input: Pick<CSInputService, "CapturePlayerInput">,
 ): void {
 	switch ( message.type ) {

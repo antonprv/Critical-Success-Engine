@@ -6,7 +6,7 @@ import type { CSDataStream } from "@cse/datastream";
 import type { CSEntityWorld } from "../Core/EntityWorld";
 import type { FTimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
-import type { SceneManager } from "../Scenes/SceneManager";
+import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSMapLoader } from "../Scenes/CSMapLoader";
 import type { CSInputService } from "../Services/InputService";
 import type { CSRenderService } from "../Services/RenderService";
@@ -52,8 +52,8 @@ export const IStorage = Contract<IStorage>( "IStorage" );
 export type IDataAssets = TPublicOf<DataAssets>;
 export const IDataAssets = Contract<IDataAssets>( "IDataAssets" );
 
-/** Scenes: which one is loaded, loading another (SceneManager). */
-export type IScenes = TPublicOf<SceneManager>;
+/** Scenes: which one is loaded, loading another (CSSceneManager). */
+export type IScenes = TPublicOf<CSSceneManager>;
 export const IScenes = Contract<IScenes>( "IScenes" );
 
 /** Resolves and loads an authored project map on the map worker. */

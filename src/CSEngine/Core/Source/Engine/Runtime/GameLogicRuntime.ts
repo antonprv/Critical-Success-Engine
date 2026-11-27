@@ -25,7 +25,7 @@ import type {
 } from "../../Workers/Protocol/GameLogicProtocol";
 import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
 import { CSEntityWorld } from "../Core/EntityWorld";
-import { SceneManager } from "../Scenes/SceneManager";
+import { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSSceneRegistry } from "../Scenes/SceneRegistry";
 import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
 import type { CSAudioService } from "../Services/AudioService";
@@ -113,7 +113,7 @@ export class CSGameLogicRuntime {
 
 	private readonly _ui: CSUiService;
 
-	private readonly _scenes: SceneManager;
+	private readonly _scenes: CSSceneManager;
 
 	private readonly _physicsSteps: CSGamePhysicsSteps;
 
@@ -194,7 +194,7 @@ export class CSGameLogicRuntime {
 		for ( const asset of maps ) {
 			registry.RegisterMap( asset );
 		}
-		this._scenes = new SceneManager(
+		this._scenes = new CSSceneManager(
 			registry,
 			new CSMapLoader(
 				maps,

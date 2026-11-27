@@ -14,7 +14,7 @@ import type { CSPhysicsService } from "../Services/PhysicsService";
 import type { CSSdfService } from "../Services/SdfService";
 import type { CSRenderService } from "../Services/RenderService";
 import type { CSUiService } from "../Services/UiService";
-import type { SceneManager } from "../Scenes/SceneManager";
+import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSEntityWorld } from "./EntityWorld";
 
 export interface FTimeInfo {
@@ -68,7 +68,7 @@ export interface IEngineContext {
 	 */
 	readonly Data: DataAssets;
 	readonly Audio: CSAudioService;
-	readonly Scenes: SceneManager;
+	readonly Scenes: CSSceneManager;
 	readonly Time: FTimeInfo;
 	/**
 	 * The DataStream: tagged messages between components that don't know each

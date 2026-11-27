@@ -30,7 +30,7 @@ export interface FScenePoseSnapshot {
  * FIFO), spawn the new scene, then report finished so the UI hands control
  * back.
  */
-export class SceneManager {
+export class CSSceneManager {
 	private readonly _registry: CSSceneRegistry;
 
 	private _engine!: IEngineContext;
@@ -371,6 +371,9 @@ export class SceneManager {
 		this._engine.Ui.LoadFinished( sceneId, cursor );
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSSceneManager}. */
+export { CSSceneManager as SceneManager };
 
 /**
  * Lets queued messages (progress updates) actually leave before the next chunk

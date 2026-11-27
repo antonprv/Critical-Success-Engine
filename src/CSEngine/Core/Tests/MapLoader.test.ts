@@ -865,3 +865,8 @@ it( "rejects invalid headers, duplicate entity IDs and malformed components", ()
 		...MapDocument, entities: [{ ...entity, components: [null] }],
 	} ) ) ).toThrow( /invalid component/i );
 } );
+
+it( "preserves the legacy scene manager constructor", async () => {
+	const api = await import( "../Source/Engine/Scenes/SceneManager" );
+	expect( api.SceneManager ).toBe( api.CSSceneManager );
+} );
