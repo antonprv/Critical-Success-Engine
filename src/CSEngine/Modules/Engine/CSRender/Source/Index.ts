@@ -19,6 +19,7 @@ export * from "./MultiDrawList";
 export * from "./PipelineBatch";
 export * from "./CsLights";
 export * from "./CsModels";
+export { ModelCollisionPoints } from "./ModelCollisionPoints";
 export * from "./CreateStaticModelDraw";
 export * from "./CsScene";
 export * from "./Shaders";

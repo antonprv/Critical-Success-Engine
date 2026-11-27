@@ -3,13 +3,16 @@
 
 import type { Task } from "@cse/task";
 
-import { ERendMesh, ERendOpType } from "../../Workers/Common/CommonEnums";
+import {
+	ERendMesh, ERendOpType, ERenderMsg,
+} from "../../Workers/Common/CommonEnums";
 import {
 	PhysicsBindingStride,
 	type FCameraPose,
 	type FGameLogicToRenderMessage,
 	type FMeshDescriptor,
 	type FProbeLightingSource,
+	type FRenderToGameLogicMessage,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { BufferPool } from "../../Workers/Common/BufferPool";
 import {
@@ -24,6 +27,10 @@ import type { FPhysicsRenderBinding } from "./PhysicsService";
 
 const EmptyBindings = new Float64Array( 0 );
 
+type TModelCollisionResult = Extract<
+	FRenderToGameLogicMessage, { type: ERenderMsg.ModelCollision; }
+>["result"];
+
 /**
  * Something that can say where the main camera is at a physics step time
  * (TimeInfo.RenderStep; implemented by CameraComponent).
@@ -37,6 +44,50 @@ export class RenderService {
 	private readonly _port: MessagePort;
 
 	private readonly _sync = new SyncTracker();
+
+	private _modelCollisionToken = 0;
+
+	private readonly _modelCollision = new Map<
+		number, ( result: TModelCollisionResult ) => void
+	>();
+
+	public LoadModelCollisionPoints(
+		mesh: Extract<FMeshDescriptor, { shape: ERendMesh.Gltf; }>,
+	): Promise<number[]> {
+		const root = new URL( mesh.rootUrl, this._assetBase ?? location.href );
+		const url = new URL( mesh.sceneFilename, root ).href;
+		const token = ++this._modelCollisionToken;
+
+		return new Promise( ( resolve, reject ) => {
+			const timer = setTimeout( () => this.AcknowledgeModelCollision(
+				token, { error: "Model collision geometry request timed out." },
+			), 30_000 );
+			this._modelCollision.set( token, result => {
+				clearTimeout( timer );
+				if ( "error" in result ) {
+					reject( new Error( result.error ) );
+				} else {
+					resolve( result.points );
+				}
+			} );
+			try {
+				this.PostInternal( {
+					operation: ERendOpType.LoadModelCollision, token, url,
+				} );
+			} catch ( error ) {
+				this.AcknowledgeModelCollision( token, { error: String( error ) } );
+			}
+		} );
+	}
+
+	public AcknowledgeModelCollision(
+		token: number, result: TModelCollisionResult,
+	): void {
+		const complete = this._modelCollision.get( token );
+
+		this._modelCollision.delete( token );
+		complete?.( result );
+	}
 
 	private readonly _bindingPool = new BufferPool( 3, 1024 );
 

@@ -42,9 +42,9 @@ afterEach( () => {
 	vi.useRealTimers();
 } );
 
-it(
-	"emits the glTF and locally referenced resources from authored maps",
-	async () => {
+it.each( ["Mesh Renderer", "Static Body", "Kinematic Body"] )(
+	"emits the glTF and external resources referenced by %s",
+	async ( type ) => {
 		const root = mkdtempSync( join( tmpdir(), "cse-map-model-" ) );
 		const model = "Content/Models/Fixture.gltf";
 
@@ -65,9 +65,11 @@ it(
 					entities: [{
 						name: "Fixture",
 						localEntityId: "fixture",
-						components: [
-							{ type: "Mesh Renderer", props: { Model: model } },
-						],
+						components: [{
+							type,
+							props: type === "Mesh Renderer" ? { Model: model }
+								: { CollisionShape: model },
+						}],
 					}],
 				} ),
 			);

@@ -37,11 +37,17 @@ export function ReadProjectMapModels(
 
 		for ( const entity of map.entities ) {
 			for ( const { type, props } of entity.components ) {
-				if ( DefaultComponentDisplayName( type ) !== "Mesh Renderer"
-					|| !props["Model"] ) {
+				const label = DefaultComponentDisplayName( type );
+				const collisionModel = label === "Static Body"
+					|| label === "Kinematic Body";
+				const path = label === "Mesh Renderer" ? props["Model"]
+					: collisionModel && props["CollisionMode"] !== "Convex"
+						&& IsMapModelPath( props["CollisionShape"] )
+						? props["CollisionShape"] : undefined;
+
+				if ( !path ) {
 					continue;
 				}
-				const path = props["Model"];
 
 				if ( !IsMapModelPath( path ) ) {
 					throw new Error(

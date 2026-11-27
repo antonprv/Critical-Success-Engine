@@ -10,12 +10,16 @@ import type {
 	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Component } from "../../Core/Component";
+import type { FComponentManifest } from "../../Core/EntityManifest";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
 import type { FBodyState } from "../../Services/PhysicsService";
+import type { RenderService } from "../../Services/RenderService";
+import { LegacyToBlenderPoints } from "../../Math/WorldBasis";
+import { IsMapModelPath } from "../../Projects/MapModelPath";
 import type {
 	FMeshDescriptor,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
@@ -104,16 +108,62 @@ export abstract class CPhysicsBody extends Component {
 	}
 }
 
+const PreparedCollisionShape = Symbol( "PreparedCollisionShape" );
+
 /** Collision settings common to authored static and kinematic bodies. */
 abstract class CAuthoredPhysicsBody extends CPhysicsBody {
+	public static PrepareMapProps(
+		props: Readonly<Record<string, unknown>>,
+		components: readonly FComponentManifest[],
+		render: RenderService,
+	): Promise<Record<string, unknown>> | undefined {
+		const convex = props["CollisionMode"] === "Convex";
+		let mesh: FMeshDescriptor | null | undefined;
+
+		if ( convex ) {
+			const renderers = components.filter( ( component ) => (
+				component.type === CMeshRenderer
+				|| component.type.prototype instanceof CMeshRenderer
+			) );
+			const index = props["CollisionRenderer"] ?? renderers.length - 1;
+			const renderer = typeof index === "number" ? renderers[index] : undefined;
+			const fields = renderer?.props;
+
+			mesh = fields?.["Preset"] || fields?.["Model"]
+				? ResolveMapMesh( fields["Preset"], fields["Model"] )
+				: fields?.["Mesh"] as FMeshDescriptor | undefined;
+		} else if ( IsMapModelPath( props["CollisionShape"] ) ) {
+			mesh = ResolveMapMesh( "", props["CollisionShape"] );
+		}
+		if ( mesh?.shape !== ERendMesh.Gltf ) {
+			return undefined;
+		}
+
+		return render.LoadModelCollisionPoints( mesh ).then( ( source ) => {
+			const points = LegacyToBlenderPoints( source );
+
+			if ( points.length < ( convex ? 12 : 3 ) ) {
+				throw new Error( "Collision model has too few vertices." );
+			}
+			const shape = convex ? Shapes.ConvexHull( points ) : ModelBounds( points );
+
+			return { ...props, [PreparedCollisionShape]: shape };
+		} );
+	}
+
 	public CollisionMode: "Simple" | "Convex" = "Simple";
 
-	public CollisionShape: EMapMeshPreset | "" = "";
+	public CollisionShape: EMapMeshPreset | `Content/${ string }` | "" = "";
+
+	private [PreparedCollisionShape]: FPhysicsShapeDescriptor | undefined;
 
 	/** Zero-based renderer index. Null selects the last attached renderer. */
 	public CollisionRenderer: number | null = null;
 
 	protected override ResolveCollisionShapeProtected(): FPhysicsShapeDescriptor {
+		if ( this[PreparedCollisionShape] ) {
+			return this[PreparedCollisionShape];
+		}
 		if ( this.CollisionMode === "Convex" ) {
 			const renderers = this.Entity.GetComponents( CMeshRenderer );
 			const renderer = renderers[
@@ -136,6 +186,16 @@ abstract class CAuthoredPhysicsBody extends CPhysicsBody {
 		}
 		return CollisionForMesh( mesh );
 	}
+}
+
+function ModelBounds( points: readonly number[] ): FPhysicsShapeDescriptor {
+	const extents: [number, number, number] = [0.001, 0.001, 0.001];
+
+	for ( const [index, point] of points.entries() ) {
+		const axis = index % 3 as 0 | 1 | 2;
+		extents[axis] = Math.max( extents[axis], 2 * Math.abs( point ) );
+	}
+	return Shapes.Box( ...extents );
 }
 
 function CollisionForMesh( mesh: FMeshDescriptor ): FPhysicsShapeDescriptor {

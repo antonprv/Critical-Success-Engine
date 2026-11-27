@@ -3,6 +3,7 @@
 
 import {
 	CreateStaticModelDraw,
+	ModelCollisionPoints,
 	CsInstances,
 	type CsModels,
 	CsScene,
@@ -159,6 +160,10 @@ export class CsrRegistry implements IWorkerRegistry {
 
 	public PrepareModel( url: string ): Promise<CsModel> {
 		return this._modelCache.Load( url );
+	}
+
+	public async LoadModelCollisionPoints( url: string ): Promise<number[]> {
+		return ModelCollisionPoints( await this.PrepareModel( url ) );
 	}
 
 	public constructor(

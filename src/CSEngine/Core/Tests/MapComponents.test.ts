@@ -12,6 +12,47 @@ import {
 	EPhysOpType, ERendMesh, ERendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
+import { FakePort } from "./Harness";
+import { RenderService } from "../Source/Engine/Services/RenderService";
+
+it( "uses decoded model geometry to prepare both collision modes", async () => {
+	const port = new FakePort();
+	const render = new RenderService(
+		port as never, "https://game.test/project/",
+	);
+	const path = "Content/Models/Tetrahedron.gltf";
+	const simple = CStaticBody.PrepareMapProps(
+		{ CollisionShape: path }, [], render,
+	)!;
+	const convex = CKinematicBody.PrepareMapProps(
+		{ CollisionMode: "Convex" },
+		[Comp( MeshRenderer, { Model: path } )],
+		render,
+	)!;
+	const url = "https://game.test/project/" + path;
+	expect( port.sent ).toEqual( [1, 2].map( token => ( {
+		operation: ERendOpType.LoadModelCollision, token, url,
+	} ) ) );
+	const points = [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0];
+	render.AcknowledgeModelCollision( 2, { points } );
+	render.AcknowledgeModelCollision( 1, { points } );
+
+	const engine = MakeEngine();
+	engine.world.Spawn( Ent( "Simple model collider", [
+		{ type: CStaticBody, props: await simple },
+	] ) );
+	engine.world.Spawn( Ent( "Convex model collider", [
+		{ type: CKinematicBody, props: await convex },
+	] ) );
+	engine.world.FlushLifecycle();
+	const shapes = engine.Commands()
+		.filter( command => command.operation === EPhysOpType.SpawnBody )
+		.map( command => command.shape );
+	expect( shapes ).toEqual( [
+		Shapes.Box( 2, 4, 6 ),
+		Shapes.ConvexHull( points ),
+	] );
+} );
 
 it( "uses simple collision presets and preserves legacy shapes", () => {
 	const engine = MakeEngine();

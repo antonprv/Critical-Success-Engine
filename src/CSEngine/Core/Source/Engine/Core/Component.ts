@@ -122,6 +122,11 @@ export abstract class Component {
 export type TComponentConstructor<
 	T extends Component = Component,
 > = ( new () => T ) & {
+	PrepareMapProps?(
+		props: Readonly<Record<string, unknown>>,
+		components: readonly import( "./EntityManifest" ).FComponentManifest[],
+		render: IEngineContext["Render"],
+	): Promise<Record<string, unknown>> | undefined;
 	/** Convert version-1 authored properties to this component's native API. */
 	ToNativeSceneProps?( props: Readonly<Record<string, unknown>> ): Record<
 		string,

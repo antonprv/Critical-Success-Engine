@@ -165,6 +165,20 @@ export class SceneManager {
 				this.PrepareGameplay = null;
 			}
 
+			if ( asset ) {
+				for ( const entity of manifest.entities ) {
+					for ( const component of entity.components ) {
+						const pending = component.type.PrepareMapProps?.(
+							component.props ?? {}, entity.components, this._engine.Render,
+						);
+
+						if ( pending ) {
+							component.props = await pending;
+						}
+					}
+				}
+			}
+
 			this.bMenuOnly = false;
 			await this.UnloadInternal( sceneId );
 			this.OnBeginScene?.( manifest );

@@ -57,6 +57,7 @@ export interface IWorkerScene {
 
 /** The game's entities, by id, in a WorkerScene. */
 export interface IWorkerRegistry {
+	LoadModelCollisionPoints( url: string ): Promise<number[]>;
 	OnGltfLoaded?: ( entityId: number ) => void;
 	/** Queue asynchronous scene mutations with the backend's FIFO work. */
 	Dispatch?: ( run: () => void ) => void;

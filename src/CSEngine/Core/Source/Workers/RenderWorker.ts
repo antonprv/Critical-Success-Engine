@@ -331,6 +331,14 @@ function HandleGameLogicMessage(
 ): void {
 
 	switch ( message.operation ) {
+		case RendOp.LoadModelCollision:
+			void registry.LoadModelCollisionPoints( message.url ).then(
+				points => Post( { type: ERenderMsg.ModelCollision,
+					token: message.token, result: { points } } ),
+				( error: unknown ) => Post( { type: ERenderMsg.ModelCollision,
+					token: message.token, result: { error: String( error ) } } ),
+			);
+			break;
 		case RendOp.SpawnEntity:
 			if ( message.basis !== "blender" ) {
 				WriteBlenderPose( message.transform, 0, message.transform, 0 );

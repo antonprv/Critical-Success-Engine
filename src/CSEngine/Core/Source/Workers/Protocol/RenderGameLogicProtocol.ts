@@ -91,7 +91,8 @@ export type FGameLogicToRenderMessage =
 	| { operation: ERendOpType.SetVisible; entityId: number; visible: boolean; }
 	| { operation: ERendOpType.SetColor; entityId: number; color: FTuple3; }
 	| { operation: ERendOpType.SetEnvironment; clearColor: FTuple3; probeLighting?: FProbeLightingSource; }
-	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; };
+	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; }
+	| { operation: ERendOpType.LoadModelCollision; token: number; url: string; };
 
 export type FRenderToGameLogicMessage =
 	| { type: ERenderMsg.Ready; }
@@ -113,7 +114,12 @@ export type FRenderToGameLogicMessage =
 		buffers?: ArrayBuffer[];
 		physicsBindingBuffers?: ArrayBuffer[];
 	}
-	| { type: ERenderMsg.SyncAck; token: number; };
+	| { type: ERenderMsg.SyncAck; token: number; }
+	| {
+		type: ERenderMsg.ModelCollision;
+		token: number;
+		result: { points: number[]; } | { error: string; };
+	};
 
 /** @deprecated Use FProbeLightingSource. */
 export type { FProbeLightingSource as ProbeLightingSource };

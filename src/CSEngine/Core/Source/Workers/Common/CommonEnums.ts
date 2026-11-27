@@ -118,6 +118,7 @@ export const enum ERendOpType {
 	SetColor,
 	SetEnvironment,
 	Sync,
+	LoadModelCollision,
 }
 
 export const enum EInputEvtType {
@@ -200,6 +201,7 @@ export const enum ERenderMsg {
 	AssetLoaded,
 	FrameRequest,
 	SyncAck,
+	ModelCollision,
 }
 
 /** main -> PhysicsWorker (PhysicsProtocol.ts). */

@@ -11,7 +11,9 @@ import type { CSGameStartup } from "./GameStartup";
 export function DispatchGameRenderMessage(
 	message: FRenderToGameLogicMessage,
 	startup: Pick<CSGameStartup, "RenderReady">,
-	render: Pick<RenderService, "ReturnPhysicsBindingBuffers" | "AcknowledgeSync">,
+	render: Pick<RenderService,
+		"ReturnPhysicsBindingBuffers" | "AcknowledgeSync" | "AcknowledgeModelCollision"
+	>,
 	renderFrames: Pick<CSGameRenderFrames, "ReturnFrameBuffer">,
 	frameLoop: Pick<CSGameFrameLoop, "OnFrameRequest">,
 ): void {
@@ -34,6 +36,9 @@ export function DispatchGameRenderMessage(
 			break;
 		case ERenderMsg.SyncAck:
 			render.AcknowledgeSync( message.token );
+			break;
+		case ERenderMsg.ModelCollision:
+			render.AcknowledgeModelCollision( message.token, message.result );
 			break;
 		case ERenderMsg.AssetLoaded:
 			break;
