@@ -96,7 +96,7 @@ namespace CSPhysics.Constraints
 	public struct SwingLimitFunctions : ITwoBodyConstraintFunctions<SwingLimitPrestepData, Vector<float>>
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ApplyImpulse( in Vector3Wide impulseToVelocityA, in Vector3Wide negatedImpulseToVelocityB, in Vector<float> csi, ref Vector3Wide angularVelocityA, ref Vector3Wide angularVelocityB )
+		private static void ApplyImpulseInternal( in Vector3Wide impulseToVelocityA, in Vector3Wide negatedImpulseToVelocityB, in Vector<float> csi, ref Vector3Wide angularVelocityA, ref Vector3Wide angularVelocityB )
 		{
 			Vector3Wide.Scale( impulseToVelocityA, csi, out var velocityChangeA );
 			Vector3Wide.Add( angularVelocityA, velocityChangeA, out angularVelocityA );
@@ -122,7 +122,7 @@ namespace CSPhysics.Constraints
 			ComputeJacobian( prestep.AxisLocalA, prestep.AxisLocalB, orientationA, orientationB, out _, out _, out var jacobianA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaA.InverseInertiaTensor, out var impulseToVelocityA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaB.InverseInertiaTensor, out var negatedImpulseToVelocityB );
-			ApplyImpulse( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
+			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
 		}
 
 		public static void Solve( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, float dt, float inverseDt, ref SwingLimitPrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
@@ -164,7 +164,7 @@ namespace CSPhysics.Constraints
 			var csi = effectiveMass * ( biasVelocity - csv ) - accumulatedImpulses * softnessImpulseScale;
 
 			InequalityHelpers.ClampPositive( ref accumulatedImpulses, ref csi );
-			ApplyImpulse( impulseToVelocityA, negatedImpulseToVelocityB, csi, ref wsvA.Angular, ref wsvB.Angular );
+			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, csi, ref wsvA.Angular, ref wsvB.Angular );
 		}
 
 		public static bool RequiresIncrementalSubstepUpdates => false;

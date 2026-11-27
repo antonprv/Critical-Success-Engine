@@ -82,7 +82,7 @@ namespace CSPhysics.Constraints
 	public struct SwivelHingeFunctions : ITwoBodyConstraintFunctions<SwivelHingePrestepData, Vector4Wide>
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ApplyImpulse( in Vector3Wide offsetA, in Vector3Wide offsetB, in Vector3Wide swivelHingeJacobian, in BodyInertiaWide inertiaA, in BodyInertiaWide inertiaB, ref Vector4Wide csi, ref BodyVelocityWide velocityA, ref BodyVelocityWide velocityB )
+		private static void ApplyImpulseInternal( in Vector3Wide offsetA, in Vector3Wide offsetB, in Vector3Wide swivelHingeJacobian, in BodyInertiaWide inertiaA, in BodyInertiaWide inertiaB, ref Vector4Wide csi, ref BodyVelocityWide velocityA, ref BodyVelocityWide velocityB )
 		{
 			//[ csi ] * [ I, skew(offsetA),   -I, -skew(offsetB)    ]
 			//          [ 0, swivelA x hingeB, 0, -swivelA x hingeB ]
@@ -127,7 +127,7 @@ namespace CSPhysics.Constraints
 		{
 			ComputeJacobianInternal( prestep.LocalOffsetA, prestep.LocalSwivelAxisA, prestep.LocalOffsetB, prestep.LocalHingeAxisB, orientationA, orientationB,
 				out _, out _, out var offsetA, out var offsetB, out var swivelHingeJacobian );
-			ApplyImpulse( offsetA, offsetB, swivelHingeJacobian, inertiaA, inertiaB, ref accumulatedImpulses, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( offsetA, offsetB, swivelHingeJacobian, inertiaA, inertiaB, ref accumulatedImpulses, ref wsvA, ref wsvB );
 		}
 
 		public static void Solve( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, float dt, float inverseDt, ref SwivelHingePrestepData prestep, ref Vector4Wide accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
@@ -204,7 +204,7 @@ namespace CSPhysics.Constraints
 
 			accumulatedImpulses += csi;
 
-			ApplyImpulse( offsetA, offsetB, swivelHingeJacobian, inertiaA, inertiaB, ref csi, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( offsetA, offsetB, swivelHingeJacobian, inertiaA, inertiaB, ref csi, ref wsvA, ref wsvB );
 		}
 
 		public static bool RequiresIncrementalSubstepUpdates => false;

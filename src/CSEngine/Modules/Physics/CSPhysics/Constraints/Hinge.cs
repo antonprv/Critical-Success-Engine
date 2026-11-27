@@ -100,7 +100,7 @@ namespace CSPhysics.Constraints
 	public struct HingeFunctions : ITwoBodyConstraintFunctions<HingePrestepData, HingeAccumulatedImpulses>
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ApplyImpulse(
+		private static void ApplyImpulseInternal(
 			in Vector3Wide offsetA,
 			in Vector3Wide offsetB,
 			in Matrix2x3Wide hingeJacobian,
@@ -152,7 +152,7 @@ namespace CSPhysics.Constraints
 			Matrix2x3Wide hingeJacobian;
 			Matrix3x3Wide.TransformWithoutOverlap( localAX, orientationMatrixA, out hingeJacobian.X );
 			Matrix3x3Wide.TransformWithoutOverlap( localAY, orientationMatrixA, out hingeJacobian.Y );
-			ApplyImpulse( offsetA, offsetB, hingeJacobian, inertiaA, inertiaB, accumulatedImpulses, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( offsetA, offsetB, hingeJacobian, inertiaA, inertiaB, accumulatedImpulses, ref wsvA, ref wsvB );
 		}
 
 		public static void Solve(
@@ -266,7 +266,7 @@ namespace CSPhysics.Constraints
 			accumulatedImpulses.BallSocket += csi.BallSocket;
 			accumulatedImpulses.Hinge += csi.Hinge;
 
-			ApplyImpulse( offsetA, offsetB, hingeJacobian, inertiaA, inertiaB, csi, ref wsvA, ref wsvB );
+			ApplyImpulseInternal( offsetA, offsetB, hingeJacobian, inertiaA, inertiaB, csi, ref wsvA, ref wsvB );
 		}
 
 		public static bool RequiresIncrementalSubstepUpdates => false;
