@@ -124,3 +124,5 @@ export class QuasarController extends CSControlBase<FQuasarEvents> {
 
 /** @deprecated Use FQuasarEvents. */
 export type { FQuasarEvents as QuasarEvents };
+
+export { QuasarController as CSQuasarController };

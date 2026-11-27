@@ -62,3 +62,5 @@ export class DialogService {
 
 /** @deprecated Use FOpenDialog. */
 export type { FOpenDialog as OpenDialog };
+
+export { DialogService as CSDialogService };

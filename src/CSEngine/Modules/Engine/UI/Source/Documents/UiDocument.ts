@@ -490,3 +490,5 @@ export type { FUiDocumentOptions as UiDocumentOptions };
 
 /** @deprecated Use IUiNavigator. */
 export type { IUiNavigator as UiNavigator };
+
+export { UiDocument as CSUiDocument, ValidationContext as CSValidationContext, FormClosingEvent as CSFormClosingEvent };

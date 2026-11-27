@@ -249,3 +249,5 @@ export type { FDialogOutcome as DialogOutcome };
 
 /** @deprecated Use FQuasarOptions. */
 export type { FQuasarOptions as QuasarOptions };
+
+export { MemoryStore as CSMemoryStore, QuasarServices as CSQuasarServices };

@@ -192,3 +192,5 @@ export type { FUiManagerOptions as UiManagerOptions };
 
 /** @deprecated Use FShownDocument. */
 export type { FShownDocument as ShownDocument };
+
+export { UiManager as CSUiManager };

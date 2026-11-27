@@ -8,6 +8,13 @@ import { CSJoystickController, JoystickController } from "../Source/Controls/Joy
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
+	it("exposes the same document and Quasar constructors under both names", () => {
+		for (const name of [
+			"DialogService", "FormClosingEvent", "GraphRunner", "MemoryStore", "ProjectComponentController",
+			"QuasarController", "QuasarServices", "UiDocument", "UiManager", "ValidationContext", "WidgetRegistry",
+		] as const) expect(Reflect.get(Ui, `CS${name}`), name).toBe(Ui[name]);
+	});
+
 	it("exports the same script constructors under the established and canonical names", () => {
 		expect(Ui.CSUiScript).toBe(Ui.UiScript);
 		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);

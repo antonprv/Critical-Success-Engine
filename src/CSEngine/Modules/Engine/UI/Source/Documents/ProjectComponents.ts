@@ -101,3 +101,5 @@ export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ W
 		return { Widgets: widgets, Dispose: () => { styles.forEach((style) => style.remove()); cache.clear(); } };
 	} catch (error) { styles.forEach((style) => style.remove()); throw error; }
 }
+
+export { ProjectComponentController as CSProjectComponentController };

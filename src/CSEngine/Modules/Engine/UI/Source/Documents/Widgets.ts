@@ -557,3 +557,5 @@ export type { FPropDefinition as PropDefinition };
 
 /** @deprecated Use FWidgetDefinition. */
 export type { FWidgetDefinition as WidgetDefinition };
+
+export { WidgetRegistry as CSWidgetRegistry };
