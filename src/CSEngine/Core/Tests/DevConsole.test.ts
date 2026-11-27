@@ -9,9 +9,9 @@ import {
 } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import type {
 	DiagnosticsHub,
-	ThreadStats,
+	FThreadStats,
 } from "../Source/Engine/Diagnostics/DiagnosticsHub";
-import type { PerfSummary } from "../Source/Engine/Diagnostics/PerfProbe";
+import type { FPerfSummary } from "../Source/Engine/Diagnostics/PerfProbe";
 import {
 	ETraceKind,
 	type FThreadTrace,
@@ -21,13 +21,13 @@ function Summary(
 	average: number,
 	max = average,
 	last = average,
-): PerfSummary {
+): FPerfSummary {
 	return { Average: average, Max: max, Last: last, Count: 1 };
 }
 
 /** A hub stand-in: the threads' newest stats are set by the test. */
 function FakeHub( traces: FThreadTrace[] = [] ) {
-	const stats = new Map<string, ThreadStats>();
+	const stats = new Map<string, FThreadStats>();
 
 	return {
 		Stats: stats,
@@ -47,7 +47,7 @@ function FakeHub( traces: FThreadTrace[] = [] ) {
 		] ) ),
 		Thread(
 			thread: string,
-			summary: Record<string, PerfSummary>,
+			summary: Record<string, FPerfSummary>,
 			gauges: Record<string, number> = {},
 		): void {
 			stats.set( thread, { Summary: summary, Gauges: gauges, At: 0 } );

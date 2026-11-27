@@ -10,7 +10,7 @@ import type {
 import { CpuTree, type FCpuTreeNode } from "./CpuSamples";
 export type { FCpuTreeNode } from "./CpuSamples";
 export type { FCpuTreeNode as CpuTreeNode } from "./CpuSamples";
-import { SummarizeFrames, type FrameSummary } from "./FrameStats";
+import { SummarizeFrames, type FFrameSummary } from "./FrameStats";
 import { ETraceKind, TraceStride } from "./Trace";
 
 /** A span on a thread's track, in milliseconds from the recording's start. */
@@ -125,7 +125,7 @@ export interface FTraceReport {
 	DurationMs: number;
 	Threads: FThreadTimeline[];
 	Frames: FTimelineFrame[];
-	Summary: FrameSummary;
+	Summary: FFrameSummary;
 	Drops: FFrameDrop[];
 	Stalls: FStall[];
 	Timers: FTimerRow[];

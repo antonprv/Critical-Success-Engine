@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ThreadStats } from "../DiagnosticsHub";
+import type { FThreadStats } from "../DiagnosticsHub";
 import type { ConsoleManager } from "./ConsoleManager";
 import type { IConsoleTraceHost } from "./ConsoleTrace";
 
@@ -356,7 +356,7 @@ export class ConsoleStats {
 	/** A thread's channels: times as ms (avg, max), counts as numbers. */
 	private ThreadPanelInternal(
 		name: string,
-		stats: ThreadStats | undefined,
+		stats: FThreadStats | undefined,
 	): FStatPanel {
 		const rows: FStatRow[] = [{
 			Title: "",
@@ -398,7 +398,7 @@ export class ConsoleStats {
 		return { Name: name, Rows: rows };
 	}
 
-	private MemoryPanelInternal( stats: ReadonlyMap<string, ThreadStats> ): FStatPanel {
+	private MemoryPanelInternal( stats: ReadonlyMap<string, FThreadStats> ): FStatPanel {
 		const rows: FStatRow[] = [];
 
 		for ( const [thread, { Gauges }] of stats ) {

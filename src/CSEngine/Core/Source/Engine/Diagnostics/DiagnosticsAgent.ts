@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PerfSamples, PerfSummary } from "./PerfProbe";
+import type { PerfSamples, FPerfSummary } from "./PerfProbe";
 import { Trace, type FThreadTrace } from "./Trace";
 import { ManagedTrace } from "./ManagedTrace";
 
@@ -25,7 +25,7 @@ export type FFromAgent =
 	| {
 		Op: "stats";
 		Thread: string;
-		Summary: Record<string, PerfSummary>;
+		Summary: Record<string, FPerfSummary>;
 		Gauges: Record<string, number>;
 	}
 	| { Op: "trace"; Trace: FThreadTrace; }

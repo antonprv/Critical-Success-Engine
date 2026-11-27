@@ -4,19 +4,19 @@
 import {
 	DiagnosticsInit, type FFromAgent, type FToAgent,
 } from "./DiagnosticsAgent";
-import type { PerfSummary } from "./PerfProbe";
+import type { FPerfSummary } from "./PerfProbe";
 import type { FThreadTrace } from "./Trace";
 
 /** What a thread's stat summary says (the newest of each thread). */
-export interface ThreadStats {
-	Summary: Record<string, PerfSummary>;
+export interface FThreadStats {
+	Summary: Record<string, FPerfSummary>;
 	Gauges: Record<string, number>;
 	/** When it came (performance.now() of the page). */
 	At: number;
 }
 
 /** Something a worker's diagnostics port can be sent to. */
-export interface PortTarget {
+export interface IPortTarget {
 	postMessage( message: unknown, transfer: Transferable[] ): void;
 }
 
@@ -29,7 +29,7 @@ export interface PortTarget {
 export class DiagnosticsHub {
 	private readonly _ports: MessagePort[] = [];
 
-	private readonly _stats = new Map<string, ThreadStats>();
+	private readonly _stats = new Map<string, FThreadStats>();
 
 	private _traces: FThreadTrace[] | null = null;
 
@@ -44,7 +44,7 @@ export class DiagnosticsHub {
 	}
 
 	/** The newest summary of each thread (stat overlays on). */
-	public get Stats(): ReadonlyMap<string, ThreadStats> {
+	public get Stats(): ReadonlyMap<string, FThreadStats> {
 		return this._stats;
 	}
 
@@ -53,7 +53,7 @@ export class DiagnosticsHub {
 	}
 
 	/** Links a worker (or the page's own agent through a target of its own). */
-	public Attach( target: PortTarget ): void {
+	public Attach( target: IPortTarget ): void {
 		const channel = new MessageChannel();
 
 		target.postMessage(
@@ -174,3 +174,9 @@ export class DiagnosticsHub {
 		}
 	}
 }
+
+/** @deprecated Use FThreadStats. */
+export type { FThreadStats as ThreadStats };
+
+/** @deprecated Use IPortTarget. */
+export type { IPortTarget as PortTarget };

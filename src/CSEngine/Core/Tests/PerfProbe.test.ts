@@ -3,11 +3,11 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	ExposePerf, PerfSamples, type PerfProbeGlobal,
+	ExposePerf, PerfSamples, type IPerfProbeGlobal,
 } from "../Source/Engine/Diagnostics/PerfProbe";
 
-const probe = (): PerfProbeGlobal => (
-	globalThis as unknown as { __csePerf?: PerfProbeGlobal; }
+const probe = (): IPerfProbeGlobal => (
+	globalThis as unknown as { __csePerf?: IPerfProbeGlobal; }
 ).__csePerf!;
 
 afterEach( () => {

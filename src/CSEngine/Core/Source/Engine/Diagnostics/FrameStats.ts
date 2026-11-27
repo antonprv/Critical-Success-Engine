@@ -8,7 +8,7 @@
 export const HitchFloorMs = 1000 / 600;
 
 /** What a run of frames says (the perf stand's measures: Perf/Metrics.mjs). */
-export interface FrameSummary {
+export interface FFrameSummary {
 	Frames: number;
 	DurationMs: number;
 	AverageFps: number;
@@ -33,7 +33,7 @@ function WorstCount( frames: number, fraction: number ): number {
 	return Math.max( 1, Math.round( frames * fraction ) );
 }
 
-export function SummarizeFrames( intervals: ArrayLike<number> ): FrameSummary {
+export function SummarizeFrames( intervals: ArrayLike<number> ): FFrameSummary {
 	const sorted = Float64Array.from( intervals ).sort()
 		.reverse();
 	const frames = sorted.length;
@@ -88,7 +88,7 @@ export function SummarizeFrames( intervals: ArrayLike<number> ): FrameSummary {
  * One band of an FPS chart: frames between two rates and the share of the time
  * spent in them.
  */
-export interface FpsBucket {
+export interface FFpsBucket {
 	FromFps: number;
 	/** Infinity for the last. */
 	ToFps: number;
@@ -100,7 +100,7 @@ export interface FpsBucket {
 export function FpsBuckets(
 	intervals: ArrayLike<number>,
 	edges: readonly number[] = [0, 30, 60, 120, 144, 240, 360, 600, 1000],
-): FpsBucket[] {
+): FFpsBucket[] {
 	const buckets = edges.map( ( from, i ) => ( {
 		FromFps: from,
 		ToFps: edges[i + 1] ?? Infinity,
@@ -128,3 +128,9 @@ export function FpsBuckets(
 	}
 	return buckets;
 }
+
+/** @deprecated Use FFrameSummary. */
+export type { FFrameSummary as FrameSummary };
+
+/** @deprecated Use FFpsBucket. */
+export type { FFpsBucket as FpsBucket };

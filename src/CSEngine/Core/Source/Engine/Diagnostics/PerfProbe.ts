@@ -7,7 +7,7 @@ import { Trace } from "./Trace";
 /**
  * A channel's numbers since the last Summary: for the console's stat overlays.
  */
-export interface PerfSummary {
+export interface FPerfSummary {
 	Average: number;
 	Max: number;
 	Last: number;
@@ -83,8 +83,8 @@ export class PerfSamples {
 	 * stat overlays ask a few times a second); channels with nothing new are
 	 * left out.
 	 */
-	public Summary(): Record<string, PerfSummary> {
-		const summary: Record<string, PerfSummary> = {};
+	public Summary(): Record<string, FPerfSummary> {
+		const summary: Record<string, FPerfSummary> = {};
 
 		for ( const [name, ring] of this._channels ) {
 			if ( ring.Summed === 0 ) {
@@ -128,7 +128,7 @@ export class PerfSamples {
 }
 
 /** What a thread offers the harness. */
-export interface PerfProbeGlobal {
+export interface IPerfProbeGlobal {
 	Thread: string;
 	Take(): Record<string, number[]>;
 	/** Facts that are not per-frame samples (draw calls, memory...). */
@@ -141,12 +141,18 @@ export function ExposePerf(
 	samples: PerfSamples,
 	info: () => Record<string, unknown> = () => ( {} ),
 ): void {
-	const probe: PerfProbeGlobal = {
+	const probe: IPerfProbeGlobal = {
 		Thread: thread,
 		Take: () => samples.Take(),
 		Info: info,
 	};
 	( globalThis as unknown as {
-		__csePerf: PerfProbeGlobal;
+		__csePerf: IPerfProbeGlobal;
 	} ).__csePerf = probe;
 }
+
+/** @deprecated Use FPerfSummary. */
+export type { FPerfSummary as PerfSummary };
+
+/** @deprecated Use IPerfProbeGlobal. */
+export type { IPerfProbeGlobal as PerfProbeGlobal };

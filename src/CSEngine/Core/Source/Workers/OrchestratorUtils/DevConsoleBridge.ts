@@ -17,7 +17,7 @@ import {
 import { DiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
 import {
 	DiagnosticsHub,
-	type PortTarget,
+	type IPortTarget,
 } from "../../Engine/Diagnostics/DiagnosticsHub";
 import {
 	CheatsChannel, type CheatsMessage,
@@ -51,13 +51,13 @@ export interface DesktopProfiler {
 
 /** The workers the console links (the GameWorkers). */
 export interface ConsoleWorkers {
-	readonly RenderWorker: PortTarget;
-	readonly GameLogicWorker: PortTarget;
-	readonly UiWorker: PortTarget;
-	readonly PhysicsWorker: PortTarget | null;
+	readonly RenderWorker: IPortTarget;
+	readonly GameLogicWorker: IPortTarget;
+	readonly UiWorker: IPortTarget;
+	readonly PhysicsWorker: IPortTarget | null;
 	readonly PhysicsRemote: boolean;
-	readonly AudioWorker: PortTarget | null;
-	readonly SdfWorker: PortTarget | null;
+	readonly AudioWorker: IPortTarget | null;
+	readonly SdfWorker: IPortTarget | null;
 }
 
 /** What the page offers the bridge (the window, in tests a stand-in). */
