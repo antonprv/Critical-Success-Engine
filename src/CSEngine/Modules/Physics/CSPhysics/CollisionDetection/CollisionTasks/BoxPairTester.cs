@@ -79,7 +79,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			}
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void TestFace( ref Vector<float> halfLengthA,
+		static void TestFaceInternal( ref Vector<float> halfLengthA,
 			ref Vector<float> halfWidthB, ref Vector<float> halfHeightB, ref Vector<float> halfLengthB,
 			ref Vector<float> offsetBZ,
 			ref Vector3Wide rBX, ref Vector3Wide rBY, ref Vector3Wide rBZ,

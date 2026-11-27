@@ -11,7 +11,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		public static int BatchSize => 32;
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void GetIntervalForNormal( in Vector3Wide a, in Vector3Wide b, in Vector3Wide c, in Vector3Wide normal, out Vector<float> min, out Vector<float> max )
+		static void GetIntervalForNormalInternal( in Vector3Wide a, in Vector3Wide b, in Vector3Wide c, in Vector3Wide normal, out Vector<float> min, out Vector<float> max )
 		{
 			Vector3Wide.Dot( normal, a, out var dA );
 			Vector3Wide.Dot( normal, b, out var dB );
@@ -20,11 +20,11 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			max = FMathWide.Max( dA, FMathWide.Max( dB, dC ) );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void GetDepthForNormal( in Vector3Wide aA, in Vector3Wide bA, in Vector3Wide cA, in Vector3Wide aB, in Vector3Wide bB, in Vector3Wide cB,
+		static void GetDepthForNormalInternal( in Vector3Wide aA, in Vector3Wide bA, in Vector3Wide cA, in Vector3Wide aB, in Vector3Wide bB, in Vector3Wide cB,
 			in Vector3Wide normal, out Vector<float> depth )
 		{
-			GetIntervalForNormal( aA, bA, cA, normal, out var minA, out var maxA );
-			GetIntervalForNormal( aB, bB, cB, normal, out var minB, out var maxB );
+			GetIntervalForNormalInternal( aA, bA, cA, normal, out var minA, out var maxA );
+			GetIntervalForNormalInternal( aB, bB, cB, normal, out var minB, out var maxB );
 			depth = FMathWide.Min( maxA - minB, maxB - minA );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -38,13 +38,13 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			Vector3Wide.Length( normal, out var normalLength );
 			//Note that we do not calibrate yet. The depth calculation does not rely on calibration, so we punt it until after all normals have been tested.
 			Vector3Wide.Scale( normal, Vector<float>.One / normalLength, out normal );
-			GetDepthForNormal( aA, bA, cA, aB, bB, cB, normal, out depth );
+			GetDepthForNormalInternal( aA, bA, cA, aB, bB, cB, normal, out depth );
 			//Protect against bad normals.
 			depth = Vector.ConditionalSelect( Vector.LessThan( normalLength, new Vector<float>( 1e-10f ) ), new Vector<float>( float.MaxValue ), depth );
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		static void TestVertexNormal( in Vector3Wide vertex,
+		static void TestVertexNormalInternal( in Vector3Wide vertex,
 			in Vector3Wide opposingA, in Vector3Wide opposingB, in Vector3Wide opposingC,
 			in Vector3Wide opposingAB, in Vector3Wide opposingBC, in Vector3Wide opposingCA,
 			in Vector<float> inverseLengthSquaredAB, in Vector<float> inverseLengthSquaredBC, in Vector<float> inverseLengthSquaredCA,
@@ -319,12 +319,12 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			Vector3Wide.CrossWithoutOverlap( abA, caA, out var faceNormalA );
 			Vector3Wide.Length( faceNormalA, out var faceNormalALength );
 			Vector3Wide.Scale( faceNormalA, Vector<float>.One / faceNormalALength, out faceNormalA );
-			GetDepthForNormal( a.A, a.B, a.C, bA, bB, bC, faceNormalA, out depthCandidate );
+			GetDepthForNormalInternal( a.A, a.B, a.C, bA, bB, bC, faceNormalA, out depthCandidate );
 			Select( ref depth, ref localNormal, depthCandidate, faceNormalA );
 			Vector3Wide.CrossWithoutOverlap( abB, caB, out var faceNormalB );
 			Vector3Wide.Length( faceNormalB, out var faceNormalBLength );
 			Vector3Wide.Scale( faceNormalB, Vector<float>.One / faceNormalBLength, out faceNormalB );
-			GetDepthForNormal( a.A, a.B, a.C, bA, bB, bC, faceNormalB, out var faceDepthB );
+			GetDepthForNormalInternal( a.A, a.B, a.C, bA, bB, bC, faceNormalB, out var faceDepthB );
 			Select( ref depth, ref localNormal, faceDepthB, faceNormalB );
 
 			Vector3Wide.LengthSquared( abA, out var abALengthSquared );
@@ -350,17 +350,17 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			//    var inverseCABLengthSquared = Vector<float>.One / caBLengthSquared;
 			//    var distanceSquared = new Vector<float>(float.MaxValue);
 			//    Unsafe.SkipInit(out Vector3Wide offset);
-			//    TestVertexNormal(a.A, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
-			//    TestVertexNormal(a.B, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
-			//    TestVertexNormal(a.C, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
-			//    TestVertexNormal(bA, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
-			//    TestVertexNormal(bB, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
-			//    TestVertexNormal(bC, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(a.A, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(a.B, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(a.C, bA, bB, bC, abB, bcB, caB, inverseABBLengthSquared, inverseBCBLengthSquared, inverseCABLengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(bA, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(bB, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
+			//    TestVertexNormalInternal(bC, a.A, a.B, a.C, abA, bcA, caA, inverseABALengthSquared, inverseBCALengthSquared, inverseCAALengthSquared, ref distanceSquared, ref offset);
 
 			//    var distance = FMathWide.Sqrt(distanceSquared);
 			//    Vector3Wide.Scale(offset, Vector<float>.One / distance, out localNormalCandidate);
 			//    //Don't try to use distances that are so small that the resulting normal will be numerically bad. That's close enough to intersecting that the previous normals will handle it.
-			//    GetDepthForNormal(a.A, a.B, a.C, bA, bB, bC, localNormalCandidate, out depthCandidate);
+			//    GetDepthForNormalInternal(a.A, a.B, a.C, bA, bB, bC, localNormalCandidate, out depthCandidate);
 			//    depthCandidate = Vector.ConditionalSelect(Vector.GreaterThan(distance, new Vector<float>(1e-7f)), depthCandidate, new Vector<float>(float.MaxValue));
 			//    Select(ref depth, ref localNormal, depthCandidate, localNormalCandidate);
 			//}
