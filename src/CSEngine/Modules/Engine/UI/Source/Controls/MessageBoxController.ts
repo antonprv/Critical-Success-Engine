@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export const enum MessageBoxButtons {
+export const enum EMessageBoxButtons {
 	Ok = 0,
 	OkCancel,
 	YesNo,
@@ -12,7 +12,7 @@ export const enum MessageBoxButtons {
 	AbortRetryIgnore,
 }
 
-export const enum MessageBoxResult {
+export const enum EMessageBoxResult {
 	Ok = 0,
 	Cancel,
 	Yes,
@@ -22,7 +22,7 @@ export const enum MessageBoxResult {
 	Ignore,
 }
 
-export const enum MessageBoxIcon {
+export const enum EMessageBoxIcon {
 	None = 0,
 	Information,
 	Warning,
@@ -33,66 +33,66 @@ export const enum MessageBoxIcon {
 export interface FMessageBoxOptions extends FControlOptions {
 	Title?: string;
 	Text?: string;
-	Icon?: MessageBoxIcon;
-	Buttons?: MessageBoxButtons;
+	Icon?: EMessageBoxIcon;
+	Buttons?: EMessageBoxButtons;
 	/** Index of the button Enter presses. */
 	DefaultButton?: number;
 }
 
-export type FMessageBoxEvents = { close: [result: MessageBoxResult]; };
+export type FMessageBoxEvents = { close: [result: EMessageBoxResult]; };
 
-const ResultSets: Record<MessageBoxButtons, MessageBoxResult[]> = {
-	[MessageBoxButtons.Ok]: [MessageBoxResult.Ok],
-	[MessageBoxButtons.OkCancel]: [MessageBoxResult.Ok, MessageBoxResult.Cancel],
-	[MessageBoxButtons.YesNo]: [MessageBoxResult.Yes, MessageBoxResult.No],
-	[MessageBoxButtons.YesNoCancel]: [MessageBoxResult.Yes, MessageBoxResult.No, MessageBoxResult.Cancel],
-	[MessageBoxButtons.RetryCancel]: [MessageBoxResult.Retry, MessageBoxResult.Cancel],
-	[MessageBoxButtons.AbortRetryIgnore]: [MessageBoxResult.Abort, MessageBoxResult.Retry, MessageBoxResult.Ignore],
+const ResultSets: Record<EMessageBoxButtons, EMessageBoxResult[]> = {
+	[EMessageBoxButtons.Ok]: [EMessageBoxResult.Ok],
+	[EMessageBoxButtons.OkCancel]: [EMessageBoxResult.Ok, EMessageBoxResult.Cancel],
+	[EMessageBoxButtons.YesNo]: [EMessageBoxResult.Yes, EMessageBoxResult.No],
+	[EMessageBoxButtons.YesNoCancel]: [EMessageBoxResult.Yes, EMessageBoxResult.No, EMessageBoxResult.Cancel],
+	[EMessageBoxButtons.RetryCancel]: [EMessageBoxResult.Retry, EMessageBoxResult.Cancel],
+	[EMessageBoxButtons.AbortRetryIgnore]: [EMessageBoxResult.Abort, EMessageBoxResult.Retry, EMessageBoxResult.Ignore],
 };
 
-const Labels: Record<MessageBoxResult, string> = {
-	[MessageBoxResult.Ok]: "OK",
-	[MessageBoxResult.Cancel]: "Cancel",
-	[MessageBoxResult.Yes]: "Yes",
-	[MessageBoxResult.No]: "No",
-	[MessageBoxResult.Retry]: "Retry",
-	[MessageBoxResult.Abort]: "Abort",
-	[MessageBoxResult.Ignore]: "Ignore",
+const Labels: Record<EMessageBoxResult, string> = {
+	[EMessageBoxResult.Ok]: "OK",
+	[EMessageBoxResult.Cancel]: "Cancel",
+	[EMessageBoxResult.Yes]: "Yes",
+	[EMessageBoxResult.No]: "No",
+	[EMessageBoxResult.Retry]: "Retry",
+	[EMessageBoxResult.Abort]: "Abort",
+	[EMessageBoxResult.Ignore]: "Ignore",
 };
 
 /** Modal MessageBox: one of the classic button sets, a result once a button is chosen. */
 export class MessageBoxController extends ControlBase<FMessageBoxEvents> {
 	public Title: string;
 	public Text: string;
-	public Icon: MessageBoxIcon;
-	public readonly Buttons: MessageBoxButtons;
+	public Icon: EMessageBoxIcon;
+	public readonly Buttons: EMessageBoxButtons;
 	public readonly DefaultButton: number;
 
-	private _result: MessageBoxResult | null = null;
+	private _result: EMessageBoxResult | null = null;
 
 	public constructor(options: FMessageBoxOptions = {}) {
 		super(options);
 		this.Title = options.Title ?? "";
 		this.Text = options.Text ?? "";
-		this.Icon = options.Icon ?? MessageBoxIcon.None;
-		this.Buttons = options.Buttons ?? MessageBoxButtons.Ok;
+		this.Icon = options.Icon ?? EMessageBoxIcon.None;
+		this.Buttons = options.Buttons ?? EMessageBoxButtons.Ok;
 		const requested = options.DefaultButton ?? 0;
 		this.DefaultButton = requested < this.Results.length ? requested : 0;
 	}
 
-	public static ResultsFor(buttons: MessageBoxButtons): MessageBoxResult[] {
+	public static ResultsFor(buttons: EMessageBoxButtons): EMessageBoxResult[] {
 		return [...ResultSets[buttons]];
 	}
 
-	public static Label(result: MessageBoxResult): string {
+	public static Label(result: EMessageBoxResult): string {
 		return Labels[result];
 	}
 
-	public get Results(): MessageBoxResult[] { return ResultSets[this.Buttons]; }
-	public get Result(): MessageBoxResult | null { return this._result; }
+	public get Results(): EMessageBoxResult[] { return ResultSets[this.Buttons]; }
+	public get Result(): EMessageBoxResult | null { return this._result; }
 	public get Closed(): boolean { return this._result !== null; }
 
-	public Choose(result: MessageBoxResult): void {
+	public Choose(result: EMessageBoxResult): void {
 		if (this.Closed || !this.Results.includes(result)) return;
 		this._result = result;
 		this.EmitProtected("close", result);
@@ -101,7 +101,7 @@ export class MessageBoxController extends ControlBase<FMessageBoxEvents> {
 	/** Enter presses the default button. Escape is Cancel, or OK on a box with only OK; Yes/No boxes ignore it. */
 	public KeyDown(code: string): void {
 		if (code === "Enter") this.Choose(this.Results[this.DefaultButton]!);
-		else if (code === "Escape") this.Choose(this.Buttons === MessageBoxButtons.Ok ? MessageBoxResult.Ok : MessageBoxResult.Cancel);
+		else if (code === "Escape") this.Choose(this.Buttons === EMessageBoxButtons.Ok ? EMessageBoxResult.Ok : EMessageBoxResult.Cancel);
 	}
 }
 
@@ -110,3 +110,12 @@ export type { FMessageBoxEvents as MessageBoxEvents };
 
 /** @deprecated Use FMessageBoxOptions. */
 export type { FMessageBoxOptions as MessageBoxOptions };
+
+/** @deprecated Use EMessageBoxButtons. */
+export { EMessageBoxButtons as MessageBoxButtons };
+
+/** @deprecated Use EMessageBoxResult. */
+export { EMessageBoxResult as MessageBoxResult };
+
+/** @deprecated Use EMessageBoxIcon. */
+export { EMessageBoxIcon as MessageBoxIcon };

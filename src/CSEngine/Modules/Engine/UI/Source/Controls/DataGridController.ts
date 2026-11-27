@@ -24,7 +24,7 @@ export interface FDataGridRow {
 	Modified?: boolean;
 }
 
-export const enum SortOrder {
+export const enum ESortOrder {
 	None = "none",
 	Ascending = "ascending",
 	Descending = "descending",
@@ -55,7 +55,7 @@ export type FDataGridEvents = {
 	paste: [text: string, id: string, key: string];
 	/** Enter on a cell that can't be edited, a double click on it. */
 	activate: [id: string];
-	"sort-change": [key: string | null, order: SortOrder];
+	"sort-change": [key: string | null, order: ESortOrder];
 	/** Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z). */
 	undo: [];
 	redo: [];
@@ -116,7 +116,7 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 	/** The tool's own filter (null: every row). */
 	public RowFilter: ((row: FDataGridRow) => boolean) | null = null;
 	public SortKey: string | null = null;
-	public SortOrder = SortOrder.None;
+	public SortOrder = ESortOrder.None;
 	/** The cell being edited, and the text in its box. */
 	public Editing: { Id: string; Key: string; } | null = null;
 	public Draft = "";
@@ -169,8 +169,8 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 	public get VisibleRows(): FDataGridRow[] {
 		const needle = this.Filter.trim().toLowerCase();
 		let rows = this.Rows.filter((row) => (this.RowFilter === null || this.RowFilter(row)) && (needle === "" || Object.values(row.Cells).some((text) => text.toLowerCase().includes(needle))));
-		if (this.SortKey !== null && this.SortOrder !== SortOrder.None) {
-			const key = this.SortKey, sign = this.SortOrder === SortOrder.Ascending ? 1 : -1;
+		if (this.SortKey !== null && this.SortOrder !== ESortOrder.None) {
+			const key = this.SortKey, sign = this.SortOrder === ESortOrder.Ascending ? 1 : -1;
 			rows = [...rows].sort((a, b) => sign * Compare.compare(a.Cells[key] ?? "", b.Cells[key] ?? ""));
 		}
 		return this.AllowAdd ? [...rows, { Id: NewRowId, Cells: {} }] : rows;
@@ -210,9 +210,9 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 	public SortBy(key: string): void {
 		if (this.SortKey !== key) {
 			this.SortKey = key;
-			this.SortOrder = SortOrder.Ascending;
-		} else this.SortOrder = this.SortOrder === SortOrder.Ascending ? SortOrder.Descending : SortOrder.None;
-		if (this.SortOrder === SortOrder.None) this.SortKey = null;
+			this.SortOrder = ESortOrder.Ascending;
+		} else this.SortOrder = this.SortOrder === ESortOrder.Ascending ? ESortOrder.Descending : ESortOrder.None;
+		if (this.SortOrder === ESortOrder.None) this.SortKey = null;
 		this.EmitProtected("sort-change", this.SortKey, this.SortOrder);
 	}
 
@@ -372,3 +372,6 @@ export type { FDataGridColumn as DataGridColumn };
 
 /** @deprecated Use FDataGridRow. */
 export type { FDataGridRow as DataGridRow };
+
+/** @deprecated Use ESortOrder. */
+export { ESortOrder as SortOrder };

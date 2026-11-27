@@ -5,14 +5,14 @@ import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
-export const enum WindowState {
+export const enum EWindowState {
 	Normal = 0,
 	Minimized,
 	Maximized,
 }
 
 /** Which border is being dragged: bit flags, corners are two edges at once. */
-export const enum ResizeEdge {
+export const enum EResizeEdge {
 	Left = 1,
 	Right = 2,
 	Top = 4,
@@ -46,7 +46,7 @@ export interface FArea { Width: number; Height: number; }
 export type FWindowEvents = {
 	move: [x: number, y: number];
 	resize: [width: number, height: number];
-	"state-change": [state: WindowState];
+	"state-change": [state: EWindowState];
 	closing: [event: CancelableEvent];
 	close: [];
 	activate: [];
@@ -81,13 +81,13 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	private _y: number;
 	private _width: number;
 	private _height: number;
-	private _state = WindowState.Normal;
+	private _state = EWindowState.Normal;
 	private _active = false;
 	private _closed = false;
 	private _normalBounds: Bounds | null = null;
-	private _stateBeforeMinimize = WindowState.Normal;
+	private _stateBeforeMinimize = EWindowState.Normal;
 	private _drag: { OffsetX: number; OffsetY: number; } | null = null;
-	private _resize: { Edge: ResizeEdge; StartX: number; StartY: number; Start: Bounds; } | null = null;
+	private _resize: { Edge: EResizeEdge; StartX: number; StartY: number; Start: Bounds; } | null = null;
 
 	public constructor(options: FWindowOptions = {}) {
 		super(options);
@@ -110,13 +110,13 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	public get Y(): number { return this._y; }
 	public get Width(): number { return this._width; }
 	public get Height(): number { return this._height; }
-	public get State(): WindowState { return this._state; }
+	public get State(): EWindowState { return this._state; }
 	public get Active(): boolean { return this._active; }
 	public get Closed(): boolean { return this._closed; }
 	public get Dragging(): boolean { return this._drag !== null; }
 	public get Resizing(): boolean { return this._resize !== null; }
 	/** The border under the pointer, or null when the window is not being resized. */
-	public get ResizeEdge(): ResizeEdge | null { return this._resize?.Edge ?? null; }
+	public get ResizeEdge(): EResizeEdge | null { return this._resize?.Edge ?? null; }
 	/** Bounds at the moment the border drag started. */
 	public get ResizeStart(): Bounds | null {
 		const start = this._resize?.Start;
@@ -151,37 +151,37 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	//#region state
 
 	public Minimize(): void {
-		if (!this.Minimizable || this._state === WindowState.Minimized) return;
+		if (!this.Minimizable || this._state === EWindowState.Minimized) return;
 		this._stateBeforeMinimize = this._state;
-		this.SetStateInternal(WindowState.Minimized);
+		this.SetStateInternal(EWindowState.Minimized);
 	}
 
 	/** Fills `area` (the desktop or the parent's client area). */
 	public Maximize(area: FArea): void {
-		if (!this.Maximizable || this._state === WindowState.Maximized) return;
+		if (!this.Maximizable || this._state === EWindowState.Maximized) return;
 		// Bounds are "normal" when the window is normal, or minimized from normal (minimizing doesn't move it).
-		const wasNormal = this._state === WindowState.Normal || this._stateBeforeMinimize === WindowState.Normal;
+		const wasNormal = this._state === EWindowState.Normal || this._stateBeforeMinimize === EWindowState.Normal;
 		if (wasNormal) this._normalBounds = { X: this._x, Y: this._y, Width: this._width, Height: this._height };
 		this.SetBoundsInternal({ X: 0, Y: 0, Width: area.Width, Height: area.Height });
-		this.SetStateInternal(WindowState.Maximized);
+		this.SetStateInternal(EWindowState.Maximized);
 	}
 
 	/** From minimized: back to what it was before. From maximized: back to the normal bounds. */
 	public Restore(): void {
-		if (this._state === WindowState.Minimized) {
+		if (this._state === EWindowState.Minimized) {
 			this.SetStateInternal(this._stateBeforeMinimize);
-		} else if (this._state === WindowState.Maximized) {
+		} else if (this._state === EWindowState.Maximized) {
 			this.SetBoundsInternal(this._normalBounds!);
-			this.SetStateInternal(WindowState.Normal);
+			this.SetStateInternal(EWindowState.Normal);
 		}
 	}
 
 	public ToggleMaximize(area: FArea): void {
-		if (this._state === WindowState.Maximized) this.Restore();
+		if (this._state === EWindowState.Maximized) this.Restore();
 		else this.Maximize(area);
 	}
 
-	private SetStateInternal(state: WindowState): void {
+	private SetStateInternal(state: EWindowState): void {
 		this._state = state;
 		this.EmitProtected("state-change", state);
 	}
@@ -228,7 +228,7 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	//#region dragging the title bar
 
 	public BeginDrag(pointerX: number, pointerY: number): void {
-		if (this._state !== WindowState.Normal) return;
+		if (this._state !== EWindowState.Normal) return;
 		this._drag = { OffsetX: pointerX - this._x, OffsetY: pointerY - this._y };
 		this.EmitProtected("drag-start");
 	}
@@ -248,8 +248,8 @@ export class WindowController extends ControlBase<FWindowEvents> {
 
 	//#region resizing by a border
 
-	public BeginResize(edge: ResizeEdge, pointerX: number, pointerY: number): void {
-		if (!this.Resizable || this._state !== WindowState.Normal) return;
+	public BeginResize(edge: EResizeEdge, pointerX: number, pointerY: number): void {
+		if (!this.Resizable || this._state !== EWindowState.Normal) return;
 		this._resize = { Edge: edge, StartX: pointerX, StartY: pointerY, Start: { X: this._x, Y: this._y, Width: this._width, Height: this._height } };
 		this.EmitProtected("resize-start");
 	}
@@ -257,8 +257,8 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	public ResizeTo(pointerX: number, pointerY: number): void {
 		if (!this._resize) return;
 		const { Edge, Start } = this._resize;
-		const [x, width] = ResizeAxis(Start.X, Start.Width, pointerX - this._resize.StartX, this.MinWidth, (Edge & ResizeEdge.Left) !== 0, (Edge & ResizeEdge.Right) !== 0);
-		const [y, height] = ResizeAxis(Start.Y, Start.Height, pointerY - this._resize.StartY, this.MinHeight, (Edge & ResizeEdge.Top) !== 0, (Edge & ResizeEdge.Bottom) !== 0);
+		const [x, width] = ResizeAxis(Start.X, Start.Width, pointerX - this._resize.StartX, this.MinWidth, (Edge & EResizeEdge.Left) !== 0, (Edge & EResizeEdge.Right) !== 0);
+		const [y, height] = ResizeAxis(Start.Y, Start.Height, pointerY - this._resize.StartY, this.MinHeight, (Edge & EResizeEdge.Top) !== 0, (Edge & EResizeEdge.Bottom) !== 0);
 		this.SetBoundsInternal({ X: x, Y: y, Width: width, Height: height });
 	}
 
@@ -288,3 +288,9 @@ export type { FWindowOptions as WindowOptions };
 
 /** @deprecated Use FArea. */
 export type { FArea as Area };
+
+/** @deprecated Use EWindowState. */
+export { EWindowState as WindowState };
+
+/** @deprecated Use EResizeEdge. */
+export { EResizeEdge as ResizeEdge };

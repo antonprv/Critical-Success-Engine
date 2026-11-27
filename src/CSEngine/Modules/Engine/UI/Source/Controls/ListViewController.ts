@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { FKeyModifiers } from "./TabsController";
 
-export const enum SelectionMode {
+export const enum ESelectionMode {
 	/** Rows can be focused but not selected. */
 	None = 0,
 	Single,
@@ -15,25 +15,25 @@ export const enum SelectionMode {
 	Extended,
 }
 
-export const enum SortDirection {
+export const enum ESortDirection {
 	Ascending = 0,
 	Descending,
 }
 
 export interface TListViewOptions<T> extends FControlOptions {
 	Items: T[];
-	SelectionMode?: SelectionMode;
+	SelectionMode?: ESelectionMode;
 }
 
 export type TListViewEvents<T> = {
 	"selection-change": [indices: number[]];
 	activate: [index: number, item: T];
-	sort: [column: string, direction: SortDirection];
+	sort: [column: string, direction: ESortDirection];
 };
 
 /** Rows with Explorer's selection rules, keyboard navigation and column sorting. */
 export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
-	public SelectionMode: SelectionMode;
+	public SelectionMode: ESelectionMode;
 	public PageSize = 10;
 
 	private _items: T[];
@@ -41,12 +41,12 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 	private _focusedIndex = -1;
 	private _anchor = -1;
 	private _sortColumn: string | null = null;
-	private _sortDirection = SortDirection.Ascending;
+	private _sortDirection = ESortDirection.Ascending;
 
 	public constructor(options: TListViewOptions<T>) {
 		super(options);
 		this._items = options.Items;
-		this.SelectionMode = options.SelectionMode ?? SelectionMode.Extended;
+		this.SelectionMode = options.SelectionMode ?? ESelectionMode.Extended;
 	}
 
 	public get Items(): readonly T[] { return this._items; }
@@ -54,10 +54,10 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 	public get SelectedItems(): T[] { return [...this._selected].sort((a, b) => a - b).map((i) => this._items[i]!); }
 	public get FocusedIndex(): number { return this._focusedIndex; }
 	public get SortColumn(): string | null { return this._sortColumn; }
-	public get SortDirection(): SortDirection { return this._sortDirection; }
+	public get SortDirection(): ESortDirection { return this._sortDirection; }
 
 	private get IsMulti(): boolean {
-		return this.SelectionMode === SelectionMode.Multiple || this.SelectionMode === SelectionMode.Extended;
+		return this.SelectionMode === ESelectionMode.Multiple || this.SelectionMode === ESelectionMode.Extended;
 	}
 
 	public SetItems(items: T[]): void {
@@ -74,13 +74,13 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 		this._focusedIndex = index;
 
 		switch (this.SelectionMode) {
-			case SelectionMode.Single:
+			case ESelectionMode.Single:
 				this.SelectOnlyInternal(index);
 				break;
-			case SelectionMode.Multiple:
+			case ESelectionMode.Multiple:
 				this.ToggleIndexInternal(index);
 				break;
-			case SelectionMode.Extended:
+			case ESelectionMode.Extended:
 				if (modifiers.Shift) this.SelectRangeToInternal(index, modifiers.Ctrl ?? false);
 				else if (modifiers.Ctrl) this.ToggleIndexInternal(index);
 				else this.SelectOnlyInternal(index);
@@ -103,7 +103,7 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
 		else if (code === "Enter" && this._focusedIndex >= 0) this.EmitProtected("activate", this._focusedIndex, this._items[this._focusedIndex]!);
 		else if (code === "Space" && this._focusedIndex >= 0) {
-			if (modifiers.Ctrl || this.SelectionMode === SelectionMode.Multiple) this.ToggleIndexInternal(this._focusedIndex);
+			if (modifiers.Ctrl || this.SelectionMode === ESelectionMode.Multiple) this.ToggleIndexInternal(this._focusedIndex);
 			else this.Click(this._focusedIndex);
 		} else {
 			const target = this.NavigationTargetInternal(code);
@@ -127,7 +127,7 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 
 	private MoveFocusInternal(target: number, modifiers: FKeyModifiers): void {
 		this._focusedIndex = target;
-		if (modifiers.Ctrl || this.SelectionMode === SelectionMode.None || this.SelectionMode === SelectionMode.Multiple) return;
+		if (modifiers.Ctrl || this.SelectionMode === ESelectionMode.None || this.SelectionMode === ESelectionMode.Multiple) return;
 		if (modifiers.Shift && this.IsMulti) this.SelectRangeToInternal(target, false);
 		else this.SelectOnlyInternal(target);
 	}
@@ -182,13 +182,13 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 
 	/** Sorts by a column; the same column again reverses the order. Selection, focus and anchor follow their items. */
 	public SortBy(column: string, compare: (a: T, b: T) => number): void {
-		this._sortDirection = column === this._sortColumn && this._sortDirection === SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
+		this._sortDirection = column === this._sortColumn && this._sortDirection === ESortDirection.Ascending ? ESortDirection.Descending : ESortDirection.Ascending;
 		this._sortColumn = column;
 
 		const selectedItems = new Set(this.SelectedItems);
 		const focusedItem = this._items[this._focusedIndex];
 		const anchorItem = this._items[this._anchor];
-		const sign = this._sortDirection === SortDirection.Ascending ? 1 : -1;
+		const sign = this._sortDirection === ESortDirection.Ascending ? 1 : -1;
 		this._items = [...this._items].sort((a, b) => sign * compare(a, b));
 
 		this._selected = new Set(this._items.flatMap((item, i) => (selectedItems.has(item) ? [i] : [])));
@@ -203,3 +203,9 @@ export type { TListViewOptions as ListViewOptions };
 
 /** @deprecated Use TListViewEvents. */
 export type { TListViewEvents as ListViewEvents };
+
+/** @deprecated Use ESelectionMode. */
+export { ESelectionMode as SelectionMode };
+
+/** @deprecated Use ESortDirection. */
+export { ESortDirection as SortDirection };

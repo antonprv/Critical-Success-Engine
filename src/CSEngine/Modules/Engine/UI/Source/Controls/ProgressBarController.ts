@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 /** Vista and 7 colour the bar by state (PBST_NORMAL / PBST_PAUSED / PBST_ERROR): green, yellow, red. */
-export const enum ProgressState {
+export const enum EProgressState {
 	Normal = 0,
 	Paused,
 	Error,
@@ -17,7 +17,7 @@ export interface FProgressBarOptions extends FControlOptions {
 	Value?: number;
 	StepSize?: number;
 	Marquee?: boolean;
-	State?: ProgressState;
+	State?: EProgressState;
 	/** "boot" draws the XP start-up capsule; anything else the kit's own bar. */
 	Variant?: string;
 }
@@ -25,7 +25,7 @@ export interface FProgressBarOptions extends FControlOptions {
 export type FProgressBarEvents = {
 	change: [value: number];
 	complete: [];
-	"state-change": [state: ProgressState];
+	"state-change": [state: EProgressState];
 	"marquee-change": [marquee: boolean];
 };
 
@@ -37,7 +37,7 @@ export class ProgressBarController extends ControlBase<FProgressBarEvents> {
 
 	private _value: number;
 	private _marquee: boolean;
-	private _state: ProgressState;
+	private _state: EProgressState;
 
 	public constructor(options: FProgressBarOptions = {}) {
 		super(options);
@@ -47,12 +47,12 @@ export class ProgressBarController extends ControlBase<FProgressBarEvents> {
 		this.Variant = options.Variant ?? "default";
 		this._value = this.ClampInternal(options.Value ?? this.Min);
 		this._marquee = options.Marquee ?? false;
-		this._state = options.State ?? ProgressState.Normal;
+		this._state = options.State ?? EProgressState.Normal;
 	}
 
 	public get Value(): number { return this._value; }
 	public get Marquee(): boolean { return this._marquee; }
-	public get State(): ProgressState { return this._state; }
+	public get State(): EProgressState { return this._state; }
 
 	public get Percent(): number {
 		return this.Max === this.Min ? 0 : ((this._value - this.Min) / (this.Max - this.Min)) * 100;
@@ -76,7 +76,7 @@ export class ProgressBarController extends ControlBase<FProgressBarEvents> {
 		this.EmitProtected("marquee-change", marquee);
 	}
 
-	public SetState(state: ProgressState): void {
+	public SetState(state: EProgressState): void {
 		if (this._state === state) return;
 		this._state = state;
 		this.EmitProtected("state-change", state);
@@ -92,3 +92,6 @@ export type { FProgressBarEvents as ProgressBarEvents };
 
 /** @deprecated Use FProgressBarOptions. */
 export type { FProgressBarOptions as ProgressBarOptions };
+
+/** @deprecated Use EProgressState. */
+export { EProgressState as ProgressState };

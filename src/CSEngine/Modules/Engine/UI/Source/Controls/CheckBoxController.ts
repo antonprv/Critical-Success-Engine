@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export const enum CheckState {
+export const enum ECheckState {
 	Unchecked = 0,
 	Checked,
 	/** The grey "some of them" state of three-state boxes. */
@@ -12,32 +12,32 @@ export const enum CheckState {
 
 export interface FCheckBoxOptions extends FControlOptions {
 	Label?: string;
-	State?: CheckState;
+	State?: ECheckState;
 	/** Clicking cycles through Indeterminate too (BS_AUTO3STATE). */
 	ThreeState?: boolean;
 }
 
-export type FCheckBoxEvents = { change: [state: CheckState, previous: CheckState]; };
+export type FCheckBoxEvents = { change: [state: ECheckState, previous: ECheckState]; };
 
 export class CheckBoxController extends ControlBase<FCheckBoxEvents> {
 	public Label: string;
 	public ThreeState: boolean;
 
-	private _state: CheckState;
+	private _state: ECheckState;
 
 	public constructor(options: FCheckBoxOptions = {}) {
 		super(options);
 		this.Label = options.Label ?? "";
 		this.ThreeState = options.ThreeState ?? false;
-		this._state = options.State ?? CheckState.Unchecked;
+		this._state = options.State ?? ECheckState.Unchecked;
 	}
 
-	public get State(): CheckState { return this._state; }
+	public get State(): ECheckState { return this._state; }
 
-	public get Checked(): boolean { return this._state === CheckState.Checked; }
-	public set Checked(checked: boolean) { this.SetState(checked ? CheckState.Checked : CheckState.Unchecked); }
+	public get Checked(): boolean { return this._state === ECheckState.Checked; }
+	public set Checked(checked: boolean) { this.SetState(checked ? ECheckState.Checked : ECheckState.Unchecked); }
 
-	public SetState(state: CheckState): void {
+	public SetState(state: ECheckState): void {
 		if (this._state === state) return;
 		const previous = this._state;
 		this._state = state;
@@ -47,9 +47,9 @@ export class CheckBoxController extends ControlBase<FCheckBoxEvents> {
 	/** What a click does: Unchecked -> Checked -> (Indeterminate if three-state) -> Unchecked. */
 	public Toggle(): void {
 		if (!this.Enabled) return;
-		if (this._state === CheckState.Unchecked) this.SetState(CheckState.Checked);
-		else if (this._state === CheckState.Checked && this.ThreeState) this.SetState(CheckState.Indeterminate);
-		else this.SetState(CheckState.Unchecked);
+		if (this._state === ECheckState.Unchecked) this.SetState(ECheckState.Checked);
+		else if (this._state === ECheckState.Checked && this.ThreeState) this.SetState(ECheckState.Indeterminate);
+		else this.SetState(ECheckState.Unchecked);
 	}
 
 	public KeyDown(code: string): void {
@@ -62,3 +62,6 @@ export type { FCheckBoxEvents as CheckBoxEvents };
 
 /** @deprecated Use FCheckBoxOptions. */
 export type { FCheckBoxOptions as CheckBoxOptions };
+
+/** @deprecated Use ECheckState. */
+export { ECheckState as CheckState };
