@@ -100,15 +100,15 @@ export { default as WinLayoutView } from "./Documents/WinLayoutView.vue";
 // Quasar: every component as a widget of UI documents, its catalog for the designer, the kit context.
 export * from "./Documents/Json";
 export * from "./Core/KitContext";
-export { QuasarController, type QuasarEvents } from "./Quasar/QuasarController";
-export { ConfigureQuasar, EnsureQuasar, FindQuasarComponent, HasQuasar, LoadQuasarComponent, LoadQuasarDirective, LoadQuasarStyles, QuasarRules, type QuasarInstallOptions, type RuleSpec } from "./Quasar/QuasarRuntime";
+export { QuasarController, type QuasarEvents, type FQuasarEvents } from "./Quasar/QuasarController";
+export { ConfigureQuasar, EnsureQuasar, FindQuasarComponent, HasQuasar, LoadQuasarComponent, LoadQuasarDirective, LoadQuasarStyles, QuasarRules, type QuasarInstallOptions, type FQuasarInstallOptions, type RuleSpec, type FRuleSpec } from "./Quasar/QuasarRuntime";
 export { QuasarComponentTable, QuasarDirectiveTable, QuasarVersion } from "./Quasar/QuasarTable.generated";
 export type * from "./Quasar/QuasarTypes";
 export { PaletteOrder, QuasarGroupPrefix, QuasarGroups, QuasarWidget, QuasarWidgets } from "./Quasar/QuasarWidgets";
 export { ListenerOf, ParseDirectiveKey, QuasarView } from "./Quasar/QuasarView";
 /** The designer's catalog of Quasar (props, slots, events, directives, plugins), loaded on demand: it is large. */
 export const LoadQuasarCatalog = (): Promise<import("./Quasar/QuasarTypes").FQuasarCatalog> => import("./Quasar/QuasarCatalog.generated.json").then((module) => module.default as unknown as import("./Quasar/QuasarTypes").FQuasarCatalog);
-export { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices, WebStorageOver, type DialogOutcome, type KeyValueStore, type QuasarOptions } from "./Quasar/QuasarServices";
+export { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices, WebStorageOver, type DialogOutcome, type FDialogOutcome, type KeyValueStore, type IKeyValueStore, type QuasarOptions, type FQuasarOptions } from "./Quasar/QuasarServices";
 export { QuasarLanguageTable } from "./Quasar/QuasarTable.generated";
 
 export { default as WinNativeFrame } from "./Components/WinNativeFrame.vue";

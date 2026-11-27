@@ -20,7 +20,7 @@ import type { FQuasarLanguagePack } from "./QuasarTypes";
 //#region stores
 
 /** What Quasar's storage plugins keep their data in: SettingsStorage has this shape. */
-export interface KeyValueStore {
+export interface IKeyValueStore {
 	readonly Keys: string[];
 	Has(key: string): boolean;
 	Get<T extends JsonValue>(key: string, fallback: T): T;
@@ -29,7 +29,7 @@ export interface KeyValueStore {
 }
 
 /** A store that lives as long as the page (a session's). */
-export class MemoryStore implements KeyValueStore {
+export class MemoryStore implements IKeyValueStore {
 	private readonly _values = new Map<string, JsonValue>();
 
 	public get Keys(): string[] { return [...this._values.keys()]; }
@@ -61,7 +61,7 @@ function Storable(value: unknown): JsonValue {
  * Quasar's web storage API (what its LocalStorage and SessionStorage plugins offer) over a store, its keys under a
  * prefix so they don't meet the store's own.
  */
-export function WebStorageOver(store: KeyValueStore, prefix = "quasar."): Record<string, unknown> {
+export function WebStorageOver(store: IKeyValueStore, prefix = "quasar."): Record<string, unknown> {
 	const keys = (): string[] => store.Keys.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
 	const has = (key: string): boolean => store.Has(prefix + key);
 	const get = (key: string): JsonValue => store.Get(prefix + key, null);
@@ -98,7 +98,7 @@ export function WebStorageOver(store: KeyValueStore, prefix = "quasar."): Record
  * Where Quasar's LocalStorage and SessionStorage keep their data: the engine's stores (the host's SettingsStorage for
  * local, the page's memory for session by default). Set before the first Quasar widget, or at any time after.
  */
-export async function ConfigureQuasarStorage(local: KeyValueStore, session: KeyValueStore = new MemoryStore()): Promise<void> {
+export async function ConfigureQuasarStorage(local: IKeyValueStore, session: IKeyValueStore = new MemoryStore()): Promise<void> {
 	const [{ default: localPlugin }, { default: sessionPlugin }] = await Promise.all([import("quasar/src/plugins/storage/LocalStorage.js"), import("quasar/src/plugins/storage/SessionStorage.js")]);
 	// Quasar's own plugin objects are what `import { LocalStorage } from "quasar"` gives: they work through ours now.
 	// An app that installs the plugin gets the same as $q.localStorage / $q.sessionStorage.
@@ -114,7 +114,7 @@ type Q = Record<string, unknown> & { notify: (options: unknown) => () => void; d
 type DialogChain = { onOk: (fn: (data?: unknown) => void) => DialogChain; onCancel: (fn: () => void) => DialogChain; onDismiss: (fn: () => void) => DialogChain; };
 
 /** What a dialog ended with: OK (and the prompt's or options' value) or not. */
-export interface DialogOutcome {
+export interface FDialogOutcome {
 	Ok: boolean;
 	Data: JsonValue;
 }
@@ -129,9 +129,9 @@ const Plugins = {
 };
 
 /** Options as Quasar takes them: a message alone, or Quasar's own option object (JSON, as a layout or GameUi sends it). */
-export type QuasarOptions = string | Record<string, JsonValue>;
+export type FQuasarOptions = string | Record<string, JsonValue>;
 
-const Options = (options: QuasarOptions): Record<string, JsonValue> => (typeof options === "string" ? { message: options } : options);
+const Options = (options: FQuasarOptions): Record<string, JsonValue> => (typeof options === "string" ? { message: options } : options);
 
 /** The page's Quasar services: one app of their own, Quasar and the plugins installed into it on first use. */
 export class QuasarServices {
@@ -162,12 +162,12 @@ export class QuasarServices {
 	}
 
 	/** A notification (Quasar's Notify): a text, or Quasar's options (type, caption, position, timeout, actions...). Returns its dismiss. */
-	public async Notify(options: QuasarOptions): Promise<() => void> {
+	public async Notify(options: FQuasarOptions): Promise<() => void> {
 		return (await this.Ready()).notify(Options(options));
 	}
 
 	/** A dialog (Quasar's Dialog: alert, confirm, prompt, options): ends with OK and its data, or with cancel. */
-	public async Dialog(options: QuasarOptions): Promise<DialogOutcome> {
+	public async Dialog(options: FQuasarOptions): Promise<FDialogOutcome> {
 		const q = await this.Ready();
 		return new Promise((resolve) => {
 			q.dialog(Options(options))
@@ -177,7 +177,7 @@ export class QuasarServices {
 	}
 
 	/** A bottom sheet of actions (Quasar's BottomSheet): the action picked, or null. */
-	public async BottomSheet(options: QuasarOptions): Promise<JsonValue> {
+	public async BottomSheet(options: FQuasarOptions): Promise<JsonValue> {
 		const q = await this.Ready();
 		return new Promise((resolve) => {
 			q.bottomSheet(Options(options))
@@ -187,7 +187,7 @@ export class QuasarServices {
 	}
 
 	/** The page-wide loading screen (Quasar's Loading). */
-	public async ShowLoading(options: QuasarOptions = {}): Promise<void> {
+	public async ShowLoading(options: FQuasarOptions = {}): Promise<void> {
 		(await this.Ready()).loading.show(Options(options));
 	}
 
@@ -240,3 +240,12 @@ export function GetQuasarServices(): QuasarServices {
 }
 
 //#endregion
+
+/** @deprecated Use IKeyValueStore. */
+export type { IKeyValueStore as KeyValueStore };
+
+/** @deprecated Use FDialogOutcome. */
+export type { FDialogOutcome as DialogOutcome };
+
+/** @deprecated Use FQuasarOptions. */
+export type { FQuasarOptions as QuasarOptions };

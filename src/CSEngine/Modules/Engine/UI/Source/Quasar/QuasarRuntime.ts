@@ -15,7 +15,7 @@ import type { FQuasarComponentRow } from "./QuasarTypes";
  */
 
 /** Options of Quasar's install every app gets (the services add their plugins on their own). */
-export interface QuasarInstallOptions {
+export interface FQuasarInstallOptions {
 	config?: Record<string, unknown>;
 }
 
@@ -23,10 +23,10 @@ const installed = new WeakMap<App, Promise<void>>();
 const components = new Map<string, Component>();
 const directives = new Map<string, Directive>();
 let styles: Promise<unknown> | null = null;
-let installOptions: QuasarInstallOptions = {};
+let installOptions: FQuasarInstallOptions = {};
 
 /** What Quasar is installed with in apps that install it from now on (the brand colours, the notify defaults...). */
-export function ConfigureQuasar(options: QuasarInstallOptions): void {
+export function ConfigureQuasar(options: FQuasarInstallOptions): void {
 	installOptions = options;
 }
 
@@ -93,7 +93,7 @@ export async function LoadQuasarDirective(name: string): Promise<Directive> {
  * A validation rule a layout file can hold (a QInput's rules): one of Quasar's own rule names ("email", "date",
  * "hexColor"...), or one of these.
  */
-export interface RuleSpec {
+export interface FRuleSpec {
 	Rule: "required" | "min-length" | "max-length" | "min" | "max" | "pattern";
 	/** The limit (a length, a number) or the pattern. */
 	Value?: number | string;
@@ -105,7 +105,7 @@ type RuleFunction = (value: unknown) => true | string;
 
 const Length = (value: unknown): number => (value === null || value === undefined ? 0 : Array.isArray(value) ? value.length : String(value).length);
 
-function RuleOf(spec: RuleSpec): RuleFunction {
+function RuleOf(spec: FRuleSpec): RuleFunction {
 	const message = spec.Message;
 	switch (spec.Rule) {
 		case "required": return (value) => (Length(value) > 0 || value === true || typeof value === "number") || (message ?? "Required");
@@ -126,9 +126,15 @@ export function QuasarRules(rules: JsonValue | undefined): (string | RuleFunctio
 	const out: (string | RuleFunction)[] = [];
 	for (const rule of rules) {
 		if (typeof rule === "string") out.push(rule);
-		else if (rule !== null && typeof rule === "object" && !Array.isArray(rule) && typeof rule["Rule"] === "string") out.push(RuleOf(rule as unknown as RuleSpec));
+		else if (rule !== null && typeof rule === "object" && !Array.isArray(rule) && typeof rule["Rule"] === "string") out.push(RuleOf(rule as unknown as FRuleSpec));
 	}
 	return out;
 }
 
 //#endregion
+
+/** @deprecated Use FQuasarInstallOptions. */
+export type { FQuasarInstallOptions as QuasarInstallOptions };
+
+/** @deprecated Use FRuleSpec. */
+export type { FRuleSpec as RuleSpec };
