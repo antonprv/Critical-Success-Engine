@@ -7,7 +7,7 @@ import {
 	type InputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 function Service(): InputService {
 	const input = new InputService();
@@ -44,7 +44,7 @@ it.each( [[0, -0.25, 0], [1, 2, 0], [2, 0, -0.5], [3, 0, 3]] )(
 	( index, dx, dy ) => {
 		const input = Service(),
 			code = MouseAxes[index]!;
-		input.Handle( { kind: InputEvtType.PointerMove, dx, dy } );
+		input.Handle( { kind: EInputEvtType.PointerMove, dx, dy } );
 		// A camera read must not consume the action binding.
 		input.ConsumeLookDelta();
 		expect( input.ActionValue( code ) )
@@ -66,11 +66,11 @@ it.each( [-100, 100] )(
 	( dy ) => {
 		const input = Service(),
 			code = MouseAxes[dy < 0 ? 4 : 5]!;
-		input.Handle( { kind: InputEvtType.Wheel, dy } ); input.ConsumeWheel();
+		input.Handle( { kind: EInputEvtType.Wheel, dy } ); input.ConsumeWheel();
 		expect( input.ActionValue( code ) ).toBe( 1 );
 		input.CapturePlayerInput = false;
 		expect( input.ActionValue( code ) ).toBe( 0 );
-		input.Handle( { kind: InputEvtType.Wheel, dy } );
+		input.Handle( { kind: EInputEvtType.Wheel, dy } );
 		input.CapturePlayerInput = true;
 		expect( input.ActionValue( code ) ).toBe( 0 );
 	},

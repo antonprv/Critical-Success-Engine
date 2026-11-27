@@ -14,7 +14,7 @@ import {
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
 	EGameLogicMsg,
-	InputEvtType,
+	EInputEvtType,
 	EMenuMode,
 	PhysOpType,
 	PhysState,
@@ -57,7 +57,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			harness.runtime.HandleMainMessage(
 				{
 					type: EGameLogicMsg.Input,
-					event: { kind: InputEvtType.KeyDown, code: "KeyW" },
+					event: { kind: EInputEvtType.KeyDown, code: "KeyW" },
 				},
 			);
 			expect( harness.runtime.Context.Input.IsKeyDown( "KeyW" ) )

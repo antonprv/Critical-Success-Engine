@@ -6,7 +6,7 @@ import {
 	CameraComponent,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 import { GameRules } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import {
 	ViewSettings,
@@ -42,13 +42,13 @@ describe( "the general settings in the engine's camera", () => {
 			const { t, camera } = Rig();
 			t.engine.Settings.Set( "MouseSensitivity", 2 );
 			t.input.Handle(
-				{ kind: InputEvtType.PointerMove, dx: 10, dy: -10 },
+				{ kind: EInputEvtType.PointerMove, dx: 10, dy: -10 },
 			);
 			t.Frame();
 			expect( [camera.Yaw, camera.Pitch] ).toEqual( [-2, 2] );
 			t.engine.Settings.Set( "InvertLook", true );
 			t.input.Handle(
-				{ kind: InputEvtType.PointerMove, dx: 0, dy: -10 },
+				{ kind: EInputEvtType.PointerMove, dx: 0, dy: -10 },
 			);
 			t.Frame();
 			expect( camera.Pitch ).toBe( 0 ); // the same push, the other way
@@ -59,7 +59,7 @@ describe( "the general settings in the engine's camera", () => {
 		const { t, camera } = Rig();
 		t.engine.Settings.Set( "PadLookSpeed", 2 );
 		t.input.Handle(
-			{ kind: InputEvtType.Gamepad, buttons: [], axes: [0, 0, 1, 0] },
+			{ kind: EInputEvtType.Gamepad, buttons: [], axes: [0, 0, 1, 0] },
 		);
 		t.Frame();
 		expect( camera.Yaw ).toBeCloseTo( -100 * 2 * t.time.Delta );

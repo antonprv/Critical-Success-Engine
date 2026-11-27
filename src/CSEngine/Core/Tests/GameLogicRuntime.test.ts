@@ -31,7 +31,7 @@ import {
 	PhysOpType,
 	PhysState,
 	EGameLogicMsg,
-	InputEvtType,
+	EInputEvtType,
 	ERenderMsg,
 	RendOpType,
 	EUiMsg,
@@ -152,7 +152,7 @@ describe( "GameLogicRuntime", () => {
 
 			input.CapturePlayerInput = true;
 			harness.runtime.HandleInput(
-				{ kind: InputEvtType.KeyDown, code: "KeyW" },
+				{ kind: EInputEvtType.KeyDown, code: "KeyW" },
 			);
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( true );
 			harness.runtime.HandleMainMessage( {
@@ -161,10 +161,10 @@ describe( "GameLogicRuntime", () => {
 			harness.physics.Receive( { state: PhysState.Paused, token: 14 } );
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
 			harness.runtime.HandleInput(
-				{ kind: InputEvtType.KeyDown, code: "KeyA" },
+				{ kind: EInputEvtType.KeyDown, code: "KeyA" },
 			);
 			harness.runtime.HandleInput(
-				{ kind: InputEvtType.KeyUp, code: "KeyW" },
+				{ kind: EInputEvtType.KeyUp, code: "KeyW" },
 			);
 			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
 			harness.runtime.HandleMainMessage( {
@@ -173,7 +173,7 @@ describe( "GameLogicRuntime", () => {
 			expect( input.CapturePlayerInput ).toBe( true );
 			expect( input.IsKeyDown( "KeyA" ) ).toBe( false );
 			harness.runtime.HandleInput(
-				{ kind: InputEvtType.KeyDown, code: "KeyA" },
+				{ kind: EInputEvtType.KeyDown, code: "KeyA" },
 			);
 			expect( input.IsKeyDown( "KeyA" ) ).toBe( true );
 		},
@@ -1037,7 +1037,7 @@ describe( "GameLogicRuntime", () => {
 			"hands the player to the physics and turns WASD into its intent "
 				+ "(camera-relative)",
 			() => {
-				// InputEvtType.KeyDown
+				// EInputEvtType.KeyDown
 				harness.runtime.HandleInput( { kind: 0, code: "KeyW" } );
 
 				harness.Step(

@@ -15,13 +15,13 @@ import { CreateUi } from "../Source/Ui/CreateUi";
 import { UiStore } from "../Source/Ui/UiStore";
 import {
 	EGameLogicMsg,
-	InputEvtType,
+	EInputEvtType,
 	EMenuMode,
 	EPhysicsMsg,
 	ERenderMsg,
 	ESdfMsg,
-	SoundAction,
-	SoundType,
+	ESoundAction,
+	ESoundType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import {
@@ -861,15 +861,15 @@ describe( "DomInputBridge", () => {
 			canvas.dispatchEvent( new MouseEvent( "pointerleave" ) );
 			expect( inputs() ).toEqual( [
 				{
-					kind: InputEvtType.PointerMove,
+					kind: EInputEvtType.PointerMove,
 					dx: 2,
 					dy: 1,
 					x: 0.25,
 					y: 0.25,
 				},
-				{ kind: InputEvtType.Wheel, dy: 120 },
-				{ kind: InputEvtType.PointerDown, button: 1 },
-				{ kind: InputEvtType.PointerLeave },
+				{ kind: EInputEvtType.Wheel, dy: 120 },
+				{ kind: EInputEvtType.PointerDown, button: 1 },
+				{ kind: EInputEvtType.PointerLeave },
 			] );
 			// where the canvas is was kept: a move after it moved still uses
 			// the old place, until the page resizes (or scrolls)
@@ -920,11 +920,11 @@ describe( "DomInputBridge", () => {
 			tick();
 			expect( inputs() ).toEqual( [
 				{
-					kind: InputEvtType.Gamepad,
+					kind: EInputEvtType.Gamepad,
 					buttons: [1, 0.33],
 					axes: [0.12, -1],
 				},
-				{ kind: InputEvtType.Gamepad, buttons: [], axes: [] },
+				{ kind: EInputEvtType.Gamepad, buttons: [], axes: [] },
 			] );
 			expect( frames ).toHaveLength( 1 ); // still polling
 			Object.defineProperty(
@@ -981,8 +981,8 @@ describe( "DomInputBridge", () => {
 		expect( inputs() )
 			.toEqual(
 				[
-					{ kind: InputEvtType.KeyDown, code: "KeyW" },
-					{ kind: InputEvtType.KeyUp, code: "KeyW" },
+					{ kind: EInputEvtType.KeyDown, code: "KeyW" },
+					{ kind: EInputEvtType.KeyUp, code: "KeyW" },
 				],
 			);
 	} );
@@ -1025,8 +1025,8 @@ describe( "DomInputBridge", () => {
 			expect( inputs() )
 				.toEqual(
 					[
-						{ kind: InputEvtType.ReleaseAll },
-						{ kind: InputEvtType.ReleaseAll },
+						{ kind: EInputEvtType.ReleaseAll },
+						{ kind: EInputEvtType.ReleaseAll },
 					],
 				);
 		},
@@ -1053,9 +1053,9 @@ describe( "DomInputBridge", () => {
 			canvas.dispatchEvent( menu );
 
 			expect( inputs() ).toEqual( [
-				{ kind: InputEvtType.PointerDown, button: 0 },
-				{ kind: InputEvtType.PointerUp, button: 2 },
-				{ kind: InputEvtType.PointerMove, dx: 5, dy: -3 },
+				{ kind: EInputEvtType.PointerDown, button: 0 },
+				{ kind: EInputEvtType.PointerUp, button: 2 },
+				{ kind: EInputEvtType.PointerMove, dx: 5, dy: -3 },
 			] );
 			expect( menu.defaultPrevented ).toBe( true );
 		},
@@ -1103,9 +1103,9 @@ describe( "AudioPlayer", () => {
 	it( "suspends audio and drops sounds spanning a frame pause", async () => {
 		const { player, context, send } = Make();
 		const message = {
-			action: SoundAction.PlaySound,
+			action: ESoundAction.PlaySound,
 			soundId: "boom",
-			sound: { kind: SoundType.Encoded, data: new ArrayBuffer( 16 ) },
+			sound: { kind: ESoundType.Encoded, data: new ArrayBuffer( 16 ) },
 		};
 
 		player.Resume();
@@ -1164,10 +1164,10 @@ describe( "AudioPlayer", () => {
 			const channel = new Float32Array( [0.5, 0.25] );
 			send(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "a",
 					sound: {
-						kind: SoundType.Pcm,
+						kind: ESoundType.Pcm,
 						sampleRate: 22050,
 						channels: [channel],
 					},
@@ -1176,10 +1176,10 @@ describe( "AudioPlayer", () => {
 			);
 			send(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "a",
 					sound: {
-						kind: SoundType.Pcm,
+						kind: ESoundType.Pcm,
 						sampleRate: 22050,
 						channels: [],
 					},
@@ -1210,10 +1210,10 @@ describe( "AudioPlayer", () => {
 			const { context, send } = Make();
 			send(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "boom",
 					sound: {
-						kind: SoundType.Encoded,
+						kind: ESoundType.Encoded,
 						data: new ArrayBuffer( 16 ),
 					},
 				},
@@ -1222,10 +1222,10 @@ describe( "AudioPlayer", () => {
 			await Promise.resolve();
 			send(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "boom",
 					sound: {
-						kind: SoundType.Encoded,
+						kind: ESoundType.Encoded,
 						data: new ArrayBuffer( 16 ),
 					},
 				},
@@ -1247,10 +1247,10 @@ describe( "AudioPlayer", () => {
 			);
 			send(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "bad",
 					sound: {
-						kind: SoundType.Encoded,
+						kind: ESoundType.Encoded,
 						data: new ArrayBuffer( 4 ),
 					},
 				},
@@ -1593,7 +1593,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
 
 			window.dispatchEvent( new KeyboardEvent( "keydown", { code: "Backquote" } ) );
-			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( InputEvtType.ReleaseAll );
+			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( EInputEvtType.ReleaseAll );
 			dev.Dispose();
 			// no engine channels (no plugin): the console without the game's cheats
 			const bare = new Orchestrator( Canvas(), true, new UiStore(), undefined, true );

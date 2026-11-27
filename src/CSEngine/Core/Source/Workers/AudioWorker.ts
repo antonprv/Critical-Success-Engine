@@ -6,8 +6,8 @@ import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { AudioBank } from "./Audio/AudioBank";
 import {
 	EAudioMsg,
-	SoundAction,
-	SoundType as SoundKind,
+	ESoundAction,
+	ESoundType as SoundKind,
 } from "./Common/CommonEnums";
 import type {
 	AudioToMainMessage,
@@ -38,7 +38,7 @@ self.onmessage = ( event: MessageEvent<MainToAudioMessage> ) => {
 			message.gameLogicPort.onmessage = (
 				e: MessageEvent<GameLogicToAudioMessage>,
 			) => {
-				if ( e.data.action === SoundAction.PlaySound ) {
+				if ( e.data.action === ESoundAction.PlaySound ) {
 					void PlaySound( e.data.soundId, e.data.position );
 				}
 			};
@@ -57,7 +57,7 @@ async function PlaySound(
 	}
 
 	const message: AudioToMainMessage = {
-		action: SoundAction.PlaySound,
+		action: ESoundAction.PlaySound,
 		soundId,
 		position,
 		sound,

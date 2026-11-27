@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Logger } from "../Logging/Logger";
-import { SoundAction, SoundType } from "../Workers/Common/CommonEnums";
+import { ESoundAction, ESoundType } from "../Workers/Common/CommonEnums";
 import type { AudioToMainMessage } from "../Workers/Protocol/AudioProtocol";
 
 /**
@@ -59,11 +59,11 @@ export class AudioPlayer {
 	}
 
 	private OnMessageInternal( message: AudioToMainMessage ): void {
-		if ( this._paused || message.action !== SoundAction.PlaySound ) {
+		if ( this._paused || message.action !== ESoundAction.PlaySound ) {
 			return;
 		}
 
-		if ( message.sound.kind === SoundType.Pcm ) {
+		if ( message.sound.kind === ESoundType.Pcm ) {
 			this.PlayPcmInternal( message.sound, message.position );
 		}
 		else {

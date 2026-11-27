@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { InputService } from "../Source/Engine/Services/InputService";
 import {
 	EGameLogicMsg,
-	InputEvtType,
+	EInputEvtType,
 } from "../Source/Workers/Common/CommonEnums";
 import {
 	DomInputBridge,
@@ -49,7 +49,7 @@ it(
 
 		expect( message ).toEqual( {
 			type: EGameLogicMsg.Input,
-			event: { kind: InputEvtType.KeyDown, code: "KeyW" },
+			event: { kind: EInputEvtType.KeyDown, code: "KeyW" },
 		} );
 
 		const input = new InputService();
@@ -59,11 +59,11 @@ it(
 		input.Handle( message.event );
 		// Same vector the mover treats as Blender forward (+Y).
 		expect( input.GetInputVector() ).toEqual( [0, -1] );
-		input.Handle( { kind: InputEvtType.KeyUp, code: "KeyW" } );
+		input.Handle( { kind: EInputEvtType.KeyUp, code: "KeyW" } );
 
 		const pad = ( axes: number[] ): void => {
 			input.Handle( {
-				kind: InputEvtType.Gamepad,
+				kind: EInputEvtType.Gamepad,
 				buttons: [],
 				axes,
 			} );

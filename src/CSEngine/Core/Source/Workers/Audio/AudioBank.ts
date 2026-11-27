@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Logger } from "../../Logging/Logger";
-import { SoundType as SoundKind } from "../Common/CommonEnums";
+import { ESoundType as SoundKind } from "../Common/CommonEnums";
 import type { ResolvedSound } from "../Protocol/AudioProtocol";
 import { WorkerScope } from "../Common/WorkerScope";
 

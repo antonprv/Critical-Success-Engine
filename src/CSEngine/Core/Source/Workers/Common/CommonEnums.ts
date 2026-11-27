@@ -120,7 +120,7 @@ export const enum RendOpType {
 	Sync,
 }
 
-export const enum InputEvtType {
+export const enum EInputEvtType {
 	KeyDown = 0,
 	KeyUp,
 	PointerMove,
@@ -141,12 +141,12 @@ export const enum InputEvtType {
 	Gamepad,
 }
 
-export const enum SoundType {
+export const enum ESoundType {
 	Pcm = 0,
 	Encoded,
 }
 
-export const enum SoundAction {
+export const enum ESoundAction {
 	PlaySound = 0,
 }
 
@@ -257,3 +257,12 @@ export { ESdfMsg as SdfMsg };
 
 /** @deprecated Use EAudioMsg. */
 export { EAudioMsg as AudioMsg };
+
+/** @deprecated Use EInputEvtType. */
+export { EInputEvtType as InputEvtType };
+
+/** @deprecated Use ESoundType. */
+export { ESoundType as SoundType };
+
+/** @deprecated Use ESoundAction. */
+export { ESoundAction as SoundAction };

@@ -323,7 +323,7 @@ describe( "sample scripts", () => {
 				);
 				t.world.FlushLifecycle();
 				t.input.CapturePlayerInput = true;
-				// InputEvtType.PointerDown
+				// EInputEvtType.PointerDown
 				t.input.Handle( { kind: 3, button: 0 } );
 				t.Frame();
 				t.world.FlushLifecycle();

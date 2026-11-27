@@ -8,7 +8,7 @@ import {
 	type InputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 const A = ( Name: string, keys: [string, string], Touch?: string ) => ( {
 	Name,
@@ -110,7 +110,7 @@ describe( "InputService: actions pressed from the screen", () => {
 					input.IsActionDown( "MoveForward" ),
 				],
 			).toEqual( [0.4, false] );
-			input.Handle( { kind: InputEvtType.KeyDown, code: "KeyD" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyD" } );
 			// the stick and the key together, never longer than 1
 			expect(
 				input.GetMoveVector()
@@ -129,7 +129,7 @@ describe( "InputService: actions pressed from the screen", () => {
 			input.CapturePlayerInput = true;
 			expect( input.IsActionDown( "Jump" ) ).toBe( false );
 			input.SetTouch( "Jump", 1 );
-			input.Handle( { kind: InputEvtType.ReleaseAll } );
+			input.Handle( { kind: EInputEvtType.ReleaseAll } );
 			expect(
 				[input.IsActionDown( "Jump" ), input.ActionValue( "Jump" )],
 			)

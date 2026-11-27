@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { InputSnapshot } from "@cse/scripting";
-import { InputEvtType } from "../../Workers/Common/CommonEnums";
+import { EInputEvtType } from "../../Workers/Common/CommonEnums";
 import type { InputEvent } from "../../Workers/Protocol/GameLogicProtocol";
 import {
 	InputSystem,
@@ -105,19 +105,19 @@ export class InputService {
 
 	public Handle( event: InputEvent ): void {
 		switch ( event.kind ) {
-			case InputEvtType.KeyDown:
+			case EInputEvtType.KeyDown:
 				this.PressInternal( event.code );
 				break;
-			case InputEvtType.KeyUp:
+			case EInputEvtType.KeyUp:
 				this._down.delete( event.code );
 				break;
-			case InputEvtType.PointerDown:
+			case EInputEvtType.PointerDown:
 				this.PressInternal( `Mouse${ event.button }` );
 				break;
-			case InputEvtType.PointerUp:
+			case EInputEvtType.PointerUp:
 				this._down.delete( `Mouse${ event.button }` );
 				break;
-			case InputEvtType.PointerMove:
+			case EInputEvtType.PointerMove:
 				if ( this._capture ) {
 					this._lookDx += event.dx;
 					this._lookDy += event.dy;
@@ -129,19 +129,19 @@ export class InputService {
 					this._cursor = [event.x, event.y];
 				}
 				break;
-			case InputEvtType.Gamepad:
+			case EInputEvtType.Gamepad:
 				this.HandleGamepadInternal( event.buttons, event.axes );
 				break;
-			case InputEvtType.PointerLeave:
+			case EInputEvtType.PointerLeave:
 				this._cursor = null;
 				break;
-			case InputEvtType.Wheel:
+			case EInputEvtType.Wheel:
 				if ( this._capture ) {
 					this._wheel += event.dy;
 					this.MouseAxisInternal( 4, event.dy );
 				}
 				break;
-			case InputEvtType.ReleaseAll:
+			case EInputEvtType.ReleaseAll:
 				this.ReleaseAllInternal();
 				break;
 		}

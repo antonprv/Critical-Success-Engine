@@ -3,7 +3,7 @@
 
 import type {
 	EGameLogicMsg,
-	InputEvtType as InputEvt,
+	EInputEvtType as InputEvt,
 } from "../Common/CommonEnums";
 
 export type InputEvent =

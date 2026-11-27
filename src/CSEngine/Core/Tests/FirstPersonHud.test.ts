@@ -7,7 +7,7 @@ import {
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Shooter } from "../Source/Engine/Gameplay/Scripts";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 import { FpsHud } from "../../../Templates/FirstPerson/Source/Scripts/FpsHud";
 import { MakeEngine } from "./engine";
 import { UiCommands } from "./GameUiFixture";
@@ -45,9 +45,9 @@ describe(
 			t.world.FlushLifecycle();
 			t.input.CapturePlayerInput = true;
 			const shoot = (): void => {
-				t.input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
+				t.input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
 				t.Frame();
-				t.input.Handle( { kind: InputEvtType.PointerUp, button: 0 } );
+				t.input.Handle( { kind: EInputEvtType.PointerUp, button: 0 } );
 				t.world.FlushLifecycle();
 			};
 

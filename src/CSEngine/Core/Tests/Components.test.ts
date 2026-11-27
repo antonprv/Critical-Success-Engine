@@ -39,7 +39,7 @@ import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { BlenderToLegacyVector } from "../Source/Engine/Math/WorldBasis";
 import {
-	InputEvtType,
+	EInputEvtType,
 	PhysBodyType,
 	PhysObjectKind,
 	PhysOpType,
@@ -1121,7 +1121,7 @@ describe( "CameraComponent", () => {
 		};
 	}
 	const look = ( t: TestEngine, dx: number, dy: number ): void => {
-		t.input.Handle( { kind: InputEvtType.PointerMove, dx, dy } ); t.Frame();
+		t.input.Handle( { kind: EInputEvtType.PointerMove, dx, dy } ); t.Frame();
 	};
 
 	it(

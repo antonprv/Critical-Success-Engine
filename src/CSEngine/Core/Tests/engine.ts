@@ -22,7 +22,7 @@ import { PhysicsService } from "../Source/Engine/Services/PhysicsService";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
-	InputEvtType,
+	EInputEvtType,
 	PhysState,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -199,10 +199,10 @@ export function MakeEngine() {
 		>[],
 
 		Press( code: string ): void {
-			input.Handle( { kind: InputEvtType.KeyDown, code } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code } );
 		},
 		Release( code: string ): void {
-			input.Handle( { kind: InputEvtType.KeyUp, code } );
+			input.Handle( { kind: EInputEvtType.KeyUp, code } );
 		},
 	};
 }

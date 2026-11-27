@@ -12,7 +12,7 @@ import {
 	type InputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 const A = (
 	Name: string,
@@ -455,7 +455,7 @@ describe(
 			return input;
 		}
 		const pad = ( buttons: number[] = [], axes: number[] = [] ) => ( {
-			kind: InputEvtType.Gamepad as const,
+			kind: EInputEvtType.Gamepad as const,
 			buttons,
 			axes,
 		} );
@@ -467,7 +467,7 @@ describe(
 			() => {
 				const input = Service();
 				// the spare key
-				input.Handle( { kind: InputEvtType.KeyDown, code: "ArrowUp" } );
+				input.Handle( { kind: EInputEvtType.KeyDown, code: "ArrowUp" } );
 				expect(
 					[
 						input.IsActionDown( "MoveForward" ),
@@ -483,7 +483,7 @@ describe(
 						input.ActionJustPressed( "MoveForward" ),
 					],
 				).toEqual( [true, false] );
-				input.Handle( { kind: InputEvtType.KeyDown, code: "KeyH" } );
+				input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyH" } );
 				// Vehicle's
 				expect( input.IsActionDown( "Horn" ) ).toBe( false );
 				input.System.UseActionMap( "Vehicle" );
@@ -542,14 +542,14 @@ describe(
 				input.System.Register( "M", moves );
 				input.System.UseManifest( "M" );
 				input.CapturePlayerInput = true;
-				input.Handle( { kind: InputEvtType.KeyDown, code: "KeyD" } );
-				input.Handle( { kind: InputEvtType.KeyDown, code: "KeyW" } );
+				input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyD" } );
+				input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyW" } );
 				expect(
 					input.GetMoveVector()
 						.map( ( v ) => Math.round( v * 1000 ) / 1000 ),
 				).toEqual( [0.707, -0.707] );
-				input.Handle( { kind: InputEvtType.KeyUp, code: "KeyD" } );
-				input.Handle( { kind: InputEvtType.KeyUp, code: "KeyW" } );
+				input.Handle( { kind: EInputEvtType.KeyUp, code: "KeyD" } );
+				input.Handle( { kind: EInputEvtType.KeyUp, code: "KeyW" } );
 				input.Handle( pad( [], [-0.6, 0, 0, 0] ) );
 				expect(
 					input.GetMoveVector()

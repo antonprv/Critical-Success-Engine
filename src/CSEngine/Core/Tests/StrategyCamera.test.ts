@@ -9,7 +9,7 @@ import {
 	StrategyCamera,
 } from "../Source/Engine/Components/Camera/StrategyCamera";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { InputEvtType } from "../Source/Workers/Common/CommonEnums";
+import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 function Rig( props: Parameters<typeof Comp<StrategyCamera>>[1] = {} ) {
@@ -88,16 +88,16 @@ describe(
 				t.Frame();
 				const middlePitch = view.Pitch;
 				// towards the screen: closer
-				send( { kind: InputEvtType.Wheel, dy: -100 } );
+				send( { kind: EInputEvtType.Wheel, dy: -100 } );
 				t.Frame();
 				expect( view.Zoom ).toBeLessThan( 16 );
 				expect( view.Pitch ).toBeGreaterThan( middlePitch );
 				for ( let i = 0; i < 40; i++ ) {
-					send( { kind: InputEvtType.Wheel, dy: -100 } ); t.Frame();
+					send( { kind: EInputEvtType.Wheel, dy: -100 } ); t.Frame();
 				}
 				expect( [view.Zoom, view.Pitch] ).toEqual( [6, -35] );
 				for ( let i = 0; i < 60; i++ ) {
-					send( { kind: InputEvtType.Wheel, dy: 100 } ); t.Frame();
+					send( { kind: EInputEvtType.Wheel, dy: 100 } ); t.Frame();
 				}
 				expect( [view.Zoom, view.Pitch] ).toEqual( [30, -70] );
 			},
@@ -114,12 +114,12 @@ describe(
 				t.Frame();
 				const [yaw, pitch] = [view.Yaw, view.Pitch];
 				// without the button: nothing
-				send( { kind: InputEvtType.PointerMove, dx: 50, dy: 0 } );
+				send( { kind: EInputEvtType.PointerMove, dx: 50, dy: 0 } );
 				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
-				send( { kind: InputEvtType.PointerDown, button: 1 } );
+				send( { kind: EInputEvtType.PointerDown, button: 1 } );
 				// drag right and down: the world follows the hand
-				send( { kind: InputEvtType.PointerMove, dx: 100, dy: 50 } );
+				send( { kind: EInputEvtType.PointerMove, dx: 100, dy: 50 } );
 				t.Frame();
 				const moved = view.Focus;
 				// the view goes left
@@ -150,18 +150,18 @@ describe(
 				const { t, view, send } = Rig( { RotateSpeed: 90 } );
 				t.Frame();
 				const yaw = view.Yaw;
-				send( { kind: InputEvtType.KeyDown, code: "KeyQ" } );
+				send( { kind: EInputEvtType.KeyDown, code: "KeyQ" } );
 				for ( let i = 0; i < 10; i++ ) {
 					t.Frame();
 				}
-				send( { kind: InputEvtType.KeyUp, code: "KeyQ" } );
+				send( { kind: EInputEvtType.KeyUp, code: "KeyQ" } );
 				expect( view.Yaw ).toBeGreaterThan( yaw );
 				const turned = view.Yaw;
-				send( { kind: InputEvtType.KeyDown, code: "KeyE" } );
+				send( { kind: EInputEvtType.KeyDown, code: "KeyE" } );
 				for ( let i = 0; i < 10; i++ ) {
 					t.Frame();
 				}
-				send( { kind: InputEvtType.KeyUp, code: "KeyE" } );
+				send( { kind: EInputEvtType.KeyUp, code: "KeyE" } );
 				expect( view.Yaw ).toBeLessThan( turned );
 				expect( view.Following ).toBe( true );
 				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
@@ -170,20 +170,20 @@ describe(
 
 		it( "Home or walking brings it back to the player", () => {
 			const { t, view, send } = Rig( { PanPerPixel: 0.01 } );
-			send( { kind: InputEvtType.PointerDown, button: 1 } );
-			send( { kind: InputEvtType.PointerMove, dx: 100, dy: 0 } );
+			send( { kind: EInputEvtType.PointerDown, button: 1 } );
+			send( { kind: EInputEvtType.PointerMove, dx: 100, dy: 0 } );
 			t.Frame();
-			send( { kind: InputEvtType.PointerUp, button: 1 } );
-			send( { kind: InputEvtType.KeyDown, code: "Home" } );
+			send( { kind: EInputEvtType.PointerUp, button: 1 } );
+			send( { kind: EInputEvtType.KeyDown, code: "Home" } );
 			t.Frame();
 			expect( [view.Following, xyz( view.Focus )] )
 				.toEqual( [true, [4, -2, 1]] );
-			send( { kind: InputEvtType.KeyUp, code: "Home" } );
-			send( { kind: InputEvtType.PointerDown, button: 1 } );
-			send( { kind: InputEvtType.PointerMove, dx: 100, dy: 0 } );
+			send( { kind: EInputEvtType.KeyUp, code: "Home" } );
+			send( { kind: EInputEvtType.PointerDown, button: 1 } );
+			send( { kind: EInputEvtType.PointerMove, dx: 100, dy: 0 } );
 			t.Frame();
-			send( { kind: InputEvtType.PointerUp, button: 1 } );
-			send( { kind: InputEvtType.KeyDown, code: "KeyW" } );
+			send( { kind: EInputEvtType.PointerUp, button: 1 } );
+			send( { kind: EInputEvtType.KeyDown, code: "KeyW" } );
 			t.Frame();
 			expect( view.Following ).toBe( true );
 		} );
@@ -196,7 +196,7 @@ describe(
 				t.Frame();
 				send(
 					{
-						kind: InputEvtType.PointerMove,
+						kind: EInputEvtType.PointerMove,
 						dx: 0,
 						dy: 0,
 						x: 0.999,
@@ -220,7 +220,7 @@ describe(
 				const x = view.Focus.X;
 				send(
 					{
-						kind: InputEvtType.PointerMove,
+						kind: EInputEvtType.PointerMove,
 						dx: 0,
 						dy: 0,
 						x: 0.5,
@@ -234,7 +234,7 @@ describe(
 				const y = view.Focus.Y;
 				send(
 					{
-						kind: InputEvtType.PointerMove,
+						kind: EInputEvtType.PointerMove,
 						dx: 0,
 						dy: 0,
 						x: 0.001,
@@ -247,7 +247,7 @@ describe(
 					.toEqual( [true, true] );
 				send(
 					{
-						kind: InputEvtType.PointerMove,
+						kind: EInputEvtType.PointerMove,
 						dx: 0,
 						dy: 0,
 						x: 0.5,
@@ -258,7 +258,7 @@ describe(
 				t.Frame();
 				// the middle: nothing
 				expect( xyz( view.Focus ) ).toEqual( still );
-				send( { kind: InputEvtType.PointerLeave } );
+				send( { kind: EInputEvtType.PointerLeave } );
 				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( still );
 			},
@@ -283,7 +283,7 @@ describe(
 
 describe( "StrategyCamera with a gamepad", () => {
 	const pad = ( buttons: number[], axes: number[] ) => ( {
-		kind: InputEvtType.Gamepad as const,
+		kind: EInputEvtType.Gamepad as const,
 		buttons,
 		axes,
 	} );
@@ -334,7 +334,7 @@ describe( "CameraComponent with a gamepad", () => {
 			// right and up, full tilt
 			t.input.Handle(
 				{
-					kind: InputEvtType.Gamepad,
+					kind: EInputEvtType.Gamepad,
 					buttons: [],
 					axes: [0, 0, 1, -1],
 				},

@@ -19,8 +19,8 @@ import {
 	ERenderMsg,
 	RendOpType,
 	ESdfMsg,
-	SoundAction,
-	SoundType,
+	ESoundAction,
+	ESoundType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
@@ -721,14 +721,14 @@ describe( "AudioWorker", () => {
 				right = new Float32Array( [0.2] );
 			const gameLogic = await Start(
 				() => ( {
-					kind: SoundType.Pcm,
+					kind: ESoundType.Pcm,
 					sampleRate: 48000,
 					channels: [left, right],
 				} ),
 			);
 			gameLogic.Receive(
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "coin",
 					position: [1, 2, 3],
 				},
@@ -738,10 +738,10 @@ describe( "AudioWorker", () => {
 			expect( fakeSelf.posted[0]!.message )
 				.toMatchObject(
 					{
-						action: SoundAction.PlaySound,
+						action: ESoundAction.PlaySound,
 						soundId: "coin",
 						position: [1, 2, 3],
-						sound: { kind: SoundType.Pcm },
+						sound: { kind: ESoundType.Pcm },
 					},
 				);
 			expect( fakeSelf.posted[0]!.transfer )
@@ -756,15 +756,15 @@ describe( "AudioWorker", () => {
 			const data = new ArrayBuffer( 4 );
 			const gameLogic = await Start(
 				( id ) => ( id === "known"
-					? { kind: SoundType.Encoded, data }
+					? { kind: ESoundType.Encoded, data }
 					: null ),
 			);
 			gameLogic.Receive(
-				{ action: SoundAction.PlaySound, soundId: "unknown" },
+				{ action: ESoundAction.PlaySound, soundId: "unknown" },
 			);
 			gameLogic.Receive( { action: 99, soundId: "known" } );
 			gameLogic.Receive(
-				{ action: SoundAction.PlaySound, soundId: "known" },
+				{ action: ESoundAction.PlaySound, soundId: "known" },
 			);
 			await flush();
 
@@ -821,7 +821,7 @@ describe( "AudioBank", () => {
 			const { bank, fetchMock } = await Bank();
 			const first = await bank.Resolve( "coin" );
 			const second = await bank.Resolve( "coin" );
-			expect( first ).toMatchObject( { kind: SoundType.Encoded } );
+			expect( first ).toMatchObject( { kind: ESoundType.Encoded } );
 			expect(
 				[...new Uint8Array( ( first as { data: ArrayBuffer; } ).data )],
 			).toEqual( [1, 2, 3, 4] );
@@ -852,14 +852,14 @@ describe( "AudioBank", () => {
 			const { bank, fetchMock } = await Bank( { offline } );
 
 			const first = await bank.Resolve( "coin" ) as {
-				kind: SoundType;
+				kind: ESoundType;
 				sampleRate: number;
 				channels: Float32Array[];
 			};
 			const second = await bank.Resolve( "coin" ) as {
 				channels: Float32Array[];
 			};
-			expect( first.kind ).toBe( SoundType.Pcm );
+			expect( first.kind ).toBe( ESoundType.Pcm );
 			expect( first.sampleRate ).toBe( 44100 );
 			expect( first.channels.map( ( c ) => [...c] ) )
 				.toEqual( [[0, 0], [1, 1]] );
@@ -883,7 +883,7 @@ describe( "AudioBank", () => {
 			} );
 			const { bank } = await Bank( { offline } );
 			expect( await bank.Resolve( "coin" ) )
-				.toMatchObject( { kind: SoundType.Encoded } );
+				.toMatchObject( { kind: ESoundType.Encoded } );
 			expect( String( log.warn.mock.calls[0]![0] ) )
 				.toContain( "falling back to main-thread decode" );
 		},

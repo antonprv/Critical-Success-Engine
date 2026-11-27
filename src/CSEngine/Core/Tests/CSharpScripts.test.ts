@@ -27,7 +27,7 @@ import { Component } from "../Source/Engine/Core/Component";
 import { InputService } from "../Source/Engine/Services/InputService";
 import { Logger } from "../Source/Logging/Logger";
 import {
-	InputEvtType,
+	EInputEvtType,
 	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -519,8 +519,8 @@ describe( "InputService.Snapshot (what C# sees)", () => {
 			const input = new InputService();
 			input.System.Install( HarnessInput() );
 			input.CapturePlayerInput = true;
-			input.Handle( { kind: InputEvtType.KeyDown, code: "Space" } );
-			input.Handle( { kind: InputEvtType.KeyDown, code: "KeyD" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "Space" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyD" } );
 			const snapshot = input.Snapshot();
 			expect( snapshot.Down.sort() ).toEqual( ["Jump", "MoveRight"] );
 			expect( snapshot.JustPressed.sort() )
@@ -529,8 +529,8 @@ describe( "InputService.Snapshot (what C# sees)", () => {
 			expect( snapshot.Move ).toEqual( [1, 0] );
 			// the same snapshot, written again: released keys gone, a
 			// diagonal kept at length 1
-			input.Handle( { kind: InputEvtType.KeyUp, code: "Space" } );
-			input.Handle( { kind: InputEvtType.KeyDown, code: "KeyS" } );
+			input.Handle( { kind: EInputEvtType.KeyUp, code: "Space" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyS" } );
 			const again = input.Snapshot();
 
 			expect( again ).toBe( snapshot );

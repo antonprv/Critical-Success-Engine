@@ -20,6 +20,11 @@ const scenes = [
 ];
 
 it( "exports canonical worker message enums and legacy aliases", () => {
+	expect( CommonEnums ).toHaveProperty( "EInputEvtType.KeyDown", 0 );
+	expect( CommonEnums ).toHaveProperty( "EInputEvtType.Gamepad", 8 );
+	expect( CommonEnums ).toHaveProperty( "ESoundType.Pcm", 0 );
+	expect( CommonEnums ).toHaveProperty( "ESoundType.Encoded", 1 );
+	expect( CommonEnums ).toHaveProperty( "ESoundAction.PlaySound", 0 );
 	expect( CommonEnums ).toHaveProperty( "ERenderMsg.Init", 0 );
 	expect( CommonEnums ).toHaveProperty( "ERenderMsg.SyncAck", 6 );
 	expect( CommonEnums ).toHaveProperty( "EGameLogicMsg.Init", 0 );
@@ -34,6 +39,9 @@ it( "exports canonical worker message enums and legacy aliases", () => {
 		[CommonEnums, "EPhysicsMsg", "PhysicsMsg"],
 		[CommonEnums, "ESdfMsg", "SdfMsg"],
 		[CommonEnums, "EAudioMsg", "AudioMsg"],
+		[CommonEnums, "EInputEvtType", "InputEvtType"],
+		[CommonEnums, "ESoundType", "SoundType"],
+		[CommonEnums, "ESoundAction", "SoundAction"],
 	] as const ) {
 		expect( Reflect.get( api, current ) )
 			.toBe( Reflect.get( api, legacy ) );

@@ -12,7 +12,7 @@ import { PhysicsService } from "../Source/Engine/Services/PhysicsService";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
-	InputEvtType,
+	EInputEvtType,
 	PhysBodyType,
 	PhysObjectKind,
 	PhysOpType,
@@ -21,7 +21,7 @@ import {
 	PhysState,
 	RendMesh,
 	RendOpType,
-	SoundAction,
+	ESoundAction,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -52,8 +52,8 @@ describe( "InputService", () => {
 	const key = ( service: InputService, code: string, down = true ): void => (
 		service.Handle(
 			down
-				? { kind: InputEvtType.KeyDown, code }
-				: { kind: InputEvtType.KeyUp, code },
+				? { kind: EInputEvtType.KeyDown, code }
+				: { kind: EInputEvtType.KeyUp, code },
 		)
 	);
 
@@ -75,8 +75,8 @@ describe( "InputService", () => {
 			const input = new InputService();
 			expect( input.CapturePlayerInput ).toBe( false );
 			key( input, "KeyW" );
-			input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
-			input.Handle( { kind: InputEvtType.PointerMove, dx: 5, dy: 5 } );
+			input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
+			input.Handle( { kind: EInputEvtType.PointerMove, dx: 5, dy: 5 } );
 
 			input.CapturePlayerInput = true;
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
@@ -93,7 +93,7 @@ describe( "InputService", () => {
 
 			key( input, "Space" );
 			key( input, "Space" ); // key repeat while held is not a new press
-			input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
+			input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
 			expect( input.IsKeyDown( "Space" ) ).toBe( true );
 			expect( input.IsKeyDown( "Mouse0" ) ).toBe( true );
 			expect( input.JustPressed( "Space" ) ).toBe( true );
@@ -108,7 +108,7 @@ describe( "InputService", () => {
 			expect( input.IsKeyDown( "Space" ) ).toBe( true ); // still held
 
 			key( input, "Space", false );
-			input.Handle( { kind: InputEvtType.PointerUp, button: 0 } );
+			input.Handle( { kind: EInputEvtType.PointerUp, button: 0 } );
 			expect( input.IsKeyDown( "Space" ) ).toBe( false );
 			expect( input.IsKeyDown( "Mouse0" ) ).toBe( false );
 		},
@@ -117,8 +117,8 @@ describe( "InputService", () => {
 	it( "accumulates mouse look and hands it out once", () => {
 		const input = new InputService();
 		input.CapturePlayerInput = true;
-		input.Handle( { kind: InputEvtType.PointerMove, dx: 3, dy: -1 } );
-		input.Handle( { kind: InputEvtType.PointerMove, dx: 2, dy: -2 } );
+		input.Handle( { kind: EInputEvtType.PointerMove, dx: 3, dy: -1 } );
+		input.Handle( { kind: EInputEvtType.PointerMove, dx: 2, dy: -2 } );
 		expect( input.ConsumeLookDelta() ).toEqual( [5, -3] );
 		expect( input.ConsumeLookDelta() ).toEqual( [0, 0] );
 	} );
@@ -168,7 +168,7 @@ describe( "InputService", () => {
 			const input = new InputService();
 			input.CapturePlayerInput = true;
 			key( input, "KeyW" );
-			input.Handle( { kind: InputEvtType.PointerMove, dx: 4, dy: 4 } );
+			input.Handle( { kind: EInputEvtType.PointerMove, dx: 4, dy: 4 } );
 			input.CapturePlayerInput = true; // no change: nothing is reset
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( true );
 
@@ -178,7 +178,7 @@ describe( "InputService", () => {
 			expect( input.ConsumeLookDelta() ).toEqual( [0, 0] );
 
 			key( input, "KeyW" );
-			input.Handle( { kind: InputEvtType.ReleaseAll } );
+			input.Handle( { kind: EInputEvtType.ReleaseAll } );
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
 			expect( input.JustPressed( "KeyW" ) ).toBe( false );
 		},
@@ -317,9 +317,9 @@ describe( "AudioService", () => {
 			audio.PlaySound( "coin" );
 			audio.PlaySound( "coin", new Vec3( 1, 2, 3 ) );
 			expect( port.sent ).toEqual( [
-				{ action: SoundAction.PlaySound, soundId: "coin" },
+				{ action: ESoundAction.PlaySound, soundId: "coin" },
 				{
-					action: SoundAction.PlaySound,
+					action: ESoundAction.PlaySound,
 					soundId: "coin",
 					// Blender (1, 2, 3) is legacy (1, 3, -2) on the panner.
 					position: [1, 3, -2],
@@ -1567,13 +1567,13 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 				InputService,
 			} = await import( "../Source/Engine/Services/InputService" );
 			const {
-				InputEvtType,
+				EInputEvtType,
 			} = await import( "../Source/Workers/Common/CommonEnums" );
 			const input = new InputService();
 			expect( input.Cursor ).toBeNull();
 			input.Handle(
 				{
-					kind: InputEvtType.PointerMove,
+					kind: EInputEvtType.PointerMove,
 					dx: 1,
 					dy: 1,
 					x: 0.25,
@@ -1584,7 +1584,7 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 			input.CapturePlayerInput = true;
 			input.Handle(
 				{
-					kind: InputEvtType.PointerMove,
+					kind: EInputEvtType.PointerMove,
 					dx: 1,
 					dy: 1,
 					x: 0.25,
@@ -1593,21 +1593,21 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 			);
 			expect( input.Cursor ).toEqual( [0.25, 0.75] );
 			// a locked pointer has no position: the last one stays
-			input.Handle( { kind: InputEvtType.PointerMove, dx: 3, dy: 0 } );
+			input.Handle( { kind: EInputEvtType.PointerMove, dx: 3, dy: 0 } );
 			expect( input.Cursor ).toEqual( [0.25, 0.75] );
-			input.Handle( { kind: InputEvtType.PointerLeave } );
+			input.Handle( { kind: EInputEvtType.PointerLeave } );
 			expect( input.Cursor ).toBeNull();
-			input.Handle( { kind: InputEvtType.Wheel, dy: 100 } );
-			input.Handle( { kind: InputEvtType.Wheel, dy: 100 } );
+			input.Handle( { kind: EInputEvtType.Wheel, dy: 100 } );
+			input.Handle( { kind: EInputEvtType.Wheel, dy: 100 } );
 			expect( input.ConsumeWheel() ).toBe( 200 );
 			expect( input.ConsumeWheel() ).toBe( 0 );
 			input.CapturePlayerInput = false;
-			input.Handle( { kind: InputEvtType.Wheel, dy: 100 } );
+			input.Handle( { kind: EInputEvtType.Wheel, dy: 100 } );
 			input.CapturePlayerInput = true;
 			// what turned while not playing doesn't count
 			expect( input.ConsumeWheel() ).toBe( 0 );
-			input.Handle( { kind: InputEvtType.Wheel, dy: -50 } );
-			input.Handle( { kind: InputEvtType.ReleaseAll } );
+			input.Handle( { kind: EInputEvtType.Wheel, dy: -50 } );
+			input.Handle( { kind: EInputEvtType.ReleaseAll } );
 			expect( input.ConsumeWheel() ).toBe( 0 );
 		},
 	);

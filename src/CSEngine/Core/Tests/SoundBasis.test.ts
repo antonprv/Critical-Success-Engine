@@ -4,7 +4,7 @@
 import { expect, it } from "vitest";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { AudioService } from "../Source/Engine/Services/AudioService";
-import { SoundAction } from "../Source/Workers/Common/CommonEnums";
+import { ESoundAction } from "../Source/Workers/Common/CommonEnums";
 
 class Port {
 	public readonly sent: unknown[] = [];
@@ -24,7 +24,7 @@ function Played( position: Vec3 ): unknown {
 
 function At( position: [number, number, number] ): unknown {
 	return {
-		action: SoundAction.PlaySound,
+		action: ESoundAction.PlaySound,
 		soundId: "blip",
 		position,
 	};

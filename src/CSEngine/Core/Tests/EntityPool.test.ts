@@ -22,7 +22,7 @@ import { Shooter } from "../Source/Engine/Gameplay/Scripts";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { BallGun, Lifetime } from "../Source/Examples/ComponentExamples";
 import {
-	InputEvtType,
+	EInputEvtType,
 	PhysOpType,
 	RendOpType,
 } from "../Source/Workers/Common/CommonEnums";
@@ -481,9 +481,9 @@ describe( "sample shooters use pools", () => {
 		t.world.FlushLifecycle();
 		t.input.CapturePlayerInput = true;
 		const click = (): void => {
-			t.input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
+			t.input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
 			t.Frame();
-			t.input.Handle( { kind: InputEvtType.PointerUp, button: 0 } );
+			t.input.Handle( { kind: EInputEvtType.PointerUp, button: 0 } );
 			t.world.FlushLifecycle();
 		};
 		const named = ( name: string ) => t.world.Entities.filter(

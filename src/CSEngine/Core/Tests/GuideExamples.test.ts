@@ -109,7 +109,7 @@ describe( "guide 03: components", () => {
 				Ent( "Gun", [Comp( BallGun, { Speed: 20 } )] ),
 			);
 
-			// InputEvtType.PointerDown
+			// EInputEvtType.PointerDown
 			harness.runtime.HandleInput( { kind: 3, button: 0 } );
 			// click handled; entity spawned
 			harness.render.Receive(

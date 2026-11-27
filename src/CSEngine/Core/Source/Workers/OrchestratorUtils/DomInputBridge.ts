@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { EGameLogicMsg, InputEvtType, ERenderMsg } from "../Common/CommonEnums";
+import { EGameLogicMsg, EInputEvtType, ERenderMsg } from "../Common/CommonEnums";
 import type {
 	InputEvent,
 	MainToGameLogicMessage,
@@ -72,25 +72,25 @@ export class DomInputBridge {
 			if ( this.IsLocked ) {
 				event.preventDefault();
 			}
-			this.SendInputInternal( { kind: InputEvtType.KeyDown, code: event.code } );
+			this.SendInputInternal( { kind: EInputEvtType.KeyDown, code: event.code } );
 		} );
 
 		window.addEventListener( "keyup", ( event ) => {
 			if ( this.IsLocked ) {
 				event.preventDefault();
 			}
-			this.SendInputInternal( { kind: InputEvtType.KeyUp, code: event.code } );
+			this.SendInputInternal( { kind: EInputEvtType.KeyUp, code: event.code } );
 		} );
 
 		// Anything held when focus or the lock goes away would otherwise stay
 		// "pressed" forever.
 		window.addEventListener(
 			"blur",
-			() => this.SendInputInternal( { kind: InputEvtType.ReleaseAll } ),
+			() => this.SendInputInternal( { kind: EInputEvtType.ReleaseAll } ),
 		);
 		document.addEventListener(
 			"pointerlockchange",
-			() => this.SendInputInternal( { kind: InputEvtType.ReleaseAll } ),
+			() => this.SendInputInternal( { kind: EInputEvtType.ReleaseAll } ),
 		);
 	}
 
@@ -107,13 +107,13 @@ export class DomInputBridge {
 				event.preventDefault();
 			} // the middle button drags the view, not the page (autoscroll)
 			this.SendInputInternal(
-				{ kind: InputEvtType.PointerDown, button: event.button },
+				{ kind: EInputEvtType.PointerDown, button: event.button },
 			);
 		} );
 		this._canvas.addEventListener(
 			"pointerup",
 			( event ) => this.SendInputInternal(
-				{ kind: InputEvtType.PointerUp, button: event.button },
+				{ kind: EInputEvtType.PointerUp, button: event.button },
 			),
 		);
 		this._canvas.addEventListener( "pointermove", ( event ) => {
@@ -128,7 +128,7 @@ export class DomInputBridge {
 				: {};
 			this.SendInputInternal(
 				{
-					kind: InputEvtType.PointerMove,
+					kind: EInputEvtType.PointerMove,
 					dx: event.movementX,
 					dy: event.movementY,
 					...where,
@@ -137,11 +137,11 @@ export class DomInputBridge {
 		} );
 		this._canvas.addEventListener(
 			"pointerleave",
-			() => this.SendInputInternal( { kind: InputEvtType.PointerLeave } ),
+			() => this.SendInputInternal( { kind: EInputEvtType.PointerLeave } ),
 		);
 		this._canvas.addEventListener( "wheel", ( event ) => {
 			event.preventDefault(); // the wheel zooms the view, not the page
-			this.SendInputInternal( { kind: InputEvtType.Wheel, dy: event.deltaY } );
+			this.SendInputInternal( { kind: EInputEvtType.Wheel, dy: event.deltaY } );
 		}, { passive: false } );
 	}
 
@@ -167,7 +167,7 @@ export class DomInputBridge {
 			const state = JSON.stringify( [buttons, axes] );
 
 			if ( state !== last && ( pad || last !== "" ) ) {
-				this.SendInputInternal( { kind: InputEvtType.Gamepad, buttons, axes } );
+				this.SendInputInternal( { kind: EInputEvtType.Gamepad, buttons, axes } );
 			}
 			last = pad ? state : "";
 			requestAnimationFrame( poll );
@@ -198,7 +198,7 @@ export class DomInputBridge {
 	 * keyboard).
 	 */
 	public ReleaseAll(): void {
-		this.SendInputInternal( { kind: InputEvtType.ReleaseAll } );
+		this.SendInputInternal( { kind: EInputEvtType.ReleaseAll } );
 	}
 
 	private SendInputInternal( event: InputEvent ): void {
