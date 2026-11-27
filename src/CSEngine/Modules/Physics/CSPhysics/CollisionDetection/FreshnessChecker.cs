@@ -135,7 +135,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[Conditional( "DEBUG" )]
-		unsafe void PrintRemovalInformation( ConstraintHandle constraintHandle )
+		unsafe void PrintRemovalInformationInternal( ConstraintHandle constraintHandle )
 		{
 			Console.Write( $"Found STALE constraint handle: {constraintHandle}, body handles (constraints per body): " );
 			ref var location = ref constraintRemover.solver.HandleToConstraint[ constraintHandle.Value ];

@@ -75,7 +75,7 @@ namespace CSPhysics
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateTypeBatchMappings()
+		void ValidateTypeBatchMappingsInternal()
 		{
 			for ( int i = 0; i < TypeIndexToTypeBatchIndex.Length; ++i )
 			{
@@ -114,7 +114,7 @@ namespace CSPhysics
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe TypeBatch* GetTypeBatchPointer( int typeId )
 		{
-			ValidateTypeBatchMappings();
+			ValidateTypeBatchMappingsInternal();
 			var typeBatchIndex = TypeIndexToTypeBatchIndex[ typeId ];
 			return TypeBatches.GetPointer( typeBatchIndex );
 		}
@@ -191,7 +191,7 @@ namespace CSPhysics
 					TypeIndexToTypeBatchIndex[ TypeBatches[ typeBatchIndexToRemove ].TypeId ] = typeBatchIndexToRemove;
 				}
 			}
-			ValidateTypeBatchMappings();
+			ValidateTypeBatchMappingsInternal();
 		}
 		public unsafe void RemoveBodyHandlesFromBatchForConstraint( int constraintTypeId, int indexInTypeBatch, int batchIndex, Solver solver )
 		{
@@ -228,7 +228,7 @@ namespace CSPhysics
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static int GetTargetCapacity( ref TypeBatch typeBatch, Solver solver )
+		static int GetTargetCapacityInternal( ref TypeBatch typeBatch, Solver solver )
 		{
 			return FMath.Max( typeBatch.ConstraintCount, solver.GetMinimumCapacityForType( typeBatch.TypeId ) );
 		}
@@ -242,7 +242,7 @@ namespace CSPhysics
 			for ( int i = 0; i < TypeBatches.Count; ++i )
 			{
 				ref var typeBatch = ref TypeBatches[ i ];
-				var targetCapacity = GetTargetCapacity( ref typeBatch, solver );
+				var targetCapacity = GetTargetCapacityInternal( ref typeBatch, solver );
 				if ( targetCapacity > typeBatch.IndexToHandle.Length )
 					solver.TypeProcessors[ TypeBatches[ i ].TypeId ].Resize( ref typeBatch, targetCapacity, solver.pool );
 			}
@@ -257,7 +257,7 @@ namespace CSPhysics
 			for ( int i = 0; i < TypeBatches.Count; ++i )
 			{
 				ref var typeBatch = ref TypeBatches[ i ];
-				solver.TypeProcessors[ TypeBatches[ i ].TypeId ].Resize( ref typeBatch, GetTargetCapacity( ref typeBatch, solver ), solver.pool );
+				solver.TypeProcessors[ TypeBatches[ i ].TypeId ].Resize( ref typeBatch, GetTargetCapacityInternal( ref typeBatch, solver ), solver.pool );
 			}
 		}
 		/// <summary>

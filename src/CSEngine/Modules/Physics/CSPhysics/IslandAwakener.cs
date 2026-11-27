@@ -65,7 +65,7 @@ namespace CSPhysics
 		{
 			if ( setIndex > 0 )
 			{
-				ValidateSleepingSetIndex( setIndex );
+				ValidateSleepingSetIndexInternal( setIndex );
 				//TODO: Some fairly pointless work here- spans or other approaches could help with the API.
 				var list = new QuickList<int>( 1, pool );
 				list.AddUnsafely( setIndex );
@@ -424,20 +424,20 @@ namespace CSPhysics
 			}
 		}
 		[Conditional( "DEBUG" )]
-		void ValidateSleepingSetIndex( int setIndex )
+		void ValidateSleepingSetIndexInternal( int setIndex )
 		{
 			Debug.Assert( setIndex >= 1 && setIndex < bodies.Sets.Length && setIndex < solver.Sets.Length && setIndex < pairCache.SleepingSets.Length );
 			//Note that pair cache sets are not guaranteed to be allocated if there are no pairs, and solver sets are not guaranteed to exist if there are no constraints.
 			Debug.Assert( bodies.Sets[ setIndex ].Allocated );
 		}
 		[Conditional( "DEBUG" )]
-		void ValidateUniqueSets( ref QuickList<int> setIndices )
+		void ValidateUniqueSetsInternal( ref QuickList<int> setIndices )
 		{
 			var set = new IndexSet( pool, bodies.Sets.Length );
 			for ( int i = 0; i < setIndices.Count; ++i )
 			{
 				var setIndex = setIndices[ i ];
-				ValidateSleepingSetIndex( setIndex );
+				ValidateSleepingSetIndexInternal( setIndex );
 				Debug.Assert( !set.Contains( setIndex ) );
 				set.Add( setIndex, pool );
 			}
@@ -473,7 +473,7 @@ namespace CSPhysics
 		{
 			if ( setIndices.Count == 0 )
 				return (0, 0);
-			ValidateUniqueSets( ref setIndices );
+			ValidateUniqueSetsInternal( ref setIndices );
 			this.uniqueSetIndices = setIndices;
 			this.resetActivityStates = resetActivityStates;
 

@@ -86,7 +86,7 @@ namespace CSPhysics.Constraints
 	public struct TwistLimitFunctions : ITwoBodyConstraintFunctions<TwistLimitPrestepData, Vector<float>>
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ComputeJacobian( in QuaternionWide orientationA, in QuaternionWide orientationB,
+		static void ComputeJacobianInternal( in QuaternionWide orientationA, in QuaternionWide orientationB,
 			in QuaternionWide localBasisA, in QuaternionWide localBasisB, in Vector<float> minimumAngle, in Vector<float> maximumAngle, out Vector<float> error, out Vector3Wide jacobianA )
 		{
 			TwistServoFunctions.ComputeJacobian( orientationA, orientationB, localBasisA, localBasisB, out var basisBX, out var basisBZ, out var basisA, out jacobianA );
@@ -104,7 +104,7 @@ namespace CSPhysics.Constraints
 		}
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, ref TwistLimitPrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobian( orientationA, orientationB, prestep.LocalBasisA, prestep.LocalBasisB, prestep.MinimumAngle, prestep.MaximumAngle, out _, out var jacobianA );
+			ComputeJacobianInternal( orientationA, orientationB, prestep.LocalBasisA, prestep.LocalBasisB, prestep.MinimumAngle, prestep.MaximumAngle, out _, out var jacobianA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaA.InverseInertiaTensor, out var impulseToVelocityA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaB.InverseInertiaTensor, out var negatedImpulseToVelocityB );
 			TwistServoFunctions.ApplyImpulse( ref wsvA.Angular, ref wsvB.Angular, impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses );
@@ -112,7 +112,7 @@ namespace CSPhysics.Constraints
 
 		public static void Solve( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, float dt, float inverseDt, ref TwistLimitPrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobian( orientationA, orientationB, prestep.LocalBasisA, prestep.LocalBasisB, prestep.MinimumAngle, prestep.MaximumAngle, out var error, out var jacobianA );
+			ComputeJacobianInternal( orientationA, orientationB, prestep.LocalBasisA, prestep.LocalBasisB, prestep.MinimumAngle, prestep.MaximumAngle, out var error, out var jacobianA );
 
 			TwistServoFunctions.ComputeEffectiveMass( dt, prestep.SpringSettings, inertiaA.InverseInertiaTensor, inertiaB.InverseInertiaTensor, jacobianA,
 				out var impulseToVelocityA, out var negatedImpulseToVelocityB,

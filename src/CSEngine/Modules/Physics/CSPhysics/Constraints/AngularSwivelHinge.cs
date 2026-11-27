@@ -79,7 +79,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ComputeJacobian( in Vector3Wide localSwivelAxisA, in Vector3Wide localHingeAxisB, in QuaternionWide orientationA, in QuaternionWide orientationB, out Vector3Wide swivelAxis, out Vector3Wide hingeAxis, out Vector3Wide jacobianA )
+		static void ComputeJacobianInternal( in Vector3Wide localSwivelAxisA, in Vector3Wide localHingeAxisB, in QuaternionWide orientationA, in QuaternionWide orientationB, out Vector3Wide swivelAxis, out Vector3Wide hingeAxis, out Vector3Wide jacobianA )
 		{
 			QuaternionWide.TransformWithoutOverlap( localSwivelAxisA, orientationA, out swivelAxis );
 			QuaternionWide.TransformWithoutOverlap( localHingeAxisB, orientationB, out hingeAxis );
@@ -94,7 +94,7 @@ namespace CSPhysics.Constraints
 
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, ref AngularSwivelHingePrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobian( prestep.LocalSwivelAxisA, prestep.LocalHingeAxisB, orientationA, orientationB, out _, out _, out var jacobianA );
+			ComputeJacobianInternal( prestep.LocalSwivelAxisA, prestep.LocalHingeAxisB, orientationA, orientationB, out _, out _, out var jacobianA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaA.InverseInertiaTensor, out var impulseToVelocityA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaB.InverseInertiaTensor, out var negatedImpulseToVelocityB );
 			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
@@ -112,7 +112,7 @@ namespace CSPhysics.Constraints
 			//JB = hingeB x swivelA
 			//a x b == -b x a, so JB == -JA.
 
-			ComputeJacobian( prestep.LocalSwivelAxisA, prestep.LocalHingeAxisB, orientationA, orientationB, out var swivelAxis, out var hingeAxis, out var jacobianA );
+			ComputeJacobianInternal( prestep.LocalSwivelAxisA, prestep.LocalHingeAxisB, orientationA, orientationB, out var swivelAxis, out var hingeAxis, out var jacobianA );
 
 			//Note that JA = -JB, but for the purposes of calculating the effective mass the sign is irrelevant.
 

@@ -92,7 +92,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ComputeJacobian( in Vector3Wide positionA, in Vector3Wide positionB, in Vector3Wide positionC, in Vector3Wide positionD,
+		static void ComputeJacobianInternal( in Vector3Wide positionA, in Vector3Wide positionB, in Vector3Wide positionC, in Vector3Wide positionD,
 			out Vector3Wide ad,
 			out Vector3Wide negatedJA, out Vector3Wide jacobianB, out Vector3Wide jacobianC, out Vector3Wide jacobianD,
 			out Vector<float> contributionA, out Vector<float> contributionB, out Vector<float> contributionC, out Vector<float> contributionD,
@@ -124,7 +124,7 @@ namespace CSPhysics.Constraints
 
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, in Vector3Wide positionC, in QuaternionWide orientationC, in BodyInertiaWide inertiaC, in Vector3Wide positionD, in QuaternionWide orientationD, in BodyInertiaWide inertiaD, ref VolumeConstraintPrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB, ref BodyVelocityWide wsvC, ref BodyVelocityWide wsvD )
 		{
-			ComputeJacobian( positionA, positionB, positionC, positionD, out _, out var negatedJA, out var jacobianB, out var jacobianC, out var jacobianD, out _, out _, out _, out _, out var inverseJacobianLength );
+			ComputeJacobianInternal( positionA, positionB, positionC, positionD, out _, out var negatedJA, out var jacobianB, out var jacobianC, out var jacobianD, out _, out _, out _, out _, out var inverseJacobianLength );
 			//The accumulated impulse is in unit-jacobian space. Replay through J_eff = inverseJacobianLength * J_raw.
 			//Since |J_eff| = 1, the warm start magnitude is bounded by |accumulated| * max(invMass), same as a distance constraint.
 			ApplyImpulseInternal( inertiaA.InverseMass, inertiaB.InverseMass, inertiaC.InverseMass, inertiaD.InverseMass, negatedJA, jacobianB, jacobianC, jacobianD, inverseJacobianLength * accumulatedImpulses, ref wsvA, ref wsvB, ref wsvC, ref wsvD );
@@ -148,7 +148,7 @@ namespace CSPhysics.Constraints
 			//  error = (target_V - V) / |J_raw| = (target_V - V) * inverseJacobianLength
 			//The physical impulse (inverseJacobianLength * csi applied through J_raw) is identical to the raw volume formulation
 			//because the inverseJacobianLength factors cancel.
-			ComputeJacobian( positionA, positionB, positionC, positionD, out var ad, out var negatedJA, out var jacobianB, out var jacobianC, out var jacobianD, out var contributionA, out var contributionB, out var contributionC, out var contributionD, out var inverseJacobianLength );
+			ComputeJacobianInternal( positionA, positionB, positionC, positionD, out var ad, out var negatedJA, out var jacobianB, out var jacobianC, out var jacobianD, out var contributionA, out var contributionB, out var contributionC, out var contributionD, out var inverseJacobianLength );
 			var inverseJacobianLengthSquared = inverseJacobianLength * inverseJacobianLength;
 
 			//With the unit-length jacobian, the inverse effective mass is sum(fraction_i * invMass_i) — a weighted average of inverse masses, always bounded.

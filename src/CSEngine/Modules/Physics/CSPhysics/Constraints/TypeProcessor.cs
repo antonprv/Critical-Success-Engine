@@ -383,7 +383,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateEmptyFallbackSlots( ref TypeBatch typeBatch )
+		void ValidateEmptyFallbackSlotsInternal( ref TypeBatch typeBatch )
 		{
 			for ( int i = 0; i < typeBatch.ConstraintCount; ++i )
 			{
@@ -394,7 +394,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateFallbackAccessSafety( ref TypeBatch typeBatch, int bodiesPerConstraint )
+		void ValidateFallbackAccessSafetyInternal( ref TypeBatch typeBatch, int bodiesPerConstraint )
 		{
 			var bodyReferencesBundleSize = Unsafe.SizeOf<Vector<int>>() * bodiesPerConstraint;
 			for ( int bundleIndex = 0; bundleIndex < typeBatch.BundleCount; ++bundleIndex )
@@ -432,7 +432,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateAccumulatedImpulses( ref TypeBatch typeBatch )
+		void ValidateAccumulatedImpulsesInternal( ref TypeBatch typeBatch )
 		{
 			var dofCount = Unsafe.SizeOf<TAccumulatedImpulse>() / Unsafe.SizeOf<Vector<float>>();
 			for ( int i = 0; i < typeBatch.BundleCount; ++i )
@@ -452,9 +452,9 @@ namespace CSPhysics.Constraints
 		{
 			//This folds.
 			var bodiesPerConstraint = Unsafe.SizeOf<TBodyReferences>() / Unsafe.SizeOf<Vector<int>>();
-			//ValidateEmptyFallbackSlots(ref typeBatch);
-			//ValidateFallbackAccessSafety(ref typeBatch, bodiesPerConstraint);
-			//ValidateAccumulatedImpulses(ref typeBatch);
+			//ValidateEmptyFallbackSlotsInternal(ref typeBatch);
+			//ValidateFallbackAccessSafetyInternal(ref typeBatch, bodiesPerConstraint);
+			//ValidateAccumulatedImpulsesInternal(ref typeBatch);
 			Debug.Assert( typeBatch.BodyReferences.Allocated, "Should initialize the batch before allocating anything from it." );
 			if ( typeBatch.ConstraintCount == typeBatch.IndexToHandle.Length )
 			{
@@ -545,9 +545,9 @@ namespace CSPhysics.Constraints
 				{
 					typeBatch.IndexToHandle[ i ].Value = -1;
 				}
-				//ValidateEmptyFallbackSlots(ref typeBatch);
-				//ValidateFallbackAccessSafety(ref typeBatch, bodiesPerConstraint);
-				//ValidateAccumulatedImpulses(ref typeBatch);
+				//ValidateEmptyFallbackSlotsInternal(ref typeBatch);
+				//ValidateFallbackAccessSafetyInternal(ref typeBatch, bodiesPerConstraint);
+				//ValidateAccumulatedImpulsesInternal(ref typeBatch);
 				return indexInTypeBatch;
 			}
 			else
@@ -563,9 +563,9 @@ namespace CSPhysics.Constraints
 				Debug.Assert( typeBatch.PrestepData.Length >= bundleCount * Unsafe.SizeOf<TPrestepData>() );
 				Debug.Assert( typeBatch.BodyReferences.Length >= bundleCount * Unsafe.SizeOf<TBodyReferences>() );
 				Debug.Assert( typeBatch.AccumulatedImpulses.Length >= bundleCount * Unsafe.SizeOf<TAccumulatedImpulse>() );
-				//ValidateEmptyFallbackSlots(ref typeBatch);
-				//ValidateFallbackAccessSafety(ref typeBatch, bodiesPerConstraint);
-				//ValidateAccumulatedImpulses(ref typeBatch);
+				//ValidateEmptyFallbackSlotsInternal(ref typeBatch);
+				//ValidateFallbackAccessSafetyInternal(ref typeBatch, bodiesPerConstraint);
+				//ValidateAccumulatedImpulsesInternal(ref typeBatch);
 				return indexInTypeBatch;
 			}
 
@@ -636,9 +636,9 @@ namespace CSPhysics.Constraints
 			Debug.Assert( index >= 0 && index < typeBatch.ConstraintCount, "Can only remove elements that are actually in the batch!" );
 			if ( isFallback )
 			{
-				//ValidateEmptyFallbackSlots(ref typeBatch);
-				//ValidateFallbackAccessSafety(ref typeBatch, bodiesPerConstraint);
-				//ValidateAccumulatedImpulses(ref typeBatch);
+				//ValidateEmptyFallbackSlotsInternal(ref typeBatch);
+				//ValidateFallbackAccessSafetyInternal(ref typeBatch, bodiesPerConstraint);
+				//ValidateAccumulatedImpulsesInternal(ref typeBatch);
 				//The fallback batch does not guarantee contiguity of constraints, only contiguity of *bundles*.
 				//Bundles may be incomplete.
 				//We must guarantee that a bundle never contains references to the same body more than once.
@@ -687,9 +687,9 @@ namespace CSPhysics.Constraints
 					var innerLaneCount = BundleIndexing.GetLastSetLaneCount( Vector.GreaterThanOrEqual( Unsafe.As<TBodyReferences, Vector<int>>( ref bodyReferences[ lastBundleIndex ] ), Vector<int>.Zero ) );
 					typeBatch.ConstraintCount = lastBundleIndex * Vector<int>.Count + innerLaneCount;
 
-					//ValidateEmptyFallbackSlots(ref typeBatch);
-					//ValidateFallbackAccessSafety(ref typeBatch, bodiesPerConstraint);
-					//ValidateAccumulatedImpulses(ref typeBatch);
+					//ValidateEmptyFallbackSlotsInternal(ref typeBatch);
+					//ValidateFallbackAccessSafetyInternal(ref typeBatch, bodiesPerConstraint);
+					//ValidateAccumulatedImpulsesInternal(ref typeBatch);
 				}
 			}
 			else
@@ -953,9 +953,9 @@ namespace CSPhysics.Constraints
 			Debug.Assert( sourceTypeBatch.TypeId == targetTypeBatch.TypeId );
 			var bodyCount = Unsafe.SizeOf<TBodyReferences>() / Unsafe.SizeOf<Vector<int>>();
 			//solver.ValidateSetOwnership(ref sourceTypeBatch, sourceSet);
-			//ValidateAccumulatedImpulses(ref targetTypeBatch);
-			//ValidateEmptyFallbackSlots(ref targetTypeBatch);
-			//ValidateFallbackAccessSafety(ref targetTypeBatch, bodyCount);
+			//ValidateAccumulatedImpulsesInternal(ref targetTypeBatch);
+			//ValidateEmptyFallbackSlotsInternal(ref targetTypeBatch);
+			//ValidateFallbackAccessSafetyInternal(ref targetTypeBatch, bodyCount);
 			//solver.ValidateConstraintMaps(0, batchIndex, targetTypeBatchIndex);
 			//solver.ValidateConstraintMaps(sourceSet, batchIndex, sourceTypeBatchIndex);
 			Span<int> bodyIndices = stackalloc int[ bodyCount ];
@@ -1010,9 +1010,9 @@ namespace CSPhysics.Constraints
 					location.IndexInTypeBatch = targetIndex;
 				}
 			}
-			//ValidateAccumulatedImpulses(ref targetTypeBatch);
-			//ValidateEmptyFallbackSlots(ref targetTypeBatch);
-			//ValidateFallbackAccessSafety(ref targetTypeBatch, bodyCount);
+			//ValidateAccumulatedImpulsesInternal(ref targetTypeBatch);
+			//ValidateEmptyFallbackSlotsInternal(ref targetTypeBatch);
+			//ValidateFallbackAccessSafetyInternal(ref targetTypeBatch, bodyCount);
 			//solver.ValidateConstraintMaps(0, batchIndex, targetTypeBatchIndex);
 		}
 

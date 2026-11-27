@@ -105,7 +105,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ComputeJacobian( in Vector3Wide axisLocalA, in Vector3Wide axisLocalB, in QuaternionWide orientationA, in QuaternionWide orientationB, out Vector3Wide axisA, out Vector3Wide axisB, out Vector3Wide jacobianA )
+		static void ComputeJacobianInternal( in Vector3Wide axisLocalA, in Vector3Wide axisLocalB, in QuaternionWide orientationA, in QuaternionWide orientationB, out Vector3Wide axisA, out Vector3Wide axisB, out Vector3Wide jacobianA )
 		{
 			QuaternionWide.TransformWithoutOverlap( axisLocalA, orientationA, out axisA );
 			QuaternionWide.TransformWithoutOverlap( axisLocalB, orientationB, out axisB );
@@ -119,7 +119,7 @@ namespace CSPhysics.Constraints
 		}
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, ref SwingLimitPrestepData prestep, ref Vector<float> accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobian( prestep.AxisLocalA, prestep.AxisLocalB, orientationA, orientationB, out _, out _, out var jacobianA );
+			ComputeJacobianInternal( prestep.AxisLocalA, prestep.AxisLocalB, orientationA, orientationB, out _, out _, out var jacobianA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaA.InverseInertiaTensor, out var impulseToVelocityA );
 			Symmetric3x3Wide.TransformWithoutOverlap( jacobianA, inertiaB.InverseInertiaTensor, out var negatedImpulseToVelocityB );
 			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
@@ -138,7 +138,7 @@ namespace CSPhysics.Constraints
 			//JB = axisB x axisA
 			//a x b == -b x a, so JB == -JA.
 
-			ComputeJacobian( prestep.AxisLocalA, prestep.AxisLocalB, orientationA, orientationB, out var axisA, out var axisB, out var jacobianA );
+			ComputeJacobianInternal( prestep.AxisLocalA, prestep.AxisLocalB, orientationA, orientationB, out var axisA, out var axisB, out var jacobianA );
 
 			//Note that JA = -JB, but for the purposes of calculating the effective mass the sign is irrelevant.
 

@@ -69,10 +69,10 @@ namespace CSPhysics.CollisionDetection
 			intertreeTestContext = new Tree.MultithreadedIntertreeTest<IntertreeOverlapHandler>( narrowPhase.Pool );
 			this.narrowPhase = narrowPhase;
 			this.broadPhase = broadPhase;
-			workerAction = Worker;
+			workerAction = WorkerInternal;
 		}
 
-		void Worker( int workerIndex )
+		void WorkerInternal( int workerIndex )
 		{
 			Debug.Assert( workerIndex >= 0 && workerIndex < intertreeHandlers.Length && workerIndex < selfHandlers.Length );
 

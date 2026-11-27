@@ -36,7 +36,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[Conditional( "DEBUG" )]
-		void Validate()
+		void ValidateInternal()
 		{
 			Debug.Assert( ElementSizeInBytes > 0 );
 		}
@@ -44,14 +44,14 @@ namespace CSPhysics.CollisionDetection
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe ref T GetFromBytes<T>( int byteIndex )
 		{
-			Validate();
+			ValidateInternal();
 			return ref Unsafe.As<byte, T>( ref Buffer.Memory[ byteIndex ] );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe ref T Get<T>( int index )
 		{
-			Validate();
+			ValidateInternal();
 			return ref Unsafe.Add( ref Unsafe.As<byte, T>( ref *Buffer.Memory ), index );
 		}
 
@@ -60,7 +60,7 @@ namespace CSPhysics.CollisionDetection
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe byte* AllocateUnsafely()
 		{
-			Validate();
+			ValidateInternal();
 			var newSize = ByteCount + ElementSizeInBytes;
 			Count++;
 			var byteIndex = ByteCount;
@@ -71,7 +71,7 @@ namespace CSPhysics.CollisionDetection
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T AllocateUnsafely<T>()
 		{
-			Validate();
+			ValidateInternal();
 			Debug.Assert( Unsafe.SizeOf<T>() == ElementSizeInBytes );
 			var newSize = ByteCount + Unsafe.SizeOf<T>();
 			//If we store only byte count, we'd have to divide to get the element index.
