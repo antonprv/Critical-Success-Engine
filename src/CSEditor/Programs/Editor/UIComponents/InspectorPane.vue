@@ -3,6 +3,8 @@
 import { defineComponent, getCurrentInstance, h, nextTick, onBeforeUnmount, ref, shallowRef, Teleport, Transition, useId, watch, type Component, type VNode } from "vue";
 import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui";
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
+import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
+import ContentModelDialog from "./ContentModelDialog.vue";
 import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
 interface ComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
@@ -162,12 +164,14 @@ const InspectorPane = defineComponent({
 				]);
 				if (row.Kind === "mesh-model" || row.Kind === "collision-shape") return h("div", {
 					key: row.Declared, class: "editor-inspector__row",
-					onDragover: (event: DragEvent) => event.preventDefault(),
+					onDragover: (event: DragEvent) => {
+						if (event.dataTransfer?.types.includes("application/x-cse-model")) event.preventDefault();
+					},
 					onDrop: (event: DragEvent) => {
 						event.preventDefault();
 						event.stopPropagation();
-						const path = event.dataTransfer?.getData("text/plain");
-						if (path) EditRow(row, path);
+						const path = event.dataTransfer?.getData("application/x-cse-model");
+						if (IsMapModelPath(path) && (JSON.parse(props.models) as string[]).includes(path)) EditRow(row, path);
 					},
 				}, [
 					row.Kind === "collision-shape" ? h("label", [
@@ -346,25 +350,12 @@ const InspectorPane = defineComponent({
 					else if (choices.length > 1) openChoices(path);
 				},
 			}, [
-				...rows.filter((row) => row.Declared === assetRow.value).map((row) => h("dialog", {
-					ref: (element) => {
-						if (element instanceof HTMLDialogElement && !element.open) {
-							if (typeof element.showModal === "function") element.showModal();
-							else element.open = true;
-						}
-					},
-					"aria-label": "Choose model",
-					onCancel: () => { assetRow.value = ""; },
-					onContextmenu: (event: MouseEvent) => event.stopPropagation(),
-				}, [
-					h("button", { type: "button", class: "win-button", onClick: () => { assetRow.value = ""; } }, "Close"),
-					h("ul", [
-						h("li", [h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, ""); assetRow.value = ""; } }, row.Kind === "collision-shape" ? "Use existing shape" : "Use preset")]),
-						...(JSON.parse(props.models) as string[]).map((path) => h("li", { key: path }, [
-							h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, path); assetRow.value = ""; } }, path),
-						])),
-					]),
-				])),
+				...rows.filter((row) => row.Declared === assetRow.value).map((row) => h(ContentModelDialog, {
+					key: row.Declared,
+					ResetLabel: row.Kind === "collision-shape" ? "Use existing shape" : "Use preset",
+					onClose: () => { assetRow.value = ""; },
+					onChoose: (path: string) => { EditRow(row, path); assetRow.value = ""; },
+				})),
 				...identity.map((row) => renderRow(row)),
 				...groups.map(renderGroup),
 				h("div", {

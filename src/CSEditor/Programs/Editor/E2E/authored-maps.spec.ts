@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 
@@ -13,6 +13,10 @@ test("opens authored maps through the content browser and saves the active map",
 	mkdirSync(join(root!, "Content", "Models"), { recursive: true });
 	const collisionModel = "Content/Models/Ramp.gltf";
 	writeFileSync(join(root!, collisionModel), JSON.stringify({ asset: { version: "2.0" } }));
+	const largeModel = "Content/Models/Barrier.gltf";
+	writeFileSync(join(root!, largeModel), JSON.stringify({ asset: { version: "2.0", generator: "Picker fixture" } }));
+	utimesSync(join(root!, collisionModel), new Date("2026-01-01T12:00:00Z"), new Date("2026-01-01T12:00:00Z"));
+	utimesSync(join(root!, largeModel), new Date("2026-06-01T12:00:00Z"), new Date("2026-06-01T12:00:00Z"));
 	const first = "Content/Maps/2-Training.csemap";
 	const second = "Content/Maps/1-Arena.csemap";
 	for (const [path, id, entity] of [[first, "training", "TrainingMarker"], [second, "arena", "ArenaMarker"]]) {
@@ -86,7 +90,31 @@ test("opens authored maps through the content browser and saves the active map",
 	await expect(mode).toHaveValue("Simple");
 	await shape.selectOption("Cylinder");
 	await page.getByRole("button", { name: "Choose collision model…" }).click();
-	await page.getByRole("dialog", { name: "Choose model" }).getByRole("button", { name: collisionModel }).click();
+	const models = page.getByRole("dialog", { name: "Choose model" });
+	const choices = models.getByRole("button", { name: /^Content\// });
+	await expect(choices).toHaveText([largeModel, collisionModel]);
+	await models.getByLabel("Sort by").selectOption("size");
+	await expect(choices).toHaveText([collisionModel, largeModel]);
+	await models.getByLabel("Sort by").selectOption("date");
+	await expect(choices).toHaveText([largeModel, collisionModel]);
+	await models.getByLabel("Model name").fill("ramp");
+	await expect(choices).toHaveText([collisionModel]);
+	await models.getByText("Advanced search").click();
+	await models.getByLabel("Modified after").fill("2026-03-01");
+	await expect(choices).toHaveCount(0);
+	await models.getByLabel("Modified after").fill("");
+	await models.getByLabel("Minimum size (bytes)").fill("40");
+	await expect(choices).toHaveCount(0);
+	await models.getByLabel("Minimum size (bytes)").fill("");
+	await page.screenshot({ path: join(evidence!, "editor-map-model-picker.png") });
+	await models.getByRole("button", { name: collisionModel }).click();
+	await expect(shape).toHaveValue(collisionModel);
+	await browser.getByRole("button", { name: "Parent folder" }).click();
+	await browser.locator('.editor-browser__items [data-browser-path="Content/Models/"]').dblclick();
+	const collisionDrop = page.getByRole("button", { name: "Choose collision model…" });
+	await browser.locator(`.editor-browser__items [data-browser-path="${largeModel}"]`).dragTo(collisionDrop);
+	await expect(shape).toHaveValue(largeModel);
+	await browser.locator(`.editor-browser__items [data-browser-path="${collisionModel}"]`).dragTo(collisionDrop);
 	await expect(shape).toHaveValue(collisionModel);
 	await page.screenshot({ path: join(evidence!, "editor-collision-simple.png") });
 	await mode.selectOption("Convex");

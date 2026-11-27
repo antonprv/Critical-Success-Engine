@@ -2,6 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, Teleport, watch, type VNode } from "vue";
 import { ContentMenu, SourceMenu } from "../../../Modules/ContentBrowser/Source/Factories";
+import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
 const Palette = ["Gold", "Blue", "Green", "Red"];
@@ -335,6 +336,7 @@ const BrowserList = defineComponent({
 						},
 						onDragstart: (event: DragEvent) => {
 							event.dataTransfer?.setData("text/plain", path);
+							if (IsMapModelPath(path)) event.dataTransfer?.setData("application/x-cse-model", path);
 							if (path.startsWith("Source/") && /\.(?:ts|cs)$/i.test(path)) event.dataTransfer?.setData("application/x-cse-source", path);
 						},
 						onDblclick: () => path.endsWith("/") ? browse(path) : emit("open", path),

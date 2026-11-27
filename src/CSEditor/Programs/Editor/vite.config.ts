@@ -18,6 +18,7 @@ import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
+import { IsMapModelPath } from "../../../CSEngine/Core/Source/Engine/Projects/MapModelPath.ts";
 import { ReadMapDocument } from "../../../CSEngine/Core/Source/Engine/Scenes/MapDocument.ts";
 import { IsMapPath } from "../../Modules/SceneEdit/Source/MapSceneSource.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
@@ -181,6 +182,15 @@ function ProjectFiles() {
 				response.setHeader("x-content-type-options", "nosniff");
 				response.end(request.method === "HEAD" ? undefined : asset);
 			});
+			server.middlewares.use("/cse-content-models.json", (_request, response) => {
+				response.setHeader("content-type", "application/json");
+				try {
+					response.end(JSON.stringify(ReadContentModels(ProjectRoot)));
+				} catch {
+					response.statusCode = 500;
+					response.end("[]");
+				}
+			});
 			server.middlewares.use("/cse-project.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");
 				const project = ReadProject(ProjectRoot);
@@ -288,6 +298,29 @@ function ProjectFiles() {
 			});
 		},
 	};
+}
+
+function ReadContentModels(root: string) {
+	const models: { Path: string; Modified: number; Size: number }[] = [];
+	const walk = (folder: string): void => {
+		let entries;
+		try { entries = readdirSync(join(root, folder), { withFileTypes: true }); }
+		catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+			throw error;
+		}
+		for (const entry of entries) {
+			if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+			const path = `${folder}/${entry.name}`;
+			if (entry.isDirectory()) walk(path);
+			else if (entry.isFile() && IsMapModelPath(path)) {
+				const stat = statSync(join(root, path), { throwIfNoEntry: false });
+				if (stat?.isFile()) models.push({ Path: path, Modified: stat.mtimeMs, Size: stat.size });
+			}
+		}
+	};
+	walk("Content");
+	return models;
 }
 
 function ReadProject(root) {
