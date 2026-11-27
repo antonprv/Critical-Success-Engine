@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DiagnosticsHub } from "../DiagnosticsHub";
+import type { CSDiagnosticsHub } from "../DiagnosticsHub";
 import { FpsBuckets, SummarizeFrames } from "../FrameStats";
 import { ETraceKind, TraceStride, type FThreadTrace } from "../Trace";
 import type { IConsoleOutput } from "./ConsoleManager";
@@ -16,7 +16,7 @@ export interface FTraceCapture {
 }
 
 export interface IConsoleTraceHost {
-	Hub: DiagnosticsHub;
+	Hub: CSDiagnosticsHub;
 	/** Saves a recording; says where it went. */
 	SaveTrace( capture: FTraceCapture, name: string ): Promise<string>;
 	/**

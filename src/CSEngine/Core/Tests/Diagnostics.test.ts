@@ -1,11 +1,15 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as DiagnosticsAgentExports from "../Source/Engine/Diagnostics/DiagnosticsAgent";
+import * as DiagnosticsHubExports from "../Source/Engine/Diagnostics/DiagnosticsHub";
+import * as ManagedTraceExports from "../Source/Engine/Diagnostics/ManagedTrace";
+import * as TraceRecorderExports from "../Source/Engine/Diagnostics/Trace";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	AttachDiagnostics, DiagnosticsAgent, DiagnosticsInit, type IMessageScope,
+	AttachDiagnostics, CSDiagnosticsAgent, DiagnosticsInit, type IMessageScope,
 } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
-import { DiagnosticsHub } from "../Source/Engine/Diagnostics/DiagnosticsHub";
+import { CSDiagnosticsHub } from "../Source/Engine/Diagnostics/DiagnosticsHub";
 import { PerfSamples } from "../Source/Engine/Diagnostics/PerfProbe";
 import * as ConsoleApi from "../Source/Engine/Diagnostics/Console/DevConsole";
 import * as TraceApi from "../Source/Engine/Diagnostics/Trace";
@@ -74,7 +78,7 @@ describe( "the diagnostics link", () => {
 		worker.postMessage( null, [] );
 		worker.postMessage( { type: DiagnosticsInit }, [] );
 		expect( connect ).not.toHaveBeenCalled();
-		new DiagnosticsHub().Attach( worker );
+		new CSDiagnosticsHub().Attach( worker );
 		expect( connect ).toHaveBeenCalledTimes( 1 );
 		expect( Trace.Thread ).toBe( "Render" );
 	} );
@@ -85,7 +89,7 @@ describe( "the diagnostics link", () => {
 			const worker = FakeWorker();
 			const perf = new PerfSamples();
 			let now = 0;
-			const hub = new DiagnosticsHub( () => now );
+			const hub = new CSDiagnosticsHub( () => now );
 
 			AttachDiagnostics(
 				"Render",
@@ -120,8 +124,8 @@ describe( "the diagnostics link", () => {
 	it(
 		"turns stats on for a thread linked later, and drops a late summary",
 		async () => {
-			const hub = new DiagnosticsHub();
-			const agent = new DiagnosticsAgent( "Ui", { StatsEveryMs: 5 } );
+			const hub = new CSDiagnosticsHub();
+			const agent = new CSDiagnosticsAgent( "Ui", { StatsEveryMs: 5 } );
 
 			hub.SetStats( true );
 			hub.AttachAgent( agent );
@@ -142,8 +146,8 @@ describe( "the diagnostics link", () => {
 		"records on every thread at once and gathers the traces with their "
 			+ "gauges",
 		async () => {
-			const hub = new DiagnosticsHub();
-			const agent = new DiagnosticsAgent(
+			const hub = new CSDiagnosticsHub();
+			const agent = new CSDiagnosticsAgent(
 				"GameLogic",
 				{ Gauges: () => ( { Entities: 5 } ) },
 			);
@@ -176,7 +180,7 @@ describe( "the diagnostics link", () => {
 	);
 
 	it( "gives up on threads that don't answer in time", async () => {
-		const hub = new DiagnosticsHub();
+		const hub = new CSDiagnosticsHub();
 
 		hub.Attach( FakeWorker() ); // nobody listens there
 		hub.StartTrace();
@@ -187,12 +191,12 @@ describe( "the diagnostics link", () => {
 	it(
 		"asks every thread for memory and passes console variables on",
 		async () => {
-			const hub = new DiagnosticsHub();
+			const hub = new CSDiagnosticsHub();
 			const set = vi.fn();
-			const agent = new DiagnosticsAgent( "Render", { Set: set } );
+			const agent = new CSDiagnosticsAgent( "Render", { Set: set } );
 
 			hub.AttachAgent( agent );
-			hub.AttachAgent( new DiagnosticsAgent( "Audio" ) );
+			hub.AttachAgent( new CSDiagnosticsAgent( "Audio" ) );
 			hub.Set( "t.MaxFPS", "120" );
 			await Flush();
 			expect( set ).toHaveBeenCalledWith( "t.MaxFPS", "120" );
@@ -210,7 +214,7 @@ describe( "the diagnostics link", () => {
 
 		performance.memory = { usedJSHeapSize: 10, totalJSHeapSize: 20 };
 		try {
-			expect( new DiagnosticsAgent( "Main" ).Gauges() ).toEqual( {
+			expect( new CSDiagnosticsAgent( "Main" ).Gauges() ).toEqual( {
 				"Memory.JsHeapUsed": 10, "Memory.JsHeapTotal": 20,
 			} );
 		}
@@ -225,11 +229,11 @@ describe( "the diagnostics link", () => {
 			const scope = globalThis as unknown as {
 				location?: { href: string; };
 			};
-			const hub = new DiagnosticsHub();
+			const hub = new CSDiagnosticsHub();
 
 			scope.location = { href: "http://x/assets/1a2b.js" };
 			try {
-				hub.AttachAgent( new DiagnosticsAgent( "Render" ) );
+				hub.AttachAgent( new CSDiagnosticsAgent( "Render" ) );
 				hub.StartTrace();
 				await Flush();
 				expect( ( await hub.StopTrace() )[0]!.Script )
@@ -245,7 +249,7 @@ describe( "the diagnostics link", () => {
 		"posts nothing before it has a port, and stops a recording never "
 			+ "started",
 		() => {
-			const agent = new DiagnosticsAgent( "Sdf" );
+			const agent = new CSDiagnosticsAgent( "Sdf" );
 
 			expect( () => agent.Handle( { Op: "memory" } ) ).not.toThrow();
 			expect( () => agent.Handle( { Op: "trace-stop" } ) ).not.toThrow();
@@ -266,4 +270,15 @@ describe( "the diagnostics link", () => {
 			delete scope.self;
 		}
 	} );
+} );
+
+it( "keeps the legacy diagnostics exports on the same constructors", () => {
+	expect( DiagnosticsAgentExports.DiagnosticsAgent )
+		.toBe( DiagnosticsAgentExports.CSDiagnosticsAgent );
+	expect( DiagnosticsHubExports.DiagnosticsHub )
+		.toBe( DiagnosticsHubExports.CSDiagnosticsHub );
+	expect( ManagedTraceExports.ManagedTrace )
+		.toBe( ManagedTraceExports.CSManagedTrace );
+	expect( TraceRecorderExports.TraceRecorder )
+		.toBe( TraceRecorderExports.CSTraceRecorder );
 } );

@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { ManagedTrace } from "../Source/Engine/Diagnostics/ManagedTrace";
-import { ETraceKind, TraceRecorder } from "../Source/Engine/Diagnostics/Trace";
+import { CSManagedTrace } from "../Source/Engine/Diagnostics/ManagedTrace";
+import { ETraceKind, CSTraceRecorder } from "../Source/Engine/Diagnostics/Trace";
 
 describe( "managed calls in the profiler", () => {
 	it( "records method measures and drains the final queued call", () => {
@@ -23,8 +23,8 @@ describe( "managed calls in the profiler", () => {
 			public takeRecords = () => pending;
 		}
 		const clearMeasures = vi.fn();
-		const recorder = new TraceRecorder( "Physics", () => 20, 1000 );
-		const managed = new ManagedTrace( recorder, { clearMeasures },
+		const recorder = new CSTraceRecorder( "Physics", () => 20, 1000 );
+		const managed = new CSManagedTrace( recorder, { clearMeasures },
 			Observer as unknown as typeof PerformanceObserver );
 		const entry = ( name: string ): PerformanceEntry => ( {
 			name, entryType: "measure", startTime: 10, duration: 2,
@@ -55,12 +55,12 @@ describe( "managed calls in the profiler", () => {
 		managed.Dispose();
 		expect( disconnect ).toHaveBeenCalledOnce();
 		vi.stubGlobal( "PerformanceObserver", Observer );
-		new ManagedTrace().Dispose();
+		new CSManagedTrace().Dispose();
 	} );
 
 	it( "works on hosts without PerformanceObserver", () => {
 		vi.stubGlobal( "PerformanceObserver", undefined );
-		const managed = new ManagedTrace();
+		const managed = new CSManagedTrace();
 
 		managed.Flush();
 		managed.Dispose();

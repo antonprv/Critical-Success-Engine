@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	Trace, ETraceKind, TraceRecorder, TraceStride,
+	Trace, ETraceKind, CSTraceRecorder, TraceStride,
 } from "../Source/Engine/Diagnostics/Trace";
 import { PerfSamples } from "../Source/Engine/Diagnostics/PerfProbe";
 
@@ -26,7 +26,7 @@ describe( "TraceRecorder", () => {
 
 	it( "records nothing until started, then every kind of event", () => {
 		let now = 5;
-		const recorder = new TraceRecorder( "Render", () => now, 1000 );
+		const recorder = new CSTraceRecorder( "Render", () => now, 1000 );
 
 		recorder.Span( "Ignored", 0, 1 );
 		expect( recorder.Recording ).toBe( false );
@@ -61,7 +61,7 @@ describe( "TraceRecorder", () => {
 	} );
 
 	it( "spreads events over chunks and drops what is over its limit", () => {
-		const recorder = new TraceRecorder( "Logic", () => 0, 0, 2, 5 );
+		const recorder = new CSTraceRecorder( "Logic", () => 0, 0, 2, 5 );
 
 		recorder.Start();
 		for ( let i = 0; i < 7; i++ ) {
@@ -81,7 +81,7 @@ describe( "TraceRecorder", () => {
 	it( "bounds waits to one recording and closes them at Stop", () => {
 		let now = 10;
 		const clock = vi.fn( () => now );
-		const recorder = new TraceRecorder( "Render", clock, 0 );
+		const recorder = new CSTraceRecorder( "Render", clock, 0 );
 
 		recorder.SetWaiting( "gpu", true );
 		expect( clock ).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe( "TraceRecorder", () => {
 	} );
 
 	it( "marks truncation when a final wait exceeds the event limit", () => {
-		const recorder = new TraceRecorder( "Render", () => 2, 0, 1, 1 );
+		const recorder = new CSTraceRecorder( "Render", () => 2, 0, 1, 1 );
 
 		recorder.Start();
 		recorder.Mark( "first", 0 );

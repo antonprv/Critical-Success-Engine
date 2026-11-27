@@ -57,7 +57,7 @@ export interface FThreadTrace {
  * is four numbers written into a chunk of a typed array - nothing allocated
  * per event (a new chunk every 64k events).
  */
-export class TraceRecorder {
+export class CSTraceRecorder {
 	private _recording = false;
 
 	private _truncated = false;
@@ -234,10 +234,13 @@ export class TraceRecorder {
 }
 
 /** This thread's recorder (each worker names its thread when it starts). */
-export const Trace = new TraceRecorder( "Main" );
+export const Trace = new CSTraceRecorder( "Main" );
 
 /** @deprecated Use ETraceKind. */
 export { ETraceKind as TraceKind };
 
 /** @deprecated Use FThreadTrace. */
 export type { FThreadTrace as ThreadTrace };
+
+/** @deprecated Use CSTraceRecorder. */
+export { CSTraceRecorder as TraceRecorder };

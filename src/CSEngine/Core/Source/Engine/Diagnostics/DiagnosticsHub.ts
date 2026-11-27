@@ -26,7 +26,7 @@ export interface IPortTarget {
  * newest summary of each thread, starts and stops the profiler's recording on
  * every thread at once and gathers what they recorded, asks for memory.
  */
-export class DiagnosticsHub {
+export class CSDiagnosticsHub {
 	private readonly _ports: MessagePort[] = [];
 
 	private readonly _stats = new Map<string, FThreadStats>();
@@ -180,3 +180,6 @@ export type { FThreadStats as ThreadStats };
 
 /** @deprecated Use IPortTarget. */
 export type { IPortTarget as PortTarget };
+
+/** @deprecated Use CSDiagnosticsHub. */
+export { CSDiagnosticsHub as DiagnosticsHub };

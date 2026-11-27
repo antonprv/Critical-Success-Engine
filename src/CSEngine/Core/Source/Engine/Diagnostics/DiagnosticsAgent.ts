@@ -3,7 +3,7 @@
 
 import type { PerfSamples, FPerfSummary } from "./PerfProbe";
 import { Trace, type FThreadTrace } from "./Trace";
-import { ManagedTrace } from "./ManagedTrace";
+import { CSManagedTrace } from "./ManagedTrace";
 
 /** The message that brings a worker its diagnostics port: `{ type, port }`. */
 export const DiagnosticsInit = "cse:diagnostics";
@@ -65,14 +65,14 @@ interface FChromiumMemory {
  * overlays, the profiler, memreport, console variables) over a port of its
  * own, so no worker's protocol knows about it.
  */
-export class DiagnosticsAgent {
+export class CSDiagnosticsAgent {
 	private _port: MessagePort | null = null;
 
 	private _stats: ReturnType<typeof setInterval> | null = null;
 
 	private _gauges: ReturnType<typeof setInterval> | null = null;
 
-	private readonly _managed: ManagedTrace | null;
+	private readonly _managed: CSManagedTrace | null;
 
 	public constructor(
 		private readonly _thread: string,
@@ -81,7 +81,7 @@ export class DiagnosticsAgent {
 	) {
 		Trace.Thread = _thread;
 		this._managed = __DEV__ && ( _thread === "Physics"
-			|| _thread === "GameLogic" ) ? new ManagedTrace() : null;
+			|| _thread === "GameLogic" ) ? new CSManagedTrace() : null;
 	}
 
 	/** Listens on the port the page sent. */
@@ -186,8 +186,8 @@ export function AttachDiagnostics(
 	thread: string,
 	options: FAgentOptions = {},
 	scope: IMessageScope = self,
-): DiagnosticsAgent {
-	const agent = new DiagnosticsAgent( thread, options );
+): CSDiagnosticsAgent {
+	const agent = new CSDiagnosticsAgent( thread, options );
 
 	scope.addEventListener( "message", ( event ) => {
 		const data = event.data as { type?: unknown; port?: MessagePort; };
@@ -210,3 +210,6 @@ export type { FAgentOptions as AgentOptions };
 
 /** @deprecated Use IMessageScope. */
 export type { IMessageScope as MessageScope };
+
+/** @deprecated Use CSDiagnosticsAgent. */
+export { CSDiagnosticsAgent as DiagnosticsAgent };

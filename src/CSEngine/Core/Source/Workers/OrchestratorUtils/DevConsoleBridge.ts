@@ -14,9 +14,9 @@ import {
 	type FHostTrace,
 	type FResourceLoad,
 } from "../../Engine/Diagnostics/CseTrace";
-import { DiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
+import { CSDiagnosticsAgent } from "../../Engine/Diagnostics/DiagnosticsAgent";
 import {
-	DiagnosticsHub,
+	CSDiagnosticsHub,
 	type IPortTarget,
 } from "../../Engine/Diagnostics/DiagnosticsHub";
 import {
@@ -132,7 +132,7 @@ export function BrowserConsolePage(): IConsolePage {
  * project's Saved/Profiling), else as a download.
  */
 export class DevConsoleBridge {
-	public readonly Hub = new DiagnosticsHub();
+	public readonly Hub = new CSDiagnosticsHub();
 
 	public readonly Console: DevConsole;
 
@@ -156,7 +156,7 @@ export class DevConsoleBridge {
 				this.Hub.Attach( worker );
 			}
 		}
-		this.Hub.AttachAgent( new DiagnosticsAgent( "Main" ) );
+		this.Hub.AttachAgent( new CSDiagnosticsAgent( "Main" ) );
 		const storage = _page.Storage;
 
 		this.Console = new DevConsole( {

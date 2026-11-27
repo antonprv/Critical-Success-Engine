@@ -8,7 +8,7 @@ import {
 	type IDevConsoleHost, type FTraceCapture,
 } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import type {
-	DiagnosticsHub,
+	CSDiagnosticsHub,
 	FThreadStats,
 } from "../Source/Engine/Diagnostics/DiagnosticsHub";
 import type { FPerfSummary } from "../Source/Engine/Diagnostics/PerfProbe";
@@ -62,7 +62,7 @@ function Make(
 	const hub = FakeHub( traces );
 	let now = 1_000;
 	const console = new DevConsole( {
-		Hub: hub as unknown as DiagnosticsHub,
+		Hub: hub as unknown as CSDiagnosticsHub,
 		SaveTrace: () => Promise.resolve( "Saved/Profiling/x.csetrace" ),
 		Clock: () => now,
 		...host,
@@ -465,7 +465,7 @@ describe( "DevConsole", () => {
 
 	it( "uses the wall clock by default", () => {
 		const console = new DevConsole( {
-			Hub: FakeHub() as unknown as DiagnosticsHub,
+			Hub: FakeHub() as unknown as CSDiagnosticsHub,
 			SaveTrace: () => Promise.resolve( "" ),
 		} );
 		const before = Date.now();
@@ -477,7 +477,7 @@ describe( "DevConsole", () => {
 		hub.Thread( "Render", { frame: Summary( 1, 99 ) } );
 		const other = new DevConsole(
 			{
-				Hub: hub as unknown as DiagnosticsHub,
+				Hub: hub as unknown as CSDiagnosticsHub,
 				SaveTrace: () => Promise.resolve( "" ),
 			},
 		);

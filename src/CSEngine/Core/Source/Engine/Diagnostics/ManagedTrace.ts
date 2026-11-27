@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Trace, type TraceRecorder } from "./Trace";
+import { Trace, type CSTraceRecorder } from "./Trace";
 
 /** .NET's Dev browser profiler emits sampled managed calls as measures. */
-export class ManagedTrace {
+export class CSManagedTrace {
 	private readonly _observer: PerformanceObserver | null;
 
 	public constructor(
-		private readonly _trace: TraceRecorder = Trace,
+		private readonly _trace: CSTraceRecorder = Trace,
 		private readonly _performance: Pick<
 			Performance,
 			"clearMeasures"
@@ -53,3 +53,6 @@ export class ManagedTrace {
 		}
 	}
 }
+
+/** @deprecated Use CSManagedTrace. */
+export { CSManagedTrace as ManagedTrace };
