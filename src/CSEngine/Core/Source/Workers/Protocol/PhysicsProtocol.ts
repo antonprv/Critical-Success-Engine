@@ -6,7 +6,7 @@ import type {
 } from "./PhysicsGameLogicProtocol";
 import type { EPhysicsMsg } from "../Common/CommonEnums";
 
-export type MainToPhysicsMessage =
+export type FMainToPhysicsMessage =
 	| {
 		type: EPhysicsMsg.Init;
 		gameLogicPort: MessagePort;
@@ -20,3 +20,6 @@ export type MainToPhysicsMessage =
 	}
 	/** After Init, a stop token is acknowledged on the game-logic port. */
 	| { type: EPhysicsMsg.SetRunning; running: boolean; pauseToken?: number; };
+
+/** @deprecated Use FMainToPhysicsMessage. */
+export type { FMainToPhysicsMessage as MainToPhysicsMessage };

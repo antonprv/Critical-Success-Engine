@@ -3,7 +3,7 @@
 
 import {
 	PhysicsRenderPoseStride as Stride,
-	type PhysicsRenderSnapshot,
+	type FPhysicsRenderSnapshot,
 } from "../Protocol/PhysicsRenderProtocol";
 
 /** One reusable slot index per owned snapshot, never a lookup by entity id. */
@@ -21,7 +21,7 @@ export class PhysicsPoseIndex {
 		return this._poses;
 	}
 
-	public Update( snapshot: PhysicsRenderSnapshot ): void {
+	public Update( snapshot: FPhysicsRenderSnapshot ): void {
 		this.Clear();
 		if ( snapshot.Format !== "render-poses" ) {
 			return;

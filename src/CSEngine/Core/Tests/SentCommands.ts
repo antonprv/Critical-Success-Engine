@@ -7,14 +7,14 @@ import {
 	ReadPhysicsCommands,
 } from "../Source/Workers/Protocol/PhysicsCommandBuffer";
 import type {
-	GameLogicToPhysicsMessage,
+	FGameLogicToPhysicsMessage,
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 
 /** The commands of a message the game logic sent the physics, as objects. */
 export function SentCommands( message: unknown ): PhysicsCommand[] {
-	const { commands, length, objects } = message as GameLogicToPhysicsMessage;
+	const { commands, length, objects } = message as FGameLogicToPhysicsMessage;
 
 	return ReadPhysicsCommands( commands, length, objects );
 }
@@ -34,7 +34,7 @@ interface AnswerFields {
 export function Answer( answer: {
 	queryId: number;
 	result: AnswerFields;
-} ): PhysicsToGameLogicMessage {
+} ): FPhysicsToGameLogicMessage {
 	const { queryId, result } = answer;
 	const results = new Float64Array( QUERY_RESULT_STRIDE );
 
@@ -50,7 +50,7 @@ export function Answer( answer: {
 
 /** The answers in the physics' replies: [queryId, the answer's doubles]. */
 export function Answers(
-	replies: readonly PhysicsToGameLogicMessage[],
+	replies: readonly FPhysicsToGameLogicMessage[],
 ): [number, number[]][] {
 	return replies.flatMap( ( reply ) => {
 		if ( reply.state !== EPhysState.QueryResult ) {

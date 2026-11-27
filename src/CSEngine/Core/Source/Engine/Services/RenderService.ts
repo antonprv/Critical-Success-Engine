@@ -7,7 +7,7 @@ import { ERendMesh, ERendOpType } from "../../Workers/Common/CommonEnums";
 import {
 	PhysicsBindingStride,
 	type CameraPose,
-	type GameLogicToRenderMessage,
+	type FGameLogicToRenderMessage,
 	type MeshDescriptor,
 	type FProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
@@ -102,7 +102,7 @@ export class RenderService {
 	}
 
 	private PostInternal(
-		message: GameLogicToRenderMessage,
+		message: FGameLogicToRenderMessage,
 		transfer: Transferable[] = [],
 	): void {
 		this._port.postMessage( message, transfer );
@@ -219,7 +219,7 @@ export class RenderService {
 		if ( sdfDynamic ) {
 			transfer.push( sdfDynamic.buffer );
 		}
-		const message: GameLogicToRenderMessage = {
+		const message: FGameLogicToRenderMessage = {
 			operation: ERendOpType.Frame,
 			frameId,
 			renderStep,

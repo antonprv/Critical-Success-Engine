@@ -19,7 +19,7 @@ import type {
 	FProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
-	MainToRenderMessage,
+	FMainToRenderMessage,
 } from "../../Workers/Protocol/RenderProtocol";
 import type { WorkerScene } from "../../Workers/Render/WorkerRender";
 import { CsrFrameScheduler } from "./CsrFrameScheduler";
@@ -27,7 +27,7 @@ import { CsrGpuTiming } from "./CsrGpuTiming";
 
 export { CsrRegistry } from "./CsrRegistry";
 
-type Init = Extract<MainToRenderMessage, { type: ERenderMsg.Init; }>;
+type Init = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
 
 type SceneProbeLighting = NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>;
 type LoadedProbeLighting = SceneProbeLighting & {

@@ -17,7 +17,7 @@ import {
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	BODY_STRIDE,
@@ -157,7 +157,7 @@ const ZeroTransform: [
 describe( "PhysicsWorld (physics worker side)", () => {
 	let bridge: FakeBridge;
 	let world: PhysicsWorld;
-	let replies: PhysicsToGameLogicMessage[];
+	let replies: FPhysicsToGameLogicMessage[];
 
 	const apply = ( ...commands: PhysicsCommand[] ): void => (
 		world.ApplyCommands( commands, ( m ) => replies.push( m ) )

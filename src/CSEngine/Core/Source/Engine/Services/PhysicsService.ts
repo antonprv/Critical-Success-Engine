@@ -14,7 +14,7 @@ import type {
 	CharacterMoveOptionsDescriptor,
 	CharacterMoverDescriptor,
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 	ProjectileSweepResult,
 	ShapeCastResult,
@@ -547,7 +547,7 @@ export class PhysicsService {
 
 	//#region Incoming
 
-	public HandleMessage( message: PhysicsToGameLogicMessage ): void {
+	public HandleMessage( message: FPhysicsToGameLogicMessage ): void {
 		switch ( message.state ) {
 			case EPhysState.Ready:
 				this.Ready = true;
@@ -590,7 +590,7 @@ export class PhysicsService {
 	}
 
 	private ApplySnapshotInternal(
-		message: Extract<PhysicsToGameLogicMessage, { state: EPhysState.Step; }>,
+		message: Extract<FPhysicsToGameLogicMessage, { state: EPhysState.Step; }>,
 	): void {
 		this._bindings.ObserveSnapshot(
 			message.epoch ?? 0, message.step, message.renderVersion ?? 0,

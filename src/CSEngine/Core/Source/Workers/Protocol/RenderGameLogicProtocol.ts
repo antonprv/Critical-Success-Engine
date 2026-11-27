@@ -48,7 +48,7 @@ export interface CameraPose {
 	fov: number;
 }
 
-export type GameLogicToRenderMessage =
+export type FGameLogicToRenderMessage =
 	| {
 		operation: ERendOpType.SpawnEntity;
 		entityId: number;
@@ -93,7 +93,7 @@ export type GameLogicToRenderMessage =
 	| { operation: ERendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: FProbeLightingSource; }
 	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; };
 
-export type RenderToGameLogicMessage =
+export type FRenderToGameLogicMessage =
 	| { type: ERenderMsg.Ready; }
 	| { type: ERenderMsg.AssetLoaded; entityId: number; }
 	/**
@@ -117,3 +117,9 @@ export type RenderToGameLogicMessage =
 
 /** @deprecated Use FProbeLightingSource. */
 export type { FProbeLightingSource as ProbeLightingSource };
+
+/** @deprecated Use FGameLogicToRenderMessage. */
+export type { FGameLogicToRenderMessage as GameLogicToRenderMessage };
+
+/** @deprecated Use FRenderToGameLogicMessage. */
+export type { FRenderToGameLogicMessage as RenderToGameLogicMessage };

@@ -14,21 +14,21 @@ import {
 	PhysicsRenderPoseStride,
 } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import type {
-	PhysicsToRenderMessage,
-	RenderToPhysicsMessage,
+	FPhysicsToRenderMessage,
+	FRenderToPhysicsMessage,
 } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import { BODY_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
 
 /** Real clone/transfer ownership, but deterministic message delivery. */
 function Pipeline( copied = false ) {
-	const toRender: PhysicsToRenderMessage[] = [];
-	const toPhysics: RenderToPhysicsMessage[] = [];
+	const toRender: FPhysicsToRenderMessage[] = [];
+	const toPhysics: FRenderToPhysicsMessage[] = [];
 	const renderPort = {
 		onmessage: null as ( (
-			event: { data: PhysicsToRenderMessage; },
+			event: { data: FPhysicsToRenderMessage; },
 		) => void ) | null,
 		postMessage(
-			message: RenderToPhysicsMessage,
+			message: FRenderToPhysicsMessage,
 			transfer: ArrayBuffer[],
 		) {
 			toPhysics.push( structuredClone( message, { transfer } ) );
@@ -36,10 +36,10 @@ function Pipeline( copied = false ) {
 	};
 	const physicsPort = {
 		onmessage: null as ( (
-			event: { data: RenderToPhysicsMessage; },
+			event: { data: FRenderToPhysicsMessage; },
 		) => void ) | null,
 		postMessage(
-			message: PhysicsToRenderMessage,
+			message: FPhysicsToRenderMessage,
 			transfer: ArrayBuffer[] = [],
 		) {
 			toRender.push(

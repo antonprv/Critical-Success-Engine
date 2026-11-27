@@ -3,15 +3,15 @@
 
 import { BatchBuffers } from "@cse/datastream";
 import { EUiMsg } from "../../Workers/Common/CommonEnums";
-import type { PhysicsToGameLogicMessage } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import type { RenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
+import type { FPhysicsToGameLogicMessage } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
+import type { FRenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
 import type { GameLogicPorts } from "./GameLogicRuntime";
 
 interface PortHandlers {
-	Render( message: RenderToGameLogicMessage ): void;
-	Physics( message: PhysicsToGameLogicMessage ): void;
+	Render( message: FRenderToGameLogicMessage ): void;
+	Physics( message: FPhysicsToGameLogicMessage ): void;
 	Ui( message: FUiToGameLogicMessage ): void;
 }
 
@@ -21,11 +21,11 @@ export function WireGameLogicPorts(
 	channels: ChannelHub, handlers: PortHandlers,
 ): void {
 	ports.render.onmessage = (
-		e: MessageEvent<RenderToGameLogicMessage>,
+		e: MessageEvent<FRenderToGameLogicMessage>,
 	) => handlers.Render( e.data );
 	if ( ports.physics ) {
 		ports.physics.onmessage = (
-			e: MessageEvent<PhysicsToGameLogicMessage>,
+			e: MessageEvent<FPhysicsToGameLogicMessage>,
 		) => handlers.Physics( e.data );
 	}
 	ports.ui.onmessage = (

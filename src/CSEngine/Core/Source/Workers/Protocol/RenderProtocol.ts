@@ -5,7 +5,7 @@ import type { ERenderMsg } from "../Common/CommonEnums";
 /** How edges are smoothed. */
 export type Antialiasing = "msaa" | "fxaa" | "off";
 
-export type MainToRenderMessage =
+export type FMainToRenderMessage =
 	| {
 		type: ERenderMsg.Init;
 		canvas: OffscreenCanvas;
@@ -55,3 +55,6 @@ export type MainToRenderMessage =
 		devicePixelRatio: number
 	}
 	| { type: ERenderMsg.SetInspectorVisible; visible: boolean };
+
+/** @deprecated Use FMainToRenderMessage. */
+export type { FMainToRenderMessage as MainToRenderMessage };

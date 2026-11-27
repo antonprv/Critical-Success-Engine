@@ -12,10 +12,10 @@ import { PhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
-	GameLogicToPhysicsMessage,
-	PhysicsToGameLogicMessage,
+	FGameLogicToPhysicsMessage,
+	FPhysicsToGameLogicMessage,
 } from "./Protocol/PhysicsGameLogicProtocol";
-import type { MainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
+import type { FMainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
 
 let world: PhysicsWorld | null = null;
 let renderSnapshots: PhysicsSnapshotSender | null = null;
@@ -29,7 +29,7 @@ let fixedTimestepMs = 1000 / 60;
 // Commands that arrive before the wasm module has finished booting (GameLogic
 // starts spawning as soon as it has a port, long before dotnet.js is ready) are
 // queued here and replayed once the world exists.
-let pendingMessages: GameLogicToPhysicsMessage[] = [];
+let pendingMessages: FGameLogicToPhysicsMessage[] = [];
 /** The SDF worker's chunks that came before the world was up. */
 let pendingSdf: SdfToPhysics[] = [];
 let failed = false;
@@ -88,7 +88,7 @@ function SendSdfTaken( simulation: PhysicsWorld ): void {
 // Only ever called after "init" set the port (every caller runs from the
 // loader's promise or the step loop it starts).
 function Post(
-	message: PhysicsToGameLogicMessage,
+	message: FPhysicsToGameLogicMessage,
 	transfer: Transferable[] = [],
 ): void {
 	( gameLogicPort as MessagePort ).postMessage( message, transfer );
@@ -115,7 +115,7 @@ function TakeReturning( transfer: Transferable[] ): ArrayBuffer[] | null {
 }
 
 /** What a batch sends back at once: sync acks, and its queries' answers. */
-function Reply( message: PhysicsToGameLogicMessage ): void {
+function Reply( message: FPhysicsToGameLogicMessage ): void {
 	if ( message.state !== EPhysState.QueryResult ) {
 		Post( message );
 		return;
@@ -201,7 +201,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 		for ( let k = 0; k < StepPhaseNames.length; k++ ) {
 			perf.Add( StepPhaseNames[k]!, phases[k] ?? 0 );
 		}
-		const message: PhysicsToGameLogicMessage = {
+		const message: FPhysicsToGameLogicMessage = {
 			state: EPhysState.Step,
 			epoch: physicsEpoch,
 			step: result.step,
@@ -252,7 +252,7 @@ function SetRunning( next: boolean ): void {
 	}
 }
 
-function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
+function HandleGameLogicMessage( message: FGameLogicToPhysicsMessage ): void {
 	if ( failed ) {
 		return;
 	} // no simulation this session: don't pile up commands nobody will ever run
@@ -280,7 +280,7 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 }
 
 function InitializeWorld(
-	message: MainToPhysicsMessage & { type: EPhysicsMsg.Init; },
+	message: FMainToPhysicsMessage & { type: EPhysicsMsg.Init; },
 ): void {
 	requestedRunning = true;
 	gameLogicPort = message.gameLogicPort;
@@ -291,7 +291,7 @@ function InitializeWorld(
 		) : null;
 	fixedTimestepMs = message.fixedTimestepMs;
 	gameLogicPort.onmessage = (
-		event: MessageEvent<GameLogicToPhysicsMessage>,
+		event: MessageEvent<FGameLogicToPhysicsMessage>,
 	) => HandleGameLogicMessage( event.data );
 
 	sdfPort = message.sdfPort ?? null;
@@ -389,7 +389,7 @@ function InitializeWorld(
 // resolves *or* rejects (a silent hang).
 self.addEventListener(
 	"message",
-	( event: MessageEvent<MainToPhysicsMessage> ) => {
+	( event: MessageEvent<FMainToPhysicsMessage> ) => {
 		const message = event.data;
 
 		if ( message.type === EPhysicsMsg.Init ) {

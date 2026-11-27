@@ -19,7 +19,7 @@ import {
 import type {
 	PhysicsCommand,
 	PhysicsShapeDescriptor,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { BODY_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
 import {
@@ -105,7 +105,7 @@ function Setup( renderPoses = false ) {
 	const bridge = MakeBridge();
 	const world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports, renderPoses );
 	world.CreateWorld( { gravity: [0, -20, 0] } );
-	const replies: PhysicsToGameLogicMessage[] = [];
+	const replies: FPhysicsToGameLogicMessage[] = [];
 	const apply = ( ...commands: PhysicsCommand[] ): void => (
 		world.ApplyCommands( commands, ( m ) => replies.push( m ) )
 	);

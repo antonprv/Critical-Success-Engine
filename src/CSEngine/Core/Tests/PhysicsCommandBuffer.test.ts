@@ -23,7 +23,7 @@ import {
 	ReadPhysicsCommands,
 } from "../Source/Workers/Protocol/PhysicsCommandBuffer";
 import type {
-	GameLogicToPhysicsMessage,
+	FGameLogicToPhysicsMessage,
 	PhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { FakePort } from "./Harness";
@@ -351,7 +351,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 
 			service.SetAwake( 1, true );
 			service.Flush();
-			const sent = port.sent[0] as GameLogicToPhysicsMessage;
+			const sent = port.sent[0] as FGameLogicToPhysicsMessage;
 
 			expect( sent.recycle ).toBe( true );
 			expect( transfers[0] ).toEqual( [sent.commands.buffer] );
@@ -371,7 +371,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 				buffers: [new ArrayBuffer( 2048 )],
 			} );
 			service.Flush();
-			const back = port.sent[1] as GameLogicToPhysicsMessage;
+			const back = port.sent[1] as FGameLogicToPhysicsMessage;
 
 			expect( back.length ).toBe( 0 );
 			expect( back.answers ).toEqual( [results.buffer] );
@@ -393,7 +393,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			service.HandleMessage( Answer( { queryId: 1, result: {} } ) );
 			service.Flush();
 			expect( port.sent ).toHaveLength( 1 );
-			expect( ( port.sent[0] as GameLogicToPhysicsMessage ).commands )
+			expect( ( port.sent[0] as FGameLogicToPhysicsMessage ).commands )
 				.toHaveLength( 3 );
 		},
 	);

@@ -6,7 +6,7 @@ import { EPhysOpType, EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import type {
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { RotateLegacyCommand } from "./PhysicsBasis";
@@ -42,7 +42,7 @@ export class PhysicsCommandDispatcher {
 	 */
 	public ApplyCommands(
 		commands: PhysicsCommand[],
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		const writer = new PhysicsCommandWriter();
 
@@ -62,7 +62,7 @@ export class PhysicsCommandDispatcher {
 		data: Float64Array,
 		length: number,
 		objects: readonly PhysicsCommand[] | null,
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		let object = 0;
 		let i = 0;
@@ -133,7 +133,7 @@ export class PhysicsCommandDispatcher {
 		operation: EPhysOpType,
 		d: Float64Array,
 		at: number,
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		switch ( operation ) {
 			case EPhysOpType.RemoveBody:

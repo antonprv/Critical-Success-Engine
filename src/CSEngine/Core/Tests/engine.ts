@@ -28,7 +28,7 @@ import {
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	BODY_STRIDE,
@@ -52,7 +52,7 @@ export function StepMessage(
 	bodies: BodySnapshot[] = [],
 	characters: CharacterSnapshot[] = [],
 	overlaps: number[] | null = null,
-): PhysicsToGameLogicMessage {
+): FPhysicsToGameLogicMessage {
 	const bodyBuffer = new Float64Array( bodies.length * BODY_STRIDE );
 	bodies.forEach(
 		( b, i ) => bodyBuffer.set(

@@ -10,9 +10,9 @@ import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
 import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
-import type { MainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
+import type { FMainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
-	Antialiasing, MainToRenderMessage,
+	Antialiasing, FMainToRenderMessage,
 } from "../Protocol/RenderProtocol";
 import type { MainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
 import type { FMainToUiMessage } from "../Protocol/UiProtocol";
@@ -183,7 +183,7 @@ export class GameWorkers {
 		applyPhysicsPoses: boolean,
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
-		const message: MainToRenderMessage = {
+		const message: FMainToRenderMessage = {
 			type: ERenderMsg.Init,
 			...physicsPort ? { physicsPort } : {},
 			...physicsPort && applyPhysicsPoses
@@ -237,7 +237,7 @@ export class GameWorkers {
 		sdfPort: MessagePort | undefined,
 		renderPort: MessagePort | undefined,
 	): void {
-		const message: MainToPhysicsMessage = {
+		const message: FMainToPhysicsMessage = {
 			type: EPhysicsMsg.Init,
 			...renderPort
 				? { renderPort, renderCopiesBuffers: this._physicsRemote }

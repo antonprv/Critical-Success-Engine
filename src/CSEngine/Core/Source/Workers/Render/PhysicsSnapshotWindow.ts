@@ -4,15 +4,15 @@
 import {
 	PhysicsSnapshotLeaseLimit,
 	PhysicsSnapshotWindowSize,
-	type PhysicsRenderSnapshot,
-	type PhysicsToRenderMessage,
-	type RenderToPhysicsMessage,
+	type FPhysicsRenderSnapshot,
+	type FPhysicsToRenderMessage,
+	type FRenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
 import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 import { PhysicsPoseFrame } from "./PhysicsPoseFrame";
 
 interface Entry {
-	Snapshot: PhysicsRenderSnapshot | null;
+	Snapshot: FPhysicsRenderSnapshot | null;
 	Poses: PhysicsPoseIndex;
 	References: number;
 	Current: boolean;
@@ -95,7 +95,7 @@ export class PhysicsSnapshotWindow {
 	private _coveredFrames = 0;
 
 	public constructor( private readonly _port: MessagePort ) {
-		_port.onmessage = ( event: MessageEvent<PhysicsToRenderMessage> ) => {
+		_port.onmessage = ( event: MessageEvent<FPhysicsToRenderMessage> ) => {
 			this.HandleInternal( event.data );
 		};
 	}
@@ -124,7 +124,7 @@ export class PhysicsSnapshotWindow {
 		};
 	}
 
-	private HandleInternal( message: PhysicsToRenderMessage ): void {
+	private HandleInternal( message: FPhysicsToRenderMessage ): void {
 		if ( message.Type === "reset" ) {
 			if ( message.Epoch > this._epoch ) {
 				this.InvalidatePosesInternal();
@@ -142,7 +142,7 @@ export class PhysicsSnapshotWindow {
 		}
 	}
 
-	private ReceiveInternal( snapshot: PhysicsRenderSnapshot ): void {
+	private ReceiveInternal( snapshot: FPhysicsRenderSnapshot ): void {
 		if ( this._failed || snapshot.Epoch !== this._epoch
 			|| snapshot.Step <= this._lastStep ) {
 			this._dropped++;
@@ -208,7 +208,7 @@ export class PhysicsSnapshotWindow {
 	/** Read only through a live lease; the buffer must not be changed. */
 	public Read(
 		frameId: number, index: number,
-	): Readonly<PhysicsRenderSnapshot> | null {
+	): Readonly<FPhysicsRenderSnapshot> | null {
 		const lease = this.FindInternal( frameId );
 
 		return lease && index >= 0 && index < lease.Count
@@ -367,8 +367,8 @@ export class PhysicsSnapshotWindow {
 		this.ReturnInternal( snapshot );
 	}
 
-	private ReturnInternal( snapshot: PhysicsRenderSnapshot ): void {
-		const reply: RenderToPhysicsMessage = snapshot.Copied
+	private ReturnInternal( snapshot: FPhysicsRenderSnapshot ): void {
+		const reply: FRenderToPhysicsMessage = snapshot.Copied
 			? { Type: "release", Id: snapshot.Id }
 			: { Type: "return", Id: snapshot.Id, Buffer: snapshot.Buffer };
 

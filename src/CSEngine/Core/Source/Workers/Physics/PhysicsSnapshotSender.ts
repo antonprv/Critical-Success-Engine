@@ -6,8 +6,8 @@ import { BufferPool } from "../Common/BufferPool";
 import {
 	PhysicsSnapshotBufferLimit,
 	PhysicsRenderPoseStride,
-	type PhysicsToRenderMessage,
-	type RenderToPhysicsMessage,
+	type FPhysicsToRenderMessage,
+	type FRenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
 import { BODY_STRIDE } from "../Protocol/TransformProtocol";
 
@@ -29,7 +29,7 @@ export class PhysicsSnapshotSender {
 		private readonly _port: MessagePort,
 		private readonly _copied = false,
 	) {
-		_port.onmessage = ( event: MessageEvent<RenderToPhysicsMessage> ) => {
+		_port.onmessage = ( event: MessageEvent<FRenderToPhysicsMessage> ) => {
 			const message = event.data;
 
 			if ( ( message.Type === "return" ) === this._copied ) {
@@ -52,12 +52,12 @@ export class PhysicsSnapshotSender {
 		this._epoch = epoch;
 		this._port.postMessage( {
 			Type: "reset", Epoch: this._epoch,
-		} satisfies PhysicsToRenderMessage );
+		} satisfies FPhysicsToRenderMessage );
 	}
 
 	public Fail(): void {
 		this._port.postMessage(
-			{ Type: "failed" } satisfies PhysicsToRenderMessage,
+			{ Type: "failed" } satisfies FPhysicsToRenderMessage,
 		);
 	}
 
@@ -104,7 +104,7 @@ export class PhysicsSnapshotSender {
 				BodyCount: bodyCount, Buffer: buffer, Copied: this._copied,
 				...( format ? { Format: format } : {} ),
 				...( sourceBasis ? { Basis: "blender" as const } : {} ),
-			} satisfies PhysicsToRenderMessage, [buffer] );
+			} satisfies FPhysicsToRenderMessage, [buffer] );
 			if ( this._copied ) {
 				this._pool.Return( buffer );
 			}

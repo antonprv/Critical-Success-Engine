@@ -15,7 +15,7 @@ export const PhysicsRenderPoseStride = 10;
  * Render poses are complete for bound dynamic bodies, including sleep.
  * Legacy packets without Format contain sparse BODY_STRIDE records.
  */
-export interface PhysicsRenderSnapshot {
+export interface FPhysicsRenderSnapshot {
 	Type: "snapshot";
 	Id: number;
 	Epoch: number;
@@ -30,11 +30,20 @@ export interface PhysicsRenderSnapshot {
 	Copied: boolean;
 }
 
-export type PhysicsToRenderMessage =
-	| PhysicsRenderSnapshot
+export type FPhysicsToRenderMessage =
+	| FPhysicsRenderSnapshot
 	| { Type: "reset"; Epoch: number; }
 	| { Type: "failed"; };
 
-export type RenderToPhysicsMessage =
+export type FRenderToPhysicsMessage =
 	| { Type: "return"; Id: number; Buffer: ArrayBuffer; }
 	| { Type: "release"; Id: number; };
+
+/** @deprecated Use FPhysicsRenderSnapshot. */
+export type { FPhysicsRenderSnapshot as PhysicsRenderSnapshot };
+
+/** @deprecated Use FPhysicsToRenderMessage. */
+export type { FPhysicsToRenderMessage as PhysicsToRenderMessage };
+
+/** @deprecated Use FRenderToPhysicsMessage. */
+export type { FRenderToPhysicsMessage as RenderToPhysicsMessage };

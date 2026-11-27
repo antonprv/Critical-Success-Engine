@@ -8,7 +8,7 @@ import { Logger } from "../../Logging/Logger";
 import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import type {
 	PhysicsCommand,
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 	PhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
@@ -167,7 +167,7 @@ export class PhysicsWorld {
 
 	public ApplyCommands(
 		commands: PhysicsCommand[],
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		this._commands.ApplyCommands( commands, reply );
 	}
@@ -176,7 +176,7 @@ export class PhysicsWorld {
 		data: Float64Array,
 		length: number,
 		objects: readonly PhysicsCommand[] | null,
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		this._commands.ApplyBatch( data, length, objects, reply );
 	}

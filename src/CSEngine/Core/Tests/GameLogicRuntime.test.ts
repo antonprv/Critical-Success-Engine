@@ -16,7 +16,7 @@ import {
 	PhysicsPoseBindings,
 } from "../Source/Workers/Render/PhysicsPoseBindings";
 import type {
-	GameLogicToRenderMessage,
+	FGameLogicToRenderMessage,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import {
@@ -489,7 +489,7 @@ describe( "GameLogicRuntime", () => {
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 88 } );
 		loading.mockRestore();
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 89 } );
-		const replies = harness.render.sent as GameLogicToRenderMessage[];
+		const replies = harness.render.sent as FGameLogicToRenderMessage[];
 
 		expect( replies.find( ( reply ) => reply.operation === ERendOpType.Frame
 			&& reply.frameId === 88 ) ).toMatchObject( { loading: true } );
@@ -779,7 +779,7 @@ describe( "GameLogicRuntime", () => {
 					},
 				);
 				const message = harness.render.sent.at( -1 ) as Extract<
-					GameLogicToRenderMessage,
+					FGameLogicToRenderMessage,
 					{ operation: ERendOpType.Frame; }
 				>;
 

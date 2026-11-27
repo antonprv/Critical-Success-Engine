@@ -28,7 +28,7 @@ import type {
 	PhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import type {
-	GameLogicToRenderMessage,
+	FGameLogicToRenderMessage,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import {
 	BODY_STRIDE,
@@ -380,9 +380,9 @@ describe( "RenderService", () => {
 	} );
 
 	it( "resolves model roots against the game page", () => {
-		const messages: GameLogicToRenderMessage[] = [];
+		const messages: FGameLogicToRenderMessage[] = [];
 		const port = {
-			postMessage: ( message: GameLogicToRenderMessage ) => {
+			postMessage: ( message: FGameLogicToRenderMessage ) => {
 				messages.push( message );
 			},
 		};
@@ -412,14 +412,14 @@ describe( "RenderService", () => {
 				+ `(copied=${ copied })`,
 			() => {
 				type Frame = Extract<
-					GameLogicToRenderMessage,
+					FGameLogicToRenderMessage,
 					{ operation: ERendOpType.Frame; }
 				>;
 				const frames: Frame[] = [];
 				const originals: ArrayBuffer[] = [];
 				const port = {
 					postMessage(
-						message: GameLogicToRenderMessage,
+						message: FGameLogicToRenderMessage,
 						transfer: ArrayBuffer[] = [],
 					): void {
 						if ( message.operation === ERendOpType.Frame ) {
@@ -495,7 +495,7 @@ describe( "RenderService", () => {
 			}
 			render.PostFrame( 1, 0, new ArrayBuffer( 0 ), null );
 			const packet = ( port.sent[0] as Extract<
-				GameLogicToRenderMessage,
+				FGameLogicToRenderMessage,
 				{ operation: ERendOpType.Frame; }
 			> ).physicsBindings!;
 

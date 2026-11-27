@@ -5,7 +5,7 @@ import {
 	PhysicsCommandWriter,
 } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type {
-	GameLogicToPhysicsMessage,
+	FGameLogicToPhysicsMessage,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 
 /** Owns command batches and the buffers exchanged with physics. */
@@ -37,7 +37,7 @@ export class PhysicsCommandTransport {
 			return;
 		}
 		const transfer: Transferable[] = [];
-		const message: GameLogicToPhysicsMessage = {
+		const message: FGameLogicToPhysicsMessage = {
 			commands: writer.Data,
 			length: writer.Length,
 			objects: writer.Objects,

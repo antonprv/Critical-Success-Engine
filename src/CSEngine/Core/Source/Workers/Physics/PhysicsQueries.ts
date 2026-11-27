@@ -3,7 +3,7 @@
 
 import { EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import type {
-	PhysicsToGameLogicMessage,
+	FPhysicsToGameLogicMessage,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { RotateBasis } from "./PhysicsBasis";
@@ -27,7 +27,7 @@ export class PhysicsQueries {
 
 	/** The answers to the queries so far, in one message. */
 	public SendAnswers(
-		reply: ( message: PhysicsToGameLogicMessage ) => void,
+		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		const taken = this._queryAnswers.Take();
 

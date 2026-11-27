@@ -11,7 +11,7 @@ import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
-import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
+import type { FPhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import { Init, Three } from "./CsrWorkerSceneFixture";
 afterEach( () => {
 	Trace.Stop();
@@ -768,7 +768,7 @@ describe( "the game's entities in CSRender", () => {
 	/** Complete snapshots on the same bounded receiver used by RenderWorker. */
 	function Snapshots() {
 		const port = {
-			onmessage: null as ( ( event: { data: PhysicsToRenderMessage; } ) => void ) | null,
+			onmessage: null as ( ( event: { data: FPhysicsToRenderMessage; } ) => void ) | null,
 			postMessage: vi.fn(),
 		};
 		const window = new PhysicsSnapshotWindow( port as unknown as MessagePort );

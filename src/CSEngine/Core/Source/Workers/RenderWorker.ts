@@ -17,10 +17,10 @@ import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { WriteBlenderPose } from "../Engine/Math/WorldBasis";
 import type {
 	CameraPose,
-	GameLogicToRenderMessage,
-	RenderToGameLogicMessage,
+	FGameLogicToRenderMessage,
+	FRenderToGameLogicMessage,
 } from "./Protocol/RenderGameLogicProtocol";
-import type { MainToRenderMessage } from "./Protocol/RenderProtocol";
+import type { FMainToRenderMessage } from "./Protocol/RenderProtocol";
 import {
 	CAMERA_STRIDE,
 	TRANSFORM_STRIDE,
@@ -98,7 +98,7 @@ let returning: ArrayBuffer[] = [];
 
 let returningBindings: ArrayBuffer[] = [];
 
-self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
+self.onmessage = ( event: MessageEvent<FMainToRenderMessage> ) => {
 	const message = event.data;
 
 	switch ( message.type ) {
@@ -120,7 +120,7 @@ self.onmessage = ( event: MessageEvent<MainToRenderMessage> ) => {
 	}
 };
 
-type InitMessage = Extract<MainToRenderMessage, { type: ERenderMsg.Init; }>;
+type InitMessage = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
 
 /** CSRender, its entities and the SDF world's chunks. */
 async function Csr(
@@ -195,14 +195,14 @@ async function Init( message: InitMessage ): Promise<void> {
 		? new PhysicsSnapshotWindow( message.physicsPort ) : null;
 	const gameLogicPort = message.gameLogicPort;
 	const Post = (
-		reply: RenderToGameLogicMessage,
+		reply: FRenderToGameLogicMessage,
 		transfer: Transferable[] = [],
 	): void => gameLogicPort.postMessage( reply, transfer );
 
 	registry.OnGltfLoaded = ( entityId ) => Post(
 		{ type: ERenderMsg.AssetLoaded, entityId },
 	);
-	gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToRenderMessage> ) => {
+	gameLogicPort.onmessage = ( e: MessageEvent<FGameLogicToRenderMessage> ) => {
 		HandleGameLogicMessage( e.data, scene, registry, Post, snapshots );
 		// something new to draw (uncapped, the loop sleeps until then)
 		scene.Wake();
@@ -245,7 +245,7 @@ async function Init( message: InitMessage ): Promise<void> {
 function BeforeRender(
 	scene: WorkerScene,
 	Post: (
-		message: RenderToGameLogicMessage,
+		message: FRenderToGameLogicMessage,
 		transfer?: Transferable[],
 	) => void,
 	snapshots: PhysicsSnapshotWindow | null,
@@ -276,14 +276,14 @@ function BeforeRender(
 function PostFrameRequest(
 	frameId: number,
 	Post: (
-		message: RenderToGameLogicMessage,
+		message: FRenderToGameLogicMessage,
 		transfer?: Transferable[],
 	) => void,
 	snapshots: PhysicsSnapshotWindow | null,
 ): void {
 	const buffers = returning;
 	const lease = snapshots?.Retain( frameId );
-	const request: RenderToGameLogicMessage = {
+	const request: FRenderToGameLogicMessage = {
 		type: ERenderMsg.FrameRequest,
 		frameId,
 		time: performance.now(),
@@ -323,10 +323,10 @@ function FrameReceived( frameId: number ): void {
 }
 
 function HandleGameLogicMessage(
-	message: GameLogicToRenderMessage,
+	message: FGameLogicToRenderMessage,
 	renderScene: WorkerScene,
 	registry: WorkerRegistry,
-	Post: ( message: RenderToGameLogicMessage ) => void,
+	Post: ( message: FRenderToGameLogicMessage ) => void,
 	snapshots: PhysicsSnapshotWindow | null,
 ): void {
 

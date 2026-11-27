@@ -225,7 +225,7 @@ export type PhysicsCommand =
  * `commands` in the PhysicsCommandBuffer layout; the rare commands it names are
  * `objects`, in order.
  */
-export interface GameLogicToPhysicsMessage {
+export interface FGameLogicToPhysicsMessage {
 	commands: Float64Array<ArrayBuffer>;
 	length: number;
 	objects: PhysicsCommand[] | null;
@@ -243,7 +243,7 @@ export interface GameLogicToPhysicsMessage {
 	answers?: ArrayBuffer[];
 }
 
-export type PhysicsToGameLogicMessage =
+export type FPhysicsToGameLogicMessage =
 	| { state: EPhysState.Ready; }
 	| {
 		state: EPhysState.Step;
@@ -284,3 +284,9 @@ export type PhysicsToGameLogicMessage =
 	| { state: EPhysState.SyncAck; token: number; }
 	| { state: EPhysState.Paused; token: number; }
 	| { state: EPhysState.Failed; message: string; };
+
+/** @deprecated Use FGameLogicToPhysicsMessage. */
+export type { FGameLogicToPhysicsMessage as GameLogicToPhysicsMessage };
+
+/** @deprecated Use FPhysicsToGameLogicMessage. */
+export type { FPhysicsToGameLogicMessage as PhysicsToGameLogicMessage };

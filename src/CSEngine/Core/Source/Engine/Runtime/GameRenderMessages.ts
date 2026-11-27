@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ERenderMsg } from "../../Workers/Common/CommonEnums";
-import type { RenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
+import type { FRenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { RenderService } from "../Services/RenderService";
 import type { GameFrameLoop } from "./GameFrameLoop";
 import type { GameRenderFrames } from "./GameRenderFrames";
 import type { GameStartup } from "./GameStartup";
 
 export function DispatchGameRenderMessage(
-	message: RenderToGameLogicMessage,
+	message: FRenderToGameLogicMessage,
 	startup: Pick<GameStartup, "RenderReady">,
 	render: Pick<RenderService, "ReturnPhysicsBindingBuffers" | "AcknowledgeSync">,
 	renderFrames: Pick<GameRenderFrames, "ReturnFrameBuffer">,

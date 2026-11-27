@@ -7,7 +7,7 @@ import type {
 	InputEvent,
 	MainToGameLogicMessage,
 } from "../Protocol/GameLogicProtocol";
-import type { MainToRenderMessage } from "../Protocol/RenderProtocol";
+import type { FMainToRenderMessage } from "../Protocol/RenderProtocol";
 import type { GameWorkers } from "./GameWorkers";
 
 /**
@@ -50,7 +50,7 @@ export class DomInputBridge {
 
 	private WireResizeInternal(): void {
 		window.addEventListener( "resize", () => {
-			const message: MainToRenderMessage = {
+			const message: FMainToRenderMessage = {
 				type: ERenderMsg.Resize,
 				width: this._canvas.clientWidth,
 				height: this._canvas.clientHeight,
