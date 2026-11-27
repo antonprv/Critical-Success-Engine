@@ -3,7 +3,7 @@
 
 import { DecodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
 import { Analyze, type RelatedTimer, type TraceReport } from "@cse/core/Engine/Diagnostics/TraceAnalysis";
-import { ProfilerColors, type ChartSeries, type DataGridRow, type TimingMarker } from "@cse/ui";
+import { ProfilerColors, type FChartSeries, type FDataGridRow, type FTimingMarker } from "@cse/ui";
 import { CSSymbolTable } from "./Symbols";
 
 /** Reads a .csetrace (either form) into the report the profiler shows. */
@@ -17,7 +17,7 @@ const Ms = (value: number): string => value.toFixed(3);
 export const Megabytes = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2);
 
 /** The Timers panel: each span of each thread, the most time first. */
-export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: CSSymbolTable): DataGridRow[] {
+export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: CSSymbolTable): FDataGridRow[] {
 	return report.Timers.map((timer) => ({
 		Id: `${timer.Thread}\u0000${timer.Name}`,
 		Cells: { Name: symbols?.DescribeManaged(timer.Name) ?? timer.Name, Thread: timer.Thread, Count: `${timer.Count}`, Total: Ms(timer.TotalMs), Average: Ms(timer.AverageMs), Min: Ms(timer.MinMs), Max: Ms(timer.MaxMs) },
@@ -25,7 +25,7 @@ export function TimerRows(report: Pick<TraceReport, "Timers">, symbols?: CSSymbo
 }
 
 /** Callers or callees of a timer or a sampled node. */
-export function RelatedRows(rows: readonly RelatedTimer[]): DataGridRow[] {
+export function RelatedRows(rows: readonly RelatedTimer[]): FDataGridRow[] {
 	return rows.map((row) => ({
 		Id: `${row.Thread}\u0000${row.Name}`,
 		Cells: { Name: row.Name, Thread: row.Thread, Count: `${row.Count}`, Total: Ms(row.TotalMs) },
@@ -33,7 +33,7 @@ export function RelatedRows(rows: readonly RelatedTimer[]): DataGridRow[] {
 }
 
 /** Every frame of the worst 1 % (the 0.1 % marked as errors), with what took its time; the id is the frame's index. */
-export function DropRows(report: TraceReport): DataGridRow[] {
+export function DropRows(report: TraceReport): FDataGridRow[] {
 	return report.Drops.map((drop) => ({
 		Id: `${drop.Frame.Index}`,
 		Cells: { Frame: `${drop.Frame.Index}`, At: Ms(drop.Frame.Start), Ms: Ms(drop.Frame.Ms), Level: drop.Level, Causes: drop.Causes.join("; ") || "-" },
@@ -42,12 +42,12 @@ export function DropRows(report: TraceReport): DataGridRow[] {
 }
 
 /** Every time a thread stood still; the id is its place in the report's list. */
-export function StallRows(report: TraceReport): DataGridRow[] {
+export function StallRows(report: TraceReport): FDataGridRow[] {
 	return report.Stalls.map((stall, i) => ({ Id: `${i}`, Cells: { Thread: stall.Thread, At: Ms(stall.Start), Ms: Ms(stall.Ms), Reason: stall.Reason } }));
 }
 
 /** Every collection, with what it freed. */
-export function GcRows(report: TraceReport): DataGridRow[] {
+export function GcRows(report: TraceReport): FDataGridRow[] {
 	return report.Gc.map((gc, i) => ({
 		Id: `${i}`,
 		Cells: { Thread: gc.Thread, At: Ms(gc.Start), Ms: Ms(gc.Ms), Kind: gc.Kind, Before: Megabytes(gc.HeapBefore), After: Megabytes(gc.HeapAfter), Freed: Megabytes(gc.HeapBefore - gc.HeapAfter) },
@@ -56,12 +56,12 @@ export function GcRows(report: TraceReport): DataGridRow[] {
 }
 
 /** Where the collected memory was allocated, most first. */
-export function CollectedRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
+export function CollectedRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): FDataGridRow[] {
 	return report.Collected.map((site, i) => ({ Id: `${i}`, Cells: { Thread: site.Thread, Site: symbols.ResolveSite(site.Site), KB: (site.Bytes / 1024).toFixed(1), Samples: `${site.Count}` } }));
 }
 
 /** Sampled CPU call paths; times are estimates over the whole recording. */
-export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
+export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: CSSymbolTable = new CSSymbolTable()): FDataGridRow[] {
 	return report.Cpu.map((node) => {
 		const place = symbols.Locate(node.Name, node.Url, node.Line, node.Column);
 		return {
@@ -80,7 +80,7 @@ export function CpuRows(report: Pick<TraceReport, "Cpu">, symbols: CSSymbolTable
 }
 
 /** Every error, where it happened read through the build's symbols (none: as recorded). */
-export function ErrorRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): DataGridRow[] {
+export function ErrorRows(report: TraceReport, symbols: CSSymbolTable = new CSSymbolTable()): FDataGridRow[] {
 	return report.Errors.map((error, i) => ({
 		Id: `${i}`,
 		Cells: { Thread: error.Thread, At: Ms(error.At), Message: error.Message, Where: error.Stack.map((frame) => symbols.Resolve(frame)).join("  <  ") || "-" },
@@ -89,7 +89,7 @@ export function ErrorRows(report: TraceReport, symbols: CSSymbolTable = new CSSy
 }
 
 /** What only grew. */
-export function LeakRows(report: TraceReport): DataGridRow[] {
+export function LeakRows(report: TraceReport): FDataGridRow[] {
 	return report.Leaks.map((leak, i) => {
 		const bytes = leak.Name.startsWith("Memory.");
 		const show = (value: number) => (bytes ? `${Megabytes(value)} MB` : `${Math.round(value)}`);
@@ -100,13 +100,13 @@ export function LeakRows(report: TraceReport): DataGridRow[] {
 const Palette = ["rgb(90,140,210)", "rgb(127,202,159)", "rgb(244,186,112)", "rgb(233,109,99)", "rgb(204,153,204)", "rgb(100,200,255)", "rgb(220,220,120)"];
 
 /** The memory chart's lines: every thread's byte gauges. */
-export function MemorySeries(report: TraceReport): ChartSeries[] {
+export function MemorySeries(report: TraceReport): FChartSeries[] {
 	return report.Counters.filter((series) => series.Name.startsWith("Memory."))
 		.map((series, i) => ({ Name: `${series.Thread} ${series.Name}`, Color: Palette[i % Palette.length]!, Times: series.Times, Values: series.Values }));
 }
 
 /** The marks across the timing view and the charts: collections, bookmarks, the 0.1 % frames. */
-export function Markers(report: TraceReport): TimingMarker[] {
+export function Markers(report: TraceReport): FTimingMarker[] {
 	return [
 		...report.Gc.map((gc) => ({ At: gc.Start, Ms: gc.Ms, Color: ProfilerColors.Gc, Label: `GC ${gc.Kind} ${gc.Ms.toFixed(2)} ms (${gc.Thread})` })),
 		...report.Bookmarks.map((mark) => ({ At: mark.At, Ms: 0, Color: ProfilerColors.Bookmark, Label: mark.Name })),

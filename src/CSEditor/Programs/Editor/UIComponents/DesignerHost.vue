@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, ref, shallowRef, watch, type Component } from "vue";
-import { ParseUiManifest, ToolThemes, UseControl, type MenuItem } from "@cse/ui";
+import { ParseUiManifest, ToolThemes, UseControl, type FMenuItem } from "@cse/ui";
 import { DesignerController } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/DesignerController";
 import { ProjectSession, type IDesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
@@ -89,7 +89,7 @@ export default defineComponent({
 				pointerEvents: props.shown ? "auto" : "none",
 			},
 		}, [
-			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: props.menuTarget, menuExtensions: JSON.parse(props.shellMenus) as MenuItem[], onMenuCommand: (id: string) => emit("command", id), browseProjectOnly: true, embeddedTheme: ToolThemes[Number(props.themeIndex)], onEmbeddedThemeChange: (index: number) => emit("theme", String(index)) }) : null,
+			view.value && props.shown ? h(view.value, { controller: designer, project: project.value, menuTarget: props.menuTarget, menuExtensions: JSON.parse(props.shellMenus) as FMenuItem[], onMenuCommand: (id: string) => emit("command", id), browseProjectOnly: true, embeddedTheme: ToolThemes[Number(props.themeIndex)], onEmbeddedThemeChange: (index: number) => emit("theme", String(index)) }) : null,
 			failed.value ? h("p", { role: "status" }, failed.value) : null,
 		]);
 	},

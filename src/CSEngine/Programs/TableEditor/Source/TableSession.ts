@@ -6,7 +6,7 @@ import {
 	type FTableDiagnostic, type FPluralCategory,
 } from "@cse/cstables";
 import type { IProjectFileSystem } from "@cse/solution";
-import { ParseTsv, type DataGridRow } from "@cse/ui";
+import { ParseTsv, type FDataGridRow } from "@cse/ui";
 
 /**
  * The table editor's work on one project (S6-17), as Visual Studio's resource editor: the project's tables, the open
@@ -162,7 +162,7 @@ export class CSTableSession {
 	//#region rows
 
 	/** The current table's rows: one a key, one a plural form; errors and warnings marked by the checks. */
-	public Rows(diagnostics: readonly FTableDiagnostic[] = this.Check()): DataGridRow[] {
+	public Rows(diagnostics: readonly FTableDiagnostic[] = this.Check()): FDataGridRow[] {
 		const table = this.Current;
 		if (!table) return [];
 		const marks = this.MarksInternal(table, diagnostics);

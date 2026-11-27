@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { EventHub } from "@cse/ui";
 import { PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
-import type { KeyModifiers } from "@cse/ui";
+import type { FKeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
@@ -483,7 +483,7 @@ export class DesignerController {
 		this.Events.Emit("mode-change", mode);
 	}
 
-	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {
+	public KeyDown(code: string, modifiers: FKeyModifiers = {}): void {
 		if (this._mode !== DesignerMode.Design) return;
 		const selected = this.Selected;
 		if (modifiers.Ctrl) {

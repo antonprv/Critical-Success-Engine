@@ -6,7 +6,7 @@ import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme
 import { CSBridgeFileSystem, CSSolutionModel, ESolutionViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
 	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
-	type ComboBoxController, type DataGridController, type DataGridRow, type ListViewController, type MenuController, type MenuItem,
+	type ComboBoxController, type DataGridController, type FDataGridRow, type ListViewController, type MenuController, type FMenuItem,
 	type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
 import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
@@ -20,7 +20,7 @@ export const enum RowFilter {
 	Changed = 3,
 }
 
-const Filters: Record<RowFilter, ((row: DataGridRow) => boolean) | null> = {
+const Filters: Record<RowFilter, ((row: FDataGridRow) => boolean) | null> = {
 	[RowFilter.All]: null,
 	[RowFilter.Untranslated]: (row) => (row.Cells["Value"] ?? "").trim() === "",
 	[RowFilter.Errors]: (row) => row.Error === true || row.Warning === true,
@@ -79,7 +79,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		this.BuildMenuInternal(theme);
 		const access = this.Widget<ComboBoxController<ETableAccess>>("AccessBox");
 		access.Options.splice(0, access.Options.length, ...Accesses.map((a) => ({ Value: a, Label: a })));
-		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
+		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		this.On("SaveHotkey", "click", () => void this.GuardInternal(() => this.Save()));
 		this.On("UndoHotkey", "click", () => this.StepInternal(() => this.Session!.Undo()));
 		this.On("RedoHotkey", "click", () => this.StepInternal(() => this.Session!.Redo()));
@@ -144,7 +144,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		return `&${text}`;
 	}
 
-	private OnMenuInternal(item: MenuItem): void {
+	private OnMenuInternal(item: FMenuItem): void {
 		if (item.Id === "open-project") { void this.GuardInternal(() => this.PickProject()); return; }
 		if (item.Id === "save") { void this.GuardInternal(() => this.Save()); return; }
 		if (item.Id === "undo") { this.StepInternal(() => this.Session!.Undo()); return; }

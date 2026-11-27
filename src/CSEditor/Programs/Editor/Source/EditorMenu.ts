@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { MenuItem } from "@cse/ui";
+import type { FMenuItem } from "@cse/ui";
 
 const DefaultShortcuts = {
 	save: "Ctrl+S", undo: "Ctrl+Z", redo: "Ctrl+Y", duplicate: "Ctrl+D",
@@ -30,7 +30,7 @@ interface MenuState {
 
 export function BuildEditorMenu(
 	state: MenuState, chord: (id: keyof typeof DefaultShortcuts) => string = (id) => DefaultShortcuts[id],
-): MenuItem[] {
+): FMenuItem[] {
 	return [
 		{ Id: "file", Label: "&File", Items: [
 			{ Id: "open", Label: "&Open project...", Shortcut: "Ctrl+O", Disabled: true },

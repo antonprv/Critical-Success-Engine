@@ -7,7 +7,7 @@ import {
 import { CSProgramForm, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	DefaultToolThemeIndex, ToolThemeIndex, ToolThemes, type DataGridController,
-	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type MenuItem,
+	type FrameTrackController, type LabelController, type LineChartController, type MenuController, type FMenuItem,
 	type StatusBarController, type TimingViewController, type WindowController, type LayoutNode,
 } from "@cse/ui";
 import {
@@ -87,7 +87,7 @@ export class CSProfilerForm extends CSProgramForm {
 			this.On(name, "click", () => this.ShowView(index));
 		}
 
-		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
+		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		this.On("Frames", "select", (index) => {
 			const frame = this.Report!.Frames[index as number]!;
 			this.Timing.Reveal(frame.Start, frame.Ms);
@@ -165,7 +165,7 @@ export class CSProfilerForm extends CSProgramForm {
 
 	/** File, Window, Layout and Theme, in place of the old toolbar. */
 	private BuildMenuInternal(theme: number): void {
-		const windows: MenuItem[] = Panels.map((name) => ({
+		const windows: FMenuItem[] = Panels.map((name) => ({
 			Id: `win-${name}`, Label: this.Widget<WindowController>(name).Title, Checkable: true, Checked: true,
 		}));
 		this.Menu.Items.splice(0, this.Menu.Items.length,
@@ -187,7 +187,7 @@ export class CSProfilerForm extends CSProgramForm {
 		);
 	}
 
-	private OnMenuInternal(item: MenuItem): void {
+	private OnMenuInternal(item: FMenuItem): void {
 		if (item.Id === "open") { void this.GuardInternal(() => this.Pick()); return; }
 		if (item.Id === "symbols") { void this.GuardInternal(() => this.PickSymbols()); return; }
 		if (item.Id === "cpu-all") { this.ShowWholeCpuInternal(); return; }
@@ -289,7 +289,7 @@ export class CSProfilerForm extends CSProgramForm {
 		return found;
 	}
 
-	private TogglePanelInternal(item: MenuItem): void {
+	private TogglePanelInternal(item: FMenuItem): void {
 		const name = item.Id.slice("win-".length);
 		const window = this.Widget<WindowController>(name);
 		if (item.Checked) {

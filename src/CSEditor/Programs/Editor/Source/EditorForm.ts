@@ -4,7 +4,7 @@
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type MenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
+	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type FMenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
@@ -162,7 +162,7 @@ export class EditorForm extends CSProgramForm {
 			this._consoleLines.length = 0;
 			this.Widget<TextBoxController>("PageConsole").SetValue("");
 		});
-		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as MenuItem));
+		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanelInternal(name));
 		for (const tab of WorkTabs) this.On(tab.Button, "click", () => this.ShowTab(tab.Id));
 		for (const tab of BrowserTabs) this.On(tab.Button, "click", () => this.ShowBrowser(tab.Id));
@@ -488,7 +488,7 @@ export class EditorForm extends CSProgramForm {
 		]));
 	}
 
-	private OnMenuInternal(item: MenuItem): void {
+	private OnMenuInternal(item: FMenuItem): void {
 		if (item.Id.startsWith("theme-")) this.ChooseThemeInternal(Number(item.Id.slice("theme-".length)));
 		else if (item.Id === "scene-text") this.ShowSceneText();
 		else if (item.Id === "save-code") {
