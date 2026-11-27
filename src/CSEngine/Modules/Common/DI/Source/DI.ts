@@ -47,20 +47,20 @@ type TServiceConstructor<T> = new () => T;
 type IInjectionConstructor = abstract new ( ...args: never[] ) => unknown;
 
 /** A field of a class that @Inject fills. */
-export interface Injection {
+export interface FInjection {
 	readonly Field: string;
 	readonly Contract: Contract<unknown>;
 	/**
 	 * Resolves the field its own way (@FromCSharp does); absent: from the
 	 * container.
 	 */
-	readonly Resolve?: ( container: Container, target: object ) => unknown;
+	readonly Resolve?: ( container: CSContainer, target: object ) => unknown;
 }
 
 // @Inject fields declared by each class itself, by prototype
-const Declared = new WeakMap<object, Injection[]>();
+const Declared = new WeakMap<object, FInjection[]>();
 // every class's whole list (its bases' first), made once
-const Flattened = new Map<IInjectionConstructor, Injection[]>();
+const Flattened = new Map<IInjectionConstructor, FInjection[]>();
 
 /**
  * Marks a field to be filled from the container (before Awake, for a
@@ -77,7 +77,7 @@ export function Inject<T>( contract: Contract<T> ) {
  */
 export function InjectWith<T>(
 	contract: Contract<T>,
-	resolve: ( ( container: Container, target: object ) => T ) | null,
+	resolve: ( ( container: CSContainer, target: object ) => T ) | null,
 ) {
 	return ( prototype: object, field: string | symbol ): void => {
 		let own = Declared.get( prototype );
@@ -100,7 +100,7 @@ export function InjectWith<T>(
  */
 export const CSharpBindings: {
 	Resolve:
-		| ( ( container: Container, contract: Contract<unknown> ) => unknown )
+		| ( ( container: CSContainer, contract: Contract<unknown> ) => unknown )
 		| null;
 } = { Resolve: null };
 
@@ -108,11 +108,11 @@ export const CSharpBindings: {
  * The fields @Inject fills on an instance of this class, its base classes'
  * first.
  */
-export function InjectionsOf( type: IInjectionConstructor ): Injection[] {
+export function InjectionsOf( type: IInjectionConstructor ): FInjection[] {
 	let list = Flattened.get( type );
 
 	if ( !list ) {
-		const chain: Injection[][] = [];
+		const chain: FInjection[][] = [];
 
 		for ( let prototype = type.prototype as object | null; prototype
 			&& prototype
@@ -136,7 +136,7 @@ interface FBinding {
 	Contract: Contract<unknown>;
 	Lifetime: Lifetime;
 	Eager: boolean;
-	Make: ( ( container: Container ) => unknown ) | null;
+	Make: ( ( container: CSContainer ) => unknown ) | null;
 	/** Given from outside: the container does not dispose it. */
 	Owned: boolean;
 	Instance?: unknown;
@@ -144,7 +144,7 @@ interface FBinding {
 }
 
 /** `builder.Bind( IScore )` - where it comes from, then how long it lives. */
-export class BindingBuilder<T> {
+export class CSBindingBuilder<T> {
 	public constructor( private readonly _binding: FBinding ) {
 	}
 
@@ -172,7 +172,7 @@ export class BindingBuilder<T> {
 	 * Whatever the factory returns (it gets the container, to resolve what it
 	 * needs).
 	 */
-	public FromFactory( factory: ( container: Container ) => T ): this {
+	public FromFactory( factory: ( container: CSContainer ) => T ): this {
 		this._binding.Make = factory;
 		return this;
 	}
@@ -225,20 +225,20 @@ export class BindingBuilder<T> {
 /**
  * A group of bindings: a game's entry point installs the others (composition).
  */
-export abstract class Installer<TContext = unknown> {
+export abstract class CSInstaller<TContext = unknown> {
 	public abstract InstallBindings(
-		builder: ContainerBuilder,
+		builder: CSContainerBuilder,
 		context: TContext
 	): void;
 }
 
 /** Collects bindings, then builds the container. */
-export class ContainerBuilder {
+export class CSContainerBuilder {
 	private readonly _bindings: FBinding[] = [];
 
 	private readonly _installed = new Set<unknown>();
 
-	public Bind<T>( contract: Contract<T> ): BindingBuilder<T> {
+	public Bind<T>( contract: Contract<T> ): CSBindingBuilder<T> {
 		if ( this._bindings.some( ( b ) => b.Contract === contract ) ) {
 			throw new Error( `${ contract.Name } is bound twice` );
 		}
@@ -251,14 +251,14 @@ export class ContainerBuilder {
 			Made: false,
 		};
 		this._bindings.push( binding );
-		return new BindingBuilder<T>( binding );
+		return new CSBindingBuilder<T>( binding );
 	}
 
 	/** Shorthand for `Bind( contract ).FromInstance( instance )`. */
 	public BindInstance<T>(
 		contract: Contract<T>,
 		instance: T,
-	): BindingBuilder<T> {
+	): CSBindingBuilder<T> {
 		return this.Bind( contract ).FromInstance( instance );
 	}
 
@@ -268,12 +268,12 @@ export class ContainerBuilder {
 	 * the UI's) compose without binding it twice.
 	 */
 	public Install<TContext>(
-		installer: Installer<TContext>,
+		installer: CSInstaller<TContext>,
 		context: TContext
 	): this;
-	public Install( installer: Installer<undefined> ): this;
+	public Install( installer: CSInstaller<undefined> ): this;
 	public Install<TContext>(
-		installer: Installer<TContext>,
+		installer: CSInstaller<TContext>,
 		context?: TContext,
 	): this {
 		if ( !this._installed.has( installer.constructor ) ) {
@@ -284,7 +284,7 @@ export class ContainerBuilder {
 	}
 
 	/** The container (a child of `parent`, which it falls back to). */
-	public Build( parent: Container | null = null ): Container {
+	public Build( parent: CSContainer | null = null ): CSContainer {
 		for ( const binding of this._bindings ) {
 			if ( !binding.Make ) {
 				throw new Error(
@@ -293,7 +293,7 @@ export class ContainerBuilder {
 				);
 			}
 		}
-		const container = new Container( this._bindings, parent );
+		const container = new CSContainer( this._bindings, parent );
 		container.MakeEager();
 		return container;
 	}
@@ -308,7 +308,7 @@ interface IInitializable {
 }
 
 /** Resolves contracts: an array slot by contract id here, then the parent's. */
-export class Container {
+export class CSContainer {
 	private readonly _slots: ( FBinding | undefined )[] = [];
 
 	private readonly _bindings: FBinding[];
@@ -317,7 +317,7 @@ export class Container {
 
 	public constructor(
 		bindings: FBinding[],
-		private readonly _parent: Container | null,
+		private readonly _parent: CSContainer | null,
 	) {
 		this._bindings = bindings;
 		for ( const binding of bindings ) {
@@ -376,9 +376,9 @@ export class Container {
 	 * back to this one's.
 	 */
 	public CreateChild(
-		install: ( builder: ContainerBuilder ) => void,
-	): Container {
-		const builder = new ContainerBuilder();
+		install: ( builder: CSContainerBuilder ) => void,
+	): CSContainer {
+		const builder = new CSContainerBuilder();
 		install( builder );
 		return builder.Build( this );
 	}
@@ -411,7 +411,7 @@ export class Container {
 	}
 
 	private FindBindingInternal( contract: Contract<unknown> ): {
-		container: Container;
+		container: CSContainer;
 		binding: FBinding;
 	} | null {
 		const binding = this._slots[contract.Id];
@@ -438,3 +438,18 @@ export class Container {
 		return binding.Instance;
 	}
 }
+
+/** @deprecated Use CSContainer. */
+export { CSContainer as Container };
+
+/** @deprecated Use CSContainerBuilder. */
+export { CSContainerBuilder as ContainerBuilder };
+
+/** @deprecated Use CSInstaller. */
+export { CSInstaller as Installer };
+
+/** @deprecated Use CSBindingBuilder. */
+export { CSBindingBuilder as BindingBuilder };
+
+/** @deprecated Use FInjection. */
+export type { FInjection as Injection };
