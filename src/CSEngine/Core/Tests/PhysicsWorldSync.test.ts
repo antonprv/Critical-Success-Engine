@@ -6,6 +6,14 @@ import { CSPhysicsWorldSync } from "../Source/Engine/Services/PhysicsWorldSync";
 import * as SyncApi from "../Source/Engine/Services/PhysicsWorldSync";
 import * as ClockApi from "../Source/Engine/Core/PhysicsStepClock";
 import * as QueriesApi from "../Source/Engine/Services/PhysicsPendingQueries";
+import * as PhysicsApi from "../Source/Engine/Services/PhysicsService";
+import * as HitApi from "../Source/Engine/Services/PhysicsQueryAnswers";
+
+it( "keeps the physics service and sweep result constructor exports", () => {
+	expect( PhysicsApi.PhysicsService ).toBe( PhysicsApi.CSPhysicsService );
+	expect( PhysicsApi.SweepHit ).toBe( PhysicsApi.FPhysicsSweepHit );
+	expect( HitApi.SweepHit ).toBe( PhysicsApi.FPhysicsSweepHit );
+} );
 
 it( "retains the physics pending query constructor", () => {
 	expect( QueriesApi.PhysicsPendingQueries ).toBe(

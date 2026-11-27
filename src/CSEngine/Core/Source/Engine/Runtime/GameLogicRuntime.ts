@@ -32,7 +32,7 @@ import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
 import type {
 	FOverlapEventData,
-	PhysicsService,
+	CSPhysicsService,
 } from "../Services/PhysicsService";
 import { MissingPhysics } from "../Services/MissingPhysics";
 import { Part as PhysicsPart } from "virtual:cse/part/PhysicsGameLogic";
@@ -95,7 +95,7 @@ export class CSGameLogicRuntime {
 
 	private readonly _renderFrames: CSGameRenderFrames;
 
-	private readonly _physics: PhysicsService;
+	private readonly _physics: CSPhysicsService;
 
 	private readonly _sdf: SdfService;
 

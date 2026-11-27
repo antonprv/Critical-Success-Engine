@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import {
-	PhysicsService,
-	SweepHit,
+	CSPhysicsService,
+	FPhysicsSweepHit,
 } from "../Source/Engine/Services/PhysicsService";
 import { BufferPool } from "../Source/Workers/Common/BufferPool";
 import {
@@ -251,7 +251,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 	const create = ( remote = false ) => {
 		const port = new FakePort();
 		const transfers: Transferable[][] = [];
-		const service = new PhysicsService( {
+		const service = new CSPhysicsService( {
 			postMessage: ( message: unknown, transfer: Transferable[] ) => {
 				port.sent.push( message );
 				transfers.push( transfer );
@@ -260,7 +260,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 
 		return { port, transfers, service };
 	};
-	const sweep = ( service: PhysicsService, into: SweepHit ): void => (
+	const sweep = ( service: CSPhysicsService, into: FPhysicsSweepHit ): void => (
 		service.SweepSphereInto(
 			into, new Vec3( 0, 1, 0 ), new Vec3( 0, 0, 1 ), 4, 0.2, 1, 2, 9,
 		)
@@ -271,7 +271,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			+ "then the hit",
 		() => {
 			const { port, service } = create();
-			const hit = new SweepHit();
+			const hit = new FPhysicsSweepHit();
 
 			sweep( service, hit );
 			expect( hit.Pending ).toBe( true );
@@ -308,8 +308,8 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			expect( hit.HitEntityId ).toBe( 5 );
 
 			// two in flight, the later answered first: each its own
-			const first = new SweepHit();
-			const second = new SweepHit();
+			const first = new FPhysicsSweepHit();
+			const second = new FPhysicsSweepHit();
 
 			sweep( service, first );
 			sweep( service, second );
@@ -330,7 +330,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			+ "of the old world as misses",
 		() => {
 			const { service } = create();
-			const hit = new SweepHit();
+			const hit = new FPhysicsSweepHit();
 
 			sweep( service, hit );
 			void service.ResetLegacyWorld( { gravity: [0, -10, 0] } );

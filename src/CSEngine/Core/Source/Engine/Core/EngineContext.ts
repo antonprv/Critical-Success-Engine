@@ -10,7 +10,7 @@ import type { CSSettingsService } from "../Services/SettingsService";
 import type { CheatsService } from "../Services/CheatsService";
 import type { AudioService } from "../Services/AudioService";
 import type { InputService } from "../Services/InputService";
-import type { PhysicsService } from "../Services/PhysicsService";
+import type { CSPhysicsService } from "../Services/PhysicsService";
 import type { SdfService } from "../Services/SdfService";
 import type { RenderService } from "../Services/RenderService";
 import type { UiService } from "../Services/UiService";
@@ -41,7 +41,7 @@ export interface FTimeInfo {
  */
 export interface IEngineContext {
 	readonly World: EntityWorld;
-	readonly Physics: PhysicsService;
+	readonly Physics: CSPhysicsService;
 	/** The scene's SDF world: edits made in play, raycasts, distances. */
 	readonly Sdf: SdfService;
 	readonly Render: RenderService;

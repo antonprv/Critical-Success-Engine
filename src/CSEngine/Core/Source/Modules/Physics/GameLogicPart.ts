@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysicsService } from "../../Engine/Services/PhysicsService";
+import { CSPhysicsService } from "../../Engine/Services/PhysicsService";
 import { PhysicsInstaller } from "./Installer";
 
 /**
@@ -9,4 +9,4 @@ import { PhysicsInstaller } from "./Installer";
  * scripts and the components see it (`this.Engine.Physics`). Reached through
  * virtual:cse/part/PhysicsGameLogic, only in a build with the module.
  */
-export const Part = { Service: PhysicsService, Installer: PhysicsInstaller };
+export const Part = { Service: CSPhysicsService, Installer: PhysicsInstaller };

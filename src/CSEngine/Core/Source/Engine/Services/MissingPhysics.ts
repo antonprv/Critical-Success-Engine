@@ -5,7 +5,7 @@ import { Task } from "@cse/task";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 import { Vec3 } from "../Math/Vec3";
 import { MissingModule } from "../Modules/MissingModule";
-import type { PhysicsService } from "./PhysicsService";
+import type { CSPhysicsService } from "./PhysicsService";
 
 /**
  * `this.Engine.Physics` in a build without the Physics module: ready at
@@ -13,8 +13,8 @@ import type { PhysicsService } from "./PhysicsService";
  * physics worker, there are no fixed physics steps); a body, a character or
  * a query - a component's or a script's - says the module is missing.
  */
-export function MissingPhysics(): PhysicsService {
-	return MissingModule<PhysicsService>( "Physics", {
+export function MissingPhysics(): CSPhysicsService {
+	return MissingModule<CSPhysicsService>( "Physics", {
 		Gravity: new Vec3( ...DefaultGravity ),
 		Ready: true,
 		Failed: false,

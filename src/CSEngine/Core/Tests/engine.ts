@@ -18,7 +18,7 @@ import type {
 import type { EntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { AudioService } from "../Source/Engine/Services/AudioService";
 import { InputService } from "../Source/Engine/Services/InputService";
-import { PhysicsService } from "../Source/Engine/Services/PhysicsService";
+import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
@@ -115,7 +115,7 @@ export function MakeEngine() {
 		IsLoading: false,
 		Load: vi.fn( () => Promise.resolve() ),
 	};
-	const physics = new PhysicsService( ports.physics as never );
+	const physics = new CSPhysicsService( ports.physics as never );
 	const input = new InputService();
 	// the usual controls (a test fixture: the engine has no actions of its own)
 	input.System.Install( TestProjectInput );

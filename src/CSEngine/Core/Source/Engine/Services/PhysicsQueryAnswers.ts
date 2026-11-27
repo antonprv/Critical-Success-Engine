@@ -12,7 +12,7 @@ import { Vec3, type FVec3Tuple } from "../Math/Vec3";
  * time: nothing is made per ask. `Pending` until the answer is in.
  * Basis selects both input and output coordinates; new code uses Blender.
  */
-export class SweepHit {
+export class FPhysicsSweepHit {
 	public constructor(
 		public readonly Basis: "blender" | "legacy" = "blender",
 	) {
@@ -38,7 +38,7 @@ export class SweepHit {
 
 /** Updates the caller-owned result of a sphere sweep. */
 export function ReadSweepHit(
-	into: SweepHit, r: Float64Array, a: number,
+	into: FPhysicsSweepHit, r: Float64Array, a: number,
 ): void {
 	into.Hit = r[a + 1] === 1;
 	const legacy = into.Basis === "legacy";
@@ -93,3 +93,6 @@ function ReadVector(
 	return legacy ? [r[at]!, r[at + 1]!, r[at + 2]!]
 		: [r[at]!, r[at + 2] === 0 ? 0 : -r[at + 2]!, r[at + 1]!];
 }
+
+/** @deprecated Use FPhysicsSweepHit. */
+export { FPhysicsSweepHit as SweepHit };

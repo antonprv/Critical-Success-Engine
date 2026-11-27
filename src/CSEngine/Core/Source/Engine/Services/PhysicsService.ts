@@ -42,7 +42,7 @@ import {
 	CSPhysicsEntityStates, type FBodyState, type FCharacterState,
 } from "./PhysicsEntityStates";
 
-import type { SweepHit } from "./PhysicsQueryAnswers";
+import type { FPhysicsSweepHit } from "./PhysicsQueryAnswers";
 import { CSPhysicsCommandTransport } from "./PhysicsCommandTransport";
 import { CSPhysicsCharacterCommands } from "./PhysicsCharacterCommands";
 import { CSPhysicsPendingQueries } from "./PhysicsPendingQueries";
@@ -50,7 +50,7 @@ import { WriteProjectileSweep, WriteSphereSweep } from "./PhysicsSweepCommands";
 import { ReadPhysicsOverlaps, type FOverlapEventData } from "./PhysicsOverlapEvents";
 export type { FOverlapEventData } from "./PhysicsOverlapEvents";
 
-export { SweepHit } from "./PhysicsQueryAnswers";
+export { FPhysicsSweepHit, SweepHit } from "./PhysicsQueryAnswers";
 export type { FBodyState, FCharacterState } from "./PhysicsEntityStates";
 export type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
 
@@ -60,7 +60,7 @@ export type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
  * per tick, and the latest snapshot is kept for synchronous reads. Everything
  * is addressed by entity id; queries return promises.
  */
-export class PhysicsService {
+export class CSPhysicsService {
 	private readonly _transport: CSPhysicsCommandTransport;
 
 	private readonly _characterCommands: CSPhysicsCharacterCommands;
@@ -392,7 +392,7 @@ export class PhysicsService {
 	 * Inputs and results use into.Basis (Blender unless explicitly legacy).
 	 */
 	public SweepSphereInto(
-		into: SweepHit,
+		into: FPhysicsSweepHit,
 		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
 	): void {
@@ -635,3 +635,6 @@ export type { FSpawnBodyArgs as SpawnBodyArgs } from "./PhysicsBodyCommands";
 
 /** @deprecated Use FPhysicsRenderBinding. */
 export type { FPhysicsRenderBinding as PhysicsRenderBinding };
+
+/** @deprecated Use CSPhysicsService. */
+export { CSPhysicsService as PhysicsService };

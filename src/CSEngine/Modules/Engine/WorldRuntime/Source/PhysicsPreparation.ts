@@ -1,5 +1,5 @@
 import type {
-	PhysicsService,
+	CSPhysicsService,
 	FSpawnBodyArgs,
 } from "../../../../Core/Source/Engine/Services/PhysicsService.ts";
 import {
@@ -12,12 +12,12 @@ import type { FWorldInstanceContext, IWorldInstancePreparer } from "./Index.ts";
 
 type StaticBody = FSpawnBodyArgs & { bodyType: EPhysBodyType.Static };
 
-type CollisionService = Pick<PhysicsService, "Failed" | "RemoveBody" | "Sync">;
+type CollisionService = Pick<CSPhysicsService, "Failed" | "RemoveBody" | "Sync">;
 type BodyResolver = ( context: FWorldInstanceContext ) => readonly StaticBody[];
 
 /** Prepare version-1 world-space collision for existing resolvers. */
 export function CreateWorldCollisionPreparer(
-	physics: CollisionService & Pick<PhysicsService, "SpawnLegacyBody">,
+	physics: CollisionService & Pick<CSPhysicsService, "SpawnLegacyBody">,
 	resolveBodies: BodyResolver,
 ): IWorldInstancePreparer {
 	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnLegacyBody( body ) );
@@ -25,7 +25,7 @@ export function CreateWorldCollisionPreparer(
 
 /** Prepare static collision whose resolved poses and shapes use Blender axes. */
 export function CreateNativeWorldCollisionPreparer(
-	physics: CollisionService & Pick<PhysicsService, "SpawnBody">,
+	physics: CollisionService & Pick<CSPhysicsService, "SpawnBody">,
 	resolveBodies: BodyResolver,
 ): IWorldInstancePreparer {
 	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnBody( body ) );

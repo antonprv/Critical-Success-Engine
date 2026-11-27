@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { EntityWorld } from "../Core/EntityWorld";
-import type { PhysicsService } from "../Services/PhysicsService";
+import type { CSPhysicsService } from "../Services/PhysicsService";
 import type { RenderService } from "../Services/RenderService";
 
 /** Relays physics binding changes only for interpolated world poses. */
 export function ConnectPhysicsRenderBindings(
-	physics: Pick<PhysicsService, "OnRenderBinding" | "Failed" | "NotifyRenderInterpolation">,
+	physics: Pick<CSPhysicsService, "OnRenderBinding" | "Failed" | "NotifyRenderInterpolation">,
 	world: Pick<EntityWorld, "Poses">,
 	render: Pick<RenderService, "QueuePhysicsBinding">,
 ): void {

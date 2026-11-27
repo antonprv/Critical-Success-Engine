@@ -8,7 +8,7 @@ import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { AudioService } from "../Source/Engine/Services/AudioService";
 import { InputService } from "../Source/Engine/Services/InputService";
-import { PhysicsService } from "../Source/Engine/Services/PhysicsService";
+import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
@@ -668,7 +668,7 @@ describe( "PhysicsService", () => {
 	};
 	const create = () => {
 		const port = new FakePort();
-		const service = new PhysicsService( asPort( port ) );
+		const service = new CSPhysicsService( asPort( port ) );
 		const commands = (): FPhysicsCommand[] => port.sent.flatMap(
 			SentCommands,
 		);
@@ -743,7 +743,7 @@ describe( "PhysicsService", () => {
 		() => {
 			const port = new FakePort();
 			const transfers: unknown[] = [];
-			const service = new PhysicsService( asPort( {
+			const service = new CSPhysicsService( asPort( {
 				...port,
 				postMessage: ( message: unknown, transfer: unknown[] ) => {
 					port.sent.push( message );
@@ -842,7 +842,7 @@ describe( "PhysicsService", () => {
 			"confirms render versions only after matching poses and accepted "
 				+ `logic steps (remote=${ remote })`,
 			() => {
-				const service = new PhysicsService(
+				const service = new CSPhysicsService(
 					asPort( new FakePort() ),
 					remote,
 				);

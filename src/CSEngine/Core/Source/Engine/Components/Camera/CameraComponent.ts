@@ -13,7 +13,7 @@ import { Quat } from "../../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import type { InputService } from "../../Services/InputService";
-import { SweepHit } from "../../Services/PhysicsService";
+import { FPhysicsSweepHit } from "../../Services/PhysicsService";
 import type { ICameraSource } from "../../Services/RenderService";
 
 /**
@@ -67,7 +67,7 @@ export class CCameraComponent extends Component implements ICameraSource {
 	private _armLength = 0;
 
 	/** The arm's sweep: asked again once answered. */
-	private readonly _sweep = new SweepHit();
+	private readonly _sweep = new FPhysicsSweepHit();
 
 	/** The sweep was asked: its answer is the arm's length once in. */
 	private _swept = false;

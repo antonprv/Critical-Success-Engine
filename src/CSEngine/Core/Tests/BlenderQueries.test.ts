@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import {
-	PhysicsService, SweepHit,
+	CSPhysicsService, FPhysicsSweepHit,
 } from "../Source/Engine/Services/PhysicsService";
 import {
 	EPhysOpType, EPhysState,
@@ -23,7 +23,7 @@ const legacy = ( v: readonly number[] ): number[] => (
 );
 const create = () => {
 	const sent: unknown[] = [];
-	const service = new PhysicsService( {
+	const service = new CSPhysicsService( {
 		postMessage: ( message: unknown ) => sent.push( message ),
 	} as unknown as MessagePort );
 
@@ -33,7 +33,7 @@ const create = () => {
 describe( "Blender physics queries", () => {
 	it( "ignores old-world replies after reusing the sweep", async () => {
 		const { service, commands } = create();
-		const hit = new SweepHit();
+		const hit = new FPhysicsSweepHit();
 		const sweep = (): number => {
 			service.SweepSphereInto(
 				hit, new Vec3(), new Vec3( 1, 0, 0 ), 5, 1, 1, 1,
@@ -126,7 +126,7 @@ describe( "Blender physics queries", () => {
 		() => {
 			const { service, commands } = create();
 			const hits = directions.map( () => [
-				new SweepHit(), new SweepHit( "legacy" ),
+				new FPhysicsSweepHit(), new FPhysicsSweepHit( "legacy" ),
 			] );
 
 			expect( hits[0]![0]!.Normal.ToTuple() ).toEqual( [0, 0, 1] );

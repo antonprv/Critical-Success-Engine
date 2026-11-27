@@ -10,7 +10,7 @@ import {
 	QUERY_RESULT_STRIDE,
 } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import {
-	ReadPhysicsQueryAnswer, ReadSweepHit, type SweepHit,
+	ReadPhysicsQueryAnswer, ReadSweepHit, type FPhysicsSweepHit,
 } from "./PhysicsQueryAnswers";
 
 interface FPendingQuery {
@@ -32,12 +32,12 @@ export class CSPhysicsPendingQueries {
 	 */
 	private readonly _sweepIds: number[] = [];
 
-	private readonly _sweepHits: ( SweepHit | null )[] = [];
+	private readonly _sweepHits: ( FPhysicsSweepHit | null )[] = [];
 
 	private _sweepCount = 0;
 
 	/** The sweep awaiting this answer, taken out of the slots (or null). */
-	private TakeSweepInternal( queryId: number ): SweepHit | null {
+	private TakeSweepInternal( queryId: number ): FPhysicsSweepHit | null {
 		const ids = this._sweepIds;
 		const hits = this._sweepHits;
 
@@ -67,7 +67,7 @@ export class CSPhysicsPendingQueries {
 		return [queryId, source.Task as unknown as Task<T>];
 	}
 
-	public BeginSweep( into: SweepHit ): number {
+	public BeginSweep( into: FPhysicsSweepHit ): number {
 		const queryId = this._nextQueryId++;
 
 		into.Pending = true;
