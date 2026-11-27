@@ -4,7 +4,7 @@
 import type { ProbeLightingSource } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { SdfSceneSource } from "../Scenes/SdfSceneCoordinates";
 import type { CSInstaller } from "@cse/di";
-import type { Component, ComponentConstructor } from "./Component";
+import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
 import type { QuatTuple } from "../Math/Quat";
 import type { Vec3Tuple } from "../Math/Vec3";
@@ -23,7 +23,7 @@ export type TComponentProps<T> = Partial<{
  * with checked props.
  */
 export interface FComponentManifest {
-	type: ComponentConstructor;
+	type: TComponentConstructor;
 	/** Property axes only; inherited from the scene, never the entity pose. */
 	coordinateVersion?: 1 | 2;
 	props?: Record<string, unknown>;
@@ -100,7 +100,7 @@ export interface FSceneManifest {
  * component's own fields.
  */
 export function Comp<T extends Component>(
-	type: ComponentConstructor<T>,
+	type: TComponentConstructor<T>,
 	props?: TComponentProps<T>,
 	options: Pick<FComponentManifest, "coordinateVersion"> = {},
 ): FComponentManifest {

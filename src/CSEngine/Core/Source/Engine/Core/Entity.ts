@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Component, ComponentConstructor } from "./Component";
+import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
 import { Transform } from "./Transform";
 
@@ -86,7 +86,7 @@ export class Entity {
 	}
 
 	public GetComponent<T extends Component>(
-		type: ComponentConstructor<T> | ( abstract new () => T ),
+		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T | undefined {
 		for ( const component of this._components ) {
 			if ( component instanceof type ) {
@@ -97,13 +97,13 @@ export class Entity {
 	}
 
 	public GetComponents<T extends Component>(
-		type: ComponentConstructor<T> | ( abstract new () => T ),
+		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T[] {
 		return this._components.filter( ( c ): c is T => c instanceof type );
 	}
 
 	public RequireComponent<T extends Component>(
-		type: ComponentConstructor<T> | ( abstract new () => T ),
+		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T {
 		const found = this.GetComponent( type );
 

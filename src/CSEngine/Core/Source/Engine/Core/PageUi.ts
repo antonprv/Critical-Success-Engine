@@ -12,7 +12,7 @@ import type { DevConsole } from "../Diagnostics/Console/DevConsole";
  * and SelectScene must be called from a click handler: taking the mouse needs a
  * user gesture.
  */
-export interface PageUi {
+export interface IPageUi {
 	readonly State: UiState;
 	readonly Title: string;
 	Resume(): void;
@@ -41,7 +41,7 @@ export interface PageUi {
 }
 
 /** What the page links: its store (state + actions). */
-interface PageStore {
+interface IPageStore {
 	readonly State: UiState;
 	Actions: {
 		Resume(): void;
@@ -51,7 +51,7 @@ interface PageStore {
 	};
 }
 
-let current: PageUi | null = null;
+let current: IPageUi | null = null;
 
 let pageConsole: DevConsole | null = null;
 
@@ -68,7 +68,7 @@ export function SetPageConsole( console: DevConsole | null ): void {
 }
 
 /** The page links its store at startup, before its modules load. */
-export function LinkPageUi( store: PageStore, title: string ): void {
+export function LinkPageUi( store: IPageStore, title: string ): void {
 	current = {
 		State: store.State,
 		Title: title,
@@ -96,6 +96,9 @@ export function LinkPageUi( store: PageStore, title: string ): void {
 	};
 }
 
-export function GetPageUi(): PageUi | null {
+export function GetPageUi(): IPageUi | null {
 	return current;
 }
+
+/** @deprecated Use IPageUi. */
+export type { IPageUi as PageUi };

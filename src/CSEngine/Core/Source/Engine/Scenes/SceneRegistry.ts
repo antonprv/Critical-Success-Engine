@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FSceneManifest } from "../Core/EntityManifest";
-import type { ComponentConstructor } from "../Core/Component";
+import type { TComponentConstructor } from "../Core/Component";
 import type { FMapAsset } from "./CSMapLoader";
 import type { FMapDocument } from "./MapDocument";
 
@@ -17,7 +17,7 @@ export class SceneRegistry {
 
 	private readonly _maps = new Map<string, FMapAsset>();
 
-	private readonly _mapComponents = new Map<string, ComponentConstructor>();
+	private readonly _mapComponents = new Map<string, TComponentConstructor>();
 
 	public Register( scene: FSceneManifest ): this {
 		if ( this._scenes.has( scene.id ) ) {
@@ -47,7 +47,7 @@ export class SceneRegistry {
 	}
 
 	public RegisterMapComponent(
-		type: string, constructor: ComponentConstructor,
+		type: string, constructor: TComponentConstructor,
 	): void {
 		const previous = this._mapComponents.get( type );
 

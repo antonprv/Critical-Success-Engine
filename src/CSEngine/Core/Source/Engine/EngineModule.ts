@@ -14,7 +14,7 @@ import type { CSInstaller } from "@cse/di";
 import { ChannelHub } from "./Core/Channels";
 import type { IEngineContext } from "./Core/EngineContext";
 import type { ProjectInput } from "./Input/InputActions";
-import { GetPageUi, type PageUi } from "./Core/PageUi";
+import { GetPageUi, type IPageUi } from "./Core/PageUi";
 import { ModuleInterface } from "./Modules/ModuleManager";
 import { SceneRegistry } from "./Scenes/SceneRegistry";
 
@@ -72,7 +72,7 @@ export default class EngineModule extends ModuleInterface {
 	 * On the page: its menu and loading screen, for the plugin that draws them
 	 * (null in the workers).
 	 */
-	public get PageUi(): PageUi | null {
+	public get PageUi(): IPageUi | null {
 		return GetPageUi();
 	}
 

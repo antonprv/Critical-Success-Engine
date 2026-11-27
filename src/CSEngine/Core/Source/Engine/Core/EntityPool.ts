@@ -14,7 +14,7 @@ import {
 } from "./EntityManifest";
 import type { EntityWorld } from "./EntityWorld";
 
-export interface EntityPoolOptions {
+export interface FEntityPoolOptions {
 	/**
 	 * Upper bound on entities the pool creates. When all are in use, the oldest
 	 * active one is recycled.
@@ -45,7 +45,7 @@ export class EntityPool {
 	public constructor(
 		private readonly _world: EntityWorld,
 		private readonly _build: () => FEntityManifest,
-		options: EntityPoolOptions = {},
+		options: FEntityPoolOptions = {},
 	) {
 		this._maxSize = options.MaxSize ?? 64;
 	}
@@ -171,3 +171,6 @@ export function Despawn( entity: Entity ): void {
 		entity.Destroy();
 	}
 }
+
+/** @deprecated Use FEntityPoolOptions. */
+export type { FEntityPoolOptions as EntityPoolOptions };

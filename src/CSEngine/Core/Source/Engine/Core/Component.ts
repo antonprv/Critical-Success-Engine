@@ -119,7 +119,7 @@ export abstract class Component {
 	public _started = false;
 }
 
-export type ComponentConstructor<
+export type TComponentConstructor<
 	T extends Component = Component,
 > = ( new () => T ) & {
 	/** Convert version-1 authored properties to this component's native API. */
@@ -133,3 +133,6 @@ export type ComponentConstructor<
 		unknown
 	>;
 };
+
+/** @deprecated Use TComponentConstructor. */
+export type { TComponentConstructor as ComponentConstructor };
