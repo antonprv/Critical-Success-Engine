@@ -15,21 +15,21 @@ const isOrange = ( r: number, g: number, b: number ): boolean => r > 140
 
 test.describe( "Bouncing ball scene", () => {
 	test.beforeEach( async ( { game } ) => {
-		await game.open();
-		await game.play();
+		await game.Open();
+		await game.Play();
 	} );
 
 	test(
 		"draws the scene: ground, sky colour and an orange ball",
 		async ( { game } ) => {
 			await expect.poll(
-				async () => Game.find(
-					await game.scenePixels(),
+				async () => Game.Find(
+					await game.ScenePixels(),
 					isOrange,
 				).count,
 				{ timeout: 30_000, message: "orange ball pixels" },
 			).toBeGreaterThan( 150 );
-			expect( Game.colourVariety( await game.scenePixels() ) )
+			expect( Game.ColourVariety( await game.ScenePixels() ) )
 				.toBeGreaterThan( 5 );
 		},
 	);
@@ -39,17 +39,17 @@ test.describe( "Bouncing ball scene", () => {
 		async ( { game } ) => {
 		// Let it land, then check it is not moving any more.
 			await expect.poll(
-				async () => Game.find(
-					await game.scenePixels(),
+				async () => Game.Find(
+					await game.ScenePixels(),
 					isOrange,
 				).count,
 				{ timeout: 30_000 },
 			).toBeGreaterThan( 150 );
 			await game.page.waitForTimeout( 3000 );
 
-			const first = Game.find( await game.scenePixels(), isOrange );
+			const first = Game.Find( await game.ScenePixels(), isOrange );
 			await game.page.waitForTimeout( 1500 );
-			const second = Game.find( await game.scenePixels(), isOrange );
+			const second = Game.Find( await game.ScenePixels(), isOrange );
 
 			expect( first.count ).toBeGreaterThan( 150 );
 			expect( Math.abs( second.centerY - first.centerY ) )
@@ -63,14 +63,14 @@ test.describe( "Bouncing ball scene", () => {
 		"Space kicks the ball up; it comes back down to the same spot",
 		async ( { game, page } ) => {
 			await expect.poll(
-				async () => Game.find(
-					await game.scenePixels(),
+				async () => Game.Find(
+					await game.ScenePixels(),
 					isOrange,
 				).count,
 				{ timeout: 30_000 },
 			).toBeGreaterThan( 150 );
 			await page.waitForTimeout( 3000 );
-			const resting = Game.find( await game.scenePixels(), isOrange );
+			const resting = Game.Find( await game.ScenePixels(), isOrange );
 
 			// Every press adds an impulse, so a few quick presses send it well
 			// above the camera's view of the ground.
@@ -80,7 +80,7 @@ test.describe( "Bouncing ball scene", () => {
 			}
 			await expect.poll(
 				async () => {
-					const now = Game.find( await game.scenePixels(), isOrange );
+					const now = Game.Find( await game.ScenePixels(), isOrange );
 
 					return now.count < 60 || now.centerY < resting.centerY - 40;
 				},
@@ -93,7 +93,7 @@ test.describe( "Bouncing ball scene", () => {
 
 			await expect.poll(
 				async () => {
-					const now = Game.find( await game.scenePixels(), isOrange );
+					const now = Game.Find( await game.ScenePixels(), isOrange );
 
 					return now.count > 150
 				&& Math.abs( now.centerY - resting.centerY ) < 6
@@ -114,7 +114,7 @@ test.describe( "Bouncing ball scene", () => {
 		async ( { game } ) => {
 			// Templates/Blank/Source/Scripts/BallWatcher.cs, built by the site
 			// build into scripts-wasm and run by the game logic worker
-			await game.expectHud( /^Ball height: -?\d+\.\d m$/, 45_000 );
+			await game.ExpectHud( /^Ball height: -?\d+\.\d m$/, 45_000 );
 		},
 	);
 } );

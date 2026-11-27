@@ -20,8 +20,8 @@ test.describe( "the developer console in a Test build", () => {
 		async ( { game } ) => {
 			const page = game.page;
 
-			await game.open();
-			await game.play();
+			await game.Open();
+			await game.Play();
 			const console = page.locator( UiLayer( "EngineConsole" ) );
 			const input = console.locator( ".dev-console__text" );
 

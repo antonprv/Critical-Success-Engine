@@ -15,20 +15,20 @@ test.describe( "site without a physics build", () => {
 	test(
 		"loads, tells the player physics is missing, and the menu still works",
 		async ( { game, page } ) => {
-			await game.open( { allowedIssues: ExpectedPhysicsFailure } );
-			await game.play();
+			await game.Open( { allowedIssues: ExpectedPhysicsFailure } );
+			await game.Play();
 
 			await expect(
 				game.toasts.filter( { hasText: "Physics failed to load" } ),
 			).toBeVisible();
 			await expect( game.hud.first() ).toContainText( "kick the ball" );
 
-			await game.switchScene( "Character test room" );
-			await game.expectHud( /^Mode: / );
+			await game.SwitchScene( "Character test room" );
+			await game.ExpectHud( /^Mode: / );
 			// nothing simulates, so the player never lands
-			await game.expectHud( /^Floor: air$/ );
-			await game.switchScene( /Coin Hunt/ );
-			await game.expectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
+			await game.ExpectHud( /^Floor: air$/ );
+			await game.SwitchScene( /Coin Hunt/ );
+			await game.ExpectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
 
 			expect(
 				await page.evaluate( () => document.pointerLockElement?.id ),
@@ -40,12 +40,12 @@ test.describe( "site without a physics build", () => {
 	test(
 		"still draws the scene (rendering does not depend on physics)",
 		async ( { game } ) => {
-			await game.open( { allowedIssues: ExpectedPhysicsFailure } );
-			await game.play();
+			await game.Open( { allowedIssues: ExpectedPhysicsFailure } );
+			await game.Play();
 			await expect.poll(
 				async () => (
-					( await import( "./support/game" ) ).Game.colourVariety(
-						await game.scenePixels(),
+					( await import( "./support/game" ) ).Game.ColourVariety(
+						await game.ScenePixels(),
 					)
 				),
 				{ timeout: 30_000 },

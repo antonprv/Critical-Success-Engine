@@ -55,15 +55,15 @@ const HasWebGpu = ( page: Page ): Promise<boolean> => page.evaluate( async () =>
 
 // (no ?gpu=: the most advanced backend there is - WebGPU where the browser has it)
 test( "CSRender draws the room on WebGPU, where the browser has it", async ( { game, page } ) => {
-	await game.open( {
+	await game.Open( {
 		query: "?scene=character-test",
 		// a browser without an adapter says so, and CSRender takes WebGL2
 		allowedIssues: [ /No available adapters/ ],
 	} );
 	test.skip( !await HasWebGpu( page ), "no WebGPU adapter (headless, or no GPU)" );
-	await game.play();
+	await game.Play();
 	await expect.poll(
-		async () => Game.colourVariety( await game.scenePixels() ),
+		async () => Game.ColourVariety( await game.ScenePixels() ),
 		{ timeout: 30_000 },
 	).toBeGreaterThan( 5 );
 	await expect.poll( () => Drawer( page ), { timeout: 30_000 } )
@@ -72,10 +72,10 @@ test( "CSRender draws the room on WebGPU, where the browser has it", async ( { g
 
 for ( const [ name, query, drawer ] of Cases ) {
 	test( `${ name } draws the room's boxes`, async ( { game, page } ) => {
-		await game.open( { query } );
-		await game.play();
+		await game.Open( { query } );
+		await game.Play();
 		await expect.poll(
-			async () => Game.colourVariety( await game.scenePixels() ),
+			async () => Game.ColourVariety( await game.ScenePixels() ),
 			{ timeout: 30_000 },
 		).toBeGreaterThan( 5 );
 		await expect.poll( () => Drawer( page ), { timeout: 30_000 } )

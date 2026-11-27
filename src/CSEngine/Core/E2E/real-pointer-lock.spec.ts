@@ -9,8 +9,8 @@ test(
 	"the real pointer lock: Play captures the mouse, releasing it opens the "
 		+ "menu, Resume captures it again",
 	async ( { game, page } ) => {
-		await game.open( { lock: "real" } );
-		await game.play();
+		await game.Open( { lock: "real" } );
+		await game.Play();
 		expect( await page.evaluate( () => document.pointerLockElement?.id ) )
 			.toBe( "gameCanvas" );
 		await expect( game.hud.first() )

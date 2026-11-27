@@ -42,11 +42,11 @@ async function BackToGame( game: Game, page: Page ): Promise<void> {
 async function JumpsWith( game: Game, page: Page, code: string ): Promise<
 	void
 > {
-	await game.expectHud( /Vertical: 0\.0/ );
+	await game.ExpectHud( /Vertical: 0\.0/ );
 	await expect.poll( async () => {
 		await page.keyboard.press( code );
 		await page.waitForTimeout( 250 );
-		return ( await game.hudLines() ).some(
+		return ( await game.HudLines() ).some(
 			( line ) => /Vertical: [1-9]/.test( line ),
 		);
 	}, { timeout: 8_000, intervals: [1_500] } ).toBe( true );
@@ -56,9 +56,9 @@ test(
 	"rebinding: Jump gets J as its spare key in the controls screen; J jumps, "
 		+ "Space still does, and it is kept after a reload",
 	async ( { game, page } ) => {
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
 
 		await OpenControls( game, page );
 		await expect( jumpRow( page ) )
@@ -77,9 +77,9 @@ test(
 		await JumpsWith( game, page, "Space" );
 
 		await page.reload(); // kept in the game's storage
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
 		await JumpsWith( game, page, "KeyJ" );
 		await OpenControls( game, page );
 		await expect( jumpRow( page ) )

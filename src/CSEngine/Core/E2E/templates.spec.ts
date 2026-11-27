@@ -5,21 +5,21 @@ import { expect, test } from "./support/game";
 
 test.describe( "the Third Person and Top-Down templates' games", () => {
 	test.beforeEach( async ( { game } ) => {
-		await game.open();
-		await game.play();
+		await game.Open();
+		await game.Play();
 	} );
 
 	test(
 		"Third Person: the HUD document counts the metres walked",
 		async ( { game, page } ) => {
-			await game.switchScene( "Third person arena" );
-			await game.expectUi(
+			await game.SwitchScene( "Third person arena" );
+			await game.ExpectUi(
 				"ThirdPersonHud",
 				"Distance",
 				/^Distance: 0 m$/,
 			);
 			await page.keyboard.down( "KeyW" );
-			await game.expectUi(
+			await game.ExpectUi(
 				"ThirdPersonHud",
 				"Distance",
 				/^Distance: [1-9]\d* m$/,
@@ -33,8 +33,8 @@ test.describe( "the Third Person and Top-Down templates' games", () => {
 		"Top-Down: the cursor stays free; walking up-left reaches the corner "
 			+ "pad and the HUD counts it; Esc pauses, Resume goes on",
 		async ( { game, page } ) => {
-			await game.switchScene( "Top-down arena" );
-			await game.expectUi( "TopDownHud", "Visited", /^Visited: 0 \/ 4$/ );
+			await game.SwitchScene( "Top-down arena" );
+			await game.ExpectUi( "TopDownHud", "Visited", /^Visited: 0 \/ 4$/ );
 			// nothing took the mouse
 			expect( await page.evaluate( () => document.pointerLockElement ) )
 				.toBeNull();
@@ -45,7 +45,7 @@ test.describe( "the Third Person and Top-Down templates' games", () => {
 			await page.mouse.wheel( 0, -300 ); // zooms in
 			await page.keyboard.down( "KeyW" );
 			await page.keyboard.down( "KeyA" );
-			await game.expectUi(
+			await game.ExpectUi(
 				"TopDownHud",
 				"Visited",
 				/^Visited: 1 \/ 4$/,

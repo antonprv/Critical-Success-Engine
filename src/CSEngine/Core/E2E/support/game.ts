@@ -131,7 +131,7 @@ export class Game {
 		return this.page.locator( "#gameCanvas" );
 	}
 
-	public sceneItem( name: string | RegExp ): Locator {
+	public SceneItem( name: string | RegExp ): Locator {
 		return this.menu.locator( ".win-listview__row", { hasText: name } );
 	}
 
@@ -143,7 +143,7 @@ export class Game {
 	 * Opens the site like a visitor: navigates, waits until the game is either
 	 * running (HUD) or waiting for a click (menu).
 	 */
-	public async open( options: OpenOptions = {} ): Promise<void> {
+	public async Open( options: OpenOptions = {} ): Promise<void> {
 		this._allowed = options.allowedIssues ?? [];
 		if ( ( options.lock ?? "simulated" ) === "simulated" ) {
 			await this.page.addInitScript( SimulatePointerLock );
@@ -166,7 +166,7 @@ export class Game {
 	 * because the menu can be fading out (the game already took the mouse back
 	 * by itself) at the moment of the first look.
 	 */
-	public async play(): Promise<void> {
+	public async Play(): Promise<void> {
 		await expect.poll(
 			async () => {
 				if ( !( await this.menu.isVisible() )
@@ -188,7 +188,7 @@ export class Game {
 		).toBe( "playing" );
 	}
 
-	public async hudLines(): Promise<string[]> {
+	public async HudLines(): Promise<string[]> {
 		return ( await this.hud.allTextContents() ).map(
 			( line ) => line.trim(),
 		);
@@ -198,9 +198,9 @@ export class Game {
 	 * Waits until some HUD line matches (HUD text arrives a few times per
 	 * second).
 	 */
-	public async expectHud( pattern: RegExp, timeout = 20_000 ): Promise<void> {
+	public async ExpectHud( pattern: RegExp, timeout = 20_000 ): Promise<void> {
 		await expect.poll(
-			async () => ( await this.hudLines() ).find(
+			async () => ( await this.HudLines() ).find(
 				( line ) => pattern.test( line ),
 			) ?? null,
 			{ timeout, message: `HUD line ${ pattern }` },
@@ -211,37 +211,37 @@ export class Game {
 	 * A widget of a UI document on screen (the UI plugin's layer over the
 	 * game).
 	 */
-	public uiWidget( document: string, widget: string ) {
+	public UiWidget( document: string, widget: string ) {
 		return this.page.locator(
 			`${ UiLayer( document ) } [data-name="${ widget }"]`,
 		);
 	}
 
-	public async uiText( document: string, widget: string ): Promise<string> {
-		return ( ( await this.uiWidget( document, widget ).textContent() )
+	public async UiText( document: string, widget: string ): Promise<string> {
+		return ( ( await this.UiWidget( document, widget ).textContent() )
 			?? "" ).trim();
 	}
 
 	/** Waits until a UI document's widget reads what the pattern says. */
-	public async expectUi(
+	public async ExpectUi(
 		document: string,
 		widget: string,
 		pattern: RegExp,
 		timeout = 20_000,
 	): Promise<void> {
-		await expect( this.uiWidget( document, widget ) )
+		await expect( this.UiWidget( document, widget ) )
 			.toHaveText( pattern, { timeout } );
 	}
 
-	public async hudLine( pattern: RegExp ): Promise<string> {
-		const line = ( await this.hudLines() ).find(
+	public async HudLine( pattern: RegExp ): Promise<string> {
+		const line = ( await this.HudLines() ).find(
 			( candidate ) => pattern.test( candidate ),
 		);
 
 		if ( !line ) {
 			throw new Error(
 				`no HUD line matches ${ pattern }; `
-					+ `HUD: ${ JSON.stringify( await this.hudLines() ) }`,
+					+ `HUD: ${ JSON.stringify( await this.HudLines() ) }`,
 			);
 		}
 		return line;
@@ -251,7 +251,7 @@ export class Game {
 
 	//#region input
 
-	public async hold( key: string, milliseconds: number ): Promise<void> {
+	public async Hold( key: string, milliseconds: number ): Promise<void> {
 		await this.page.keyboard.down( key );
 		await this.page.waitForTimeout( milliseconds );
 		await this.page.keyboard.up( key );
@@ -260,7 +260,7 @@ export class Game {
 	/**
 	 * Esc: the browser releases the pointer lock and the game shows its menu.
 	 */
-	public async pressEscape(): Promise<void> {
+	public async PressEscape(): Promise<void> {
 		await this.page.keyboard.press( "Escape" );
 		await expect( this.menu ).toBeVisible( { timeout: 10_000 } );
 	}
@@ -270,11 +270,11 @@ export class Game {
 	 * the game to hand control back (after a click if the browser asks for
 	 * one).
 	 */
-	public async switchScene( name: string | RegExp ): Promise<void> {
-		await this.pressEscape();
-		await this.sceneItem( name ).click();
+	public async SwitchScene( name: string | RegExp ): Promise<void> {
+		await this.PressEscape();
+		await this.SceneItem( name ).click();
 		await expect( this.menuOrHud ).toBeVisible( { timeout: 45_000 } );
-		await this.play();
+		await this.Play();
 	}
 
 	//#endregion
@@ -285,7 +285,7 @@ export class Game {
 	 * Screenshot of the page as raw pixels - the canvas is a WebGL surface in a
 	 * worker, so this is what the player sees.
 	 */
-	public async pixels(): Promise<PNG> {
+	public async Pixels(): Promise<PNG> {
 		return PNG.sync.read(
 			await this.page.screenshot(
 				{ animations: "disabled", timeout: 60_000 },
@@ -297,7 +297,7 @@ export class Game {
 	 * The 3D scene alone: a screenshot with the UI documents hidden, so their
 	 * panels (and a toast coming or going) don't count as the scene's pixels.
 	 */
-	public async scenePixels(): Promise<PNG> {
+	public async ScenePixels(): Promise<PNG> {
 		return PNG.sync.read(
 			await this.page.screenshot( {
 				animations: "disabled",
@@ -312,7 +312,7 @@ export class Game {
 	 * extent. `fromY` skips the top of the page, where the HUD text and toast
 	 * notifications are drawn (they are white too).
 	 */
-	public static find(
+	public static Find(
 		png: PNG,
 		predicate: ( r: number, g: number, b: number ) => boolean,
 		fromY = 0,
@@ -356,7 +356,7 @@ export class Game {
 	 * Number of distinct colours in a coarse sample of the image - a blank or
 	 * crashed canvas has almost none.
 	 */
-	public static colourVariety( png: PNG ): number {
+	public static ColourVariety( png: PNG ): number {
 		const seen = new Set<number>();
 
 		for ( let y = 0; y < png.height; y += 7 ) {

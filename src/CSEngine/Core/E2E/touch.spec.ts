@@ -27,9 +27,9 @@ test(
 	"the touch scheme: switched on in the settings, the game plays without the "
 		+ "mouse; the sticks and buttons drive it; its pause button pauses",
 	async ( { game, page } ) => {
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
 		await page.keyboard.press( "Escape" );
 		await expect( game.menu ).toBeVisible();
 		await game.menu.getByRole( "button", { name: "Settings" } ).click();
@@ -70,16 +70,16 @@ test(
 			0,
 			-80,
 		);
-		await game.expectHud( /Speed: [1-9]/ );
+		await game.ExpectHud( /Speed: [1-9]/ );
 		await page.mouse.up();
-		await game.expectHud( /Speed: 0\.0/, 15_000 );
+		await game.ExpectHud( /Speed: 0\.0/, 15_000 );
 
 		const jump = overlay( page )
 			.locator( ".cse-touch__button", { hasText: "Jump" } );
 		await expect.poll( async () => {
 			await jump.click();
 			await page.waitForTimeout( 250 );
-			return ( await game.hudLines() ).some(
+			return ( await game.HudLines() ).some(
 				( line ) => /Vertical: [1-9]/.test( line ),
 			);
 		}, { timeout: 8_000, intervals: [1_500] } ).toBe( true );
@@ -97,9 +97,9 @@ test(
 	"arranging: the player drags a control to a new place in the controls "
 		+ "screen; it stays there, keeps working, and is kept after a reload",
 	async ( { game, page } ) => {
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
 		await page.keyboard.press( "Escape" );
 		await game.menu.getByRole( "button", { name: "Settings" } ).click();
 		await screen( page, "EngineSettings" )
@@ -156,13 +156,13 @@ test(
 		expect( Math.abs( ( await Middle() ).x - target.x ) ).toBeLessThan( 4 );
 		// it still walks the player
 		await Drag( page, move.locator( ".win-joystick" ), 0, -80 );
-		await game.expectHud( /Speed: [1-9]/ );
+		await game.ExpectHud( /Speed: [1-9]/ );
 		await page.mouse.up();
 
 		await page.reload(); // the scheme and the layout are kept by the game
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
 		await expect( overlay( page ) ).toBeVisible();
 		expect( Math.abs( ( await Middle() ).x - target.x ) ).toBeLessThan( 4 );
 		expect( Math.abs( ( await Middle() ).y - target.y ) ).toBeLessThan( 4 );

@@ -6,9 +6,9 @@ import { expect, test, type Game } from "./support/game";
 
 /** The Coin Hunt clock, in seconds (the HUD reads "Time: 42.3"). */
 async function Clock( game: Game ): Promise<number> {
-	await game.expectUi( "CoinHuntHud", "Time", /^Time: \d+\.\d$/ );
+	await game.ExpectUi( "CoinHuntHud", "Time", /^Time: \d+\.\d$/ );
 	return Number(
-		( await game.uiText( "CoinHuntHud", "Time" ) ).replace( "Time: ", "" ),
+		( await game.UiText( "CoinHuntHud", "Time" ) ).replace( "Time: ", "" ),
 	);
 }
 
@@ -30,9 +30,9 @@ test(
 	"a game's own setting: Coin Hunt's time limit, chosen in the settings, is "
 		+ "the clock of the next game - also after a reload",
 	async ( { game, page } ) => {
-		await game.open();
-		await game.play();
-		await game.switchScene( /Coin Hunt/ );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( /Coin Hunt/ );
 		// the default 60-second game (a busy machine may show it a little late)
 		expect( await Clock( game ) ).toBeGreaterThan( 30 );
 		await OpenSettings( game, page );
@@ -46,15 +46,15 @@ test(
 		await settings( page ).getByRole( "button", { name: "Back" } )
 			.click();
 		await expect( settings( page ) ).toBeHidden();
-		await game.sceneItem( /Coin Hunt/ ).click(); // a new game
+		await game.SceneItem( /Coin Hunt/ ).click(); // a new game
 		// a 30-second game (a 60-second one couldn't get there in 5 s)
 		await expect.poll( () => Clock( game ), { timeout: 5_000 } )
 			.toBeLessThanOrEqual( 30 );
 
 		await page.reload(); // the choice is kept between sessions
-		await game.open();
-		await game.play();
-		await game.switchScene( /Coin Hunt/ );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( /Coin Hunt/ );
 		// a 30-second game (a 60-second one couldn't get there in 5 s)
 		await expect.poll( () => Clock( game ), { timeout: 5_000 } )
 			.toBeLessThanOrEqual( 30 );

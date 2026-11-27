@@ -15,9 +15,9 @@ const BuiltRules = resolve(
 );
 
 async function Clock( game: Game ): Promise<number> {
-	await game.expectUi( "CoinHuntHud", "Time", /^Time: \d+\.\d$/ );
+	await game.ExpectUi( "CoinHuntHud", "Time", /^Time: \d+\.\d$/ );
 	return Number(
-		( await game.uiText( "CoinHuntHud", "Time" ) ).replace( "Time: ", "" ),
+		( await game.UiText( "CoinHuntHud", "Time" ) ).replace( "Time: ", "" ),
 	);
 }
 
@@ -52,9 +52,9 @@ test(
 					2,
 				),
 			);
-			await game.open();
-			await game.play();
-			await game.switchScene( /Coin Hunt/ );
+			await game.Open();
+			await game.Play();
+			await game.SwitchScene( /Coin Hunt/ );
 			// a 20-second game (a 60-second one couldn't get there in 5 s)
 			await expect.poll( () => Clock( game ), { timeout: 5_000 } )
 				.toBeLessThanOrEqual( 20 );

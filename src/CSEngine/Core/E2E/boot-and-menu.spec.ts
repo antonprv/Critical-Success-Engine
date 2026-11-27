@@ -7,7 +7,7 @@ test.describe( "a visitor opens the site", () => {
 	test(
 		"sees the start menu with every scene once the game has loaded",
 		async ( { game, page } ) => {
-			await game.open();
+			await game.Open();
 
 			await expect( page ).toHaveTitle( "Games Sample" );
 			// replaced by the Vue/Quasar UI
@@ -20,11 +20,11 @@ test.describe( "a visitor opens the site", () => {
 			// the five templates' games
 			await expect( game.menu.locator( ".win-listview__row" ) )
 				.toHaveCount( 5 );
-			await expect( game.sceneItem( "Bouncing ball" ) )
+			await expect( game.SceneItem( "Bouncing ball" ) )
 				.toContainText( "current" );
-			await expect( game.sceneItem( "Character test room" ) ).not
+			await expect( game.SceneItem( "Character test room" ) ).not
 				.toContainText( "current" );
-			await expect( game.sceneItem( /Coin Hunt/ ) )
+			await expect( game.SceneItem( /Coin Hunt/ ) )
 				.toContainText( "Collect all 9 coins" );
 			await expect( game.hud ).toHaveCount( 0 ); // no HUD behind the menu
 		},
@@ -34,8 +34,8 @@ test.describe( "a visitor opens the site", () => {
 		"clicks Play: the mouse is captured, the menu closes and the HUD "
 			+ "appears",
 		async ( { game, page } ) => {
-			await game.open();
-			await game.play();
+			await game.Open();
+			await game.Play();
 
 			await expect( game.menu ).toBeHidden();
 			await expect( game.hud.first() )
@@ -51,10 +51,10 @@ test.describe( "a visitor opens the site", () => {
 		"presses Esc: the browser frees the mouse and the pause menu appears; "
 			+ "Resume continues",
 		async ( { game, page } ) => {
-			await game.open();
-			await game.play();
+			await game.Open();
+			await game.Play();
 
-			await game.pressEscape();
+			await game.PressEscape();
 			await expect( game.menu ).toContainText( "Paused" );
 			await expect( game.playButton ).toHaveText( "Resume" );
 			await expect( game.hud ).toHaveCount( 0 );
@@ -75,9 +75,9 @@ test.describe( "a visitor opens the site", () => {
 		"closes the menu window with its X: back in the game, mouse captured "
 			+ "again",
 		async ( { game, page } ) => {
-			await game.open();
-			await game.play();
-			await game.pressEscape();
+			await game.Open();
+			await game.Play();
+			await game.PressEscape();
 
 			// the menu window's close box
 			await game.menu.getByRole( "button", { name: "Close" } ).click();
@@ -94,10 +94,10 @@ test.describe( "a visitor opens the site", () => {
 		"picks another scene from the menu: loading screen, then the new scene "
 			+ "takes over",
 		async ( { game, page } ) => {
-			await game.open();
-			await game.play();
+			await game.Open();
+			await game.Play();
 
-			await game.pressEscape();
+			await game.PressEscape();
 			await page.evaluate( () => {
 				( window as unknown as {
 					__sawLoading: boolean;
@@ -117,7 +117,7 @@ test.describe( "a visitor opens the site", () => {
 				);
 			} );
 
-			await game.sceneItem( "Character test room" ).click();
+			await game.SceneItem( "Character test room" ).click();
 			await expect( game.hud.first() ).toBeVisible( { timeout: 45_000 } );
 
 			expect(
@@ -127,15 +127,15 @@ test.describe( "a visitor opens the site", () => {
 					} ).__sawLoading,
 				),
 			).toBe( true );
-			await game.expectHud( /^Mode: QuakeStrafeDoom2016/ );
+			await game.ExpectHud( /^Mode: QuakeStrafeDoom2016/ );
 			// the old scene's HUD is gone
 			await expect( game.hud.filter( { hasText: "kick the ball" } ) )
 				.toHaveCount( 0 );
 
-			await game.pressEscape();
-			await expect( game.sceneItem( "Character test room" ) )
+			await game.PressEscape();
+			await expect( game.SceneItem( "Character test room" ) )
 				.toContainText( "current" );
-			await expect( game.sceneItem( "Bouncing ball" ) ).not
+			await expect( game.SceneItem( "Bouncing ball" ) ).not
 				.toContainText( "current" );
 		},
 	);
@@ -143,12 +143,12 @@ test.describe( "a visitor opens the site", () => {
 	test(
 		"goes back and forth between scenes without trouble",
 		async ( { game } ) => {
-			await game.open();
-			await game.play();
+			await game.Open();
+			await game.Play();
 
 			// Each scene shows what it shows: the engine's HUD lines, or (Coin
 			// Hunt) its HUD document.
-			const engineHud = ( pattern: RegExp ) => () => game.expectHud(
+			const engineHud = ( pattern: RegExp ) => () => game.ExpectHud(
 				pattern,
 			);
 
@@ -156,7 +156,7 @@ test.describe( "a visitor opens the site", () => {
 				["Character test room", engineHud( /^Mode: / )],
 				[
 					/Coin Hunt/,
-					() => game.expectUi(
+					() => game.ExpectUi(
 						"CoinHuntHud",
 						"Coins",
 						/^Coins: 0 \/ 9$/,
@@ -165,7 +165,7 @@ test.describe( "a visitor opens the site", () => {
 				["Bouncing ball", engineHud( /kick the ball/ )],
 				["Character test room", engineHud( /^Mode: / )],
 			] as const ) {
-				await game.switchScene( scene );
+				await game.SwitchScene( scene );
 				await shown();
 			}
 		},
@@ -174,12 +174,12 @@ test.describe( "a visitor opens the site", () => {
 	test(
 		"reloads the current scene when it is picked again",
 		async ( { game } ) => {
-			await game.open();
-			await game.play();
-			await game.switchScene( /Coin Hunt/ );
-			await game.expectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
-			await game.switchScene( /Coin Hunt/ );
-			await game.expectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
+			await game.Open();
+			await game.Play();
+			await game.SwitchScene( /Coin Hunt/ );
+			await game.ExpectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
+			await game.SwitchScene( /Coin Hunt/ );
+			await game.ExpectUi( "CoinHuntHud", "Coins", /^Coins: 0 \/ 9$/ );
 		},
 	);
 
@@ -187,9 +187,9 @@ test.describe( "a visitor opens the site", () => {
 		"when the browser refuses the mouse after a scene change, one click on "
 			+ "Resume gives control back",
 		async ( { game, page } ) => {
-			await game.open();
-			await game.play();
-			await game.pressEscape();
+			await game.Open();
+			await game.Play();
+			await game.PressEscape();
 
 			// The user gesture of the click has "expired" by the time the scene
 			// is ready: the browser says no.
@@ -210,11 +210,11 @@ test.describe( "a visitor opens the site", () => {
 					);
 				};
 			} );
-			await game.sceneItem( "Character test room" ).click();
+			await game.SceneItem( "Character test room" ).click();
 
 			await expect( game.menu ).toBeVisible( { timeout: 45_000 } );
 			await expect( game.menu ).toContainText( "Paused" );
-			await expect( game.sceneItem( "Character test room" ) )
+			await expect( game.SceneItem( "Character test room" ) )
 				.toContainText( "current" );
 
 			await page.evaluate( () => {
@@ -223,7 +223,7 @@ test.describe( "a visitor opens the site", () => {
 				} ).__realRequest;
 			} );
 			await game.playButton.click();
-			await game.expectHud( /^Mode: / );
+			await game.ExpectHud( /^Mode: / );
 		},
 	);
 } );

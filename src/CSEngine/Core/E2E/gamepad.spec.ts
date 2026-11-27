@@ -30,25 +30,25 @@ test(
 	"a gamepad and the keyboard work at once: the left stick walks the player, "
 		+ "the keys still do",
 	async ( { game, page } ) => {
-		await game.open();
-		await game.play();
-		await game.switchScene( "Character test room" );
-		await game.expectHud( /^Speed: 0\.0/ );
+		await game.Open();
+		await game.Play();
+		await game.SwitchScene( "Character test room" );
+		await game.ExpectHud( /^Speed: 0\.0/ );
 		await page.evaluate( () => {
 			( window as unknown as {
 				__pad: { axes: number[]; };
 			} ).__pad.axes[1] = -1;
 		} ); // left stick fully up
-		await game.expectHud( /^Speed: [1-9]/ );
+		await game.ExpectHud( /^Speed: [1-9]/ );
 		await page.evaluate( () => {
 			( window as unknown as {
 				__pad: { axes: number[]; };
 			} ).__pad.axes[1] = 0;
 		} );
-		await game.expectHud( /^Speed: 0\.0/, 15_000 );
+		await game.ExpectHud( /^Speed: 0\.0/, 15_000 );
 		// and the keyboard, with the pad still connected
 		await page.keyboard.down( "KeyW" );
-		await game.expectHud( /^Speed: [1-9]/ );
+		await game.ExpectHud( /^Speed: [1-9]/ );
 		await page.keyboard.up( "KeyW" );
 		expect( await page.evaluate( () => navigator.getGamepads().length ) )
 			.toBe( 1 );

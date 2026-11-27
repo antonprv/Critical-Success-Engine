@@ -35,7 +35,7 @@ test.describe(
 				+ "a "
 			+ "widget that lets clicks through itself",
 			async ( { game, page } ) => {
-				await game.open();
+				await game.Open();
 				// The pause menu doesn't let clicks through; its watermark
 				// (decoration on the background) does.
 				const watermark = game.menu.locator(
@@ -65,10 +65,10 @@ test.describe(
 				+ "them "
 			+ "to the game; one that doesn't keeps them",
 			async ( { game, page } ) => {
-				await game.open();
-				await game.play();
-				await game.switchScene( "Character test room" );
-				const crosshair = game.uiWidget(
+				await game.Open();
+				await game.Play();
+				await game.SwitchScene( "Character test room" );
+				const crosshair = game.UiWidget(
 					"FirstPersonHud",
 					"Crosshair",
 				);
