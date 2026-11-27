@@ -36,10 +36,10 @@ export const LightProfilerColors = {
 	...Accents,
 } as const;
 
-export type ProfilerSurface = { [K in keyof typeof ProfilerColors]: string };
+export type FProfilerSurface = { [K in keyof typeof ProfilerColors]: string };
 
 /** Dark charts until a light kit is wearing (Classic, Tailwind light, Quasar light). */
-export const ProfilerSurfaceOf = (dark: boolean): ProfilerSurface => (dark ? ProfilerColors : LightProfilerColors);
+export const ProfilerSurfaceOf = (dark: boolean): FProfilerSurface => (dark ? ProfilerColors : LightProfilerColors);
 
 /** A span name's color, the same each time (Insights colors timers by their name). */
 export function SpanColor(name: string): string {
@@ -60,25 +60,25 @@ function LowerBound<T>(items: readonly T[], value: number, at: (item: T) => numb
 }
 
 /** A frame the track draws (ms from the recording's start). */
-export interface TrackFrame { Index: number; Start: number; Ms: number; }
+export interface FTrackFrame { Index: number; Start: number; Ms: number; }
 
-export type DropLevel = "" | "1%" | "0.1%";
+export type FDropLevel = "" | "1%" | "0.1%";
 
 /** One bar of the frames track: a frame, or the longest of the frames under one column of pixels. */
-export interface FrameBar { X: number; Width: number; Ms: number; Index: number; Drop: DropLevel; }
+export interface FFrameBar { X: number; Width: number; Ms: number; Index: number; Drop: FDropLevel; }
 
 export type FFrameTrackEvents = FControlEvents & { select: [index: number]; };
 
 /** Unreal Insights' Frames panel: a bar per frame (its length is its height), the worst 1 % and 0.1 % in color. */
 export class FrameTrackController extends ControlBase<FFrameTrackEvents> {
-	public Frames: TrackFrame[] = [];
-	public Drops = new Map<number, DropLevel>();
+	public Frames: FTrackFrame[] = [];
+	public Drops = new Map<number, FDropLevel>();
 	public Selected = -1;
 	/** The frame time the target line is drawn at. */
 	public TargetMs = 1000 / 600;
 	private scaleMs = this.TargetMs * 2;
 
-	public SetFrames(frames: readonly TrackFrame[], drops: readonly { Index: number; Level: Exclude<DropLevel, "">; }[], targetMs = this.TargetMs): void {
+	public SetFrames(frames: readonly FTrackFrame[], drops: readonly { Index: number; Level: Exclude<FDropLevel, "">; }[], targetMs = this.TargetMs): void {
 		this.Frames = [...frames];
 		this.Drops = new Map(drops.map((drop) => [drop.Index, drop.Level]));
 		this.TargetMs = targetMs;
@@ -87,16 +87,16 @@ export class FrameTrackController extends ControlBase<FFrameTrackEvents> {
 	}
 
 	/** The bars for a track this many pixels wide: 2 px a frame while they fit, else the longest frame of each pixel. */
-	public Bars(width: number): FrameBar[] {
+	public Bars(width: number): FFrameBar[] {
 		const count = this.Frames.length;
 		if (count === 0 || width <= 0) return [];
 		if (count * 2 <= width) return this.Frames.map((frame, i) => ({ X: i * 2, Width: 2, Ms: frame.Ms, Index: frame.Index, Drop: this.Drops.get(frame.Index) ?? "" }));
-		const bars: FrameBar[] = [];
+		const bars: FFrameBar[] = [];
 		const columns = Math.floor(width);
 		for (let column = 0; column < columns; column++) {
 			const from = Math.floor((column * count) / columns), to = Math.max(from + 1, Math.floor(((column + 1) * count) / columns));
 			let worst = this.Frames[from]!;
-			let drop: DropLevel = "";
+			let drop: FDropLevel = "";
 			for (let i = from; i < to && i < count; i++) {
 				const frame = this.Frames[i]!;
 				if (frame.Ms > worst.Ms) worst = frame;
@@ -128,16 +128,16 @@ export class FrameTrackController extends ControlBase<FFrameTrackEvents> {
 }
 
 /** A span on a thread's track. */
-export interface TimingSpan { Name: string; Start: number; Ms: number; Depth: number; }
+export interface FTimingSpan { Name: string; Start: number; Ms: number; Depth: number; }
 
 /** A thread's track. */
-export interface TimingTrack { Thread: string; Rows: number; Spans: TimingSpan[]; }
+export interface FTimingTrack { Thread: string; Rows: number; Spans: FTimingSpan[]; }
 
 /** A mark across the tracks: a collection, a bookmark, a dropped frame. */
-export interface TimingMarker { At: number; Ms: number; Color: string; Label: string; }
+export interface FTimingMarker { At: number; Ms: number; Color: string; Label: string; }
 
 /** A box the timing view draws: a span, or spans too narrow to tell apart merged into one. */
-export interface TimingBox { Track: number; Row: number; X: number; Width: number; Name: string; Color: string; Span: number; Merged: number; }
+export interface FTimingBox { Track: number; Row: number; X: number; Width: number; Name: string; Color: string; Span: number; Merged: number; }
 
 export type FTimingViewEvents = FControlEvents & { select: [track: number, span: number]; view: [from: number, to: number]; };
 
@@ -145,7 +145,7 @@ export type FTimingViewEvents = FControlEvents & { select: [track: number, span:
 export const TrackHeader = 18, RowHeight = 16;
 
 /** Layout numbers derived from a window's preview density and size slider. */
-export interface PanelMetrics {
+export interface FPanelMetrics {
 	/** Preview density alone (small / medium / large). */
 	Density: number;
 	/** Size slider alone (about 0.75×..1.35× at 0..100). */
@@ -168,7 +168,7 @@ export function PanelContentScale(size: number): number {
 }
 
 /** Row heights, ruler and chart sizes for a window preview and size slider. */
-export function PanelRowMetrics(preview: string, size: number): PanelMetrics {
+export function PanelRowMetrics(preview: string, size: number): FPanelMetrics {
 	const density = PanelDensityOf(preview);
 	const scale = PanelContentScale(size);
 	const factor = density * scale;
@@ -190,15 +190,15 @@ export function PanelRowMetrics(preview: string, size: number): PanelMetrics {
  * (around the cursor) and pans; spans narrower than a pixel merge, so a long recording draws as fast as a short one.
  */
 export class TimingViewController extends ControlBase<FTimingViewEvents> {
-	public Tracks: TimingTrack[] = [];
-	public Markers: TimingMarker[] = [];
+	public Tracks: FTimingTrack[] = [];
+	public Markers: FTimingMarker[] = [];
 	public Duration = 1;
 	public From = 0;
 	public To = 1;
 	public Selected: { Track: number; Span: number; } | null = null;
 	private _longest: number[] = [];
 
-	public SetTracks(tracks: readonly TimingTrack[], duration: number, markers: readonly TimingMarker[] = []): void {
+	public SetTracks(tracks: readonly FTimingTrack[], duration: number, markers: readonly FTimingMarker[] = []): void {
 		this.Tracks = [...tracks];
 		this.Markers = [...markers];
 		this._longest = tracks.map((track) => track.Spans.reduce((longest, span) => Math.max(longest, span.Ms), 0));
@@ -237,23 +237,23 @@ export class TimingViewController extends ControlBase<FTimingViewEvents> {
 		return ((time - this.From) / (this.To - this.From)) * width;
 	}
 
-	public TrackTop(track: number, metrics: PanelMetrics = PanelRowMetrics("medium", 50)): number {
+	public TrackTop(track: number, metrics: FPanelMetrics = PanelRowMetrics("medium", 50)): number {
 		let top = 0;
 		for (let i = 0; i < track; i++) top += metrics.TrackHeader + this.Tracks[i]!.Rows * metrics.RowHeight;
 		return top;
 	}
 
-	public Height(metrics: PanelMetrics = PanelRowMetrics("medium", 50)): number {
+	public Height(metrics: FPanelMetrics = PanelRowMetrics("medium", 50)): number {
 		return this.TrackTop(this.Tracks.length, metrics);
 	}
 
 	/** What to draw for a view this many pixels wide. */
-	public Boxes(width: number): TimingBox[] {
-		const boxes: TimingBox[] = [];
+	public Boxes(width: number): FTimingBox[] {
+		const boxes: FTimingBox[] = [];
 		this.Tracks.forEach((track, t) => {
 			const first = LowerBound(track.Spans, this.From - this._longest[t]!, (span) => span.Start);
 			// the last narrow box of each row, while spans keep merging into it
-			const merging = new Map<number, TimingBox>();
+			const merging = new Map<number, FTimingBox>();
 			for (let i = first; i < track.Spans.length; i++) {
 				const span = track.Spans[i]!;
 				if (span.Start > this.To) break;
@@ -272,7 +272,7 @@ export class TimingViewController extends ControlBase<FTimingViewEvents> {
 					open.Color = ProfilerColors.Merged;
 					continue;
 				}
-				const box: TimingBox = { Track: t, Row: span.Depth, X: x, Width: Math.max(w, 1), Name: span.Name, Color: SpanColor(span.Name), Span: i, Merged: 1 };
+				const box: FTimingBox = { Track: t, Row: span.Depth, X: x, Width: Math.max(w, 1), Name: span.Name, Color: SpanColor(span.Name), Span: i, Merged: 1 };
 				merging.set(span.Depth, box);
 				boxes.push(box);
 			}
@@ -298,22 +298,22 @@ export class TimingViewController extends ControlBase<FTimingViewEvents> {
 		this.Events.Emit("select", track, span);
 	}
 
-	public get SelectedSpan(): TimingSpan | null {
+	public get SelectedSpan(): FTimingSpan | null {
 		return this.Selected ? this.Tracks[this.Selected.Track]!.Spans[this.Selected.Span]! : null;
 	}
 }
 
 /** A line of a chart: a counter over time. */
-export interface ChartSeries { Name: string; Color: string; Times: number[]; Values: number[]; }
+export interface FChartSeries { Name: string; Color: string; Times: number[]; Values: number[]; }
 
 /** Unreal Insights' counter graphs (and Memory Insights'): lines over the same window of time as the timing view. */
 export class LineChartController extends ControlBase {
-	public Series: ChartSeries[] = [];
-	public Markers: TimingMarker[] = [];
+	public Series: FChartSeries[] = [];
+	public Markers: FTimingMarker[] = [];
 	public From = 0;
 	public To = 1;
 
-	public SetSeries(series: readonly ChartSeries[], markers: readonly TimingMarker[] = []): void {
+	public SetSeries(series: readonly FChartSeries[], markers: readonly FTimingMarker[] = []): void {
 		this.Series = [...series];
 		this.Markers = [...markers];
 	}
@@ -335,7 +335,7 @@ export class LineChartController extends ControlBase {
 	}
 
 	/** A series' polyline for a chart of this size: the least and the most of each pixel column. */
-	public Points(series: ChartSeries, width: number, height: number): string {
+	public Points(series: FChartSeries, width: number, height: number): string {
 		const max = this.Max, columns = new Map<number, [number, number]>();
 		series.Times.forEach((time, i) => {
 			if (time < this.From || time > this.To) return;
@@ -353,3 +353,33 @@ export type { FFrameTrackEvents as FrameTrackEvents };
 
 /** @deprecated Use FTimingViewEvents. */
 export type { FTimingViewEvents as TimingViewEvents };
+
+/** @deprecated Use FChartSeries. */
+export type { FChartSeries as ChartSeries };
+
+/** @deprecated Use FDropLevel. */
+export type { FDropLevel as DropLevel };
+
+/** @deprecated Use FFrameBar. */
+export type { FFrameBar as FrameBar };
+
+/** @deprecated Use FPanelMetrics. */
+export type { FPanelMetrics as PanelMetrics };
+
+/** @deprecated Use FProfilerSurface. */
+export type { FProfilerSurface as ProfilerSurface };
+
+/** @deprecated Use FTimingBox. */
+export type { FTimingBox as TimingBox };
+
+/** @deprecated Use FTimingMarker. */
+export type { FTimingMarker as TimingMarker };
+
+/** @deprecated Use FTimingSpan. */
+export type { FTimingSpan as TimingSpan };
+
+/** @deprecated Use FTimingTrack. */
+export type { FTimingTrack as TimingTrack };
+
+/** @deprecated Use FTrackFrame. */
+export type { FTrackFrame as TrackFrame };

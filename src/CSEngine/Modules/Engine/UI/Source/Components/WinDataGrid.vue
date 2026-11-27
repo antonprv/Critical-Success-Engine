@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { NewRowId, SortOrder, type DataGridController, type DataGridRow } from "../Controls/DataGridController";
+import { NewRowId, SortOrder, type DataGridController, type FDataGridRow } from "../Controls/DataGridController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: DataGridController; }>();
@@ -64,8 +64,8 @@ function AriaSort(key: string): "none" | "ascending" | "descending" {
 	return c.SortKey === key ? c.SortOrder : SortOrder.None;
 }
 
-const IsFocused = (row: DataGridRow, key: string): boolean => c.FocusCell?.Id === row.Id && c.FocusCell.Key === key;
-const IsEditing = (row: DataGridRow, key: string): boolean => c.Editing?.Id === row.Id && c.Editing.Key === key;
+const IsFocused = (row: FDataGridRow, key: string): boolean => c.FocusCell?.Id === row.Id && c.FocusCell.Key === key;
+const IsEditing = (row: FDataGridRow, key: string): boolean => c.Editing?.Id === row.Id && c.Editing.Key === key;
 </script>
 
 <template>

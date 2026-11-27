@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
-import type { KeyModifiers } from "./TabsController";
+import type { FKeyModifiers } from "./TabsController";
 
 export interface FTextBoxOptions extends FControlOptions {
 	Value?: string;
@@ -74,7 +74,7 @@ export class TextBoxController extends ControlBase<FTextBoxEvents> {
 		this.Select(0, this._value.length);
 	}
 
-	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {
+	public KeyDown(code: string, modifiers: FKeyModifiers = {}): void {
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
 	}
 }

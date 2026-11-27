@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ToolbarButton {
+export interface FToolbarButton {
 	Id: string;
 	Label: string;
 	/** A button that stays down until clicked again (TBSTYLE_CHECK). */
@@ -15,13 +15,13 @@ export interface ToolbarButton {
 }
 
 export interface FToolbarOptions extends FControlOptions {
-	Buttons: ToolbarButton[];
+	Buttons: FToolbarButton[];
 }
 
 export type FToolbarEvents = { click: [id: string]; toggle: [id: string, pressed: boolean]; };
 
 export class ToolbarController extends ControlBase<FToolbarEvents> {
-	public readonly Buttons: ToolbarButton[];
+	public readonly Buttons: FToolbarButton[];
 
 	public constructor(options: FToolbarOptions) {
 		super(options);
@@ -44,7 +44,7 @@ export class ToolbarController extends ControlBase<FToolbarEvents> {
 		this.EmitProtected("click", id);
 	}
 
-	private ToggleButtonInternal(button: ToolbarButton): void {
+	private ToggleButtonInternal(button: FToolbarButton): void {
 		if (!button.Group) {
 			this.SetPressedInternal(button, !button.Pressed);
 			return;
@@ -56,12 +56,12 @@ export class ToolbarController extends ControlBase<FToolbarEvents> {
 		this.SetPressedInternal(button, true);
 	}
 
-	private SetPressedInternal(button: ToolbarButton, pressed: boolean): void {
+	private SetPressedInternal(button: FToolbarButton, pressed: boolean): void {
 		button.Pressed = pressed;
 		this.EmitProtected("toggle", button.Id, pressed);
 	}
 
-	private FindInternal(id: string): ToolbarButton | undefined {
+	private FindInternal(id: string): FToolbarButton | undefined {
 		return this.Buttons.find((b) => b.Id === id);
 	}
 }
@@ -71,3 +71,6 @@ export type { FToolbarEvents as ToolbarEvents };
 
 /** @deprecated Use FToolbarOptions. */
 export type { FToolbarOptions as ToolbarOptions };
+
+/** @deprecated Use FToolbarButton. */
+export type { FToolbarButton as ToolbarButton };

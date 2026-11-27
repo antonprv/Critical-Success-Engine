@@ -3,20 +3,20 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface StatusPanel {
+export interface FStatusPanel {
 	Text: string;
 	/** Fixed width in pixels; panels without one share the rest. */
 	Width?: number;
 }
 
 export interface FStatusBarOptions extends FControlOptions {
-	Panels: StatusPanel[];
+	Panels: FStatusPanel[];
 }
 
 export type FStatusBarEvents = { change: [index: number, text: string]; };
 
 export class StatusBarController extends ControlBase<FStatusBarEvents> {
-	public readonly Panels: StatusPanel[];
+	public readonly Panels: FStatusPanel[];
 
 	public constructor(options: FStatusBarOptions) {
 		super(options);
@@ -36,3 +36,6 @@ export type { FStatusBarEvents as StatusBarEvents };
 
 /** @deprecated Use FStatusBarOptions. */
 export type { FStatusBarOptions as StatusBarOptions };
+
+/** @deprecated Use FStatusPanel. */
+export type { FStatusPanel as StatusPanel };

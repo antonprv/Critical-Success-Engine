@@ -9,7 +9,7 @@ import { ControlBase, type FControlOptions } from "../Core/ControlBase";
  * icon; a file's icon also follows its extension. The flags draw as Visual Studio draws them: hidden ones greyed,
  * missing ones with a warning, nested ones under their file, modified and erroneous ones marked.
  */
-export interface SolutionTreeNode {
+export interface FSolutionTreeNode {
 	Id: string;
 	Label: string;
 	Kind: string;
@@ -18,19 +18,19 @@ export interface SolutionTreeNode {
 	Nested?: boolean;
 	Modified?: boolean;
 	Error?: boolean;
-	Children: SolutionTreeNode[];
+	Children: FSolutionTreeNode[];
 }
 
-export interface VisibleSolutionNode {
-	Node: SolutionTreeNode;
+export interface FVisibleSolutionNode {
+	Node: FSolutionTreeNode;
 	Depth: number;
-	Parent: SolutionTreeNode | null;
+	Parent: FSolutionTreeNode | null;
 	Expandable: boolean;
 }
 
 export interface FSolutionTreeOptions extends FControlOptions {
 	/** The top level (one solution node, or a folder's items). */
-	Nodes?: SolutionTreeNode[];
+	Nodes?: FSolutionTreeNode[];
 	/** Expanded at start. */
 	Expanded?: Iterable<string>;
 	/** Pixels a row takes (the view's rows are this tall, so only the visible ones are drawn). */
@@ -38,7 +38,7 @@ export interface FSolutionTreeOptions extends FControlOptions {
 }
 
 /** The keys held with a click or a key. */
-export interface Modifiers {
+export interface FModifiers {
 	Ctrl?: boolean;
 	Shift?: boolean;
 }
@@ -72,7 +72,7 @@ export type FSolutionTreeEvents = {
  * reports: what the commands do to files is up to whoever listens (the solution model of a tool).
  */
 export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
-	public Nodes: SolutionTreeNode[];
+	public Nodes: FSolutionTreeNode[];
 	public readonly RowHeight: number;
 	/** The search box's text: only matching nodes and their ancestors are shown, all expanded. */
 	public Filter = "";
@@ -111,7 +111,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	}
 
 	/** New nodes (the model changed): expansion is kept, what is gone leaves the selection. */
-	public SetNodes(nodes: SolutionTreeNode[]): void {
+	public SetNodes(nodes: FSolutionTreeNode[]): void {
 		this.Nodes = nodes;
 		const kept = this._selected.filter((id) => this.Find(id));
 		if (kept.length !== this._selected.length) this.SetSelectionInternal(kept);
@@ -127,11 +127,11 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	//#region rows
 
 	/** Every row on screen, top to bottom (the filter applied). */
-	public get VisibleNodes(): VisibleSolutionNode[] {
+	public get VisibleNodes(): FVisibleSolutionNode[] {
 		const needle = this.Filter.trim().toLowerCase();
-		const matches = (node: SolutionTreeNode): boolean => node.Label.toLowerCase().includes(needle) || node.Children.some(matches);
-		const out: VisibleSolutionNode[] = [];
-		const walk = (nodes: SolutionTreeNode[], depth: number, parent: SolutionTreeNode | null): void => {
+		const matches = (node: FSolutionTreeNode): boolean => node.Label.toLowerCase().includes(needle) || node.Children.some(matches);
+		const out: FVisibleSolutionNode[] = [];
+		const walk = (nodes: FSolutionTreeNode[], depth: number, parent: FSolutionTreeNode | null): void => {
 			for (const node of nodes) {
 				if (needle !== "" && !matches(node)) continue;
 				out.push({ Node: node, Depth: depth, Parent: parent, Expandable: node.Children.length > 0 });
@@ -143,7 +143,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	}
 
 	/** The rows the view draws: those in the viewport and a few around it. */
-	public get Window(): { Start: number; Rows: VisibleSolutionNode[]; Total: number; } {
+	public get Window(): { Start: number; Rows: FVisibleSolutionNode[]; Total: number; } {
 		const rows = this.VisibleNodes;
 		const overscan = 8;
 		const start = FMath.Max(0, Math.floor(this.ScrollTop / this.RowHeight) - overscan);
@@ -206,7 +206,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	//#region selection
 
 	/** A click: alone it selects the node; with Ctrl it adds or removes it; with Shift it selects the range from the anchor. */
-	public Select(id: string, modifiers: Modifiers = {}): void {
+	public Select(id: string, modifiers: FModifiers = {}): void {
 		if (!this.Enabled || !this.Find(id)) return;
 		if (modifiers.Shift && this._anchor !== null) {
 			const rows = this.VisibleNodes.map((row) => row.Node.Id);
@@ -315,7 +315,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	//#endregion
 
 	/** The keys of Solution Explorer. Returns whether the key was one (the view then stops the browser's own handling). */
-	public KeyDown(code: string, modifiers: Modifiers = {}): boolean {
+	public KeyDown(code: string, modifiers: FModifiers = {}): boolean {
 		if (!this.Enabled) return false;
 		if (this.Renaming !== null) {
 			if (code === "Enter" || code === "NumpadEnter") this.CommitRename();
@@ -360,7 +360,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 		return true;
 	}
 
-	public Find(id: string, nodes: SolutionTreeNode[] = this.Nodes): SolutionTreeNode | undefined {
+	public Find(id: string, nodes: FSolutionTreeNode[] = this.Nodes): FSolutionTreeNode | undefined {
 		for (const node of nodes) {
 			if (node.Id === id) return node;
 			const found = this.Find(id, node.Children);
@@ -370,7 +370,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	}
 
 	/** The ancestors of a node, top first; null when it isn't in the tree. */
-	private PathToInternal(id: string, nodes: SolutionTreeNode[]): SolutionTreeNode[] | null {
+	private PathToInternal(id: string, nodes: FSolutionTreeNode[]): FSolutionTreeNode[] | null {
 		for (const node of nodes) {
 			if (node.Id === id) return [];
 			const below = this.PathToInternal(id, node.Children);
@@ -381,7 +381,7 @@ export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 }
 
 /** The icon class of a node: its kind, and for files the extension ("file-ts", "file-ui-json"). */
-export function SolutionIcon(node: SolutionTreeNode): string {
+export function SolutionIcon(node: FSolutionTreeNode): string {
 	if (node.Kind !== "File") return node.Kind.toLowerCase();
 	const name = node.Label.toLowerCase();
 	const dot = name.indexOf(".", 1);
@@ -393,3 +393,12 @@ export type { FSolutionTreeEvents as SolutionTreeEvents };
 
 /** @deprecated Use FSolutionTreeOptions. */
 export type { FSolutionTreeOptions as SolutionTreeOptions };
+
+/** @deprecated Use FModifiers. */
+export type { FModifiers as Modifiers };
+
+/** @deprecated Use FSolutionTreeNode. */
+export type { FSolutionTreeNode as SolutionTreeNode };
+
+/** @deprecated Use FVisibleSolutionNode. */
+export type { FVisibleSolutionNode as VisibleSolutionNode };

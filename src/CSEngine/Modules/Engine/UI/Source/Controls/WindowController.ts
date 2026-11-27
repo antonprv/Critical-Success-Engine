@@ -41,7 +41,7 @@ export interface FWindowOptions extends FControlOptions {
 	Frameless?: boolean;
 }
 
-export interface Area { Width: number; Height: number; }
+export interface FArea { Width: number; Height: number; }
 
 export type FWindowEvents = {
 	move: [x: number, y: number];
@@ -157,7 +157,7 @@ export class WindowController extends ControlBase<FWindowEvents> {
 	}
 
 	/** Fills `area` (the desktop or the parent's client area). */
-	public Maximize(area: Area): void {
+	public Maximize(area: FArea): void {
 		if (!this.Maximizable || this._state === WindowState.Maximized) return;
 		// Bounds are "normal" when the window is normal, or minimized from normal (minimizing doesn't move it).
 		const wasNormal = this._state === WindowState.Normal || this._stateBeforeMinimize === WindowState.Normal;
@@ -176,7 +176,7 @@ export class WindowController extends ControlBase<FWindowEvents> {
 		}
 	}
 
-	public ToggleMaximize(area: Area): void {
+	public ToggleMaximize(area: FArea): void {
 		if (this._state === WindowState.Maximized) this.Restore();
 		else this.Maximize(area);
 	}
@@ -285,3 +285,6 @@ export type { FWindowEvents as WindowEvents };
 
 /** @deprecated Use FWindowOptions. */
 export type { FWindowOptions as WindowOptions };
+
+/** @deprecated Use FArea. */
+export type { FArea as Area };

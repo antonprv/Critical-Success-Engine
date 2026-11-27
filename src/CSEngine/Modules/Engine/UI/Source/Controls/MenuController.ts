@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface MenuItem {
+export interface FMenuItem {
 	Id: string;
 	/** `&` marks the mnemonic: "&File" is opened with Alt+F and drawn with an underlined F. */
 	Label: string;
@@ -12,22 +12,22 @@ export interface MenuItem {
 	Separator?: boolean;
 	Checkable?: boolean;
 	Checked?: boolean;
-	Items?: MenuItem[];
+	Items?: FMenuItem[];
 }
 
 export interface FMenuOptions extends FControlOptions {
-	Items: MenuItem[];
+	Items: FMenuItem[];
 }
 
 export type FMenuEvents = {
 	"open-change": [path: readonly string[]];
-	invoke: [item: MenuItem];
-	"check-change": [item: MenuItem, checked: boolean];
+	invoke: [item: FMenuItem];
+	"check-change": [item: FMenuItem, checked: boolean];
 };
 
 /** A menu bar with its drop-down menus and submenus, driven by mouse or keyboard like a Win32 menu. */
 export class MenuController extends ControlBase<FMenuEvents> {
-	public readonly Items: MenuItem[];
+	public readonly Items: FMenuItem[];
 
 	private _openPath: string[] = [];
 	private _highlighted: string | null = null;
@@ -51,7 +51,7 @@ export class MenuController extends ControlBase<FMenuEvents> {
 		return label.replace("&", "");
 	}
 
-	public Find(id: string, items: MenuItem[] = this.Items): MenuItem | undefined {
+	public Find(id: string, items: FMenuItem[] = this.Items): FMenuItem | undefined {
 		for (const item of items) {
 			if (item.Id === id) return item;
 			const found = item.Items ? this.Find(id, item.Items) : undefined;
@@ -117,11 +117,11 @@ export class MenuController extends ControlBase<FMenuEvents> {
 		if (match) this.Invoke(match.Id);
 	}
 
-	private CurrentItemsInternal(): MenuItem[] {
+	private CurrentItemsInternal(): FMenuItem[] {
 		return this.Find(this._openPath.at(-1)!)!.Items!;
 	}
 
-	private SelectableInternal(item: MenuItem): boolean {
+	private SelectableInternal(item: FMenuItem): boolean {
 		return !item.Separator && !item.Disabled;
 	}
 
@@ -133,14 +133,14 @@ export class MenuController extends ControlBase<FMenuEvents> {
 	}
 
 	/** Opens a submenu from the menu at `level` (0 = the top drop-down), replacing deeper path segments. */
-	public OpenSubmenuAt(item: MenuItem, level: number): void {
+	public OpenSubmenuAt(item: FMenuItem, level: number): void {
 		if (!item.Items || item.Disabled) return;
 		this.SetOpenPathInternal([...this._openPath.slice(0, level + 1), item.Id]);
 		this._highlighted = item.Items.find((child) => this.SelectableInternal(child))?.Id ?? null;
 	}
 
 	/** Mouse hover: opens submenus and closes deeper levels when pointing at a plain item. */
-	public PointAt(item: MenuItem, level: number): void {
+	public PointAt(item: FMenuItem, level: number): void {
 		if (item.Disabled || item.Separator) return;
 		const nextPath = item.Items
 			? [...this._openPath.slice(0, level + 1), item.Id]
@@ -151,7 +151,7 @@ export class MenuController extends ControlBase<FMenuEvents> {
 			: item.Id;
 	}
 
-	private OpenSubmenuInternal(item: MenuItem): void {
+	private OpenSubmenuInternal(item: FMenuItem): void {
 		this.OpenSubmenuAt(item, this._openPath.length - 1);
 	}
 
@@ -195,3 +195,6 @@ export type { FMenuEvents as MenuEvents };
 
 /** @deprecated Use FMenuOptions. */
 export type { FMenuOptions as MenuOptions };
+
+/** @deprecated Use FMenuItem. */
+export type { FMenuItem as MenuItem };

@@ -17,8 +17,8 @@ import type { UiManager, FUiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
 import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
 import StatsText from "../../Content/EngineStats.ui.json?raw";
-import type { DevConsoleCompletion, DevConsoleController, DevConsoleMode } from "../Controls/DevConsoleController";
-import type { StatOverlayController, StatPanel } from "../Controls/StatOverlayController";
+import type { FDevConsoleCompletion, DevConsoleController, FDevConsoleMode } from "../Controls/DevConsoleController";
+import type { StatOverlayController, FStatPanel } from "../Controls/StatOverlayController";
 
 /** The engine's own screens: UI documents a project can replace by giving its own documents these Ids. */
 export const EngineMenuId = "EnginePauseMenu";
@@ -46,14 +46,14 @@ export const StatsEveryMs = 250;
 
 /** The page's developer console (Core's DevConsole), as far as its screens need it. */
 export interface EngineConsole {
-	readonly Mode: DevConsoleMode;
+	readonly Mode: FDevConsoleMode;
 	readonly Lines: readonly { Text: string; Color: string; }[];
 	readonly Shown: ReadonlySet<string>;
 	readonly Manager: { Variable(name: string): { Value: string; } | undefined; };
 	Submit(line: string): void;
 	Close(): void;
-	Complete(input: string): DevConsoleCompletion[];
-	Panels(): StatPanel[];
+	Complete(input: string): FDevConsoleCompletion[];
+	Panels(): FStatPanel[];
 	OnChange(listener: () => void): () => void;
 }
 

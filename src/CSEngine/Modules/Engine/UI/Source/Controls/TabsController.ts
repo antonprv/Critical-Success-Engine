@@ -4,18 +4,18 @@
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
-export interface TabInfo {
+export interface FTabInfo {
 	Id: string;
 	Label: string;
 	Disabled?: boolean;
 }
 
 export interface FTabsOptions extends FControlOptions {
-	Tabs: TabInfo[];
+	Tabs: FTabInfo[];
 	SelectedId?: string;
 }
 
-export interface KeyModifiers {
+export interface FKeyModifiers {
 	Ctrl?: boolean;
 	Shift?: boolean;
 }
@@ -30,7 +30,7 @@ export class TabSelectingEvent extends CancelableEvent {
 export type FTabsEvents = { selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; };
 
 export class TabsController extends ControlBase<FTabsEvents> {
-	public Tabs: TabInfo[];
+	public Tabs: FTabInfo[];
 
 	private _selectedId: string | null;
 
@@ -56,7 +56,7 @@ export class TabsController extends ControlBase<FTabsEvents> {
 		this.EmitProtected("change", id, previous);
 	}
 
-	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {
+	public KeyDown(code: string, modifiers: FKeyModifiers = {}): void {
 		const enabled = this.Tabs.filter((t) => !t.Disabled);
 		if (!this.Enabled || enabled.length === 0) return;
 
@@ -74,3 +74,9 @@ export type { FTabsEvents as TabsEvents };
 
 /** @deprecated Use FTabsOptions. */
 export type { FTabsOptions as TabsOptions };
+
+/** @deprecated Use FKeyModifiers. */
+export type { FKeyModifiers as KeyModifiers };
+
+/** @deprecated Use FTabInfo. */
+export type { FTabInfo as TabInfo };

@@ -44,8 +44,8 @@ import { StatusBarController } from "../Controls/StatusBarController";
 import { ToastController } from "../Controls/ToastController";
 import { TextBoxController } from "../Controls/TextBoxController";
 import { WindowController } from "../Controls/WindowController";
-import { SolutionTreeController, type SolutionTreeNode } from "../Controls/SolutionTreeController";
-import { DataGridController, type DataGridColumn } from "../Controls/DataGridController";
+import { SolutionTreeController, type FSolutionTreeNode } from "../Controls/SolutionTreeController";
+import { DataGridController, type FDataGridColumn } from "../Controls/DataGridController";
 import { DevConsoleController } from "../Controls/DevConsoleController";
 import { StatOverlayController } from "../Controls/StatOverlayController";
 import { FrameTrackController, LineChartController, TimingViewController } from "../Controls/ProfilerControllers";
@@ -513,7 +513,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 
 // Every Quasar component is a widget type too: available to every document, loaded only when one is shown.
 /** What a solution tree shows in the designer before a tool gives it a project. */
-const SampleSolution: SolutionTreeNode[] = [{
+const SampleSolution: FSolutionTreeNode[] = [{
 	Id: "s", Label: "Solution 'Game' (1 project)", Kind: "Solution", Children: [{
 		Id: "p:main", Label: "Game", Kind: "Project", Children: [
 			{ Id: "d:Content", Label: "Content", Kind: "Folder", Children: [{ Id: "f:Content/Menu.ui.json", Label: "Menu.ui.json", Kind: "File", Children: [] }] },
@@ -527,12 +527,12 @@ BuiltInWidgets.Register({
 	Events: ["selection-change", "activate", "rename", "delete", "copy", "cut", "paste", "move", "drop-copy", "undo", "redo", "context-menu", "expand-change"],
 	Props: [Enabled, Prop("Nodes", "Nodes (JSON: Id, Label, Kind, Children)", PropKind.Json, SampleSolution as unknown as PropValue), Prop("RowHeight", "Row height, px", PropKind.Number, 22)],
 	CreateController: (node) => UseControl(new SolutionTreeController({
-		Nodes: node.Props["Nodes"] as unknown as SolutionTreeNode[], Expanded: ["s", "p:main"], RowHeight: P(node).number("RowHeight"), Enabled: P(node).flag("Enabled"),
+		Nodes: node.Props["Nodes"] as unknown as FSolutionTreeNode[], Expanded: ["s", "p:main"], RowHeight: P(node).number("RowHeight"), Enabled: P(node).flag("Enabled"),
 	})),
 });
 
 /** A table editor's columns, as Visual Studio's resource editor has them. */
-const SampleColumns: DataGridColumn[] = [
+const SampleColumns: FDataGridColumn[] = [
 	{ Key: "Name", Label: "Name", Width: 200, Editable: true },
 	{ Key: "Value", Label: "Value", Width: 280, Editable: true, Multiline: true },
 	{ Key: "Comment", Label: "Comment", Width: 220, Editable: true },
@@ -546,7 +546,7 @@ BuiltInWidgets.Register({
 		Prop("RowHeight", "Row height, px", PropKind.Number, 24), Prop("AllowAdd", "A last row that adds a row", PropKind.Boolean, true),
 	],
 	CreateController: (node) => UseControl(new DataGridController({
-		Columns: node.Props["Columns"] as unknown as DataGridColumn[], Rows: [], RowHeight: P(node).number("RowHeight"), AllowAdd: P(node).flag("AllowAdd"), Enabled: P(node).flag("Enabled"),
+		Columns: node.Props["Columns"] as unknown as FDataGridColumn[], Rows: [], RowHeight: P(node).number("RowHeight"), AllowAdd: P(node).flag("AllowAdd"), Enabled: P(node).flag("Enabled"),
 	})),
 });
 

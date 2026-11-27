@@ -4,10 +4,10 @@
 import { ControlBase, type FControlEvents } from "../Core/ControlBase";
 
 /** Unreal's console states: closed; one input line at the bottom; the log over most of the screen. */
-export type DevConsoleMode = "closed" | "typing" | "open";
+export type FDevConsoleMode = "closed" | "typing" | "open";
 
 /** One line of the completion list (Unreal's FAutoCompleteCommand). */
-export interface DevConsoleCompletion {
+export interface FDevConsoleCompletion {
 	Command: string;
 	Help: string;
 	Kind: "command" | "variable" | "history";
@@ -30,14 +30,14 @@ export type FDevConsoleEvents = FControlEvents & {
  * page's console fills the log and the mode and answers the completions.
  */
 export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
-	public Mode: DevConsoleMode = "closed";
+	public Mode: FDevConsoleMode = "closed";
 
 	/** The log, oldest first, each line in its color. */
 	public Lines: { Text: string; Color: string; }[] = [];
 
 	public Value = "";
 
-	public Completions: DevConsoleCompletion[] = [];
+	public Completions: FDevConsoleCompletion[] = [];
 
 	/** The picked completion (0: the one nearest the input line). */
 	public Cursor = 0;
@@ -48,15 +48,15 @@ export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
 	/** What the last Tab completed to: a Tab again moves on (Unreal's LastAutoCompletedCommand). */
 	private _completed: string | null = null;
 
-	private _completer: ( input: string ) => DevConsoleCompletion[] = () => [];
+	private _completer: ( input: string ) => FDevConsoleCompletion[] = () => [];
 
 	/** Where completions come from (the page's console). */
-	public SetCompleter( completer: ( input: string ) => DevConsoleCompletion[] ): void {
+	public SetCompleter( completer: ( input: string ) => FDevConsoleCompletion[] ): void {
 		this._completer = completer;
 		this.CompleteInternal();
 	}
 
-	public SetMode( mode: DevConsoleMode ): void {
+	public SetMode( mode: FDevConsoleMode ): void {
 		this.Mode = mode;
 		if ( mode === "closed" ) {
 			this.ClearInternal();
@@ -76,7 +76,7 @@ export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
 	}
 
 	/** The shown part of the list: at most MaxCompletionLines, and how many more there are. */
-	public get Shown(): { Items: DevConsoleCompletion[]; More: number; } {
+	public get Shown(): { Items: FDevConsoleCompletion[]; More: number; } {
 		return {
 			Items: this.Completions.slice( 0, MaxCompletionLines ),
 			More: Math.max( 0, this.Completions.length - MaxCompletionLines ),
@@ -193,3 +193,9 @@ export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
 
 /** @deprecated Use FDevConsoleEvents. */
 export type { FDevConsoleEvents as DevConsoleEvents };
+
+/** @deprecated Use FDevConsoleCompletion. */
+export type { FDevConsoleCompletion as DevConsoleCompletion };
+
+/** @deprecated Use FDevConsoleMode. */
+export type { FDevConsoleMode as DevConsoleMode };

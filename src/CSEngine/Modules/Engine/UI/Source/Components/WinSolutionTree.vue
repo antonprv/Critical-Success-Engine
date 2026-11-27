@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from "vue";
-import { SolutionIcon, type Modifiers, type SolutionTreeController, type VisibleSolutionNode } from "../Controls/SolutionTreeController";
+import { SolutionIcon, type FModifiers, type SolutionTreeController, type FVisibleSolutionNode } from "../Controls/SolutionTreeController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: SolutionTreeController; }>();
@@ -19,7 +19,7 @@ const Indent = 16;
 const view = ref<HTMLElement | null>(null);
 const box = ref<HTMLInputElement[]>([]);
 
-const Mods = (event: MouseEvent | KeyboardEvent): Modifiers => ({ Ctrl: event.ctrlKey || event.metaKey, Shift: event.shiftKey });
+const Mods = (event: MouseEvent | KeyboardEvent): FModifiers => ({ Ctrl: event.ctrlKey || event.metaKey, Shift: event.shiftKey });
 
 function Measure(): void {
 	const element = view.value!;
@@ -48,7 +48,7 @@ function OnKeyDown(event: KeyboardEvent): void {
 	if (c.KeyDown(event.code, Mods(event))) event.preventDefault();
 }
 
-function OnRowClick(event: MouseEvent, row: VisibleSolutionNode): void {
+function OnRowClick(event: MouseEvent, row: FVisibleSolutionNode): void {
 	c.Select(row.Node.Id, Mods(event));
 }
 
@@ -73,7 +73,7 @@ function OnDrop(event: DragEvent): void {
 	c.Drop(event.ctrlKey);
 }
 
-function RowClass(row: VisibleSolutionNode): Record<string, boolean> {
+function RowClass(row: FVisibleSolutionNode): Record<string, boolean> {
 	const node = row.Node;
 	return {
 		"win-tree__item--selected": c.IsSelected(node.Id),

@@ -4,31 +4,31 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface TreeNode {
+export interface FTreeNode {
 	Id: string;
 	Label: string;
-	Children?: TreeNode[];
+	Children?: FTreeNode[];
 }
 
-export interface VisibleTreeNode {
-	Node: TreeNode;
+export interface FVisibleTreeNode {
+	Node: FTreeNode;
 	Depth: number;
-	Parent: TreeNode | null;
+	Parent: FTreeNode | null;
 }
 
 export interface FTreeViewOptions extends FControlOptions {
-	Nodes: TreeNode[];
+	Nodes: FTreeNode[];
 }
 
 export type FTreeViewEvents = {
-	"expand-change": [node: TreeNode, expanded: boolean];
-	"selection-change": [node: TreeNode];
-	activate: [node: TreeNode];
+	"expand-change": [node: FTreeNode, expanded: boolean];
+	"selection-change": [node: FTreeNode];
+	activate: [node: FTreeNode];
 };
 
 /** Explorer's folder tree: expandable nodes, one selected, the classic tree keys. */
 export class TreeViewController extends ControlBase<FTreeViewEvents> {
-	public readonly Nodes: TreeNode[];
+	public readonly Nodes: FTreeNode[];
 
 	private readonly _expanded = new Set<string>();
 	private _selectedId: string | null = null;
@@ -45,9 +45,9 @@ export class TreeViewController extends ControlBase<FTreeViewEvents> {
 	}
 
 	/** The nodes on screen, top to bottom: every root, and the children of expanded nodes. */
-	public get VisibleNodes(): VisibleTreeNode[] {
-		const out: VisibleTreeNode[] = [];
-		const walk = (nodes: TreeNode[], depth: number, parent: TreeNode | null): void => {
+	public get VisibleNodes(): FVisibleTreeNode[] {
+		const out: FVisibleTreeNode[] = [];
+		const walk = (nodes: FTreeNode[], depth: number, parent: FTreeNode | null): void => {
 			for (const node of nodes) {
 				out.push({ Node: node, Depth: depth, Parent: parent });
 				if (node.Children && this._expanded.has(node.Id)) walk(node.Children, depth + 1, node);
@@ -57,7 +57,7 @@ export class TreeViewController extends ControlBase<FTreeViewEvents> {
 		return out;
 	}
 
-	public Find(id: string, nodes: TreeNode[] = this.Nodes): TreeNode | undefined {
+	public Find(id: string, nodes: FTreeNode[] = this.Nodes): FTreeNode | undefined {
 		for (const node of nodes) {
 			if (node.Id === id) return node;
 			const found = node.Children ? this.Find(id, node.Children) : undefined;
@@ -99,7 +99,7 @@ export class TreeViewController extends ControlBase<FTreeViewEvents> {
 	}
 
 	/** Ancestors of a node, root first; null when the id is not under `nodes`. */
-	private PathToInternal(id: string, nodes: TreeNode[]): TreeNode[] | null {
+	private PathToInternal(id: string, nodes: FTreeNode[]): FTreeNode[] | null {
 		for (const node of nodes) {
 			if (node.Id === id) return [];
 			const below = node.Children ? this.PathToInternal(id, node.Children) : null;
@@ -133,14 +133,14 @@ export class TreeViewController extends ControlBase<FTreeViewEvents> {
 	}
 
 	/** Right: expand a closed node, or step into an open one. */
-	private RightInternal(node: TreeNode): void {
+	private RightInternal(node: FTreeNode): void {
 		if (!node.Children) return;
 		if (!this._expanded.has(node.Id)) this.Expand(node.Id);
 		else this.Select(node.Children[0]!.Id);
 	}
 
 	/** Left: collapse an open node, or climb to the parent. */
-	private LeftInternal(visible: VisibleTreeNode): void {
+	private LeftInternal(visible: FVisibleTreeNode): void {
 		if (this._expanded.has(visible.Node.Id)) this.Collapse(visible.Node.Id);
 		else if (visible.Parent) this.Select(visible.Parent.Id);
 	}
@@ -151,3 +151,9 @@ export type { FTreeViewEvents as TreeViewEvents };
 
 /** @deprecated Use FTreeViewOptions. */
 export type { FTreeViewOptions as TreeViewOptions };
+
+/** @deprecated Use FTreeNode. */
+export type { FTreeNode as TreeNode };
+
+/** @deprecated Use FVisibleTreeNode. */
+export type { FVisibleTreeNode as VisibleTreeNode };

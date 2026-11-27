@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
-import type { KeyModifiers } from "./TabsController";
+import type { FKeyModifiers } from "./TabsController";
 
 export const enum SelectionMode {
 	/** Rows can be focused but not selected. */
@@ -69,7 +69,7 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 
 	//#region mouse
 
-	public Click(index: number, modifiers: KeyModifiers = {}): void {
+	public Click(index: number, modifiers: FKeyModifiers = {}): void {
 		if (!this.Enabled || index < 0 || index >= this._items.length) return;
 		this._focusedIndex = index;
 
@@ -97,7 +97,7 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 
 	//#region keyboard
 
-	public KeyDown(code: string, modifiers: KeyModifiers = {}): void {
+	public KeyDown(code: string, modifiers: FKeyModifiers = {}): void {
 		if (!this.Enabled || this._items.length === 0) return;
 
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
@@ -125,7 +125,7 @@ export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 		}
 	}
 
-	private MoveFocusInternal(target: number, modifiers: KeyModifiers): void {
+	private MoveFocusInternal(target: number, modifiers: FKeyModifiers): void {
 		this._focusedIndex = target;
 		if (modifiers.Ctrl || this.SelectionMode === SelectionMode.None || this.SelectionMode === SelectionMode.Multiple) return;
 		if (modifiers.Shift && this.IsMulti) this.SelectRangeToInternal(target, false);

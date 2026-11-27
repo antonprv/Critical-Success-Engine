@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, provide, ref } from "vue";
-import type { Area, WindowController } from "../Controls/WindowController";
+import type { FArea, WindowController } from "../Controls/WindowController";
 import { WindowManager } from "../Controls/WindowManager";
 import { UseControl } from "../Core/UseControl";
 import { DesktopAreaKey, WindowManagerKey } from "./Keys";
@@ -11,7 +11,7 @@ const props = defineProps<{ manager?: WindowManager; }>();
 const m = UseControl(props.manager ?? new WindowManager());
 const area = ref<HTMLElement>();
 
-function Area(): Area {
+function Area(): FArea {
 	return { Width: area.value!.clientWidth, Height: area.value!.clientHeight };
 }
 

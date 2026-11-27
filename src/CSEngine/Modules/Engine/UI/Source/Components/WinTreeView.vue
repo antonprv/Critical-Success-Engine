@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { TreeNode, TreeViewController } from "../Controls/TreeViewController";
+import type { FTreeNode, TreeViewController } from "../Controls/TreeViewController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: TreeViewController; }>();
-const emit = defineEmits<{ "expand-change": [node: TreeNode, expanded: boolean]; "selection-change": [node: TreeNode]; activate: [node: TreeNode]; }>();
+const emit = defineEmits<{ "expand-change": [node: FTreeNode, expanded: boolean]; "selection-change": [node: FTreeNode]; activate: [node: FTreeNode]; }>();
 
 const c = UseControl(props.controller);
 ForwardEvents(c.Events, emit, ["expand-change", "selection-change", "activate"]);

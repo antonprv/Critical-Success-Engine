@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface DataGridColumn {
+export interface FDataGridColumn {
 	Key: string;
 	Label: string;
 	/** Pixels (the view's default when absent). */
@@ -16,7 +16,7 @@ export interface DataGridColumn {
 }
 
 /** A row: its id (stays the same while sorting and filtering), its cells' text, its marks. */
-export interface DataGridRow {
+export interface FDataGridRow {
 	Id: string;
 	Cells: Record<string, string>;
 	Error?: boolean;
@@ -31,8 +31,8 @@ export const enum SortOrder {
 }
 
 export interface FDataGridOptions extends FControlOptions {
-	Columns?: DataGridColumn[];
-	Rows?: DataGridRow[];
+	Columns?: FDataGridColumn[];
+	Rows?: FDataGridRow[];
 	RowHeight?: number;
 	/** A last, empty row that adds a row when a cell of it is edited (Visual Studio's resource editor has one). */
 	AllowAdd?: boolean;
@@ -107,14 +107,14 @@ export function ParseTsv(text: string): string[][] {
  * reports: what an edit does to the data is up to whoever listens.
  */
 export class DataGridController extends ControlBase<FDataGridEvents> {
-	public Columns: DataGridColumn[];
-	public Rows: DataGridRow[];
+	public Columns: FDataGridColumn[];
+	public Rows: FDataGridRow[];
 	public readonly RowHeight: number;
 	public readonly AllowAdd: boolean;
 	/** The search box's text: rows with a cell that holds it. */
 	public Filter = "";
 	/** The tool's own filter (null: every row). */
-	public RowFilter: ((row: DataGridRow) => boolean) | null = null;
+	public RowFilter: ((row: FDataGridRow) => boolean) | null = null;
 	public SortKey: string | null = null;
 	public SortOrder = SortOrder.None;
 	/** The cell being edited, and the text in its box. */
@@ -144,7 +144,7 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 	}
 
 	/** New rows (the data changed): what is gone leaves the selection, the focus and the edit. */
-	public SetRows(rows: DataGridRow[]): void {
+	public SetRows(rows: FDataGridRow[]): void {
 		this.Rows = rows;
 		const ids = new Set(rows.map((row) => row.Id));
 		const kept = this._selected.filter((id) => ids.has(id));
@@ -158,7 +158,7 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 		this.ScrollTop = 0;
 	}
 
-	public SetRowFilter(filter: ((row: DataGridRow) => boolean) | null): void {
+	public SetRowFilter(filter: ((row: FDataGridRow) => boolean) | null): void {
 		this.RowFilter = filter;
 		this.ScrollTop = 0;
 	}
@@ -166,7 +166,7 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 	//#region rows on screen
 
 	/** The rows shown, in the order shown: filtered, then sorted; the new row last. */
-	public get VisibleRows(): DataGridRow[] {
+	public get VisibleRows(): FDataGridRow[] {
 		const needle = this.Filter.trim().toLowerCase();
 		let rows = this.Rows.filter((row) => (this.RowFilter === null || this.RowFilter(row)) && (needle === "" || Object.values(row.Cells).some((text) => text.toLowerCase().includes(needle))));
 		if (this.SortKey !== null && this.SortOrder !== SortOrder.None) {
@@ -176,7 +176,7 @@ export class DataGridController extends ControlBase<FDataGridEvents> {
 		return this.AllowAdd ? [...rows, { Id: NewRowId, Cells: {} }] : rows;
 	}
 
-	public get Window(): { Start: number; Rows: DataGridRow[]; Total: number; } {
+	public get Window(): { Start: number; Rows: FDataGridRow[]; Total: number; } {
 		const rows = this.VisibleRows;
 		const overscan = 8;
 		const start = FMath.Max(0, Math.floor(this.ScrollTop / this.RowHeight) - overscan);
@@ -366,3 +366,9 @@ export type { FDataGridEvents as DataGridEvents };
 
 /** @deprecated Use FDataGridOptions. */
 export type { FDataGridOptions as DataGridOptions };
+
+/** @deprecated Use FDataGridColumn. */
+export type { FDataGridColumn as DataGridColumn };
+
+/** @deprecated Use FDataGridRow. */
+export type { FDataGridRow as DataGridRow };

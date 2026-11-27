@@ -1,12 +1,12 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { MenuController, MenuItem } from "../Controls/MenuController";
+import type { MenuController, FMenuItem } from "../Controls/MenuController";
 import { PlacePopup, PopupZIndex } from "../Core/PopupPlacement";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: MenuController; }>();
-const emit = defineEmits<{ "open-change": [path: readonly string[]]; invoke: [item: MenuItem]; "check-change": [item: MenuItem, checked: boolean]; }>();
+const emit = defineEmits<{ "open-change": [path: readonly string[]]; invoke: [item: FMenuItem]; "check-change": [item: FMenuItem, checked: boolean]; }>();
 
 const c = UseControl(props.controller);
 ForwardEvents(c.Events, emit, ["open-change", "invoke", "check-change"]);
@@ -107,7 +107,7 @@ function OnTopEnter(id: string): void {
 	if (c.OpenPath.length > 0) c.Open(id);
 }
 
-function OnItemEnter(item: MenuItem, level: number): void {
+function OnItemEnter(item: FMenuItem, level: number): void {
 	c.PointAt(item, level);
 }
 
