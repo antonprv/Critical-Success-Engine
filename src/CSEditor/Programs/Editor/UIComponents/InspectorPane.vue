@@ -23,12 +23,13 @@ const InspectorPane = defineComponent({
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
 		const assetRow = ref("");
+		const colorRow = ref("");
 		const pickerError = ref("");
 		const EditRow = (row: Row, text: string): void => {
 			emit("edit", JSON.stringify({ Declared: row.Declared, Text: text }));
 		};
 		const OpenColor = async (row: Row): Promise<void> => {
-			assetRow.value = row.Declared;
+			colorRow.value = row.Declared;
 			pickerError.value = "";
 			try {
 				const definition = FindQuasarComponent("q-color");
@@ -184,9 +185,23 @@ const InspectorPane = defineComponent({
 					const channels: unknown = JSON.parse(row.Text);
 					const rgb = Array.isArray(channels) && channels.length === 3 && channels.every((value) => typeof value === "number" && value >= 0 && value <= 1) ? channels : [0.75, 0.78, 0.82];
 					const color = "#" + rgb.map((value) => Math.round(value * 255).toString(16).padStart(2, "0")).join("");
-					return h("div", { key: row.Declared, class: "editor-inspector__row" }, [
-						h("span", row.Name),
-						h("button", { type: "button", class: "win-button", style: { borderInlineStart: `12px solid ${color}` }, onClick: () => { void OpenColor(row); } }, "Choose color…"),
+					const open = colorRow.value === row.Declared;
+					return h("div", { key: row.Declared }, [
+						h("div", { class: "editor-inspector__row" }, [
+							h("span", row.Name),
+							h("button", { type: "button", class: "win-button", "aria-expanded": open,
+								style: { borderInlineStart: `12px solid ${color}` },
+								onClick: () => { if (open) colorRow.value = ""; else void OpenColor(row); },
+							}, open ? "Close color picker" : "Choose color…"),
+						]),
+						open && h("section", { class: "editor-inspector__color", "aria-label": "Material color" },
+							picker.value ? [h(picker.value, {
+								modelValue: color, formatModel: "hex",
+								onChange: (hex: string) => {
+									if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
+									EditRow(row, JSON.stringify([1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)));
+								},
+							})] : [h("p", { role: "status" }, pickerError.value || "Loading color picker…")]),
 					]);
 				}
 				if (row.Kind === "reset") return h("div", { key: row.Declared, class: "editor-inspector__actions editor-inspector__transform-actions" }, [
@@ -338,24 +353,17 @@ const InspectorPane = defineComponent({
 							else element.open = true;
 						}
 					},
-					"aria-label": row.Kind === "material-color" ? "Choose color" : "Choose model",
+					"aria-label": "Choose model",
 					onCancel: () => { assetRow.value = ""; },
 					onContextmenu: (event: MouseEvent) => event.stopPropagation(),
 				}, [
 					h("button", { type: "button", class: "win-button", onClick: () => { assetRow.value = ""; } }, "Close"),
-					row.Kind === "mesh-model" || row.Kind === "collision-shape" ? h("ul", [
+					h("ul", [
 						h("li", [h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, ""); assetRow.value = ""; } }, row.Kind === "collision-shape" ? "Use existing shape" : "Use preset")]),
 						...(JSON.parse(props.models) as string[]).map((path) => h("li", { key: path }, [
 							h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, path); assetRow.value = ""; } }, path),
 						])),
-					]) : picker.value ? h(picker.value, {
-						modelValue: "#" + (JSON.parse(row.Text) as number[]).map((value) => Math.round(value * 255).toString(16).padStart(2, "0")).join(""),
-						formatModel: "hex",
-						onChange: (hex: string) => {
-							if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
-							EditRow(row, JSON.stringify([1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)));
-						},
-					}) : h("p", { role: "status" }, pickerError.value || "Loading color picker…"),
+					]),
 				])),
 				...identity.map((row) => renderRow(row)),
 				...groups.map(renderGroup),
@@ -420,6 +428,11 @@ export default InspectorPane;
 <style>
 .editor-inspector { display: flex; flex-direction: column; gap: 8px; min-height: 100%; box-sizing: border-box; padding: 8px; container-type: inline-size; }
 .editor-inspector__row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.editor-inspector__color { margin-block-start: 8px; color: var(--kit-ink, inherit); }
+.editor-inspector__color .q-color-picker { max-width: 100%; background: var(--kit-panel, var(--face)); color: inherit; --q-primary: var(--kit-accent, Highlight); }
+.editor-inspector__color .q-field__native,
+.editor-inspector__color .q-field__control,
+.editor-inspector__color .q-tab { color: inherit; }
 .editor-inspector__add-button { width: 100%; }
 .editor-inspector__component-popup.win-menu { position: fixed; z-index: 3000; display: flex; flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; }
 .win-dialog-host__modal > .editor-inspector__component-dialog.win-window { position: relative; width: min(640px, calc(100vw - 32px)); height: min(560px, calc(100vh - 32px)); }
