@@ -19,7 +19,7 @@ import {
 
 export const InputChannel = "input";
 
-type FromPage =
+type FInputBindingsMessage =
 	| { op: "request"; }
 	| {
 		op: "rebind";
@@ -57,7 +57,7 @@ export interface FBindingsSnapshot {
 	}[];
 }
 
-interface Channels {
+interface IInputBindingChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
@@ -68,16 +68,16 @@ export class InputBindings {
 	public constructor(
 		private readonly _input: InputService,
 		private readonly _storage: SettingsStorage,
-		private readonly _channels: Channels,
+		private readonly _channels: IInputBindingChannels,
 	) {
 		this._system = _input.System;
 		_channels.On(
 			InputChannel,
-			( payload ) => this.ReceiveInternal( payload as FromPage ),
+			( payload ) => this.ReceiveInternal( payload as FInputBindingsMessage ),
 		);
 	}
 
-	private ReceiveInternal( message: FromPage ): void {
+	private ReceiveInternal( message: FInputBindingsMessage ): void {
 		try {
 			switch ( message.op ) {
 				case "request":

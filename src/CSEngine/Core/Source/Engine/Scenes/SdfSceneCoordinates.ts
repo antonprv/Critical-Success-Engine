@@ -12,33 +12,33 @@ export type FSdfSceneSource = SdfSceneDescriptor & {
 	coordinateVersion?: 1 | 2;
 };
 
-type ShapeParams = NonNullable<SdfEditInit["Params"]>;
+type FSdfShapeParams = NonNullable<SdfEditInit["Params"]>;
 
 /** Local axis sizes swap Y/Z. Scalar shape parameters keep their order. */
 export function ReorientSdfParams(
-	shape: ESdfShape, params: ShapeParams,
-): ShapeParams {
+	shape: ESdfShape, params: FSdfShapeParams,
+): FSdfShapeParams {
 	return shape === ESdfShape.Box || shape === ESdfShape.RoundBox
 		|| shape === ESdfShape.Ellipsoid
 		? [params[0], params[2], params[1], params[3]] : [...params];
 }
 
-type Bounds = NonNullable<SdfSceneDescriptor["VolumeBounds"]>;
-type Base = SdfSceneDescriptor["Base"];
+type FSdfVolumeBounds = NonNullable<SdfSceneDescriptor["VolumeBounds"]>;
+type FSdfSceneBase = SdfSceneDescriptor["Base"];
 
-function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: Bounds ): Bounds {
+function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: FSdfVolumeBounds ): FSdfVolumeBounds {
 	return [
 		...BlenderToLegacyVector( [minX, maxY, minZ] ),
 		...BlenderToLegacyVector( [maxX, minY, maxZ] ),
 	];
 }
 
-type SpatialInit = Pick<
+type FSdfSpatialInit = Pick<
 	SdfEditInit,
 	"Shape" | "Position" | "Rotation" | "Params"
 >;
 
-export function ToWorkerEdit<T extends SpatialInit>( edit: T ): T {
+export function ToWorkerEdit<T extends FSdfSpatialInit>( edit: T ): T {
 	return {
 		...edit,
 		...( edit.Position
@@ -50,7 +50,7 @@ export function ToWorkerEdit<T extends SpatialInit>( edit: T ): T {
 	};
 }
 
-function LegacyBase( base: Base ): Base {
+function LegacyBase( base: FSdfSceneBase ): FSdfSceneBase {
 	if ( "Bake" in base ) {
 		return { Bake: {
 			...base.Bake,

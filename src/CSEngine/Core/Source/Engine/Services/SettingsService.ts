@@ -74,12 +74,12 @@ export const GeneralSettings: readonly FSettingDefinition[] = [
 ];
 
 /** What a thread's channels offer (the engine's ChannelHub). */
-interface Channels {
+interface ISettingsChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
 
-type FromPage = { op: "set"; key: string; value: FSettingValue; };
+type FSettingsPageMessage = { op: "set"; key: string; value: FSettingValue; };
 
 /** The storage key of the player's values. */
 const StorageKey = "Settings";
@@ -131,7 +131,7 @@ export class SettingsService {
 	 * player's values live between sessions.
 	 */
 	public constructor(
-		private readonly _channels?: Channels,
+		private readonly _channels?: ISettingsChannels,
 		private readonly _storage?: SettingsStorage,
 	) {
 		const kept = _storage?.Get<FJsonValue>( StorageKey, {} );
@@ -143,7 +143,7 @@ export class SettingsService {
 		}
 		_channels?.On(
 			SettingsChannel,
-			( payload ) => this.ReceiveInternal( payload as FromPage ),
+			( payload ) => this.ReceiveInternal( payload as FSettingsPageMessage ),
 		);
 		this.TellInternal();
 	}
@@ -232,7 +232,7 @@ export class SettingsService {
 		this.TellInternal();
 	}
 
-	private ReceiveInternal( message: FromPage ): void {
+	private ReceiveInternal( message: FSettingsPageMessage ): void {
 		if ( message.op === "set" ) {
 			this.Set( message.key, message.value );
 		}

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** What a thread's channels offer (the engine's ChannelHub). */
-interface Channels {
+interface ICheatsChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
@@ -44,7 +44,7 @@ export class CheatsService {
 	>();
 
 	public constructor(
-		private readonly _channels?: Channels,
+		private readonly _channels?: ICheatsChannels,
 		private readonly bIsEnabled: boolean = __CSE_CONSOLE__,
 	) {
 		_channels?.On(

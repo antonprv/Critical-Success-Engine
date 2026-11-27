@@ -34,10 +34,10 @@ import {
 	WriteBlenderPose,
 } from "../Math/WorldBasis";
 
-type EditGeometry = Pick<SdfEdit, "Shape" | "Params" | "Position" | "Rotation">;
+type FSdfEditGeometry = Pick<SdfEdit, "Shape" | "Params" | "Position" | "Rotation">;
 
-function WorkerChanges<T extends Partial<EditGeometry>>(
-	edit: EditGeometry, changes: T,
+function WorkerChanges<T extends Partial<FSdfEditGeometry>>(
+	edit: FSdfEditGeometry, changes: T,
 ) {
 	const shape = changes.Shape ?? edit.Shape;
 	const params = changes.Params ?? ( shape !== edit.Shape
@@ -48,7 +48,7 @@ function WorkerChanges<T extends Partial<EditGeometry>>(
 	} );
 }
 
-function NativeSnapshot<T extends EditGeometry>( edit: T | undefined ): T
+function NativeSnapshot<T extends FSdfEditGeometry>( edit: T | undefined ): T
 	| undefined {
 	return edit && {
 		...edit,

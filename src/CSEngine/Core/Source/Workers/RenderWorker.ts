@@ -120,11 +120,11 @@ self.onmessage = ( event: MessageEvent<FMainToRenderMessage> ) => {
 	}
 };
 
-type InitMessage = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
+type FRenderInitMessage = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
 
 /** CSRender, its entities and the SDF world's chunks. */
 async function Csr(
-	message: InitMessage,
+	message: FRenderInitMessage,
 	part: NonNullable<typeof CsRenderPart>,
 ): Promise<{ Scene: IWorkerScene; Registry: IWorkerRegistry; }> {
 	const csr = await part.Create( message );
@@ -177,7 +177,7 @@ async function Csr(
 	return csr;
 }
 
-async function Init( message: InitMessage ): Promise<void> {
+async function Init( message: FRenderInitMessage ): Promise<void> {
 	// CSRender: every build has it (ProjectPlugin's modules)
 	if ( !CsRenderPart ) {
 		throw new Error( "the build has no renderer (the CSRender module)" );

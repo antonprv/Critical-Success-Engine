@@ -24,7 +24,7 @@ export class PhysicsSdfSurface {
 	 * SDF chunks by key: their static and its current shape (the physics
 	 * itself pushes bodies out of a chunk that closed over them).
 	 */
-	private readonly _sdfChunks = new Map<string, SdfChunkEntry>();
+	private readonly _sdfChunks = new Map<string, FSdfChunkEntry>();
 
 	/** Rebuilt chunks and the messages that are waiting on them. */
 	private readonly _sdfQueue = new PhysicsSdfQueue();
@@ -202,7 +202,7 @@ export class PhysicsSdfSurface {
 
 	/** Exact bits: copied snapshots cannot alias reused command buffers. */
 	private SameSdfGeometryInternal(
-		chunk: SdfChunkEntry, positions: Float32Array, indices: Uint16Array,
+		chunk: FSdfChunkEntry, positions: Float32Array, indices: Uint16Array,
 	): boolean {
 		if ( chunk.positionBits.length !== positions.length
 			|| chunk.indices.length !== indices.length ) {
@@ -272,7 +272,7 @@ export class PhysicsSdfSurface {
 }
 
 /** An SDF chunk in the physics. */
-interface SdfChunkEntry {
+interface FSdfChunkEntry {
 	staticId: number;
 	shapeId: number;
 	layer: number;

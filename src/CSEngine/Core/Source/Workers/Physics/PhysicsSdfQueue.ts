@@ -20,7 +20,7 @@ export class PhysicsSdfQueue {
 	 * stays until Apply. Installing every rebuild at once left no time to
 	 * step.
 	 */
-	private readonly _queued = new Map<string, QueuedChunk>();
+	private readonly _queued = new Map<string, FQueuedSdfChunk>();
 
 	/** In arrival order. Taken once none of its chunks still waits. */
 	private readonly _messages: FSdfQueueMessage[] = [];
@@ -109,7 +109,7 @@ export class PhysicsSdfQueue {
 	}
 }
 
-interface QueuedChunk {
+interface FQueuedSdfChunk {
 	chunk: SdfPhysicsChunk;
 	message: FSdfQueueMessage;
 }

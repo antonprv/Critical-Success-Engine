@@ -10,7 +10,7 @@ import { ReadView, type IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type FTuple3 = [number, number, number];
 
-interface CharacterBody {
+interface ICharacterBody {
 	entityId: number;
 	handle: number;
 	bodyType: EPhysBodyType;
@@ -27,7 +27,7 @@ const DefaultCharacterOptions: Required<FCharacterMoveOptionsDescriptor> = {
 	floorProbeDistance: 0.08,
 };
 
-interface CharacterEntry<TBody> {
+interface TCharacterEntry<TBody> {
 	entity: TBody;
 	/**
 	 * The character's authoritative position. Deliberately NOT read back from
@@ -60,8 +60,8 @@ interface CharacterEntry<TBody> {
 }
 
 /** Owns character movement and the results used to pack a physics step. */
-export class PhysicsCharacters<TBody extends CharacterBody> {
-	private readonly _characters = new Map<number, CharacterEntry<TBody>>();
+export class PhysicsCharacters<TBody extends ICharacterBody> {
+	private readonly _characters = new Map<number, TCharacterEntry<TBody>>();
 
 	public constructor(
 		private readonly _bridge: IPhysicsBridgeExports,
@@ -74,7 +74,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 	) {
 	}
 
-	public get Entries(): ReadonlyMap<number, CharacterEntry<TBody>> {
+	public get Entries(): ReadonlyMap<number, TCharacterEntry<TBody>> {
 		return this._characters;
 	}
 

@@ -54,7 +54,7 @@ function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] 
  * A primitive: a shape with sizes that one pool (one InstancedMesh) draws
  * for every entity that has it.
  */
-type Primitive = Exclude<
+type FPrimitiveMesh = Exclude<
 	FMeshDescriptor,
 	{ shape: ERendMesh.Triangles | ERendMesh.Gltf | ERendMesh.Light; }
 >;
@@ -64,7 +64,7 @@ type Primitive = Exclude<
  * triangle soup, a model); or a model still loading (the token tells a
  * spawn that came after it).
  */
-type Entry =
+type FRegistryEntry =
 	| { Pool: CsInstances; Slot: number; Release?: () => void; }
 	| { Own: true; }
 	| { Light: true; }
@@ -85,14 +85,14 @@ export class CsrRegistry implements IWorkerRegistry {
 
 	public Dispatch?: ( run: () => void ) => void;
 
-	private readonly _entries = new Map<number, Entry>();
+	private readonly _entries = new Map<number, FRegistryEntry>();
 
 	/**
 	 * The entries again by the entity's slot (the logic's pose slot: dense,
 	 * its own while it lives) and its id: a frame names its poses by slot,
 	 * read by index - no lookup a pose.
 	 */
-	private readonly _bySlot: ( Entry | undefined )[] = [];
+	private readonly _bySlot: ( FRegistryEntry | undefined )[] = [];
 
 	private readonly _idBySlot: number[] = [];
 
@@ -136,7 +136,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	}
 
 	/** An entity's entry, by id and by its slot. */
-	private SetEntryInternal( id: number, entry: Entry ): void {
+	private SetEntryInternal( id: number, entry: FRegistryEntry ): void {
 		this._entries.set( id, entry );
 		const slot = this._slotOf.get( id );
 
@@ -667,7 +667,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	}
 
 	/** The pool of a primitive's shape and size (made on first use). */
-	private PoolInternal( mesh: Primitive, entitySlots: boolean ): CsInstances {
+	private PoolInternal( mesh: FPrimitiveMesh, entitySlots: boolean ): CsInstances {
 		const key =
 			`${ entitySlots ? "entity" : "pool" }:${ JSON.stringify( mesh ) }`;
 		let pool = this._pools.get( key );
@@ -690,7 +690,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	}
 
 	/** The CSRender shape of an engine primitive. */
-	public static Shape( mesh: Primitive ): CsShape {
+	public static Shape( mesh: FPrimitiveMesh ): CsShape {
 		switch ( mesh.shape ) {
 			case ERendMesh.Box:
 				return { Kind: "Box", Size: mesh.size };

@@ -27,14 +27,14 @@ import { CsrGpuTiming } from "./CsrGpuTiming";
 
 export { CsrRegistry } from "./CsrRegistry";
 
-type Init = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
+type FRenderInitMessage = Extract<FMainToRenderMessage, { type: ERenderMsg.Init; }>;
 
-type SceneProbeLighting = NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>;
-type LoadedProbeLighting = SceneProbeLighting & {
-	field: SceneProbeLighting["field"] & { visibility?: { atlas: SceneProbeLighting["atlas"]; far: number; }; };
+type FSceneProbeLighting = NonNullable<Parameters<CsScene["SetProbeLighting"]>[0]>;
+type FLoadedProbeLighting = FSceneProbeLighting & {
+	field: FSceneProbeLighting["field"] & { visibility?: { atlas: FSceneProbeLighting["atlas"]; far: number; }; };
 };
 
-function DisposeProbeLighting( probes: LoadedProbeLighting ): void {
+function DisposeProbeLighting( probes: FLoadedProbeLighting ): void {
 	probes.atlas.dispose();
 	probes.field.visibility?.atlas.dispose();
 }
@@ -83,7 +83,7 @@ export class CsrWorkerScene implements IWorkerScene {
 
 	/** Starts CSRender on the worker's canvas, as the page asked. */
 	public static async Create(
-		message: Init,
+		message: FRenderInitMessage,
 		options: CsRendererOptions = {},
 	): Promise<CsrWorkerScene> {
 		const renderer = await CsRenderer.Create( message.canvas, {
@@ -151,11 +151,11 @@ export class CsrWorkerScene implements IWorkerScene {
 
 	public LoadProbeLighting?: (
 		source: FProbeLightingSource, signal: AbortSignal,
-	) => Promise<LoadedProbeLighting>;
+	) => Promise<FLoadedProbeLighting>;
 
 	private _probeRequest?: AbortController;
 
-	private _probeLighting?: LoadedProbeLighting;
+	private _probeLighting?: FLoadedProbeLighting;
 
 	public SetProbeLighting( source?: FProbeLightingSource ): void {
 		this._probeRequest?.abort();

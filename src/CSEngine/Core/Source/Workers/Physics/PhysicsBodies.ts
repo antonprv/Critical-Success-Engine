@@ -14,7 +14,7 @@ import { PhysicsShapeCache } from "./PhysicsShapeCache";
 
 type FTuple3 = [number, number, number];
 
-type SpawnCommand = Extract<
+type FSpawnBodyCommand = Extract<
 	FPhysicsCommand,
 	{ operation: EPhysOpType.SpawnBody; }
 >;
@@ -191,7 +191,7 @@ export class PhysicsBodies {
 	}
 
 	public SpawnBody(
-		command: SpawnCommand,
+		command: FSpawnBodyCommand,
 		characters: PhysicsCharacters<FBodyEntry>,
 		zUp: boolean,
 		legacyGameCoordinates: boolean,
@@ -270,7 +270,7 @@ export class PhysicsBodies {
 	}
 
 	private AddBridgeBodyInternal(
-		command: SpawnCommand,
+		command: FSpawnBodyCommand,
 		shapeId: number,
 		[x, y, z]: FVec3Tuple,
 	): number {

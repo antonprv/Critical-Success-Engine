@@ -11,7 +11,7 @@ import {
 import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 import { PhysicsPoseFrame } from "./PhysicsPoseFrame";
 
-interface Entry {
+interface FSnapshotWindowEntry {
 	Snapshot: FPhysicsRenderSnapshot | null;
 	Poses: PhysicsPoseIndex;
 	References: number;
@@ -45,7 +45,7 @@ const Capacity = PhysicsSnapshotWindowSize * ( PhysicsSnapshotLeaseLimit + 1 );
  * using WritePose; time coverage alone never authorizes a body.
  */
 export class PhysicsSnapshotWindow {
-	private readonly _entries: Entry[] = Array.from(
+	private readonly _entries: FSnapshotWindowEntry[] = Array.from(
 		{ length: Capacity },
 		() => ( {
 			Snapshot: null, Poses: new PhysicsPoseIndex(),

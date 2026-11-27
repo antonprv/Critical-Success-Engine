@@ -209,11 +209,11 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 		_at: { value: 0, writable: true },
 		bUsesLegacyAxes: { value: false, writable: true },
 	};
-	type Storage = { _arrays: FPoseArrays; _at: number; bUsesLegacyAxes: boolean; };
+	type FPoseViewStorage = { _arrays: FPoseArrays; _at: number; bUsesLegacyAxes: boolean; };
 
 	names.forEach( ( name, k ) => {
 		numbers[name] = {
-			get( this: Storage ): number {
+			get( this: FPoseViewStorage ): number {
 				if ( this.bUsesLegacyAxes
 					&& k === 1 ) {
 					return this._arrays.Poses[this._at + 2]!;
@@ -225,7 +225,7 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 				}
 				return this._arrays.Poses[this._at + k]!;
 			},
-			set( this: Storage, value: number ) {
+			set( this: FPoseViewStorage, value: number ) {
 				const component = this.bUsesLegacyAxes && ( k === 1 || k === 2 )
 					? 3 - k
 					: k;

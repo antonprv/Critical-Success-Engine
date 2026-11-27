@@ -9,7 +9,7 @@ import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 type FTuple3 = [number, number, number];
 
-type ShapeSource = Pick<IPhysicsBridgeExports,
+type IPhysicsShapeSource = Pick<IPhysicsBridgeExports,
 	"AddBoxShape" | "AddSphereShape" | "AddCapsuleShape"
 	| "AddCylinderShape" | "AddConvexHullShape" | "AddTriangleMeshShape">;
 
@@ -32,11 +32,11 @@ export interface FPhysicsShapeRecord {
  * the body.
  */
 export class PhysicsShapeCache {
-	private readonly _source: ShapeSource;
+	private readonly _source: IPhysicsShapeSource;
 
 	private readonly _entries = new Map<string, FPhysicsShapeRecord>();
 
-	public constructor( source: ShapeSource ) {
+	public constructor( source: IPhysicsShapeSource ) {
 		this._source = source;
 	}
 
