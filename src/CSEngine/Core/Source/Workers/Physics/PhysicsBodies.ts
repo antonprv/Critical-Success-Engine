@@ -3,7 +3,7 @@
 
 import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
-import { PhysBodyType, PhysOpType } from "../Common/CommonEnums";
+import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
 import type { PhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
@@ -16,7 +16,7 @@ type Tuple3 = [number, number, number];
 
 type SpawnCommand = Extract<
 	PhysicsCommand,
-	{ operation: PhysOpType.SpawnBody; }
+	{ operation: EPhysOpType.SpawnBody; }
 >;
 
 export interface BodyEntry {
@@ -27,7 +27,7 @@ export interface BodyEntry {
 	 * `bodyType`.
 	 */
 	handle: number;
-	bodyType: PhysBodyType;
+	bodyType: EPhysBodyType;
 	centroidOffset: Tuple3;
 	/** How far its shape reaches from its center. */
 	reach: number;
@@ -77,10 +77,10 @@ export class PhysicsBodies {
 	}
 
 	public ApplyMotion(
-		operation: PhysOpType, d: Float64Array, at: number,
+		operation: EPhysOpType, d: Float64Array, at: number,
 	): void {
 		switch ( operation ) {
-			case PhysOpType.SetKinematicTarget: {
+			case EPhysOpType.SetKinematicTarget: {
 				const body = this.GetMovable( d[at]! );
 
 				// the physics queues it and moves the body there, a step
@@ -95,9 +95,9 @@ export class PhysicsBodies {
 				}
 				break;
 			}
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
-			case PhysOpType.ApplyImpulse: {
+			case EPhysOpType.SetLinearVelocity:
+			case EPhysOpType.SetAngularVelocity:
+			case EPhysOpType.ApplyImpulse: {
 				const body = this.GetMovable( d[at]! );
 
 				if ( !body ) {
@@ -105,11 +105,11 @@ export class PhysicsBodies {
 				}
 				// CSPhysics ignores velocity writes while a body sleeps
 				this._bridge.SetAwakeState( body.handle, true );
-				if ( operation === PhysOpType.SetLinearVelocity ) {
+				if ( operation === EPhysOpType.SetLinearVelocity ) {
 					this._bridge.SetLinearVelocity(
 						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
 					);
-				} else if ( operation === PhysOpType.SetAngularVelocity ) {
+				} else if ( operation === EPhysOpType.SetAngularVelocity ) {
 					this._bridge.SetAngularVelocity(
 						body.handle, d[at + 1]!, d[at + 2]!, d[at + 3]!,
 					);
@@ -121,7 +121,7 @@ export class PhysicsBodies {
 				}
 				break;
 			}
-			case PhysOpType.SetAwake: {
+			case EPhysOpType.SetAwake: {
 				const body = this.GetMovable( d[at]! );
 
 				if ( body ) {
@@ -187,7 +187,7 @@ export class PhysicsBodies {
 	public GetMovable( entityId: number ): BodyEntry | undefined {
 		const body = this._entities.get( entityId );
 
-		return body && body.bodyType !== PhysBodyType.Static ? body : undefined;
+		return body && body.bodyType !== EPhysBodyType.Static ? body : undefined;
 	}
 
 	public SpawnBody(
@@ -208,7 +208,7 @@ export class PhysicsBodies {
 			RotateColliderPose( transform, 0, true );
 			command = { ...command, transform };
 		}
-		if ( zUp && command.bodyType === PhysBodyType.Kinematic
+		if ( zUp && command.bodyType === EPhysBodyType.Kinematic
 			&& shape.capsule ) {
 			const [x, y, z] = command.transform;
 			command = {
@@ -234,7 +234,7 @@ export class PhysicsBodies {
 			reach: shape.reach,
 		};
 
-		if ( this._renderPoses && command.bodyType === PhysBodyType.Dynamic
+		if ( this._renderPoses && command.bodyType === EPhysBodyType.Dynamic
 			&& command.renderSlot !== undefined && command.renderSlot >= 0
 			&& command.renderVersion !== undefined
 			&& command.renderVersion > 0 ) {
@@ -244,10 +244,10 @@ export class PhysicsBodies {
 			);
 		}
 		this._entities.set( command.entityId, entry );
-		if ( command.bodyType !== PhysBodyType.Static ) {
+		if ( command.bodyType !== EPhysBodyType.Static ) {
 			this._bodyIdToEntity.set( handle, entry );
 		}
-		if ( command.bodyType === PhysBodyType.Kinematic && shape.capsule ) {
+		if ( command.bodyType === EPhysBodyType.Kinematic && shape.capsule ) {
 			characters.RegisterCharacter(
 				entry, command.transform, shape.capsule, zUp,
 			);
@@ -282,13 +282,13 @@ export class PhysicsBodies {
 		const mask = command.mask | 0;
 
 		switch ( command.bodyType ) {
-			case PhysBodyType.Dynamic:
+			case EPhysBodyType.Dynamic:
 				return this._bridge.AddDynamicBody(
 					shapeId, x, y, z, qx, qy, qz, qw, command.mass ?? 1,
 					layer, mask, command.entityId, command.objectKind,
 					command.continuousDetection ?? false,
 				);
-			case PhysBodyType.Kinematic:
+			case EPhysBodyType.Kinematic:
 				return this._bridge.AddKinematicBody(
 					shapeId,
 					x,
@@ -303,7 +303,7 @@ export class PhysicsBodies {
 					command.entityId,
 					command.objectKind,
 				);
-			case PhysBodyType.Static:
+			case EPhysBodyType.Static:
 				return this._bridge.AddStaticBody(
 					shapeId,
 					x,
@@ -337,7 +337,7 @@ export class PhysicsBodies {
 				this._entities.get( moved )!.renderIndex = body.renderIndex;
 			}
 		}
-		if ( body.bodyType === PhysBodyType.Static ) {
+		if ( body.bodyType === EPhysBodyType.Static ) {
 			this._bridge.RemoveStatic( body.handle );
 		} else {
 			this._bridge.RemoveBody( body.handle );

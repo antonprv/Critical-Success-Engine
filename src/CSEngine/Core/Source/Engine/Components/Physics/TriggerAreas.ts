@@ -3,9 +3,9 @@
 
 import { FMath } from "@cse/fastmath";
 import {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysShape,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysShape,
 } from "../../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
@@ -27,12 +27,12 @@ import { PhysicsBody } from "./PhysicsBodies";
 export class TriggerArea extends PhysicsBody {
 	public BuildAsStatic = true;
 
-	protected override readonly ObjectKind = PhysObjectKind.Trigger;
+	protected override readonly ObjectKind = EPhysObjectKind.Trigger;
 
-	protected get BodyType(): PhysBodyType {
+	protected get BodyType(): EPhysBodyType {
 		return this.BuildAsStatic
-			? PhysBodyType.Static
-			: PhysBodyType.Kinematic;
+			? EPhysBodyType.Static
+			: EPhysBodyType.Kinematic;
 	}
 
 	private readonly _inside = new Set<number>();
@@ -163,7 +163,7 @@ export class SimpleTriggerArea extends Component {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
-			case PhysShape.Box: {
+			case EPhysShape.Box: {
 				const half = [
 					shape.size[0] * 0.5,
 					shape.size[1] * 0.5,
@@ -174,9 +174,9 @@ export class SimpleTriggerArea extends Component {
 					&& FMath.Abs( local.Y ) <= half[1]!
 					&& FMath.Abs( local.Z ) <= half[2]!;
 			}
-			case PhysShape.Sphere:
+			case EPhysShape.Sphere:
 				return local.LengthSq() <= shape.radius * shape.radius;
-			case PhysShape.Capsule: {
+			case EPhysShape.Capsule: {
 				const halfSegment = shape.cylinderLength * 0.5;
 				const closest = new Vec3(
 					0,
@@ -200,7 +200,7 @@ export class SimpleTriggerArea extends Component {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
-			case PhysShape.Box:
+			case EPhysShape.Box:
 				return SimpleTriggerArea.SegmentIntersectsBoxInternal(
 					from,
 					to,
@@ -210,13 +210,13 @@ export class SimpleTriggerArea extends Component {
 						shape.size[2] * 0.5,
 					),
 				);
-			case PhysShape.Sphere:
+			case EPhysShape.Sphere:
 				return SimpleTriggerArea.SegmentIntersectsSphereInternal(
 					from,
 					to,
 					shape.radius,
 				);
-			case PhysShape.Capsule:
+			case EPhysShape.Capsule:
 				return SimpleTriggerArea.SegmentSegmentDistanceSquaredInternal(
 					from, to, new Vec3( 0, 0, -shape.cylinderLength * 0.5 ),
 					new Vec3( 0, 0, shape.cylinderLength * 0.5 ),

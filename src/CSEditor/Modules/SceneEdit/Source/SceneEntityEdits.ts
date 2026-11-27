@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { EditorModelUrl } from "./EditorModel";
 import { NextFreeName } from "./SceneClipboard";
 import type { SceneHistory } from "./SceneHistory";
@@ -40,7 +40,7 @@ export class SceneEntityEdits {
 		const stem = filename.replace(/\.(gltf|glb)$/i, "");
 		if (!stem.trim() || !EditorModelUrl(root, filename)) return "Choose a model in Content.";
 		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), stem);
-		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: RendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
+		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: ERendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
 		const index = this._scene.Entities.length;
 		this._scene.Entities.push(entity);
 		this._history.Record({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this._selected() });

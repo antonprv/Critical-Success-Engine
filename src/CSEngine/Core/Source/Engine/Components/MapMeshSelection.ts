@@ -1,7 +1,7 @@
 import type {
 	MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import { RendMesh } from "../../Workers/Common/CommonEnums";
+import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import { Meshes } from "../Core/Shapes";
 import { IsMapModelPath } from "../Projects/MapModelPath";
 
@@ -19,7 +19,7 @@ export function ResolveMapMesh(
 		const parts = model.split( "/" );
 
 		return {
-			shape: RendMesh.Gltf,
+			shape: ERendMesh.Gltf,
 			sceneFilename: parts.pop()!,
 			rootUrl: parts.join( "/" ) + "/",
 		};

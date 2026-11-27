@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysObjectKind } from "../../Workers/Common/CommonEnums";
+import { EPhysObjectKind } from "../../Workers/Common/CommonEnums";
 import type { TimeInfo } from "../Core/EngineContext";
 import type { EntityWorld } from "../Core/EntityWorld";
 import { PhysicsStepClock } from "../Core/PhysicsStepClock";
@@ -78,8 +78,8 @@ export class GamePhysicsSteps {
 
 		const isTrigger = this._physics.GetKind(
 			a.Id,
-		) === PhysObjectKind.Trigger
-			|| this._physics.GetKind( b.Id ) === PhysObjectKind.Trigger;
+		) === EPhysObjectKind.Trigger
+			|| this._physics.GetKind( b.Id ) === EPhysObjectKind.Trigger;
 		this._world.DispatchOverlap( a, b, event.entered, isTrigger );
 	}
 }

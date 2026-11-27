@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysBodyType,
-	PhysObjectKind,
+	EPhysBodyType,
+	EPhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
 import type { Entity } from "../../Core/Entity";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
@@ -56,9 +56,9 @@ export class Projectile extends PhysicsBody {
 
 	public readonly Velocity = new Vec3();
 
-	protected readonly BodyType = PhysBodyType.Kinematic;
+	protected readonly BodyType = EPhysBodyType.Kinematic;
 
-	protected override readonly ObjectKind = PhysObjectKind.Projectile;
+	protected override readonly ObjectKind = EPhysObjectKind.Projectile;
 
 	private _lifetime = 0;
 

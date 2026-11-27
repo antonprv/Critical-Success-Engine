@@ -4,7 +4,7 @@
 import { expect, it, vi } from "vitest";
 import { DataTexture, Texture, Vector3 } from "three/webgpu";
 import type { CsModels } from "@cse/render";
-import { RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import { Init, Three } from "./CsrWorkerSceneFixture";
 
 it(
@@ -71,7 +71,7 @@ it(
 
 			try {
 				registry.Spawn( 1, {
-					shape: RendMesh.Triangles,
+					shape: ERendMesh.Triangles,
 					vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 					lightmapUvs: [0, 0, 1, 0, 0, 1], lightmap: source,
 				}, [0, 0, 0, 0, 0, 0, 1] );

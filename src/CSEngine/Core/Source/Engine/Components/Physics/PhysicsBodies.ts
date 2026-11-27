@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysBodyType,
-	PhysObjectKind,
+	EPhysBodyType,
+	EPhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
@@ -38,9 +38,9 @@ export abstract class PhysicsBody extends Component {
 
 	public Mask: number = ECollisionLayer.All;
 
-	protected abstract readonly BodyType: PhysBodyType;
+	protected abstract readonly BodyType: EPhysBodyType;
 
-	protected readonly ObjectKind: PhysObjectKind = PhysObjectKind.Solid;
+	protected readonly ObjectKind: EPhysObjectKind = EPhysObjectKind.Solid;
 
 	/** Returns the spawn options supplied by the body subtype. */
 	protected GetSpawnExtrasProtected(): {
@@ -79,7 +79,7 @@ export abstract class PhysicsBody extends Component {
 			layer: this.Layer,
 			mask: this.Mask,
 			objectKind: this.ObjectKind,
-			...( this.BodyType === PhysBodyType.Dynamic
+			...( this.BodyType === EPhysBodyType.Dynamic
 				? { renderSlot: this.Transform.Slot } : {} ),
 			...this.GetSpawnExtrasProtected(),
 		} );
@@ -99,7 +99,7 @@ export abstract class PhysicsBody extends Component {
  * Shapes.TriangleMesh. Baked into the broadphase - never moves.
  */
 export class StaticBody extends PhysicsBody {
-	protected readonly BodyType = PhysBodyType.Static;
+	protected readonly BodyType = EPhysBodyType.Static;
 }
 
 /**
@@ -112,7 +112,7 @@ export class RigidBody extends PhysicsBody {
 	/** Sweep-based collision for fast, small bodies. */
 	public ContinuousDetection = false;
 
-	protected readonly BodyType = PhysBodyType.Dynamic;
+	protected readonly BodyType = EPhysBodyType.Dynamic;
 
 	protected override GetSpawnExtras(): {
 		mass: number;
@@ -239,7 +239,7 @@ export class RigidBody extends PhysicsBody {
  * from the movement since last time.
  */
 export class KinematicBody extends PhysicsBody {
-	protected readonly BodyType = PhysBodyType.Kinematic;
+	protected readonly BodyType = EPhysBodyType.Kinematic;
 
 	public override OnPhysicsSync(): void {
 		const state = this.BodyState;

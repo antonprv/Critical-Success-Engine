@@ -33,7 +33,7 @@ import {
 	WindyMover,
 } from "../Source/Examples/PlayerExamples";
 import {
-	PhysOpType,
+	EPhysOpType,
 	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -63,7 +63,7 @@ describe( "guide 02: the ball pit scene", () => {
 			await harness.BootToScene();
 
 			const spawns = harness.AllPhysicsCommands()
-				.filter( ( c ) => c.operation === PhysOpType.SpawnBody );
+				.filter( ( c ) => c.operation === EPhysOpType.SpawnBody );
 			expect( spawns ).toHaveLength( 17 );
 			expect(
 				harness.runtime.Context.World.Entities.filter(
@@ -89,8 +89,8 @@ describe( "guide 03: components", () => {
 
 			const operations = loaded.AllPhysicsCommands()
 				.map( ( c ) => c.operation );
-			const spawn = operations.indexOf( PhysOpType.SpawnBody );
-			const velocity = operations.indexOf( PhysOpType.SetLinearVelocity );
+			const spawn = operations.indexOf( EPhysOpType.SpawnBody );
+			const velocity = operations.indexOf( EPhysOpType.SetLinearVelocity );
 			expect( spawn ).toBeGreaterThanOrEqual( 0 );
 			expect( velocity ).toBeGreaterThan( spawn );
 		},
@@ -128,12 +128,12 @@ describe( "guide 03: components", () => {
 				.filter( ( c ) => "entityId" in c && c.entityId === ball!.Id );
 			expect( mine.map( ( c ) => c.operation ) )
 				.toEqual(
-					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
+					[EPhysOpType.SpawnBody, EPhysOpType.SetLinearVelocity],
 				);
 
 			const velocity = mine[1];
 
-			if ( velocity?.operation !== PhysOpType.SetLinearVelocity ) {
+			if ( velocity?.operation !== EPhysOpType.SetLinearVelocity ) {
 				throw new Error( "no velocity" );
 			}
 			expect( Math.hypot( ...velocity.velocity ) ).toBeCloseTo( 20, 5 );
@@ -180,9 +180,9 @@ describe( "guide 04: physics", () => {
 			);
 
 			const impulse = harness.AllPhysicsCommands()
-				.find( ( c ) => c.operation === PhysOpType.ApplyImpulse );
+				.find( ( c ) => c.operation === EPhysOpType.ApplyImpulse );
 
-			if ( impulse?.operation !== PhysOpType.ApplyImpulse ) {
+			if ( impulse?.operation !== EPhysOpType.ApplyImpulse ) {
 				throw new Error( "no impulse" );
 			}
 			expect( impulse.entityId ).toBe( ball.Id );
@@ -204,9 +204,9 @@ describe( "guide 04: physics", () => {
 
 			harness.Step( [] );
 			const query = harness.AllPhysicsCommands()
-				.find( ( c ) => c.operation === PhysOpType.Query );
+				.find( ( c ) => c.operation === EPhysOpType.Query );
 
-			if ( query?.operation !== PhysOpType.Query ) {
+			if ( query?.operation !== EPhysOpType.Query ) {
 				throw new Error( "no query" );
 			}
 
@@ -215,7 +215,7 @@ describe( "guide 04: physics", () => {
 			harness.Step( [] );
 			expect(
 				harness.AllPhysicsCommands()
-					.filter( ( c ) => c.operation === PhysOpType.Query ),
+					.filter( ( c ) => c.operation === EPhysOpType.Query ),
 			).toHaveLength( 1 );
 
 			harness.physics.Receive( Answer( {
@@ -285,9 +285,9 @@ describe( "guide 05: player and camera", () => {
 
 			harness.Step( [{ id, pos: [0, 5, 0] }], [{ id, onFloor: false }] );
 			let move = harness.AllPhysicsCommands()
-				.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
+				.find( ( c ) => c.operation === EPhysOpType.MoveCharacter );
 
-			if ( move?.operation !== PhysOpType.MoveCharacter ) {
+			if ( move?.operation !== EPhysOpType.MoveCharacter ) {
 				throw new Error( "no move" );
 			}
 			expect( move.velocity[0] ).toBeGreaterThan( 0 ); // pushed along +X
@@ -300,8 +300,8 @@ describe( "guide 05: player and camera", () => {
 				[{ id, onFloor: true, velocity: [0, 0, 0] }],
 			);
 			move = harness.AllPhysicsCommands()
-				.find( ( c ) => c.operation === PhysOpType.MoveCharacter );
-			if ( move?.operation !== PhysOpType.MoveCharacter ) {
+				.find( ( c ) => c.operation === EPhysOpType.MoveCharacter );
+			if ( move?.operation !== EPhysOpType.MoveCharacter ) {
 				throw new Error( "no move" );
 			}
 			// on the ground: no wind

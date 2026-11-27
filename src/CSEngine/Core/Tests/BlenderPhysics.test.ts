@@ -8,7 +8,7 @@ import {
 	BlenderToLegacyVector,
 	LegacyToBlenderVector,
 } from "../Source/Engine/Math/WorldBasis";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 function Fixture() {
@@ -37,11 +37,11 @@ describe( "Blender body physics API", () => {
 			const commands = engine.Commands();
 
 			expect( commands[0] ).toMatchObject( {
-				operation: PhysOpType.SetKinematicTarget,
+				operation: EPhysOpType.SetKinematicTarget,
 				transform: [2, 6, -4, 0, 0, 0, 1],
 			} );
 			expect( commands[1] ).toMatchObject( {
-				operation: PhysOpType.SetPose,
+				operation: EPhysOpType.SetPose,
 				transform: [3, 7, -5, 0, 1, 0, 0],
 			} );
 		},
@@ -60,7 +60,7 @@ describe( "Blender body physics API", () => {
 			const first = engine.Commands()[0]!;
 
 			expect( first ).toMatchObject( {
-				operation: PhysOpType.SetPose,
+				operation: EPhysOpType.SetPose,
 				transform: [
 					3,
 					7,
@@ -165,7 +165,7 @@ describe( "Blender body physics API", () => {
 			const command = commands[0]!;
 
 			if ( command.operation
-				!== PhysOpType.ApplyImpulse ) {
+				!== EPhysOpType.ApplyImpulse ) {
 				throw new Error( "Expected impulse" );
 			}
 			expect( command.impulse ).toEqual( [3, 7, -5] );

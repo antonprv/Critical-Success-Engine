@@ -7,7 +7,7 @@ import type { CsSdfRenderReceiver } from "@cse/sdf/csr";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { Logger } from "../Logging/Logger";
-import { ERenderMsg, RendOpType as RendOp } from "./Common/CommonEnums";
+import { ERenderMsg, ERendOpType as RendOp } from "./Common/CommonEnums";
 import type { WorkerRegistry, WorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";

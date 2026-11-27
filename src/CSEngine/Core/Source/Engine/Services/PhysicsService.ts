@@ -5,10 +5,10 @@ import { Task } from "@cse/task";
 import type { SdfAppliedState } from "@cse/sdf";
 
 import {
-	PhysObjectKind,
-	PhysOpType,
-	PhysQueryType,
-	PhysState,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysQueryType,
+	EPhysState,
 } from "../../Workers/Common/CommonEnums";
 import type {
 	CharacterMoveOptionsDescriptor,
@@ -161,7 +161,7 @@ export class PhysicsService {
 
 	/** Explicit version-1 pose and shape adapter for old scene components. */
 	public SpawnLegacyBody( args: SpawnBodyArgs ): void {
-		const kind = args.objectKind ?? PhysObjectKind.Solid;
+		const kind = args.objectKind ?? EPhysObjectKind.Solid;
 		this._states.SetKind( args.entityId, kind );
 		const binding = this._bindings.Assign(
 			args.entityId, args.bodyType, args.renderSlot,
@@ -180,7 +180,7 @@ export class PhysicsService {
 
 	/** Teleport a body using a Blender world pose. */
 	public SetPose( entityId: number, transform: FlatTransform ): void {
-		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, false );
+		this._bodyPoses.Write( EPhysOpType.SetPose, entityId, transform, false );
 		this.RebindTeleportedBodyInternal( entityId );
 	}
 
@@ -190,13 +190,13 @@ export class PhysicsService {
 		transform: FlatTransform,
 	): void {
 		this._bodyPoses.Write(
-			PhysOpType.SetKinematicTarget, entityId, transform, false,
+			EPhysOpType.SetKinematicTarget, entityId, transform, false,
 		);
 	}
 
 	/** Teleport (dynamic/kinematic). */
 	public SetLegacyPose( entityId: number, transform: FlatTransform ): void {
-		this._bodyPoses.Write( PhysOpType.SetPose, entityId, transform, true );
+		this._bodyPoses.Write( EPhysOpType.SetPose, entityId, transform, true );
 		this.RebindTeleportedBodyInternal( entityId );
 	}
 
@@ -205,7 +205,7 @@ export class PhysicsService {
 
 		if ( binding ) {
 			this.EnqueueInternal( {
-				operation: PhysOpType.BindRenderPose, entityId,
+				operation: EPhysOpType.BindRenderPose, entityId,
 				renderSlot: binding.Slot, renderVersion: binding.Version,
 			} );
 			this.OnRenderBinding?.( entityId, binding, true );
@@ -243,14 +243,14 @@ export class PhysicsService {
 		transform: FlatTransform,
 	): void {
 		this._bodyPoses.Write(
-			PhysOpType.SetKinematicTarget, entityId, transform, true,
+			EPhysOpType.SetKinematicTarget, entityId, transform, true,
 		);
 	}
 
 	/** Blender world-space velocity (+X right, +Y forward, +Z up). */
 	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
 		WriteBodyVelocity(
-			this._transport.Writer, PhysOpType.SetLinearVelocity,
+			this._transport.Writer, EPhysOpType.SetLinearVelocity,
 			entityId, velocity, false,
 		);
 	}
@@ -258,7 +258,7 @@ export class PhysicsService {
 	/** Angular velocity about the Blender world axes, in radians per second. */
 	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
 		WriteBodyVelocity(
-			this._transport.Writer, PhysOpType.SetAngularVelocity,
+			this._transport.Writer, EPhysOpType.SetAngularVelocity,
 			entityId, velocity, false,
 		);
 	}
@@ -277,7 +277,7 @@ export class PhysicsService {
 	/** Version-1 compatibility; new callers use SetLinearVelocity. */
 	public SetLegacyLinearVelocity( entityId: number, velocity: Vec3 ): void {
 		WriteBodyVelocity(
-			this._transport.Writer, PhysOpType.SetLinearVelocity,
+			this._transport.Writer, EPhysOpType.SetLinearVelocity,
 			entityId, velocity, true,
 		);
 	}
@@ -285,7 +285,7 @@ export class PhysicsService {
 	/** Version-1 compatibility; new callers use SetAngularVelocity. */
 	public SetLegacyAngularVelocity( entityId: number, velocity: Vec3 ): void {
 		WriteBodyVelocity(
-			this._transport.Writer, PhysOpType.SetAngularVelocity,
+			this._transport.Writer, EPhysOpType.SetAngularVelocity,
 			entityId, velocity, true,
 		);
 	}
@@ -343,7 +343,7 @@ export class PhysicsService {
 		mover: CharacterMoverDescriptor | null,
 	): void {
 		this.EnqueueInternal(
-			{ operation: PhysOpType.SetCharacterMover, entityId, mover },
+			{ operation: EPhysOpType.SetCharacterMover, entityId, mover },
 		);
 	}
 
@@ -377,7 +377,7 @@ export class PhysicsService {
 		layer: number, mask: number, excludeEntityId?: number,
 	): Task<ShapeCastResult> {
 		const [queryId, task] = this._pendingQueries.Ask<ShapeCastResult>(
-			PhysQueryType.SweepSphere,
+			EPhysQueryType.SweepSphere,
 		);
 
 		WriteSphereSweep(
@@ -437,7 +437,7 @@ export class PhysicsService {
 		radius: number, layer: number, mask: number, legacy: boolean,
 	): Task<ProjectileSweepResult> {
 		const [queryId, task] = this._pendingQueries.Ask<ProjectileSweepResult>(
-			PhysQueryType.SweepProjectile, legacy,
+			EPhysQueryType.SweepProjectile, legacy,
 		);
 
 		WriteProjectileSweep(
@@ -448,7 +448,7 @@ export class PhysicsService {
 
 	public IsAwake( entityId: number ): Task<boolean> {
 		const [queryId, task] = this._pendingQueries.Ask<{ awake: boolean; }>(
-			PhysQueryType.AwakeState,
+			EPhysQueryType.AwakeState,
 		);
 
 		this._transport.Writer.AwakeState( queryId, entityId );
@@ -480,7 +480,7 @@ export class PhysicsService {
 		return this._states.GetLegacyCharacterState( entityId );
 	}
 
-	public GetKind( entityId: number ): PhysObjectKind | undefined {
+	public GetKind( entityId: number ): EPhysObjectKind | undefined {
 		return this._states.GetKind( entityId );
 	}
 
@@ -524,7 +524,7 @@ export class PhysicsService {
 		if ( this.Failed ) {
 			return;
 		} // nobody to reset (and nobody to acknowledge)
-		this.EnqueueInternal( { operation: PhysOpType.ResetWorld, settings } );
+		this.EnqueueInternal( { operation: EPhysOpType.ResetWorld, settings } );
 		const acknowledged = this._sync.BeginReset();
 		this.Flush();
 		await acknowledged;
@@ -549,12 +549,12 @@ export class PhysicsService {
 
 	public HandleMessage( message: PhysicsToGameLogicMessage ): void {
 		switch ( message.state ) {
-			case PhysState.Ready:
+			case EPhysState.Ready:
 				this.Ready = true;
 				this.OnReady?.();
 				break;
 
-			case PhysState.Failed:
+			case EPhysState.Failed:
 				this.Failed = true;
 				this.FailureMessage = message.message;
 				this._bindings.Deactivate();
@@ -562,15 +562,15 @@ export class PhysicsService {
 				this.OnReady?.();
 				break;
 
-			case PhysState.SyncAck:
+			case EPhysState.SyncAck:
 				this._sync.Acknowledge( message.token );
 				break;
 
-			case PhysState.Paused:
+			case EPhysState.Paused:
 				this.OnPaused?.( message.token );
 				break;
 
-			case PhysState.QueryResult:
+			case EPhysState.QueryResult:
 				this._transport.ReturnCommands( message.buffers );
 				this._pendingQueries.ApplyAnswers(
 					message.results, message.count,
@@ -578,7 +578,7 @@ export class PhysicsService {
 				this._transport.ReturnAnswer( message.results.buffer );
 				break;
 
-			case PhysState.Step:
+			case EPhysState.Step:
 				this._transport.ReturnCommands( message.buffers );
 				// Snapshots racing past a world reset belong to the old world.
 				if ( this._sync.AwaitingReset ) {
@@ -590,7 +590,7 @@ export class PhysicsService {
 	}
 
 	private ApplySnapshotInternal(
-		message: Extract<PhysicsToGameLogicMessage, { state: PhysState.Step; }>,
+		message: Extract<PhysicsToGameLogicMessage, { state: EPhysState.Step; }>,
 	): void {
 		this._bindings.ObserveSnapshot(
 			message.epoch ?? 0, message.step, message.renderVersion ?? 0,

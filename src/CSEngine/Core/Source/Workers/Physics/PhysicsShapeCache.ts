@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysShape } from "../Common/CommonEnums";
+import { EPhysShape } from "../Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
@@ -62,21 +62,21 @@ export class PhysicsShapeCache {
 		let entry: PhysicsShapeRecord;
 
 		switch ( shape.shape ) {
-			case PhysShape.Box:
+			case EPhysShape.Box:
 				entry = {
 					id: this._source.AddBoxShape( ...shape.size ),
 					centroidOffset: [0, 0, 0],
 					reach: Math.hypot( ...shape.size ) / 2,
 				};
 				break;
-			case PhysShape.Sphere:
+			case EPhysShape.Sphere:
 				entry = {
 					id: this._source.AddSphereShape( shape.radius ),
 					centroidOffset: [0, 0, 0],
 					reach: shape.radius,
 				};
 				break;
-			case PhysShape.Capsule:
+			case EPhysShape.Capsule:
 				entry = {
 					id: this._source.AddCapsuleShape(
 						shape.radius,
@@ -90,7 +90,7 @@ export class PhysicsShapeCache {
 					},
 				};
 				break;
-			case PhysShape.Cylinder:
+			case EPhysShape.Cylinder:
 				entry = {
 					id: this._source.AddCylinderShape(
 						shape.radius,
@@ -100,7 +100,7 @@ export class PhysicsShapeCache {
 					reach: Math.hypot( shape.radius, shape.height / 2 ),
 				};
 				break;
-			case PhysShape.ConvexHull: {
+			case EPhysShape.ConvexHull: {
 				const result = this._source.AddConvexHullShape(
 					shape.points,
 					mass,
@@ -118,7 +118,7 @@ export class PhysicsShapeCache {
 				};
 				break;
 			}
-			case PhysShape.TriangleMesh:
+			case EPhysShape.TriangleMesh:
 				entry = {
 					id: this._source.AddTriangleMeshShape(
 						shape.vertices,
@@ -138,16 +138,16 @@ export class PhysicsShapeCache {
 	/** Null for a hull or mesh: caching one would only keep its points. */
 	private static KeyInternal( shape: PhysicsShapeDescriptor ): string | null {
 		switch ( shape.shape ) {
-			case PhysShape.Box:
+			case EPhysShape.Box:
 				return `box:${ shape.size.join( "," ) }`;
-			case PhysShape.Sphere:
+			case EPhysShape.Sphere:
 				return `sphere:${ shape.radius }`;
-			case PhysShape.Capsule:
+			case EPhysShape.Capsule:
 				return `capsule:${ shape.radius }:${ shape.cylinderLength }`;
-			case PhysShape.Cylinder:
+			case EPhysShape.Cylinder:
 				return `cylinder:${ shape.radius }:${ shape.height }`;
-			case PhysShape.ConvexHull:
-			case PhysShape.TriangleMesh:
+			case EPhysShape.ConvexHull:
+			case EPhysShape.TriangleMesh:
 				return null;
 		}
 	}

@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
-import { EPhysicsMsg, PhysState } from "./Common/CommonEnums";
+import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
 import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
@@ -116,7 +116,7 @@ function TakeReturning( transfer: Transferable[] ): ArrayBuffer[] | null {
 
 /** What a batch sends back at once: sync acks, and its queries' answers. */
 function Reply( message: PhysicsToGameLogicMessage ): void {
-	if ( message.state !== PhysState.QueryResult ) {
+	if ( message.state !== EPhysState.QueryResult ) {
 		Post( message );
 		return;
 	}
@@ -202,7 +202,7 @@ function StepOnce( simulation: PhysicsWorld ): void {
 			perf.Add( StepPhaseNames[k]!, phases[k] ?? 0 );
 		}
 		const message: PhysicsToGameLogicMessage = {
-			state: PhysState.Step,
+			state: EPhysState.Step,
 			epoch: physicsEpoch,
 			step: result.step,
 			renderVersion: result.renderVersion,
@@ -345,7 +345,7 @@ function InitializeWorld(
 			}
 			SendSdfTaken( world );
 
-			Post( { state: PhysState.Ready } );
+			Post( { state: EPhysState.Ready } );
 
 			const queued = pendingMessages;
 			pendingMessages = [];
@@ -373,7 +373,7 @@ function InitializeWorld(
 			// will never come nor for sync acks.
 			Post(
 				{
-					state: PhysState.Failed,
+					state: EPhysState.Failed,
 					message: error instanceof Error
 						? error.message
 						: String( error ),
@@ -398,7 +398,7 @@ self.addEventListener(
 			SetRunning( message.running );
 			if ( !message.running && message.pauseToken !== undefined
 				&& gameLogicPort !== null ) {
-				Post( { state: PhysState.Paused, token: message.pauseToken } );
+				Post( { state: EPhysState.Paused, token: message.pauseToken } );
 			}
 		}
 	},

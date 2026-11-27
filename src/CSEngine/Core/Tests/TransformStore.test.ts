@@ -14,7 +14,7 @@ import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
-import { RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 describe( "TransformStore - the poses in dense arrays", () => {
@@ -213,7 +213,7 @@ describe( "EntityWorld - the renderables in a row", () => {
 		() => {
 			const t = MakeEngine();
 			const box = Comp( MeshRenderer, {
-				Mesh: { shape: RendMesh.Box, size: [ 1, 1, 1 ] },
+				Mesh: { shape: ERendMesh.Box, size: [ 1, 1, 1 ] },
 			} );
 			const entities = Array.from(
 				{ length: 70 },

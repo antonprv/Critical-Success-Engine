@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysBodyType } from "../Common/CommonEnums";
+import { EPhysBodyType } from "../Common/CommonEnums";
 import type {
 	CharacterMoveOptionsDescriptor, CharacterMoverDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
@@ -13,7 +13,7 @@ type Tuple3 = [number, number, number];
 interface CharacterBody {
 	entityId: number;
 	handle: number;
-	bodyType: PhysBodyType;
+	bodyType: EPhysBodyType;
 }
 
 /**
@@ -255,7 +255,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 			if ( character.isOnFloor && character.groundEntityId !== 0 ) {
 				const ground = this._entities.get( character.groundEntityId );
 
-				if ( ground && ground.bodyType !== PhysBodyType.Static ) {
+				if ( ground && ground.bodyType !== EPhysBodyType.Static ) {
 					const v = this._bridge.GetLinearVelocity( ground.handle );
 					px += v[0]! * dt;
 					py += v[1]! * dt;

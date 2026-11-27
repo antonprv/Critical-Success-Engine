@@ -50,10 +50,10 @@ import {
 	TopDownScene,
 } from "../../../Templates/TopDown/Source/Scenes/TopDownScene";
 import {
-	PhysOpType,
-	PhysState,
+	EPhysOpType,
+	EPhysState,
 	ERenderMsg,
-	RendOpType,
+	ERendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -146,9 +146,9 @@ export class Harness {
 		for ( ; this._physicsSeen
 			< this.physics.sent.length; this._physicsSeen++ ) {
 			for ( const command of this.PhysicsBatchInternal( this._physicsSeen ) ) {
-				if ( command.operation === PhysOpType.Sync ) {
+				if ( command.operation === EPhysOpType.Sync ) {
 					this.physics.Receive(
-						{ state: PhysState.SyncAck, token: command.token },
+						{ state: EPhysState.SyncAck, token: command.token },
 					);
 				}
 			}
@@ -156,11 +156,11 @@ export class Harness {
 		for ( ; this._renderSeen
 			< this.render.sent.length; this._renderSeen++ ) {
 			const message = this.render.sent[this._renderSeen] as {
-				operation: RendOpType;
+				operation: ERendOpType;
 				token?: number;
 			};
 
-			if ( message.operation === RendOpType.Sync ) {
+			if ( message.operation === ERendOpType.Sync ) {
 				this.render.Receive(
 					{ type: ERenderMsg.SyncAck, token: message.token },
 				);
@@ -199,7 +199,7 @@ export class Harness {
 	public async BootToScene(): Promise<void> {
 		void this.runtime.Boot();
 		this.render.Receive( { type: ERenderMsg.Ready } );
-		this.physics.Receive( { state: PhysState.Ready } );
+		this.physics.Receive( { state: EPhysState.Ready } );
 		await this.Pump();
 	}
 
@@ -243,7 +243,7 @@ export class Harness {
 		} );
 
 		this.physics.Receive( {
-			state: PhysState.Step,
+			state: EPhysState.Step,
 			step: 0,
 			bodyCount: bodies.length,
 			bodies: bodyBuffer.buffer,

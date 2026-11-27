@@ -24,7 +24,7 @@ import {
 	CreateNativeWorldCollisionPreparer,
 	CreateWorldCollisionPreparer,
 } from "@cse/world-runtime/collision";
-import { PhysBodyType, PhysShape } from "../Source/Workers/Common/CommonEnums";
+import { EPhysBodyType, EPhysShape } from "../Source/Workers/Common/CommonEnums";
 
 const East = { locationId: "town", instanceId: "east" };
 const West = { locationId: "town", instanceId: "west" };
@@ -46,7 +46,7 @@ it(
 				SpawnLegacyBody: ( body ) => {
 					expect( body.transform ).toEqual( [2, 3, 5, 0, 0, 0, 1] );
 					expect( body.shape )
-						.toEqual( { shape: PhysShape.Box, size: [7, 11, 13] } );
+						.toEqual( { shape: EPhysShape.Box, size: [7, 11, 13] } );
 					bodies.add( body.entityId );
 				},
 				RemoveBody: ( id ) => {
@@ -54,8 +54,8 @@ it(
 				},
 				Sync: () => bodies.has( 100 ) ? ready.Task : Task.CompletedTask,
 			}, () => [{
-				entityId: 100, bodyType: PhysBodyType.Static,
-				shape: { shape: PhysShape.Box, size: [7, 11, 13] },
+				entityId: 100, bodyType: EPhysBodyType.Static,
+				shape: { shape: EPhysShape.Box, size: [7, 11, 13] },
 				transform: [2, 3, 5, 0, 0, 0, 1], layer: 1, mask: 1,
 			}] ),
 		);
@@ -95,8 +95,8 @@ it(
 			},
 			Sync: () => Task.CompletedTask,
 		}, ( { placement } ) => [{
-			entityId: 7, bodyType: PhysBodyType.Static, layer: 1, mask: 1,
-			shape: { shape: PhysShape.Box, size: [1, 2, 3] },
+			entityId: 7, bodyType: EPhysBodyType.Static, layer: 1, mask: 1,
+			shape: { shape: EPhysShape.Box, size: [1, 2, 3] },
 			transform: [...placement.position, ...placement.rotation],
 		}] );
 		const runtime = new WorldRuntime(
@@ -179,8 +179,8 @@ it(
 			);
 
 			return [{
-				entityId: context.generation, bodyType: PhysBodyType.Static,
-				shape: { shape: PhysShape.Box, size: [1, 1, 1] },
+				entityId: context.generation, bodyType: EPhysBodyType.Static,
+				shape: { shape: EPhysShape.Box, size: [1, 1, 1] },
 				transform: [...pose.position, ...pose.rotation], layer: 1,
 				mask: 1,
 			}];

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysBodyType, type PhysObjectKind,
+	EPhysBodyType, type EPhysObjectKind,
 } from "../../Workers/Common/CommonEnums";
 import {
 	BODY_STRIDE, CHARACTER_STRIDE,
@@ -50,13 +50,13 @@ interface TrackedBodyState extends BodyState {
 
 /** Holds reusable views of the latest simulation state. */
 export class PhysicsEntityStates {
-	private readonly _kinds = new Map<number, PhysObjectKind>();
+	private readonly _kinds = new Map<number, EPhysObjectKind>();
 
 	private readonly _bodies = new Map<number, TrackedBodyState>();
 
 	private readonly _characters = new Map<number, TrackedCharacterState>();
 
-	public SetKind( entityId: number, kind: PhysObjectKind ): void {
+	public SetKind( entityId: number, kind: EPhysObjectKind ): void {
 		this._kinds.set( entityId, kind );
 	}
 
@@ -64,7 +64,7 @@ export class PhysicsEntityStates {
 		args: SpawnBodyArgs,
 		binding: RenderBindingRecord | undefined,
 	): void {
-		if ( args.bodyType !== PhysBodyType.Static ) {
+		if ( args.bodyType !== EPhysBodyType.Static ) {
 			const arrays = { Poses: new Float64Array( 13 ) };
 
 			WriteBlenderPose( args.transform, 0, arrays.Poses, 0 );
@@ -114,7 +114,7 @@ export class PhysicsEntityStates {
 		return this._characters.get( entityId )?.Legacy;
 	}
 
-	public GetKind( entityId: number ): PhysObjectKind | undefined {
+	public GetKind( entityId: number ): EPhysObjectKind | undefined {
 		return this._kinds.get( entityId );
 	}
 

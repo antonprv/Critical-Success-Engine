@@ -23,8 +23,8 @@ import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { BallGun, Lifetime } from "../Source/Examples/ComponentExamples";
 import {
 	EInputEvtType,
-	PhysOpType,
-	RendOpType,
+	EPhysOpType,
+	ERendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine, type TestEngine } from "./engine";
 import { SilenceConsole } from "./helpers";
@@ -148,22 +148,22 @@ describe( "entity activation", () => {
 
 			expect( t.ports.render.sent ).toEqual( [
 				{
-					operation: RendOpType.SetVisible,
+					operation: ERendOpType.SetVisible,
 					entityId: shown.Id,
 					visible: false,
 				},
 				{
-					operation: RendOpType.SetVisible,
+					operation: ERendOpType.SetVisible,
 					entityId: hidden.Id,
 					visible: false,
 				},
 				{
-					operation: RendOpType.SetVisible,
+					operation: ERendOpType.SetVisible,
 					entityId: shown.Id,
 					visible: true,
 				},
 				{
-					operation: RendOpType.SetVisible,
+					operation: ERendOpType.SetVisible,
 					entityId: hidden.Id,
 					visible: false,
 				},
@@ -187,12 +187,12 @@ describe( "entity activation", () => {
 			t.Commands();
 
 			ball.Active = false;
-			expect( operations( t ) ).toEqual( [PhysOpType.RemoveBody] );
+			expect( operations( t ) ).toEqual( [EPhysOpType.RemoveBody] );
 
 			ball.LegacyTransform.Teleport( new Vec3( 7, 8, 9 ) );
 			ball.Active = true;
 			const spawn = t.Commands()
-				.find( ( c ) => c.operation === PhysOpType.SpawnBody ) as {
+				.find( ( c ) => c.operation === EPhysOpType.SpawnBody ) as {
 				transform: number[];
 			};
 			expect( spawn.transform.slice( 0, 3 ) ).toEqual( [7, 8, 9] );
@@ -387,7 +387,7 @@ describe( "projectiles from a pool", () => {
 		};
 		const answer = async ( hit: boolean ) => {
 			const query = t.Commands()
-				.filter( ( c ) => c.operation === PhysOpType.Query )
+				.filter( ( c ) => c.operation === EPhysOpType.Query )
 				.at( -1 ) as { queryId: number; };
 			t.physics.HandleMessage(
 				Answer( {
@@ -441,7 +441,7 @@ describe( "projectiles from a pool", () => {
 			t.Step();
 			// not stuck "resolved" or "in flight"
 			expect(
-				t.Commands().some( ( c ) => c.operation === PhysOpType.Query ),
+				t.Commands().some( ( c ) => c.operation === EPhysOpType.Query ),
 			).toBe( true );
 			expect( pool.ActiveCount ).toBe( 1 );
 		},
@@ -541,7 +541,7 @@ describe( "sample shooters use pools", () => {
 			// body back, then the throw
 			expect( sent )
 				.toEqual(
-					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
+					[EPhysOpType.SpawnBody, EPhysOpType.SetLinearVelocity],
 				);
 		},
 	);

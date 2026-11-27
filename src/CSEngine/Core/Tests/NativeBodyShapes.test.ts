@@ -13,7 +13,7 @@ import {
 	NativePhysicsShape,
 	LegacyPhysicsShape,
 } from "../Source/Engine/Services/PhysicsShapeBasis";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { MakeEngine } from "./engine";
@@ -84,7 +84,7 @@ describe( "Native body component shapes", () => {
 				const entities = ready.entities.map( e => t.world.Spawn( e ) );
 				t.world.FlushLifecycle();
 				const sent = t.Commands()
-					.filter( c => c.operation === PhysOpType.SpawnBody );
+					.filter( c => c.operation === EPhysOpType.SpawnBody );
 				expect( sent.map( c => c.shape ) ).toEqual( oldShapes );
 				for ( const command of sent ) {
 					expect( command.transform.slice( 0, 3 ) )
@@ -102,7 +102,7 @@ describe( "Native body component shapes", () => {
 				} );
 				expect(
 					t.Commands()
-						.filter( c => c.operation === PhysOpType.SpawnBody )
+						.filter( c => c.operation === EPhysOpType.SpawnBody )
 						.map( c => c.shape ),
 				).toEqual( oldShapes );
 				expect( JSON.stringify( source ) ).toBe( before );
@@ -127,7 +127,7 @@ describe( "Native body component shapes", () => {
 			expect( entity.RequireComponent( Generated ).Shape )
 				.toEqual( Shapes.Box( 2, 3, 5 ) );
 			expect(
-				t.Commands().find( c => c.operation === PhysOpType.SpawnBody ),
+				t.Commands().find( c => c.operation === EPhysOpType.SpawnBody ),
 			)
 				.toMatchObject( { shape: Shapes.Box( 2, 5, 3 ) } );
 		},
@@ -170,11 +170,11 @@ describe( "Native body component shapes", () => {
 			trigger.RequireComponent( TriggerArea ).OnPhysicsUpdate();
 			platform.RequireComponent( KinematicBody ).OnPhysicsUpdate();
 			const commands = t.Commands();
-			expect( commands.find( c => c.operation === PhysOpType.SetPose ) )
+			expect( commands.find( c => c.operation === EPhysOpType.SetPose ) )
 				.toMatchObject( { transform: [2, 5, -3, 0, 0, 0, 1] } );
 			expect(
 				commands.find(
-					c => c.operation === PhysOpType.SetKinematicTarget,
+					c => c.operation === EPhysOpType.SetKinematicTarget,
 				),
 			).toMatchObject( { transform: [7, 13, -11, 0, 0, 0, 1] } );
 		},

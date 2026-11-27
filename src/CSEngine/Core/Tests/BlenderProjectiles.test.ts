@@ -13,7 +13,7 @@ import { SdfService } from "../Source/Engine/Services/SdfService";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import type { Vec3Tuple } from "../Source/Engine/Math/Vec3";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { Answer } from "./SentCommands";
 import { MakeEngine } from "./engine";
 
@@ -54,7 +54,7 @@ describe( "Blender projectile consumers", () => {
 				t.Commands();
 				t.Step();
 				const query = t.Commands()
-					.find( c => c.operation === PhysOpType.Query )!;
+					.find( c => c.operation === EPhysOpType.Query )!;
 
 				expect( entity.Transform.Position.ToTuple() )
 					.toEqual( [2, -3, 5] );
@@ -76,7 +76,7 @@ describe( "Blender projectile consumers", () => {
 				expect( entity.RequireComponent( Recorder ).Normal )
 					.toEqual( axis.native );
 				const pose = t.Commands()
-					.find( c => c.operation === PhysOpType.SetPose )!;
+					.find( c => c.operation === EPhysOpType.SetPose )!;
 
 				expect( pose.transform.slice( 0, 3 ) ).toEqual( [7, 13, -11] );
 			}
@@ -99,7 +99,7 @@ describe( "Blender projectile consumers", () => {
 				new Vec3( 17, 19, 23 ), Vec3.Up(), crate,
 			);
 			const impulse = t.Commands().find(
-				c => c.operation === PhysOpType.ApplyImpulse,
+				c => c.operation === EPhysOpType.ApplyImpulse,
 			)!;
 
 			expect( impulse ).toMatchObject( {

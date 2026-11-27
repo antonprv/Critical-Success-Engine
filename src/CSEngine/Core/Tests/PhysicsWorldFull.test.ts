@@ -9,12 +9,12 @@ import type {
 	PhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
-	PhysQueryType,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysQueryType,
+	EPhysShape,
+	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -94,9 +94,9 @@ const Identity: [number, number, number, number, number, number, number] = [
 	0,
 	1,
 ];
-const Box: PhysicsShapeDescriptor = { shape: PhysShape.Box, size: [1, 1, 1] };
+const Box: PhysicsShapeDescriptor = { shape: EPhysShape.Box, size: [1, 1, 1] };
 const Capsule: PhysicsShapeDescriptor = {
-	shape: PhysShape.Capsule,
+	shape: EPhysShape.Capsule,
 	radius: 0.5,
 	cylinderLength: 1,
 };
@@ -111,21 +111,21 @@ function Setup( renderPoses = false ) {
 	);
 	const spawn = (
 		entityId: number,
-		bodyType: PhysBodyType,
+		bodyType: EPhysBodyType,
 		shape: PhysicsShapeDescriptor = Box,
 		extra: Partial<
-			Extract<PhysicsCommand, { operation: PhysOpType.SpawnBody; }>
+			Extract<PhysicsCommand, { operation: EPhysOpType.SpawnBody; }>
 		> = {},
 	): void => apply(
 		{
-			operation: PhysOpType.SpawnBody,
+			operation: EPhysOpType.SpawnBody,
 			entityId,
 			bodyType,
 			shape,
 			transform: Identity,
 			layer: 1,
 			mask: -1,
-			objectKind: PhysObjectKind.Solid,
+			objectKind: EPhysObjectKind.Solid,
 			...extra,
 		},
 	);
@@ -142,14 +142,14 @@ describe(
 			const reply = vi.fn();
 			const batch = new PhysicsCommandWriter();
 
-			batch.Write( { operation: PhysOpType.ResetWorld, settings: {
+			batch.Write( { operation: EPhysOpType.ResetWorld, settings: {
 				gravity: [0, 0, -20], zUp: true,
 			} } );
 			batch.Sync( 5 );
 			world.ApplyBatch( batch.Data, batch.Length, batch.Objects, reply );
 			expect( world.RenderPoseBasis ).toBe( "blender" );
 			expect( reply ).toHaveBeenCalledWith(
-				{ state: PhysState.SyncAck, token: 5 },
+				{ state: EPhysState.SyncAck, token: 5 },
 			);
 
 			world.CreateWorld( {
@@ -180,8 +180,8 @@ describe(
 			world.CreateWorld( { gravity: [0, 0, -20], zUp: true } );
 			expect( bridge.CreateWorldZUp ).toHaveBeenCalledWith( 0, 0, -20, 8, 1, false, 0.8, 2 );
 			const pitch = Math.SQRT1_2;
-			spawn( 10, PhysBodyType.Kinematic, Capsule, {
-				objectKind: PhysObjectKind.Character,
+			spawn( 10, EPhysBodyType.Kinematic, Capsule, {
+				objectKind: EPhysObjectKind.Character,
 				transform: [2, 3, 4, 0, 0, 0, 1],
 			} );
 			expect( bridge.AddKinematicBody.mock.calls[0]?.slice( 1, 8 ) )
@@ -189,7 +189,7 @@ describe(
 			expect( Array.from( new Float64Array( world.Step( 0 ).characters ) ).slice( 2, 5 ) ).toEqual( [0, 0, 1] );
 
 			bridge.MoveCharacter.mockReturnValueOnce( [2, 4, 4, 1, 0, 0, 1, 8, 0, 6, 0] );
-			apply( { operation: PhysOpType.MoveCharacter, entityId: 10, velocity: [0, 6, 0], layer: 1, mask: -1 } );
+			apply( { operation: EPhysOpType.MoveCharacter, entityId: 10, velocity: [0, 6, 0], layer: 1, mask: -1 } );
 			const step = world.Step( 1 / 60 );
 			expect( bridge.MoveCharacter.mock.calls[0]?.slice( 1, 7 ) ).toEqual( [2, 3, 4, 0, 6, 0] );
 			expect( bridge.SetBodyPose.mock.calls.at( -1 )?.slice( 1 ) ).toEqual( [2, 4, 4, pitch, 0, 0, pitch] );
@@ -221,16 +221,16 @@ describe(
 		it( "uses the new coordinate basis after a reset in the batch", () => {
 			const { bridge, apply } = Setup();
 			const sweep: PhysicsCommand = {
-				operation: PhysOpType.Query, queryId: 1,
+				operation: EPhysOpType.Query, queryId: 1,
 				query: {
-					type: PhysQueryType.SweepSphere, origin: [2, 3, -4],
+					type: EPhysQueryType.SweepSphere, origin: [2, 3, -4],
 					direction: [0, 0, -1], maxDistance: 10, radius: 0.25,
 					layer: 1, mask: -1,
 				},
 			};
 
 			apply( sweep, {
-				operation: PhysOpType.ResetWorld,
+				operation: EPhysOpType.ResetWorld,
 				settings: {
 					gravity: [0, -10, 0], zUp: true,
 					legacyGameCoordinates: true,
@@ -248,11 +248,11 @@ describe(
 				world.CreateWorld( {
 					gravity: [0, -20, 0], zUp: true, legacyGameCoordinates,
 				} );
-				spawn( 21, PhysBodyType.Dynamic, Box, {
+				spawn( 21, EPhysBodyType.Dynamic, Box, {
 					renderSlot: 2, renderVersion: 1,
 				} );
 				apply( {
-					operation: PhysOpType.SetPose, entityId: 21,
+					operation: EPhysOpType.SetPose, entityId: 21,
 					transform: [2, 3, -4, 0, 0, 0, 1],
 				} );
 				expect( bridge.SetBodyPose.mock.calls.at( -1 )?.slice( 1, 4 ) )
@@ -265,12 +265,12 @@ describe(
 		it( "rotates all three game axes into the solver and restores poses for both consumers", () => {
 			const { world, bridge, apply, spawn, replies } = Setup( true );
 			apply( {
-				operation: PhysOpType.ResetWorld,
+				operation: EPhysOpType.ResetWorld,
 				settings: { gravity: [1, -20, -2], zUp: true, legacyGameCoordinates: true },
 			} );
 			expect( bridge.CreateWorldZUp ).toHaveBeenCalledWith( 1, 2, -20, 8, 1, false, 0.8, 2 );
 			const s = Math.SQRT1_2;
-			spawn( 21, PhysBodyType.Dynamic, Box, {
+			spawn( 21, EPhysBodyType.Dynamic, Box, {
 				transform: [2, 3, -4, 0, s, 0, s], renderSlot: 2, renderVersion: 1,
 			} );
 			const nativeSpawn = bridge.AddDynamicBody.mock.calls[0]!;
@@ -280,10 +280,10 @@ describe(
 			}
 			const handle = bridge.AddDynamicBody.mock.results[0]!.value;
 			apply(
-				{ operation: PhysOpType.SetLinearVelocity, entityId: 21, velocity: [5, 6, -7] },
-				{ operation: PhysOpType.ApplyImpulse, entityId: 21, impulse: [1, 2, -3], offset: [4, 5, -6] },
-				{ operation: PhysOpType.Query, queryId: 1, query: {
-					type: PhysQueryType.SweepSphere, origin: [2, 3, -4], direction: [0, 0, -1],
+				{ operation: EPhysOpType.SetLinearVelocity, entityId: 21, velocity: [5, 6, -7] },
+				{ operation: EPhysOpType.ApplyImpulse, entityId: 21, impulse: [1, 2, -3], offset: [4, 5, -6] },
+				{ operation: EPhysOpType.Query, queryId: 1, query: {
+					type: EPhysQueryType.SweepSphere, origin: [2, 3, -4], direction: [0, 0, -1],
 					maxDistance: 10, radius: 0.25, layer: 1, mask: -1,
 				} },
 			);
@@ -292,7 +292,7 @@ describe(
 			expect( bridge.SweepSphereCast.mock.calls[0]?.slice( 0, 6 ) ).toEqual( [2, 4, 3, 0, 1, 0] );
 			const answer = replies.at( -1 );
 
-			if ( answer?.state !== PhysState.QueryResult ) {
+			if ( answer?.state !== EPhysState.QueryResult ) {
 				throw new Error( "Expected the sphere sweep result." );
 			}
 			expect( Array.from( answer.results.slice( 2, 11 ) ) ).toEqual( [1, 3, -2, 4, 6, -5, 0, 0, -1] );
@@ -324,18 +324,18 @@ describe(
 					new Float64Array( 0 ),
 				) );
 				apply( {
-					operation: PhysOpType.ResetWorld,
+					operation: EPhysOpType.ResetWorld,
 					settings: {
 						gravity: [0, -10, 0], zUp: true,
 						legacyGameCoordinates: true,
 					},
 				} );
-				spawn( 21, PhysBodyType.Dynamic, Box, {
+				spawn( 21, EPhysBodyType.Dynamic, Box, {
 					transform: [1, 2, 0, 0, 0, 0, 1],
 				} );
-				spawn( 30, PhysBodyType.Kinematic, Capsule, {
+				spawn( 30, EPhysBodyType.Kinematic, Capsule, {
 					transform: [0, 1, 0, 0, 0, 0, 1],
-					objectKind: PhysObjectKind.Character,
+					objectKind: EPhysObjectKind.Character,
 				} );
 				const dynamic = bridge.AddDynamicBody.mock.results[0]!.value;
 				const character = bridge.AddKinematicBody
@@ -345,7 +345,7 @@ describe(
 				expect( bridge.AddDynamicBody.mock.calls[0]?.slice( 1, 4 ) )
 					.toEqual( [1, 0, 2] );
 				apply( {
-					operation: PhysOpType.MoveCharacter, entityId: 30,
+					operation: EPhysOpType.MoveCharacter, entityId: 30,
 					velocity: [0, 0, 3], layer: 1, mask: -1,
 				} );
 				world.Step( 1 / 60 );
@@ -354,43 +354,43 @@ describe(
 
 				apply(
 					{
-						operation: PhysOpType.SetPose, entityId: 21,
+						operation: EPhysOpType.SetPose, entityId: 21,
 						transform: [4, 0, 0, 0, 0, 0, 1],
 					},
 					{
-						operation: PhysOpType.SetKinematicTarget, entityId: 30,
+						operation: EPhysOpType.SetKinematicTarget, entityId: 30,
 						transform: [0, 5, 0, 0, 0, 0, 1],
 					},
 					{
-						operation: PhysOpType.SetAngularVelocity, entityId: 21,
+						operation: EPhysOpType.SetAngularVelocity, entityId: 21,
 						velocity: [1, 0, -2],
 					},
 					{
-						operation: PhysOpType.SetCharacterMover, entityId: 30,
+						operation: EPhysOpType.SetCharacterMover, entityId: 30,
 						mover: {
 							preset: 1, profile, doom3JumpHeightInches: 90,
 							layer: 1, mask: 1,
 						},
 					},
 					{
-						operation: PhysOpType.CharacterIntent, entityId: 30,
+						operation: EPhysOpType.CharacterIntent, entityId: 30,
 						wish: [1, 0, 0], jump: false, noclip: false,
 						noclipSpeed: 4, velocity: [0, 0, 2],
 					},
 					{
-						operation: PhysOpType.Query, queryId: 7, query: {
-							type: PhysQueryType.AwakeState, entityId: 21,
+						operation: EPhysOpType.Query, queryId: 7, query: {
+							type: EPhysQueryType.AwakeState, entityId: 21,
 						},
 					},
 					{
-						operation: PhysOpType.Query, queryId: 8, query: {
-							type: PhysQueryType.SweepProjectile, entityId: 21,
+						operation: EPhysOpType.Query, queryId: 8, query: {
+							type: EPhysQueryType.SweepProjectile, entityId: 21,
 							position: [0, 0, 2], velocity: [0, 1, 0], dt: 0.1,
 							radius: 0.2, layer: 1, mask: -1,
 						},
 					},
 					{
-						operation: PhysOpType.SetAwake, entityId: 21,
+						operation: EPhysOpType.SetAwake, entityId: 21,
 						awake: true,
 					},
 				);
@@ -421,7 +421,7 @@ describe(
 					.toEqual( [0, 1, 0, 0, 0, 0] );
 
 				apply( {
-					operation: PhysOpType.SetPose, entityId: 30,
+					operation: EPhysOpType.SetPose, entityId: 30,
 					transform: [0, 5, 0, 0, upright, 0, upright],
 				} );
 				expect( bridge.SetBodyPose ).toHaveBeenLastCalledWith(
@@ -442,16 +442,16 @@ describe(
 
 				apply(
 					{
-						operation: PhysOpType.SpawnBody,
+						operation: EPhysOpType.SpawnBody,
 						entityId: 1,
-						bodyType: PhysBodyType.Static,
+						bodyType: EPhysBodyType.Static,
 						shape: Box,
 						transform: Identity,
 						layer: 1,
 						mask: -1,
-						objectKind: PhysObjectKind.Solid,
+						objectKind: EPhysObjectKind.Solid,
 					},
-					{ operation: PhysOpType.Sync, token: 5 },
+					{ operation: EPhysOpType.Sync, token: 5 },
 				);
 				expect( log.error ).toHaveBeenCalled();
 				expect( String( log.error.mock.calls[0]![0] ) )
@@ -466,13 +466,13 @@ describe(
 				+ "call; unknown ids are ignored",
 				() => {
 					const { bridge, apply, spawn } = Setup();
-					spawn( 1, PhysBodyType.Static );
-					spawn( 2, PhysBodyType.Dynamic, Box, { mass: 2 } );
+					spawn( 1, EPhysBodyType.Static );
+					spawn( 2, EPhysBodyType.Dynamic, Box, { mass: 2 } );
 
 					apply(
-						{ operation: PhysOpType.RemoveBody, entityId: 1 },
-						{ operation: PhysOpType.RemoveBody, entityId: 2 },
-						{ operation: PhysOpType.RemoveBody, entityId: 99 },
+						{ operation: EPhysOpType.RemoveBody, entityId: 1 },
+						{ operation: EPhysOpType.RemoveBody, entityId: 2 },
+						{ operation: EPhysOpType.RemoveBody, entityId: 99 },
 					);
 					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
 					expect( bridge.RemoveBody ).toHaveBeenCalledTimes( 1 );
@@ -481,8 +481,8 @@ describe(
 
 			it( "spawning an entity id twice replaces the old body", () => {
 				const { bridge, spawn } = Setup();
-				spawn( 1, PhysBodyType.Dynamic );
-				spawn( 1, PhysBodyType.Dynamic );
+				spawn( 1, EPhysBodyType.Dynamic );
+				spawn( 1, EPhysBodyType.Dynamic );
 				expect( bridge.RemoveBody ).toHaveBeenCalledTimes( 1 );
 				expect( bridge.AddDynamicBody ).toHaveBeenCalledTimes( 2 );
 			} );
@@ -493,10 +493,10 @@ describe(
 				+ "is passed through",
 				() => {
 					const { bridge, spawn } = Setup();
-					spawn( 1, PhysBodyType.Dynamic );
+					spawn( 1, EPhysBodyType.Dynamic );
 					spawn(
 						2,
-						PhysBodyType.Dynamic,
+						EPhysBodyType.Dynamic,
 						Box,
 						{ mass: 5, continuousDetection: true },
 					);
@@ -517,26 +517,26 @@ describe(
 				+ "position); statics and unknown ids are ignored",
 				() => {
 					const { bridge, apply, spawn } = Setup();
-					spawn( 1, PhysBodyType.Static );
+					spawn( 1, EPhysBodyType.Static );
 					spawn(
 						2,
-						PhysBodyType.Kinematic,
+						EPhysBodyType.Kinematic,
 						Capsule,
-						{ objectKind: PhysObjectKind.Character },
+						{ objectKind: EPhysObjectKind.Character },
 					);
 					apply(
 						{
-							operation: PhysOpType.SetPose,
+							operation: EPhysOpType.SetPose,
 							entityId: 1,
 							transform: Identity,
 						},
 						{
-							operation: PhysOpType.SetPose,
+							operation: EPhysOpType.SetPose,
 							entityId: 99,
 							transform: Identity,
 						},
 						{
-							operation: PhysOpType.SetPose,
+							operation: EPhysOpType.SetPose,
 							entityId: 2,
 							transform: [4, 5, 6, 0, 0, 0, 1],
 						},
@@ -547,7 +547,7 @@ describe(
 
 					apply(
 						{
-							operation: PhysOpType.MoveCharacter,
+							operation: EPhysOpType.MoveCharacter,
 							entityId: 2,
 							velocity: [0, 0, 0],
 							layer: 1,
@@ -577,30 +577,30 @@ describe(
 							calls.push( `pose ${ handle }` );
 						},
 					);
-					spawn( 1, PhysBodyType.Kinematic );
+					spawn( 1, EPhysBodyType.Kinematic );
 					spawn(
 						2,
-						PhysBodyType.Kinematic,
+						EPhysBodyType.Kinematic,
 						Capsule,
-						{ objectKind: PhysObjectKind.Character },
+						{ objectKind: EPhysObjectKind.Character },
 					);
 					apply(
 						{
-							operation: PhysOpType.SetPose,
+							operation: EPhysOpType.SetPose,
 							entityId: 1,
 							transform: [1, 0, 0, 0, 0, 0, 1],
 						},
 					);
 					apply(
 						{
-							operation: PhysOpType.SetKinematicTarget,
+							operation: EPhysOpType.SetKinematicTarget,
 							entityId: 1,
 							transform: [2, 0, 0, 0, 0, 0, 1],
 						},
 					);
 					apply(
 						{
-							operation: PhysOpType.MoveCharacter,
+							operation: EPhysOpType.MoveCharacter,
 							entityId: 2,
 							velocity: [1, 0, 0],
 							layer: 1,
@@ -630,28 +630,28 @@ describe(
 				+ "body first and ignore unknown / static ids",
 				() => {
 					const { bridge, apply, spawn } = Setup();
-					spawn( 1, PhysBodyType.Dynamic );
-					spawn( 2, PhysBodyType.Static );
+					spawn( 1, EPhysBodyType.Dynamic );
+					spawn( 2, EPhysBodyType.Static );
 
 					apply(
 						{
-							operation: PhysOpType.SetLinearVelocity,
+							operation: EPhysOpType.SetLinearVelocity,
 							entityId: 1,
 							velocity: [1, 2, 3],
 						},
 						{
-							operation: PhysOpType.SetAngularVelocity,
+							operation: EPhysOpType.SetAngularVelocity,
 							entityId: 1,
 							velocity: [4, 5, 6],
 						},
 						{
-							operation: PhysOpType.ApplyImpulse,
+							operation: EPhysOpType.ApplyImpulse,
 							entityId: 1,
 							impulse: [7, 8, 9],
 							offset: [1, 1, 1],
 						},
 						{
-							operation: PhysOpType.SetAwake,
+							operation: EPhysOpType.SetAwake,
 							entityId: 1,
 							awake: false,
 						},
@@ -678,28 +678,28 @@ describe(
 					bridge.SetAwakeState!.mockClear();
 					apply(
 						{
-							operation: PhysOpType.SetLinearVelocity,
+							operation: EPhysOpType.SetLinearVelocity,
 							entityId: 2,
 							velocity: [1, 1, 1],
 						},
 						{
-							operation: PhysOpType.SetLinearVelocity,
+							operation: EPhysOpType.SetLinearVelocity,
 							entityId: 99,
 							velocity: [1, 1, 1],
 						},
 						{
-							operation: PhysOpType.SetAngularVelocity,
+							operation: EPhysOpType.SetAngularVelocity,
 							entityId: 99,
 							velocity: [1, 1, 1],
 						},
 						{
-							operation: PhysOpType.ApplyImpulse,
+							operation: EPhysOpType.ApplyImpulse,
 							entityId: 99,
 							impulse: [1, 1, 1],
 							offset: [0, 0, 0],
 						},
 						{
-							operation: PhysOpType.SetAwake,
+							operation: EPhysOpType.SetAwake,
 							entityId: 99,
 							awake: true,
 						},
@@ -713,10 +713,10 @@ describe(
 					+ "ignored",
 				() => {
 					const { bridge, apply, spawn, world } = Setup();
-					spawn( 1, PhysBodyType.Dynamic );
+					spawn( 1, EPhysBodyType.Dynamic );
 					apply(
 						{
-							operation: PhysOpType.MoveCharacter,
+							operation: EPhysOpType.MoveCharacter,
 							entityId: 1,
 							velocity: [1, 0, 0],
 							layer: 1,
@@ -733,20 +733,20 @@ describe(
 			it( "builds every kind, caching only the primitive ones", () => {
 				const { bridge, spawn } = Setup();
 				const sphere: PhysicsShapeDescriptor = {
-					shape: PhysShape.Sphere,
+					shape: EPhysShape.Sphere,
 					radius: 1,
 				};
 				const cylinder: PhysicsShapeDescriptor = {
-					shape: PhysShape.Cylinder,
+					shape: EPhysShape.Cylinder,
 					radius: 1,
 					height: 2,
 				};
 				const hull: PhysicsShapeDescriptor = {
-					shape: PhysShape.ConvexHull,
+					shape: EPhysShape.ConvexHull,
 					points: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				};
 				const mesh: PhysicsShapeDescriptor = {
-					shape: PhysShape.TriangleMesh,
+					shape: EPhysShape.TriangleMesh,
 					vertices: [0, 0, 0, 1, 0, 0, 0, 0, 1],
 					scale: [2, 2, 2],
 				};
@@ -761,10 +761,10 @@ describe(
 					hull,
 					hull,
 				].entries() ) {
-					spawn( i + 1, PhysBodyType.Static, shape );
+					spawn( i + 1, EPhysBodyType.Static, shape );
 				}
-				spawn( 20, PhysBodyType.Static, mesh );
-				spawn( 21, PhysBodyType.Static, mesh );
+				spawn( 20, EPhysBodyType.Static, mesh );
+				spawn( 21, EPhysBodyType.Static, mesh );
 
 				expect( bridge.AddSphereShape ).toHaveBeenCalledTimes( 1 );
 				expect( bridge.AddCylinderShape ).toHaveBeenCalledTimes( 1 );
@@ -775,7 +775,7 @@ describe(
 				expect( bridge.AddTriangleMeshShape!.mock.calls[0] )
 					.toEqual(
 						[
-							mesh.shape === PhysShape.TriangleMesh
+							mesh.shape === EPhysShape.TriangleMesh
 								? mesh.vertices
 								: [],
 							2,
@@ -793,13 +793,13 @@ describe(
 				+ "one excludes nothing)",
 				() => {
 					const { bridge, apply, spawn, replies } = Setup();
-					spawn( 1, PhysBodyType.Dynamic );
+					spawn( 1, EPhysBodyType.Dynamic );
 					const query = (
 						excludeEntityId?: number,
 					): PhysicsCommand => ( {
-						operation: PhysOpType.Query, queryId: 1,
+						operation: EPhysOpType.Query, queryId: 1,
 						query: {
-							type: PhysQueryType.SweepSphere,
+							type: EPhysQueryType.SweepSphere,
 							origin: [0, 1, 0],
 							direction: [0, 0, -1],
 							maxDistance: 10,
@@ -836,14 +836,14 @@ describe(
 					const { world, bridge, apply, spawn, replies } = Setup();
 					spawn(
 						1,
-						PhysBodyType.Kinematic,
+						EPhysBodyType.Kinematic,
 						Box,
-						{ objectKind: PhysObjectKind.Projectile },
+						{ objectKind: EPhysObjectKind.Projectile },
 					);
 					const sweep = ( entityId: number ): PhysicsCommand => ( {
-						operation: PhysOpType.Query, queryId: entityId,
+						operation: EPhysOpType.Query, queryId: entityId,
 						query: {
-							type: PhysQueryType.SweepProjectile,
+							type: EPhysQueryType.SweepProjectile,
 							entityId,
 							position: [1, 2, 3],
 							velocity: [0, 0, -50],
@@ -879,18 +879,18 @@ describe(
 
 			it( "awake state of a body, or false for an unknown one", () => {
 				const { bridge, apply, spawn, replies } = Setup();
-				spawn( 1, PhysBodyType.Dynamic );
+				spawn( 1, EPhysBodyType.Dynamic );
 				bridge.GetAwakeState!.mockReturnValueOnce( false );
 				apply(
 					{
-						operation: PhysOpType.Query,
+						operation: EPhysOpType.Query,
 						queryId: 1,
-						query: { type: PhysQueryType.AwakeState, entityId: 1 },
+						query: { type: EPhysQueryType.AwakeState, entityId: 1 },
 					},
 					{
-						operation: PhysOpType.Query,
+						operation: EPhysOpType.Query,
 						queryId: 2,
-						query: { type: PhysQueryType.AwakeState, entityId: 99 },
+						query: { type: EPhysQueryType.AwakeState, entityId: 99 },
 					},
 				);
 				expect( Answers( replies ).map( ( [, a] ) => a[0] ) )
@@ -902,10 +902,10 @@ describe(
 			"ResetWorld recreates the bridge world and forgets every body",
 			() => {
 				const { bridge, apply, spawn, world } = Setup();
-				spawn( 1, PhysBodyType.Dynamic );
+				spawn( 1, EPhysBodyType.Dynamic );
 				apply(
 					{
-						operation: PhysOpType.ResetWorld,
+						operation: EPhysOpType.ResetWorld,
 						settings: {
 							gravity: [0, -5, 0],
 							velocityIterations: 4,
@@ -920,7 +920,7 @@ describe(
 					.toHaveBeenLastCalledWith( 0, -5, 0, 4, 2, false, 0.5, 3 );
 				apply(
 					{
-						operation: PhysOpType.SetLinearVelocity,
+						operation: EPhysOpType.SetLinearVelocity,
 						entityId: 1,
 						velocity: [1, 1, 1],
 					},
@@ -962,11 +962,11 @@ describe(
 					+ "body there with the velocity that takes it there",
 				() => {
 					const { bridge, apply, spawn, world } = Setup();
-					spawn( 1, PhysBodyType.Kinematic );
+					spawn( 1, EPhysBodyType.Kinematic );
 					const half = Math.SQRT1_2;
 					apply(
 						{
-							operation: PhysOpType.SetKinematicTarget,
+							operation: EPhysOpType.SetKinematicTarget,
 							entityId: 1,
 							transform: [0, 0, 2, 0, half, 0, half],
 						},
@@ -983,7 +983,7 @@ describe(
 					// a body that isn't there: nothing is sent
 					apply(
 						{
-							operation: PhysOpType.SetKinematicTarget,
+							operation: EPhysOpType.SetKinematicTarget,
 							entityId: 99,
 							transform: [0, 0, 0, 0, 0, 0, 1],
 						},
@@ -998,7 +998,7 @@ describe(
 				+ "layout is 14 doubles",
 				() => {
 					const { bridge, spawn, world } = Setup();
-					spawn( 1, PhysBodyType.Dynamic );
+					spawn( 1, EPhysBodyType.Dynamic );
 					// two body ids nobody registered
 					bridge.Step!.mockReturnValueOnce(
 						BridgeView( Float64Array.from( [
@@ -1023,7 +1023,7 @@ describe(
 					// a buffer too small for a body's row: not taken
 					const small = new ArrayBuffer( 8 );
 
-					spawn( 1, PhysBodyType.Dynamic );
+					spawn( 1, EPhysBodyType.Dynamic );
 					world.ReturnBuffers( [ small ] );
 					bridge.Step!.mockReturnValueOnce( BridgeView(
 						Float64Array.from(
@@ -1055,10 +1055,10 @@ describe(
 				const t = Setup();
 				t.spawn(
 					10,
-					PhysBodyType.Kinematic,
+					EPhysBodyType.Kinematic,
 					Capsule,
 					{
-						objectKind: PhysObjectKind.Character,
+						objectKind: EPhysObjectKind.Character,
 						transform: [0, 1, 0, 0, 0, 0, 1],
 					},
 				);
@@ -1067,7 +1067,7 @@ describe(
 			const move = (
 				v: [number, number, number] = [0, 0, -5],
 			): PhysicsCommand => ( {
-				operation: PhysOpType.MoveCharacter,
+				operation: EPhysOpType.MoveCharacter,
 				entityId: 10,
 				velocity: v,
 				layer: 2,
@@ -1115,8 +1115,8 @@ describe(
 				() => {
 					const { bridge, apply, spawn, world } = Character();
 					// a moving platform
-					spawn( 20, PhysBodyType.Kinematic );
-					spawn( 21, PhysBodyType.Static );          // level geometry
+					spawn( 20, EPhysBodyType.Kinematic );
+					spawn( 21, EPhysBodyType.Static );          // level geometry
 					const stand = ( ground: number, onFloor = 1 ): void => {
 						bridge.MoveCharacter!.mockReturnValueOnce(
 							[0, 1, 0, onFloor, 0, 1, 0, ground, 0, 0, 0],
@@ -1159,22 +1159,22 @@ describe(
 			() => {
 				const { apply, replies, world, spawn } = Setup();
 				const awake = ( queryId: number ): PhysicsCommand => ( {
-					operation: PhysOpType.Query,
+					operation: EPhysOpType.Query,
 					queryId,
-					query: { type: PhysQueryType.AwakeState, entityId: 99 },
+					query: { type: EPhysQueryType.AwakeState, entityId: 99 },
 				} );
 				const ids = Array.from( { length: 20 }, ( _, i ) => i + 1 );
 
 				apply(
 					...ids.map( awake ),
-					{ operation: PhysOpType.Sync, token: 5 },
+					{ operation: EPhysOpType.Sync, token: 5 },
 					awake( 30 ),
 				);
 				expect( replies.map( ( r ) => r.state ) ).toEqual(
 					[
-						PhysState.QueryResult,
-						PhysState.SyncAck,
-						PhysState.QueryResult,
+						EPhysState.QueryResult,
+						EPhysState.SyncAck,
+						EPhysState.QueryResult,
 					],
 				);
 				expect( Answers( replies ).map( ( [id] ) => id ) )
@@ -1193,11 +1193,11 @@ describe(
 					.toBe( used );
 
 				// a body that is there and awake
-				spawn( 1, PhysBodyType.Dynamic );
+				spawn( 1, EPhysBodyType.Dynamic );
 				apply( {
-					operation: PhysOpType.Query,
+					operation: EPhysOpType.Query,
 					queryId: 50,
-					query: { type: PhysQueryType.AwakeState, entityId: 1 },
+					query: { type: EPhysQueryType.AwakeState, entityId: 1 },
 				} );
 				expect( Answers( replies ).at( -1 ) )
 					.toEqual( [50, [1, ...new Array<number>( 11 ).fill( 0 )]] );
@@ -1206,9 +1206,9 @@ describe(
 
 		it( "answers Sync markers", () => {
 			const { apply, replies } = Setup();
-			apply( { operation: PhysOpType.Sync, token: 3 } );
+			apply( { operation: EPhysOpType.Sync, token: 3 } );
 			expect( replies )
-				.toEqual( [{ state: PhysState.SyncAck, token: 3 }] );
+				.toEqual( [{ state: EPhysState.SyncAck, token: 3 }] );
 		} );
 
 		describe( "SDF chunks", () => {
@@ -1216,7 +1216,7 @@ describe(
 				key: string,
 				triangles = 1,
 			): ChunkCommand => ( {
-				operation: PhysOpType.SdfChunk,
+				operation: EPhysOpType.SdfChunk,
 				key,
 				positions: new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] ),
 				indices: new Uint16Array( triangles * 3 ),
@@ -1245,7 +1245,7 @@ describe(
 				expect( bridge.AddStaticBody ).toHaveBeenCalledWith(
 					expect.any( Number ),
 					0, 0, 0, 0, 0, 0, 1,
-					1, -1, 0, PhysObjectKind.Solid,
+					1, -1, 0, EPhysObjectKind.Solid,
 				);
 			} );
 
@@ -1322,7 +1322,7 @@ describe(
 					expect( bridge.RemoveShape ).toHaveBeenCalledTimes( 1 );
 					expect( bridge.AddStaticBody ).toHaveBeenLastCalledWith(
 						expect.any( Number ), 0, 0, 0, 0, 0, 0, 1,
-						1, -1, 21, PhysObjectKind.Solid,
+						1, -1, 21, EPhysObjectKind.Solid,
 					);
 				},
 			);
@@ -1388,10 +1388,10 @@ describe(
 					const { bridge, apply } = Setup();
 
 					apply( Chunk( "a" ), Chunk( "b" ) );
-					apply( { operation: PhysOpType.RemoveSdfChunk, key: "a" } );
+					apply( { operation: EPhysOpType.RemoveSdfChunk, key: "a" } );
 					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
 					// unknown keys: nothing
-					apply( { operation: PhysOpType.RemoveSdfChunk, key: "a" } );
+					apply( { operation: EPhysOpType.RemoveSdfChunk, key: "a" } );
 					expect( bridge.RemoveStatic ).toHaveBeenCalledTimes( 1 );
 
 					bridge.AddIndexedMeshShape!.mockReturnValueOnce( 0 );
@@ -1405,10 +1405,10 @@ describe(
 			// seen from above (facing up); `flip`: facing down (a ceiling)
 			type ChunkCommand = Extract<
 				PhysicsCommand,
-				{ operation: PhysOpType.SdfChunk; }
+				{ operation: EPhysOpType.SdfChunk; }
 			>;
 			const Floor = ( flip = false ): ChunkCommand => ( {
-				operation: PhysOpType.SdfChunk,
+				operation: EPhysOpType.SdfChunk,
 				key: "floor",
 				positions: new Float32Array(
 					[ 0, 1, 0, 0, 1, 4, 4, 1, 0, 4, 1, 4 ],
@@ -1446,8 +1446,8 @@ describe(
 
 					spawn(
 						5,
-						PhysBodyType.Dynamic,
-						{ shape: PhysShape.Sphere, radius: 0.3 },
+						EPhysBodyType.Dynamic,
+						{ shape: EPhysShape.Sphere, radius: 0.3 },
 					);
 					// the underside of a blob (another chunk), then its top; a
 					// chunk elsewhere has no say
@@ -1485,13 +1485,13 @@ describe(
 
 					spawn(
 						5,
-						PhysBodyType.Dynamic,
-						{ shape: PhysShape.Sphere, radius: 0.3 },
+						EPhysBodyType.Dynamic,
+						{ shape: EPhysShape.Sphere, radius: 0.3 },
 					);
 					spawn(
 						6,
-						PhysBodyType.Dynamic,
-						{ shape: PhysShape.Sphere, radius: 0.3 },
+						EPhysBodyType.Dynamic,
+						{ shape: EPhysShape.Sphere, radius: 0.3 },
 					);
 					bridge.GetBodyPose!.mockReturnValue(
 						[ 1, 0.5, 1, 0, 0, 0, 1 ],
@@ -1499,7 +1499,7 @@ describe(
 					apply( Floor() );
 					apply(
 						{
-							operation: PhysOpType.RemoveBody,
+							operation: EPhysOpType.RemoveBody,
 							entityId: 6,
 						} as PhysicsCommand,
 					);
@@ -1559,7 +1559,7 @@ describe(
 				expect( bridge.AddStaticBody ).toHaveBeenCalledWith(
 					expect.any( Number ),
 					0, 0, 0, 0, 0, 0, 1,
-					8, 3, 0, PhysObjectKind.Solid,
+					8, 3, 0, EPhysObjectKind.Solid,
 				);
 				world.HandleSdf( {
 					Type: "chunks", Epoch: 2, Built: [], Removed: [ "a" ],

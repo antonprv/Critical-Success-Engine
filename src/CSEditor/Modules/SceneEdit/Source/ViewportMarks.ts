@@ -3,7 +3,7 @@
 
 import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
-import { RendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
+import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import type { FViewportShape, ViewportMark } from "./EditorViewport";
 import type { TextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
@@ -16,16 +16,16 @@ function verticesColor(value: unknown): [number, number, number] | undefined {
 function ReadMapPrimitive(mesh: Record<string, unknown> | undefined, basis: number): FViewportShape | undefined {
 	if (!mesh) return undefined;
 	const size = verticesColor(mesh.size);
-	if (mesh.shape === RendMesh.Box && size) {
+	if (mesh.shape === ERendMesh.Box && size) {
 		return { Kind: "Box", Size: basis === 2 ? BlenderToLegacyExtents(size) : size };
 	}
-	if (mesh.shape === RendMesh.Sphere && typeof mesh.diameter === "number") {
+	if (mesh.shape === ERendMesh.Sphere && typeof mesh.diameter === "number") {
 		return { Kind: "Sphere", Diameter: mesh.diameter };
 	}
-	if (mesh.shape === RendMesh.Capsule && typeof mesh.radius === "number" && typeof mesh.height === "number") {
+	if (mesh.shape === ERendMesh.Capsule && typeof mesh.radius === "number" && typeof mesh.height === "number") {
 		return { Kind: "Capsule", Radius: mesh.radius, Height: mesh.height };
 	}
-	if (mesh.shape === RendMesh.Cylinder && typeof mesh.diameter === "number" && typeof mesh.height === "number") {
+	if (mesh.shape === ERendMesh.Cylinder && typeof mesh.diameter === "number" && typeof mesh.height === "number") {
 		return { Kind: "Cylinder", Diameter: mesh.diameter, Height: mesh.height };
 	}
 	return undefined;
@@ -46,7 +46,7 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 		const primitive = entity.bMapEntity || renderer?.Type === "CMesh"
 			? ReadMapPrimitive(mesh as Record<string, unknown> | undefined, renderer?.PreviewBasis ?? 2)
 			: undefined;
-		const raw = mesh?.shape === RendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;
+		const raw = mesh?.shape === ERendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;
 		const valid = raw && raw.length >= 9 && raw.length % 9 === 0 && raw.every((n) => typeof n === "number" && Number.isFinite(n));
 		const componentColor = verticesColor(material?.Props.Color ?? renderer?.Props.Color);
 		const vertices = valid && renderer?.PreviewBasis ? (renderer.PreviewBasis === 2 ? BlenderToLegacyPoints(raw as number[]) : [...raw as number[]]) : undefined;
@@ -55,7 +55,7 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 			vertices.forEach((value, index) => { const axis = index % 3; min[axis] = Math.min(min[axis]!, value); max[axis] = Math.max(max[axis]!, value); });
 			return { Center: min.map((value, axis) => (value + max[axis]!) / 2) as [number, number, number], Size: min.map((value, axis) => Math.max(0.01, max[axis]! - value)) as [number, number, number] };
 		})() : undefined;
-		const gltf = mesh?.shape === RendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
+		const gltf = mesh?.shape === ERendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 			? { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } : undefined;
 		if (entity.bMapEntity && !primitive && !vertices && !gltf) continue;
 		marks.push({

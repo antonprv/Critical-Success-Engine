@@ -6,11 +6,11 @@ import {
 	WithTimeout,
 } from "../../../../Core/Source/Engine/Core/SyncTracker.ts";
 import {
-	PhysBodyType,
+	EPhysBodyType,
 } from "../../../../Core/Source/Workers/Common/CommonEnums.ts";
 import type { FWorldInstanceContext, IWorldInstancePreparer } from "./Index.ts";
 
-type StaticBody = SpawnBodyArgs & { bodyType: PhysBodyType.Static };
+type StaticBody = SpawnBodyArgs & { bodyType: EPhysBodyType.Static };
 
 type CollisionService = Pick<PhysicsService, "Failed" | "RemoveBody" | "Sync">;
 type BodyResolver = ( context: FWorldInstanceContext ) => readonly StaticBody[];
@@ -57,7 +57,7 @@ function CollisionPreparer(
 		const owned: number[] = [];
 
 		if ( bodies.some(
-			( { bodyType } ) => bodyType !== PhysBodyType.Static,
+			( { bodyType } ) => bodyType !== EPhysBodyType.Static,
 		) ) {
 			throw new Error( "World collision requires static bodies" );
 		}

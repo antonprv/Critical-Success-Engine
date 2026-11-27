@@ -10,7 +10,7 @@ import {
 	FixedCamera,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import {
 	Launch,
 	SdfCannon,
@@ -66,7 +66,7 @@ describe( "Native PerfSuite motion", () => {
 				expect(
 					t.Commands()
 						.find(
-							c => c.operation === PhysOpType.SetLinearVelocity,
+							c => c.operation === EPhysOpType.SetLinearVelocity,
 						),
 				)
 					.toMatchObject(
@@ -152,7 +152,7 @@ describe( "Native PerfSuite motion", () => {
 			);t.world.FlushLifecycle();
 			expect( t.Commands().map( c => c.operation ) )
 				.toEqual(
-					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
+					[EPhysOpType.SpawnBody, EPhysOpType.SetLinearVelocity],
 				);
 			pool.Release( first );
 			const again = pool.Acquire(
@@ -166,7 +166,7 @@ describe( "Native PerfSuite motion", () => {
 			expect( again ).toBe( first );
 			expect(
 				t.Commands()
-					.find( c => c.operation === PhysOpType.SetLinearVelocity ),
+					.find( c => c.operation === EPhysOpType.SetLinearVelocity ),
 			).toMatchObject( { velocity: [-7, 13, -11] } );
 			again.RequireComponent( Launch ).Update( .05 );
 			expect( again.Active ).toBe( true );

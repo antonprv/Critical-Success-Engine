@@ -7,7 +7,7 @@ import {
 	PhysicsService, SweepHit,
 } from "../Source/Engine/Services/PhysicsService";
 import {
-	PhysOpType, PhysState,
+	EPhysOpType, EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import { Answer, SentCommands } from "./SentCommands";
 
@@ -41,7 +41,7 @@ describe( "Blender physics queries", () => {
 			service.Flush();
 			const command = commands().at( -1 );
 
-			if ( command?.operation !== PhysOpType.Query ) {
+			if ( command?.operation !== EPhysOpType.Query ) {
 				throw new Error( "Expected query" );
 			}
 			return command.queryId;
@@ -52,11 +52,11 @@ describe( "Blender physics queries", () => {
 
 		expect( hit.Pending ).toBe( false );
 		expect( hit.Hit ).toBe( false );
-		if ( sync?.operation !== PhysOpType.Sync ) {
+		if ( sync?.operation !== EPhysOpType.Sync ) {
 			throw new Error( "Expected reset sync" );
 		}
 		service.HandleMessage( {
-			state: PhysState.SyncAck, token: sync.token,
+			state: EPhysState.SyncAck, token: sync.token,
 		} );
 		await reset;
 		const newId = sweep();
@@ -94,7 +94,7 @@ describe( "Blender physics queries", () => {
 				position: [2, 5, -3], velocity: legacy( d ), dt: 0.5,
 			} } );
 			for ( const command of pair.reverse() ) {
-				if ( command!.operation !== PhysOpType.Query ) {
+				if ( command!.operation !== EPhysOpType.Query ) {
 					throw new Error( "Expected query" );
 				}
 				const answer = Answer( { queryId: command.queryId, result: {
@@ -102,7 +102,7 @@ describe( "Blender physics queries", () => {
 					normal: d, distance: 4, hitEntityId: 10,
 				} } );
 
-				if ( answer.state !== PhysState.QueryResult ) {
+				if ( answer.state !== EPhysState.QueryResult ) {
 					throw new Error( "Expected answer" );
 				}
 				const copy = answer.results.slice();
@@ -154,7 +154,7 @@ describe( "Blender physics queries", () => {
 					origin: old ? [2, 3, 5] : [2, 5, -3],
 					direction: old ? [...d] : legacy( d ),
 				} } );
-				if ( command.operation !== PhysOpType.Query ) {
+				if ( command.operation !== EPhysOpType.Query ) {
 					throw new Error( "Expected query" );
 				}
 				service.HandleMessage(
@@ -188,7 +188,7 @@ describe( "Blender physics queries", () => {
 		expect( command ).toMatchObject( { query: {
 			position: [2, 3, 5], velocity: [7, 11, 13],
 		} } );
-		if ( command.operation !== PhysOpType.Query ) {
+		if ( command.operation !== EPhysOpType.Query ) {
 			throw new Error( "Expected query" );
 		}
 		service.HandleMessage( Answer( { queryId: command.queryId, result: {

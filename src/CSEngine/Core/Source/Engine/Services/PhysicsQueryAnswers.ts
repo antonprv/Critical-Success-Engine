@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysQueryType } from "../../Workers/Common/CommonEnums";
+import { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	PhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -66,12 +66,12 @@ function ReadVectorInto(
 }
 
 export function ReadPhysicsQueryAnswer(
-	type: PhysQueryType,
+	type: EPhysQueryType,
 	r: Float64Array,
 	a: number,
 	legacy: boolean,
 ): PhysicsQueryResult {
-	if ( type === PhysQueryType.AwakeState ) {
+	if ( type === EPhysQueryType.AwakeState ) {
 		return { awake: r[a + 1] === 1 };
 	}
 	const hit = {
@@ -82,7 +82,7 @@ export function ReadPhysicsQueryAnswer(
 		hitEntityId: r[a + 12]!,
 	};
 
-	return type === PhysQueryType.SweepSphere
+	return type === EPhysQueryType.SweepSphere
 		? { ...hit, distance: r[a + 11]! }
 		: hit;
 }

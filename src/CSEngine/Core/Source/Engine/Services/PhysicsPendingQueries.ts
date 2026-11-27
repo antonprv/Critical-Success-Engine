@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { TaskCompletionSource, type Task } from "@cse/task";
-import type { PhysQueryType } from "../../Workers/Common/CommonEnums";
+import type { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	PhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -14,7 +14,7 @@ import {
 } from "./PhysicsQueryAnswers";
 
 interface PendingQuery {
-	type: PhysQueryType;
+	type: EPhysQueryType;
 	legacy: boolean;
 	source: TaskCompletionSource<PhysicsQueryResult>;
 }
@@ -57,7 +57,7 @@ export class PhysicsPendingQueries {
 
 	/** A query id, its answer awaited through a task. */
 	public Ask<T extends PhysicsQueryResult>(
-		type: PhysQueryType,
+		type: EPhysQueryType,
 		legacy = false,
 	): [number, Task<T>] {
 		const queryId = this._nextQueryId++;

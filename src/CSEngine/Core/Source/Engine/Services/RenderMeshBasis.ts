@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { RendMesh } from "../../Workers/Common/CommonEnums";
+import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
 	MeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
@@ -18,11 +18,11 @@ import {
  */
 export function LegacyRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
 	switch ( mesh.shape ) {
-		case RendMesh.Box: return {
+		case ERendMesh.Box: return {
 			...mesh,
 			size: BlenderToLegacyExtents( mesh.size ),
 		};
-		case RendMesh.Triangles: return {
+		case ERendMesh.Triangles: return {
 			...mesh,
 			vertices: BlenderToLegacyPoints( mesh.vertices ),
 		};
@@ -33,11 +33,11 @@ export function LegacyRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
 /** Copy version-1 authored mesh geometry to native Blender axes. */
 export function NativeRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
 	switch ( mesh.shape ) {
-		case RendMesh.Box: return {
+		case ERendMesh.Box: return {
 			...mesh,
 			size: LegacyToBlenderExtents( mesh.size ),
 		};
-		case RendMesh.Triangles: return {
+		case ERendMesh.Triangles: return {
 			...mesh,
 			vertices: LegacyToBlenderPoints( mesh.vertices ),
 		};

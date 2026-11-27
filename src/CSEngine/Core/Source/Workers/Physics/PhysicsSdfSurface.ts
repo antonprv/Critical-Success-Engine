@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { SdfAppliedState, SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
-import { PhysObjectKind, PhysOpType } from "../Common/CommonEnums";
+import { EPhysObjectKind, EPhysOpType } from "../Common/CommonEnums";
 import type { PhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
@@ -126,7 +126,7 @@ export class PhysicsSdfSurface {
 	private SetStreamedSdfChunkInternal( chunk: SdfPhysicsChunk, zUp: boolean ): void {
 		const rotation = Number( zUp ) - Number( chunk.Basis === "blender" );
 		this.SetSdfChunk( {
-			operation: PhysOpType.SdfChunk,
+			operation: EPhysOpType.SdfChunk,
 			key: chunk.Key,
 			positions: chunk.Positions,
 			indices: chunk.Indices,
@@ -141,7 +141,7 @@ export class PhysicsSdfSurface {
 	 * its id, bodies resting on it wake up) and frees the old mesh.
 	 */
 	public SetSdfChunk(
-		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
+		command: Extract<PhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
 		// Signed quarter turns about X from the geometry's basis to the solver.
 		rotation = 0,
 	): void {
@@ -182,7 +182,7 @@ export class PhysicsSdfSurface {
 			staticId = this._bridge.AddStaticBody(
 				shapeId, 0, 0, 0,
 				rotation * Math.SQRT1_2, 0, 0, rotation ? Math.SQRT1_2 : 1,
-				layer, mask, command.ownerId, PhysObjectKind.Solid,
+				layer, mask, command.ownerId, EPhysObjectKind.Solid,
 			);
 		}
 		if ( chunk && !sameGeometry ) {

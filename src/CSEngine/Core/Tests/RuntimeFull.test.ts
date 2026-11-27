@@ -16,10 +16,10 @@ import {
 	EGameLogicMsg,
 	EInputEvtType,
 	EMenuMode,
-	PhysOpType,
-	PhysState,
+	EPhysOpType,
+	EPhysState,
 	ERenderMsg,
-	RendOpType,
+	ERendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { UiController } from "../Source/Workers/Ui/UiController";
@@ -133,7 +133,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			)
 				.toContain( "Starting physics" );
 
-			harness.physics.Receive( { state: PhysState.Ready } );
+			harness.physics.Receive( { state: EPhysState.Ready } );
 			await harness.Pump();
 			await boot;
 			expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBe( "a" );
@@ -170,7 +170,7 @@ describe( "GameLogicRuntime - the corners", () => {
 		);
 		const boot = harness.runtime.Boot();
 		harness.render.Receive( { type: ERenderMsg.Ready } );
-		harness.physics.Receive( { state: PhysState.Failed, message: "404" } );
+		harness.physics.Receive( { state: EPhysState.Failed, message: "404" } );
 		await harness.Pump();
 		await boot;
 		expect( messages( harness.ui, EUiMsg.Toast )[0]!["message"] )
@@ -251,8 +251,8 @@ describe( "GameLogicRuntime - the corners", () => {
 			);
 			const frame = harness.render.sent.find(
 				( m ) => ( m as {
-					operation: RendOpType;
-				} ).operation === RendOpType.Frame,
+					operation: ERendOpType;
+				} ).operation === ERendOpType.Frame,
 			) as { frameId: number; entityCount: number; buffer: ArrayBuffer; };
 			// empty: no poses, no camera
 			expect( frame ).toMatchObject( { frameId: 41, entityCount: 0 } );
@@ -281,7 +281,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			expect( harness.render.sent[0] )
 				.toMatchObject(
 					{
-						operation: RendOpType.Frame,
+						operation: ERendOpType.Frame,
 						frameId: 7,
 						entityCount: 0,
 						buffer: new ArrayBuffer( 0 ),
@@ -307,7 +307,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			const batches = harness.physics.sent;
 			expect( batches ).toHaveLength( 1 );
 			expect( SentCommands( batches[0] ).map( ( c ) => c.operation ) )
-				.toEqual( [PhysOpType.SetAwake, PhysOpType.SetAwake] );
+				.toEqual( [EPhysOpType.SetAwake, EPhysOpType.SetAwake] );
 		},
 	);
 } );
@@ -402,7 +402,7 @@ describe( "SceneManager - an SDF scene", () => {
 		);
 		const boot = harness.runtime.Boot();
 		harness.render.Receive( { type: ERenderMsg.Ready } );
-		harness.physics.Receive( { state: PhysState.Ready } );
+		harness.physics.Receive( { state: EPhysState.Ready } );
 		for ( let i = 0; i < 10; i++ ) {
 			await vi.advanceTimersByTimeAsync( 0 );
 			harness.AckSyncs();
@@ -436,7 +436,7 @@ describe( "SceneManager - an SDF scene", () => {
 		const boot = harness.runtime.Boot();
 
 		harness.render.Receive( { type: ERenderMsg.Ready } );
-		harness.physics.Receive( { state: PhysState.Ready } );
+		harness.physics.Receive( { state: EPhysState.Ready } );
 		for ( let i = 0; i < 10; i++ ) {
 			await vi.advanceTimersByTimeAsync( 0 );
 			harness.AckSyncs();
@@ -465,7 +465,7 @@ describe( "SceneManager - an SDF scene", () => {
 			const boot = harness.runtime.Boot();
 
 			harness.render.Receive( { type: ERenderMsg.Ready } );
-			harness.physics.Receive( { state: PhysState.Ready } );
+			harness.physics.Receive( { state: EPhysState.Ready } );
 			for ( let i = 0; i < 10; i++ ) {
 				await vi.advanceTimersByTimeAsync( 0 );
 				harness.AckSyncs();
@@ -597,8 +597,8 @@ describe( "SceneManager - the corners", () => {
 
 		await vi.waitFor( () => {
 			shaderSync = ( harness.render.sent as Array<{
-				operation: RendOpType; shaders?: boolean; token: number;
-			}> ).find( ( command ) => command.operation === RendOpType.Sync && command.shaders );
+				operation: ERendOpType; shaders?: boolean; token: number;
+			}> ).find( ( command ) => command.operation === ERendOpType.Sync && command.shaders );
 			expect( shaderSync ).toBeDefined();
 		} );
 		expect( harness.runtime.Context.World.FindByName( "B" ) ).toBeDefined();
@@ -648,7 +648,7 @@ describe( "SceneManager - the corners", () => {
 			);
 			const boot = harness.runtime.Boot();
 			harness.render.Receive( { type: ERenderMsg.Ready } );
-			harness.physics.Receive( { state: PhysState.Ready } );
+			harness.physics.Receive( { state: EPhysState.Ready } );
 			// nobody acks the reset
 			await vi.advanceTimersByTimeAsync( 10_000 );
 			await vi.advanceTimersByTimeAsync( 1_000 );

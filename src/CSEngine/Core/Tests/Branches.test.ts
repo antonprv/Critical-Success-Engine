@@ -16,12 +16,12 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Logger } from "../Source/Logging/Logger";
 import {
 	EMenuMode,
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
-	PhysOpType as Op,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysOpType as Op,
+	EPhysShape,
+	EPhysState,
 	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -60,7 +60,7 @@ describe( "a camera looking straight up or down", () => {
 		t.world.FindByName( "Camera" )!
 			.GetComponent( CameraComponent )!.Pitch = 90;
 		const lastMove = () => t.Commands()
-			.filter( ( c ) => c.operation === PhysOpType.MoveCharacter )
+			.filter( ( c ) => c.operation === EPhysOpType.MoveCharacter )
 			.at( -1 ) as { velocity: number[]; } | undefined;
 		const stand = (): void => t.Step(
 			[{ id: player.Id, pos: [0, 1.2, 0] }],
@@ -110,7 +110,7 @@ describe( "GameLogicRuntime boot order", () => {
 				),
 			);
 			harness.render.Receive( { type: ERenderMsg.Ready } );
-			harness.physics.Receive( { state: PhysState.Ready } );
+			harness.physics.Receive( { state: EPhysState.Ready } );
 			const boot = harness.runtime.Boot();
 			await harness.Pump();
 			await boot;
@@ -132,7 +132,7 @@ describe( "GameLogicRuntime start scene", () => {
 		);
 		harness.runtime.StartScene = start;
 		harness.render.Receive( { type: ERenderMsg.Ready } );
-		harness.physics.Receive( { state: PhysState.Ready } );
+		harness.physics.Receive( { state: EPhysState.Ready } );
 		const boot = harness.runtime.Boot();
 		await harness.Pump();
 		await boot;
@@ -202,12 +202,12 @@ describe( "PhysicsWorld edge commands", () => {
 				{
 					operation: Op.SpawnBody,
 					entityId: 1,
-					bodyType: PhysBodyType.Dynamic,
-					shape: { shape: PhysShape.Sphere, radius: 1 },
+					bodyType: EPhysBodyType.Dynamic,
+					shape: { shape: EPhysShape.Sphere, radius: 1 },
 					transform: [0, 0, 0, 0, 0, 0, 1],
 					layer: 1,
 					mask: -1,
-					objectKind: PhysObjectKind.Solid,
+					objectKind: EPhysObjectKind.Solid,
 				},
 				{
 					operation: Op.SetPose,

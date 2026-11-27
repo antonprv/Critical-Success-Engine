@@ -13,9 +13,9 @@ import {
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 import { SilenceConsole } from "./helpers";
@@ -52,12 +52,12 @@ describe( "TriggerArea", () => {
 			t.world.FlushLifecycle();
 
 			const spawn = t.Commands()
-				.find( ( c ) => c.operation === PhysOpType.SpawnBody );
+				.find( ( c ) => c.operation === EPhysOpType.SpawnBody );
 			expect( spawn )
 				.toMatchObject(
 					{
-						bodyType: PhysBodyType.Static,
-						objectKind: PhysObjectKind.Trigger,
+						bodyType: EPhysBodyType.Static,
+						objectKind: EPhysObjectKind.Trigger,
 						layer: ECollisionLayer.Trigger,
 						mask: ECollisionLayer.All,
 					},
@@ -80,14 +80,14 @@ describe( "TriggerArea", () => {
 			t.world.FlushLifecycle();
 			expect(
 				t.Commands()
-					.find( ( c ) => c.operation === PhysOpType.SpawnBody ),
-			).toMatchObject( { bodyType: PhysBodyType.Kinematic } );
+					.find( ( c ) => c.operation === EPhysOpType.SpawnBody ),
+			).toMatchObject( { bodyType: EPhysBodyType.Kinematic } );
 
 			zone.LegacyTransform.Position.Set( 4, 5, 6 );
 			t.Step();
 			expect(
 				t.Commands()
-					.find( ( c ) => c.operation === PhysOpType.SetPose ),
+					.find( ( c ) => c.operation === EPhysOpType.SetPose ),
 			)
 				.toMatchObject(
 					{ entityId: zone.Id, transform: [4, 5, 6, 0, 0, 0, 1] },
@@ -102,7 +102,7 @@ describe( "TriggerArea", () => {
 		t.Commands();
 		t.Step();
 		expect(
-			t.Commands().some( ( c ) => c.operation === PhysOpType.SetPose ),
+			t.Commands().some( ( c ) => c.operation === EPhysOpType.SetPose ),
 		).toBe( false );
 	} );
 

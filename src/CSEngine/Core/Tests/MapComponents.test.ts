@@ -4,7 +4,7 @@ import { CMaterial } from "../Source/Engine/Components/Material";
 import { ResolveMapMesh } from "../Source/Engine/Components/MapMeshSelection";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { IsMapModelPath } from "../Source/Engine/Projects/MapModelPath";
-import { RendMesh, RendOpType } from "../Source/Workers/Common/CommonEnums";
+import { ERendMesh, ERendOpType } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 it( "spawns the selected mesh and material on the same ECS entity", () => {
@@ -16,10 +16,10 @@ it( "spawns the selected mesh and material on the same ECS entity", () => {
 	const mesh = entity.RequireComponent( CMesh );
 
 	world.FlushLifecycle();
-	expect( mesh.Mesh ).toEqual( { shape: RendMesh.Sphere, diameter: 1 } );
+	expect( mesh.Mesh ).toEqual( { shape: ERendMesh.Sphere, diameter: 1 } );
 	expect( mesh.Color ).toEqual( [0.3, 0.5, 0.7] );
 	expect( ports.render.sent[0] ).toMatchObject( {
-		operation: RendOpType.SpawnEntity, color: [0.3, 0.5, 0.7],
+		operation: ERendOpType.SpawnEntity, color: [0.3, 0.5, 0.7],
 	} );
 
 	entity.RequireComponent( CMaterial ).SetColor( [0.2, 0.4, 0.6] );
@@ -30,12 +30,12 @@ it( "spawns the selected mesh and material on the same ECS entity", () => {
 } );
 
 it( "resolves presets and project glTF paths for both map views", () => {
-	expect( ResolveMapMesh( "Box", undefined )?.shape ).toBe( RendMesh.Box );
-	expect( ResolveMapMesh( "Capsule", "" )?.shape ).toBe( RendMesh.Capsule );
-	expect( ResolveMapMesh( "Cylinder", "" )?.shape ).toBe( RendMesh.Cylinder );
+	expect( ResolveMapMesh( "Box", undefined )?.shape ).toBe( ERendMesh.Box );
+	expect( ResolveMapMesh( "Capsule", "" )?.shape ).toBe( ERendMesh.Capsule );
+	expect( ResolveMapMesh( "Cylinder", "" )?.shape ).toBe( ERendMesh.Cylinder );
 	expect( ResolveMapMesh( "missing", "" ) ).toBeNull();
 	expect( ResolveMapMesh( "Box", "Content/Models/Chair.GLTF" ) ).toEqual( {
-		shape: RendMesh.Gltf,
+		shape: ERendMesh.Gltf,
 		rootUrl: "Content/Models/",
 		sceneFilename: "Chair.GLTF",
 	} );

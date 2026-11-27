@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysOpType, type PhysBodyType, type PhysObjectKind,
+	EPhysOpType, type EPhysBodyType, type EPhysObjectKind,
 } from "../../Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand, PhysicsShapeDescriptor,
@@ -17,12 +17,12 @@ import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
 /** Native Blender pose and shape; capsule/cylinder axis is local Z. */
 export interface SpawnBodyArgs {
 	entityId: number;
-	bodyType: PhysBodyType;
+	bodyType: EPhysBodyType;
 	shape: PhysicsShapeDescriptor;
 	transform: FlatTransform;
 	layer: number;
 	mask: number;
-	objectKind?: PhysObjectKind;
+	objectKind?: EPhysObjectKind;
 	mass?: number;
 	continuousDetection?: boolean;
 	renderSlot?: number;
@@ -39,11 +39,11 @@ export function LegacyBodyArgs( args: SpawnBodyArgs ): SpawnBodyArgs {
 /** Builds the wire command after the service assigns the render binding. */
 export function SpawnBodyCommand(
 	args: SpawnBodyArgs,
-	kind: PhysObjectKind,
+	kind: EPhysObjectKind,
 	binding: PhysicsRenderBinding | undefined,
 ): PhysicsCommand {
 	return {
-		operation: PhysOpType.SpawnBody,
+		operation: EPhysOpType.SpawnBody,
 		entityId: args.entityId,
 		bodyType: args.bodyType,
 		shape: args.shape,
@@ -64,7 +64,7 @@ export function SpawnBodyCommand(
 /** Write linear or angular velocity in the worker's legacy basis. */
 export function WriteBodyVelocity(
 	writer: PhysicsCommandWriter,
-	operation: PhysOpType.SetLinearVelocity | PhysOpType.SetAngularVelocity,
+	operation: EPhysOpType.SetLinearVelocity | EPhysOpType.SetAngularVelocity,
 	entityId: number, velocity: Vec3, legacy: boolean,
 ): void {
 	writer.Velocity(
@@ -95,7 +95,7 @@ export class PhysicsBodyPoseCommands {
 	}
 
 	public Write(
-		operation: PhysOpType.SetPose | PhysOpType.SetKinematicTarget,
+		operation: EPhysOpType.SetPose | EPhysOpType.SetKinematicTarget,
 		entityId: number, transform: FlatTransform, legacy: boolean,
 	): void {
 		if ( !legacy ) {

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysBodyType } from "../../Workers/Common/CommonEnums";
+import { EPhysBodyType } from "../../Workers/Common/CommonEnums";
 
 /** Changes on spawn and teleport, even when an entity or slot is reused. */
 export interface PhysicsRenderBinding {
@@ -63,11 +63,11 @@ export class PhysicsRenderBindings {
 	 */
 	public Assign(
 		entityId: number,
-		bodyType: PhysBodyType,
+		bodyType: EPhysBodyType,
 		renderSlot: number | undefined,
 	): RenderBindingRecord | undefined {
 		this.Remove( entityId );
-		if ( bodyType !== PhysBodyType.Dynamic
+		if ( bodyType !== EPhysBodyType.Dynamic
 			|| renderSlot === undefined || renderSlot < 0 ) {
 			return undefined;
 		}

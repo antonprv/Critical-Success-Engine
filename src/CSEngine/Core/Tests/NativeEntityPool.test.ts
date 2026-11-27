@@ -9,7 +9,7 @@ import { Shapes } from "../Source/Engine/Core/Shapes";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
 function Close( actual: readonly number[], expected: readonly number[] ): void {
@@ -134,7 +134,7 @@ describe( "Native entity pool placement", () => {
 			expect( Array.from( pose.slice( 0, 3 ) ) ).toEqual( [7, 11, 13] );
 			expect( observed ).toEqual( [[7, 11, 13]] );
 			expect(
-				t.Commands().find( c => c.operation === PhysOpType.SpawnBody ),
+				t.Commands().find( c => c.operation === EPhysOpType.SpawnBody ),
 			)
 				.toMatchObject(
 					{ mass: 4, transform: [7, 13, -11, 0, 0, 0, 1] },

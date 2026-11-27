@@ -9,7 +9,7 @@ import { AnimationClip, BoxGeometry, DataTexture, Vector3, DoubleSide, FrontSide
 import { CsModels, CsScene, GenerateGlsl1, GpuInstanceFloats, GpuInstanceUpload, type CsModel } from "@cse/render";
 import { Logger } from "../Source/Logging/Logger";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
-import { RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import { PhysicsSnapshotWindow } from "../Source/Workers/Render/PhysicsSnapshotWindow";
 import type { PhysicsToRenderMessage } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import { Init, Three } from "./CsrWorkerSceneFixture";
@@ -53,7 +53,7 @@ it( "owns lightmaps through mesh removal, late completion and load failure", asy
 		scene.Csr, async () => ( {} as CsModels ), false, false, null, true, load,
 	);
 	const mesh = {
-		shape: RendMesh.Triangles as const, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+		shape: ERendMesh.Triangles as const, vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 		lightmapUvs: [0, 0, 1, 0, 0, 1],
 		lightmap: {
 			manifestUrl: "/hall.cselight", path: "hall.ktx2",
@@ -106,7 +106,7 @@ describe( "the render worker's scene on CSRender", () => {
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
 		const upload = scene.InstanceUpload!,
 			owner = {};
-		const triangle = { shape: RendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
+		const triangle = { shape: ERendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
 		const forget = vi.spyOn( scene.Csr, "ForgetMaterial" );
 
 		upload.TakeEntitySlot( 11, owner );
@@ -128,7 +128,7 @@ describe( "the render worker's scene on CSRender", () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
 		const upload = scene.InstanceUpload!;
-		const triangle = { shape: RendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
+		const triangle = { shape: ERendMesh.Triangles as const, vertices: [ -1, 0, 0, 1, 0, 0, 0, 1, 0 ] };
 		const flush = () => scene.Csr.BeforeRender.forEach( f => f() );
 
 		registry.Spawn( 1, triangle, [ 3, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 23 );
@@ -178,10 +178,10 @@ describe( "the render worker's scene on CSRender", () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
 		const upload = scene.InstanceUpload!;
-		const box = { shape: RendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
+		const box = { shape: ERendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
 
 		registry.Spawn( 1, box, [ 1, 0, 0, 0, 0, 0, 1 ], undefined, 23 );
-		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
+		registry.Spawn( 2, { shape: ERendMesh.Sphere, diameter: 1 }, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
 		registry.Spawn( 3, box, [ 3, 0, 0, 0, 0, 0, 1 ] );
 		scene.Csr.BeforeRender.forEach( before => before() );
 		const indices = [ upload.Table.Data[23 * 40 + 36]!, upload.Table.Data[7 * 40 + 36]!, upload.Pooled.Table.Data[36]! ];
@@ -207,7 +207,7 @@ describe( "the render worker's scene on CSRender", () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );
 		const upload = scene.InstanceUpload!;
-		const box = { shape: RendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
+		const box = { shape: ERendMesh.Box as const, size: [ 1, 1, 1 ] as [ number, number, number ] };
 		const prepare = () => scene.Csr.BeforeRender.forEach( before => before() );
 		const row = ( slot: number ) => [ upload.Table.Data[slot * 40 + 12], upload.Table.Data[slot * 40 + 28] ];
 
@@ -215,7 +215,7 @@ describe( "the render worker's scene on CSRender", () => {
 		registry.Spawn( 1, box, [ 1, 0, 0, 0, 0, 0, 1 ], undefined, 40 );
 		registry.Spawn( 2, box, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 7 );
 		registry.Spawn( 3, box, [ 9, 0, 0, 0, 0, 0, 1 ] ); // No render slot: compatibility table.
-		registry.Spawn( 4, { shape: RendMesh.Sphere, diameter: 1 }, [ 4, 0, 0, 0, 0, 0, 1 ], undefined, 3 );
+		registry.Spawn( 4, { shape: ERendMesh.Sphere, diameter: 1 }, [ 4, 0, 0, 0, 0, 0, 1 ], undefined, 3 );
 		for ( let i = 0; i < 17; i++ ) {
 			registry.Spawn( 100 + i, box, [ i, 0, 0, 0, 0, 0, 1 ], undefined, 100 + i );
 		}
@@ -229,7 +229,7 @@ describe( "the render worker's scene on CSRender", () => {
 		expect( pools.filter( p => ( p.userData as { cseCovered?: boolean; } ).cseCovered ).length ).toBe( 2 );
 		expect( pools.filter( p => !( p.userData as { cseCovered?: boolean; } ).cseCovered ).length ).toBe( 1 );
 		registry.Remove( 1 ); // Compacts the box pool, never moves the GPU rows.
-		registry.Spawn( 99, { shape: RendMesh.Sphere, diameter: 1 }, [ 42, 0, 0, 0, 0, 0, 1 ], undefined, 40 );
+		registry.Spawn( 99, { shape: ERendMesh.Sphere, diameter: 1 }, [ 42, 0, 0, 0, 0, 0, 1 ], undefined, 40 );
 		prepare();
 		expect( row( 40 ) ).toEqual( [ 42, 42 ] );
 		expect( row( 7 ) ).toEqual( [ 2, 2 ] );
@@ -248,7 +248,7 @@ describe( "the render worker's scene on CSRender", () => {
 		const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), true, false, scene.InstanceUpload );
 		const rows: number[][] = [];
 
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ] );
+		registry.Spawn( 1, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ] );
 		vi.mocked( three.render ).mockImplementation( () => {
 			const data = scene.InstanceUpload!.Pooled.Table.Data;
 
@@ -279,7 +279,7 @@ describe( "the render worker's scene on CSRender", () => {
 
 			rows.push( [ data[12]!, data[28]! ] );
 		} );
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 0 );
+		registry.Spawn( 1, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, [ 1, 0, 0, 0, 0, 0, 1 ], [ 1, 0, 0 ], 0 );
 		scene.RunRenderLoop( () => true );
 		frames.shift()!();
 		registry.ApplyTransformBatch( new Float64Array( [ 0, 5, 0, 0, 0, 0, 0, 1 ] ), 1 );
@@ -787,7 +787,7 @@ describe( "the game's entities in CSRender", () => {
 	}
 
 	const Record = ( slot: number, x: number, id = 42, version = 7 ): number[] => [slot, id, version, x, 0, 0, 0, 0, 0, 1];
-	const Box = { shape: RendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
+	const Box = { shape: ERendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
 	const Bind = ( registry: CsrRegistry, slot = 0, id = 42, version = 7, epoch = 3, firstRaw = 70, firstLogical = 2, enabled = 1 ): void => {
 		registry.BindPhysicsPoses( new Float64Array( [slot, id, version, epoch, firstRaw, firstLogical, enabled] ), 1 );
 	};
@@ -805,7 +805,7 @@ describe( "the game's entities in CSRender", () => {
 		} );
 		const loaded = vi.fn(),
 			forget = vi.spyOn( scene, "ForgetMaterial" ); registry.OnGltfLoaded = loaded;
-		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "static.glb" };
+		const mesh = { shape: ERendMesh.Gltf as const, rootUrl: "/", sceneFilename: "static.glb" };
 		registry.Spawn( 42, mesh, Pose, [ 1, 0, 0 ], 37 ); Bind( registry, 37 );
 		expect( registry.CanUsePhysicsPose( 37, 42, 7, 3, 2, 70 ) ).toBe( false );
 		registry.ApplyTransformBatch( new Float64Array( [37, 9, 8, 7, 0, 0, 0, 1] ), 1 );
@@ -853,7 +853,7 @@ describe( "the game's entities in CSRender", () => {
 			{ scene, loads, registry } = Registry( false, upload );
 		const queued: ( () => void )[] = [],
 			loaded = vi.fn(); registry.Dispatch = run => queued.push( run ); registry.OnGltfLoaded = loaded;
-		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "queued.glb" },
+		const mesh = { shape: ERendMesh.Gltf as const, rootUrl: "/", sceneFilename: "queued.glb" },
 			model = { Root: new Mesh( new BoxGeometry(), new MeshStandardMaterial() ), Animations: [] };
 		registry.Spawn( 1, mesh, Pose, undefined, 3 ); await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( model );
 		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
@@ -880,7 +880,7 @@ describe( "the game's entities in CSRender", () => {
 		if ( mode === "object-normal" ) {
 			material.normalMap = new Texture(); material.normalMapType = ObjectSpaceNormalMap;
 		}
-		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "fallback.glb" }, Pose, undefined, mode === "no-slot" ? -1 : 3 );
+		registry.Spawn( 1, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "fallback.glb" }, Pose, undefined, mode === "no-slot" ? -1 : 3 );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( { Root: root, Animations: mode === "animated" ? [ new AnimationClip() ] : [] } );
 		await vi.waitFor( () => expect( scene.Has( 1 ) ).toBe( true ) );
 		expect( registry.Describe( 1 ) ).toBeNull(); expect( upload.Materials.Count ).toBe( 0 ); registry.Clear(); upload.Dispose();
@@ -900,7 +900,7 @@ describe( "the game's entities in CSRender", () => {
 				throw new Error( "shading failure" );
 			} );
 		}
-		registry.Spawn( 42, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "failed.glb" }, Pose, undefined, 7 ); Bind( registry, 7 );
+		registry.Spawn( 42, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "failed.glb" }, Pose, undefined, 7 ); Bind( registry, 7 );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) ); loads[0]!.resolve( { Root: new Mesh( new BoxGeometry(), new MeshStandardMaterial() ), Animations: [] } );
 		await vi.waitFor( () => expect( error ).toHaveBeenCalled() );
 		expect( error.mock.calls[0]![0] ).toContain( "could not spawn" ); expect( loaded ).not.toHaveBeenCalled();
@@ -981,7 +981,7 @@ describe( "the game's entities in CSRender", () => {
 		const { registry, scene } = Registry( true );
 		const { window, Send } = Snapshots();
 
-		registry.Spawn( 7, { shape: RendMesh.Light, kind: "Point", intensity: 1, range: 2 }, Pose, undefined, 10 );
+		registry.Spawn( 7, { shape: ERendMesh.Light, kind: "Point", intensity: 1, range: 2 }, Pose, undefined, 10 );
 		Bind( registry, 10, 7 );
 		Send( 70, [Record( 10, 9, 7 )] ); Send( 71, [Record( 10, 9, 7 )] ); window.Retain( 1 );
 		registry.ApplyTransformBatch( new Float64Array( [10, 1, 0, 0, 0, 0, 0, 1] ), 1 );
@@ -1119,7 +1119,7 @@ describe( "the game's entities in CSRender", () => {
 	it( "a late glTF uses the newest logic fallback, then direct poses and restoration", async () => {
 		const { registry, scene, loads } = Registry( true );
 		const { window, Send } = Snapshots();
-		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
+		const mesh = { shape: ERendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
 
 		registry.Spawn( 42, mesh, [-2, 0, 0, 0, 0, 0, 1], undefined, 0 ); Bind( registry );
 		Send( 70, [Record( 0, 1 )] ); Send( 71, [Record( 0, 3 )] ); window.Retain( 1 );
@@ -1144,7 +1144,7 @@ describe( "the game's entities in CSRender", () => {
 			registry.BindPhysicsPoses( new Float64Array( [0, id, version, epoch, 70, 2, enabled] ), 1 );
 		};
 		const ready = ( id = 42, version = 7 ): boolean => registry.CanUsePhysicsPose( 0, id, version, 3, 2.5, 70.5 );
-		const box = { shape: RendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
+		const box = { shape: ERendMesh.Box as const, size: [1, 1, 1] as [number, number, number] };
 
 		bind(); // Body may confirm before a mesh exists.
 		expect( ready() ).toBe( false );
@@ -1172,7 +1172,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( ready( 99, 9 ) ).toBe( false );
 		registry.Spawn( 99, box, Pose, undefined, 5 ); // Mesh moved to another slot.
 		expect( registry.CanUsePhysicsPose( 5, 99, 9, 3, 2.5, 70.5 ) ).toBe( false );
-		registry.Spawn( 99, { shape: RendMesh.Light, kind: "Point", intensity: 1, range: 1 }, Pose, undefined, 0 );
+		registry.Spawn( 99, { shape: ERendMesh.Light, kind: "Point", intensity: 1, range: 1 }, Pose, undefined, 0 );
 		expect( ready( 99, 9 ) ).toBe( false );
 		expect( scene.Lights.Count ).toBe( 1 );
 		registry.Clear();
@@ -1189,7 +1189,7 @@ describe( "the game's entities in CSRender", () => {
 
 		registry.Dispatch = ( run ) => queued.push( run );
 		registry.OnGltfLoaded = loaded;
-		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "one.glb" }, Pose );
+		registry.Spawn( 1, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "one.glb" }, Pose );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 1 ) );
 		loads[0]!.resolve( model );
 		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
@@ -1197,7 +1197,7 @@ describe( "the game's entities in CSRender", () => {
 		queued.shift()!();
 		expect( scene.Has( 1 ) ).toBe( true );
 		expect( loaded ).toHaveBeenLastCalledWith( 1 );
-		registry.Spawn( 2, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "two.glb" }, Pose );
+		registry.Spawn( 2, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "two.glb" }, Pose );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
 		loads[1]!.resolve( model );
 		await vi.waitFor( () => expect( queued ).toHaveLength( 1 ) );
@@ -1218,7 +1218,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( scene.Has( 71 ) ).toBe( false );
 		loads[0]!.resolve( model );
 		await expect( prepared ).resolves.toBe( model );
-		registry.Spawn( 71, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "prepared.glb" }, Pose );
+		registry.Spawn( 71, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "prepared.glb" }, Pose );
 		await vi.waitFor( () => expect( scene.Has( 71 ) ).toBe( true ) );
 		expect( loads ).toHaveLength( 1 );
 		registry.Clear();
@@ -1243,7 +1243,7 @@ describe( "the game's entities in CSRender", () => {
 
 	it( "a delayed model starts at the newest fallback pose and binds only when ready", async () => {
 		const { scene, loads, registry } = Registry();
-		const mesh = { shape: RendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
+		const mesh = { shape: ERendMesh.Gltf as const, rootUrl: "/", sceneFilename: "slow.glb" };
 		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
 		const ready = (): boolean => registry.CanUsePhysicsPose( 0, 42, 7, 3, 2, 70 );
 
@@ -1261,7 +1261,7 @@ describe( "the game's entities in CSRender", () => {
 
 		registry.Spawn( 42, { ...mesh, sceneFilename: "later.glb" }, Pose, undefined, 0 );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
-		registry.Spawn( 99, { shape: RendMesh.Sphere, diameter: 1 }, Pose, undefined, 0 );
+		registry.Spawn( 99, { shape: ERendMesh.Sphere, diameter: 1 }, Pose, undefined, 0 );
 		loads[1]!.resolve( model );
 		await Promise.resolve();
 		expect( scene.Has( 42 ) ).toBe( false );
@@ -1272,9 +1272,9 @@ describe( "the game's entities in CSRender", () => {
 	it( "a light entity: the scene's point or spot light, moving with its pose, shown, coloured, gone with it or the scene", () => {
 		const { scene, registry } = Registry();
 
-		registry.Spawn( 1, { shape: RendMesh.Light, kind: "Point", intensity: 5, range: 4 }, [ 1, 2, 3, 0, 0, 0, 1 ], undefined, 1 );
-		registry.Spawn( 2, { shape: RendMesh.Light, kind: "Spot", intensity: 5, range: 4, angle: 0.3, penumbra: 0.1 }, Pose, [ 1, 0, 0 ], 2 );
-		registry.Spawn( 3, { shape: RendMesh.Light, kind: "Spot", intensity: 5, range: 4 }, Pose, undefined, 3 );
+		registry.Spawn( 1, { shape: ERendMesh.Light, kind: "Point", intensity: 5, range: 4 }, [ 1, 2, 3, 0, 0, 0, 1 ], undefined, 1 );
+		registry.Spawn( 2, { shape: ERendMesh.Light, kind: "Spot", intensity: 5, range: 4, angle: 0.3, penumbra: 0.1 }, Pose, [ 1, 0, 0 ], 2 );
+		registry.Spawn( 3, { shape: ERendMesh.Light, kind: "Spot", intensity: 5, range: 4 }, Pose, undefined, 3 );
 		expect( scene.Lights.Count ).toBe( 3 );
 		expect( scene.Lights.Points[0]!.position.toArray() ).toEqual( [ 1, 2, 3 ] );
 		const buffer = new Float64Array( [ 1, 4, 5, 6, 0, 0, 0, 1 ] );
@@ -1301,12 +1301,12 @@ describe( "the game's entities in CSRender", () => {
 		await expect( scene.Models() ).rejects.toThrow( /has/ );
 		const error = vi.spyOn( Logger, "LogError" ).mockImplementation( () => undefined );
 
-		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, Pose, undefined, 1 );
+		registry.Spawn( 1, { shape: ERendMesh.Gltf, rootUrl: "/", sceneFilename: "a.glb" }, Pose, undefined, 1 );
 		await vi.waitFor( () => expect( error ).toHaveBeenCalled() );
 		// an entity of the scene's own: compiled by the renderer
-		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose );
+		registry.Spawn( 2, { shape: ERendMesh.Triangles, vertices: [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ] }, Pose );
 		await vi.waitFor( () => expect( three.compileAsync ).toHaveBeenCalled() );
-		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 3 );
+		registry.Spawn( 3, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 3 );
 		scene.Csr.BeforeRender.forEach( ( before ) => before() );
 		expect( scene.InstanceUpload!.Kind ).toBe( "texture" );
 		expect( scene.InstanceUpload!.Texture ).not.toBeNull();
@@ -1340,7 +1340,7 @@ describe( "the game's entities in CSRender", () => {
 		registry.UseBatch( false );
 		registry.UseBatch( true );
 		registry.UseBatch( true );
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
+		registry.Spawn( 1, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
 		scene.Csr.BeforeRender.forEach( ( before ) => before() );
 		const batch = scene.Csr.Scene.children.find( ( child ) => child.renderOrder === 100000 );
 		const pool = scene.Csr.StaticBundle.children[0];
@@ -1353,11 +1353,11 @@ describe( "the game's entities in CSRender", () => {
 	it( "primitives: one pool of instances per shape and size, posed, coloured, hidden, moved", () => {
 		const { scene, registry } = Registry();
 
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
-		registry.Spawn( 2, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 2 );
-		registry.Spawn( 3, { shape: RendMesh.Sphere, diameter: 1 }, Pose, undefined, 3 );
-		registry.Spawn( 4, { shape: RendMesh.Capsule, radius: 0.5, height: 2 }, Pose, undefined, 4 );
-		registry.Spawn( 5, { shape: RendMesh.Cylinder, diameter: 1, height: 1 }, Pose, undefined, 5 );
+		registry.Spawn( 1, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
+		registry.Spawn( 2, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, [ 2, 0, 0, 0, 0, 0, 1 ], undefined, 2 );
+		registry.Spawn( 3, { shape: ERendMesh.Sphere, diameter: 1 }, Pose, undefined, 3 );
+		registry.Spawn( 4, { shape: ERendMesh.Capsule, radius: 0.5, height: 2 }, Pose, undefined, 4 );
+		registry.Spawn( 5, { shape: ERendMesh.Cylinder, diameter: 1, height: 1 }, Pose, undefined, 5 );
 		const pools = scene.StaticBundle.children.filter( ( c ) => c instanceof InstancedMesh );
 
 		expect( pools ).toHaveLength( 4 );
@@ -1400,8 +1400,8 @@ describe( "the game's entities in CSRender", () => {
 		const registry = new CsrRegistry( scene, async () => ( {} as CsModels ), false );
 
 		expect( worker.Instancing ).toBe( true );
-		registry.Spawn( 1, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
-		registry.Spawn( 2, { shape: RendMesh.Sphere, diameter: 1 }, Pose, undefined, 2 );
+		registry.Spawn( 1, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose, [ 1, 0, 0 ], 1 );
+		registry.Spawn( 2, { shape: ERendMesh.Sphere, diameter: 1 }, Pose, undefined, 2 );
 		expect( [ scene.Count, scene.Scene.children.some( ( c ) => c instanceof InstancedMesh ) ] ).toEqual( [ 2, false ] );
 		registry.ApplyTransformBatch( new Float64Array( [ 1, 4, 0, 0, 0, 0, 0, 1 ] ), 1 );
 		expect( scene.Scene.children.find( ( c ) => c.position.x === 4 ) ).toBeDefined();
@@ -1409,7 +1409,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( scene.Has( 1 ) ).toBe( false );
 		// spawned without a slot: frames can't name it (slot 7 is no one's), it
 		// goes all the same
-		registry.Spawn( 7, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose );
+		registry.Spawn( 7, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose );
 		registry.ApplyTransformBatch( new Float64Array( [ 7, 8, 0, 0, 0, 0, 0, 1 ] ), 1 );
 		expect( scene.Scene.children.some( ( c ) => c.position.x === 8 ) ).toBe( false );
 		registry.Remove( 7 );
@@ -1420,8 +1420,8 @@ describe( "the game's entities in CSRender", () => {
 		const { scene, registry } = Registry();
 		const triangle = [ 0, 0, 0, 1, 0, 0, 0, 0, 1 ];
 
-		registry.Spawn( 1, { shape: RendMesh.Triangles, vertices: triangle }, Pose, [ 1, 0, 0 ], 1 );
-		registry.Spawn( 2, { shape: RendMesh.Triangles, vertices: triangle }, Pose, undefined, 2 );
+		registry.Spawn( 1, { shape: ERendMesh.Triangles, vertices: triangle }, Pose, [ 1, 0, 0 ], 1 );
+		registry.Spawn( 2, { shape: ERendMesh.Triangles, vertices: triangle }, Pose, undefined, 2 );
 		const [ coloured, plain ] = scene.Scene.children.filter( ( c ) => c instanceof Mesh && !( c instanceof InstancedMesh ) ) as Mesh[];
 
 		expect( [ ( coloured!.material as MeshLambertNodeMaterial ).side, ( plain!.material as MeshLambertNodeMaterial ).side ] ).toEqual( [ DoubleSide, FrontSide ] );
@@ -1440,13 +1440,13 @@ describe( "the game's entities in CSRender", () => {
 		const model = { Root: new Group().add( new Mesh( new BoxGeometry() ) ), Animations: [] };
 
 		registry.OnGltfLoaded = loaded;
-		registry.Spawn( 1, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, [ 1, 2, 3, 0, 0, 0, 1 ], undefined, 1 );
-		registry.Spawn( 2, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 2 );
-		registry.Spawn( 3, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 3 );
-		registry.Spawn( 4, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "bad.glb" }, Pose, undefined, 4 );
+		registry.Spawn( 1, { shape: ERendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, [ 1, 2, 3, 0, 0, 0, 1 ], undefined, 1 );
+		registry.Spawn( 2, { shape: ERendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 2 );
+		registry.Spawn( 3, { shape: ERendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 3 );
+		registry.Spawn( 4, { shape: ERendMesh.Gltf, rootUrl: "/m/", sceneFilename: "bad.glb" }, Pose, undefined, 4 );
 		// 2 is gone, 3 spawned again as a box, before the model is in
 		registry.Remove( 2 );
-		registry.Spawn( 3, { shape: RendMesh.Box, size: [ 1, 1, 1 ] }, Pose, undefined, 3 );
+		registry.Spawn( 3, { shape: ERendMesh.Box, size: [ 1, 1, 1 ] }, Pose, undefined, 3 );
 		await vi.waitFor( () => expect( loads ).toHaveLength( 2 ) );
 		expect( [ MakeModels.mock.calls.length, loads.map( ( l ) => l.url ) ] ).toEqual( [ 1, [ "/m/a.glb", "/m/bad.glb" ] ] );
 		loads[0]!.resolve( model );
@@ -1457,7 +1457,7 @@ describe( "the game's entities in CSRender", () => {
 		expect( scene.Scene.children.find( ( c ) => c.position.x === 9 ) ).toBeDefined();
 		// without a callback, still drawn
 		delete registry.OnGltfLoaded;
-		registry.Spawn( 5, { shape: RendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 5 );
+		registry.Spawn( 5, { shape: ERendMesh.Gltf, rootUrl: "/m/", sceneFilename: "a.glb" }, Pose, undefined, 5 );
 		await vi.waitFor( () => expect( scene.Has( 5 ) ).toBe( true ) );
 		registry.Remove( 1 );
 		expect( scene.Has( 1 ) ).toBe( false );
@@ -1500,7 +1500,7 @@ it( "releases probe atlases on scene clear and discards late loads", async () =>
 it( "releases rejected probe atlases and ignores failure after cancellation", async () => {
 	const scene = new CsrWorkerScene( { Backend: "WebGL1", Timer: null } as never, Init().canvas, () => undefined );
 	const registry = new CsrRegistry( scene.Csr, async () => ( {} as CsModels ), false );
-	registry.Spawn( 1, { shape: RendMesh.Box, size: [1, 1, 1] }, [0, 0, 0, 0, 0, 0, 1] );
+	registry.Spawn( 1, { shape: ERendMesh.Box, size: [1, 1, 1] }, [0, 0, 0, 0, 0, 0, 1] );
 	const source = {
 		manifestUrl: "/room.cselight",
 		expected: { solver: "raster", quality: "Preview" as const,

@@ -23,7 +23,7 @@ import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
 	EInputEvtType,
-	PhysState,
+	EPhysState,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -84,7 +84,7 @@ export function StepMessage(
 	);
 
 	return {
-		state: PhysState.Step, step: 0,
+		state: EPhysState.Step, step: 0,
 		bodyCount: bodies.length, bodies: bodyBuffer.buffer,
 		characterCount: characters.length, characters: characterBuffer.buffer,
 		overlaps: overlaps ? new Int32Array( overlaps ) : null,

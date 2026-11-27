@@ -10,12 +10,12 @@ import {
 } from "../Source/Engine/Services/PhysicsService";
 import { BufferPool } from "../Source/Workers/Common/BufferPool";
 import {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
-	PhysQueryType,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysQueryType,
+	EPhysShape,
+	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import {
 	PhysicsCommandWriter,
@@ -70,55 +70,55 @@ describe( "BufferPool", () => {
 
 describe( "PhysicsCommandWriter", () => {
 	const spawn: PhysicsCommand = {
-		operation: PhysOpType.SpawnBody,
+		operation: EPhysOpType.SpawnBody,
 		entityId: 3,
-		bodyType: PhysBodyType.Dynamic,
-		shape: { shape: PhysShape.Sphere, radius: 0.5 },
+		bodyType: EPhysBodyType.Dynamic,
+		shape: { shape: EPhysShape.Sphere, radius: 0.5 },
 		transform: [0, 1, 0, 0, 0, 0, 1],
 		layer: 1,
 		mask: 2,
-		objectKind: PhysObjectKind.Solid,
+		objectKind: EPhysObjectKind.Solid,
 	};
 	const every: PhysicsCommand[] = [
 		spawn,
-		{ operation: PhysOpType.RemoveBody, entityId: 4 },
+		{ operation: EPhysOpType.RemoveBody, entityId: 4 },
 		{
-			operation: PhysOpType.SetPose,
+			operation: EPhysOpType.SetPose,
 			entityId: 5,
 			transform: [1, 2, 3, 0, 0, 0, 1],
 		},
 		{
-			operation: PhysOpType.SetKinematicTarget,
+			operation: EPhysOpType.SetKinematicTarget,
 			entityId: 6,
 			transform: [4, 5, 6, 0, 1, 0, 0],
 		},
 		{
-			operation: PhysOpType.SetLinearVelocity,
+			operation: EPhysOpType.SetLinearVelocity,
 			entityId: 7,
 			velocity: [1, 0, -1],
 		},
 		{
-			operation: PhysOpType.SetAngularVelocity,
+			operation: EPhysOpType.SetAngularVelocity,
 			entityId: 7,
 			velocity: [0, 2, 0],
 		},
 		{
-			operation: PhysOpType.ApplyImpulse,
+			operation: EPhysOpType.ApplyImpulse,
 			entityId: 8,
 			impulse: [0, 5, 0],
 			offset: [0.5, 0, 0],
 		},
-		{ operation: PhysOpType.SetAwake, entityId: 8, awake: false },
-		{ operation: PhysOpType.SetAwake, entityId: 8, awake: true },
+		{ operation: EPhysOpType.SetAwake, entityId: 8, awake: false },
+		{ operation: EPhysOpType.SetAwake, entityId: 8, awake: true },
 		{
-			operation: PhysOpType.MoveCharacter,
+			operation: EPhysOpType.MoveCharacter,
 			entityId: 9,
 			velocity: [1, 2, 3],
 			layer: 4,
 			mask: 5,
 		},
 		{
-			operation: PhysOpType.MoveCharacter,
+			operation: EPhysOpType.MoveCharacter,
 			entityId: 9,
 			velocity: [0, 0, 0],
 			layer: 1,
@@ -126,7 +126,7 @@ describe( "PhysicsCommandWriter", () => {
 			options: { skinWidth: 0.02, floorProbeDistance: 0.1 },
 		},
 		{
-			operation: PhysOpType.CharacterIntent,
+			operation: EPhysOpType.CharacterIntent,
 			entityId: 10,
 			wish: [0, 0, 1],
 			jump: true,
@@ -134,7 +134,7 @@ describe( "PhysicsCommandWriter", () => {
 			noclipSpeed: 8,
 		},
 		{
-			operation: PhysOpType.CharacterIntent,
+			operation: EPhysOpType.CharacterIntent,
 			entityId: 10,
 			wish: [1, 0, 0],
 			jump: false,
@@ -143,10 +143,10 @@ describe( "PhysicsCommandWriter", () => {
 			velocity: [0, 9, 0],
 		},
 		{
-			operation: PhysOpType.Query,
+			operation: EPhysOpType.Query,
 			queryId: 1,
 			query: {
-				type: PhysQueryType.SweepSphere,
+				type: EPhysQueryType.SweepSphere,
 				origin: [0, 1, 0],
 				direction: [0, 0, 1],
 				maxDistance: 4,
@@ -156,10 +156,10 @@ describe( "PhysicsCommandWriter", () => {
 			},
 		},
 		{
-			operation: PhysOpType.Query,
+			operation: EPhysOpType.Query,
 			queryId: 2,
 			query: {
-				type: PhysQueryType.SweepSphere,
+				type: EPhysQueryType.SweepSphere,
 				origin: [0, 1, 0],
 				direction: [0, 0, 1],
 				maxDistance: 4,
@@ -170,10 +170,10 @@ describe( "PhysicsCommandWriter", () => {
 			},
 		},
 		{
-			operation: PhysOpType.Query,
+			operation: EPhysOpType.Query,
 			queryId: 3,
 			query: {
-				type: PhysQueryType.SweepProjectile,
+				type: EPhysQueryType.SweepProjectile,
 				entityId: 12,
 				position: [1, 1, 1],
 				velocity: [0, 0, -40],
@@ -184,12 +184,12 @@ describe( "PhysicsCommandWriter", () => {
 			},
 		},
 		{
-			operation: PhysOpType.Query,
+			operation: EPhysOpType.Query,
 			queryId: 4,
-			query: { type: PhysQueryType.AwakeState, entityId: 13 },
+			query: { type: EPhysQueryType.AwakeState, entityId: 13 },
 		},
-		{ operation: PhysOpType.Sync, token: 77 },
-		{ operation: PhysOpType.RemoveSdfChunk, key: "0:0:0" },
+		{ operation: EPhysOpType.Sync, token: 77 },
+		{ operation: EPhysOpType.RemoveSdfChunk, key: "0:0:0" },
 	];
 
 	it(
@@ -203,7 +203,7 @@ describe( "PhysicsCommandWriter", () => {
 				writer.Write( command );
 			}
 			expect( writer.Objects ).toEqual(
-				[spawn, { operation: PhysOpType.RemoveSdfChunk, key: "0:0:0" }],
+				[spawn, { operation: EPhysOpType.RemoveSdfChunk, key: "0:0:0" }],
 			);
 			expect(
 				ReadPhysicsCommands(
@@ -279,9 +279,9 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			const [query] = SentCommands( port.sent[0] );
 
 			expect( query ).toMatchObject( {
-				operation: PhysOpType.Query,
+				operation: EPhysOpType.Query,
 				query: {
-					type: PhysQueryType.SweepSphere,
+					type: EPhysQueryType.SweepSphere,
 					origin: [0, 0, -1],
 					excludeEntityId: 9,
 				},
@@ -359,13 +359,13 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 			const results = new Float64Array( QUERY_RESULT_STRIDE );
 
 			service.HandleMessage( {
-				state: PhysState.QueryResult,
+				state: EPhysState.QueryResult,
 				count: 0,
 				results,
 				buffers: [sent.commands.buffer],
 			} );
 			service.HandleMessage( {
-				state: PhysState.Step, step: 1, bodyCount: 0,
+				state: EPhysState.Step, step: 1, bodyCount: 0,
 				bodies: new ArrayBuffer( 8 ), characterCount: 0,
 				characters: new ArrayBuffer( 8 ), overlaps: null,
 				buffers: [new ArrayBuffer( 2048 )],

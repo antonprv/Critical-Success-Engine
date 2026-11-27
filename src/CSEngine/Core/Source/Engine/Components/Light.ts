@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { RendMesh } from "../../Workers/Common/CommonEnums";
+import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type { Vec3Tuple } from "../Math/Vec3";
 import { MeshRenderer } from "./MeshRenderer";
 
@@ -29,7 +29,7 @@ export class Light extends MeshRenderer {
 
 	public override Awake(): void {
 		this.Mesh = {
-			shape: RendMesh.Light,
+			shape: ERendMesh.Light,
 			kind: this.Kind,
 			intensity: this.Intensity,
 			range: this.Range,

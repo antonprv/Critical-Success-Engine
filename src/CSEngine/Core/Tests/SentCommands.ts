@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysState } from "../Source/Workers/Common/CommonEnums";
+import { EPhysState } from "../Source/Workers/Common/CommonEnums";
 import {
 	QUERY_RESULT_STRIDE,
 	ReadPhysicsCommands,
@@ -45,7 +45,7 @@ export function Answer( answer: {
 	results.set( result.normal ?? [0, 0, 0], 8 );
 	results[11] = result.distance ?? 0;
 	results[12] = result.hitEntityId ?? 0;
-	return { state: PhysState.QueryResult, count: 1, results, buffers: null };
+	return { state: EPhysState.QueryResult, count: 1, results, buffers: null };
 }
 
 /** The answers in the physics' replies: [queryId, the answer's doubles]. */
@@ -53,7 +53,7 @@ export function Answers(
 	replies: readonly PhysicsToGameLogicMessage[],
 ): [number, number[]][] {
 	return replies.flatMap( ( reply ) => {
-		if ( reply.state !== PhysState.QueryResult ) {
+		if ( reply.state !== EPhysState.QueryResult ) {
 			return [];
 		}
 		return Array.from( { length: reply.count }, ( _, i ) => {

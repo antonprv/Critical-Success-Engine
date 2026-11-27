@@ -13,14 +13,14 @@ import { RenderService } from "../Source/Engine/Services/RenderService";
 import { UiService } from "../Source/Engine/Services/UiService";
 import {
 	EInputEvtType,
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
-	PhysQueryType,
-	PhysShape,
-	PhysState,
-	RendMesh,
-	RendOpType,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysQueryType,
+	EPhysShape,
+	EPhysState,
+	ERendMesh,
+	ERendOpType,
 	ESoundAction,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -347,7 +347,7 @@ describe( "RenderService", () => {
 			},
 		};
 		const mesh = {
-			shape: RendMesh.Triangles as const,
+			shape: ERendMesh.Triangles as const,
 			vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 		};
 		const lightmap = { ...probeLighting, path: "surface.ktx2" };
@@ -365,7 +365,7 @@ describe( "RenderService", () => {
 		} );
 		expect( port.sent[1] ).not.toHaveProperty( "mesh.lightmap" );
 		expect( port.sent[2] ).toEqual( {
-			operation: RendOpType.SetEnvironment,
+			operation: ERendOpType.SetEnvironment,
 			clearColor: [0.1, 0.2, 0.3], probeLighting,
 		} );
 		expect( lightmap.manifestUrl ).toBe( "Content/hall.cselight" );
@@ -373,7 +373,7 @@ describe( "RenderService", () => {
 		expect( port.sent[3] ).toMatchObject( { slot: 2, color: [1, 0, 0] } );
 		const ready = render.Sync( true );
 		expect( port.sent[4] ).toMatchObject( {
-			operation: RendOpType.Sync, token: 1, shaders: true,
+			operation: ERendOpType.Sync, token: 1, shaders: true,
 		} );
 		render.AcknowledgeSync( 1 );
 		await ready;
@@ -390,7 +390,7 @@ describe( "RenderService", () => {
 			port as unknown as MessagePort, "https://example.test/game/",
 		);
 		const mesh = {
-			shape: RendMesh.Gltf as const,
+			shape: ERendMesh.Gltf as const,
 			rootUrl: "Content/Models/", sceneFilename: "model.gltf",
 		};
 		const pose: [number, number, number, number, number, number, number] =
@@ -413,7 +413,7 @@ describe( "RenderService", () => {
 			() => {
 				type Frame = Extract<
 					GameLogicToRenderMessage,
-					{ operation: RendOpType.Frame; }
+					{ operation: ERendOpType.Frame; }
 				>;
 				const frames: Frame[] = [];
 				const originals: ArrayBuffer[] = [];
@@ -422,7 +422,7 @@ describe( "RenderService", () => {
 						message: GameLogicToRenderMessage,
 						transfer: ArrayBuffer[] = [],
 					): void {
-						if ( message.operation === RendOpType.Frame ) {
+						if ( message.operation === ERendOpType.Frame ) {
 							if ( message.physicsBindings ) {
 								originals.push(
 									message.physicsBindings.buffer,
@@ -496,7 +496,7 @@ describe( "RenderService", () => {
 			render.PostFrame( 1, 0, new ArrayBuffer( 0 ), null );
 			const packet = ( port.sent[0] as Extract<
 				GameLogicToRenderMessage,
-				{ operation: RendOpType.Frame; }
+				{ operation: ERendOpType.Frame; }
 			> ).physicsBindings!;
 
 			expect( packet.count ).toBe( 100 );
@@ -524,12 +524,12 @@ describe( "RenderService", () => {
 			] = [0, 0, 0, 0, 0, 0, 1];
 			render.Spawn(
 				1,
-				{ shape: RendMesh.Sphere, diameter: 1 },
+				{ shape: ERendMesh.Sphere, diameter: 1 },
 				transform,
 			);
 			render.Spawn(
 				2,
-				{ shape: RendMesh.Sphere, diameter: 1 },
+				{ shape: ERendMesh.Sphere, diameter: 1 },
 				transform,
 				[1, 0, 0],
 			);
@@ -541,36 +541,36 @@ describe( "RenderService", () => {
 
 			expect( port.sent ).toEqual( [
 				{
-					operation: RendOpType.SpawnEntity,
+					operation: ERendOpType.SpawnEntity,
 					entityId: 1,
-					mesh: { shape: RendMesh.Sphere, diameter: 1 },
+					mesh: { shape: ERendMesh.Sphere, diameter: 1 },
 					transform,
 					basis: "blender",
 				},
 				{
-					operation: RendOpType.SpawnEntity,
+					operation: ERendOpType.SpawnEntity,
 					entityId: 2,
-					mesh: { shape: RendMesh.Sphere, diameter: 1 },
+					mesh: { shape: ERendMesh.Sphere, diameter: 1 },
 					transform,
 					basis: "blender",
 					color: [1, 0, 0],
 				},
-				{ operation: RendOpType.RemoveEntity, entityId: 1 },
+				{ operation: ERendOpType.RemoveEntity, entityId: 1 },
 				{
-					operation: RendOpType.SetVisible,
+					operation: ERendOpType.SetVisible,
 					entityId: 2,
 					visible: false,
 				},
 				{
-					operation: RendOpType.SetColor,
+					operation: ERendOpType.SetColor,
 					entityId: 2,
 					color: [0, 1, 0],
 				},
 				{
-					operation: RendOpType.SetEnvironment,
+					operation: ERendOpType.SetEnvironment,
 					clearColor: [0.1, 0.2, 0.3],
 				},
-				{ operation: RendOpType.ClearScene },
+				{ operation: ERendOpType.ClearScene },
 			] );
 		},
 	);
@@ -582,7 +582,7 @@ describe( "RenderService", () => {
 			const render = new RenderService( asPort( port ) );
 			const sync = render.Sync();
 			expect( port.sent[0] )
-				.toEqual( { operation: RendOpType.Sync, token: 1 } );
+				.toEqual( { operation: ERendOpType.Sync, token: 1 } );
 			render.AcknowledgeSync( 1 );
 			await sync;
 
@@ -595,7 +595,7 @@ describe( "RenderService", () => {
 			expect( port.sent[1] )
 				.toEqual(
 					{
-						operation: RendOpType.Frame,
+						operation: ERendOpType.Frame,
 						frameId: 7,
 						renderStep: 12.5,
 						entityCount: 2,
@@ -663,7 +663,7 @@ describe( "PhysicsService", () => {
 		number,
 	] = [1, 2, 3, 0, 0, 0, 1];
 	const box = {
-		shape: PhysShape.Box as const,
+		shape: EPhysShape.Box as const,
 		size: [1, 1, 1] as [number, number, number],
 	};
 	const create = () => {
@@ -685,7 +685,7 @@ describe( "PhysicsService", () => {
 		expect( legacy.ToTuple() ).toEqual( [0, -20, 0] );
 		// Failed transport still replaces the world state without a sync wait.
 		service.HandleMessage( {
-			state: PhysState.Failed, message: "offline",
+			state: EPhysState.Failed, message: "offline",
 		} );
 		await service.ResetLegacyWorld( { gravity: [1, 2, 3] } );
 		expect( service.Gravity ).toBe( native );
@@ -712,7 +712,7 @@ describe( "PhysicsService", () => {
 				service.SpawnLegacyBody(
 					{
 						entityId,
-						bodyType: PhysBodyType.Dynamic,
+						bodyType: EPhysBodyType.Dynamic,
 						shape: box,
 						transform,
 						layer: 1,
@@ -752,14 +752,14 @@ describe( "PhysicsService", () => {
 			} as unknown as FakePort ), true );
 
 			service.HandleMessage( {
-				state: PhysState.Step, step: 1, bodyCount: 0,
+				state: EPhysState.Step, step: 1, bodyCount: 0,
 				bodies: new ArrayBuffer( 8 ), characterCount: 0,
 				characters: new ArrayBuffer( 8 ), overlaps: null,
 			} );
 			service.SetAwake( 1, true );
 			service.Flush();
 			expect( port.sent ).toEqual( [ {
-				commands: new Float64Array( [ PhysOpType.SetAwake, 1, 1 ] ),
+				commands: new Float64Array( [ EPhysOpType.SetAwake, 1, 1 ] ),
 				length: 3,
 				objects: null,
 				recycle: false,
@@ -791,7 +791,7 @@ describe( "PhysicsService", () => {
 		async () => {
 			const { service, commands } = create();
 			const args = {
-				entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+				entityId: 9, bodyType: EPhysBodyType.Dynamic, shape: box,
 				transform, layer: 1, mask: -1, renderSlot: 0,
 			};
 
@@ -808,25 +808,25 @@ describe( "PhysicsService", () => {
 			service.SetLegacyPose( 9, transform );
 			service.SpawnLegacyBody( { ...args, entityId: 10, renderSlot: -1 } );
 			service.SpawnLegacyBody(
-				{ ...args, entityId: 11, bodyType: PhysBodyType.Kinematic },
+				{ ...args, entityId: 11, bodyType: EPhysBodyType.Kinematic },
 			);
 			expect( service.GetRenderBinding( 10 ) ).toBeUndefined();
 			expect( service.GetRenderBinding( 11 ) ).toBeUndefined();
 			service.Flush();
 			expect( commands().slice( 0, 5 ) ).toMatchObject( [
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					renderSlot: 0,
 					renderVersion: 1,
 				},
-				{ operation: PhysOpType.SetPose },
+				{ operation: EPhysOpType.SetPose },
 				{
-					operation: PhysOpType.BindRenderPose,
+					operation: EPhysOpType.BindRenderPose,
 					renderSlot: 0,
 					renderVersion: 2,
 				},
-				{ operation: PhysOpType.SpawnBody, renderVersion: 3 },
-				{ operation: PhysOpType.RemoveBody },
+				{ operation: EPhysOpType.SpawnBody, renderVersion: 3 },
+				{ operation: EPhysOpType.RemoveBody },
 			] );
 			service.SpawnLegacyBody( args );
 			service.Failed = true;
@@ -847,13 +847,13 @@ describe( "PhysicsService", () => {
 					remote,
 				);
 				const spawn = (): void => service.SpawnLegacyBody( {
-					entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+					entityId: 9, bodyType: EPhysBodyType.Dynamic, shape: box,
 					transform, layer: 1, mask: -1, renderSlot: 0,
 				} );
 				const step = (
 					raw: number, version?: number, epoch = 1, present = true,
 				): void => service.HandleMessage( {
-					state: PhysState.Step, step: raw, epoch,
+					state: EPhysState.Step, step: raw, epoch,
 					...( version === undefined
 						? {}
 						: { renderVersion: version } ),
@@ -945,11 +945,11 @@ describe( "PhysicsService", () => {
 		const { service } = create();
 
 		service.SpawnLegacyBody( {
-			entityId: 9, bodyType: PhysBodyType.Dynamic, shape: box,
+			entityId: 9, bodyType: EPhysBodyType.Dynamic, shape: box,
 			transform, layer: 1, mask: -1, renderSlot: 0,
 		} );
 		service.HandleMessage( {
-			state: PhysState.Step, step: 12, epoch: 1, renderVersion: 1,
+			state: EPhysState.Step, step: 12, epoch: 1, renderVersion: 1,
 			bodyCount: 1,
 			bodies: new Float64Array(
 				[9, ...transform, 0, 0, 0, 0, 0, 0],
@@ -974,7 +974,7 @@ describe( "PhysicsService", () => {
 			service.SpawnLegacyBody(
 				{
 					entityId: 1,
-					bodyType: PhysBodyType.Static,
+					bodyType: EPhysBodyType.Static,
 					shape: box,
 					transform,
 					layer: 1,
@@ -982,21 +982,21 @@ describe( "PhysicsService", () => {
 				},
 			);
 			service.SpawnLegacyBody( {
-				entityId: 2, bodyType: PhysBodyType.Dynamic, shape: box,
+				entityId: 2, bodyType: EPhysBodyType.Dynamic, shape: box,
 				transform,
 				layer: 16, mask: -1,
-				objectKind: PhysObjectKind.Solid, mass: 3,
+				objectKind: EPhysObjectKind.Solid, mass: 3,
 				continuousDetection: true,
 			} );
 			service.SpawnLegacyBody(
 				{
 					entityId: 3,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape: box,
 					transform,
 					layer: 2,
 					mask: -1,
-					objectKind: PhysObjectKind.Trigger,
+					objectKind: EPhysObjectKind.Trigger,
 				},
 			);
 			service.Flush();
@@ -1007,23 +1007,23 @@ describe( "PhysicsService", () => {
 				kinematicBody,
 			] = commands() as Extract<
 				PhysicsCommand,
-				{ operation: PhysOpType.SpawnBody; }
+				{ operation: EPhysOpType.SpawnBody; }
 			>[];
 			expect( staticBody ).not.toHaveProperty( "mass" );
 			expect( staticBody ).not.toHaveProperty( "continuousDetection" );
-			expect( staticBody!.objectKind ).toBe( PhysObjectKind.Solid );
+			expect( staticBody!.objectKind ).toBe( EPhysObjectKind.Solid );
 			expect( dynamicBody )
 				.toMatchObject(
 					{
 						mass: 3,
 						continuousDetection: true,
-						bodyType: PhysBodyType.Dynamic,
+						bodyType: EPhysBodyType.Dynamic,
 					},
 				);
-			expect( kinematicBody!.objectKind ).toBe( PhysObjectKind.Trigger );
+			expect( kinematicBody!.objectKind ).toBe( EPhysObjectKind.Trigger );
 
-			expect( service.GetKind( 1 ) ).toBe( PhysObjectKind.Solid );
-			expect( service.GetKind( 3 ) ).toBe( PhysObjectKind.Trigger );
+			expect( service.GetKind( 1 ) ).toBe( EPhysObjectKind.Solid );
+			expect( service.GetKind( 3 ) ).toBe( EPhysObjectKind.Trigger );
 			// statics have no state
 			expect( service.GetLegacyBodyState( 1 ) ).toBeUndefined();
 			expect( service.GetLegacyBodyState( 2 )?.Position.ToTuple() )
@@ -1051,7 +1051,7 @@ describe( "PhysicsService", () => {
 			const intent = commands().at( -1 )!;
 			const wire = [v.X, v.Z, v.Y === 0 ? 0 : -v.Y];
 			expect( intent ).toMatchObject( {
-				operation: PhysOpType.CharacterIntent,
+				operation: EPhysOpType.CharacterIntent,
 				wish: wire, velocity: wire, jump: true, noclip: true,
 			} );
 		}
@@ -1074,7 +1074,7 @@ describe( "PhysicsService", () => {
 		service.Flush();
 		for ( const [id, v] of directions.entries() ) {
 			expect( commands()[id] ).toMatchObject( {
-				operation: PhysOpType.MoveCharacter, entityId: id,
+				operation: EPhysOpType.MoveCharacter, entityId: id,
 				velocity: [v[0], v[2], v[1] === 0 ? 0 : -v[1]],
 				layer: 2, mask: 4, options: { skinWidth: 0.1 },
 			} );
@@ -1097,7 +1097,7 @@ describe( "PhysicsService", () => {
 				20, step % 2, v[0], v[1], v[2], 42, v[0], v[1], v[2],
 			);
 			service.HandleMessage( {
-				state: PhysState.Step, step, bodyCount: 0,
+				state: EPhysState.Step, step, bodyCount: 0,
 				bodies: new ArrayBuffer( 0 ), characterCount: 1,
 				characters: characters.buffer, overlaps: null,
 			} );
@@ -1145,12 +1145,12 @@ describe( "PhysicsService", () => {
 		service.Flush();
 
 		expect( commands().map( ( c ) => c.operation ) ).toEqual( [
-			PhysOpType.RemoveBody, PhysOpType.SetPose,
-			PhysOpType.SetKinematicTarget, PhysOpType.SetLinearVelocity,
-			PhysOpType.SetAngularVelocity,
-			PhysOpType.ApplyImpulse, PhysOpType.ApplyImpulse,
-			PhysOpType.SetAwake, PhysOpType.MoveCharacter,
-			PhysOpType.MoveCharacter,
+			EPhysOpType.RemoveBody, EPhysOpType.SetPose,
+			EPhysOpType.SetKinematicTarget, EPhysOpType.SetLinearVelocity,
+			EPhysOpType.SetAngularVelocity,
+			EPhysOpType.ApplyImpulse, EPhysOpType.ApplyImpulse,
+			EPhysOpType.SetAwake, EPhysOpType.MoveCharacter,
+			EPhysOpType.MoveCharacter,
 		] );
 		expect( commands()[5] )
 			.toMatchObject( { impulse: [0, 1, 0], offset: [0, 0, 0] } );
@@ -1199,16 +1199,16 @@ describe( "PhysicsService", () => {
 				.filter(
 					( c ): c is Extract<
 						PhysicsCommand,
-						{ operation: PhysOpType.Query; }
-					> => c.operation === PhysOpType.Query,
+						{ operation: EPhysOpType.Query; }
+					> => c.operation === EPhysOpType.Query,
 				);
 			expect( queries.map( ( q ) => q.query.type ) )
 				.toEqual(
 					[
-						PhysQueryType.SweepSphere,
-						PhysQueryType.SweepSphere,
-						PhysQueryType.SweepProjectile,
-						PhysQueryType.AwakeState,
+						EPhysQueryType.SweepSphere,
+						EPhysQueryType.SweepSphere,
+						EPhysQueryType.SweepProjectile,
+						EPhysQueryType.AwakeState,
 					],
 				);
 			expect( queries[0]!.query ).not.toHaveProperty( "excludeEntityId" );
@@ -1271,7 +1271,7 @@ describe( "PhysicsService", () => {
 			service.SpawnLegacyBody(
 				{
 					entityId: 10,
-					bodyType: PhysBodyType.Dynamic,
+					bodyType: EPhysBodyType.Dynamic,
 					shape: box,
 					transform,
 					layer: 1,
@@ -1297,7 +1297,7 @@ describe( "PhysicsService", () => {
 			characters.set( [777, 1, 0, 1, 0, 0, 0, 0, 0], CHARACTER_STRIDE );
 
 			service.HandleMessage( {
-				state: PhysState.Step, step: 5, bodyCount: 2,
+				state: EPhysState.Step, step: 5, bodyCount: 2,
 				bodies: bodies.buffer,
 				characterCount: 2, characters: characters.buffer,
 				overlaps: new Int32Array( [1, 2, 1, 3, 4, 0] ),
@@ -1325,7 +1325,7 @@ describe( "PhysicsService", () => {
 
 			service.HandleMessage(
 				{
-					state: PhysState.Step,
+					state: EPhysState.Step,
 					step: 6,
 					bodyCount: 0,
 					bodies: new ArrayBuffer( 0 ),
@@ -1346,7 +1346,7 @@ describe( "PhysicsService", () => {
 			Data: new Float32Array( 20 ),
 		};
 		const step = {
-			state: PhysState.Step as const, step: 12,
+			state: EPhysState.Step as const, step: 12,
 			bodyCount: 0, bodies: new ArrayBuffer( 0 ),
 			characterCount: 0, characters: new ArrayBuffer( 0 ),
 			overlaps: null,
@@ -1368,7 +1368,7 @@ describe( "PhysicsService", () => {
 		service.SpawnLegacyBody(
 			{
 				entityId: 10,
-				bodyType: PhysBodyType.Dynamic,
+				bodyType: EPhysBodyType.Dynamic,
 				shape: box,
 				transform,
 				layer: 1,
@@ -1379,7 +1379,7 @@ describe( "PhysicsService", () => {
 		bodies.set( [10, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] );
 		service.HandleMessage(
 			{
-				state: PhysState.Step,
+				state: EPhysState.Step,
 				step: 1,
 				bodyCount: 1,
 				bodies: bodies.buffer,
@@ -1400,7 +1400,7 @@ describe( "PhysicsService", () => {
 			service.SpawnLegacyBody(
 				{
 					entityId: 10,
-					bodyType: PhysBodyType.Dynamic,
+					bodyType: EPhysBodyType.Dynamic,
 					shape: box,
 					transform,
 					layer: 1,
@@ -1428,14 +1428,14 @@ describe( "PhysicsService", () => {
 			expect( service.GetCharacterState( 20 ) ).toBeUndefined();
 			// the stale spawn/query are gone
 			expect( commands().map( ( c ) => c.operation ) )
-				.toEqual( [PhysOpType.ResetWorld, PhysOpType.Sync] );
+				.toEqual( [EPhysOpType.ResetWorld, EPhysOpType.Sync] );
 
 			const stale = new Float64Array( BODY_STRIDE );
 			stale.set( [10, 5, 5, 5, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] );
 			service.SpawnLegacyBody(
 				{
 					entityId: 10,
-					bodyType: PhysBodyType.Dynamic,
+					bodyType: EPhysBodyType.Dynamic,
 					shape: box,
 					transform,
 					layer: 1,
@@ -1444,7 +1444,7 @@ describe( "PhysicsService", () => {
 			);
 			service.HandleMessage(
 				{
-					state: PhysState.Step,
+					state: EPhysState.Step,
 					step: 1,
 					bodyCount: 1,
 					bodies: stale.buffer,
@@ -1460,11 +1460,11 @@ describe( "PhysicsService", () => {
 			await Promise.resolve();
 			expect( done ).toBe( false );
 			const sync = commands()
-				.find( ( c ) => c.operation === PhysOpType.Sync ) as {
+				.find( ( c ) => c.operation === EPhysOpType.Sync ) as {
 				token: number;
 			};
 			service.HandleMessage(
-				{ state: PhysState.SyncAck, token: sync.token },
+				{ state: EPhysState.SyncAck, token: sync.token },
 			);
 			await reset;
 			expect( done ).toBe( true );
@@ -1474,7 +1474,7 @@ describe( "PhysicsService", () => {
 			fresh.set( [10, 6, 6, 6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] );
 			service.HandleMessage(
 				{
-					state: PhysState.Step,
+					state: EPhysState.Step,
 					step: 2,
 					bodyCount: 1,
 					bodies: fresh.buffer,
@@ -1493,11 +1493,11 @@ describe( "PhysicsService", () => {
 		const { service, commands } = create();
 		const sync = service.Sync();
 		const marker = commands()
-			.find( ( c ) => c.operation === PhysOpType.Sync ) as {
+			.find( ( c ) => c.operation === EPhysOpType.Sync ) as {
 			token: number;
 		};
 		service.HandleMessage(
-			{ state: PhysState.SyncAck, token: marker.token },
+			{ state: EPhysState.SyncAck, token: marker.token },
 		);
 		await sync;
 	} );
@@ -1507,13 +1507,13 @@ describe( "PhysicsService", () => {
 		const ready = vi.fn();
 		service.OnReady = ready;
 		expect( service.Ready ).toBe( false );
-		service.HandleMessage( { state: PhysState.Ready } );
+		service.HandleMessage( { state: EPhysState.Ready } );
 		expect( service.Ready ).toBe( true );
 		expect( ready ).toHaveBeenCalledOnce();
 
 		const noListener = create().service;
 		// OnReady unset: still fine
-		noListener.HandleMessage( { state: PhysState.Ready } );
+		noListener.HandleMessage( { state: EPhysState.Ready } );
 		expect( noListener.Ready ).toBe( true );
 	} );
 
@@ -1521,7 +1521,7 @@ describe( "PhysicsService", () => {
 		const { service, port } = create();
 		const ready = vi.fn();
 		service.OnReady = ready;
-		service.HandleMessage( { state: PhysState.Failed, message: "404" } );
+		service.HandleMessage( { state: EPhysState.Failed, message: "404" } );
 
 		expect( service.Failed ).toBe( true );
 		expect( service.FailureMessage ).toBe( "404" );
@@ -1537,7 +1537,7 @@ describe( "PhysicsService", () => {
 
 		const noListener = create().service;
 		// OnReady unset: still fine
-		noListener.HandleMessage( { state: PhysState.Failed, message: "x" } );
+		noListener.HandleMessage( { state: EPhysState.Failed, message: "x" } );
 		expect( noListener.Failed ).toBe( true );
 	} );
 
@@ -1546,7 +1546,7 @@ describe( "PhysicsService", () => {
 		service.SpawnLegacyBody(
 			{
 				entityId: 1,
-				bodyType: PhysBodyType.Dynamic,
+				bodyType: EPhysBodyType.Dynamic,
 				shape: box,
 				transform: [0, 0, 0, 0, 1, 0, 0],
 				layer: 1,

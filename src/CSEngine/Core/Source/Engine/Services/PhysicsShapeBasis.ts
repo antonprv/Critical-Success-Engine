@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysShape } from "../../Workers/Common/CommonEnums";
+import { EPhysShape } from "../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -17,15 +17,15 @@ export function LegacyPhysicsShape(
 	shape: PhysicsShapeDescriptor,
 ): PhysicsShapeDescriptor {
 	switch ( shape.shape ) {
-		case PhysShape.Box: return {
+		case EPhysShape.Box: return {
 			...shape,
 			size: BlenderToLegacyExtents( shape.size ),
 		};
-		case PhysShape.ConvexHull: return {
+		case EPhysShape.ConvexHull: return {
 			...shape,
 			points: BlenderToLegacyPoints( shape.points ),
 		};
-		case PhysShape.TriangleMesh: return { ...shape,
+		case EPhysShape.TriangleMesh: return { ...shape,
 			vertices: BlenderToLegacyPoints( shape.vertices ),
 			scale: BlenderToLegacyExtents( shape.scale ),
 		};
@@ -41,15 +41,15 @@ export function NativePhysicsShape(
 	shape: PhysicsShapeDescriptor,
 ): PhysicsShapeDescriptor {
 	switch ( shape.shape ) {
-		case PhysShape.Box: return {
+		case EPhysShape.Box: return {
 			...shape,
 			size: LegacyToBlenderExtents( shape.size ),
 		};
-		case PhysShape.ConvexHull: return {
+		case EPhysShape.ConvexHull: return {
 			...shape,
 			points: LegacyToBlenderPoints( shape.points ),
 		};
-		case PhysShape.TriangleMesh: return { ...shape,
+		case EPhysShape.TriangleMesh: return { ...shape,
 			vertices: LegacyToBlenderPoints( shape.vertices ),
 			scale: LegacyToBlenderExtents( shape.scale ),
 		};

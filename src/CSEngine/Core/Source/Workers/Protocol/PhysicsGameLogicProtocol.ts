@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType as PhysOp,
-	PhysQueryType,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType as PhysOp,
+	EPhysQueryType,
+	EPhysShape,
+	EPhysState,
 } from "../Common/CommonEnums";
 import type { FlatTransform } from "./TransformProtocol";
 import type { SdfAppliedState } from "@cse/sdf";
@@ -15,21 +15,21 @@ import type { SdfAppliedState } from "@cse/sdf";
 type Tuple3 = [number, number, number];
 
 export type PhysicsShapeDescriptor =
-	| { shape: PhysShape.Box; size: Tuple3; } // full extents
-	| { shape: PhysShape.Sphere; radius: number; }
+	| { shape: EPhysShape.Box; size: Tuple3; } // full extents
+	| { shape: EPhysShape.Sphere; radius: number; }
 	// straight segment only, not total height
-	| { shape: PhysShape.Capsule; radius: number; cylinderLength: number; }
-	| { shape: PhysShape.Cylinder; radius: number; height: number; }
+	| { shape: EPhysShape.Capsule; radius: number; cylinderLength: number; }
+	| { shape: EPhysShape.Cylinder; radius: number; height: number; }
 	/**
 	 * Convex hull of a point cloud, flat [x0,y0,z0,x1,...]. CSPhysics
 	 * re-centres it; PhysicsWorld compensates (see ShapeEntry.CentroidOffset).
 	 */
-	| { shape: PhysShape.ConvexHull; points: number[]; }
+	| { shape: EPhysShape.ConvexHull; points: number[]; }
 	/**
 	 * Static-only BVH triangle mesh, flat triangle soup [x0,y0,z0,...] (length
 	 * % 9 == 0).
 	 */
-	| { shape: PhysShape.TriangleMesh; vertices: number[]; scale: Tuple3; };
+	| { shape: EPhysShape.TriangleMesh; vertices: number[]; scale: Tuple3; };
 
 /**
  * Mirrors Framework.Physics.CharacterMoveOptions; omitted fields use the same
@@ -84,7 +84,7 @@ export interface PhysicsWorldSettingsDescriptor {
 
 export type PhysicsQuery =
 	| {
-		type: PhysQueryType.SweepSphere;
+		type: EPhysQueryType.SweepSphere;
 		origin: Tuple3;
 		direction: Tuple3;
 		maxDistance: number;
@@ -94,7 +94,7 @@ export type PhysicsQuery =
 		excludeEntityId?: number;
 	}
 	| {
-		type: PhysQueryType.SweepProjectile;
+		type: EPhysQueryType.SweepProjectile;
 		// the projectile's own kinematic body (excluded from the sweep)
 		entityId: number;
 		position: Tuple3;
@@ -104,7 +104,7 @@ export type PhysicsQuery =
 		layer: number;
 		mask: number;
 	}
-	| { type: PhysQueryType.AwakeState; entityId: number; };
+	| { type: EPhysQueryType.AwakeState; entityId: number; };
 
 export interface ShapeCastResult {
 	hit: boolean;
@@ -131,12 +131,12 @@ export type PhysicsCommand =
 	| {
 		operation: PhysOp.SpawnBody;
 		entityId: number;
-		bodyType: PhysBodyType;
+		bodyType: EPhysBodyType;
 		shape: PhysicsShapeDescriptor;
 		transform: FlatTransform;
 		layer: number;
 		mask: number;
-		objectKind: PhysObjectKind;
+		objectKind: EPhysObjectKind;
 		mass?: number; // dynamic only
 		continuousDetection?: boolean;
 		renderSlot?: number;
@@ -244,9 +244,9 @@ export interface GameLogicToPhysicsMessage {
 }
 
 export type PhysicsToGameLogicMessage =
-	| { state: PhysState.Ready; }
+	| { state: EPhysState.Ready; }
 	| {
-		state: PhysState.Step;
+		state: EPhysState.Step;
 		/** World generation; omitted by legacy peers. */
 		epoch?: number;
 		step: number;
@@ -276,11 +276,11 @@ export type PhysicsToGameLogicMessage =
 		 * The answers to a batch's queries: `count` groups of
 		 * QUERY_RESULT_STRIDE doubles (PhysicsCommandBuffer).
 		 */
-		state: PhysState.QueryResult;
+		state: EPhysState.QueryResult;
 		count: number;
 		results: Float64Array<ArrayBuffer>;
 		buffers?: ArrayBuffer[] | null;
 	}
-	| { state: PhysState.SyncAck; token: number; }
-	| { state: PhysState.Paused; token: number; }
-	| { state: PhysState.Failed; message: string; };
+	| { state: EPhysState.SyncAck; token: number; }
+	| { state: EPhysState.Paused; token: number; }
+	| { state: EPhysState.Failed; message: string; };

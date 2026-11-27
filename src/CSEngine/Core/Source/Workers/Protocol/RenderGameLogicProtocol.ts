@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ERenderMsg, RendMesh, RendOpType } from "../Common/CommonEnums";
+import type { ERenderMsg, ERendMesh, ERendOpType } from "../Common/CommonEnums";
 import type { FlatTransform, TransformBatchPayload } from "./TransformProtocol";
 
 type Tuple3 = [number, number, number];
@@ -18,21 +18,21 @@ export interface SurfaceLightmap {
 }
 
 export type MeshDescriptor =
-	| { shape: RendMesh.Sphere; diameter: number; }
+	| { shape: ERendMesh.Sphere; diameter: number; }
 	// full extents, same convention as PhysicsShapeDescriptor
-	| { shape: RendMesh.Box; size: Tuple3; }
+	| { shape: ERendMesh.Box; size: Tuple3; }
 	// total height incl. caps, like Godot's CapsuleMesh
-	| { shape: RendMesh.Capsule; radius: number; height: number; }
-	| { shape: RendMesh.Cylinder; diameter: number; height: number; }
-	| { shape: RendMesh.Triangles; vertices: number[]; lightmapUvs?: number[];
+	| { shape: ERendMesh.Capsule; radius: number; height: number; }
+	| { shape: ERendMesh.Cylinder; diameter: number; height: number; }
+	| { shape: ERendMesh.Triangles; vertices: number[]; lightmapUvs?: number[];
 		lightmap?: SurfaceLightmap; }
-	| { shape: RendMesh.Gltf; rootUrl: string; sceneFilename: string; }
+	| { shape: ERendMesh.Gltf; rootUrl: string; sceneFilename: string; }
 	/**
 	 * A light at the entity, its colour the entity's (a spot shines along the
 	 * entity's forward, local -Z): candela, metres (0: no end), radians.
 	 */
 	| {
-		shape: RendMesh.Light;
+		shape: ERendMesh.Light;
 		kind: "Point" | "Spot";
 		intensity: number;
 		range: number;
@@ -50,7 +50,7 @@ export interface CameraPose {
 
 export type GameLogicToRenderMessage =
 	| {
-		operation: RendOpType.SpawnEntity;
+		operation: ERendOpType.SpawnEntity;
 		entityId: number;
 		/** Its pose slot: what a frame names it by (Transform.Slot). */
 		slot?: number;
@@ -60,9 +60,9 @@ export type GameLogicToRenderMessage =
 		basis?: "blender";
 		color?: Tuple3;
 	}
-	| { operation: RendOpType.RemoveEntity; entityId: number; }
+	| { operation: ERendOpType.RemoveEntity; entityId: number; }
 	| ( {
-		operation: RendOpType.Frame;
+		operation: ERendOpType.Frame;
 		frameId: number;
 		basis?: "blender";
 		/** Loading service reply: retire lead without requiring a draw. */
@@ -87,11 +87,11 @@ export type GameLogicToRenderMessage =
 		 */
 		sdfDynamic: Float32Array | null;
 	} & TransformBatchPayload )
-	| { operation: RendOpType.ClearScene; }
-	| { operation: RendOpType.SetVisible; entityId: number; visible: boolean; }
-	| { operation: RendOpType.SetColor; entityId: number; color: Tuple3; }
-	| { operation: RendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: ProbeLightingSource; }
-	| { operation: RendOpType.Sync; token: number; shaders?: boolean; };
+	| { operation: ERendOpType.ClearScene; }
+	| { operation: ERendOpType.SetVisible; entityId: number; visible: boolean; }
+	| { operation: ERendOpType.SetColor; entityId: number; color: Tuple3; }
+	| { operation: ERendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: ProbeLightingSource; }
+	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; };
 
 export type RenderToGameLogicMessage =
 	| { type: ERenderMsg.Ready; }

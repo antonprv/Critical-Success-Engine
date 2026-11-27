@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { PhysShape, RendMesh } from "../../Workers/Common/CommonEnums";
+import { EPhysShape, ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
 	PhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -23,12 +23,12 @@ export const Shapes = {
 		yExtent: number,
 		zExtent: number,
 	): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.Box,
+		shape: EPhysShape.Box,
 		size: [xExtent, yExtent, zExtent],
 	} ),
 
 	Sphere: ( radius: number ): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.Sphere,
+		shape: EPhysShape.Sphere,
 		radius,
 	} ),
 
@@ -37,20 +37,20 @@ export const Shapes = {
 	 * CapsuleShape3D.Height); converted like GodotShapeConverter does.
 	 */
 	Capsule: ( radius: number, height: number ): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.Capsule,
+		shape: EPhysShape.Capsule,
 		radius,
 		cylinderLength: FMath.Max( 0.01, height - 2 * radius ),
 	} ),
 
 	Cylinder: ( radius: number, height: number ): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.Cylinder,
+		shape: EPhysShape.Cylinder,
 		radius,
 		height,
 	} ),
 
 	/** Convex hull of a flat [x0,y0,z0,...] point cloud. */
 	ConvexHull: ( points: number[] ): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.ConvexHull,
+		shape: EPhysShape.ConvexHull,
 		points,
 	} ),
 
@@ -59,7 +59,7 @@ export const Shapes = {
 		vertices: number[],
 		scale: Tuple3 = [1, 1, 1],
 	): PhysicsShapeDescriptor => ( {
-		shape: PhysShape.TriangleMesh,
+		shape: EPhysShape.TriangleMesh,
 		vertices,
 		scale,
 	} ),
@@ -72,28 +72,28 @@ export const Meshes = {
 		yExtent: number,
 		zExtent: number,
 	): MeshDescriptor => ( {
-		shape: RendMesh.Box,
+		shape: ERendMesh.Box,
 		size: [xExtent, yExtent, zExtent],
 	} ),
 	Sphere: ( radius: number ): MeshDescriptor => ( {
-		shape: RendMesh.Sphere,
+		shape: ERendMesh.Sphere,
 		diameter: radius * 2,
 	} ),
 	Capsule: ( radius: number, height: number ): MeshDescriptor => ( {
-		shape: RendMesh.Capsule,
+		shape: ERendMesh.Capsule,
 		radius,
 		height,
 	} ),
 	Cylinder: ( radius: number, height: number ): MeshDescriptor => ( {
-		shape: RendMesh.Cylinder,
+		shape: ERendMesh.Cylinder,
 		diameter: radius * 2,
 		height,
 	} ),
 	Triangles: (
 		vertices: number[], lightmapUvs?: number[],
-		lightmap?: Extract<MeshDescriptor, { shape: RendMesh.Triangles; }>["lightmap"],
+		lightmap?: Extract<MeshDescriptor, { shape: ERendMesh.Triangles; }>["lightmap"],
 	): MeshDescriptor => ( {
-		shape: RendMesh.Triangles,
+		shape: ERendMesh.Triangles,
 		vertices,
 		...( lightmapUvs === undefined ? {} : { lightmapUvs } ),
 		...( lightmap === undefined ? {} : { lightmap } ),
@@ -107,20 +107,20 @@ export const Meshes = {
 export function MeshForShape( shape: PhysicsShapeDescriptor ): MeshDescriptor
 	| null {
 	switch ( shape.shape ) {
-		case PhysShape.Box: return Meshes.Box( ...shape.size );
-		case PhysShape.Sphere: return Meshes.Sphere( shape.radius );
-		case PhysShape.Capsule: return Meshes.Capsule(
+		case EPhysShape.Box: return Meshes.Box( ...shape.size );
+		case EPhysShape.Sphere: return Meshes.Sphere( shape.radius );
+		case EPhysShape.Capsule: return Meshes.Capsule(
 			shape.radius,
 			shape.cylinderLength + 2 * shape.radius,
 		);
-		case PhysShape.Cylinder: return Meshes.Cylinder(
+		case EPhysShape.Cylinder: return Meshes.Cylinder(
 			shape.radius,
 			shape.height,
 		);
-		case PhysShape.ConvexHull: return Meshes.Triangles(
+		case EPhysShape.ConvexHull: return Meshes.Triangles(
 			ConvexHullTriangles( shape.points ),
 		);
-		case PhysShape.TriangleMesh: return Meshes.Triangles(
+		case EPhysShape.TriangleMesh: return Meshes.Triangles(
 			shape.vertices.map( ( v, i ) => v * shape.scale[i % 3]! ),
 		);
 	}

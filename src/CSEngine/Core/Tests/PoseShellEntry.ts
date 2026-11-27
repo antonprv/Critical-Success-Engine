@@ -6,10 +6,10 @@ import { MessageChannel, threadId, type MessagePort as NodeMessagePort } from
 	"node:worker_threads";
 import {
 	EGameLogicMsg,
-	PhysOpType,
-	PhysState,
+	EPhysOpType,
+	EPhysState,
 	ERenderMsg,
-	RendOpType,
+	ERendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import type { MainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
@@ -121,7 +121,7 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 
 	while ( Date.now() < deadline && !snapshot ) {
 		render.Receive( { type: ERenderMsg.Ready } );
-		physics.Receive( { state: PhysState.Ready } );
+		physics.Receive( { state: EPhysState.Ready } );
 		physicsSeen = ackPhysics( physics, physicsSeen );
 		renderSeen = ackRender( render, renderSeen );
 		if ( ui.sent.length > 0 ) {
@@ -215,9 +215,9 @@ function ackPhysics( physics: Port, seen: number ): number {
 			continue;
 		}
 		for ( const command of SentCommands( message ) ) {
-			if ( command.operation === PhysOpType.Sync ) {
+			if ( command.operation === EPhysOpType.Sync ) {
 				physics.Receive( {
-					state: PhysState.SyncAck, token: command.token,
+					state: EPhysState.SyncAck, token: command.token,
 				} );
 			}
 		}
@@ -232,7 +232,7 @@ function ackRender( render: Port, seen: number ): number {
 			token?: number;
 		};
 
-		if ( message.operation === RendOpType.Sync ) {
+		if ( message.operation === ERendOpType.Sync ) {
 			render.Receive( {
 				type: ERenderMsg.SyncAck, token: message.token,
 			} );

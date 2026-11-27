@@ -5,8 +5,8 @@ import { PhysicsWorld } from "../../Source/Workers/Physics/PhysicsWorld.ts";
 import { PhysicsWorld as ReferenceWorld } from "physics-world-reference";
 import { PhysicsWasmLoader } from "../../Source/Workers/Physics/PhysicsWasmLoader.ts";
 import { runMeshSweepScenario } from "../../../Modules/Physics/Bridge/Profiling/MeshSweeps.mjs";
-import { PhysBodyType, PhysObjectKind, PhysOpType, PhysQueryType, PhysShape,
-	PhysState } from "../../Source/Workers/Common/CommonEnums.ts";
+import { EPhysBodyType, EPhysObjectKind, EPhysOpType, EPhysQueryType, EPhysShape,
+	EPhysState } from "../../Source/Workers/Common/CommonEnums.ts";
 
 async function Bridge() {
 	self.postMessage( { phase: "Loading physics runtime" } );
@@ -63,7 +63,7 @@ export async function Colliders() {
 					at += 6;
 				}
 			}
-			return { operation: PhysOpType.SdfChunk, key: String( key ), positions,
+			return { operation: EPhysOpType.SdfChunk, key: String( key ), positions,
 				indices, layer: 1, mask: -1, ownerId: key + 1 };
 		} );
 		const answers = [];
@@ -75,12 +75,12 @@ export async function Colliders() {
 
 				if ( key % 8 === round ) mesh.positions[1] = ( round + 1 ) * 0.01;
 				world.ApplyCommands( [ mesh ], () => {} );
-				world.ApplyCommands( [ { operation: PhysOpType.Query, queryId: key,
-					query: { type: PhysQueryType.SweepSphere,
+				world.ApplyCommands( [ { operation: EPhysOpType.Query, queryId: key,
+					query: { type: EPhysQueryType.SweepSphere,
 						origin: [ key * 40 + 0.25, 5, 0.25 ],
 						direction: [ 0, -1, 0 ], maxDistance: 10,
 						radius: 0.1, layer: 1, mask: -1 } } ], message => {
-					if ( message.state === PhysState.QueryResult ) {
+					if ( message.state === EPhysState.QueryResult ) {
 						answers.push( Array.from( message.results.slice( 0, 13 ) ) );
 					}
 				} );
@@ -113,17 +113,17 @@ export async function Bodies( count, mode ) {
 
 	world.CreateWorld( { gravity: [ 0, 0, 0 ] } );
 	probe.Reset();
-	const type = mode === "static" ? PhysBodyType.Static
-		: mode === "kinematic" ? PhysBodyType.Kinematic : PhysBodyType.Dynamic;
+	const type = mode === "static" ? EPhysBodyType.Static
+		: mode === "kinematic" ? EPhysBodyType.Kinematic : EPhysBodyType.Dynamic;
 	const start = performance.now();
 
 	for ( let i = 0; i < count; i++ ) {
 		const id = i + 1;
 
-		world.ApplyCommands( [ { operation: PhysOpType.SpawnBody, entityId: id,
-			bodyType: type, shape: { shape: PhysShape.Sphere, radius: 0.3 },
+		world.ApplyCommands( [ { operation: EPhysOpType.SpawnBody, entityId: id,
+			bodyType: type, shape: { shape: EPhysShape.Sphere, radius: 0.3 },
 			transform: [ i % 512 * 2, 0, Math.floor( i / 512 ) * 2, 0, 0, 0, 1 ],
-			layer: 1, mask: -1, objectKind: PhysObjectKind.Solid, mass: 1 } ], () => {} );
+			layer: 1, mask: -1, objectKind: EPhysObjectKind.Solid, mass: 1 } ], () => {} );
 		if ( probe.Failure() || !world._entities.has( id ) ) {
 			// The world catches command failures; stop before issuing any more
 			// native calls into a possibly invalid simulation.
@@ -131,7 +131,7 @@ export async function Bodies( count, mode ) {
 				failure: probe.Failure() ?? "Body was not registered", calls: probe.Counts() };
 		}
 		if ( mode === "sleeping" ) {
-			world.ApplyCommands( [ { operation: PhysOpType.SetAwake, entityId: id, awake: false } ], () => {} );
+			world.ApplyCommands( [ { operation: EPhysOpType.SetAwake, entityId: id, awake: false } ], () => {} );
 		}
 	}
 	const loadMs = performance.now() - start;
@@ -150,12 +150,12 @@ export async function Bodies( count, mode ) {
 		indices.add( boundary );
 	}
 	for ( const index of indices ) {
-		world.ApplyCommands( [ { operation: PhysOpType.Query, queryId: index,
-			query: { type: PhysQueryType.SweepSphere,
+		world.ApplyCommands( [ { operation: EPhysOpType.Query, queryId: index,
+			query: { type: EPhysQueryType.SweepSphere,
 				origin: [ index % 512 * 2, 3, Math.floor( index / 512 ) * 2 ],
 				direction: [ 0, -1, 0 ], maxDistance: 5,
 				radius: 0.1, layer: 1, mask: -1 } } ], message => {
-			if ( message.state === PhysState.QueryResult ) {
+			if ( message.state === EPhysState.QueryResult ) {
 				if ( message.results[1] !== 1 || message.results[12] !== index + 1 ) {
 					throw new Error( `Collision metadata lost at body ${ index + 1 }` );
 				}
@@ -166,8 +166,8 @@ export async function Bodies( count, mode ) {
 	if ( verifiedOwners.length !== indices.size ) throw new Error( "Missing capacity-boundary queries" );
 	const calls = probe.Counts();
 	const wasmMemoryBytes = probe.bridge.QueryResult().buffer.byteLength;
-	const expected = type === PhysBodyType.Static ? calls.AddStaticBody
-		: type === PhysBodyType.Kinematic ? calls.AddKinematicBody : calls.AddDynamicBody;
+	const expected = type === EPhysBodyType.Static ? calls.AddStaticBody
+		: type === EPhysBodyType.Kinematic ? calls.AddKinematicBody : calls.AddDynamicBody;
 
 	if ( expected !== count || world._entities.size !== count ) throw new Error( "Incomplete physics population" );
 

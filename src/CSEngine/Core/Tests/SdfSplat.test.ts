@@ -10,7 +10,7 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import type { FromSdfWorker, ToSdfWorker } from "@cse/sdf";
-import { PhysOpType } from "../Source/Workers/Common/CommonEnums";
+import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
@@ -181,9 +181,9 @@ function physicsSweep( t: ReturnType<typeof MakeEngine> ) {
 	return t.Commands().filter(
 		( c ): c is Extract<
 			PhysicsCommand,
-			{ operation: PhysOpType.Query; }
+			{ operation: EPhysOpType.Query; }
 		> => (
-			c.operation === PhysOpType.Query
+			c.operation === EPhysOpType.Query
 		),
 	);
 }

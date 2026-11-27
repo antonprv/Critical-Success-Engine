@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysQueryType, PhysState } from "../Common/CommonEnums";
+import { EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import type {
 	PhysicsToGameLogicMessage,
 } from "../Protocol/PhysicsGameLogicProtocol";
@@ -35,7 +35,7 @@ export class PhysicsQueries {
 			return;
 		}
 		reply( {
-			state: PhysState.QueryResult,
+			state: EPhysState.QueryResult,
 			count: taken.count,
 			results: taken.results,
 			buffers: null,
@@ -56,8 +56,8 @@ export class PhysicsQueries {
 		const answers = this._queryAnswers.Data;
 		const q = at + 2;
 
-		switch ( d[at + 1] as PhysQueryType ) {
-			case PhysQueryType.SweepSphere: {
+		switch ( d[at + 1] as EPhysQueryType ) {
+			case EPhysQueryType.SweepSphere: {
 				const exclude = Number.isNaN( d[q + 10] )
 					? 0
 					: this._getMovableHandle( d[q + 10]! ) ?? 0;
@@ -74,7 +74,7 @@ export class PhysicsQueries {
 				}
 				break;
 			}
-			case PhysQueryType.SweepProjectile: {
+			case EPhysQueryType.SweepProjectile: {
 				const self = this._getMovableHandle( d[q]! );
 
 				if ( self === undefined ) {
@@ -99,7 +99,7 @@ export class PhysicsQueries {
 				answers[answer + 12] = r[10]!;
 				break;
 			}
-			case PhysQueryType.AwakeState: {
+			case EPhysQueryType.AwakeState: {
 				const body = this._getMovableHandle( d[q]! );
 
 				answers[answer + 1] = body !== undefined
@@ -109,7 +109,7 @@ export class PhysicsQueries {
 				break;
 			}
 		}
-		if ( legacyGameCoordinates && d[at + 1] !== PhysQueryType.AwakeState ) {
+		if ( legacyGameCoordinates && d[at + 1] !== EPhysQueryType.AwakeState ) {
 			for ( const offset of [2, 5, 8] ) {
 				RotateBasis( answers, answer + offset, false );
 			}

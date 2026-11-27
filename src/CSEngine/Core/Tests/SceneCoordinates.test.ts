@@ -19,7 +19,7 @@ import {
 } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
-import { RendMesh, PhysShape } from "../Source/Workers/Common/CommonEnums";
+import { ERendMesh, EPhysShape } from "../Source/Workers/Common/CommonEnums";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
@@ -51,9 +51,9 @@ function Close( actual: readonly number[], expected: readonly number[] ): void {
 
 describe( "Versioned scene placement", () => {
 	it( "preserves explicit native mesh and collider in a legacy scene", () => {
-		const mesh = { shape: RendMesh.Triangles as const,
+		const mesh = { shape: ERendMesh.Triangles as const,
 			vertices: [0, 0, 0, -4, 0, -2, 0, 6, -4] };
-		const shape = { shape: PhysShape.TriangleMesh as const,
+		const shape = { shape: EPhysShape.TriangleMesh as const,
 			vertices: [0, 0, 0, 2, 0, 1, 0, 2, 2],
 			scale: [-2, 3, -2] as [number, number, number] };
 		const source = Scene( { coordinateVersion: 1, entities: [Ent(

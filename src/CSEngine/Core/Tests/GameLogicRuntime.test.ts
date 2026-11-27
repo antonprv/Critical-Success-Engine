@@ -28,12 +28,12 @@ import {
 	MoverComponent,
 } from "../Source/Engine/Components/Mover/MoverComponent";
 import {
-	PhysOpType,
-	PhysState,
+	EPhysOpType,
+	EPhysState,
 	EGameLogicMsg,
 	EInputEvtType,
 	ERenderMsg,
-	RendOpType,
+	ERendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 
@@ -53,7 +53,7 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.Context.Physics.OnPaused = ( token ) => {
 			received.push( token );
 		};
-		harness.physics.Receive( { state: PhysState.Paused, token: 42 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 42 } );
 		expect( received ).toEqual( [42] );
 	} );
 
@@ -69,7 +69,7 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.HandleMainMessage( {
 			type: EGameLogicMsg.AwaitPhysicsPause, token: 11,
 		} );
-		harness.physics.Receive( { state: PhysState.Paused, token: 11 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 11 } );
 		expect( input ).toHaveBeenCalledTimes( 1 );
 		expect( ready ).not.toHaveBeenCalled();
 		harness.sdf.Receive( { Type: "pause-ready", Token: 11 } );
@@ -93,10 +93,10 @@ describe( "GameLogicRuntime", () => {
 
 		harness.Step( [] );
 		expect( time.PhysicsStepCount ).toBe( physicsBefore + 1 );
-		harness.physics.Receive( { state: PhysState.Paused, token: 9 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 9 } );
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 2 } );
 		expect( time.FrameCount ).toBe( before + 1 );
-		harness.physics.Receive( { state: PhysState.Paused, token: 1 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 1 } );
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 3 } );
 		expect( time.FrameCount ).toBe( before + 1 );
 		expect( ready ).toEqual( [] );
@@ -109,7 +109,7 @@ describe( "GameLogicRuntime", () => {
 			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		// The acknowledgement may arrive before the request on another port.
-		harness.physics.Receive( { state: PhysState.Paused, token: 2 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 2 } );
 		harness.runtime.HandleMainMessage( {
 			type: EGameLogicMsg.AwaitPhysicsPause, token: 2,
 		} );
@@ -125,7 +125,7 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.HandleMainMessage( {
 			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
-		harness.physics.Receive( { state: PhysState.Paused, token: 3 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 3 } );
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 4 } );
 		expect( time.FrameCount ).toBe( before + 2 );
 		expect( ready ).toEqual( [1, 2] );
@@ -133,7 +133,7 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.HandleMainMessage( {
 			type: EGameLogicMsg.AwaitPhysicsPause, token: 4,
 		} );
-		harness.physics.Receive( { state: PhysState.Paused, token: 4 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 4 } );
 		expect( harness.sdf.sent.at( -1 ) ).toEqual( {
 			Type: "set-paused", Paused: true, Token: 4,
 		} );
@@ -158,7 +158,7 @@ describe( "GameLogicRuntime", () => {
 			harness.runtime.HandleMainMessage( {
 				type: EGameLogicMsg.AwaitPhysicsPause, token: 14,
 			} );
-			harness.physics.Receive( { state: PhysState.Paused, token: 14 } );
+			harness.physics.Receive( { state: EPhysState.Paused, token: 14 } );
 			expect( input.IsKeyDown( "KeyW" ) ).toBe( false );
 			harness.runtime.HandleInput(
 				{ kind: EInputEvtType.KeyDown, code: "KeyA" },
@@ -189,7 +189,7 @@ describe( "GameLogicRuntime", () => {
 		harness.runtime.HandleMainMessage( {
 			type: EGameLogicMsg.AwaitPhysicsPause, token: 15,
 		} );
-		harness.physics.Receive( { state: PhysState.Paused, token: 15 } );
+		harness.physics.Receive( { state: EPhysState.Paused, token: 15 } );
 		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
 		input.SetTouch( "Jump", 1 );
 		expect( input.ActionValue( "Jump" ) ).toBe( 0 );
@@ -249,7 +249,7 @@ describe( "GameLogicRuntime", () => {
 			expect( pauseSdf.mock.calls ).toEqual( [[true, undefined]] );
 			expect( harness.render.sent ).toContainEqual(
 				expect.objectContaining( {
-					operation: RendOpType.Frame, frameId: 2,
+					operation: ERendOpType.Frame, frameId: 2,
 				} ),
 			);
 			harness.runtime.HandleMainMessage(
@@ -284,13 +284,13 @@ describe( "GameLogicRuntime", () => {
 				.toBe( "bouncing-ball" );
 
 			const spawns = harness.AllPhysicsCommands()
-				.filter( ( c ) => c.operation === PhysOpType.SpawnBody );
+				.filter( ( c ) => c.operation === EPhysOpType.SpawnBody );
 			expect( spawns.length ).toBe( 2 ); // ground + ball
 			expect(
 				harness.render.sent.filter(
 					( m ) => ( m as {
-						operation: RendOpType;
-					} ).operation === RendOpType.SpawnEntity,
+						operation: ERendOpType;
+					} ).operation === ERendOpType.SpawnEntity,
 				),
 			).toHaveLength( 2 );
 		},
@@ -303,7 +303,7 @@ describe( "GameLogicRuntime", () => {
 			void harness.runtime.Boot();
 			harness.render.Receive( { type: ERenderMsg.Ready } );
 			harness.physics.Receive(
-				{ state: PhysState.Failed, message: "dotnet.js 404" },
+				{ state: EPhysState.Failed, message: "dotnet.js 404" },
 			);
 			await harness.Pump();
 
@@ -414,12 +414,12 @@ describe( "GameLogicRuntime", () => {
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 7 } );
 
 		const frame = harness.render.sent[0] as {
-			operation: RendOpType;
+			operation: ERendOpType;
 			frameId: number;
 			entityCount: number;
 			buffer: ArrayBuffer;
 		};
-		expect( frame.operation ).toBe( RendOpType.Frame );
+		expect( frame.operation ).toBe( ERendOpType.Frame );
 		expect( frame.frameId ).toBe( 7 );
 		expect( frame.entityCount ).toBe( 2 );
 		// the camera after the poses: there is one
@@ -491,9 +491,9 @@ describe( "GameLogicRuntime", () => {
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 89 } );
 		const replies = harness.render.sent as GameLogicToRenderMessage[];
 
-		expect( replies.find( ( reply ) => reply.operation === RendOpType.Frame
+		expect( replies.find( ( reply ) => reply.operation === ERendOpType.Frame
 			&& reply.frameId === 88 ) ).toMatchObject( { loading: true } );
-		expect( replies.find( ( reply ) => reply.operation === RendOpType.Frame
+		expect( replies.find( ( reply ) => reply.operation === ERendOpType.Frame
 			&& reply.frameId === 89 ) ).not.toHaveProperty( "loading" );
 		const trace = Trace.Stop();
 		const values = ( name: string ): number[] => {
@@ -617,7 +617,7 @@ describe( "GameLogicRuntime", () => {
 		} );
 		const step = ( raw: number, state?: SdfAppliedState ): void => {
 			harness.physics.Receive( {
-				state: PhysState.Step, epoch: 7, step: raw,
+				state: EPhysState.Step, epoch: 7, step: raw,
 				bodyCount: 0, bodies: new ArrayBuffer( 0 ),
 				characterCount: 0, characters: new ArrayBuffer( 0 ),
 				overlaps: null, ...state ? { sdfState: state } : {},
@@ -667,7 +667,7 @@ describe( "GameLogicRuntime", () => {
 			};
 			const step = ( raw: number, epoch: number ): void => (
 				harness.physics.Receive( {
-					state: PhysState.Step, step: raw, epoch,
+					state: EPhysState.Step, step: raw, epoch,
 					bodyCount: 0, bodies: new ArrayBuffer( 0 ),
 					characterCount: 0, characters: new ArrayBuffer( 0 ),
 					overlaps: null,
@@ -725,7 +725,7 @@ describe( "GameLogicRuntime", () => {
 			world.Spawn( Ent( "Probe", [Comp( Probe )] ) );
 			const send = ( raw: number, present: boolean ): void => {
 				harness.physics.Receive( {
-					state: PhysState.Step, step: raw, epoch: 3,
+					state: EPhysState.Step, step: raw, epoch: 3,
 					renderVersion: binding.Version, bodyCount: present ? 1 : 0,
 					bodies: new Float64Array(
 						present
@@ -780,7 +780,7 @@ describe( "GameLogicRuntime", () => {
 				);
 				const message = harness.render.sent.at( -1 ) as Extract<
 					GameLogicToRenderMessage,
-					{ operation: RendOpType.Frame; }
+					{ operation: ERendOpType.Frame; }
 				>;
 
 				returned = [];
@@ -797,7 +797,7 @@ describe( "GameLogicRuntime", () => {
 			};
 			const step = ( raw: number, version: number ): void => {
 				harness.physics.Receive( {
-					state: PhysState.Step, step: raw, epoch: 3,
+					state: EPhysState.Step, step: raw, epoch: 3,
 					renderVersion: version,
 					bodyCount: 1,
 					bodies: new Float64Array(
@@ -858,7 +858,7 @@ describe( "GameLogicRuntime", () => {
 			frame();
 			expect( allowed( restoredVersion ) ).toBe( true );
 			physics.HandleMessage(
-				{ state: PhysState.Failed, message: "stopped" },
+				{ state: EPhysState.Failed, message: "stopped" },
 			);
 			frame();
 			expect( allowed( restoredVersion ) ).toBe( false );
@@ -983,22 +983,22 @@ describe( "GameLogicRuntime", () => {
 				.toBeDefined();
 
 			const operations = harness.render.sent.map(
-				( m ) => ( m as { operation: RendOpType; } ).operation,
+				( m ) => ( m as { operation: ERendOpType; } ).operation,
 			);
-			expect( operations ).toContain( RendOpType.ClearScene );
+			expect( operations ).toContain( ERendOpType.ClearScene );
 
 			const commands = harness.AllPhysicsCommands();
 			// The old scene's per-body RemoveBody commands are dropped on
 			// purpose (the whole world is rebuilt anyway), so the very first
 			// thing physics hears is the reset - nothing from the old scene can
 			// reach the new world.
-			expect( commands[0]?.operation ).toBe( PhysOpType.ResetWorld );
+			expect( commands[0]?.operation ).toBe( EPhysOpType.ResetWorld );
 			expect( commands[0] )
 				.toMatchObject(
 					{ settings: { zUp: true, legacyGameCoordinates: true } },
 				);
 			expect(
-				commands.some( ( c ) => c.operation === PhysOpType.RemoveBody ),
+				commands.some( ( c ) => c.operation === EPhysOpType.RemoveBody ),
 			).toBe( false );
 			expect( harness.UiMessages( EUiMsg.LoadFinished ) )
 				.toHaveLength( 2 );
@@ -1025,9 +1025,9 @@ describe( "GameLogicRuntime", () => {
 		 */
 		const intent = () => {
 			const found = harness.AllPhysicsCommands()
-				.find( ( c ) => c.operation === PhysOpType.CharacterIntent );
+				.find( ( c ) => c.operation === EPhysOpType.CharacterIntent );
 
-			if ( found?.operation !== PhysOpType.CharacterIntent ) {
+			if ( found?.operation !== EPhysOpType.CharacterIntent ) {
 				throw new Error( "no intent" );
 			}
 			return found;
@@ -1051,7 +1051,7 @@ describe( "GameLogicRuntime", () => {
 				expect( Math.abs( move.wish[0] ) ).toBeLessThan( 1e-9 );
 				expect(
 					harness.AllPhysicsCommands().some(
-						( c ) => c.operation === PhysOpType.MoveCharacter,
+						( c ) => c.operation === EPhysOpType.MoveCharacter,
 					),
 				).toBe( false );
 			},
@@ -1175,7 +1175,7 @@ describe( "GameLogicRuntime", () => {
 				expect(
 					harness.AllPhysicsCommands()
 						.some(
-							( c ) => c.operation === PhysOpType.RemoveBody
+							( c ) => c.operation === EPhysOpType.RemoveBody
 							&& c.entityId === coin.Id,
 						),
 				).toBe( true );
@@ -1270,7 +1270,7 @@ describe( "GameLogicRuntime", () => {
 				expect(
 					harness.AllPhysicsCommands()
 						.some(
-							( c ) => c.operation === PhysOpType.SetPose
+							( c ) => c.operation === EPhysOpType.SetPose
 							&& c.entityId === playerEntity.Id,
 						),
 				).toBe( true );
@@ -1280,10 +1280,10 @@ describe( "GameLogicRuntime", () => {
 				// m/s fall (the teleport cleared it, and the intent says so).
 				const move = harness.AllPhysicsCommands()
 					.find(
-						( c ) => c.operation === PhysOpType.CharacterIntent,
+						( c ) => c.operation === EPhysOpType.CharacterIntent,
 					);
 
-				if ( move?.operation !== PhysOpType.CharacterIntent ) {
+				if ( move?.operation !== EPhysOpType.CharacterIntent ) {
 					throw new Error( "no intent" );
 				}
 				expect( move.velocity ).toEqual( [0, 0, 0] );

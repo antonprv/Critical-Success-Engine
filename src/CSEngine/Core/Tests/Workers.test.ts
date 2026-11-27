@@ -15,9 +15,9 @@ import {
 	EAudioMsg,
 	EGameLogicMsg,
 	EPhysicsMsg,
-	PhysState,
+	EPhysState,
 	ERenderMsg,
-	RendOpType,
+	ERendOpType,
 	ESdfMsg,
 	ESoundAction,
 	ESoundType,
@@ -961,13 +961,13 @@ describe( "PhysicsWorker", () => {
 			this.applied.push( commands );
 			if ( commands === "ask" ) {
 				reply( {
-					state: PhysState.QueryResult,
+					state: EPhysState.QueryResult,
 					count: 0,
 					results: new Float64Array( 1 ),
 					buffers: null,
 				} );
 			}
-			reply( { state: PhysState.SyncAck, token: 1 } );
+			reply( { state: EPhysState.SyncAck, token: 1 } );
 		}
 
 		public returned: ArrayBuffer[] = [];
@@ -1038,8 +1038,8 @@ describe( "PhysicsWorker", () => {
 		clock += ms; vi.advanceTimersByTime( ms );
 	};
 	const steps = ( port: FakePort ) => ( port.sent as {
-		state: PhysState;
-	}[] ).filter( ( m ) => m.state === PhysState.Step );
+		state: EPhysState;
+	}[] ).filter( ( m ) => m.state === EPhysState.Step );
 
 	it( "sends bounded direct snapshots, scene epochs and failures without blocking simulation", async () => {
 		for ( const copied of [false, true] ) {
@@ -1140,7 +1140,7 @@ describe( "PhysicsWorker", () => {
 			await flush();
 			const world = World.instances[0]!;
 			expect( world.created ).toEqual( { gravity: [0, -20, 0] } );
-			expect( port.sent[0] ).toEqual( { state: PhysState.Ready } );
+			expect( port.sent[0] ).toEqual( { state: EPhysState.Ready } );
 			expect( world.applied ).toEqual( [["early"]] );
 
 			port.Receive( { commands: ["later"] } );
@@ -1164,7 +1164,7 @@ describe( "PhysicsWorker", () => {
 			port.Receive( { commands: first, recycle: true } );
 			port.Receive( { commands: "ask", recycle: false } );
 			expect( port.sent.at( -2 ) ).toMatchObject( {
-				state: PhysState.QueryResult, buffers: [ first.buffer ],
+				state: EPhysState.QueryResult, buffers: [ first.buffer ],
 			} );
 			port.Receive( { commands: second, recycle: true } );
 
@@ -1264,10 +1264,10 @@ describe( "PhysicsWorker", () => {
 		} ) );
 		init( port );
 		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false, pauseToken: 7 } );
-		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 7 } );
+		expect( port.sent.at( -1 ) ).toEqual( { state: EPhysState.Paused, token: 7 } );
 		finishLoading( {} );
 		await flush();
-		expect( ( port.sent as { state: PhysState; }[] ).some( ( message ) => message.state === PhysState.Ready ) ).toBe( true );
+		expect( ( port.sent as { state: EPhysState; }[] ).some( ( message ) => message.state === EPhysState.Ready ) ).toBe( true );
 		advance( 100 );
 		expect( steps( port ) ).toHaveLength( 0 );
 		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
@@ -1300,7 +1300,7 @@ describe( "PhysicsWorker", () => {
 
 		expect( before ).toBeGreaterThan( 0 );
 		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false, pauseToken: 42 } );
-		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 42 } );
+		expect( port.sent.at( -1 ) ).toEqual( { state: EPhysState.Paused, token: 42 } );
 		advance( 100 );
 		expect( steps( port ) ).toHaveLength( before );
 		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
@@ -1336,7 +1336,7 @@ describe( "PhysicsWorker", () => {
 
 			expect( port.sent )
 				.toEqual(
-					[{ state: PhysState.Failed, message: "404 dotnet.js" }],
+					[{ state: EPhysState.Failed, message: "404 dotnet.js" }],
 				);
 			expect( log.error ).toHaveBeenCalled();
 			port.Receive( { commands: ["after"] } );
@@ -1352,7 +1352,7 @@ describe( "PhysicsWorker", () => {
 		init( port );
 		await flush();
 		expect( port.sent )
-			.toEqual( [{ state: PhysState.Failed, message: "no wasm" }] );
+			.toEqual( [{ state: EPhysState.Failed, message: "no wasm" }] );
 	} );
 
 	it( "complains after 15 s if the runtime is still loading", async () => {
@@ -1495,7 +1495,7 @@ describe( "RenderWorker", () => {
 		scene.loop!();
 		scene.loop!();
 		scene.loop!(); // two unanswered requests: an observed admission wait
-		port.Receive( { operation: RendOpType.Frame, frameId: 1,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		scene.loop!();
 		const trace = Trace.Stop();
@@ -1571,10 +1571,10 @@ describe( "RenderWorker", () => {
 	it( "passes loading state to the renderer and resumes normal frames", async () => {
 		const { scene } = await Start();
 		const port = await Init();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ), loading: true } );
 		expect( scene.SetLoading ).toHaveBeenLastCalledWith( true );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 2,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		expect( scene.SetLoading ).toHaveBeenLastCalledWith( false );
 	} );
@@ -1598,7 +1598,7 @@ describe( "RenderWorker", () => {
 			expect( snapshots.WritePose( frameId, epoch, raw, 0, 42, 7, 70, out, 0 ) ).toBe( true );
 		} );
 		scene.loop!();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 2.5,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, renderStep: 2.5,
 			physicsEpoch: 3, physicsRenderStep: 70.5, entityCount: 1,
 			buffer: new Float64Array( [0, -2, 0, 0, 0, 0, 0, 1, 0] ).buffer,
 			physicsBindings: { buffer: new Float64Array( [0, 42, 7, 3, 70, 2, 1] ).buffer, count: 1 } } );
@@ -1610,7 +1610,7 @@ describe( "RenderWorker", () => {
 		expect( snapshots.Read( 1, 0 ) ).toBeNull();
 		registry.ApplyPhysicsPoses.mockReset();
 		scene.loop!();
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, renderStep: 3,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 2, renderStep: 3,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		expect( registry.ApplyPhysicsPoses ).toHaveBeenCalledWith( snapshots, 2, 0, 3, NaN );
 		expect( snapshots.Read( 2, 0 ) ).toBeNull();
@@ -1623,11 +1623,11 @@ describe( "RenderWorker", () => {
 		const poses = new Float64Array( [0, 1, 2, 3, 0, 0, 0, 1, 0] );
 
 		scene.loop!();
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 2,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, renderStep: 2,
 			entityCount: 1, buffer: poses.buffer, physicsBindings: { buffer: bindings.buffer, count: 1 } } );
 		expect( registry.BindPhysicsPoses ).toHaveBeenCalledWith( bindings, 1 );
 		expect( registry.BindPhysicsPoses.mock.invocationCallOrder[0] ).toBeLessThan( registry.ApplyTransformBatch.mock.invocationCallOrder[0]! );
-		port.Receive( { operation: RendOpType.ClearScene } );
+		port.Receive( { operation: ERendOpType.ClearScene } );
 		scene.loop!();
 		const request = port.sent.at( -1 ) as { buffers: ArrayBuffer[]; physicsBindingBuffers: ArrayBuffer[]; };
 
@@ -1664,7 +1664,7 @@ describe( "RenderWorker", () => {
 			"PhysicsSnapshots.received": 104, "PhysicsSnapshots.leases": 2,
 			"PhysicsSnapshots.held": 8,
 		} );
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 1.5,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, renderStep: 1.5,
 			physicsEpoch: 1, physicsRenderStep: 1.5,
 			entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		expect( probe.Info()["PhysicsSnapshots.leases"] ).toBe( 1 );
@@ -1678,7 +1678,7 @@ describe( "RenderWorker", () => {
 		expect( port.sent.at( -1 ) ).toMatchObject( {
 			frameId: 3, physicsEpoch: 1, physicsFirstStep: 100, physicsLastStep: 103,
 		} );
-		port.Receive( { operation: RendOpType.ClearScene } );
+		port.Receive( { operation: ERendOpType.ClearScene } );
 		expect( probe.Info() ).toMatchObject( {
 			"PhysicsSnapshots.held": 0, "PhysicsSnapshots.bytes": 0,
 			"PhysicsSnapshots.leases": 0,
@@ -1695,7 +1695,7 @@ describe( "RenderWorker", () => {
 		} ) );
 		const port = await Init();
 
-		port.Receive( { operation: RendOpType.Sync, token: 81, shaders: true } );
+		port.Receive( { operation: ERendOpType.Sync, token: 81, shaders: true } );
 		await flush();
 		expect( scene.Warm ).toHaveBeenCalledOnce();
 		expect( port.sent ).not.toContainEqual( { type: ERenderMsg.SyncAck, token: 81 } );
@@ -1703,7 +1703,7 @@ describe( "RenderWorker", () => {
 		await flush();
 		expect( port.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 81 } );
 		scene.Warm.mockRejectedValueOnce( new Error( "temporary compile failure" ) );
-		port.Receive( { operation: RendOpType.Sync, token: 82, shaders: true } );
+		port.Receive( { operation: ERendOpType.Sync, token: 82, shaders: true } );
 		await flush();
 		expect( port.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 82 } );
 	} );
@@ -1745,15 +1745,15 @@ describe( "RenderWorker", () => {
 		};
 
 		expect( await step() ).toBe( 0 );
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, renderStep: 123.25, entityCount: 1, buffer: new ArrayBuffer( 8 * 8 ) } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, renderStep: 123.25, entityCount: 1, buffer: new ArrayBuffer( 8 * 8 ) } );
 		expect( await step() ).toBe( 123.25 );
 		// No changed entities: it still carries the camera's sampling time.
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, renderStep: 123.5, entityCount: 0, buffer: new ArrayBuffer( 9 * 8 ) } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 2, renderStep: 123.5, entityCount: 0, buffer: new ArrayBuffer( 9 * 8 ) } );
 		expect( await step() ).toBe( 123.5 );
-		port.Receive( { operation: RendOpType.Frame, frameId: 3, renderStep: 0, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 3, renderStep: 0, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		expect( await step() ).toBe( 0 );
-		port.Receive( { operation: RendOpType.Frame, frameId: 4, renderStep: 130.5, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
-		port.Receive( { operation: RendOpType.ClearScene } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 4, renderStep: 130.5, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		port.Receive( { operation: ERendOpType.ClearScene } );
 		expect( await step() ).toBe( 0 );
 		page.port1.close();
 	} );
@@ -1809,7 +1809,7 @@ describe( "RenderWorker", () => {
 		scene.loop!();
 		scene.loop!();
 		expect( ids() ).toEqual( [1] );
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, entityCount: 0, buffer: new ArrayBuffer( 0 ) } );
 		scene.loop!();
 		expect( ids() ).toEqual( [1, 2] );
 	} );
@@ -1827,7 +1827,7 @@ describe( "RenderWorker", () => {
 			? Float64Array.of( 5, 1, -3, 2, 0, 0, q, q, 1, 4, -6, 5, 0, 0, q, q, 0.8 )
 			: Float64Array.of( 5, 1, 2, 3, 0, q, 0, q, 1, 4, 5, 6, 0, q, 0, q, 0.8 ) ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer, entityCount: 1, ...( basis === "blender" ? { basis } : {} ) } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, buffer, entityCount: 1, ...( basis === "blender" ? { basis } : {} ) } );
 		scene.loop!();
 		const poses = registry.ApplyTransformBatch.mock.calls[0]![0] as Float64Array;
 		expect( Array.from( poses.slice( 0, 8 ) ) ).toEqual( [5, 1, -3, 2, 0, 0, q, q] );
@@ -1836,7 +1836,7 @@ describe( "RenderWorker", () => {
 		// no camera in this scene
 		const without = Float64Array.of( 5, 1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: without, entityCount: 1,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 2, buffer: without, entityCount: 1,
 			physicsEpoch: 1, physicsRenderStep: 0.5 } );
 		scene.loop!();
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
@@ -1849,14 +1849,14 @@ describe( "RenderWorker", () => {
 		const { scene, registry } = await Start();
 		const port = await Init();
 
-		port.Receive( { operation: RendOpType.SpawnEntity, entityId: 1, mesh: { shape: 0 }, transform: [1, -3, 2, 0, 0, 0, 1], basis: "blender", color: [ 1, 0, 0 ] } );
+		port.Receive( { operation: ERendOpType.SpawnEntity, entityId: 1, mesh: { shape: 0 }, transform: [1, -3, 2, 0, 0, 0, 1], basis: "blender", color: [ 1, 0, 0 ] } );
 		const q = Math.SQRT1_2;
-		port.Receive( { operation: RendOpType.SpawnEntity, entityId: 2, mesh: { shape: 0 }, transform: [4, 5, 6, 0, q, 0, q] } );
-		port.Receive( { operation: RendOpType.SetVisible, entityId: 1, visible: false } );
-		port.Receive( { operation: RendOpType.SetColor, entityId: 1, color: [ 0, 1, 0 ] } );
-		port.Receive( { operation: RendOpType.RemoveEntity, entityId: 1 } );
-		port.Receive( { operation: RendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
-		port.Receive( { operation: RendOpType.Sync, token: 9 } );
+		port.Receive( { operation: ERendOpType.SpawnEntity, entityId: 2, mesh: { shape: 0 }, transform: [4, 5, 6, 0, q, 0, q] } );
+		port.Receive( { operation: ERendOpType.SetVisible, entityId: 1, visible: false } );
+		port.Receive( { operation: ERendOpType.SetColor, entityId: 1, color: [ 0, 1, 0 ] } );
+		port.Receive( { operation: ERendOpType.RemoveEntity, entityId: 1 } );
+		port.Receive( { operation: ERendOpType.SetEnvironment, clearColor: [ 0.1, 0.2, 0.3 ] } );
+		port.Receive( { operation: ERendOpType.Sync, token: 9 } );
 		expect( registry.Spawn ).toHaveBeenCalledWith( 1, { shape: 0 }, [1, -3, 2, 0, 0, 0, 1], [ 1, 0, 0 ], undefined );
 		expect( registry.Spawn ).toHaveBeenCalledWith( 2, { shape: 0 }, [4, -6, 5, 0, 0, q, q], undefined, undefined );
 		expect( registry.SetVisible ).toHaveBeenCalledWith( 1, false );
@@ -1874,22 +1874,22 @@ describe( "RenderWorker", () => {
 		// nothing moved, the camera only
 		const still = new Float64Array( 9 ).buffer;
 
-		port.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: first, entityCount: 1 } );
-		port.Receive( { operation: RendOpType.Frame, frameId: 2, buffer: second, entityCount: 1 } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 1, buffer: first, entityCount: 1 } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 2, buffer: second, entityCount: 1 } );
 		// both applied, neither lost to the other
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( new Float64Array( first ), 1 );
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledWith( new Float64Array( second ), 1 );
-		port.Receive( { operation: RendOpType.Frame, frameId: 3, buffer: still, entityCount: 0 } );
+		port.Receive( { operation: ERendOpType.Frame, frameId: 3, buffer: still, entityCount: 0 } );
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
 		port.sent.length = 0;
 		scene.loop!();
 		expect( scene.loopResults.at( -1 ) ).toBe( true );
 		expect( port.sent ).toEqual( [ expect.objectContaining( { type: ERenderMsg.FrameRequest, buffers: [ first, second, still ] } ) ] );
 		// an empty frame: nothing applied, nothing to give back
-		port.Receive( { operation: RendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0,
+		port.Receive( { operation: ERendOpType.Frame, frameId: 4, buffer: new ArrayBuffer( 0 ), entityCount: 0,
 			physicsEpoch: 1 } );
 		expect( registry.ApplyTransformBatch ).toHaveBeenCalledTimes( 2 );
-		port.Receive( { operation: RendOpType.ClearScene } );
+		port.Receive( { operation: ERendOpType.ClearScene } );
 		scene.loop!();
 		expect( scene.loopResults.at( -1 ) ).toBe( false );
 		expect( registry.Clear ).toHaveBeenCalled();
@@ -1970,18 +1970,18 @@ describe( "RenderWorker", () => {
 		expect( scene.Compile ).toHaveBeenCalled();
 		// a frame's dynamic edits go to the SDF world at once
 		const packed = new Float32Array( 16 );
-		const frame = { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0 };
+		const frame = { operation: ERendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0 };
 
 		gameLogicPort.Receive( { ...frame, sdfDynamic: null } );
 		expect( dynamic ).toEqual( [] );
 		gameLogicPort.Receive( { ...frame, frameId: 2, sdfDynamic: packed } );
 		expect( dynamic ).toEqual( [ packed ] );
-		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 44, shaders: true } );
+		gameLogicPort.Receive( { operation: ERendOpType.Sync, token: 44, shaders: true } );
 		await flush();
 		expect( warm ).toHaveBeenCalledOnce();
 		expect( gameLogicPort.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 44 } );
 		warm.mockRejectedValueOnce( new Error( "compiler unavailable" ) );
-		gameLogicPort.Receive( { operation: RendOpType.Sync, token: 45, shaders: true } );
+		gameLogicPort.Receive( { operation: ERendOpType.Sync, token: 45, shaders: true } );
 		await flush();
 		expect( gameLogicPort.sent ).toContainEqual( { type: ERenderMsg.SyncAck, token: 45 } );
 		// the page says nothing of shadows: on; no occlusion, as it asks
@@ -2002,7 +2002,7 @@ describe( "RenderWorker", () => {
 		const { registry } = await Start();
 		const gameLogicPort = await Init( { sdfOcclusion: false } );
 
-		gameLogicPort.Receive( { operation: RendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, sdfDynamic: new Float32Array( 16 ) } );
+		gameLogicPort.Receive( { operation: ERendOpType.Frame, frameId: 1, buffer: new ArrayBuffer( 0 ), entityCount: 0, sdfDynamic: new Float32Array( 16 ) } );
 		expect( registry.ApplyTransformBatch ).not.toHaveBeenCalled();
 	} );
 } );

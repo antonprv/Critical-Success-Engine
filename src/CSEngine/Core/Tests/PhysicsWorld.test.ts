@@ -9,11 +9,11 @@ import type {
 	PhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import {
-	PhysBodyType,
-	PhysObjectKind,
-	PhysOpType,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysObjectKind,
+	EPhysOpType,
+	EPhysShape,
+	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -188,11 +188,11 @@ describe( "PhysicsWorld (physics worker side)", () => {
 				entityId: number,
 				renderSlot = entityId,
 			): PhysicsCommand => ( {
-				operation: PhysOpType.SpawnBody, entityId,
-				bodyType: PhysBodyType.Dynamic,
-				shape: { shape: PhysShape.Sphere, radius: 1 },
+				operation: EPhysOpType.SpawnBody, entityId,
+				bodyType: EPhysBodyType.Dynamic,
+				shape: { shape: EPhysShape.Sphere, radius: 1 },
 				transform: ZeroTransform, layer: 1, mask: -1,
-				objectKind: PhysObjectKind.Solid, renderSlot,
+				objectKind: EPhysObjectKind.Solid, renderSlot,
 				renderVersion: entityId,
 			} );
 			const poses = world.RenderPoses!;
@@ -231,22 +231,22 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			expect( world.Step( 1 / 60 ).bodyCount ).toBe( 0 );
 			expect( row( 0 ) ).toEqual( [0, 1, 1, 1, 2, 3, 0, 0, 0, 1] );
 			apply(
-				{ operation: PhysOpType.SetPose, entityId: 1,
+				{ operation: EPhysOpType.SetPose, entityId: 1,
 					transform: [9, 8, 7, 0, 0, 1, 0] },
-				{ operation: PhysOpType.BindRenderPose, entityId: 1,
+				{ operation: EPhysOpType.BindRenderPose, entityId: 1,
 					renderSlot: 0, renderVersion: 50 },
 			);
 			world.Step( 1 / 60 );
 			expect( row( 0 ) ).toEqual( [0, 1, 50, 9, 8, 7, 0, 0, 1, 0] );
-			apply( { operation: PhysOpType.RemoveBody, entityId: 1 } );
+			apply( { operation: EPhysOpType.RemoveBody, entityId: 1 } );
 			expect( poses.Count ).toBe( 16 );
 			expect( row( 0 )[1] ).toBe( 17 );
 			// The moved body's index must be repaired, including later
 			// teleports.
-			apply( { operation: PhysOpType.SetPose, entityId: 17,
+			apply( { operation: EPhysOpType.SetPose, entityId: 17,
 				transform: [4, 5, 6, 0, 0, 0, 1] } );
 			expect( row( 0 ).slice( 3, 6 ) ).toEqual( [4, 5, 6] );
-			apply( { operation: PhysOpType.RemoveBody, entityId: 16 } );
+			apply( { operation: EPhysOpType.RemoveBody, entityId: 16 } );
 			// Replacement, same render slot.
 			apply( spawn( 18, 0 ), spawn( 18, 0 ) );
 			expect( row( poses.Count - 1 ).slice( 0, 3 ) )
@@ -265,21 +265,21 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 			expect( before.renderVersion ).toBe( 0 );
 			apply( {
-				operation: PhysOpType.SpawnBody, entityId: 1,
-				bodyType: PhysBodyType.Dynamic,
-				shape: { shape: PhysShape.Sphere, radius: 1 },
+				operation: EPhysOpType.SpawnBody, entityId: 1,
+				bodyType: EPhysBodyType.Dynamic,
+				shape: { shape: EPhysShape.Sphere, radius: 1 },
 				transform: ZeroTransform, layer: 1, mask: -1,
-				objectKind: PhysObjectKind.Solid, renderSlot: 0,
+				objectKind: EPhysObjectKind.Solid, renderSlot: 0,
 				renderVersion: 7,
 			} );
 			// The old packet is immutable.
 			expect( before.renderVersion ).toBe( 0 );
 			expect( world.Step( 1 / 60 ).renderVersion ).toBe( 7 );
 			apply( {
-				operation: PhysOpType.SetPose, entityId: 1,
+				operation: EPhysOpType.SetPose, entityId: 1,
 				transform: ZeroTransform,
 			}, {
-				operation: PhysOpType.BindRenderPose, entityId: 1,
+				operation: EPhysOpType.BindRenderPose, entityId: 1,
 				renderSlot: 0, renderVersion: 8,
 			} );
 			expect( world.Step( 1 / 60 ).renderVersion ).toBe( 8 );
@@ -298,14 +298,14 @@ describe( "PhysicsWorld (physics worker side)", () => {
 				true,
 			);
 			const spawn = {
-				operation: PhysOpType.SpawnBody as const, entityId: 1,
-				bodyType: PhysBodyType.Dynamic,
+				operation: EPhysOpType.SpawnBody as const, entityId: 1,
+				bodyType: EPhysBodyType.Dynamic,
 				shape: {
-					shape: PhysShape.ConvexHull as const,
+					shape: EPhysShape.ConvexHull as const,
 					points: [0, 0, 0],
 				},
 				transform: ZeroTransform, layer: 1, mask: -1,
-				objectKind: PhysObjectKind.Solid,
+				objectKind: EPhysObjectKind.Solid,
 			};
 
 			apply( spawn ); // Missing slot.
@@ -313,10 +313,10 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			apply( { ...spawn, renderSlot: 0 } ); // Missing version.
 			apply( { ...spawn, renderSlot: 0, renderVersion: 0 } );
 			apply( { ...spawn, renderSlot: 0, renderVersion: 1,
-				bodyType: PhysBodyType.Kinematic } );
-			apply( { operation: PhysOpType.BindRenderPose, entityId: 1,
+				bodyType: EPhysBodyType.Kinematic } );
+			apply( { operation: EPhysOpType.BindRenderPose, entityId: 1,
 				renderSlot: 0, renderVersion: 2 } ); // Not a bound dynamic.
-			apply( { operation: PhysOpType.BindRenderPose, entityId: 999,
+			apply( { operation: EPhysOpType.BindRenderPose, entityId: 999,
 				renderSlot: 0, renderVersion: 2 } ); // Already removed.
 			expect( world.RenderPoses!.Count ).toBe( 0 );
 			bridge.hullOffset = [1, 0, 0];
@@ -347,21 +347,21 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 	it( "caches primitive shapes but not hulls", () => {
 		const box = {
-			shape: PhysShape.Box as const,
+			shape: EPhysShape.Box as const,
 			size: [1, 1, 1] as [number, number, number],
 		};
 
 		for ( const entityId of [1, 2] ) {
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId,
-					bodyType: PhysBodyType.Static,
+					bodyType: EPhysBodyType.Static,
 					shape: box,
 					transform: ZeroTransform,
 					layer: 1,
 					mask: -1,
-					objectKind: PhysObjectKind.Solid,
+					objectKind: EPhysObjectKind.Solid,
 				},
 			);
 		}
@@ -369,14 +369,14 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		world.CreateWorld( { gravity: [0, -20, 0] } );
 		apply(
 			{
-				operation: PhysOpType.SpawnBody,
+				operation: EPhysOpType.SpawnBody,
 				entityId: 3,
-				bodyType: PhysBodyType.Static,
+				bodyType: EPhysBodyType.Static,
 				shape: box,
 				transform: ZeroTransform,
 				layer: 1,
 				mask: -1,
-				objectKind: PhysObjectKind.Solid,
+				objectKind: EPhysObjectKind.Solid,
 			},
 		);
 		expect( bridge.Calls( "AddBoxShape" ) ).toHaveLength( 2 );
@@ -387,19 +387,19 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "derived here, no teleport",
 		() => {
 			const shape = {
-				shape: PhysShape.Box as const,
+				shape: EPhysShape.Box as const,
 				size: [4, 0.4, 4] as [number, number, number],
 			};
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId: 5,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape,
 					transform: ZeroTransform,
 					layer: 1,
 					mask: -1,
-					objectKind: PhysObjectKind.Solid,
+					objectKind: EPhysObjectKind.Solid,
 				},
 			);
 			// shape id 1, body id 2
@@ -407,7 +407,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 			apply(
 				{
-					operation: PhysOpType.SetKinematicTarget,
+					operation: EPhysOpType.SetKinematicTarget,
 					entityId: 5,
 					transform: [0, 0.5, 0, 0, 0, 0, 1],
 				},
@@ -423,7 +423,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 	describe( "a character moved by the physics itself", () => {
 		const capsule = {
-			shape: PhysShape.Capsule as const,
+			shape: EPhysShape.Capsule as const,
 			radius: 0.5,
 			cylinderLength: 1,
 		};
@@ -435,14 +435,14 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 		beforeEach( () => apply(
 			{
-				operation: PhysOpType.SpawnBody,
+				operation: EPhysOpType.SpawnBody,
 				entityId: 9,
-				bodyType: PhysBodyType.Kinematic,
+				bodyType: EPhysBodyType.Kinematic,
 				shape: capsule,
 				transform: [1, 2, 3, 0, 0, 0, 1],
 				layer: 2,
 				mask: -1,
-				objectKind: PhysObjectKind.Character,
+				objectKind: EPhysObjectKind.Character,
 			},
 		) );
 
@@ -450,7 +450,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			"hands it over with its preset, profile, layers and options",
 			() => {
 				apply( {
-					operation: PhysOpType.SetCharacterMover,
+					operation: EPhysOpType.SetCharacterMover,
 					entityId: 9,
 					mover: {
 						preset: 5, profile, doom3JumpHeightInches: 90,
@@ -469,7 +469,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		it( "forwards the intent, with a velocity only when one is set", () => {
 			apply(
 				{
-					operation: PhysOpType.CharacterIntent,
+					operation: EPhysOpType.CharacterIntent,
 					entityId: 9, wish: [1, 0, 0], jump: true, noclip: false,
 					noclipSpeed: 10,
 				},
@@ -479,7 +479,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 			apply(
 				{
-					operation: PhysOpType.SetCharacterMover,
+					operation: EPhysOpType.SetCharacterMover,
 					entityId: 9,
 					mover: {
 						preset: 1, profile, doom3JumpHeightInches: 90, layer: 1,
@@ -487,12 +487,12 @@ describe( "PhysicsWorld (physics worker side)", () => {
 					},
 				},
 				{
-					operation: PhysOpType.CharacterIntent,
+					operation: EPhysOpType.CharacterIntent,
 					entityId: 9, wish: [1, 0, 0], jump: true, noclip: false,
 					noclipSpeed: 10,
 				},
 				{
-					operation: PhysOpType.CharacterIntent,
+					operation: EPhysOpType.CharacterIntent,
 					entityId: 9, wish: [0, 0, 1], jump: false, noclip: true,
 					noclipSpeed: 10, velocity: [0, 12, 0],
 				},
@@ -510,7 +510,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			() => {
 				apply(
 					{
-						operation: PhysOpType.SetCharacterMover,
+						operation: EPhysOpType.SetCharacterMover,
 						entityId: 9,
 						mover: {
 							preset: 1, profile, doom3JumpHeightInches: 90,
@@ -518,7 +518,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 						},
 					},
 					{
-						operation: PhysOpType.MoveCharacter,
+						operation: EPhysOpType.MoveCharacter,
 						entityId: 9, velocity: [0, 0, -5], layer: 1, mask: 1,
 					},
 				);
@@ -560,7 +560,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		it( "is taken back, and an unknown entity is ignored", () => {
 			apply(
 				{
-					operation: PhysOpType.SetCharacterMover,
+					operation: EPhysOpType.SetCharacterMover,
 					entityId: 9,
 					mover: {
 						preset: 1, profile, doom3JumpHeightInches: 90, layer: 1,
@@ -568,17 +568,17 @@ describe( "PhysicsWorld (physics worker side)", () => {
 					},
 				},
 				{
-					operation: PhysOpType.SetCharacterMover,
+					operation: EPhysOpType.SetCharacterMover,
 					entityId: 9,
 					mover: null,
 				},
 				{
-					operation: PhysOpType.SetCharacterMover,
+					operation: EPhysOpType.SetCharacterMover,
 					entityId: 50,
 					mover: null,
 				},
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 9, velocity: [0, 0, -5], layer: 1, mask: 1,
 				},
 			);
@@ -594,26 +594,26 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "clipped velocity",
 		() => {
 			const capsule = {
-				shape: PhysShape.Capsule as const,
+				shape: EPhysShape.Capsule as const,
 				radius: 0.5,
 				cylinderLength: 1,
 			};
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId: 9,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape: capsule,
 					transform: [1, 2, 3, 0, 0, 0, 1],
 					layer: 2,
 					mask: -1,
-					objectKind: PhysObjectKind.Character,
+					objectKind: EPhysObjectKind.Character,
 				},
 			);
 
 			apply(
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 9,
 					velocity: [0, 0, -5],
 					layer: 2,
@@ -643,20 +643,20 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "integrated body pose",
 		() => {
 			const capsule = {
-				shape: PhysShape.Capsule as const,
+				shape: EPhysShape.Capsule as const,
 				radius: 0.5,
 				cylinderLength: 1,
 			};
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId: 9,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape: capsule,
 					transform: [0, 1, 0, 0, 0, 0, 1],
 					layer: 2,
 					mask: -1,
-					objectKind: PhysObjectKind.Character,
+					objectKind: EPhysObjectKind.Character,
 				},
 			);
 			const bodyId = 2; // capsule shape id 1, body id 2
@@ -668,7 +668,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			bridge.moveResult = [1, 1, 0, 1, 0, 1, 0, 0, 30, 0, 0];
 			apply(
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 9,
 					velocity: [30, 0, 0],
 					layer: 2,
@@ -696,7 +696,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			// integrated pose.
 			apply(
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 9,
 					velocity: [0, 0, 0],
 					layer: 2,
@@ -710,19 +710,19 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 	it( "forwards all six velocity components of a body snapshot", () => {
 		const box = {
-			shape: PhysShape.Box as const,
+			shape: EPhysShape.Box as const,
 			size: [1, 1, 1] as [number, number, number],
 		};
 		apply(
 			{
-				operation: PhysOpType.SpawnBody,
+				operation: EPhysOpType.SpawnBody,
 				entityId: 4,
-				bodyType: PhysBodyType.Dynamic,
+				bodyType: EPhysBodyType.Dynamic,
 				shape: box,
 				transform: ZeroTransform,
 				layer: 1,
 				mask: -1,
-				objectKind: PhysObjectKind.Solid,
+				objectKind: EPhysObjectKind.Solid,
 				mass: 1,
 			},
 		);
@@ -753,36 +753,36 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "tick",
 		() => {
 			const capsule = {
-				shape: PhysShape.Capsule as const,
+				shape: EPhysShape.Capsule as const,
 				radius: 0.5,
 				cylinderLength: 1,
 			};
 			const box = {
-				shape: PhysShape.Box as const,
+				shape: EPhysShape.Box as const,
 				size: [4, 0.4, 4] as [number, number, number],
 			};
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId: 1,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape: box,
 					transform: ZeroTransform,
 					layer: 1,
 					mask: -1,
-					objectKind: PhysObjectKind.Solid,
+					objectKind: EPhysObjectKind.Solid,
 				},
 			);
 			apply(
 				{
-					operation: PhysOpType.SpawnBody,
+					operation: EPhysOpType.SpawnBody,
 					entityId: 2,
-					bodyType: PhysBodyType.Kinematic,
+					bodyType: EPhysBodyType.Kinematic,
 					shape: capsule,
 					transform: [0, 1, 0, 0, 0, 0, 1],
 					layer: 2,
 					mask: -1,
-					objectKind: PhysObjectKind.Character,
+					objectKind: EPhysObjectKind.Character,
 				},
 			);
 
@@ -790,7 +790,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			bridge.moveResult = [0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0];
 			apply(
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 2,
 					velocity: [0, 0, 0],
 					layer: 2,
@@ -806,7 +806,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			bridge.linearVelocities.set( platformBodyId, [2, 0, 0] );
 			apply(
 				{
-					operation: PhysOpType.MoveCharacter,
+					operation: EPhysOpType.MoveCharacter,
 					entityId: 2,
 					velocity: [0, 0, 0],
 					layer: 2,
@@ -824,19 +824,19 @@ describe( "PhysicsWorld (physics worker side)", () => {
 	it( "undoes a convex hull's centroid offset when reporting poses", () => {
 		bridge.hullOffset = [0, 0.25, 0];
 		const hull = {
-			shape: PhysShape.ConvexHull as const,
+			shape: EPhysShape.ConvexHull as const,
 			points: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 		};
 		apply(
 			{
-				operation: PhysOpType.SpawnBody,
+				operation: EPhysOpType.SpawnBody,
 				entityId: 3,
-				bodyType: PhysBodyType.Dynamic,
+				bodyType: EPhysBodyType.Dynamic,
 				shape: hull,
 				transform: [0, 1, 0, 0, 0, 0, 1],
 				layer: 1,
 				mask: -1,
-				objectKind: PhysObjectKind.Solid,
+				objectKind: EPhysObjectKind.Solid,
 				mass: 1,
 			},
 		);
@@ -868,9 +868,9 @@ describe( "PhysicsWorld (physics worker side)", () => {
 	it(
 		"answers sync markers in order, after the commands queued before them",
 		() => {
-			apply( { operation: PhysOpType.Sync, token: 42 } );
+			apply( { operation: EPhysOpType.Sync, token: 42 } );
 			expect( replies )
-				.toEqual( [{ state: PhysState.SyncAck, token: 42 }] );
+				.toEqual( [{ state: EPhysState.SyncAck, token: 42 }] );
 		},
 	);
 } );

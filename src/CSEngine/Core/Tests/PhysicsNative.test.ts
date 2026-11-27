@@ -9,7 +9,7 @@ import {
 } from "../Source/Workers/Physics/PhysicsNativeBridge";
 import { ReadView } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
-import { PhysBodyType, PhysObjectKind, PhysOpType, PhysShape } from "../Source/Workers/Common/CommonEnums";
+import { EPhysBodyType, EPhysObjectKind, EPhysOpType, EPhysShape } from "../Source/Workers/Common/CommonEnums";
 
 /**
  * The native physics library, when it was published here (dotnet publish -c
@@ -98,16 +98,16 @@ describe( "the native physics (desktop)", () => {
 
 			try {
 				world.ApplyCommands( [
-					{ operation: PhysOpType.ResetWorld, settings: {
+					{ operation: EPhysOpType.ResetWorld, settings: {
 						gravity: [0, -10, 0], zUp: true, legacyGameCoordinates: true,
 					} },
-					{ operation: PhysOpType.SpawnBody, entityId: 1, bodyType: PhysBodyType.Static,
-						shape: { shape: PhysShape.Box, size: [20, 1, 20] },
-						transform: [0, -0.5, 0, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: PhysObjectKind.Solid,
+					{ operation: EPhysOpType.SpawnBody, entityId: 1, bodyType: EPhysBodyType.Static,
+						shape: { shape: EPhysShape.Box, size: [20, 1, 20] },
+						transform: [0, -0.5, 0, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: EPhysObjectKind.Solid,
 					},
-					{ operation: PhysOpType.SpawnBody, entityId: 2, bodyType: PhysBodyType.Dynamic,
-						shape: { shape: PhysShape.Box, size: [1, 1, 1] },
-						transform: [2, 3, -4, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: PhysObjectKind.Solid,
+					{ operation: EPhysOpType.SpawnBody, entityId: 2, bodyType: EPhysBodyType.Dynamic,
+						shape: { shape: EPhysShape.Box, size: [1, 1, 1] },
+						transform: [2, 3, -4, 0, 0, 0, 1], layer: 1, mask: -1, objectKind: EPhysObjectKind.Solid,
 						renderSlot: 5, renderVersion: 1,
 					},
 				], () => undefined );
@@ -124,7 +124,7 @@ describe( "the native physics (desktop)", () => {
 				expect( world.RenderPoses!.Data[5] ).toBeCloseTo( -4, 2 );
 
 				world.ApplyCommands( [
-					{ operation: PhysOpType.ResetWorld, settings: { gravity: [0, -10, 0] } },
+					{ operation: EPhysOpType.ResetWorld, settings: { gravity: [0, -10, 0] } },
 				], () => undefined );
 				expect( world.RenderPoses!.Count ).toBe( 0 );
 				expect( world.Step( 1 / 60 ).bodyCount ).toBe( 0 );

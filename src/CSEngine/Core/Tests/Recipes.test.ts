@@ -33,7 +33,7 @@ import {
 } from "../Source/Engine/Components/Physics/CharacterBody";
 import { Harness, tick } from "./Harness";
 import {
-	PhysOpType,
+	EPhysOpType,
 	ERenderMsg,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
@@ -110,11 +110,11 @@ describe( "recipes (guide 08)", () => {
 
 				const poses = harness.AllPhysicsCommands()
 					.filter(
-						( c ) => c.operation === PhysOpType.SetKinematicTarget,
+						( c ) => c.operation === EPhysOpType.SetKinematicTarget,
 					);
 				const last = poses[poses.length - 1];
 
-				if ( last?.operation !== PhysOpType.SetKinematicTarget ) {
+				if ( last?.operation !== EPhysOpType.SetKinematicTarget ) {
 					throw new Error( "door body never told the physics world" );
 				}
 				// Door listed before KinematicBody -> the body sees the NEW
@@ -269,11 +269,11 @@ describe( "recipes (guide 08)", () => {
 
 				const moves = harness.AllPhysicsCommands()
 					.filter(
-						( c ) => c.operation === PhysOpType.MoveCharacter,
+						( c ) => c.operation === EPhysOpType.MoveCharacter,
 					);
 				const last = moves[moves.length - 1];
 
-				if ( last?.operation !== PhysOpType.MoveCharacter ) {
+				if ( last?.operation !== EPhysOpType.MoveCharacter ) {
 					throw new Error( "no move" );
 				}
 				// Airborne, never grounded: the trait's air-jump budget starts
@@ -339,10 +339,10 @@ describe( "recipes (guide 08)", () => {
 				// with this tick's intent
 				const move = harness.AllPhysicsCommands()
 					.find(
-						( c ) => c.operation === PhysOpType.CharacterIntent,
+						( c ) => c.operation === EPhysOpType.CharacterIntent,
 					);
 
-				if ( move?.operation !== PhysOpType.CharacterIntent ) {
+				if ( move?.operation !== EPhysOpType.CharacterIntent ) {
 					throw new Error( "no intent" );
 				}
 				expect( move.velocity?.[1] ).toBeCloseTo( 12, 5 );

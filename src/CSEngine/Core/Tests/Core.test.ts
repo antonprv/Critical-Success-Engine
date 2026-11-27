@@ -17,7 +17,7 @@ import { Transform } from "../Source/Engine/Core/Transform";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { PhysShape, RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { EPhysShape, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 
 function CreateWorld(): EntityWorld {
 	const context = {} as { World?: EntityWorld; };
@@ -526,26 +526,26 @@ describe( "EntityWorld", () => {
 describe( "Shapes and Meshes", () => {
 	it( "builds collider descriptors with Godot's conventions", () => {
 		expect( Shapes.Box( 1, 2, 3 ) )
-			.toEqual( { shape: PhysShape.Box, size: [1, 2, 3] } );
+			.toEqual( { shape: EPhysShape.Box, size: [1, 2, 3] } );
 		expect( Shapes.Sphere( 0.5 ) )
-			.toEqual( { shape: PhysShape.Sphere, radius: 0.5 } );
+			.toEqual( { shape: EPhysShape.Sphere, radius: 0.5 } );
 		expect( Shapes.Capsule( 0.5, 2 ) )
 			.toEqual(
-				{ shape: PhysShape.Capsule, radius: 0.5, cylinderLength: 1 },
+				{ shape: EPhysShape.Capsule, radius: 0.5, cylinderLength: 1 },
 			);
 		// never degenerate
 		expect( Shapes.Capsule( 0.5, 0.5 ) )
 			.toEqual(
-				{ shape: PhysShape.Capsule, radius: 0.5, cylinderLength: 0.01 },
+				{ shape: EPhysShape.Capsule, radius: 0.5, cylinderLength: 0.01 },
 			);
 		expect( Shapes.Cylinder( 1, 2 ) )
-			.toEqual( { shape: PhysShape.Cylinder, radius: 1, height: 2 } );
+			.toEqual( { shape: EPhysShape.Cylinder, radius: 1, height: 2 } );
 		expect( Shapes.ConvexHull( [0, 0, 0] ) )
-			.toEqual( { shape: PhysShape.ConvexHull, points: [0, 0, 0] } );
+			.toEqual( { shape: EPhysShape.ConvexHull, points: [0, 0, 0] } );
 		expect( Shapes.TriangleMesh( [1, 2, 3] ) )
 			.toEqual(
 				{
-					shape: PhysShape.TriangleMesh,
+					shape: EPhysShape.TriangleMesh,
 					vertices: [1, 2, 3],
 					scale: [1, 1, 1],
 				},
@@ -556,15 +556,15 @@ describe( "Shapes and Meshes", () => {
 
 	it( "builds visual meshes", () => {
 		expect( Meshes.Box( 1, 2, 3 ) )
-			.toEqual( { shape: RendMesh.Box, size: [1, 2, 3] } );
+			.toEqual( { shape: ERendMesh.Box, size: [1, 2, 3] } );
 		expect( Meshes.Sphere( 0.5 ) )
-			.toEqual( { shape: RendMesh.Sphere, diameter: 1 } );
+			.toEqual( { shape: ERendMesh.Sphere, diameter: 1 } );
 		expect( Meshes.Capsule( 0.5, 2 ) )
-			.toEqual( { shape: RendMesh.Capsule, radius: 0.5, height: 2 } );
+			.toEqual( { shape: ERendMesh.Capsule, radius: 0.5, height: 2 } );
 		expect( Meshes.Cylinder( 1, 3 ) )
-			.toEqual( { shape: RendMesh.Cylinder, diameter: 2, height: 3 } );
+			.toEqual( { shape: ERendMesh.Cylinder, diameter: 2, height: 3 } );
 		expect( Meshes.Triangles( [0, 0, 0] ) )
-			.toEqual( { shape: RendMesh.Triangles, vertices: [0, 0, 0] } );
+			.toEqual( { shape: ERendMesh.Triangles, vertices: [0, 0, 0] } );
 	} );
 
 	it( "derives the matching visual from every collider shape", () => {
@@ -591,7 +591,7 @@ describe( "Shapes and Meshes", () => {
 		// numbers.
 			const points = [1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, 1];
 			const mesh = MeshForShape( Shapes.ConvexHull( points ) );
-			expect( mesh?.shape ).toBe( RendMesh.Triangles );
+			expect( mesh?.shape ).toBe( ERendMesh.Triangles );
 			const vertices = ( mesh as { vertices: number[]; } ).vertices;
 			expect( vertices ).toHaveLength( 36 );
 

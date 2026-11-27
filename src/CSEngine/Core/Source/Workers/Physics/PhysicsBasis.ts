@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysOpType, PhysQueryType } from "../Common/CommonEnums";
+import { EPhysOpType, EPhysQueryType } from "../Common/CommonEnums";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 
 /** Rotate one vector in place. A world-basis swap is a quarter turn about X. */
@@ -42,36 +42,36 @@ export function RotateColliderPose(
 
 /** Legacy Y-up command fields become the solver's Z-up basis, in place. */
 export function RotateLegacyCommand(
-	operation: PhysOpType,
+	operation: EPhysOpType,
 	data: Float64Array,
 	at: number,
 ): void {
 	switch ( operation ) {
-		case PhysOpType.SetPose:
-		case PhysOpType.SetKinematicTarget:
+		case EPhysOpType.SetPose:
+		case EPhysOpType.SetKinematicTarget:
 			RotateColliderPose( data, at + 1, true );
 			break;
-		case PhysOpType.ApplyImpulse:
+		case EPhysOpType.ApplyImpulse:
 			RotateBasis( data, at + 4, true );
 			RotateBasis( data, at + 1, true );
 			break;
-		case PhysOpType.SetLinearVelocity:
-		case PhysOpType.SetAngularVelocity:
-		case PhysOpType.MoveCharacter:
+		case EPhysOpType.SetLinearVelocity:
+		case EPhysOpType.SetAngularVelocity:
+		case EPhysOpType.MoveCharacter:
 			RotateBasis( data, at + 1, true );
 			break;
-		case PhysOpType.CharacterIntent:
+		case EPhysOpType.CharacterIntent:
 			RotateBasis( data, at + 1, true );
 			RotateBasis( data, at + 8, true );
 			break;
-		case PhysOpType.Query: {
+		case EPhysOpType.Query: {
 			const type = data[at + 1];
 
-			if ( type === PhysQueryType.AwakeState ) {
+			if ( type === EPhysQueryType.AwakeState ) {
 				break;
 			}
 			const origin = at + (
-				type === PhysQueryType.SweepProjectile ? 3 : 2
+				type === EPhysQueryType.SweepProjectile ? 3 : 2
 			);
 
 			RotateBasis( data, origin, true );

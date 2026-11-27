@@ -19,7 +19,15 @@ const scenes = [
 	{ id: "b", name: "B", description: "" },
 ];
 
-it( "exports canonical worker message enums and legacy aliases", () => {
+it( "exports canonical worker enums and legacy aliases", () => {
+	expect( CommonEnums ).toHaveProperty( "EPhysShape.TriangleMesh", 5 );
+	expect( CommonEnums ).toHaveProperty( "EPhysBodyType.Kinematic", 2 );
+	expect( CommonEnums ).toHaveProperty( "EPhysObjectKind.Projectile", 3 );
+	expect( CommonEnums ).toHaveProperty( "EPhysOpType.BindRenderPose", 16 );
+	expect( CommonEnums ).toHaveProperty( "EPhysQueryType.AwakeState", 2 );
+	expect( CommonEnums ).toHaveProperty( "EPhysState.Paused", 5 );
+	expect( CommonEnums ).toHaveProperty( "ERendMesh.Light", 6 );
+	expect( CommonEnums ).toHaveProperty( "ERendOpType.Sync", 7 );
 	expect( CommonEnums ).toHaveProperty( "EInputEvtType.KeyDown", 0 );
 	expect( CommonEnums ).toHaveProperty( "EInputEvtType.Gamepad", 8 );
 	expect( CommonEnums ).toHaveProperty( "ESoundType.Pcm", 0 );
@@ -34,6 +42,14 @@ it( "exports canonical worker message enums and legacy aliases", () => {
 	expect( CommonEnums ).toHaveProperty( "ESdfMsg.Init", 0 );
 	expect( CommonEnums ).toHaveProperty( "EAudioMsg.Init", 0 );
 	for ( const [api, current, legacy] of [
+		[CommonEnums, "EPhysShape", "PhysShape"],
+		[CommonEnums, "EPhysBodyType", "PhysBodyType"],
+		[CommonEnums, "EPhysObjectKind", "PhysObjectKind"],
+		[CommonEnums, "EPhysOpType", "PhysOpType"],
+		[CommonEnums, "EPhysQueryType", "PhysQueryType"],
+		[CommonEnums, "EPhysState", "PhysState"],
+		[CommonEnums, "ERendMesh", "RendMesh"],
+		[CommonEnums, "ERendOpType", "RendOpType"],
 		[CommonEnums, "ERenderMsg", "RenderMsg"],
 		[CommonEnums, "EGameLogicMsg", "GameLogicMsg"],
 		[CommonEnums, "EPhysicsMsg", "PhysicsMsg"],

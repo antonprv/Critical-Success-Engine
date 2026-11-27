@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysBodyType,
-	PhysObjectKind,
+	EPhysBodyType,
+	EPhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
@@ -49,9 +49,9 @@ export class CharacterBody extends PhysicsBody {
 	/** Entity standing under the character (0 / undefined = none). */
 	public GroundEntityId = 0;
 
-	protected readonly BodyType = PhysBodyType.Kinematic;
+	protected readonly BodyType = EPhysBodyType.Kinematic;
 
-	protected override readonly ObjectKind = PhysObjectKind.Character;
+	protected override readonly ObjectKind = EPhysObjectKind.Character;
 
 	/**
 	 * Set once the first MoveAndSlide result has been received - before that,

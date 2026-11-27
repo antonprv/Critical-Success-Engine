@@ -14,7 +14,7 @@ import {
 	NativePhysicsShape,
 } from "../Source/Engine/Services/PhysicsShapeBasis";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
-import { RendOpType, RendMesh } from "../Source/Workers/Common/CommonEnums";
+import { ERendOpType, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import type {
 	MeshDescriptor,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
@@ -39,12 +39,12 @@ describe( "Native mesh boundaries", () => {
 				Meshes.Triangles( [1, 2, 3, 4, 5, 6, 7, 8, 9] ),
 				Meshes.Capsule( .5, 3 ),
 				{
-					shape: RendMesh.Gltf,
+					shape: ERendMesh.Gltf,
 					rootUrl: "models/",
 					sceneFilename: "mesh.glb",
 				},
 				{
-					shape: RendMesh.Light,
+					shape: ERendMesh.Light,
 					kind: "Spot",
 					intensity: 12,
 					range: 7,
@@ -90,7 +90,7 @@ describe( "Native mesh boundaries", () => {
 			t.engine.Render.SpawnLegacy( 11, mesh, pose, [.2, .3, .5], 5 );
 			expect( t.ports.render.sent ).toEqual( [
 				{
-					operation: RendOpType.SpawnEntity,
+					operation: ERendOpType.SpawnEntity,
 					entityId: 10,
 					mesh: Meshes.Box( 2, 5, 3 ),
 					transform: pose,
@@ -99,7 +99,7 @@ describe( "Native mesh boundaries", () => {
 					slot: 4,
 				},
 				{
-					operation: RendOpType.SpawnEntity,
+					operation: ERendOpType.SpawnEntity,
 					entityId: 11,
 					mesh,
 					transform: [7, -13, 11, .1, -.3, .2, .9],

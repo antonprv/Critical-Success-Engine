@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysOpType, PhysQueryType } from "../Common/CommonEnums";
+import { EPhysOpType, EPhysQueryType } from "../Common/CommonEnums";
 import { BufferPool } from "../Common/BufferPool";
 import type {
 	CharacterMoveOptionsDescriptor,
@@ -123,14 +123,14 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.RemoveBody;
+		d[i++] = EPhysOpType.RemoveBody;
 		d[i++] = entityId;
 		this._length = i;
 	}
 
 	/** SetPose or SetKinematicTarget: [x, y, z, qx, qy, qz, qw]. */
 	public Pose(
-		operation: PhysOpType.SetPose | PhysOpType.SetKinematicTarget,
+		operation: EPhysOpType.SetPose | EPhysOpType.SetKinematicTarget,
 		entityId: number,
 		pose: ArrayLike<number>,
 	): void {
@@ -147,7 +147,7 @@ export class PhysicsCommandWriter {
 
 	/** SetLinearVelocity or SetAngularVelocity. */
 	public Velocity(
-		operation: PhysOpType.SetLinearVelocity | PhysOpType.SetAngularVelocity,
+		operation: EPhysOpType.SetLinearVelocity | EPhysOpType.SetAngularVelocity,
 		entityId: number,
 		x: number,
 		y: number,
@@ -172,7 +172,7 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.ApplyImpulse;
+		d[i++] = EPhysOpType.ApplyImpulse;
 		d[i++] = entityId;
 		d[i++] = x;
 		d[i++] = y;
@@ -187,7 +187,7 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.SetAwake;
+		d[i++] = EPhysOpType.SetAwake;
 		d[i++] = entityId;
 		d[i++] = awake ? 1 : 0;
 		this._length = i;
@@ -203,7 +203,7 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.MoveCharacter;
+		d[i++] = EPhysOpType.MoveCharacter;
 		d[i++] = entityId;
 		d[i++] = x;
 		d[i++] = y;
@@ -229,7 +229,7 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.CharacterIntent;
+		d[i++] = EPhysOpType.CharacterIntent;
 		d[i++] = entityId;
 		d[i++] = wishX;
 		d[i++] = wishY;
@@ -257,9 +257,9 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.Query;
+		d[i++] = EPhysOpType.Query;
 		d[i++] = queryId;
-		d[i++] = PhysQueryType.SweepSphere;
+		d[i++] = EPhysQueryType.SweepSphere;
 		d[i++] = originX;
 		d[i++] = originY;
 		d[i++] = originZ;
@@ -287,9 +287,9 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.Query;
+		d[i++] = EPhysOpType.Query;
 		d[i++] = queryId;
-		d[i++] = PhysQueryType.SweepProjectile;
+		d[i++] = EPhysQueryType.SweepProjectile;
 		d[i++] = entityId;
 		d[i++] = position[0]!;
 		d[i++] = position[1]!;
@@ -308,9 +308,9 @@ export class PhysicsCommandWriter {
 		const d = this.ReserveInternal();
 		let i = this._length;
 
-		d[i++] = PhysOpType.Query;
+		d[i++] = EPhysOpType.Query;
 		d[i++] = queryId;
-		d[i++] = PhysQueryType.AwakeState;
+		d[i++] = EPhysQueryType.AwakeState;
 		d[i++] = entityId;
 		this._length = i;
 	}
@@ -318,7 +318,7 @@ export class PhysicsCommandWriter {
 	public Sync( token: number ): void {
 		const d = this.ReserveInternal();
 
-		d[this._length] = PhysOpType.Sync;
+		d[this._length] = EPhysOpType.Sync;
 		d[this._length + 1] = token;
 		this._length += 2;
 	}
@@ -334,48 +334,48 @@ export class PhysicsCommandWriter {
 	/** Any command, by its fields (tests, and the object API of the world). */
 	public Write( command: PhysicsCommand ): void {
 		switch ( command.operation ) {
-			case PhysOpType.RemoveBody:
+			case EPhysOpType.RemoveBody:
 				this.RemoveBody( command.entityId );
 				break;
-			case PhysOpType.SetPose:
-			case PhysOpType.SetKinematicTarget:
+			case EPhysOpType.SetPose:
+			case EPhysOpType.SetKinematicTarget:
 				this.Pose(
 					command.operation,
 					command.entityId,
 					command.transform,
 				);
 				break;
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
+			case EPhysOpType.SetLinearVelocity:
+			case EPhysOpType.SetAngularVelocity:
 				this.Velocity(
 					command.operation, command.entityId, ...command.velocity,
 				);
 				break;
-			case PhysOpType.ApplyImpulse:
+			case EPhysOpType.ApplyImpulse:
 				this.ApplyImpulse(
 					command.entityId, ...command.impulse, ...command.offset,
 				);
 				break;
-			case PhysOpType.SetAwake:
+			case EPhysOpType.SetAwake:
 				this.SetAwake( command.entityId, command.awake );
 				break;
-			case PhysOpType.MoveCharacter:
+			case EPhysOpType.MoveCharacter:
 				this.MoveCharacter(
 					command.entityId, ...command.velocity, command.layer,
 					command.mask, command.options,
 				);
 				break;
-			case PhysOpType.CharacterIntent:
+			case EPhysOpType.CharacterIntent:
 				this.CharacterIntent(
 					command.entityId, ...command.wish, command.jump,
 					command.noclip, command.noclipSpeed,
 					command.velocity ?? null,
 				);
 				break;
-			case PhysOpType.Query:
+			case EPhysOpType.Query:
 				this.QueryInternal( command.queryId, command.query );
 				break;
-			case PhysOpType.Sync:
+			case EPhysOpType.Sync:
 				this.Sync( command.token );
 				break;
 			default:
@@ -385,20 +385,20 @@ export class PhysicsCommandWriter {
 
 	private QueryInternal( queryId: number, query: PhysicsQuery ): void {
 		switch ( query.type ) {
-			case PhysQueryType.SweepSphere:
+			case EPhysQueryType.SweepSphere:
 				this.SweepSphere(
 					queryId, ...query.origin, ...query.direction,
 					query.maxDistance, query.radius, query.layer, query.mask,
 					query.excludeEntityId,
 				);
 				break;
-			case PhysQueryType.SweepProjectile:
+			case EPhysQueryType.SweepProjectile:
 				this.SweepProjectile(
 					queryId, query.entityId, query.position, query.velocity,
 					query.dt, query.radius, query.layer, query.mask,
 				);
 				break;
-			case PhysQueryType.AwakeState:
+			case EPhysQueryType.AwakeState:
 				this.AwakeState( queryId, query.entityId );
 				break;
 		}
@@ -424,16 +424,16 @@ export function ReadPhysicsCommands(
 	let i = 0;
 
 	while ( i < length ) {
-		const operation = data[i++] as PhysOpType;
+		const operation = data[i++] as EPhysOpType;
 		const entityId = data[i]!;
 
 		switch ( operation ) {
-			case PhysOpType.RemoveBody:
+			case EPhysOpType.RemoveBody:
 				commands.push( { operation, entityId } );
 				i += 1;
 				break;
-			case PhysOpType.SetPose:
-			case PhysOpType.SetKinematicTarget:
+			case EPhysOpType.SetPose:
+			case EPhysOpType.SetKinematicTarget:
 				commands.push( {
 					operation,
 					entityId,
@@ -444,14 +444,14 @@ export function ReadPhysicsCommands(
 				} );
 				i += 8;
 				break;
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
+			case EPhysOpType.SetLinearVelocity:
+			case EPhysOpType.SetAngularVelocity:
 				commands.push(
 					{ operation, entityId, velocity: tuple3( i + 1 ) },
 				);
 				i += 4;
 				break;
-			case PhysOpType.ApplyImpulse:
+			case EPhysOpType.ApplyImpulse:
 				commands.push( {
 					operation,
 					entityId,
@@ -460,13 +460,13 @@ export function ReadPhysicsCommands(
 				} );
 				i += 7;
 				break;
-			case PhysOpType.SetAwake:
+			case EPhysOpType.SetAwake:
 				commands.push(
 					{ operation, entityId, awake: data[i + 1] === 1 },
 				);
 				i += 2;
 				break;
-			case PhysOpType.MoveCharacter: {
+			case EPhysOpType.MoveCharacter: {
 				const options: CharacterMoveOptionsDescriptor = {};
 				const names = [
 					"maxSlideIterations", "skinWidth", "maxFloorAngleDegrees",
@@ -491,7 +491,7 @@ export function ReadPhysicsCommands(
 				i += 10;
 				break;
 			}
-			case PhysOpType.CharacterIntent:
+			case EPhysOpType.CharacterIntent:
 				commands.push( {
 					operation,
 					entityId,
@@ -505,13 +505,13 @@ export function ReadPhysicsCommands(
 				} );
 				i += 11;
 				break;
-			case PhysOpType.Query: {
+			case EPhysOpType.Query: {
 				const queryId = entityId;
-				const type = data[i + 1] as PhysQueryType;
+				const type = data[i + 1] as EPhysQueryType;
 				let query: PhysicsQuery;
 
 				i += 2;
-				if ( type === PhysQueryType.SweepSphere ) {
+				if ( type === EPhysQueryType.SweepSphere ) {
 					const exclude = given( i + 10 );
 
 					query = {
@@ -527,7 +527,7 @@ export function ReadPhysicsCommands(
 							: {} ),
 					};
 					i += 11;
-				} else if ( type === PhysQueryType.SweepProjectile ) {
+				} else if ( type === EPhysQueryType.SweepProjectile ) {
 					query = {
 						type,
 						entityId: data[i]!,
@@ -546,7 +546,7 @@ export function ReadPhysicsCommands(
 				commands.push( { operation, queryId, query } );
 				break;
 			}
-			case PhysOpType.Sync:
+			case EPhysOpType.Sync:
 				commands.push( { operation, token: entityId } );
 				i += 1;
 				break;

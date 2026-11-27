@@ -5,7 +5,7 @@
  * Collidable geometry kinds the physics worker can build (see
  * PhysicsWorld.ResolveShape).
  */
-export const enum PhysShape {
+export const enum EPhysShape {
 	Box = 0,
 	Sphere,
 	Capsule,
@@ -14,7 +14,7 @@ export const enum PhysShape {
 	TriangleMesh,
 }
 
-export const enum PhysBodyType {
+export const enum EPhysBodyType {
 	Static = 0,
 	Dynamic,
 	Kinematic,
@@ -24,14 +24,14 @@ export const enum PhysBodyType {
  * Values match Framework.Physics.PhysicsObjectKind on the C# side - they cross
  * the bridge as a raw int.
  */
-export const enum PhysObjectKind {
+export const enum EPhysObjectKind {
 	Solid = 0,
 	Character = 1,
 	Trigger = 2,
 	Projectile = 3,
 }
 
-export const enum PhysOpType {
+export const enum EPhysOpType {
 	SpawnBody = 0,
 	RemoveBody,
 	SetPose,
@@ -70,13 +70,13 @@ export const enum PhysOpType {
 	BindRenderPose,
 }
 
-export const enum PhysQueryType {
+export const enum EPhysQueryType {
 	SweepSphere = 0,
 	SweepProjectile,
 	AwakeState,
 }
 
-export const enum PhysState {
+export const enum EPhysState {
 	Ready = 0,
 	Step,
 	QueryResult,
@@ -90,7 +90,7 @@ export const enum PhysState {
 	Paused,
 }
 
-export const enum RendMesh {
+export const enum ERendMesh {
 	Sphere = 0,
 	Box,
 	Capsule,
@@ -105,7 +105,7 @@ export const enum RendMesh {
 	Light,
 }
 
-export const enum RendOpType {
+export const enum ERendOpType {
 	SpawnEntity = 0,
 	RemoveEntity,
 	/**
@@ -266,3 +266,27 @@ export { ESoundType as SoundType };
 
 /** @deprecated Use ESoundAction. */
 export { ESoundAction as SoundAction };
+
+/** @deprecated Use EPhysShape. */
+export { EPhysShape as PhysShape };
+
+/** @deprecated Use EPhysBodyType. */
+export { EPhysBodyType as PhysBodyType };
+
+/** @deprecated Use EPhysObjectKind. */
+export { EPhysObjectKind as PhysObjectKind };
+
+/** @deprecated Use EPhysOpType. */
+export { EPhysOpType as PhysOpType };
+
+/** @deprecated Use EPhysQueryType. */
+export { EPhysQueryType as PhysQueryType };
+
+/** @deprecated Use EPhysState. */
+export { EPhysState as PhysState };
+
+/** @deprecated Use ERendMesh. */
+export { ERendMesh as RendMesh };
+
+/** @deprecated Use ERendOpType. */
+export { ERendOpType as RendOpType };

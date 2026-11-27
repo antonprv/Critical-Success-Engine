@@ -4,10 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { MakeEngine } from "./engine";
 import {
-	PhysBodyType,
-	PhysOpType,
-	PhysShape,
-	PhysState,
+	EPhysBodyType,
+	EPhysOpType,
+	EPhysShape,
+	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import { Quat } from "../Source/Engine/Math/Quat";
 import {
@@ -30,19 +30,19 @@ describe( "Blender spawn boundaries", () => {
 			const reset = t.physics.ResetWorld( settings );
 			const commands = t.Commands();
 			expect(
-				commands.find( c => c.operation === PhysOpType.ResetWorld ),
+				commands.find( c => c.operation === EPhysOpType.ResetWorld ),
 			)
 				.toMatchObject( { settings: { gravity: [1, 3, -2], substeps: 3,
 					zUp: true, legacyGameCoordinates: true } } );
-			const sync = commands.find( c => c.operation === PhysOpType.Sync )!;
+			const sync = commands.find( c => c.operation === EPhysOpType.Sync )!;
 
-			if ( sync.operation !== PhysOpType.Sync ) {
+			if ( sync.operation !== EPhysOpType.Sync ) {
 				throw new Error(
 					"Missing sync",
 				);
 			}
 			t.physics.HandleMessage(
-				{ state: PhysState.SyncAck, token: sync.token },
+				{ state: EPhysState.SyncAck, token: sync.token },
 			);
 			await reset;
 			expect( settings.gravity ).toEqual( [1, 2, 3] );
@@ -54,9 +54,9 @@ describe( "Blender spawn boundaries", () => {
 		() => {
 			const t = MakeEngine();
 			const rotation = Quat.FromYawPitch( 0.7, -0.3 ).ToTuple();
-			const args = { entityId: 900, bodyType: PhysBodyType.Dynamic,
+			const args = { entityId: 900, bodyType: EPhysBodyType.Dynamic,
 				shape: {
-					shape: PhysShape.Box as const,
+					shape: EPhysShape.Box as const,
 					size: [2, 3, 5] as [number, number, number],
 				},
 				transform: [7, 11, 13, ...rotation] as [
@@ -72,7 +72,7 @@ describe( "Blender spawn boundaries", () => {
 			const before = structuredClone( args );
 			t.physics.SpawnBody( args );
 			const command = t.Commands()
-				.find( c => c.operation === PhysOpType.SpawnBody )!;
+				.find( c => c.operation === EPhysOpType.SpawnBody )!;
 			expect( command ).toMatchObject( { shape: { size: [2, 5, 3] },
 				transform: [
 					7,
@@ -95,26 +95,26 @@ describe( "Blender spawn boundaries", () => {
 		() => {
 			const shapes: PhysicsShapeDescriptor[] = [
 				{
-					shape: PhysShape.ConvexHull,
+					shape: EPhysShape.ConvexHull,
 					points: [2, 3, 5, -7, -11, -13],
 				},
 				{
-					shape: PhysShape.TriangleMesh,
+					shape: EPhysShape.TriangleMesh,
 					vertices: [2, 3, 5],
 					scale: [7, 11, 13],
 				},
-				{ shape: PhysShape.Sphere, radius: 2 },
-				{ shape: PhysShape.Capsule, radius: 2, cylinderLength: 5 },
-				{ shape: PhysShape.Cylinder, radius: 2, height: 5 },
+				{ shape: EPhysShape.Sphere, radius: 2 },
+				{ shape: EPhysShape.Capsule, radius: 2, cylinderLength: 5 },
+				{ shape: EPhysShape.Cylinder, radius: 2, height: 5 },
 			];
 			const before = structuredClone( shapes );
 			expect( shapes.map( LegacyPhysicsShape ) ).toEqual( [
 				{
-					shape: PhysShape.ConvexHull,
+					shape: EPhysShape.ConvexHull,
 					points: [2, 5, -3, -7, -13, 11],
 				},
 				{
-					shape: PhysShape.TriangleMesh,
+					shape: EPhysShape.TriangleMesh,
 					vertices: [2, 5, -3],
 					scale: [7, 13, 11],
 				},

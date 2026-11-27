@@ -66,8 +66,8 @@ import {
 	type MovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import {
-	PhysOpType,
-	PhysQueryType,
+	EPhysOpType,
+	EPhysQueryType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -76,7 +76,7 @@ import type {
 import { MakeEngine } from "./engine";
 import { UiCommands } from "./GameUiFixture";
 
-const find = <T extends PhysOpType>(
+const find = <T extends EPhysOpType>(
 	commands: PhysicsCommand[],
 	operation: T,
 ): Extract<PhysicsCommand, { operation: T; }>[] => commands.filter(
@@ -140,12 +140,12 @@ describe( "native component spawn fields", () => {
 			),
 		] ) );
 		t.world.FlushLifecycle();
-		expect( find( t.Commands(), PhysOpType.SetLinearVelocity )[0] )
+		expect( find( t.Commands(), EPhysOpType.SetLinearVelocity )[0] )
 			.toMatchObject( { velocity: [2, 5, -3] } );
 		ball.Active = false;
 		ball.RequireComponent( InitialVelocity ).Velocity = [7, 11, 13];
 		ball.Active = true;
-		expect( find( t.Commands(), PhysOpType.SetLinearVelocity ).at( -1 ) )
+		expect( find( t.Commands(), EPhysOpType.SetLinearVelocity ).at( -1 ) )
 			.toMatchObject( { velocity: [7, 13, -11] } );
 	} );
 } );
@@ -167,10 +167,10 @@ describe( "sample scripts", () => {
 		t.Commands();
 
 		t.Frame();
-		expect( find( t.Commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
+		expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) ).toEqual( [] );
 		t.Press( "Space" );
 		t.Frame();
-		expect( find( t.Commands(), PhysOpType.ApplyImpulse )[0] )
+		expect( find( t.Commands(), EPhysOpType.ApplyImpulse )[0] )
 			.toMatchObject( { impulse: [0, 9, 0] } );
 	} );
 
@@ -386,7 +386,7 @@ describe( "sample scripts", () => {
 					new Vec3( 0, -1, 0 ),
 					undefined,
 				);
-				expect( find( t.Commands(), PhysOpType.ApplyImpulse ) )
+				expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) )
 					.toEqual( [] );
 
 				hit.OnProjectileHit(
@@ -394,7 +394,7 @@ describe( "sample scripts", () => {
 					new Vec3( 0, -1, 0 ),
 					crate,
 				);
-				expect( find( t.Commands(), PhysOpType.ApplyImpulse )[0] )
+				expect( find( t.Commands(), EPhysOpType.ApplyImpulse )[0] )
 					.toMatchObject(
 						{ entityId: crate.Id, impulse: [0, 0, -10] },
 					);
@@ -645,7 +645,7 @@ describe( "Coin Hunt scripts", () => {
 			t.Commands();
 			// standing on the arena: nothing happens
 			t.Step( [{ id: player.Id, pos: [0, 1.2, 8] }] );
-			expect( find( t.Commands(), PhysOpType.SetPose ) ).toEqual( [] );
+			expect( find( t.Commands(), EPhysOpType.SetPose ) ).toEqual( [] );
 		},
 	);
 } );
@@ -908,7 +908,7 @@ describe( "guide examples", () => {
 			t.world.FlushLifecycle();
 			expect( t.Commands().map( ( c ) => c.operation ) )
 				.toEqual(
-					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
+					[EPhysOpType.SpawnBody, EPhysOpType.SetLinearVelocity],
 				);
 		},
 	);
@@ -1035,9 +1035,9 @@ describe( "guide examples", () => {
 		t.Commands();
 
 		bumper.GetComponent( Bumper )!.OnCollisionEnter( wall );
-		expect( find( t.Commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
+		expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) ).toEqual( [] );
 		bumper.GetComponent( Bumper )!.OnCollisionEnter( ball );
-		const impulse = find( t.Commands(), PhysOpType.ApplyImpulse )[0]!;
+		const impulse = find( t.Commands(), EPhysOpType.ApplyImpulse )[0]!;
 		expect( impulse.entityId ).toBe( ball.Id );
 		expect( impulse.impulse[0] ).toBeGreaterThan( 3.5 );
 		expect( impulse.impulse[1] ).toBeGreaterThan( 0 );
@@ -1057,11 +1057,11 @@ describe( "guide examples", () => {
 			t.world.FlushLifecycle();
 			t.Step();
 			t.Step();
-			const queries = find( t.Commands(), PhysOpType.Query );
+			const queries = find( t.Commands(), EPhysOpType.Query );
 			expect( queries ).toHaveLength( 1 );
 			expect( queries[0]!.query )
 				.toMatchObject(
-					{ type: PhysQueryType.SweepSphere, maxDistance: 20,
+					{ type: EPhysQueryType.SweepSphere, maxDistance: 20,
 						origin: [0, 1, 0], direction: [0, 0, -1] },
 				);
 

@@ -3,7 +3,7 @@
 
 import type { Task } from "@cse/task";
 
-import { RendMesh, RendOpType } from "../../Workers/Common/CommonEnums";
+import { ERendMesh, ERendOpType } from "../../Workers/Common/CommonEnums";
 import {
 	PhysicsBindingStride,
 	type CameraPose,
@@ -91,12 +91,12 @@ export class RenderService {
 	}
 
 	private AssetMeshInternal( mesh: MeshDescriptor ): MeshDescriptor {
-		if ( this._assetBase && mesh.shape === RendMesh.Triangles && mesh.lightmap ) {
+		if ( this._assetBase && mesh.shape === ERendMesh.Triangles && mesh.lightmap ) {
 			return { ...mesh, lightmap: { ...mesh.lightmap,
 				manifestUrl: new URL( mesh.lightmap.manifestUrl, this._assetBase ).href,
 			} };
 		}
-		return this._assetBase && mesh.shape === RendMesh.Gltf
+		return this._assetBase && mesh.shape === ERendMesh.Gltf
 			? { ...mesh, rootUrl: new URL( mesh.rootUrl, this._assetBase ).href }
 			: mesh;
 	}
@@ -118,7 +118,7 @@ export class RenderService {
 	): void {
 		const pose: FlatTransform = [...transform];
 		this.PostInternal( {
-			operation: RendOpType.SpawnEntity,
+			operation: ERendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
 			mesh: this.AssetMeshInternal( LegacyRenderMesh( mesh ) ),
@@ -139,7 +139,7 @@ export class RenderService {
 		const pose: FlatTransform = [...transform];
 		WriteBlenderPose( transform, 0, pose, 0 );
 		this.PostInternal( {
-			operation: RendOpType.SpawnEntity,
+			operation: ERendOpType.SpawnEntity,
 			entityId,
 			...( slot !== undefined && slot >= 0 ? { slot } : {} ),
 			mesh: this.AssetMeshInternal( mesh ),
@@ -150,32 +150,32 @@ export class RenderService {
 	}
 
 	public Remove( entityId: number ): void {
-		this.PostInternal( { operation: RendOpType.RemoveEntity, entityId } );
+		this.PostInternal( { operation: ERendOpType.RemoveEntity, entityId } );
 	}
 
 	public SetVisible( entityId: number, visible: boolean ): void {
-		this.PostInternal( { operation: RendOpType.SetVisible, entityId, visible } );
+		this.PostInternal( { operation: ERendOpType.SetVisible, entityId, visible } );
 	}
 
 	public SetColor( entityId: number, color: Vec3Tuple ): void {
-		this.PostInternal( { operation: RendOpType.SetColor, entityId, color } );
+		this.PostInternal( { operation: ERendOpType.SetColor, entityId, color } );
 	}
 
 	public SetEnvironment( clearColor: Vec3Tuple, probeLighting?: ProbeLightingSource ): void {
-		this.PostInternal( { operation: RendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
+		this.PostInternal( { operation: ERendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
 	}
 
 	public ClearScene(): void {
 		this._bindingPool.Return( this._bindings.buffer );
 		this._bindings = EmptyBindings;
 		this._bindingCount = 0;
-		this.PostInternal( { operation: RendOpType.ClearScene } );
+		this.PostInternal( { operation: ERendOpType.ClearScene } );
 	}
 
 	public Sync( shaders = false ): Task {
 		return this._sync.Begin(
 			( token ) => this.PostInternal( {
-				operation: RendOpType.Sync,
+				operation: ERendOpType.Sync,
 				token,
 				...shaders ? { shaders: true } : {},
 			} ),
@@ -220,7 +220,7 @@ export class RenderService {
 			transfer.push( sdfDynamic.buffer );
 		}
 		const message: GameLogicToRenderMessage = {
-			operation: RendOpType.Frame,
+			operation: ERendOpType.Frame,
 			frameId,
 			renderStep,
 			entityCount,

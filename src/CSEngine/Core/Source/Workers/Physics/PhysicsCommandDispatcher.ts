@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Logger } from "../../Logging/Logger";
-import { PhysOpType, PhysQueryType, PhysState } from "../Common/CommonEnums";
+import { EPhysOpType, EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import type {
 	PhysicsCommand,
@@ -19,7 +19,7 @@ interface WorldCommands {
 	UsesLegacyCoordinates(): boolean;
 	CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void;
 	SetSdfChunk(
-		command: Extract<PhysicsCommand, { operation: PhysOpType.SdfChunk; }>,
+		command: Extract<PhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
 		rotation: number,
 	): void;
 	RemoveSdfChunk( key: string ): void;
@@ -69,7 +69,7 @@ export class PhysicsCommandDispatcher {
 
 		this._queries.Reset();
 		while ( i < length ) {
-			const operation = data[i] as PhysOpType;
+			const operation = data[i] as EPhysOpType;
 			const size = PhysicsCommandDispatcher.CommandSizeInternal(
 				operation, data, i,
 			);
@@ -99,30 +99,30 @@ export class PhysicsCommandDispatcher {
 	 * the batch's objects.
 	 */
 	private static CommandSizeInternal(
-		operation: PhysOpType,
+		operation: EPhysOpType,
 		data: Float64Array,
 		at: number,
 	): number {
 		switch ( operation ) {
-			case PhysOpType.RemoveBody:
-			case PhysOpType.Sync:
+			case EPhysOpType.RemoveBody:
+			case EPhysOpType.Sync:
 				return 2;
-			case PhysOpType.SetPose:
-			case PhysOpType.SetKinematicTarget:
+			case EPhysOpType.SetPose:
+			case EPhysOpType.SetKinematicTarget:
 				return 9;
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
+			case EPhysOpType.SetLinearVelocity:
+			case EPhysOpType.SetAngularVelocity:
 				return 5;
-			case PhysOpType.ApplyImpulse:
+			case EPhysOpType.ApplyImpulse:
 				return 8;
-			case PhysOpType.SetAwake:
+			case EPhysOpType.SetAwake:
 				return 3;
-			case PhysOpType.MoveCharacter:
+			case EPhysOpType.MoveCharacter:
 				return 11;
-			case PhysOpType.CharacterIntent:
+			case EPhysOpType.CharacterIntent:
 				return 12;
-			case PhysOpType.Query:
-				return data[at + 2] === PhysQueryType.AwakeState ? 4 : 14;
+			case EPhysOpType.Query:
+				return data[at + 2] === EPhysQueryType.AwakeState ? 4 : 14;
 			default:
 				return 1;
 		}
@@ -130,44 +130,44 @@ export class PhysicsCommandDispatcher {
 
 	/** One command of a batch; its fields start at `at` (after the opcode). */
 	private ApplyCommandInternal(
-		operation: PhysOpType,
+		operation: EPhysOpType,
 		d: Float64Array,
 		at: number,
 		reply: ( message: PhysicsToGameLogicMessage ) => void,
 	): void {
 		switch ( operation ) {
-			case PhysOpType.RemoveBody:
+			case EPhysOpType.RemoveBody:
 				this._bodies.RemoveBody( d[at]!, this._characters );
 				break;
-			case PhysOpType.SetPose:
+			case EPhysOpType.SetPose:
 				this._bodies.Teleport(
 					d[at]!, d, at + 1, this._characters,
 					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
 				);
 				break;
-			case PhysOpType.SetKinematicTarget:
-			case PhysOpType.SetLinearVelocity:
-			case PhysOpType.SetAngularVelocity:
-			case PhysOpType.ApplyImpulse:
-			case PhysOpType.SetAwake:
+			case EPhysOpType.SetKinematicTarget:
+			case EPhysOpType.SetLinearVelocity:
+			case EPhysOpType.SetAngularVelocity:
+			case EPhysOpType.ApplyImpulse:
+			case EPhysOpType.SetAwake:
 				this._bodies.ApplyMotion( operation, d, at );
 				break;
-			case PhysOpType.MoveCharacter:
+			case EPhysOpType.MoveCharacter:
 				this._characters.QueueCharacterMove( d, at );
 				break;
-			case PhysOpType.CharacterIntent:
+			case EPhysOpType.CharacterIntent:
 				this._characters.SetIntent( d, at );
 				break;
-			case PhysOpType.Query:
+			case EPhysOpType.Query:
 				this._queries.RunQuery(
 					d, at,
 					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
 				);
 				break;
-			case PhysOpType.Sync:
+			case EPhysOpType.Sync:
 				// the queries before it are answered before it
 				this._queries.SendAnswers( reply );
-				reply( { state: PhysState.SyncAck, token: d[at]! } );
+				reply( { state: EPhysState.SyncAck, token: d[at]! } );
 				break;
 		}
 	}
@@ -175,34 +175,34 @@ export class PhysicsCommandDispatcher {
 	/** A rare command, as it came. */
 	private ApplyObjectInternal( command: PhysicsCommand ): void {
 		switch ( command.operation ) {
-			case PhysOpType.SpawnBody:
+			case EPhysOpType.SpawnBody:
 				this._bodies.SpawnBody(
 					command, this._characters,
 					this._world.IsZUp(), this._world.UsesLegacyCoordinates(),
 				);
 				this._world.AdvanceRenderVersion( command.renderVersion ?? 0 );
 				break;
-			case PhysOpType.BindRenderPose: {
+			case EPhysOpType.BindRenderPose: {
 				this._bodies.BindRenderPose(
 					command.entityId, command.renderSlot, command.renderVersion,
 				);
 				this._world.AdvanceRenderVersion( command.renderVersion );
 				break;
 			}
-			case PhysOpType.SetCharacterMover:
+			case EPhysOpType.SetCharacterMover:
 				this._characters.SetCharacterMover(
 					command.entityId, command.mover,
 				);
 				break;
-			case PhysOpType.ResetWorld:
+			case EPhysOpType.ResetWorld:
 				this._world.CreateWorld( command.settings );
 				break;
-			case PhysOpType.SdfChunk:
+			case EPhysOpType.SdfChunk:
 				this._world.SetSdfChunk(
 					command, Number( this._world.UsesLegacyCoordinates() ),
 				);
 				break;
-			case PhysOpType.RemoveSdfChunk:
+			case EPhysOpType.RemoveSdfChunk:
 				this._world.RemoveSdfChunk( command.key );
 				break;
 		}

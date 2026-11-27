@@ -16,7 +16,7 @@ import type {
 	PhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
 import { Logger } from "../../Logging/Logger";
-import { RendMesh } from "../../Workers/Common/CommonEnums";
+import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
 	MeshDescriptor, SurfaceLightmap,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
@@ -56,7 +56,7 @@ function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] 
  */
 type Primitive = Exclude<
 	MeshDescriptor,
-	{ shape: RendMesh.Triangles | RendMesh.Gltf | RendMesh.Light; }
+	{ shape: ERendMesh.Triangles | ERendMesh.Gltf | ERendMesh.Light; }
 >;
 
 /**
@@ -205,17 +205,17 @@ export class CsrRegistry implements WorkerRegistry {
 			}
 			this._slotOf.set( id, slot );
 			this._idBySlot[slot] = id;
-			if ( mesh.shape !== RendMesh.Light ) {
+			if ( mesh.shape !== ERendMesh.Light ) {
 				this._physicsPoses.SeedLogicPose( slot, transform, 0 );
 			}
 		}
-		if ( this._blenderPoses && mesh.shape !== RendMesh.Light ) {
+		if ( this._blenderPoses && mesh.shape !== ERendMesh.Light ) {
 			const drawPose: FlatTransform = [...transform];
 			WriteMeshPose( transform, 0, drawPose, 0 );
 			transform = drawPose;
 		}
 		switch ( mesh.shape ) {
-			case RendMesh.Triangles: {
+			case ERendMesh.Triangles: {
 				const bind = mesh.lightmapUvs && mesh.lightmap
 					? this.BindLightmapInternal( mesh.lightmap ) : undefined;
 				const shape = {
@@ -247,7 +247,7 @@ export class CsrRegistry implements WorkerRegistry {
 				this.SetEntryInternal( id, { Own: true } );
 				return;
 			}
-			case RendMesh.Gltf:
+			case ERendMesh.Gltf:
 				this.SpawnModelInternal(
 					id,
 					`${ mesh.rootUrl }${ mesh.sceneFilename }`,
@@ -255,7 +255,7 @@ export class CsrRegistry implements WorkerRegistry {
 					slot,
 				);
 				return;
-			case RendMesh.Light: {
+			case ERendMesh.Light: {
 				const at: Tuple3 = [ transform[0], transform[1], transform[2] ];
 				const shared = {
 					Color: color ?? [ 1, 1, 1 ] as Tuple3,
@@ -692,11 +692,11 @@ export class CsrRegistry implements WorkerRegistry {
 	/** The CSRender shape of an engine primitive. */
 	public static Shape( mesh: Primitive ): CsShape {
 		switch ( mesh.shape ) {
-			case RendMesh.Box:
+			case ERendMesh.Box:
 				return { Kind: "Box", Size: mesh.size };
-			case RendMesh.Sphere:
+			case ERendMesh.Sphere:
 				return { Kind: "Sphere", Diameter: mesh.diameter };
-			case RendMesh.Capsule:
+			case ERendMesh.Capsule:
 				return {
 					Kind: "Capsule",
 					Radius: mesh.radius,
