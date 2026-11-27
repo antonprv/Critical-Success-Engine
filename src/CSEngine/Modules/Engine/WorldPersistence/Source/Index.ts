@@ -11,12 +11,12 @@ import type {
 	StorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
-export interface WorldPositionDelta extends WorldEntityAddress {
+export interface FWorldPositionDelta extends WorldEntityAddress {
 	readonly position: readonly [number, number, number];
 }
 
 /** Map old content addresses to current ones, omitting removed entities. */
-export type WorldPositionAddressMigration = (
+export type IWorldPositionAddressMigration = (
 	address: Readonly<WorldEntityAddress>,
 ) => Readonly<WorldEntityAddress> | undefined;
 
@@ -37,9 +37,9 @@ function IsId( value: unknown ): value is string {
 
 function ReadPositions(
 	rows: readonly unknown[],
-	migrateAddress?: WorldPositionAddressMigration,
+	migrateAddress?: IWorldPositionAddressMigration,
 ) {
-	const positions = new Map<string, WorldPositionDelta["position"]>();
+	const positions = new Map<string, FWorldPositionDelta["position"]>();
 	const sourceKeys = new Set<string>();
 
 	for ( const row of rows ) {
@@ -93,7 +93,7 @@ function ReadPositions(
 
 /** Encode scene-local Blender positions for a save file. */
 export function WriteWorldPositionSave(
-	deltas: readonly WorldPositionDelta[],
+	deltas: readonly FWorldPositionDelta[],
 ): Uint8Array {
 	const rows = deltas.map(
 		( { locationId, instanceId, localEntityId, position } ) => (
@@ -110,7 +110,7 @@ export function WriteWorldPositionSave(
  */
 export function ReadWorldPositionSave(
 	bytes: Uint8Array,
-	migrateAddress?: WorldPositionAddressMigration,
+	migrateAddress?: IWorldPositionAddressMigration,
 ): WorldEntityPositionReader {
 	const file = Decode( bytes );
 
@@ -130,14 +130,14 @@ export class WorldPositionStore {
 		private readonly key: string,
 	) {}
 
-	public async Save( deltas: readonly WorldPositionDelta[] ): Promise<void> {
+	public async Save( deltas: readonly FWorldPositionDelta[] ): Promise<void> {
 		await this.backend.Write(
 			this.key, Array.from( WriteWorldPositionSave( deltas ) ),
 		);
 	}
 
 	public async Load(
-		migrateAddress?: WorldPositionAddressMigration,
+		migrateAddress?: IWorldPositionAddressMigration,
 	): Promise<WorldEntityPositionReader> {
 		const bytes = this.backend.Read
 			? await this.backend.Read( this.key )
@@ -164,3 +164,9 @@ export class WorldPositionStore {
 }
 
 export { WorldPositionStore as CSWorldPositionStore };
+
+/** @deprecated Use FWorldPositionDelta. */
+export type { FWorldPositionDelta as WorldPositionDelta };
+
+/** @deprecated Use IWorldPositionAddressMigration. */
+export type { IWorldPositionAddressMigration as WorldPositionAddressMigration };

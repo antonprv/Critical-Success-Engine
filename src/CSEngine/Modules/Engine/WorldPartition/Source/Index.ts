@@ -2,26 +2,26 @@ import type {
 	WorldInstanceAddress, WorldRuntime,
 } from "../../WorldRuntime/Source/Index.ts";
 
-export interface PartitionCell {
+export interface FPartitionCell {
 	readonly Id: string;
 	readonly Instances: readonly WorldInstanceAddress[];
-	readonly Bounds?: PartitionBounds;
+	readonly Bounds?: FPartitionBounds;
 }
 
 type Position = readonly [number, number, number];
 
-export interface PartitionBounds {
+export interface FPartitionBounds {
 	readonly Min: Position;
 	readonly Max: Position;
 }
 
-export interface PartitionSource {
+export interface FPartitionSource {
 	readonly Position: Position;
 	readonly Radius: number;
 	readonly Priority: number;
 }
 
-export interface CellDemand {
+export interface FCellDemand {
 	readonly Id: string;
 	readonly Priority: number;
 }
@@ -30,7 +30,7 @@ export interface CellDemand {
 export class WorldPartition {
 	private readonly cells = new Map<string, readonly WorldInstanceAddress[]>();
 
-	private readonly bounds = new Map<string, PartitionBounds>();
+	private readonly bounds = new Map<string, FPartitionBounds>();
 
 	private readonly resident = new Map<string, WorldInstanceAddress[]>();
 
@@ -43,7 +43,7 @@ export class WorldPartition {
 			WorldRuntime<unknown>,
 			"load" | "unload"
 		>,
-		cells: readonly PartitionCell[],
+		cells: readonly FPartitionCell[],
 		private readonly budget: number,
 	) {
 		if ( !Number.isSafeInteger( budget ) || budget < 0 ) {
@@ -89,9 +89,9 @@ export class WorldPartition {
 	 * coordinates.
 	 */
 	public async UpdateFromSources(
-		sources: readonly PartitionSource[],
+		sources: readonly FPartitionSource[],
 	): Promise<void> {
-		const demand: CellDemand[] = [];
+		const demand: FCellDemand[] = [];
 
 		for ( const { Position, Radius, Priority } of sources ) {
 			if ( !Position.every( Number.isFinite )
@@ -117,7 +117,7 @@ export class WorldPartition {
 	}
 
 	/** A demand snapshot includes all sources. Larger priorities win. */
-	public async Update( demand: readonly CellDemand[] ): Promise<void> {
+	public async Update( demand: readonly FCellDemand[] ): Promise<void> {
 		const priorities = new Map<string, number>();
 
 		for ( const { Id, Priority } of demand ) {
@@ -166,3 +166,15 @@ export class WorldPartition {
 }
 
 export { WorldPartition as CSWorldPartition };
+
+/** @deprecated Use FPartitionCell. */
+export type { FPartitionCell as PartitionCell };
+
+/** @deprecated Use FPartitionBounds. */
+export type { FPartitionBounds as PartitionBounds };
+
+/** @deprecated Use FPartitionSource. */
+export type { FPartitionSource as PartitionSource };
+
+/** @deprecated Use FCellDemand. */
+export type { FCellDemand as CellDemand };
