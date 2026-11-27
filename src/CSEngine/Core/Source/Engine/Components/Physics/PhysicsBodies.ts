@@ -84,13 +84,32 @@ export abstract class CPhysicsBody extends Component {
 	protected CreateBody(): void {
 		const shape = this.ResolveCollisionShapeProtected();
 		const [x, y, z] = this.Entity.Scale;
+		let scaled = shape;
+
+		switch ( shape.shape ) {
+			case EPhysShape.Box:
+				scaled = Shapes.Box( shape.size[0] * x, shape.size[1] * y, shape.size[2] * z );
+				break;
+			case EPhysShape.ConvexHull:
+				if ( x !== 1 || y !== 1 || z !== 1 ) {
+					const scale = this.Entity.Scale;
+
+					scaled = Shapes.ConvexHull( shape.points.map(
+						( value, index ) => value * scale[index % 3]!,
+					) );
+				}
+				break;
+			case EPhysShape.TriangleMesh:
+				scaled = { ...shape, scale: [
+					shape.scale[0] * x, shape.scale[1] * y, shape.scale[2] * z,
+				] };
+				break;
+		}
 
 		this.Engine.Physics.SpawnBody( {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
-			shape: shape.shape === EPhysShape.Box
-				? Shapes.Box( shape.size[0] * x, shape.size[1] * y, shape.size[2] * z )
-				: shape,
+			shape: scaled,
 			transform: this.Transform.ToFlat(),
 			layer: this.Layer,
 			mask: this.Mask,

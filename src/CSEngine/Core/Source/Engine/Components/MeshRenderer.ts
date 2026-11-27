@@ -55,11 +55,19 @@ export class CMeshRenderer extends Component {
 
 		this.Color = this.Entity.GetComponent( CMaterial )?.Color ?? this.Color;
 		const [x, y, z] = this.Entity.Scale;
-		const mesh = this.Mesh.shape === ERendMesh.Box
+		let mesh = this.Mesh.shape === ERendMesh.Box
 			? { ...this.Mesh, size: [
 				this.Mesh.size[0] * x, this.Mesh.size[1] * y, this.Mesh.size[2] * z,
 			] as FVec3Tuple }
 			: this.Mesh;
+
+		if ( mesh.shape === ERendMesh.Triangles && ( x !== 1 || y !== 1 || z !== 1 ) ) {
+			const scale = this.Entity.Scale;
+
+			mesh = { ...mesh, vertices: mesh.vertices.map(
+				( value, index ) => value * scale[index % 3]!,
+			) };
+		}
 
 		this.Engine.Render.Spawn(
 			this.Entity.Id,

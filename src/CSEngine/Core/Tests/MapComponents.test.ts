@@ -16,6 +16,27 @@ import { FakePort } from "./Harness";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 
+it( "scales authored triangle meshes and their convex hulls independently", () => {
+	const engine = MakeEngine();
+	const vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1];
+	const scaled = [0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 3, 0, 0, 0, 4];
+	engine.world.Spawn( {
+		name: "Hull", coordinateVersion: 1, scale: [2, 3, 4],
+		components: [
+			Comp( CStaticBody, { CollisionMode: "Convex" } ),
+			Comp( MeshRenderer, { Mesh: Meshes.Triangles( vertices ) } ),
+		],
+	} );
+	engine.world.FlushLifecycle();
+	expect( engine.ports.render.sent[0] ).toMatchObject( {
+		mesh: { shape: ERendMesh.Triangles, vertices: scaled },
+	} );
+	expect( engine.Commands() ).toContainEqual( expect.objectContaining( {
+		shape: Shapes.ConvexHull( scaled ),
+	} ) );
+	expect( vertices[3] ).toBe( 1 );
+} );
+
 it( "applies authored legacy scale to both the rendered and physical box", () => {
 	const engine = MakeEngine();
 	const scene = ToRuntimeScene( {
