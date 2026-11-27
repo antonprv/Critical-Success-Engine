@@ -97,7 +97,7 @@ namespace FastMath
 			}
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
-			private static ref Vector4 FourInternal( ref Vector<float> v ) => ref Unsafe.As<Vector<float>, Vector4>( ref v );
+			private static ref Vector4 Four( ref Vector<float> v ) => ref Unsafe.As<Vector<float>, Vector4>( ref v );
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			private static ref FInt4 FourInternal( ref Vector<int> v ) => ref Unsafe.As<Vector<int>, FInt4>( ref v );
@@ -109,7 +109,7 @@ namespace FastMath
 			private static Vector<int> WideInternal( FInt4 v ) => Unsafe.As<FInt4, Vector<int>>( ref v );
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
-			private static ref float AtInternal( ref Vector<float> v, int i ) => ref Unsafe.Add( ref Unsafe.As<Vector<float>, float>( ref v ), i );
+			private static ref float At( ref Vector<float> v, int i ) => ref Unsafe.Add( ref Unsafe.As<Vector<float>, float>( ref v ), i );
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			private static ref int AtInternal( ref Vector<int> v, int i ) => ref Unsafe.Add( ref Unsafe.As<Vector<int>, int>( ref v ), i );
@@ -125,14 +125,14 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref a );
-					ref Vector4 y = ref FourInternal( ref b );
+					ref Vector4 x = ref Four( ref a );
+					ref Vector4 y = ref Four( ref b );
 					return WideInternal( new Vector4( FMath.Max( x.X, y.X ), FMath.Max( x.Y, y.Y ), FMath.Max( x.Z, y.Z ), FMath.Max( x.W, y.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.Max( AtInternal( ref a, i ), AtInternal( ref b, i ) );
+					At( ref r, i ) = FMath.Max( At( ref a, i ), At( ref b, i ) );
 				}
 				return r;
 			}
@@ -142,14 +142,14 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref a );
-					ref Vector4 y = ref FourInternal( ref b );
+					ref Vector4 x = ref Four( ref a );
+					ref Vector4 y = ref Four( ref b );
 					return WideInternal( new Vector4( FMath.Min( x.X, y.X ), FMath.Min( x.Y, y.Y ), FMath.Min( x.Z, y.Z ), FMath.Min( x.W, y.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.Min( AtInternal( ref a, i ), AtInternal( ref b, i ) );
+					At( ref r, i ) = FMath.Min( At( ref a, i ), At( ref b, i ) );
 				}
 				return r;
 			}
@@ -159,13 +159,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FMath.AbsBranchless( x.X ), FMath.AbsBranchless( x.Y ), FMath.AbsBranchless( x.Z ), FMath.AbsBranchless( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.AbsBranchless( AtInternal( ref v, i ) );
+					At( ref r, i ) = FMath.AbsBranchless( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -175,13 +175,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FloorOfInternal( x.X ), FloorOfInternal( x.Y ), FloorOfInternal( x.Z ), FloorOfInternal( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FloorOfInternal( AtInternal( ref v, i ) );
+					At( ref r, i ) = FloorOfInternal( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -192,13 +192,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FMath.FastSqrtPrecise( x.X ), FMath.FastSqrtPrecise( x.Y ), FMath.FastSqrtPrecise( x.Z ), FMath.FastSqrtPrecise( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.FastSqrtPrecise( AtInternal( ref v, i ) );
+					At( ref r, i ) = FMath.FastSqrtPrecise( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -212,13 +212,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( ReciprocalSqrtOfInternal( x.X ), ReciprocalSqrtOfInternal( x.Y ), ReciprocalSqrtOfInternal( x.Z ), ReciprocalSqrtOfInternal( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = ReciprocalSqrtOfInternal( AtInternal( ref v, i ) );
+					At( ref r, i ) = ReciprocalSqrtOfInternal( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -228,13 +228,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FMath.FastSinPrecise( x.X ), FMath.FastSinPrecise( x.Y ), FMath.FastSinPrecise( x.Z ), FMath.FastSinPrecise( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.FastSinPrecise( AtInternal( ref v, i ) );
+					At( ref r, i ) = FMath.FastSinPrecise( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -244,13 +244,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FMath.FastCosPrecise( x.X ), FMath.FastCosPrecise( x.Y ), FMath.FastCosPrecise( x.Z ), FMath.FastCosPrecise( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.FastCosPrecise( AtInternal( ref v, i ) );
+					At( ref r, i ) = FMath.FastCosPrecise( At( ref v, i ) );
 				}
 				return r;
 			}
@@ -260,13 +260,13 @@ namespace FastMath
 			{
 				if ( Vector<float>.Count == 4 )
 				{
-					ref Vector4 x = ref FourInternal( ref v );
+					ref Vector4 x = ref Four( ref v );
 					return WideInternal( new Vector4( FMath.FastAcosPrecise( x.X ), FMath.FastAcosPrecise( x.Y ), FMath.FastAcosPrecise( x.Z ), FMath.FastAcosPrecise( x.W ) ) );
 				}
 				Vector<float> r = default;
 				for ( int i = 0; i < Vector<float>.Count; i++ )
 				{
-					AtInternal( ref r, i ) = FMath.FastAcosPrecise( AtInternal( ref v, i ) );
+					At( ref r, i ) = FMath.FastAcosPrecise( At( ref v, i ) );
 				}
 				return r;
 			}

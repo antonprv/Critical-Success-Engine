@@ -122,7 +122,7 @@ namespace FastMath
 
 			if ( precise )
 			{
-				return FastExp2MineiroInternal( p * FastLog2MineiroInternal( x ) );
+				return FastExp2Mineiro( p * FastLog2Mineiro( x ) );
 			}
 
 			int i = *(int*)&x;
@@ -142,10 +142,10 @@ namespace FastMath
 		// ----------------------------------------------------------------
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		public static float FastLog2( float x ) => FastLog2MineiroInternal( x );
+		public static float FastLog2( float x ) => FastLog2Mineiro( x );
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static unsafe float FastLog2MineiroInternal( float x )
+		private static unsafe float FastLog2Mineiro( float x )
 		{
 			int vxi = *(int*)&x;
 			int mxi = ( vxi & 0x007FFFFF ) | 0x3f000000;
@@ -158,7 +158,7 @@ namespace FastMath
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static unsafe float FastExp2MineiroInternal( float p )
+		private static unsafe float FastExp2Mineiro( float p )
 		{
 			float offset = p < 0f ? 1f : 0f;
 			float clipp = p < -126f ? -126f : p;

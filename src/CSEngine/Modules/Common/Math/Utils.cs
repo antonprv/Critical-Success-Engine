@@ -328,8 +328,8 @@ namespace FastMath
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public static unsafe float AbsBranchless( float value )
 		{
-			int bits = FloatToInt32BitsInternal( value ) & ABS_MASK;
-			return Int32BitsToFloatInternal( bits );
+			int bits = FloatToInt32Bits( value ) & ABS_MASK;
+			return Int32BitsToFloat( bits );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -361,9 +361,9 @@ namespace FastMath
 		public static unsafe float SignBranchless( float value )
 		{
 			const int ONE_BITS = 0x3F800000;
-			int signBit = FloatToInt32BitsInternal( value ) & SIGN_BIT_MASK;
+			int signBit = FloatToInt32Bits( value ) & SIGN_BIT_MASK;
 			int result = ONE_BITS | signBit;
-			return Int32BitsToFloatInternal( result );
+			return Int32BitsToFloat( result );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -438,8 +438,8 @@ namespace FastMath
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public static unsafe bool IsNearlyZero( float value, float epsilon = KINDA_SMALL_NUMBER )
 		{
-			int bits = FloatToInt32BitsInternal( value ) & ABS_MASK;
-			return Int32BitsToFloatInternal( bits ) < epsilon;
+			int bits = FloatToInt32Bits( value ) & ABS_MASK;
+			return Int32BitsToFloat( bits ) < epsilon;
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]

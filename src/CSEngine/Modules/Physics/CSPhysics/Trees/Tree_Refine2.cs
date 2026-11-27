@@ -438,7 +438,7 @@ public partial struct Tree
 	/// <summary>
 	/// Checks if a child should be a subtree in the root refinement. If so, it's added to the list. Otherwise, it's pushed onto the stack.
 	/// </summary>
-	private void TryPushChildForRootRefinement2Internal(
+	private void TryPushChildForRootRefinement2(
 		 int subtreeRefinementSize, int nodeTotalLeafCount, Buffer<Vector<int>> subtreeRefinementRootBundles, ref NodeChild child, ref BinaryHeap heap, ref QuickList<NodeChild> rootRefinementSubtrees )
 	{
 		if ( child.Index < 0 )
@@ -481,8 +481,8 @@ public partial struct Tree
 			ref var node = ref Nodes[ entry.Index ];
 			var nodeTotalLeafCount = node.A.LeafCount + node.B.LeafCount;
 
-			TryPushChildForRootRefinement2Internal( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.B, ref heap, ref rootRefinementSubtrees );
-			TryPushChildForRootRefinement2Internal( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.A, ref heap, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinement2( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.B, ref heap, ref rootRefinementSubtrees );
+			TryPushChildForRootRefinement2( subtreeRefinementSize, nodeTotalLeafCount, subtreeRefinementTargetBundles, ref node.A, ref heap, ref rootRefinementSubtrees );
 		}
 		//The traversal has added any subtrees that represent either 1. a leaf or 2. a subtree refinement target.
 		//The heap contains all the other subtrees that need to be added in index form; add them all now.
