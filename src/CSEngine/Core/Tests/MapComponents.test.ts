@@ -267,3 +267,37 @@ it( "prepares custom glTF renderers and rejects incomplete hull geometry", async
 	render.AcknowledgeModelCollision( 1, { points: [0, 0, 0] } );
 	await rejection;
 } );
+
+it( "uses a box preset as a box collider", () => {
+	const engine = MakeEngine();
+	engine.world.Spawn( Ent( "Box", [
+		Comp( CStaticBody, { CollisionShape: "Box" } ),
+	] ) );
+	engine.world.FlushLifecycle();
+	const shapes = engine.Commands()
+		.filter( ( command ) => command.operation === EPhysOpType.SpawnBody )
+		.map( ( command ) => command.shape );
+	expect( shapes ).toEqual( [Shapes.Box( 1, 1, 1 )] );
+} );
+
+it( "rejects invalid authored collision settings before spawning a body", () => {
+	const engine = MakeEngine();
+	const cases = [
+		{ components: [Comp( CStaticBody, { CollisionMode: "Convex" } )],
+			error: "Convex collision requires a mesh renderer." },
+		{ components: [Comp( CStaticBody, { CollisionShape: "Missing" } )],
+			error: "Unknown simple collision preset." },
+		{ components: [
+			Comp( CStaticBody, { CollisionMode: "Convex" } ),
+			Comp( MeshRenderer, { Model: "Content/Model.gltf" } ),
+		], error: "The selected mesh has no inline collision geometry." },
+	];
+
+	for ( const { components, error } of cases ) {
+		const entity = engine.world.Spawn( Ent( error, components ) );
+		expect( () => entity.GetComponent( CStaticBody )!.Awake() ).toThrow( error );
+	}
+	expect( engine.Commands().filter(
+		( command ) => command.operation === EPhysOpType.SpawnBody,
+	) ).toEqual( [] );
+} );
