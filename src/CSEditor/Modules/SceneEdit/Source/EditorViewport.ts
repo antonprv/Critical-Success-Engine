@@ -417,12 +417,12 @@ export async function MountEditorViewport(
 		gizmo?.Camera(pose, fov);
 	};
 	const unlisten = listen(canvas, {
-		orbit(yaw: number, pitch: number): void {
+		Orbit(yaw: number, pitch: number): void {
 			held = true;
 			rig = { ...rig, yaw: rig.yaw + yaw, pitch: Math.min(1.2, Math.max(-1.2, rig.pitch + pitch)) };
 			apply();
 		},
-		pan(right: number, up: number): void {
+		Pan(right: number, up: number): void {
 			held = true;
 			const cp = Math.cos(rig.pitch);
 			const sp = Math.sin(rig.pitch);
@@ -441,19 +441,19 @@ export async function MountEditorViewport(
 			};
 			apply();
 		},
-		zoom(factor: number): void {
+		Zoom(factor: number): void {
 			held = true;
 			rig = { ...rig, distance: Math.min(10000, Math.max(0.5, rig.distance * factor)) };
 			apply();
 		},
-		fly(forward: number, right: number, up: number, localUp = 0): void {
+		Fly(forward: number, right: number, up: number, localUp = 0): void {
 			held = true;
 			const rotation = Quat.FromTuple(PoseOf(rig).slice(3) as [number, number, number, number]);
 			const motion = rotation.Rotate(new Vec3(right, localUp, -forward));
 			rig = { ...rig, targetX: rig.targetX + motion.X, targetY: rig.targetY + motion.Y + up, targetZ: rig.targetZ + motion.Z };
 			apply();
 		},
-		look(yaw: number, pitch: number): void {
+		Look(yaw: number, pitch: number): void {
 			held = true;
 			const eye = PoseOf(rig);
 			rig = { ...rig, yaw: rig.yaw + yaw, pitch: Math.min(1.55, Math.max(-1.55, rig.pitch + pitch)) };
@@ -461,7 +461,7 @@ export async function MountEditorViewport(
 			rig = { ...rig, targetX: rig.targetX + eye[0] - offset[0], targetY: rig.targetY + eye[1] - offset[1], targetZ: rig.targetZ + eye[2] - offset[2] };
 			apply();
 		},
-		fov(delta: number): void { fov = Math.max(0.25, Math.min(2.4, fov + delta)); apply(); },
+		Fov(delta: number): void { fov = Math.max(0.25, Math.min(2.4, fov + delta)); apply(); },
 	}, gizmo);
 	place(marks);
 	const observer = (hooks?.observe ?? observeElement)(canvas, resize);
@@ -513,13 +513,13 @@ export async function MountEditorViewport(
 			apply();
 		},
 		Orbit(yaw: number, pitch: number): void {
-			if (!stopped) unlisten.orbit(yaw, pitch);
+			if (!stopped) unlisten.Orbit(yaw, pitch);
 		},
 		Pan(right: number, up: number): void {
-			if (!stopped) unlisten.pan(right, up);
+			if (!stopped) unlisten.Pan(right, up);
 		},
 		Zoom(factor: number): void {
-			if (!stopped) unlisten.zoom(factor);
+			if (!stopped) unlisten.Zoom(factor);
 		},
 		Stop(): void {
 			if (stopped) return;
@@ -527,7 +527,7 @@ export async function MountEditorViewport(
 			modelLoads.Dispose();
 			(hooks?.cancelFrame ?? cancelAnimationFrame)(handle);
 			observer.disconnect();
-			unlisten.disconnect();
+			unlisten.Disconnect();
 			controls?.Overlay.replaceChildren();
 			scene.DisposeGrid?.();
 			scene.Clear();
@@ -539,17 +539,17 @@ export async function MountEditorViewport(
 function listen(
 	canvas: HTMLCanvasElement,
 	change: {
-		orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void;
-		fly(forward: number, right: number, up: number, localUp?: number): void;
-		look(yaw: number, pitch: number): void; fov(delta: number): void;
+		Orbit(yaw: number, pitch: number): void; Pan(right: number, up: number): void; Zoom(factor: number): void;
+		Fly(forward: number, right: number, up: number, localUp?: number): void;
+		Look(yaw: number, pitch: number): void; Fov(delta: number): void;
 	},
 	gizmo?: import("./PreviewGizmo").PreviewGizmo,
-): { disconnect(): void; orbit(yaw: number, pitch: number): void; pan(right: number, up: number): void; zoom(factor: number): void; } {
+): { Disconnect(): void; Orbit(yaw: number, pitch: number): void; Pan(right: number, up: number): void; Zoom(factor: number): void; } {
 	const api = {
-		disconnect(): void {},
-		orbit: change.orbit,
-		pan: change.pan,
-		zoom: change.zoom,
+		Disconnect(): void {},
+		Orbit: change.Orbit,
+		Pan: change.Pan,
+		Zoom: change.Zoom,
 	};
 	if (typeof canvas.addEventListener !== "function") return api;
 	let drag: { x: number; y: number; mode: "orbit" | "pan" | "gizmo" | "dolly" | "look" | "forward"; moved: boolean; pick: boolean; } | null = null;
@@ -569,9 +569,9 @@ function listen(
 		previous = time;
 		const axis = (positive: string, negative: string): number => Number([...keys].some((code) => axes[code] === positive)) - Number([...keys].some((code) => axes[code] === negative));
 		const forward = axis("w", "s"), right = axis("d", "a"), up = axis("e", "q"), local = axis("r", "f");
-		if (step && (forward || right || up || local)) change.fly(forward * step, right * step, up * step, local * step);
+		if (step && (forward || right || up || local)) change.Fly(forward * step, right * step, up * step, local * step);
 		const lens = axis("z", "c");
-		if (lens) change.fov(lens * step * 0.1);
+		if (lens) change.Fov(lens * step * 0.1);
 		flight = requestAnimationFrame(tick);
 	};
 	const down = (event: PointerEvent): void => {
@@ -604,12 +604,12 @@ function listen(
 		if (buttons & 2) suppressMenu = true;
 		drag = { ...drag, x: event.clientX, y: event.clientY, moved: true };
 		if (drag.mode === "gizmo") gizmo?.Drag(event);
-		else if ((buttons & 3) === 3) change.pan(-dx * 0.015, dy * 0.015);
-		else if (drag.mode === "orbit") change.orbit(dx * 0.005, dy * 0.005);
-		else if (drag.mode === "dolly") change.zoom(Math.exp((dx + dy) * 0.008));
-		else if (drag.mode === "look") change.look(-dx * 0.005, dy * 0.005);
-		else if (drag.mode === "forward") { change.look(-dx * 0.005, 0); change.fly(-dy * 0.08, 0, 0); }
-		else change.pan(-dx * 0.01, dy * 0.01);
+		else if ((buttons & 3) === 3) change.Pan(-dx * 0.015, dy * 0.015);
+		else if (drag.mode === "orbit") change.Orbit(dx * 0.005, dy * 0.005);
+		else if (drag.mode === "dolly") change.Zoom(Math.exp((dx + dy) * 0.008));
+		else if (drag.mode === "look") change.Look(-dx * 0.005, dy * 0.005);
+		else if (drag.mode === "forward") { change.Look(-dx * 0.005, 0); change.Fly(-dy * 0.08, 0, 0); }
+		else change.Pan(-dx * 0.01, dy * 0.01);
 	};
 	const up = (event: MouseEvent): void => {
 		buttons = event.buttons;
@@ -628,8 +628,8 @@ function listen(
 		event.preventDefault();
 		if (drag?.mode === "gizmo" || gizmo?.FreeActive) return;
 		if (buttons & 2) speed = Math.max(0.25, Math.min(256, speed * (event.deltaY > 0 ? 0.8 : 1.25)));
-		else if (gizmo) change.fly(event.deltaY > 0 ? -speed * 0.3 : speed * 0.3, 0, 0);
-		else change.zoom(event.deltaY > 0 ? 1.1 : 0.9);
+		else if (gizmo) change.Fly(event.deltaY > 0 ? -speed * 0.3 : speed * 0.3, 0, 0);
+		else change.Zoom(event.deltaY > 0 ? 1.1 : 0.9);
 	};
 	const key = (event: KeyboardEvent): void => {
 		if ((buttons & 2) && axes[event.code] && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -648,12 +648,12 @@ function listen(
 			return;
 		}
 		const panKey = event.shiftKey;
-		if (code === "ArrowLeft") { event.preventDefault(); if (panKey) change.pan(-0.5, 0); else change.orbit(0.08, 0); }
-		else if (code === "ArrowRight") { event.preventDefault(); if (panKey) change.pan(0.5, 0); else change.orbit(-0.08, 0); }
-		else if (code === "ArrowUp") { event.preventDefault(); if (panKey) change.pan(0, 0.5); else change.orbit(0, -0.08); }
-		else if (code === "ArrowDown") { event.preventDefault(); if (panKey) change.pan(0, -0.5); else change.orbit(0, 0.08); }
-		else if (code === "Minus" || code === "NumpadSubtract") { event.preventDefault(); change.zoom(1.1); }
-		else if (code === "Equal" || code === "NumpadAdd") { event.preventDefault(); change.zoom(0.9); }
+		if (code === "ArrowLeft") { event.preventDefault(); if (panKey) change.Pan(-0.5, 0); else change.Orbit(0.08, 0); }
+		else if (code === "ArrowRight") { event.preventDefault(); if (panKey) change.Pan(0.5, 0); else change.Orbit(-0.08, 0); }
+		else if (code === "ArrowUp") { event.preventDefault(); if (panKey) change.Pan(0, 0.5); else change.Orbit(0, -0.08); }
+		else if (code === "ArrowDown") { event.preventDefault(); if (panKey) change.Pan(0, -0.5); else change.Orbit(0, 0.08); }
+		else if (code === "Minus" || code === "NumpadSubtract") { event.preventDefault(); change.Zoom(1.1); }
+		else if (code === "Equal" || code === "NumpadAdd") { event.preventDefault(); change.Zoom(0.9); }
 	};
 	const keyUp = (event: KeyboardEvent): void => { keys.delete(event.code); };
 	const menu = (event: Event): void => {
@@ -673,7 +673,7 @@ function listen(
 	canvas.ownerDocument?.defaultView?.addEventListener("blur", abort);
 	canvas.ownerDocument?.addEventListener("visibilitychange", visibility);
 	canvas.addEventListener("contextmenu", menu, true);
-	api.disconnect = () => {
+	api.Disconnect = () => {
 		canvas.removeEventListener("pointerdown", down);
 		canvas.removeEventListener("pointermove", move);
 		canvas.removeEventListener("pointerup", up);
