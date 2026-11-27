@@ -39,7 +39,7 @@ export interface FPhysicsStepOutput {
  * kinematic pose -> velocity, queries and stepping. No ports, no timing
  * (PhysicsWorker).
  */
-export class PhysicsWorld {
+export class CSPhysicsWorldBridge {
 	private readonly _bridge: IPhysicsBridgeExports;
 
 	private readonly _bodies: CSPhysicsBodies;
@@ -259,3 +259,6 @@ export class PhysicsWorld {
 
 /** @deprecated Use FPhysicsStepOutput. */
 export type { FPhysicsStepOutput as PhysicsStepOutput };
+
+/** @deprecated Use CSPhysicsWorldBridge. */
+export { CSPhysicsWorldBridge as PhysicsWorld };

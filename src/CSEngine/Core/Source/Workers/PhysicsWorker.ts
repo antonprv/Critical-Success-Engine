@@ -7,7 +7,7 @@ import { Logger } from "../Logging/Logger";
 import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
 import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { CSPhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
-import { PhysicsWorld } from "./Physics/PhysicsWorld";
+import { CSPhysicsWorldBridge } from "./Physics/PhysicsWorld";
 import { CSPhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
@@ -17,7 +17,7 @@ import type {
 } from "./Protocol/PhysicsGameLogicProtocol";
 import type { FMainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
 
-let world: PhysicsWorld | null = null;
+let world: CSPhysicsWorldBridge | null = null;
 let renderSnapshots: CSPhysicsSnapshotSender | null = null;
 let physicsEpoch = 0;
 let gameLogicPort: MessagePort | null = null;
@@ -77,7 +77,7 @@ let sdfPort: MessagePort | null = null;
 /**
  * The SDF worker sends the next chunks for moving edits once these are in.
  */
-function SendSdfTaken( simulation: PhysicsWorld ): void {
+function SendSdfTaken( simulation: CSPhysicsWorldBridge ): void {
 	for ( const epoch of simulation.TakeSdfTaken() ) {
 		sdfPort?.postMessage(
 			{ Type: "taken", Epoch: epoch } satisfies PhysicsToSdf,
@@ -178,7 +178,7 @@ ExposePerf( "Physics", perf );
 // the console's link (stat overlays, the profiler)
 AttachDiagnostics( "Physics", { Perf: perf } );
 
-function StepOnce( simulation: PhysicsWorld ): void {
+function StepOnce( simulation: CSPhysicsWorldBridge ): void {
 	try {
 		const begin = perf.Begin();
 		const result = simulation.Step( fixedTimestepMs / 1000 );
@@ -332,7 +332,7 @@ function InitializeWorld(
 	LoadBridge()
 		.then( ( bridge ) => {
 			clearTimeout( watchdog );
-			world = new PhysicsWorld( bridge, renderSnapshots !== null );
+			world = new CSPhysicsWorldBridge( bridge, renderSnapshots !== null );
 			// a recreated world (a scene load) gets the SDF chunks again
 			world.OnSdfReset = () => {
 				sdfPort?.postMessage( { Type: "reset" } );

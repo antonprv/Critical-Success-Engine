@@ -8,7 +8,7 @@ import {
 	LoadNativePhysics, NativeBridge, type IPhysicsNativeModule,
 } from "../Source/Workers/Physics/PhysicsNativeBridge";
 import { ReadView } from "../Source/Workers/Physics/PhysicsBridgeContract";
-import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
+import { CSPhysicsWorldBridge } from "../Source/Workers/Physics/PhysicsWorld";
 import { EPhysBodyType, EPhysObjectKind, EPhysOpType, EPhysShape } from "../Source/Workers/Common/CommonEnums";
 
 /**
@@ -94,7 +94,7 @@ describe( "the native physics (desktop)", () => {
 		"steps legacy game commands in a Blender solver and publishes the same pose to the game and renderer",
 		() => {
 			const bridge = LoadNativePhysics( Library! );
-			const world = new PhysicsWorld( bridge, true );
+			const world = new CSPhysicsWorldBridge( bridge, true );
 
 			try {
 				world.ApplyCommands( [
@@ -139,7 +139,7 @@ describe( "the native physics (desktop)", () => {
 		() => {
 			const bridge = LoadNativePhysics( Library! );
 			const all = -1;
-			const world = new PhysicsWorld( bridge );
+			const world = new CSPhysicsWorldBridge( bridge );
 
 			try {
 				expect( bridge.CreateWorldZUp ).toBeTypeOf( "function" );

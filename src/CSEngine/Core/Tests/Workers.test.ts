@@ -1024,7 +1024,7 @@ describe( "PhysicsWorker", () => {
 		);
 		vi.doMock(
 			"../Source/Workers/Physics/PhysicsWorld",
-			() => ( { PhysicsWorld: World } ),
+			() => ( { CSPhysicsWorldBridge: World } ),
 		);
 		await import( "../Source/Workers/PhysicsWorker" );
 		const gameLogic = new FakePort();

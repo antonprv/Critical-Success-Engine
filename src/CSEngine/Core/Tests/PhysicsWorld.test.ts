@@ -4,7 +4,8 @@
 import { BridgeView } from "./helpers";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
+import { CSPhysicsWorldBridge } from "../Source/Workers/Physics/PhysicsWorld";
+import * as PhysicsWorldApi from "../Source/Workers/Physics/PhysicsWorld";
 import type {
 	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
@@ -154,9 +155,15 @@ const ZeroTransform: [
 	number,
 ] = [0, 0, 0, 0, 0, 0, 1];
 
+it( "keeps the legacy physics world constructor export", () => {
+	expect( PhysicsWorldApi.PhysicsWorld ).toBe(
+		PhysicsWorldApi.CSPhysicsWorldBridge,
+	);
+} );
+
 describe( "PhysicsWorld (physics worker side)", () => {
 	let bridge: FakeBridge;
-	let world: PhysicsWorld;
+	let world: CSPhysicsWorldBridge;
 	let replies: FPhysicsToGameLogicMessage[];
 
 	const apply = ( ...commands: FPhysicsCommand[] ): void => (
@@ -165,7 +172,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 
 	beforeEach( () => {
 		bridge = new FakeBridge();
-		world = new PhysicsWorld( bridge as unknown as IPhysicsBridgeExports );
+		world = new CSPhysicsWorldBridge( bridge as unknown as IPhysicsBridgeExports );
 		world.CreateWorld( { gravity: [0, -20, 0] } );
 		replies = [];
 	} );
@@ -180,7 +187,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			+ "slot reuse",
 		() => {
 			expect( world.RenderPoses ).toBeNull();
-			world = new PhysicsWorld(
+			world = new CSPhysicsWorldBridge(
 				bridge as unknown as IPhysicsBridgeExports,
 				true,
 			);
@@ -293,7 +300,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 		"excludes unbound, static and kinematic bodies and stores hull entity "
 			+ "origins",
 		() => {
-			world = new PhysicsWorld(
+			world = new CSPhysicsWorldBridge(
 				bridge as unknown as IPhysicsBridgeExports,
 				true,
 			);

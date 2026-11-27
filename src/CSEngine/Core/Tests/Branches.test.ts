@@ -28,7 +28,7 @@ import {
 import type {
 	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
-import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
+import { CSPhysicsWorldBridge } from "../Source/Workers/Physics/PhysicsWorld";
 import { CSUiController } from "../Source/Workers/Ui/UiController";
 import { MakeEngine } from "./engine";
 import { Harness } from "./Harness";
@@ -187,7 +187,7 @@ describe( "PhysicsWorld edge commands", () => {
 				) ),
 			},
 		);
-		const world = new PhysicsWorld(
+		const world = new CSPhysicsWorldBridge(
 			bridge as unknown as IPhysicsBridgeExports,
 		);
 		world.CreateWorld( { gravity: [0, -20, 0] } );

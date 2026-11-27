@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { PhysicsWorld } from "../../Source/Workers/Physics/PhysicsWorld.ts";
+import { CSPhysicsWorldBridge } from "../../Source/Workers/Physics/PhysicsWorld.ts";
 import { PhysicsWorld as ReferenceWorld } from "physics-world-reference";
 import { CSPhysicsWasmLoader } from "../../Source/Workers/Physics/PhysicsWasmLoader.ts";
 import { runMeshSweepScenario } from "../../../Modules/Physics/Bridge/Profiling/MeshSweeps.mjs";
@@ -96,7 +96,7 @@ export async function Colliders() {
 		return result;
 	};
 	const reference = Run( ReferenceWorld );
-	const candidate = Run( PhysicsWorld );
+	const candidate = Run( CSPhysicsWorldBridge );
 	const same = JSON.stringify( reference.answers ) === JSON.stringify( candidate.answers );
 	const hits = candidate.answers.filter( answer => answer[1] === 1 ).length;
 
@@ -109,7 +109,7 @@ export async function Colliders() {
 
 export async function Bodies( count, mode ) {
 	const probe = await Bridge();
-	const world = new PhysicsWorld( probe.bridge );
+	const world = new CSPhysicsWorldBridge( probe.bridge );
 
 	world.CreateWorld( { gravity: [ 0, 0, 0 ] } );
 	probe.Reset();
