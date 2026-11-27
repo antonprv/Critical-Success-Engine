@@ -4,8 +4,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { DataStream } from "@cse/datastream";
 import { IArena } from "./Contracts/Arena.contract.ts";
+import * as ScriptingApi from "../Source/Index.ts";
 import {
-	Command, CommandWriter, CopyBatch, Hook, ReadCommands, LinkSlots,
+	EScriptCommand, CommandWriter, CopyBatch, EScriptHook, ReadCommands, LinkSlots,
 	LoadGzippedWasm,
 	LoadScriptsWasm,
 	LocalAreas, ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl,
@@ -14,6 +15,25 @@ import {
 } from "../Source/Index.ts";
 
 const NoResults = WriteResults( {} );
+
+it( "exports canonical script protocol enums", () => {
+	expect( ScriptingApi ).toHaveProperty( "EScriptCommand.Time", 9 );
+	expect( ScriptingApi ).toHaveProperty( "EScriptLifecycle.Start", 1 );
+	expect( ScriptingApi ).toHaveProperty( "EScriptHook.PhysicsUpdate", 3 );
+	expect( ScriptingApi ).toHaveProperty(
+		"EScriptOverlapEvent.CollisionExit", 3,
+	);
+	expect( ScriptingApi ).toHaveProperty( "EScriptLogLevel.Error", 2 );
+	for ( const [api, current, legacy] of [
+		[ScriptingApi, "EScriptCommand", "Command"],
+		[ScriptingApi, "EScriptLifecycle", "Lifecycle"],
+		[ScriptingApi, "EScriptHook", "Hook"],
+		[ScriptingApi, "EScriptOverlapEvent", "OverlapEvent"],
+		[ScriptingApi, "EScriptLogLevel", "LogLevel"],
+	] as const ) {
+		expect( Reflect.get( api, current ) ).toBe( Reflect.get( api, legacy ) );
+	}
+} );
 
 /** A DataStream batch (embedded in commands and results). */
 const Batch = {
@@ -59,7 +79,7 @@ describe( "ScriptRuntime", () => {
 			new DataStream(),
 			World( true ),
 		);
-		scripts.RunHook( Hook.Update, 0.1, Phase );
+		scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 		expect( backend.Batches ).toHaveLength( 0 );
 		expect( scripts.Names ).toEqual( ["A"] );
 	} );
@@ -85,7 +105,7 @@ describe( "ScriptRuntime", () => {
 				),
 			);
 			scripts.RunHook(
-				Hook.Update,
+				EScriptHook.Update,
 				0.1,
 				{
 					...Phase,
@@ -100,11 +120,11 @@ describe( "ScriptRuntime", () => {
 			const kinds = backend.Batches[0]!.map(
 				( command ) => ( command as number[] )[0],
 			);
-			expect( kinds.filter( ( kind ) => kind === Command.Create ) )
+			expect( kinds.filter( ( kind ) => kind === EScriptCommand.Create ) )
 				.toHaveLength( 20 );
 			// no input outside the input phase
 			expect( kinds.slice( -3 ) )
-				.toEqual( [Command.Time, Command.Transforms, Command.Hook] );
+				.toEqual( [EScriptCommand.Time, EScriptCommand.Transforms, EScriptCommand.Hook] );
 			const transforms = backend.Batches[0]!.at( -2 ) as [
 				number,
 				Float64Array,
@@ -112,7 +132,7 @@ describe( "ScriptRuntime", () => {
 			expect( transforms[1].byteLength ).toBe( 20 * TransformStride * 8 );
 
 			scripts.RunHook(
-				Hook.InputUpdate,
+				EScriptHook.InputUpdate,
 				0.1,
 				{
 					...Phase,
@@ -128,7 +148,7 @@ describe( "ScriptRuntime", () => {
 				backend.Batches[1]!.map(
 					( command ) => ( command as number[] )[0],
 				),
-			).toContain( Command.Input );
+			).toContain( EScriptCommand.Input );
 
 			// the input as a function: asked only when there is something to
 			// send it to
@@ -136,13 +156,13 @@ describe( "ScriptRuntime", () => {
 				Down: [], JustPressed: [], Values: {},
 				Move: [0, 0] as [number, number],
 			} ) );
-			scripts.RunHook( Hook.InputUpdate, 0.1, { ...Phase, Input: take } );
+			scripts.RunHook( EScriptHook.InputUpdate, 0.1, { ...Phase, Input: take } );
 			expect( take ).toHaveBeenCalledTimes( 1 );
 			expect(
 				backend.Batches[2]!.map(
 					( command ) => ( command as number[] )[0],
 				),
-			).toContain( Command.Input );
+			).toContain( EScriptCommand.Input );
 
 			// two components on one entity: the entity stays tracked until both
 			// are gone
@@ -163,7 +183,7 @@ describe( "ScriptRuntime", () => {
 			world,
 		);
 		scripts.Create( 5, "Door", "Hinge", null );
-		scripts.RunHook( Hook.Update, 0.1, Phase );
+		scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 		expect( world.ComponentFailed )
 			.toHaveBeenCalledWith( "Hinge on \"Door\"", "boom" );
 		expect( world.ComponentFailed ).toHaveBeenCalledWith( "#99", "?" );
@@ -224,9 +244,9 @@ describe( "ScriptRuntime", () => {
 			// the queued Create is sent before the call
 			expect( scripts.Bridge.CSharp( IArena ).Total() ).toBe( 1 );
 			expect( scripts.Bridge.CSharp( IArena ).Total() ).toBe( 1 );
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( [nested, backend.Batches.length] ).toEqual( [2, 2] );
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( backend.Batches ).toHaveLength( 3 );
 
 			const lone = new ScriptRuntime(
@@ -247,12 +267,12 @@ describe( "ScriptRuntime", () => {
 			World( false ),
 		);
 		scripts.Create( 1, "Gone", "A", null );
-		scripts.RunHook( Hook.Update, 0.1, Phase );
+		scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 		expect(
 			backend.Batches[0]!.map(
 				( command ) => ( command as number[] )[0],
 			),
-		).not.toContain( Command.Transforms );
+		).not.toContain( EScriptCommand.Transforms );
 	} );
 
 	it(
@@ -260,13 +280,13 @@ describe( "ScriptRuntime", () => {
 			+ "format",
 		() => {
 			const writer = new CommandWriter().Destroy( 3 )
-				.Hook( Hook.PhysicsUpdate, 0.5 );
+				.Hook( EScriptHook.PhysicsUpdate, 0.5 );
 			const batch = writer.Take();
 
 			expect(
 				[ ...batch.Areas.Numbers.subarray( 0, batch.NumberCount ) ],
 			)
-				.toEqual( [ 2, Command.Destroy, 3, Command.Hook, 3, 0.5 ] );
+				.toEqual( [ 2, EScriptCommand.Destroy, 3, EScriptCommand.Hook, 3, 0.5 ] );
 			expect( writer.Count ).toBe( 0 );
 			// the next batch goes to the other areas, the first one stays
 			writer.Destroy( 8 ).Enabled( 4, true )
@@ -286,17 +306,17 @@ describe( "ScriptRuntime", () => {
 				} );
 			expect( batch.Areas.Numbers[0] ).toBe( 2 );
 			expect( ReadCommands( writer.Take().Areas ) ).toEqual( [
-				[ Command.Destroy, 8 ],
-				[ Command.Enabled, 4, true ],
-				[ Command.Event, 4, 1, 9, "Rock" ],
-				[ Command.Stream, Batch ],
-				[ Command.Time, 1, 2, 3 ],
-				[ Command.Input, ["Jump"], [], { Fire: 0.5 }, 1, -1 ],
+				[ EScriptCommand.Destroy, 8 ],
+				[ EScriptCommand.Enabled, 4, true ],
+				[ EScriptCommand.Event, 4, 1, 9, "Rock" ],
+				[ EScriptCommand.Stream, Batch ],
+				[ EScriptCommand.Time, 1, 2, 3 ],
+				[ EScriptCommand.Input, ["Jump"], [], { Fire: 0.5 }, 1, -1 ],
 				[
-					Command.Transforms,
+					EScriptCommand.Transforms,
 					Float64Array.of( 7, 1, 2, 3, 0, 0, 0, 1 ),
 				],
-				[ Command.Create, 5, 6, "Box", "Crate", {
+				[ EScriptCommand.Create, 5, 6, "Box", "Crate", {
 					Mass: 2, Solid: true, Tag: "a", Bin: Uint8Array.of( 3 ),
 					List: [ null, null ], Nested: { X: 1 },
 				} ],
@@ -438,7 +458,7 @@ describe( "LoadScriptsWasm", () => {
 
 			expect( run ).toHaveBeenCalled();
 			expect( [ ...results.Numbers.subarray( 0, 3 ) ] )
-				.toEqual( [ 1, Command.Destroy, 3 ] );
+				.toEqual( [ 1, EScriptCommand.Destroy, 3 ] );
 			// .wasm files go through the gzip loader, the rest load as they are
 			expect( loader!( "js", "dotnet.js", "/f/dotnet.js" ) )
 				.toBeUndefined();

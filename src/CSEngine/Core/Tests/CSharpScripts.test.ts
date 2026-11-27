@@ -12,7 +12,7 @@ import {
 	type SlotAreas, type StreamBatch,
 } from "@cse/datastream";
 import {
-	Command, Hook, Implements, Lifecycle, LogLevel, OverlapEvent, ReadCommands,
+	EScriptCommand, EScriptHook, Implements, EScriptLifecycle, EScriptLogLevel, EScriptOverlapEvent, ReadCommands,
 	TransformStride, WriteResults, type ScriptBackend,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
@@ -46,7 +46,7 @@ interface Answer {
 	Stream?: StreamBatch[];
 	Toasts?: string[];
 	Hud?: [string, string][];
-	Logs?: [LogLevel, string][];
+	Logs?: [EScriptLogLevel, string][];
 	Destroy?: number[];
 	Errors?: [number, string][];
 }
@@ -182,7 +182,7 @@ describe( "C# components in the game logic runtime", () => {
 		Frame( harness );
 		const entity = harness.runtime.Context.World.FindByName( "Cart" )!;
 		const poses = host.Commands.find(
-			c => c[0] === Command.Transforms,
+			c => c[0] === EScriptCommand.Transforms,
 		)![1] as Float64Array;
 
 		expect( [...poses.slice( 1, 4 )] ).toEqual( [1, -3, 2] );
@@ -225,7 +225,7 @@ describe( "C# components in the game logic runtime", () => {
 			Frame( harness );
 
 			const commands = host.Commands;
-			const create = commands.find( ( c ) => c[0] === Command.Create )!;
+			const create = commands.find( ( c ) => c[0] === EScriptCommand.Create )!;
 			expect( create.slice( 2 ) )
 				.toEqual(
 					[
@@ -236,26 +236,26 @@ describe( "C# components in the game logic runtime", () => {
 					],
 				);
 			const transforms = commands.find(
-				( c ) => c[0] === Command.Transforms,
+				( c ) => c[0] === EScriptCommand.Transforms,
 			)![1] as Float64Array;
 			expect( [ ...transforms.slice( 1, 4 ) ] ).toEqual( [1, 2, 3] );
 			expect(
-				commands.filter( ( c ) => c[0] === Command.Lifecycle )
+				commands.filter( ( c ) => c[0] === EScriptCommand.Lifecycle )
 					.map( ( c ) => c[2] ),
-			).toEqual( [Lifecycle.Awake, Lifecycle.Start] );
+			).toEqual( [EScriptLifecycle.Awake, EScriptLifecycle.Start] );
 			// one batch per phase of the frame: input (with the input), update,
 			// UI
 			const hooks = host.Batches.slice( -3 )
 				.map( ( batch ) => batch.at( -1 )![1] );
 			expect( hooks )
-				.toEqual( [Hook.InputUpdate, Hook.Update, Hook.UIUpdate] );
+				.toEqual( [EScriptHook.InputUpdate, EScriptHook.Update, EScriptHook.UIUpdate] );
 			expect( host.Kinds( host.Batches.length - 3 ) )
-				.toContain( Command.Input );
-			expect( host.Kinds() ).not.toContain( Command.Input );
+				.toContain( EScriptCommand.Input );
+			expect( host.Kinds() ).not.toContain( EScriptCommand.Input );
 
 			harness.Step( [] );
 			expect( host.Batches.at( -1 )!.at( -1 )![1] )
-				.toBe( Hook.PhysicsUpdate );
+				.toBe( EScriptHook.PhysicsUpdate );
 		},
 	);
 
@@ -292,9 +292,9 @@ describe( "C# components in the game logic runtime", () => {
 				Toasts: ["hello"],
 				Hud: [ [ "score", "3" ] ],
 				Logs: [
-					[LogLevel.Info, "i"],
-					[LogLevel.Warning, "w"],
-					[LogLevel.Error, "e"],
+					[EScriptLogLevel.Info, "i"],
+					[EScriptLogLevel.Warning, "w"],
+					[EScriptLogLevel.Error, "e"],
 				],
 				Errors: [[id, "boom"]],
 				Destroy: [cart.Id, 12345],
@@ -318,7 +318,7 @@ describe( "C# components in the game logic runtime", () => {
 			Frame( harness, 2 );
 			expect(
 				host.Commands.some(
-					( c ) => c[0] === Command.Destroy && c[1] === id,
+					( c ) => c[0] === EScriptCommand.Destroy && c[1] === id,
 				),
 			).toBe( true );
 			expect( harness.runtime.Context.Scripts!.Count ).toBe( 0 );
@@ -339,16 +339,16 @@ describe( "C# components in the game logic runtime", () => {
 		cart.Active = false;
 		cart.Active = true;
 		Frame( harness );
-		const events = host.Commands.filter( ( c ) => c[0] === Command.Event )
+		const events = host.Commands.filter( ( c ) => c[0] === EScriptCommand.Event )
 			.map( ( c ) => [c[2], c[3], c[4]] );
 		expect( events ).toEqual( [
-			[OverlapEvent.TriggerEnter, wall.Id, "Wall"],
-			[OverlapEvent.TriggerExit, wall.Id, "Wall"],
-			[OverlapEvent.CollisionEnter, wall.Id, "Wall"],
-			[OverlapEvent.CollisionExit, wall.Id, "Wall"],
+			[EScriptOverlapEvent.TriggerEnter, wall.Id, "Wall"],
+			[EScriptOverlapEvent.TriggerExit, wall.Id, "Wall"],
+			[EScriptOverlapEvent.CollisionEnter, wall.Id, "Wall"],
+			[EScriptOverlapEvent.CollisionExit, wall.Id, "Wall"],
 		] );
 		expect(
-			host.Commands.filter( ( c ) => c[0] === Command.Enabled )
+			host.Commands.filter( ( c ) => c[0] === EScriptCommand.Enabled )
 				.map( ( c ) => c[2] ),
 		).toEqual( [false, true] );
 		expect( component.Class ).toBe( "Mover" );
@@ -372,7 +372,7 @@ describe( "C# components in the game logic runtime", () => {
 			stream.Publish( "Ping", { N: 1 } );
 			Frame( harness, 2 );
 			const sent = host.Batches.flat()
-				.filter( ( c ) => c[0] === Command.Stream )
+				.filter( ( c ) => c[0] === EScriptCommand.Stream )
 				.map( ( c ) => ReadEntries( c[1] as StreamBatch ) );
 			expect( sent ).toContainEqual( [[2, "Ping", { N: 1 }]] );
 		},
@@ -493,7 +493,7 @@ describe(
 				Frame( harness );
 				expect(
 					host.Commands.some(
-						( c ) => c[0] === Command.Create
+						( c ) => c[0] === EScriptCommand.Create
 							&& c[4] === "BallWatcher",
 					),
 				).toBe( true );

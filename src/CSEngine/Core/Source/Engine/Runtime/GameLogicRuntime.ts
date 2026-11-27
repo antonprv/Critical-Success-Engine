@@ -6,7 +6,7 @@ import type { CSInstaller } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import {
-	Hook,
+	EScriptHook,
 	type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
@@ -267,7 +267,7 @@ export class GameLogicRuntime {
 		this._physicsSteps = new GamePhysicsSteps(
 			this._time, this._world, this._physics, this._input,
 			() => this._scenes.IsLoading,
-			( dt ) => this.RunScripts( Hook.PhysicsUpdate, dt ),
+			( dt ) => this.RunScripts( EScriptHook.PhysicsUpdate, dt ),
 		);
 		this._scenes.OnBeginScene = ( manifest ) => {
 			this._physicsSteps.Reset();

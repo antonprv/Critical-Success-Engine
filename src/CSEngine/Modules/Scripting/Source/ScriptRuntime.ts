@@ -7,8 +7,8 @@ import {
 } from "./Bridge.ts";
 import type { FastServer, SlotServer } from "./ScriptsWasmLoader.ts";
 import {
-	CommandWriter, Hook, Lifecycle, ReadResults, TransformStride,
-	type InputSnapshot, type LogLevel, type OverlapEvent,
+	CommandWriter, EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
+	type InputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
 } from "./ScriptProtocol.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
@@ -50,7 +50,7 @@ export interface FastHooks {
 	 * start), plus MoreResults when TakeResults has more.
 	 */
 	Run(
-		hook: Hook, dt: number, elapsed: number, frameCount: number,
+		hook: EScriptHook, dt: number, elapsed: number, frameCount: number,
 		physicsStepCount: number, count: number,
 	): number;
 	/** The rest of a run's results (logs, toasts, errors...), as Run's. */
@@ -118,7 +118,7 @@ export interface ScriptHostWorld {
 	DestroyEntity( entity: number ): void;
 	Toast( text: string ): void;
 	SetHud( key: string, text: string ): void;
-	Log( level: LogLevel, text: string ): void;
+	Log( level: EScriptLogLevel, text: string ): void;
 	/**
 	 * A C# component threw (or could not be made); `component` names it ("Class
 	 * on \"Entity\"").
@@ -241,16 +241,16 @@ export class ScriptRuntime {
 	}
 
 	public Awake( component: number ): void {
-		this._commands.Lifecycle( component, Lifecycle.Awake );
+		this._commands.Lifecycle( component, EScriptLifecycle.Awake );
 	}
 
 	public Start( component: number ): void {
-		this._commands.Lifecycle( component, Lifecycle.Start );
+		this._commands.Lifecycle( component, EScriptLifecycle.Start );
 	}
 
 	public Event(
 		component: number,
-		kind: OverlapEvent,
+		kind: EScriptOverlapEvent,
 		other: number,
 		otherName: string,
 	): void {
@@ -276,13 +276,13 @@ export class ScriptRuntime {
 	}
 
 	/** Runs a hook on the C# components (and everything queued before it). */
-	public RunHook( hook: Hook, dt: number, phase: PhaseInfo ): void {
+	public RunHook( hook: EScriptHook, dt: number, phase: PhaseInfo ): void {
 		this._stream.Flush();
 		if ( this._live === 0 && this._commands.Count === 0 ) {
 			return;
 		}
 		// the input goes only when it changed (C# keeps the last)
-		const input = phase.Input && hook === Hook.InputUpdate
+		const input = phase.Input && hook === EScriptHook.InputUpdate
 			? typeof phase.Input === "function" ? phase.Input() : phase.Input
 			: null;
 		const newInput = input !== null && !SameInput( input, this._input );
@@ -314,7 +314,7 @@ export class ScriptRuntime {
 	/** A hook run the fast way (FastHooks). */
 	private RunFastInternal(
 		hooks: FastHooks,
-		hook: Hook,
+		hook: EScriptHook,
 		dt: number,
 		phase: PhaseInfo,
 	): void {

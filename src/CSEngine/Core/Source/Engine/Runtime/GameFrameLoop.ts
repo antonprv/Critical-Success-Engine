@@ -3,7 +3,7 @@
 
 import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
-import { Hook } from "@cse/scripting";
+import { EScriptHook } from "@cse/scripting";
 import { PlayerLoop } from "@cse/task";
 import { Logger } from "../../Logging/Logger";
 import type { EngineContext } from "../Core/EngineContext";
@@ -27,7 +27,7 @@ export class GameFrameLoop {
 		private readonly _framePause: GameFramePause,
 		private readonly _physicsSteps: GamePhysicsSteps,
 		private readonly _renderFrames: GameRenderFrames,
-		private readonly _runScripts: ( hook: Hook, dt: number ) => void,
+		private readonly _runScripts: ( hook: EScriptHook, dt: number ) => void,
 	) {
 	}
 
@@ -97,11 +97,11 @@ export class GameFrameLoop {
 
 		this._context.World.FlushLifecycle();
 		this._context.World.RunInputUpdate( this._context.Input, dt );
-		this._runScripts( Hook.InputUpdate, dt );
+		this._runScripts( EScriptHook.InputUpdate, dt );
 		this._context.World.RunUpdate( dt );
-		this._runScripts( Hook.Update, dt );
+		this._runScripts( EScriptHook.Update, dt );
 		this._context.World.RunUiUpdate( this._context.Ui, dt );
-		this._runScripts( Hook.UIUpdate, dt );
+		this._runScripts( EScriptHook.UIUpdate, dt );
 		this._context.Stream.Flush();
 		this._context.World.FlushDestroyed();
 

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { OverlapEvent } from "@cse/scripting";
+import { EScriptOverlapEvent } from "@cse/scripting";
 import { Component } from "../Core/Component";
 import type { Entity } from "../Core/Entity";
 import { Comp, type ComponentManifest } from "../Core/EntityManifest";
@@ -54,19 +54,19 @@ export class CSharpComponent extends Component {
 	}
 
 	public override OnTriggerEnter( other: Entity ): void {
-		this.EventInternal( OverlapEvent.TriggerEnter, other );
+		this.EventInternal( EScriptOverlapEvent.TriggerEnter, other );
 	}
 
 	public override OnTriggerExit( other: Entity ): void {
-		this.EventInternal( OverlapEvent.TriggerExit, other );
+		this.EventInternal( EScriptOverlapEvent.TriggerExit, other );
 	}
 
 	public override OnCollisionEnter( other: Entity ): void {
-		this.EventInternal( OverlapEvent.CollisionEnter, other );
+		this.EventInternal( EScriptOverlapEvent.CollisionEnter, other );
 	}
 
 	public override OnCollisionExit( other: Entity ): void {
-		this.EventInternal( OverlapEvent.CollisionExit, other );
+		this.EventInternal( EScriptOverlapEvent.CollisionExit, other );
 	}
 
 	public override OnEnable(): void {
@@ -84,7 +84,7 @@ export class CSharpComponent extends Component {
 		this._id = 0;
 	}
 
-	private EventInternal( kind: OverlapEvent, other: Entity ): void {
+	private EventInternal( kind: EScriptOverlapEvent, other: Entity ): void {
 		this.ForwardInternal(
 			( scripts, id ) => scripts.Event( id, kind, other.Id, other.Name ),
 		);

@@ -9,7 +9,7 @@ import {
 	ICounter, IClock, IGreeter,
 } from "./TestGame/Contracts/Game.contract.ts";
 import {
-	Hook, LoadScriptsWasm, LogLevel, OverlapEvent, ScriptRuntime,
+	EScriptHook, LoadScriptsWasm, EScriptLogLevel, EScriptOverlapEvent, ScriptRuntime,
 	type ScriptBackend, type ScriptHostWorld,
 } from "../Source/Index.ts";
 
@@ -31,7 +31,7 @@ class TestWorld implements ScriptHostWorld {
 
 	public readonly Hud = new Map<string, string>();
 
-	public readonly Logs: [LogLevel, string][] = [];
+	public readonly Logs: [EScriptLogLevel, string][] = [];
 
 	public readonly Failures: [string, string][] = [];
 
@@ -71,7 +71,7 @@ class TestWorld implements ScriptHostWorld {
 		this.Hud.set( key, text );
 	}
 
-	public Log( level: LogLevel, text: string ): void {
+	public Log( level: EScriptLogLevel, text: string ): void {
 		this.Logs.push( [level, text] );
 	}
 
@@ -121,16 +121,16 @@ describe.skipIf( !existsSync( Bundle ) )(
 				);
 				scripts.Awake( mover );
 				scripts.Start( mover );
-				scripts.RunHook( Hook.Update, 0.5, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.5, Phase );
 
 				// Awake saw the transform
 				expect( world.Logs )
-					.toContainEqual( [LogLevel.Info, "hi from Cart at 2"] );
+					.toContainEqual( [EScriptLogLevel.Info, "hi from Cart at 2"] );
 				expect( world.Poses.get( 7 )![0] ).toBeCloseTo( 4 );
-				scripts.RunHook( Hook.UIUpdate, 0.5, Phase );
+				scripts.RunHook( EScriptHook.UIUpdate, 0.5, Phase );
 				expect( world.Hud.get( "x" ) ).toBe( "4.00" );
 
-				scripts.RunHook( Hook.InputUpdate, 0.1, {
+				scripts.RunHook( EScriptHook.InputUpdate, 0.1, {
 					...Phase,
 					Input: {
 						Down: ["Jump"],
@@ -142,10 +142,10 @@ describe.skipIf( !existsSync( Bundle ) )(
 				// rotated half a turn around Z
 				expect( world.Poses.get( 7 )![5] ).toBeCloseTo( 1 );
 
-				scripts.Event( mover, OverlapEvent.TriggerEnter, 9, "Gate" );
+				scripts.Event( mover, EScriptOverlapEvent.TriggerEnter, 9, "Gate" );
 				scripts.SetEnabled( mover, false );
 				// disabled: doesn't move
-				scripts.RunHook( Hook.Update, 0.5, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.5, Phase );
 				expect( world.Toasts ).toEqual( ["Cart entered Gate"] );
 				expect( world.Poses.get( 7 )![0] ).toBeCloseTo( 4 );
 			},
@@ -164,10 +164,10 @@ describe.skipIf( !existsSync( Bundle ) )(
 				const pongs: unknown[] = [];
 				stream.Subscribe( "Pong", ( pong ) => pongs.push( pong ) );
 				// C# subscribed to Ping; TypeScript to Pong
-				scripts.RunHook( Hook.Update, 0.016, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.016, Phase );
 
 				stream.Publish( "Ping", { N: 41 } );
-				scripts.RunHook( Hook.Update, 0.016, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.016, Phase );
 				expect( pongs ).toEqual( [{ N: 42, From: "Bell" }] );
 			},
 		);
@@ -193,7 +193,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 				);
 				// an entity without a transform yet
 				const fragile = scripts.Create( 4, "Vase", "Fragile", null );
-				scripts.RunHook( Hook.PhysicsUpdate, 0.02, Phase );
+				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
 				expect( world.Failures )
 					.toContainEqual(
 						[
@@ -210,15 +210,15 @@ describe.skipIf( !existsSync( Bundle ) )(
 					),
 				).toBe( true );
 
-				scripts.Event( fragile, OverlapEvent.CollisionEnter, 3, "Bad" );
-				scripts.RunHook( Hook.PhysicsUpdate, 0.02, Phase );
+				scripts.Event( fragile, EScriptOverlapEvent.CollisionEnter, 3, "Bad" );
+				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
 				expect( world.Destroyed ).toEqual( [4] );
 				scripts.Destroy( fragile, 4 );
 				scripts.Destroy( faulty, 3 );
 				scripts.Destroy( ghost, 3 );
-				scripts.RunHook( Hook.PhysicsUpdate, 0.02, Phase );
+				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
 				expect( world.Logs )
-					.toContainEqual( [LogLevel.Warning, "Vase broke"] );
+					.toContainEqual( [EScriptLogLevel.Warning, "Vase broke"] );
 				expect( scripts.Count ).toBe( 0 );
 			},
 		);
@@ -256,7 +256,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 				expect( scripts.Bridge.CSharp( IClock ).Ticks() ).toBe( 2 );
 
 				// [FromTypeScript]: C# calls the TypeScript greeter
-				scripts.RunHook( Hook.Update, 0.016, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.016, Phase );
 				expect( greeted ).toEqual( [["Abacus", [1, 2, 3]]] );
 				expect( world.Toasts ).toEqual( ["hello Abacus"] );
 
@@ -264,7 +264,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 					.toThrow( "C# TestGame.ICounter: nothing in C# implements "
 						+ "TestGame.ICounter on entity 99" );
 				scripts.Bridge.Resolver = () => null;
-				scripts.RunHook( Hook.Update, 0.016, Phase );
+				scripts.RunHook( EScriptHook.Update, 0.016, Phase );
 				expect( world.Failures.at( -1 ) ).toEqual( [
 					"Counter on \"Abacus\"",
 					"BridgeException: TypeScript TestGame.IGreeter: nothing in "

@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DataStream } from "@cse/datastream";
 import {
-	Hook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
+	EScriptHook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
 	WriteResults,
 	type FastHooks, type InputSnapshot, type ScriptBackend,
 	type ScriptHostWorld,
@@ -106,12 +106,12 @@ describe( "hook runs without commands (FastHooks)", () => {
 				scripts.Create( entity, "E", "A", {} );
 			}
 			// the creations go first, as commands
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( batches ).toHaveLength( 1 );
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( batches ).toHaveLength( 1 );
 			// the area grew for three entities; the gone one isn't sent
-			expect( runs ).toEqual( [ [ Hook.Update, 0.1, 2.5, 3, 4, 2 ] ] );
+			expect( runs ).toEqual( [ [ EScriptHook.Update, 0.1, 2.5, 3, 4, 2 ] ] );
 			expect( world.Written )
 				.toEqual(
 					[ [ 5, 1, 0, 0, 0, 0, 0, 1 ], [ 6, 1, 0, 0, 0, 0, 0, 1 ] ],
@@ -131,9 +131,9 @@ describe( "hook runs without commands (FastHooks)", () => {
 			);
 
 			scripts.Create( 5, "E", "A", {} );
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			More( true );
-			scripts.RunHook( Hook.Update, 0.1, Phase );
+			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( world.Log ).toHaveBeenCalledWith( 0, "from C#" );
 		},
 	);
@@ -150,7 +150,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 			);
 			const inputPhase = ( input: InputSnapshot ) => (
 				scripts.RunHook(
-					Hook.InputUpdate,
+					EScriptHook.InputUpdate,
 					0.1,
 					{ ...Phase, Input: () => input },
 				)
@@ -175,7 +175,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 			expect( batches ).toHaveLength( 6 );
 			// another hook carries no input: fast
 			scripts.RunHook(
-				Hook.Update,
+				EScriptHook.Update,
 				0.1,
 				{ ...Phase, Input: () => Input( [], [] ) },
 			);

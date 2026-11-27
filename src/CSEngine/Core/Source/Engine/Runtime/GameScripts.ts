@@ -3,7 +3,7 @@
 
 import type { TContract } from "@cse/di";
 import {
-	ImplementsContract, LogLevel,
+	ImplementsContract, EScriptLogLevel,
 	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
@@ -119,10 +119,10 @@ function ScriptWorld(
 		Log: ( level, text ) => {
 			const message = `[C#] ${ text }`;
 
-			if ( level === LogLevel.Error ) {
+			if ( level === EScriptLogLevel.Error ) {
 				Logger.LogError( message );
 			}
-			else if ( level === LogLevel.Warning ) {
+			else if ( level === EScriptLogLevel.Warning ) {
 				Logger.LogWarning( message );
 			}
 			else {

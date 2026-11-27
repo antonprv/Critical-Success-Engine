@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Hook, type InputSnapshot, type PhaseInfo, type ScriptRuntime } from "@cse/scripting";
+import { EScriptHook, type InputSnapshot, type PhaseInfo, type ScriptRuntime } from "@cse/scripting";
 import type { TimeInfo } from "../Core/EngineContext";
 import type { PerfSamples } from "../Diagnostics/PerfProbe";
 
@@ -10,7 +10,7 @@ export function CreateGameScriptHooks(
 	runtime: () => Pick<ScriptRuntime, "RunHook"> | null,
 	time: () => Pick<TimeInfo, "Elapsed" | "FrameCount" | "PhysicsStepCount">,
 	takeInput: () => InputSnapshot, perf: () => PerfSamples,
-): ( hook: Hook, dt: number ) => void {
+): ( hook: EScriptHook, dt: number ) => void {
 	const phase: PhaseInfo = { Elapsed: 0, FrameCount: 0, PhysicsStepCount: 0 };
 
 	return ( hook, dt ) => {
@@ -26,7 +26,7 @@ export function CreateGameScriptHooks(
 		phase.Elapsed = clock.Elapsed;
 		phase.FrameCount = clock.FrameCount;
 		phase.PhysicsStepCount = clock.PhysicsStepCount;
-		phase.Input = hook === Hook.InputUpdate ? takeInput : undefined;
+		phase.Input = hook === EScriptHook.InputUpdate ? takeInput : undefined;
 		scripts.RunHook( hook, dt, phase );
 		samples.End( "csharp", begin );
 	};

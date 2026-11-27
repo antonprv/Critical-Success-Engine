@@ -11,7 +11,7 @@ import {
 // runtimes share (SlotCodec.ts), commands in, results out in the same slot - no
 // MessagePack. Both sides must change together.
 
-export const enum Command {
+export const enum EScriptCommand {
 	Create = 0,
 	Lifecycle = 1,
 	Hook = 2,
@@ -24,26 +24,26 @@ export const enum Command {
 	Time = 9,
 }
 
-export const enum Lifecycle {
+export const enum EScriptLifecycle {
 	Awake = 0,
 	Start = 1,
 }
 
-export const enum Hook {
+export const enum EScriptHook {
 	InputUpdate = 0,
 	Update = 1,
 	UIUpdate = 2,
 	PhysicsUpdate = 3,
 }
 
-export const enum OverlapEvent {
+export const enum EScriptOverlapEvent {
 	TriggerEnter = 0,
 	TriggerExit = 1,
 	CollisionEnter = 2,
 	CollisionExit = 3,
 }
 
-export const enum LogLevel {
+export const enum EScriptLogLevel {
 	Info = 0,
 	Warning = 1,
 	Error = 2,
@@ -71,25 +71,25 @@ export function ReadCommands( areas: FSlotAreas ): unknown[][] {
 	const r = new CSSlotReader( areas );
 
 	return r.Array( (): unknown[] => {
-		const kind = r.Number() as Command;
+		const kind = r.Number() as EScriptCommand;
 
 		switch ( kind ) {
-			case Command.Create:
+			case EScriptCommand.Create:
 				return [
 					kind, r.Number(), r.Number(), r.String(), r.String(),
 					ReadValue( r ),
 				];
-			case Command.Event:
+			case EScriptCommand.Event:
 				return [ kind, r.Number(), r.Number(), r.Number(), r.String() ];
-			case Command.Enabled:
+			case EScriptCommand.Enabled:
 				return [ kind, r.Number(), r.Bool() ];
-			case Command.Destroy:
+			case EScriptCommand.Destroy:
 				return [ kind, r.Number() ];
-			case Command.Transforms:
+			case EScriptCommand.Transforms:
 				return [ kind, r.Numbers( r.Number() * TransformStride ) ];
-			case Command.Stream:
+			case EScriptCommand.Stream:
 				return [ kind, r.Batch() ];
-			case Command.Input:
+			case EScriptCommand.Input:
 				return [
 					kind,
 					r.Array( () => r.String() ),
@@ -100,7 +100,7 @@ export function ReadCommands( areas: FSlotAreas ): unknown[][] {
 					r.Number(),
 					r.Number(),
 				];
-			case Command.Time:
+			case EScriptCommand.Time:
 				return [ kind, r.Number(), r.Number(), r.Number() ];
 			default:
 				// Lifecycle, Hook: two numbers
@@ -136,7 +136,7 @@ export class CommandWriter {
 		className: string,
 		fields: Record<string, unknown> | null,
 	): this {
-		const w = this.BeginInternal( Command.Create );
+		const w = this.BeginInternal( EScriptCommand.Create );
 
 		w.Number( component );
 		w.Number( entity );
@@ -146,16 +146,16 @@ export class CommandWriter {
 		return this;
 	}
 
-	public Lifecycle( component: number, kind: Lifecycle ): this {
-		const w = this.BeginInternal( Command.Lifecycle );
+	public Lifecycle( component: number, kind: EScriptLifecycle ): this {
+		const w = this.BeginInternal( EScriptCommand.Lifecycle );
 
 		w.Number( component );
 		w.Number( kind );
 		return this;
 	}
 
-	public Hook( hook: Hook, dt: number ): this {
-		const w = this.BeginInternal( Command.Hook );
+	public Hook( hook: EScriptHook, dt: number ): this {
+		const w = this.BeginInternal( EScriptCommand.Hook );
 
 		w.Number( hook );
 		w.Number( dt );
@@ -164,11 +164,11 @@ export class CommandWriter {
 
 	public Event(
 		component: number,
-		kind: OverlapEvent,
+		kind: EScriptOverlapEvent,
 		other: number,
 		otherName: string,
 	): this {
-		const w = this.BeginInternal( Command.Event );
+		const w = this.BeginInternal( EScriptCommand.Event );
 
 		w.Number( component );
 		w.Number( kind );
@@ -178,7 +178,7 @@ export class CommandWriter {
 	}
 
 	public Enabled( component: number, enabled: boolean ): this {
-		const w = this.BeginInternal( Command.Enabled );
+		const w = this.BeginInternal( EScriptCommand.Enabled );
 
 		w.Number( component );
 		w.Bool( enabled );
@@ -186,13 +186,13 @@ export class CommandWriter {
 	}
 
 	public Destroy( component: number ): this {
-		this.BeginInternal( Command.Destroy ).Number( component );
+		this.BeginInternal( EScriptCommand.Destroy ).Number( component );
 		return this;
 	}
 
 	/** Transform records (see {@link TransformStride}). */
 	public Transforms( records: Float64Array ): this {
-		const w = this.BeginInternal( Command.Transforms );
+		const w = this.BeginInternal( EScriptCommand.Transforms );
 		const count = records.length / TransformStride;
 
 		w.Number( count );
@@ -206,12 +206,12 @@ export class CommandWriter {
 
 	/** A CSDataStream batch for C#, embedded (C# reads it in place). */
 	public Stream( batch: FStreamBatch ): this {
-		this.BeginInternal( Command.Stream ).Append( batch );
+		this.BeginInternal( EScriptCommand.Stream ).Append( batch );
 		return this;
 	}
 
 	public Input( input: InputSnapshot ): this {
-		const w = this.BeginInternal( Command.Input );
+		const w = this.BeginInternal( EScriptCommand.Input );
 		const values = Object.entries( input.Values );
 
 		Strings( w, input.Down );
@@ -231,7 +231,7 @@ export class CommandWriter {
 		frameCount: number,
 		physicsStepCount: number,
 	): this {
-		const w = this.BeginInternal( Command.Time );
+		const w = this.BeginInternal( EScriptCommand.Time );
 
 		w.Number( elapsed );
 		w.Number( frameCount );
@@ -251,7 +251,7 @@ export class CommandWriter {
 		return batch;
 	}
 
-	private BeginInternal( command: Command ): CSSlotWriter {
+	private BeginInternal( command: EScriptCommand ): CSSlotWriter {
 		this._writer.Number( command );
 		this._count++;
 		return this._writer;
@@ -291,7 +291,7 @@ export interface ScriptResults {
 	Stream: FStreamBatch[];
 	Toasts: string[];
 	Hud: [string, string][];
-	Logs: [LogLevel, string][];
+	Logs: [EScriptLogLevel, string][];
 	/** Entities C# asked to destroy. */
 	Destroy: number[];
 	/** Component id, message. */
@@ -308,7 +308,7 @@ export function ReadResults( areas: FSlotAreas ): ScriptResults {
 		Stream: r.Array( () => r.Batch() ),
 		Toasts: r.Array( () => r.String() ),
 		Hud: r.Array( () => [ r.String(), r.String() ] ),
-		Logs: r.Array( () => [ r.Number() as LogLevel, r.String() ] ),
+		Logs: r.Array( () => [ r.Number() as EScriptLogLevel, r.String() ] ),
 		Destroy: r.Array( () => r.Number() ),
 		Errors: r.Array( () => [ r.Number(), r.String() ] ),
 	};
@@ -355,3 +355,18 @@ export function WriteResults(
 	pairs( results.Errors );
 	return areas;
 }
+
+/** @deprecated Use EScriptCommand. */
+export { EScriptCommand as Command };
+
+/** @deprecated Use EScriptLifecycle. */
+export { EScriptLifecycle as Lifecycle };
+
+/** @deprecated Use EScriptHook. */
+export { EScriptHook as Hook };
+
+/** @deprecated Use EScriptOverlapEvent. */
+export { EScriptOverlapEvent as OverlapEvent };
+
+/** @deprecated Use EScriptLogLevel. */
+export { EScriptLogLevel as LogLevel };
