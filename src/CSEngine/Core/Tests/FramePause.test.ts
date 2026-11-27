@@ -327,3 +327,24 @@ it( "keeps legacy orchestrator exports on the same constructors", () => {
 	expect( FramePauseApi.FramePause )
 		.toBe( FramePauseApi.CSFramePause );
 } );
+
+it( "delivers an outstanding pause when the physics worker starts", async () => {
+	const logic = new FakeWorker();
+	const physics = new FakeWorker();
+	let endpoint: Worker | null = null;
+	const control = new CSFramePause(
+		logic as unknown as Worker, () => endpoint,
+	);
+	const paused = control.Pause();
+	expect( physics.messages ).toEqual( [] );
+	endpoint = physics as unknown as Worker;
+	control.PhysicsStarted();
+	expect( physics.messages ).toEqual( [
+		{ type: EPhysicsMsg.SetRunning, running: false, pauseToken: 1 },
+	] );
+	logic.Reply( 1 );
+	await paused;
+	control.PhysicsStarted();
+	expect( physics.messages ).toHaveLength( 1 );
+	control.Dispose();
+} );
