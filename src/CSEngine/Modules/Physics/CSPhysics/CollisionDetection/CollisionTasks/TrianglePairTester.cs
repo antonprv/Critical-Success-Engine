@@ -499,10 +499,10 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			manifold.Contact1Exists = Vector.BitwiseAnd( manifold.Contact1Exists, allowContacts );
 			manifold.Contact2Exists = Vector.BitwiseAnd( manifold.Contact2Exists, allowContacts );
 			manifold.Contact3Exists = Vector.BitwiseAnd( manifold.Contact3Exists, allowContacts );
-			TransformContactToManifold( contact0, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA0, out manifold.Depth0, out manifold.FeatureId0 );
-			TransformContactToManifold( contact1, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA1, out manifold.Depth1, out manifold.FeatureId1 );
-			TransformContactToManifold( contact2, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA2, out manifold.Depth2, out manifold.FeatureId2 );
-			TransformContactToManifold( contact3, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA3, out manifold.Depth3, out manifold.FeatureId3 );
+			TransformContactToManifoldInternal( contact0, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA0, out manifold.Depth0, out manifold.FeatureId0 );
+			TransformContactToManifoldInternal( contact1, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA1, out manifold.Depth1, out manifold.FeatureId1 );
+			TransformContactToManifoldInternal( contact2, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA2, out manifold.Depth2, out manifold.FeatureId2 );
+			TransformContactToManifoldInternal( contact3, worldTriangleCenter, worldTangentBX, worldTangentBY, out manifold.OffsetA3, out manifold.Depth3, out manifold.FeatureId3 );
 			//Note that we privilege triangle B. Boundary smoothing is only performed on one of the two meshes.
 			var faceFlag = Vector.ConditionalSelect(
 				Vector.GreaterThanOrEqual( localNormalDotFaceNormalB, new Vector<float>( MeshReduction.MinimumDotForFaceCollision ) ), new Vector<int>( MeshReduction.FaceCollisionFlag ), Vector<int>.Zero );
@@ -511,7 +511,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void TransformContactToManifold(
+		private static void TransformContactToManifoldInternal(
 			in ManifoldCandidate rawContact, in Vector3Wide faceCenterB, in Vector3Wide tangentBX, in Vector3Wide tangentBY,
 			out Vector3Wide manifoldOffsetA, out Vector<float> manifoldDepth, out Vector<int> manifoldFeatureId )
 		{

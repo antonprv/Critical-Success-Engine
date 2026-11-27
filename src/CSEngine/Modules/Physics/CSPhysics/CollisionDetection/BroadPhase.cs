@@ -61,7 +61,7 @@ namespace CSPhysics.CollisionDetection
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static int Add( CollidableReference collidable, ref BoundingBox bounds, ref Tree tree, BufferPool pool, ref Buffer<CollidableReference> leaves )
+		private static int AddInternal( CollidableReference collidable, ref BoundingBox bounds, ref Tree tree, BufferPool pool, ref Buffer<CollidableReference> leaves )
 		{
 			var leafIndex = tree.Add( bounds, pool );
 			if ( leafIndex >= leaves.Length )
@@ -88,7 +88,7 @@ namespace CSPhysics.CollisionDetection
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int AddActive( CollidableReference collidable, ref BoundingBox bounds )
 		{
-			return Add( collidable, ref bounds, ref ActiveTree, Pool, ref ActiveLeaves );
+			return AddInternal( collidable, ref bounds, ref ActiveTree, Pool, ref ActiveLeaves );
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public bool RemoveActiveAt( int index, out CollidableReference movedLeaf )
@@ -99,7 +99,7 @@ namespace CSPhysics.CollisionDetection
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int AddStatic( CollidableReference collidable, ref BoundingBox bounds )
 		{
-			return Add( collidable, ref bounds, ref StaticTree, Pool, ref StaticLeaves );
+			return AddInternal( collidable, ref bounds, ref StaticTree, Pool, ref StaticLeaves );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
