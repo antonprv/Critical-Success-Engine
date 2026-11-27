@@ -77,7 +77,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ConditionalSelectInternal( in Vector<int> useA, in ManifoldCandidate a, in ManifoldCandidate b, out ManifoldCandidate result )
+		private static void ConditionalSelect( in Vector<int> useA, in ManifoldCandidate a, in ManifoldCandidate b, out ManifoldCandidate result )
 		{
 			result.X = Vector.ConditionalSelect( useA, a.X, b.X );
 			result.Y = Vector.ConditionalSelect( useA, a.Y, b.Y );
@@ -92,7 +92,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void SquishMaximumContactCountInternal( Vector<int> rawContactCount, int pairCount, ref int maxCandidateCount, out Vector<int> maskedContactCount )
+		private static void SquishMaximumContactCount( Vector<int> rawContactCount, int pairCount, ref int maxCandidateCount, out Vector<int> maskedContactCount )
 		{
 			//See if we can avoid visiting some of the higher indices.
 			//Mask out any contacts generated on the pairs which don't actually exist. They can waste time and cause problems.
@@ -205,7 +205,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				var extremity = FMathWide.Abs( candidate.X * 0.7946897654f + candidate.Y * 0.60701579614f );
 				var candidateScore = candidate.Depth + Vector.ConditionalSelect( Vector.GreaterThanOrEqual( candidate.Depth, Vector<float>.Zero ), extremity * extremityScale, Vector<float>.Zero );
 				var candidateIsHighestScore = Vector.BitwiseAnd( candidateExists, Vector.GreaterThan( candidateScore, bestScore ) );
-				ConditionalSelectInternal( candidateIsHighestScore, candidate, contact0, out contact0 );
+				ConditionalSelect( candidateIsHighestScore, candidate, contact0, out contact0 );
 				bestScore = Vector.ConditionalSelect( candidateIsHighestScore, candidateScore, bestScore );
 			}
 			contact0Exists = Vector.GreaterThan( bestScore, new Vector<float>( -float.MaxValue ) );
@@ -223,7 +223,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				CandidateExists( candidate, minimumDepth, maskedContactCount, i, out var candidateExists );
 				var candidateIsMostDistant = Vector.BitwiseAnd( Vector.GreaterThan( distanceSquared, maxDistanceSquared ), candidateExists );
 				maxDistanceSquared = Vector.ConditionalSelect( candidateIsMostDistant, distanceSquared, maxDistanceSquared );
-				ConditionalSelectInternal( candidateIsMostDistant, candidate, contact1, out contact1 );
+				ConditionalSelect( candidateIsMostDistant, candidate, contact1, out contact1 );
 			}
 			//There's no point in additional contacts if the distance between the first and second candidates is zero. Note that this captures the case where there is 0 or 1 contact.
 			contact1Exists = Vector.GreaterThan( maxDistanceSquared, epsilonScale * epsilonScale * new Vector<float>( 1e-6f ) );
@@ -248,10 +248,10 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 				CandidateExists( candidate, minimumDepth, maskedContactCount, i, out var candidateExists );
 				var isMinArea = Vector.BitwiseAnd( Vector.LessThan( signedArea, minSignedArea ), candidateExists );
 				minSignedArea = Vector.ConditionalSelect( isMinArea, signedArea, minSignedArea );
-				ConditionalSelectInternal( isMinArea, candidate, contact2, out contact2 );
+				ConditionalSelect( isMinArea, candidate, contact2, out contact2 );
 				var isMaxArea = Vector.BitwiseAnd( Vector.GreaterThan( signedArea, maxSignedArea ), candidateExists );
 				maxSignedArea = Vector.ConditionalSelect( isMaxArea, signedArea, maxSignedArea );
-				ConditionalSelectInternal( isMaxArea, candidate, contact3, out contact3 );
+				ConditionalSelect( isMaxArea, candidate, contact3, out contact3 );
 			}
 
 			//Area can be approximated as a box for the purposes of an epsilon test: (edgeLength0 * span)^2 = (edgeLength0 * edgeLength0 * span * span).
@@ -270,7 +270,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			out ManifoldCandidate contact0, out ManifoldCandidate contact1, out ManifoldCandidate contact2, out ManifoldCandidate contact3,
 			out Vector<int> contact0Exists, out Vector<int> contact1Exists, out Vector<int> contact2Exists, out Vector<int> contact3Exists )
 		{
-			SquishMaximumContactCountInternal( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
+			SquishMaximumContactCount( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
 			ComputeDepthsForReduction( ref maxCandidateCount, faceNormalA, inverseFaceNormalDotNormal, faceCenterBToFaceCenterA, tangentBX, tangentBY, minimumDepth, maskedContactCount, ref candidates );
 			InternalReduce( ref candidates, maxCandidateCount, epsilonScale, minimumDepth, maskedContactCount, out contact0, out contact1, out contact2, out contact3, out contact0Exists, out contact1Exists, out contact2Exists, out contact3Exists );
 		}
@@ -279,7 +279,7 @@ namespace CSPhysics.CollisionDetection.CollisionTasks
 			out ManifoldCandidate contact0, out ManifoldCandidate contact1, out ManifoldCandidate contact2, out ManifoldCandidate contact3,
 			out Vector<int> contact0Exists, out Vector<int> contact1Exists, out Vector<int> contact2Exists, out Vector<int> contact3Exists )
 		{
-			SquishMaximumContactCountInternal( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
+			SquishMaximumContactCount( rawContactCount, pairCount, ref maxCandidateCount, out var maskedContactCount );
 			InternalReduce( ref candidates, maxCandidateCount, epsilonScale, minimumDepth, maskedContactCount, out contact0, out contact1, out contact2, out contact3, out contact0Exists, out contact1Exists, out contact2Exists, out contact3Exists );
 		}
 

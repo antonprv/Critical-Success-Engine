@@ -180,7 +180,7 @@ namespace CSPhysics
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private void WarmStartBlockInternal<TBatchShouldIntegratePoses>( int workerIndex, int batchIndex, int typeBatchIndex, int startBundle, int endBundle, ref TypeBatch typeBatch, TypeProcessor typeProcessor, float dt, float inverseDt )
+		private void WarmStartBlock<TBatchShouldIntegratePoses>( int workerIndex, int batchIndex, int typeBatchIndex, int startBundle, int endBundle, ref TypeBatch typeBatch, TypeProcessor typeProcessor, float dt, float inverseDt )
 			where TBatchShouldIntegratePoses : unmanaged, IBatchPoseIntegrationAllowed
 		{
 			if ( batchIndex == 0 )
@@ -229,11 +229,11 @@ namespace CSPhysics
 				var typeProcessor = solver.TypeProcessors[ typeBatch.TypeId ];
 				if ( SubstepIndex == 0 )
 				{
-					this.solver.WarmStartBlockInternal<DisallowPoseIntegration>( workerIndex, block.BatchIndex, block.TypeBatchIndex, block.StartBundle, block.End, ref typeBatch, typeProcessor, Dt, InverseDt );
+					this.solver.WarmStartBlock<DisallowPoseIntegration>( workerIndex, block.BatchIndex, block.TypeBatchIndex, block.StartBundle, block.End, ref typeBatch, typeProcessor, Dt, InverseDt );
 				}
 				else
 				{
-					this.solver.WarmStartBlockInternal<AllowPoseIntegration>( workerIndex, block.BatchIndex, block.TypeBatchIndex, block.StartBundle, block.End, ref typeBatch, typeProcessor, Dt, InverseDt );
+					this.solver.WarmStartBlock<AllowPoseIntegration>( workerIndex, block.BatchIndex, block.TypeBatchIndex, block.StartBundle, block.End, ref typeBatch, typeProcessor, Dt, InverseDt );
 				}
 
 			}
@@ -551,11 +551,11 @@ namespace CSPhysics
 							ref var typeBatch = ref batch.TypeBatches[ j ];
 							if ( substepIndex == 0 )
 							{
-								WarmStartBlockInternal<DisallowPoseIntegration>( 0, FallbackBatchThreshold, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepContext.Dt, substepContext.InverseDt );
+								WarmStartBlock<DisallowPoseIntegration>( 0, FallbackBatchThreshold, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepContext.Dt, substepContext.InverseDt );
 							}
 							else
 							{
-								WarmStartBlockInternal<AllowPoseIntegration>( 0, FallbackBatchThreshold, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepContext.Dt, substepContext.InverseDt );
+								WarmStartBlock<AllowPoseIntegration>( 0, FallbackBatchThreshold, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepContext.Dt, substepContext.InverseDt );
 							}
 						}
 					}
@@ -1451,11 +1451,11 @@ namespace CSPhysics
 							ref var typeBatch = ref batch.TypeBatches[ j ];
 							if ( substepIndex == 0 )
 							{
-								WarmStartBlockInternal<DisallowPoseIntegration>( 0, i, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepDt, inverseDt );
+								WarmStartBlock<DisallowPoseIntegration>( 0, i, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepDt, inverseDt );
 							}
 							else
 							{
-								WarmStartBlockInternal<AllowPoseIntegration>( 0, i, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepDt, inverseDt );
+								WarmStartBlock<AllowPoseIntegration>( 0, i, j, 0, typeBatch.BundleCount, ref typeBatch, TypeProcessors[ typeBatch.TypeId ], substepDt, inverseDt );
 							}
 						}
 					}

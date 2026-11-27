@@ -151,7 +151,7 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void SelectForEdgeInternal(
+		private static void SelectForEdge(
 			ref Vector<float> edgeDepth, ref Vector3Wide edgeLocalNormal, ref Vector<int> edgeDirectionIndex,
 			ref Vector<float> edgeDepthCandidate, ref Vector3Wide edgeLocalNormalCandidate, Vector<int> edgeDirectionIndexCandidate )
 		{
@@ -162,7 +162,7 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void SelectInternal(
+		private static void Select(
 			ref Vector<float> depth, ref Vector3Wide localNormal, ref Vector3Wide localClosest,
 			ref Vector<float> depthCandidate, ref Vector3Wide localNormalCandidate, ref Vector3Wide localClosestCandidate )
 		{
@@ -214,23 +214,23 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 				localCapsuleAxis.Z, localCapsuleAxis.X, localCapsuleAxis.Y,
 				b.HalfLength, b.HalfWidth, b.HalfHeight,
 				out var edgeDepthCandidate, out edgeLocalNormalCandidate.Z, out edgeLocalNormalCandidate.X, out edgeLocalNormalCandidate.Y );
-			SelectForEdgeInternal( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, Vector<int>.One );
+			SelectForEdge( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, Vector<int>.One );
 			//Swizzle XYZ -> XYZ
 			TestBoxEdge( localOffsetA.X, localOffsetA.Y, localOffsetA.Z,
 				localCapsuleAxis.X, localCapsuleAxis.Y, localCapsuleAxis.Z,
 				b.HalfWidth, b.HalfHeight, b.HalfLength,
 				out edgeDepthCandidate, out edgeLocalNormalCandidate.X, out edgeLocalNormalCandidate.Y, out edgeLocalNormalCandidate.Z );
-			SelectForEdgeInternal( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, new Vector<int>( 2 ) );
+			SelectForEdge( ref edgeDepth, ref edgeLocalNormal, ref edgeDirectionIndex, ref edgeDepthCandidate, ref edgeLocalNormalCandidate, new Vector<int>( 2 ) );
 
 			//We can skip the edge finalization if they aren't ever used.
 			if ( Vector.LessThanAny( edgeDepth, depth ) )
 			{
 				GetEdgeClosestPoint( ref edgeLocalNormal, edgeDirectionIndex, b, localOffsetA, localCapsuleAxis, a.HalfLength, out var edgeLocalClosest );
-				SelectInternal( ref depth, ref localNormal, ref localClosest, ref edgeDepth, ref edgeLocalNormal, ref edgeLocalClosest );
+				Select( ref depth, ref localNormal, ref localClosest, ref edgeDepth, ref edgeLocalNormal, ref edgeLocalClosest );
 			}
 
 			TestVertexAxis( b, localOffsetA, localCapsuleAxis, a.HalfLength, out depthCandidate, out localNormalCandidate, out var localClosestCandidate );
-			SelectInternal( ref depth, ref localNormal, ref localClosest, ref depthCandidate, ref localNormalCandidate, ref localClosestCandidate );
+			Select( ref depth, ref localNormal, ref localClosest, ref depthCandidate, ref localNormalCandidate, ref localClosestCandidate );
 
 			//Transform normal and closest point back into world space.
 			Matrix3x3Wide.TransformWithoutOverlap( localNormal, rB, out normal );

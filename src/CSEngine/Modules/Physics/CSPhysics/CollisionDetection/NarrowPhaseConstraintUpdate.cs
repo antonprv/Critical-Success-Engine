@@ -78,7 +78,7 @@ namespace CSPhysics.CollisionDetection
 	public partial class NarrowPhase<TCallbacks> where TCallbacks : struct, INarrowPhaseCallbacks
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private unsafe void RedistributeImpulsesInternal<TContactImpulses>(
+		private unsafe void RedistributeImpulses<TContactImpulses>(
 			int oldContactCount, int* oldFeatureIds, float* oldImpulses,
 			int newContactCount, ref int newFeatureIds, ref TContactImpulses newImpulsesContainer )
 		{
@@ -172,7 +172,7 @@ namespace CSPhysics.CollisionDetection
 				}
 #endif
 				//The first slot in the constraint cache is the constraint handle; the following slots are feature ids.
-				RedistributeImpulsesInternal(
+				RedistributeImpulses(
 					accessor.ContactCount, (int*)Unsafe.AsPointer( ref cache ) + 1, oldImpulses, newContactCount, ref newConstraintCache.FeatureId0, ref newImpulses );
 
 				if ( manifoldTypeAsConstraintType == constraintReference.TypeBatch.TypeId )

@@ -106,7 +106,7 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void TryRemoveInternal( ref Simplex simplex, int index, in Vector<int> featureId, in Vector<int> activeMask )
+		private static void TryRemove( ref Simplex simplex, int index, in Vector<int> featureId, in Vector<int> activeMask )
 		{
 			var shouldRemove = Vector.BitwiseAnd( activeMask, Vector.Equals( Vector.BitwiseAnd( featureId, new Vector<int>( 1 << index ) ), Vector<int>.Zero ) );
 			var lastSlot = simplex.Count - Vector<int>.One;
@@ -238,8 +238,8 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 			var nextActiveMask = Vector.BitwiseAnd( activeMask, Vector.GreaterThanOrEqual( simplex.Count, new Vector<int>( 3 ) ) );
 			if ( Vector.EqualsAll( nextActiveMask, Vector<int>.Zero ) )
 			{
-				TryRemoveInternal( ref simplex, 1, featureId, activeMask );
-				TryRemoveInternal( ref simplex, 0, featureId, activeMask );
+				TryRemove( ref simplex, 1, featureId, activeMask );
+				TryRemove( ref simplex, 0, featureId, activeMask );
 				return;
 			}
 			activeMask = nextActiveMask;
@@ -260,9 +260,9 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 			nextActiveMask = Vector.BitwiseAnd( activeMask, Vector.GreaterThanOrEqual( simplex.Count, new Vector<int>( 4 ) ) );
 			if ( Vector.EqualsAll( nextActiveMask, Vector<int>.Zero ) )
 			{
-				TryRemoveInternal( ref simplex, 2, featureId, activeMask );
-				TryRemoveInternal( ref simplex, 1, featureId, activeMask );
-				TryRemoveInternal( ref simplex, 0, featureId, activeMask );
+				TryRemove( ref simplex, 2, featureId, activeMask );
+				TryRemove( ref simplex, 1, featureId, activeMask );
+				TryRemove( ref simplex, 0, featureId, activeMask );
 				return;
 			}
 			activeMask = nextActiveMask;
@@ -323,10 +323,10 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 			//Note that we don't guarantee correct closest points in the intersecting case, so there's no need to blend with barycentric weights.
 			Select( ref useTetrahedralResult, ref distanceSquared, ref closest, ref closestA, ref featureId, Vector<float>.Zero, new Vector3Wide(), new Vector3Wide(), new Vector<int>( 1 | 2 | 4 | 8 ) );
 
-			TryRemoveInternal( ref simplex, 3, featureId, activeMask );
-			TryRemoveInternal( ref simplex, 2, featureId, activeMask );
-			TryRemoveInternal( ref simplex, 1, featureId, activeMask );
-			TryRemoveInternal( ref simplex, 0, featureId, activeMask );
+			TryRemove( ref simplex, 3, featureId, activeMask );
+			TryRemove( ref simplex, 2, featureId, activeMask );
+			TryRemove( ref simplex, 1, featureId, activeMask );
+			TryRemove( ref simplex, 0, featureId, activeMask );
 
 		}
 
