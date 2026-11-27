@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogResult, MessageBoxButtons, MessageBoxResult, ParseLayout, type ButtonController, type CheckBoxController, type ComboBoxController, type ListViewController, type SpinnerController, type TextBoxController, type UiDocument, type WindowController } from "@cse/ui";
+import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type ButtonController, type CheckBoxController, type ComboBoxController, type ListViewController, type SpinnerController, type TextBoxController, type UiDocument, type WindowController } from "@cse/ui";
 import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
@@ -62,9 +62,9 @@ export class Preferences {
 			if (this._busy) { event.Cancel(); return; }
 			if (!this._dirty) return;
 			event.Cancel();
-			void dialogs.MessageBox("Save your changes before closing?", `${_kind} Preferences`, MessageBoxButtons.YesNoCancel).then(async (result) => {
-				if (result === MessageBoxResult.Yes && !await this.Save()) return;
-				if (result !== MessageBoxResult.Cancel) { this._dirty = false; this.Document.Close(DialogResult.Cancel); }
+			void dialogs.MessageBox("Save your changes before closing?", `${_kind} Preferences`, EMessageBoxButtons.YesNoCancel).then(async (result) => {
+				if (result === EMessageBoxResult.Yes && !await this.Save()) return;
+				if (result !== EMessageBoxResult.Cancel) { this._dirty = false; this.Document.Close(DialogResult.Cancel); }
 			});
 		});
 		this.Document.Events.On("closed", () => this._events.abort());
@@ -79,7 +79,7 @@ export class Preferences {
 	private ComboInternal(name: string): ComboBoxController<string> { return this.Document.Controller(name); }
 	private CheckInternal(name: string): CheckBoxController { return this.Document.Controller(name); }
 	private CategoriesInternal(): ListViewController<{ text: string; }> { return this.Document.Controller("Categories"); }
-	private NoticeInternal(text: string): void { void this._notice.MessageBox(text, `${this._kind} Preferences`, MessageBoxButtons.Ok); }
+	private NoticeInternal(text: string): void { void this._notice.MessageBox(text, `${this._kind} Preferences`, EMessageBoxButtons.Ok); }
 	private MarkInternal(): void { if (!this._loading) this._dirty = true; }
 	private OptionsInternal(name: string, values: string[], selected = 0): void {
 		const combo = this.ComboInternal(name);

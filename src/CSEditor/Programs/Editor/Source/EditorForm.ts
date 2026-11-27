@@ -4,7 +4,7 @@
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	MessageBoxButtons, MessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type FMenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
+	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type UiDocument, type ButtonController, type LabelController, type MenuController, type FMenuItem, type SplitController, type StatusBarController, type TextBoxController, type WindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
@@ -845,7 +845,7 @@ export class EditorForm extends CSProgramForm {
 		// Host-only properties intentionally stay out of the designer's public schema.
 		for (const [key, value] of Object.entries(props)) tool.Controller<ProjectProp>(name).SetProp(key, value);
 		GuardToolWindowClose(tool, name, async () =>
-			await this.MessageBox("Discard unsaved changes and close this tool?", title, MessageBoxButtons.YesNo) === MessageBoxResult.Yes,
+			await this.MessageBox("Discard unsaved changes and close this tool?", title, EMessageBoxButtons.YesNo) === EMessageBoxResult.Yes,
 		);
 		tool.Controller<ButtonController>("CloseTool").Focus();
 		FocusModal(tool, "ToolRoot");

@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts" generic="T">
-import { ListViewController, SortDirection } from "../Controls/ListViewController";
+import { ListViewController, ESortDirection } from "../Controls/ListViewController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 export interface ListColumn<Item> {
@@ -11,7 +11,7 @@ export interface ListColumn<Item> {
 }
 
 const props = defineProps<{ controller: ListViewController<T>; columns: ListColumn<T>[]; fitContent?: boolean; }>();
-const emit = defineEmits<{ "selection-change": [indices: number[]]; activate: [index: number, item: T]; sort: [column: string, direction: SortDirection]; }>();
+const emit = defineEmits<{ "selection-change": [indices: number[]]; activate: [index: number, item: T]; sort: [column: string, direction: ESortDirection]; }>();
 
 const c = UseControl(props.controller);
 ForwardEvents(c.Events, emit, ["selection-change", "activate", "sort"]);
@@ -26,7 +26,7 @@ function Sort(column: ListColumn<T>): void {
 
 function AriaSort(column: ListColumn<T>): "none" | "ascending" | "descending" {
 	if (c.SortColumn !== column.Key) return "none";
-	return c.SortDirection === SortDirection.Ascending ? "ascending" : "descending";
+	return c.SortDirection === ESortDirection.Ascending ? "ascending" : "descending";
 }
 </script>
 

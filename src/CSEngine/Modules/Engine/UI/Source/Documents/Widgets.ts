@@ -28,12 +28,12 @@ import WinFrameTrack from "../Components/WinFrameTrack.vue";
 import WinTimingView from "../Components/WinTimingView.vue";
 import WinLineChart from "../Components/WinLineChart.vue";
 import { ButtonController } from "../Controls/ButtonController";
-import { CheckBoxController, CheckState } from "../Controls/CheckBoxController";
+import { CheckBoxController, ECheckState } from "../Controls/CheckBoxController";
 import { ComboBoxController } from "../Controls/ComboBoxController";
 import { GameButtonController } from "../Controls/GameButtonController";
 import { JoystickController } from "../Controls/JoystickController";
 import { LabelController } from "../Controls/LabelController";
-import { ListViewController, SelectionMode } from "../Controls/ListViewController";
+import { ListViewController, ESelectionMode } from "../Controls/ListViewController";
 import { ProgressBarController } from "../Controls/ProgressBarController";
 import { RadioGroupController } from "../Controls/RadioGroupController";
 import { SliderController } from "../Controls/SliderController";
@@ -407,7 +407,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 		Props: [Text("Check box"), Prop("Checked", "Checked", PropKind.Boolean, false), Prop("ThreeState", "Three states", PropKind.Boolean, false), Enabled],
 		CreateController: (node) => {
 			const p = P(node);
-			return UseControl(new CheckBoxController({ Label: p.text("Text"), State: p.flag("Checked") ? CheckState.Checked : CheckState.Unchecked, ThreeState: p.flag("ThreeState"), Enabled: p.flag("Enabled") }));
+			return UseControl(new CheckBoxController({ Label: p.text("Text"), State: p.flag("Checked") ? ECheckState.Checked : ECheckState.Unchecked, ThreeState: p.flag("ThreeState"), Enabled: p.flag("Enabled") }));
 		},
 	})
 	.Register({
@@ -496,7 +496,7 @@ export const BuiltInWidgets = new WidgetRegistry()
 	.Register({
 		Type: WidgetType.ListBox, Label: "List box", Container: false, Size: [180, 120], Events: ["selection-change", "activate"], Component: ListBoxView,
 		Props: [Prop("FitContent", "Fit contents (wrap text and grow)", PropKind.Boolean, false), Prop("Header", "Header", PropKind.Text, "Name"), Prop("Items", "Items", PropKind.Lines, ["Item 1", "Item 2", "Item 3"]), Enabled],
-		CreateController: (node) => UseControl(new ListViewController({ Items: P(node).lines("Items").map((item) => ({ text: item })), SelectionMode: SelectionMode.Single, Enabled: P(node).flag("Enabled") })),
+		CreateController: (node) => UseControl(new ListViewController({ Items: P(node).lines("Items").map((item) => ({ text: item })), SelectionMode: ESelectionMode.Single, Enabled: P(node).flag("Enabled") })),
 	})
 	.Register({
 		Type: WidgetType.StatusBar, Label: "Status bar", Container: false, Size: [300, 22], Events: [], Component: Control(WinStatusBar),

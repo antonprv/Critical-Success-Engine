@@ -3,7 +3,7 @@
 
 import { reactive, ref } from "vue";
 import {
-	AllKits, AllThemes, CheckBoxController, CheckState, ComboBoxController, DefaultTailwindTheme,
+	AllKits, AllThemes, CheckBoxController, ECheckState, ComboBoxController, DefaultTailwindTheme,
 	DefaultToolTheme, KitLabels, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals,
 	ToolThemes, UseControl, type MenuController, type FTailwindTheme, type FToolTheme,
 } from "@cse/ui";
@@ -31,7 +31,7 @@ export function UseDesignerTheme(menu: MenuController, embedded?: FToolTheme) {
 	}
 	const accents = TailwindChoice(TailwindAccents, "Accent");
 	const neutrals = TailwindChoice(TailwindNeutrals, "Neutral");
-	const dark = UseControl(new CheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? CheckState.Checked : CheckState.Unchecked }));
+	const dark = UseControl(new CheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? ECheckState.Checked : ECheckState.Unchecked }));
 	dark.Events.On("change", () => { tailwind.Dark = dark.Checked; Remember(); });
 
 	function Look(): FToolTheme {

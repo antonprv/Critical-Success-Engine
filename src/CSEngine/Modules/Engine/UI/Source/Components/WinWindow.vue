@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, inject, onUnmounted, provide, ref, watch } from "vue";
 import { PanelRowMetrics } from "../Controls/ProfilerControllers";
-import { ResizeEdge, WindowController, WindowState } from "../Controls/WindowController";
+import { EResizeEdge, WindowController, EWindowState } from "../Controls/WindowController";
 import type { WindowManager } from "../Controls/WindowManager";
 import type { CancelableEvent } from "../Core/EventHub";
 import { UsePointerTracking } from "../Core/PointerTracking";
@@ -13,7 +13,7 @@ import { DesktopAreaKey, WindowChromeKey, WindowManagerKey } from "./Keys";
 
 const props = defineProps<{ controller: WindowController; manager?: WindowManager; document?: UiDocument; dockId?: string; }>();
 const emit = defineEmits<{
-	move: [x: number, y: number]; resize: [width: number, height: number]; "state-change": [state: WindowState];
+	move: [x: number, y: number]; resize: [width: number, height: number]; "state-change": [state: EWindowState];
 	closing: [event: CancelableEvent]; close: []; activate: []; deactivate: [];
 }>();
 
@@ -38,11 +38,11 @@ onUnmounted(() => manager.value?.Remove(c));
 const Area = inject(DesktopAreaKey, () => ({ Width: window.innerWidth, Height: window.innerHeight }));
 const track = UsePointerTracking();
 
-const Edges: { Edge: ResizeEdge; Name: string; }[] = [
-	{ Edge: ResizeEdge.Top, Name: "top" }, { Edge: ResizeEdge.Bottom, Name: "bottom" },
-	{ Edge: ResizeEdge.Left, Name: "left" }, { Edge: ResizeEdge.Right, Name: "right" },
-	{ Edge: ResizeEdge.TopLeft, Name: "top-left" }, { Edge: ResizeEdge.TopRight, Name: "top-right" },
-	{ Edge: ResizeEdge.BottomLeft, Name: "bottom-left" }, { Edge: ResizeEdge.BottomRight, Name: "bottom-right" },
+const Edges: { Edge: EResizeEdge; Name: string; }[] = [
+	{ Edge: EResizeEdge.Top, Name: "top" }, { Edge: EResizeEdge.Bottom, Name: "bottom" },
+	{ Edge: EResizeEdge.Left, Name: "left" }, { Edge: EResizeEdge.Right, Name: "right" },
+	{ Edge: EResizeEdge.TopLeft, Name: "top-left" }, { Edge: EResizeEdge.TopRight, Name: "top-right" },
+	{ Edge: EResizeEdge.BottomLeft, Name: "bottom-left" }, { Edge: EResizeEdge.BottomRight, Name: "bottom-right" },
 ];
 
 const menu = ref(false);
@@ -101,7 +101,7 @@ function PickPreview(preview: string): void {
 	menu.value = false;
 }
 
-function OnBorderPointerDown(event: PointerEvent, edge: ResizeEdge): void {
+function OnBorderPointerDown(event: PointerEvent, edge: EResizeEdge): void {
 	if (event.button !== 0) return;
 	event.preventDefault();
 	c.BeginResize(edge, event.clientX, event.clientY);
@@ -126,9 +126,9 @@ function OnTitleDoubleClick(): void {
 <template>
 	<Transition name="win-window">
 	<section
-		v-if="!c.Closed && c.Visible && c.State !== WindowState.Minimized"
+		v-if="!c.Closed && c.Visible && c.State !== EWindowState.Minimized"
 		class="win-window"
-		:class="{ 'win-window--inactive': !c.Active, 'win-window--maximized': c.State === WindowState.Maximized, 'win-window--frameless': c.Frameless, 'win-window--settling': settling }"
+		:class="{ 'win-window--inactive': !c.Active, 'win-window--maximized': c.State === EWindowState.Maximized, 'win-window--frameless': c.Frameless, 'win-window--settling': settling }"
 		:data-preview="c.Preview"
 		:style="{ left: `${c.X}px`, top: `${c.Y}px`, width: `${c.Width}px`, height: `${c.Height}px`, zIndex: manager ? manager.ZIndexOf(c) : undefined, '--panel-size': `${c.Size}` }"
 		role="dialog"
@@ -161,8 +161,8 @@ function OnTitleDoubleClick(): void {
 				v-if="c.Maximizable"
 				type="button"
 				class="win-window__button"
-				:class="c.State === WindowState.Maximized ? 'win-window__button--restore' : 'win-window__button--maximize'"
-				:aria-label="c.State === WindowState.Maximized ? 'Restore' : 'Maximize'"
+				:class="c.State === EWindowState.Maximized ? 'win-window__button--restore' : 'win-window__button--maximize'"
+				:aria-label="c.State === EWindowState.Maximized ? 'Restore' : 'Maximize'"
 				@pointerdown.stop
 				@click="c.ToggleMaximize(Area())"
 			/>
@@ -171,7 +171,7 @@ function OnTitleDoubleClick(): void {
 		<div class="win-window__body" :data-preview="c.Preview" :style="bodyStyle">
 			<slot />
 		</div>
-		<template v-if="c.Resizable && !c.Frameless && c.State === WindowState.Normal">
+		<template v-if="c.Resizable && !c.Frameless && c.State === EWindowState.Normal">
 			<div
 				v-for="edge in Edges"
 				:key="edge.Name"

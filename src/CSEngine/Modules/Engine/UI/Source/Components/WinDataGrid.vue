@@ -1,14 +1,14 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { NewRowId, SortOrder, type DataGridController, type FDataGridRow } from "../Controls/DataGridController";
+import { NewRowId, ESortOrder, type DataGridController, type FDataGridRow } from "../Controls/DataGridController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller: DataGridController; }>();
 const emit = defineEmits<{
 	"selection-change": [ids: string[]]; "cell-edit": [id: string, key: string, value: string]; "row-add": [key: string, value: string];
 	"delete-rows": [ids: string[]]; copy: [text: string, ids: string[]]; paste: [text: string, id: string, key: string]; activate: [id: string];
-	"sort-change": [key: string | null, order: SortOrder]; undo: []; redo: [];
+	"sort-change": [key: string | null, order: ESortOrder]; undo: []; redo: [];
 }>();
 
 const c = UseControl(props.controller);
@@ -61,7 +61,7 @@ function OnCopy(event: ClipboardEvent): void {
 }
 
 function AriaSort(key: string): "none" | "ascending" | "descending" {
-	return c.SortKey === key ? c.SortOrder : SortOrder.None;
+	return c.SortKey === key ? c.SortOrder : ESortOrder.None;
 }
 
 const IsFocused = (row: FDataGridRow, key: string): boolean => c.FocusCell?.Id === row.Id && c.FocusCell.Key === key;

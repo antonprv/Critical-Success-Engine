@@ -3,11 +3,11 @@
 import { FMath } from "@cse/fastmath";
 import { reactive, ref, shallowRef } from "vue";
 import { ButtonController } from "../Controls/ButtonController";
-import { CheckBoxController, CheckState } from "../Controls/CheckBoxController";
+import { CheckBoxController, ECheckState } from "../Controls/CheckBoxController";
 import { ComboBoxController } from "../Controls/ComboBoxController";
 import { ListViewController } from "../Controls/ListViewController";
 import { MenuController } from "../Controls/MenuController";
-import { MessageBoxButtons, MessageBoxController, MessageBoxIcon } from "../Controls/MessageBoxController";
+import { EMessageBoxButtons, MessageBoxController, EMessageBoxIcon } from "../Controls/MessageBoxController";
 import { ProgressBarController } from "../Controls/ProgressBarController";
 import { RadioGroupController } from "../Controls/RadioGroupController";
 import { ScrollBarController } from "../Controls/ScrollBarController";
@@ -21,7 +21,7 @@ import { TextBoxController } from "../Controls/TextBoxController";
 import { ToolbarController } from "../Controls/ToolbarController";
 import { TooltipController } from "../Controls/TooltipController";
 import { TreeViewController } from "../Controls/TreeViewController";
-import { WindowController, WindowState } from "../Controls/WindowController";
+import { WindowController, EWindowState } from "../Controls/WindowController";
 import { WindowManager } from "../Controls/WindowManager";
 import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, WinKit, type FTailwindTheme } from "../Core/Kits";
 import { AllThemes, GetTheme, WinTheme } from "../Core/Themes";
@@ -104,7 +104,7 @@ progress.Events.On("marquee-change", (on) => Log("Progress", `marquee ${["off", 
 const step = UseControl(new ButtonController({ Label: "Step" }));
 step.Events.On("click", () => progress.Step());
 
-const CheckNames = { [CheckState.Unchecked]: "unchecked", [CheckState.Checked]: "checked", [CheckState.Indeterminate]: "indeterminate" };
+const CheckNames = { [ECheckState.Unchecked]: "unchecked", [ECheckState.Checked]: "checked", [ECheckState.Indeterminate]: "indeterminate" };
 const hidden = UseControl(new CheckBoxController({ Label: "Show hidden files", ThreeState: true }));
 hidden.Events.On("change", (state) => Log("Check box", CheckNames[state]));
 const marquee = UseControl(new CheckBoxController({ Label: "Marquee" }));
@@ -196,7 +196,7 @@ tip.Events.On("show", () => Log("Tooltip", "shown"));
 const message = shallowRef<MessageBoxController | null>(null);
 const ask = UseControl(new ButtonController({ Label: "Message box..." }));
 ask.Events.On("click", () => {
-	const box = UseControl(new MessageBoxController({ Title: "Notepad", Text: "Do you want to save changes?", Icon: MessageBoxIcon.Warning, Buttons: MessageBoxButtons.YesNoCancel }));
+	const box = UseControl(new MessageBoxController({ Title: "Notepad", Text: "Do you want to save changes?", Icon: EMessageBoxIcon.Warning, Buttons: EMessageBoxButtons.YesNoCancel }));
 	box.Events.On("close", (result) => {
 		Log("Message box", MessageBoxController.Label(result));
 		message.value = null;
@@ -207,7 +207,7 @@ ask.Events.On("click", () => {
 
 //#region windows
 const manager = UseControl(new WindowManager());
-const StateNames = { [WindowState.Normal]: "normal", [WindowState.Minimized]: "minimized", [WindowState.Maximized]: "maximized" };
+const StateNames = { [EWindowState.Normal]: "normal", [EWindowState.Minimized]: "minimized", [EWindowState.Maximized]: "maximized" };
 const windows = [
 	new WindowController({ Title: "Themes", X: 12, Y: 12, Width: 250, Height: 400 }),
 	new WindowController({ Title: "Controls", X: 276, Y: 12, Width: 380, Height: 360 }),

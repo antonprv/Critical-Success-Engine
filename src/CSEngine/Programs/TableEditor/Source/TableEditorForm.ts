@@ -5,7 +5,7 @@ import { ETableAccess, Accesses, ETableSeverity, CSTableDocument, TableExtension
 import { CSProgramForm, SetProgramTheme, type IProgramNative, type FProgramTheme } from "@cse/program";
 import { CSBridgeFileSystem, CSSolutionModel, ESolutionViewMode, type FSolutionFileEntry, type IProjectFileSystem } from "@cse/solution";
 import {
-	MessageBoxButtons, MessageBoxResult, ToolThemeIndex, ToolThemes,
+	EMessageBoxButtons, EMessageBoxResult, ToolThemeIndex, ToolThemes,
 	type ComboBoxController, type DataGridController, type FDataGridRow, type ListViewController, type MenuController, type FMenuItem,
 	type SolutionTreeController, type StatusBarController,
 } from "@cse/ui";
@@ -222,7 +222,7 @@ export class CSTableEditorForm extends CSProgramForm {
 	public async CloseTab(): Promise<void> {
 		const table = this.Session?.Current;
 		if (!table) return;
-		if (table.Dirty && await this.MessageBox(CSTables.Editor.UnsavedClose({ path: table.Path }), CSTables.Editor.Title, MessageBoxButtons.YesNo) !== MessageBoxResult.Yes) return;
+		if (table.Dirty && await this.MessageBox(CSTables.Editor.UnsavedClose({ path: table.Path }), CSTables.Editor.Title, EMessageBoxButtons.YesNo) !== EMessageBoxResult.Yes) return;
 		this.Session!.Close(table.Path);
 		this.Update();
 	}
@@ -243,7 +243,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		await this.Session!.Refresh();
 		for (const table of this.Session!.Open.filter((t) => t.Conflict)) {
 			const text = await this.Native.Files.ReadText(this.Root!, table.Path);
-			if (text !== null && await this.MessageBox(CSTables.Editor.ChangedOutside({ path: table.Path }), CSTables.Editor.Title, MessageBoxButtons.YesNo) === MessageBoxResult.Yes) table.Reload(text);
+			if (text !== null && await this.MessageBox(CSTables.Editor.ChangedOutside({ path: table.Path }), CSTables.Editor.Title, EMessageBoxButtons.YesNo) === EMessageBoxResult.Yes) table.Reload(text);
 			else table.Conflict = false;
 		}
 		this.Update();

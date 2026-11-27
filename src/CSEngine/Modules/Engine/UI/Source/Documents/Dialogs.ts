@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { reactive } from "vue";
-import { MessageBoxButtons, MessageBoxController, MessageBoxIcon, type MessageBoxResult } from "../Controls/MessageBoxController";
+import { EMessageBoxButtons, MessageBoxController, EMessageBoxIcon, type EMessageBoxResult } from "../Controls/MessageBoxController";
 import { UseControl } from "../Core/UseControl";
 import type { DialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
@@ -38,8 +38,8 @@ export class DialogService {
 		return closed.Task;
 	}
 
-	public MessageBox(text: string, title = "", buttons = MessageBoxButtons.Ok, icon = MessageBoxIcon.None): Task<MessageBoxResult> {
-		const closed = new TaskCompletionSource<MessageBoxResult>();
+	public MessageBox(text: string, title = "", buttons = EMessageBoxButtons.Ok, icon = EMessageBoxIcon.None): Task<EMessageBoxResult> {
+		const closed = new TaskCompletionSource<EMessageBoxResult>();
 		const box = UseControl(new MessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
 		const entry = this.PushInternal({ Document: null, MessageBox: box });
 		box.Events.On("close", (result) => {

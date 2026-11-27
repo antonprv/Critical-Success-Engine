@@ -1,17 +1,17 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { CheckBoxController, CheckState } from "../Controls/CheckBoxController";
+import { CheckBoxController, ECheckState } from "../Controls/CheckBoxController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 const props = defineProps<{ controller?: CheckBoxController; }>();
-const emit = defineEmits<{ change: [state: CheckState, previous: CheckState]; }>();
+const emit = defineEmits<{ change: [state: ECheckState, previous: ECheckState]; }>();
 
 const c = UseControl(props.controller ?? new CheckBoxController());
 ForwardEvents(c.Events, emit, ["change"]);
 defineExpose({ controller: c });
 
-const AriaChecked = { [CheckState.Unchecked]: "false", [CheckState.Checked]: "true", [CheckState.Indeterminate]: "mixed" } as const;
+const AriaChecked = { [ECheckState.Unchecked]: "false", [ECheckState.Checked]: "true", [ECheckState.Indeterminate]: "mixed" } as const;
 const ariaChecked = computed(() => AriaChecked[c.State]);
 
 function OnKeyDown(event: KeyboardEvent): void {

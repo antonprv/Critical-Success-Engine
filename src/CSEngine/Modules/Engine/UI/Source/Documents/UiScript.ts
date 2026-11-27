@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { GetQuasarServices, type QuasarServices } from "../Quasar/QuasarServices";
-import type { MessageBoxButtons, MessageBoxIcon, MessageBoxResult } from "../Controls/MessageBoxController";
+import type { EMessageBoxButtons, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
 import type { DialogResult } from "./DialogResult";
 import { watch } from "vue";
 import { Actions, Coerce, Interpolate, Test, type Compare, type GraphValue, type VariableKind } from "./Graph";
@@ -102,7 +102,7 @@ export abstract class UiScript {
 	}
 
 	/** Shows a message box; resolves with the button chosen. */
-	protected MessageBox(text: string, title?: string, buttons?: MessageBoxButtons, icon?: MessageBoxIcon): Promise<MessageBoxResult> {
+	protected MessageBox(text: string, title?: string, buttons?: EMessageBoxButtons, icon?: EMessageBoxIcon): Promise<EMessageBoxResult> {
 		return this.ServiceInternal().MessageBox(text, title, buttons, icon);
 	}
 

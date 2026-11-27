@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ResizeEdge, WindowController, WindowState } from "./WindowController";
+import { EResizeEdge, WindowController, EWindowState } from "./WindowController";
 
 /** How close two edges must be to count as one shared seam, in pixels. */
 const Seam = 8;
@@ -42,7 +42,7 @@ interface Box {
 const gestures = new WeakMap<WindowController, { key: string; boxes: Box[]; }>();
 
 function Live(windows: readonly WindowController[]): WindowController[] {
-	return windows.filter((window) => window.Visible && !window.Closed && window.State === WindowState.Normal);
+	return windows.filter((window) => window.Visible && !window.Closed && window.State === EWindowState.Normal);
 }
 
 function Remember(windows: readonly WindowController[], dragged: WindowController, start: { X: number; Y: number; Width: number; Height: number; }): Box[] {
@@ -64,10 +64,10 @@ export function CoupleDockEdges(windows: readonly WindowController[], dragged: W
 	if (start === null) return;
 	const edge = dragged.ResizeEdge!;
 	const boxes = Remember(windows, dragged, start);
-	if ((edge & ResizeEdge.Right) !== 0) ShareFar(boxes, dragged, Horizontal, start.X + start.Width);
-	if ((edge & ResizeEdge.Left) !== 0) ShareNear(boxes, dragged, Horizontal, start.X);
-	if ((edge & ResizeEdge.Bottom) !== 0) ShareFar(boxes, dragged, Vertical, start.Y + start.Height);
-	if ((edge & ResizeEdge.Top) !== 0) ShareNear(boxes, dragged, Vertical, start.Y);
+	if ((edge & EResizeEdge.Right) !== 0) ShareFar(boxes, dragged, Horizontal, start.X + start.Width);
+	if ((edge & EResizeEdge.Left) !== 0) ShareNear(boxes, dragged, Horizontal, start.X);
+	if ((edge & EResizeEdge.Bottom) !== 0) ShareFar(boxes, dragged, Vertical, start.Y + start.Height);
+	if ((edge & EResizeEdge.Top) !== 0) ShareNear(boxes, dragged, Vertical, start.Y);
 }
 
 /** The far edge (right or bottom) moved. Neighbours that began on that seam keep their far side. */

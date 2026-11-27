@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EventHub } from "../Core/EventHub";
-import { WindowState, type WindowController } from "./WindowController";
+import { EWindowState, type WindowController } from "./WindowController";
 
 export interface FWindowManagerOptions {
 	/** How far a cascaded window is placed from the one under it. */
@@ -46,7 +46,7 @@ export class WindowManager {
 		this._taskOrder.push(window);
 		const offClose = window.Events.On("close", () => this.Remove(window));
 		const offState = window.Events.On("state-change", (state) => {
-			if (state === WindowState.Minimized && window === this._active) this.ActivateTopmostInternal();
+			if (state === EWindowState.Minimized && window === this._active) this.ActivateTopmostInternal();
 		});
 		this._unsubscribe.set(window, () => { offClose(); offState(); });
 		this.Activate(window);
@@ -66,7 +66,7 @@ export class WindowManager {
 	public Activate(window: WindowController): void {
 		const index = this._windows.indexOf(window);
 		if (index < 0) return;
-		if (window.State === WindowState.Minimized) window.Restore();
+		if (window.State === EWindowState.Minimized) window.Restore();
 
 		this._windows.splice(index, 1);
 		this._windows.push(window);
@@ -74,7 +74,7 @@ export class WindowManager {
 	}
 
 	private ActivateTopmostInternal(): void {
-		const next = [...this._windows].reverse().find((w) => w.State !== WindowState.Minimized);
+		const next = [...this._windows].reverse().find((w) => w.State !== EWindowState.Minimized);
 		if (next) this.Activate(next);
 		else this.SetActiveInternal(null);
 	}

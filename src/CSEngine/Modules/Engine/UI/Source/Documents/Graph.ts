@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CheckState, type CheckBoxController } from "../Controls/CheckBoxController";
+import { ECheckState, type CheckBoxController } from "../Controls/CheckBoxController";
 import { ComboBoxController } from "../Controls/ComboBoxController";
 import { RadioGroupController } from "../Controls/RadioGroupController";
 import { StatusBarController } from "../Controls/StatusBarController";
@@ -369,8 +369,8 @@ function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean
 		if (controller instanceof RadioGroupController) return controller.Options.findIndex((o) => o.Value === args[0]) === option;
 		return false;
 	}
-	if (node.Params["When"] === CheckCondition.Checked) return args[0] === CheckState.Checked;
-	if (node.Params["When"] === CheckCondition.Unchecked) return args[0] === CheckState.Unchecked;
+	if (node.Params["When"] === CheckCondition.Checked) return args[0] === ECheckState.Checked;
+	if (node.Params["When"] === CheckCondition.Unchecked) return args[0] === ECheckState.Unchecked;
 	return true;
 }
 
