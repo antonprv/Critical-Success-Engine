@@ -8,12 +8,15 @@
  * it. `addEventListener` and `OfflineAudioContext` are optional: not every
  * realm has them.
  */
-export interface WorkerGlobal {
+export interface IWorkerGlobal {
 	postMessage( message: unknown, transfer?: Transferable[] ): void;
 	addEventListener?( type: string, listener: () => void ): void;
 	OfflineAudioContext?: typeof OfflineAudioContext;
 }
 
-export function WorkerScope(): WorkerGlobal {
-	return self as unknown as WorkerGlobal;
+export function WorkerScope(): IWorkerGlobal {
+	return self as unknown as IWorkerGlobal;
 }
+
+/** @deprecated Use IWorkerGlobal. */
+export type { IWorkerGlobal as WorkerGlobal };

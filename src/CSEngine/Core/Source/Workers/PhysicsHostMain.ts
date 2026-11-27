@@ -6,14 +6,14 @@
 
 import { NodeProcess } from "./Physics/PhysicsNativeBridge";
 import {
-	ReportPhysicsStats, StartPhysicsHost, type ParentPort,
+	ReportPhysicsStats, StartPhysicsHost, type IParentPort,
 } from "./PhysicsHost";
 
 // arguments: [--stats] <library>
 const argv = NodeProcess().argv;
 
 await StartPhysicsHost(
-	NodeProcess().parentPort as ParentPort,
+	NodeProcess().parentPort as IParentPort,
 	argv.at( -1 )!,
 	() => import( "./PhysicsWorker" ),
 );

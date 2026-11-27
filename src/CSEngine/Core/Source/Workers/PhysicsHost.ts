@@ -15,7 +15,7 @@ import { LoadNativePhysics } from "./Physics/PhysicsNativeBridge";
  */
 
 /** An Electron MessagePortMain: Node's events, not the web's. */
-export interface MainPort {
+export interface IMainPort {
 	on(
 		event: "message",
 		listener: ( event: { data: unknown; } ) => void
@@ -26,7 +26,7 @@ export interface MainPort {
 }
 
 /** What the shell sends: the worker's message, the ports it had (by name). */
-export interface HostMessage {
+export interface FHostMessage {
 	message: Record<string, unknown>;
 	/** The message's fields that were ports, in the order of the ports. */
 	ports: string[];
@@ -36,7 +36,7 @@ export interface HostMessage {
  * A MessagePortMain with the web MessagePort's surface the worker uses:
  * onmessage, postMessage (what it would transfer is copied across processes).
  */
-export function WebPort( port: MainPort ): MessagePort {
+export function WebPort( port: IMainPort ): MessagePort {
 	let handler: ( ( event: { data: unknown; } ) => void ) | null = null;
 
 	port.on( "message", ( event ) => handler?.( { data: event.data } ) );
@@ -65,7 +65,7 @@ export function WebPort( port: MainPort ): MessagePort {
 export function HostPhysics(
 	library: string,
 	load: ( path: string ) => PhysicsBridgeExports = LoadNativePhysics,
-): ( data: HostMessage, ports: MainPort[] ) => void {
+): ( data: FHostMessage, ports: IMainPort[] ) => void {
 	const listeners: ( ( event: { data: unknown; } ) => void )[] = [];
 	const scope = globalThis as unknown as Record<string, unknown>;
 
@@ -98,10 +98,10 @@ export function HostPhysics(
 }
 
 /** Electron's process.parentPort in a utility process. */
-export interface ParentPort {
+export interface IParentPort {
 	on(
 		event: "message",
-		listener: ( event: { data: HostMessage; ports: MainPort[]; } ) => void,
+		listener: ( event: { data: FHostMessage; ports: IMainPort[]; } ) => void,
 	): void;
 }
 
@@ -111,13 +111,13 @@ export interface ParentPort {
  * sent - what came while it loaded, too, in order.
  */
 export async function StartPhysicsHost(
-	parent: ParentPort,
+	parent: IParentPort,
 	library: string,
 	worker: () => Promise<unknown>,
 	host: typeof HostPhysics = HostPhysics,
 ): Promise<void> {
 	const deliver = host( library );
-	const early: { data: HostMessage; ports: MainPort[]; }[] = [];
+	const early: { data: FHostMessage; ports: IMainPort[]; }[] = [];
 	let loaded = false;
 
 	parent.on( "message", ( event ) => {
@@ -165,3 +165,12 @@ export function ReportPhysicsStats(
 		);
 	}, everyMs );
 }
+
+/** @deprecated Use IMainPort. */
+export type { IMainPort as MainPort };
+
+/** @deprecated Use FHostMessage. */
+export type { FHostMessage as HostMessage };
+
+/** @deprecated Use IParentPort. */
+export type { IParentPort as ParentPort };
