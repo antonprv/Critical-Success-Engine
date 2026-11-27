@@ -17,7 +17,7 @@ import {
 // Ports of Framework.Components.Mover.Presets.* - the trait list (order
 // matters) plus a default profile each.
 
-class Doom3Preset implements IMovementPreset {
+class CSDoom3Preset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new Doom3JumpTrait(),
@@ -32,7 +32,7 @@ class Doom3Preset implements IMovementPreset {
 	}
 }
 
-class HybridPreset implements IMovementPreset {
+class CSHybridPreset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new GravityTrait(),
@@ -53,7 +53,7 @@ class HybridPreset implements IMovementPreset {
 	}
 }
 
-class QuakePreset implements IMovementPreset {
+class CSQuakePreset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new GravityTrait(),
@@ -75,7 +75,7 @@ class QuakePreset implements IMovementPreset {
 	}
 }
 
-class QuakeStrafeDoom2016Preset implements IMovementPreset {
+class CSQuakeStrafeDoom2016Preset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new GravityTrait(),
@@ -100,7 +100,7 @@ class QuakeStrafeDoom2016Preset implements IMovementPreset {
 	}
 }
 
-class RealisticPreset implements IMovementPreset {
+class CSRealisticPreset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new GravityTrait(), new JumpTrait(), new GroundFrictionTrait(),
@@ -129,12 +129,12 @@ class RealisticPreset implements IMovementPreset {
 export function CreateMovementPreset( preset: EMovementPreset ): IMovementPreset
 	| null {
 	switch ( preset ) {
-		case EMovementPreset.Doom3: return new Doom3Preset();
-		case EMovementPreset.Hybrid: return new HybridPreset();
-		case EMovementPreset.Quake: return new QuakePreset();
+		case EMovementPreset.Doom3: return new CSDoom3Preset();
+		case EMovementPreset.Hybrid: return new CSHybridPreset();
+		case EMovementPreset.Quake: return new CSQuakePreset();
 		case EMovementPreset.QuakeStrafeDoom2016:
-			return new QuakeStrafeDoom2016Preset();
-		case EMovementPreset.Realistic: return new RealisticPreset();
+			return new CSQuakeStrafeDoom2016Preset();
+		case EMovementPreset.Realistic: return new CSRealisticPreset();
 		default: return null;
 	}
 }

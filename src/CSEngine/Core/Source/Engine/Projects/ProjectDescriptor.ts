@@ -121,7 +121,7 @@ export interface FProjectTheme {
 	};
 }
 
-class ProjectError extends Error {
+class CSProjectError extends Error {
 	public constructor( reason: string, kind = "project" ) {
 		super( `Not a ${ kind } file: ${ reason }` );
 	}
@@ -161,24 +161,24 @@ const Threads: string[] = [
 
 function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
-		throw new ProjectError( "a module has no Name", kind );
+		throw new CSProjectError( "a module has no Name", kind );
 	}
 	const name = raw["Name"];
 
 	if ( typeof raw["Entry"] !== "string" ) {
-		throw new ProjectError( `module "${ name }" has no Entry`, kind );
+		throw new CSProjectError( `module "${ name }" has no Entry`, kind );
 	}
 	const type = raw["Type"] ?? EModuleType.Runtime;
 
 	if ( !Types.includes( type as string ) ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`module "${ name }" has an unknown Type "${ String( type ) }"`,
 		);
 	}
 	const phase = raw["LoadingPhase"] ?? EModuleLoadingPhase.Default;
 
 	if ( !Phases.includes( phase as string ) ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`module "${ name }" has an unknown LoadingPhase `
 				+ `"${ String( phase ) }"`,
 		);
@@ -186,7 +186,7 @@ function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 	const thread = raw["Thread"] ?? EModuleThread.GameLogic;
 
 	if ( !Threads.includes( thread as string ) ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`module "${ name }" has an unknown Thread "${ String( thread ) }"`,
 		);
 	}
@@ -197,7 +197,7 @@ function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 		: [];
 
 	if ( raw["Rules"] !== undefined && typeof raw["Rules"] !== "string" ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`module "${ name }" has Rules that are not a path`,
 			kind,
 		);
@@ -216,7 +216,7 @@ function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 
 function ReadPlugin( raw: unknown ): FPluginReference {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
-		throw new ProjectError( "a plugin reference needs a Name" );
+		throw new CSProjectError( "a plugin reference needs a Name" );
 	}
 	return { Name: raw["Name"], Enabled: raw["Enabled"] !== false };
 }
@@ -240,7 +240,7 @@ export function ParseProject( text: string ): FCseProject {
 	try {
 		raw = JSON.parse( text );
 	} catch {
-		throw new ProjectError( "not JSON" );
+		throw new CSProjectError( "not JSON" );
 	}
 	const record = IsObject( raw ) ? raw : {};
 	const version = typeof record["FileVersion"] === "number"
@@ -248,16 +248,16 @@ export function ParseProject( text: string ): FCseProject {
 		: ProjectFileVersion;
 
 	if ( version > ProjectFileVersion ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`FileVersion ${ version } is newer than this engine understands `
 				+ `(${ ProjectFileVersion })`,
 		);
 	}
 	if ( typeof record["Name"] !== "string" ) {
-		throw new ProjectError( "Name must be a string" );
+		throw new CSProjectError( "Name must be a string" );
 	}
 	if ( !Identifier.test( record["Name"] ) ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`Name "${ record["Name"] }" must be an identifier (letters, `
 				+ "digits, "
 				+ "_; not starting with a digit)",
@@ -267,28 +267,28 @@ export function ParseProject( text: string ): FCseProject {
 	const kind = record["Kind"] ?? EProjectKind.Game;
 
 	if ( kind !== EProjectKind.Game && kind !== EProjectKind.Program ) {
-		throw new ProjectError( `unknown Kind "${ String( kind ) }"` );
+		throw new CSProjectError( `unknown Kind "${ String( kind ) }"` );
 	}
 
 	if ( !Genres.includes( genre as EProjectGenre ) ) {
-		throw new ProjectError( `unknown Genre "${ String( genre ) }"` );
+		throw new CSProjectError( `unknown Genre "${ String( genre ) }"` );
 	}
 	if ( record["Modules"] !== undefined
 		&& !Array.isArray( record["Modules"] ) ) {
-		throw new ProjectError( "Modules must be a list" );
+		throw new CSProjectError( "Modules must be a list" );
 	}
 	const modules = ( ( record["Modules"] as unknown[] | undefined )
 		?? [] ).map( ( m ) => ReadModule( m ) );
 
 	if ( modules.filter( ( m ) => m.Primary ).length > 1 ) {
-		throw new ProjectError( "more than one primary game module" );
+		throw new CSProjectError( "more than one primary game module" );
 	}
 	const input = ReadInput( record["Input"] );
 	const data = ReadData( record["Data"] );
 	const ui = IsObject( record["Ui"] ) ? record["Ui"] : {};
 
 	if ( ui["Manifest"] !== undefined && typeof ui["Manifest"] !== "string" ) {
-		throw new ProjectError( "Ui.Manifest must be a path" );
+		throw new CSProjectError( "Ui.Manifest must be a path" );
 	}
 	const theme = ui["Theme"] === undefined
 		? undefined
@@ -325,7 +325,7 @@ function ReadTheme( raw: unknown ): FProjectTheme {
 	if ( !IsObject( raw )
 		|| typeof raw["Kit"] !== "string"
 		|| typeof raw["Theme"] !== "string" ) {
-		throw new ProjectError( "Ui.Theme must be { Kit, Theme, Tailwind? }" );
+		throw new CSProjectError( "Ui.Theme must be { Kit, Theme, Tailwind? }" );
 	}
 	const tailwind = raw["Tailwind"];
 
@@ -337,7 +337,7 @@ function ReadTheme( raw: unknown ): FProjectTheme {
 		|| typeof tailwind["Neutral"] !== "string"
 		|| typeof tailwind["Dark"] !== "boolean"
 		|| typeof tailwind["Radius"] !== "string" ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			"Ui.Theme.Tailwind must be { Accent, Neutral, Dark, Radius }",
 		);
 	}
@@ -355,20 +355,20 @@ function ReadTheme( raw: unknown ): FProjectTheme {
 
 function ReadData( raw: unknown ): FCseProject["Data"] {
 	if ( raw !== undefined && !Array.isArray( raw ) ) {
-		throw new ProjectError( "Data must be a list" );
+		throw new CSProjectError( "Data must be a list" );
 	}
 	const assets = ( ( raw as unknown[] | undefined )
 		?? [] ).map( ( entry ) => {
 		if ( !IsObject( entry ) || typeof entry["Id"] !== "string" ) {
-			throw new ProjectError( "a data asset has no Id" );
+			throw new CSProjectError( "a data asset has no Id" );
 		}
 		if ( !Identifier.test( entry["Id"] ) ) {
-			throw new ProjectError(
+			throw new CSProjectError(
 				`data asset Id "${ entry["Id"] }" must be an identifier`,
 			);
 		}
 		if ( typeof entry["Path"] !== "string" ) {
-			throw new ProjectError(
+			throw new CSProjectError(
 				`data asset "${ entry["Id"] }" has no Path`,
 			);
 		}
@@ -378,7 +378,7 @@ function ReadData( raw: unknown ): FCseProject["Data"] {
 
 	for ( const { Id } of assets ) {
 		if ( ids.has( Id ) ) {
-			throw new ProjectError( `two data assets are called "${ Id }"` );
+			throw new CSProjectError( `two data assets are called "${ Id }"` );
 		}
 		ids.add( Id );
 	}
@@ -390,15 +390,15 @@ function ReadInput( raw: unknown ): FCseProject["Input"] {
 
 	if ( record["Manifests"] !== undefined
 		&& !Array.isArray( record["Manifests"] ) ) {
-		throw new ProjectError( "Input.Manifests must be a list" );
+		throw new CSProjectError( "Input.Manifests must be a list" );
 	}
 	const manifests = ( ( record["Manifests"] as unknown[] | undefined )
 		?? [] ).map( ( entry ) => {
 		if ( !IsObject( entry ) || typeof entry["Id"] !== "string" ) {
-			throw new ProjectError( "an input manifest has no Id" );
+			throw new CSProjectError( "an input manifest has no Id" );
 		}
 		if ( typeof entry["Path"] !== "string" ) {
-			throw new ProjectError(
+			throw new CSProjectError(
 				`input manifest "${ entry["Id"] }" has no Path`,
 			);
 		}
@@ -408,7 +408,7 @@ function ReadInput( raw: unknown ): FCseProject["Input"] {
 
 	for ( const { Id } of manifests ) {
 		if ( ids.has( Id ) ) {
-			throw new ProjectError(
+			throw new CSProjectError(
 				`two input manifests are called "${ Id }"`,
 			);
 		}
@@ -420,7 +420,7 @@ function ReadInput( raw: unknown ): FCseProject["Input"] {
 		: fallback;
 
 	if ( manifests.length > 0 && !ids.has( chosen ) ) {
-		throw new ProjectError(
+		throw new CSProjectError(
 			`Input.Default "${ chosen }" is not one of its input manifests`,
 		);
 	}
@@ -437,12 +437,12 @@ export function ParsePlugin( text: string ): FCsePlugin {
 	try {
 		raw = JSON.parse( text );
 	} catch {
-		throw new ProjectError( "not JSON", "plugin" );
+		throw new CSProjectError( "not JSON", "plugin" );
 	}
 	const record = IsObject( raw ) ? raw : {};
 
 	if ( typeof record["Name"] !== "string" ) {
-		throw new ProjectError( "Name must be a string", "plugin" );
+		throw new CSProjectError( "Name must be a string", "plugin" );
 	}
 	const text_ = (
 		key: string,

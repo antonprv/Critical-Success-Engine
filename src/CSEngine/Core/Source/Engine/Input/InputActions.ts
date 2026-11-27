@@ -104,7 +104,7 @@ export const InputManifestFileVersion = 1;
 
 //#region the manifest file
 
-class ManifestError extends Error {
+class CSManifestError extends Error {
 	public constructor( reason: string ) {
 		super( `Not an input manifest: ${ reason }` );
 	}
@@ -120,7 +120,7 @@ const Text = (
 
 function ReadAction( raw: unknown, map: string ): FActionDefinition {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
-		throw new ManifestError( `an action in "${ map }" has no Name` );
+		throw new CSManifestError( `an action in "${ map }" has no Name` );
 	}
 	const name = raw["Name"];
 	const binding = IsObject( raw["Default"] ) ? raw["Default"] : {};
@@ -129,7 +129,7 @@ function ReadAction( raw: unknown, map: string ): FActionDefinition {
 		: [];
 
 	if ( !keys.every( ( key ) => typeof key === "string" ) ) {
-		throw new ManifestError(
+		throw new CSManifestError(
 			`"${ name }" in "${ map }" has a key that is not text`,
 		);
 	}
@@ -138,13 +138,13 @@ function ReadAction( raw: unknown, map: string ): FActionDefinition {
 
 	if ( additional !== undefined && ( !Array.isArray( additional )
 		|| !additional.every( ( code ) => typeof code === "string" ) ) ) {
-		throw new ManifestError(
+		throw new CSManifestError(
 			`"${ name }" in "${ map }" has invalid additional bindings`,
 		);
 	}
 
 	if ( touch !== undefined && !TouchKinds.includes( touch as FTouchKind ) ) {
-		throw new ManifestError(
+		throw new CSManifestError(
 			`"${ name }" in "${ map }" has Touch "${ String( touch ) }" `
 				+ `(${ TouchKinds.slice( 0, 3 ).join( ", " ) } or None)`,
 		);
@@ -165,7 +165,7 @@ function ReadAction( raw: unknown, map: string ): FActionDefinition {
 
 function ReadMap( raw: unknown ): FActionMapDefinition {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
-		throw new ManifestError( "an action map has no Name" );
+		throw new CSManifestError( "an action map has no Name" );
 	}
 	const name = raw["Name"];
 	const actions = ( Array.isArray( raw["Actions"] )
@@ -175,7 +175,7 @@ function ReadMap( raw: unknown ): FActionMapDefinition {
 
 	for ( const action of actions ) {
 		if ( seen.has( action.Name ) ) {
-			throw new ManifestError(
+			throw new CSManifestError(
 				`"${ name }" has two actions called "${ action.Name }"`,
 			);
 		}
@@ -194,7 +194,7 @@ export function ParseInputManifest( text: string ): FInputManifest {
 	try {
 		raw = JSON.parse( text );
 	} catch {
-		throw new ManifestError( "not JSON" );
+		throw new CSManifestError( "not JSON" );
 	}
 	const record = IsObject( raw ) ? raw : {};
 	const version = typeof record["FileVersion"] === "number"
@@ -202,24 +202,24 @@ export function ParseInputManifest( text: string ): FInputManifest {
 		: InputManifestFileVersion;
 
 	if ( version > InputManifestFileVersion ) {
-		throw new ManifestError(
+		throw new CSManifestError(
 			`FileVersion ${ version } is newer than this engine understands `
 				+ `(${ InputManifestFileVersion })`,
 		);
 	}
 	if ( typeof record["Name"] !== "string" ) {
-		throw new ManifestError( "Name must be a string" );
+		throw new CSManifestError( "Name must be a string" );
 	}
 	if ( !Array.isArray( record["ActionMaps"] )
 		|| record["ActionMaps"].length === 0 ) {
-		throw new ManifestError( "it has no action maps" );
+		throw new CSManifestError( "it has no action maps" );
 	}
 	const maps = record["ActionMaps"].map( ReadMap );
 	const names = new Set<string>();
 
 	for ( const map of maps ) {
 		if ( names.has( map.Name ) ) {
-			throw new ManifestError(
+			throw new CSManifestError(
 				`two action maps are called "${ map.Name }"`,
 			);
 		}
@@ -228,7 +228,7 @@ export function ParseInputManifest( text: string ): FInputManifest {
 	const defaultMap = Text( record["DefaultMap"], maps[0]!.Name );
 
 	if ( !names.has( defaultMap ) ) {
-		throw new ManifestError(
+		throw new CSManifestError(
 			`DefaultMap "${ defaultMap }" is not one of its action maps`,
 		);
 	}
