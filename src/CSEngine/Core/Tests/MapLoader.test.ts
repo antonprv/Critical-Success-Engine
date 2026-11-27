@@ -613,11 +613,14 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 				);
 			} );
 
+		const requestWorkers = vi.fn();
+		runtime.OnGameplayWorkersNeeded = requestWorkers;
 		const boot = runtime.Boot();
 		await vi.waitFor( () => {
 			expect( Scenes.CurrentSceneId ).toBe( "arena" );
 		}, { timeout: 200 } );
 		await boot;
+		expect( requestWorkers ).not.toHaveBeenCalled();
 		expect( clear ).not.toHaveBeenCalled();
 		expect( World.Count ).toBe( 0 );
 		expect( Scenes.CurrentSceneId ).toBe( "arena" );
@@ -637,6 +640,7 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 			.mockReturnValue( Task.CompletedTask );
 		const loading = Scenes.TryLoad( "gameplay" );
 
+		expect( requestWorkers ).toHaveBeenCalledExactlyOnceWith( "gameplay" );
 		expect( reset ).not.toHaveBeenCalled();
 		ports.render.Receive( { type: ERenderMsg.Ready } );
 		ports.physics.Receive( { state: EPhysState.Ready } );

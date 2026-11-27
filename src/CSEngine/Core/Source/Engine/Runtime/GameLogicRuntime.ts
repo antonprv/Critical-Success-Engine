@@ -127,6 +127,9 @@ export class CSGameLogicRuntime {
 
 	private readonly _framePause: CSGameFramePause;
 
+	public OnGameplayWorkersNeeded: ( ( sceneId: string ) => void )
+		| null = null;
+
 	/** The requested frame stop has passed the physics message queue. */
 	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
 
@@ -282,6 +285,7 @@ export class CSGameLogicRuntime {
 		);
 		this._startup = new CSGameStartup(
 			registry, this._ui, this._physics, this._scenes,
+			( sceneId ) => this.OnGameplayWorkersNeeded?.( sceneId ),
 			scripts && ( () => StartGameScripts(
 				scripts, this.Context, ( runtime ) => {
 					this._scripts = runtime;

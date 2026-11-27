@@ -57,10 +57,11 @@ export type FMainToGameLogicMessage =
 	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; }
 	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
 
-/** Sent once the physics barrier and frame stop have completed. */
-export type FGameLogicToMainMessage = {
-	type: "frame-pause-ready"; token: number;
-};
+export type FGameLogicToMainMessage =
+	/** Sent when the first scene actually requires gameplay workers. */
+	| { type: "gameplay-workers-needed"; sceneId: string; }
+	/** Sent once the physics barrier and frame stop have completed. */
+	| { type: "frame-pause-ready"; token: number; };
 
 /** @deprecated Use FMainToGameLogicMessage. */
 export type { FMainToGameLogicMessage as MainToGameLogicMessage };

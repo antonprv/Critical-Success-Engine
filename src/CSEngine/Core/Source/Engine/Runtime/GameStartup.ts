@@ -24,6 +24,7 @@ export class CSGameStartup {
 		private readonly _ui: UiService,
 		private readonly _physics: PhysicsService,
 		private readonly _scenes: SceneManager,
+		private readonly _requestWorkers: ( sceneId: string ) => void,
 		private readonly _startScripts: ( () => Promise<void> ) | null,
 	) {
 	}
@@ -71,6 +72,7 @@ export class CSGameStartup {
 	}
 
 	private async PrepareGameplayInternal( sceneId: string ): Promise<void> {
+		this._requestWorkers( sceneId );
 		this._ui.LoadProgress( sceneId, "Starting renderer…", 0.1 );
 		if ( !this.bRenderReady ) {
 			const ready = new TaskCompletionSource();

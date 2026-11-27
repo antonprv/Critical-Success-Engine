@@ -153,6 +153,12 @@ self.addEventListener(
 					MapAssets,
 				);
 				runtime.StartScene = message.startScene ?? null;
+				runtime.OnGameplayWorkersNeeded = ( sceneId ) => {
+					const request: FGameLogicToMainMessage = {
+						type: "gameplay-workers-needed", sceneId,
+					};
+					WorkerScope().postMessage( request );
+				};
 				runtime.OnFramePauseReady = ( token ) => {
 					const reply: FGameLogicToMainMessage = {
 						type: "frame-pause-ready", token,
