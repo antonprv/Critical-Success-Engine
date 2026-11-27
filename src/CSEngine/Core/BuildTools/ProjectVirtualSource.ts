@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import {
-	type CseProject, type ProjectModule,
+	type FCseProject, type FProjectModule,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import {
 	EngineModuleNames, type ModuleRulesTarget,
@@ -73,7 +73,7 @@ const Json = ( value: unknown ): string => JSON.stringify( value, null, 2 );
  * belonging to another thread reject without importing their entry.
  */
 function ModuleSource(
-	module: ProjectModule,
+	module: FProjectModule,
 	from: string,
 	thread?: string,
 	rules?: ModuleRulesOf,
@@ -118,7 +118,7 @@ function ModuleSource(
  */
 function PluginsSource(
 	installed: readonly InstalledPlugin[],
-	project: CseProject,
+	project: FCseProject,
 	thread?: string,
 	rules?: ProjectRulesOf,
 ): string {

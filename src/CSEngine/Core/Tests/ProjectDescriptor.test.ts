@@ -17,11 +17,11 @@ import {
 	ProjectKind,
 	SerializeProject,
 	ToFriendlyName,
-	type CseProject,
+	type FCseProject,
 } from "../Source/Engine/Projects/ProjectDescriptor";
 import * as Descriptor from "../Source/Engine/Projects/ProjectDescriptor";
 
-const Valid = (): CseProject => ( {
+const Valid = (): FCseProject => ( {
 	FileVersion: ProjectFileVersion,
 	Name: "Starfall",
 	Description: "A first person shooter",

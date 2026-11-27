@@ -4,7 +4,7 @@
 import { ParseInputManifest, MouseAxes, PadAxes, PadButtons, type FInputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
-export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type GraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
+export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type FGraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
 
 /** Keeps the original JSON object so fields owned by plugins survive editing. */
 export class PreferenceFile<T extends object> {

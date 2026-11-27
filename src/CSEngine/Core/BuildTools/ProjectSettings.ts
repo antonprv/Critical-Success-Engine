@@ -10,7 +10,7 @@ import {
 	ParseGraphicsPreferences,
 } from "../Source/Engine/Projects/GraphicsPreferences.ts";
 import {
-	type CseProject,
+	type FCseProject,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 
 /**
@@ -19,7 +19,7 @@ import {
  */
 export function InputManifestsOf(
 	directory: string,
-	project: CseProject,
+	project: FCseProject,
 ): Record<string, unknown> {
 	return Object.fromEntries(
 		project.Input.Manifests.map( ( {

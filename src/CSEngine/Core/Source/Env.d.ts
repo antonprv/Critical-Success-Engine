@@ -62,9 +62,9 @@ declare module "virtual:cse/part/SdfGameLogic" {
 // The project the engine is built for (BuildTools/ProjectPlugin.ts).
 declare module "virtual:cse/project" {
 	import type { ModuleDescriptor } from "./Engine/Modules/ModuleManager";
-	import type { CseProject } from "./Engine/Projects/ProjectDescriptor";
+	import type { FCseProject } from "./Engine/Projects/ProjectDescriptor";
 	import type { PluginDescriptor } from "./Engine/Modules/Plugins";
-	export const Project: CseProject;
+	export const Project: FCseProject;
 	export const Graphics: import( "./Engine/Projects/GraphicsPreferences" ).GraphicsPreferences;
 	/** The project's modules; Load fetches each one's code on demand. */
 	export const ProjectModules: ModuleDescriptor[];

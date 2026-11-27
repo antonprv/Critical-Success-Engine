@@ -4,13 +4,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-	ParsePlugin, type CsePlugin,
+	ParsePlugin, type FCsePlugin,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 
 /** An installed plugin: its folder and its descriptor. */
 export interface InstalledPlugin {
 	Folder: string;
-	Plugin: CsePlugin;
+	Plugin: FCsePlugin;
 }
 
 /**

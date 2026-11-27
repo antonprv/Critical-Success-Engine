@@ -56,7 +56,7 @@ export const Genres: readonly EProjectGenre[] = [
  * A module of the project: like a module descriptor, with the source file that
  * default-exports its class.
  */
-export interface ProjectModule {
+export interface FProjectModule {
 	Name: string;
 	Type: EModuleType;
 	LoadingPhase: EModuleLoadingPhase;
@@ -78,7 +78,7 @@ export interface ProjectModule {
 	Rules?: string;
 }
 
-export interface CseProject {
+export interface FCseProject {
 	FileVersion: number;
 	Name: string;
 	Description: string;
@@ -87,13 +87,13 @@ export interface CseProject {
 	/** A program, not a game (absent: a game). */
 	Kind?: EProjectKind;
 	Genre: EProjectGenre;
-	Modules: ProjectModule[];
+	Modules: FProjectModule[];
 	Plugins: PluginReference[];
 	/**
 	 * Where the project's UI documents are listed, and the theme the game
 	 * draws them in (none: the engine's, Windows XP).
 	 */
-	Ui: { Manifest: string; Theme?: ProjectTheme; };
+	Ui: { Manifest: string; Theme?: FProjectTheme; };
 	/**
 	 * The project's input manifests (its actions and bindings), by Id, and the
 	 * one in use at start.
@@ -110,7 +110,7 @@ export interface CseProject {
  * A UI theme: the toolkit's kit ("classic": a Windows theme, "tailwind": a
  * Tailwind palette), the Windows theme's id, and the palette.
  */
-export interface ProjectTheme {
+export interface FProjectTheme {
 	Kit: string;
 	Theme: string;
 	Tailwind?: {
@@ -131,7 +131,7 @@ class ProjectError extends Error {
  * A .cseplugin: a named, versioned bundle of modules (each with its Entry, from
  * the plugin's folder), as Unreal's .uplugin.
  */
-export interface CsePlugin {
+export interface FCsePlugin {
 	FileVersion: number;
 	Name: string;
 	FriendlyName: string;
@@ -139,7 +139,7 @@ export interface CsePlugin {
 	Description: string;
 	Category: string;
 	EnabledByDefault: boolean;
-	Modules: ProjectModule[];
+	Modules: FProjectModule[];
 	Plugins: PluginReference[];
 }
 
@@ -159,7 +159,7 @@ const Threads: string[] = [
 	EModuleThread.Any,
 ];
 
-function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
+function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
 		throw new ProjectError( "a module has no Name", kind );
 	}
@@ -234,7 +234,7 @@ export function ToFriendlyName( name: string ): string {
 }
 
 /** Reads a .cseproject; throws "Not a project file: ..." with what is wrong. */
-export function ParseProject( text: string ): CseProject {
+export function ParseProject( text: string ): FCseProject {
 	let raw: unknown;
 
 	try {
@@ -321,7 +321,7 @@ export function ParseProject( text: string ): CseProject {
 	};
 }
 
-function ReadTheme( raw: unknown ): ProjectTheme {
+function ReadTheme( raw: unknown ): FProjectTheme {
 	if ( !IsObject( raw )
 		|| typeof raw["Kit"] !== "string"
 		|| typeof raw["Theme"] !== "string" ) {
@@ -353,7 +353,7 @@ function ReadTheme( raw: unknown ): ProjectTheme {
 	};
 }
 
-function ReadData( raw: unknown ): CseProject["Data"] {
+function ReadData( raw: unknown ): FCseProject["Data"] {
 	if ( raw !== undefined && !Array.isArray( raw ) ) {
 		throw new ProjectError( "Data must be a list" );
 	}
@@ -385,7 +385,7 @@ function ReadData( raw: unknown ): CseProject["Data"] {
 	return assets;
 }
 
-function ReadInput( raw: unknown ): CseProject["Input"] {
+function ReadInput( raw: unknown ): FCseProject["Input"] {
 	const record = IsObject( raw ) ? raw : {};
 
 	if ( record["Manifests"] !== undefined
@@ -431,7 +431,7 @@ function ReadInput( raw: unknown ): CseProject["Input"] {
 }
 
 /** Reads a .cseplugin; throws "Not a plugin file: ..." with what is wrong. */
-export function ParsePlugin( text: string ): CsePlugin {
+export function ParsePlugin( text: string ): FCsePlugin {
 	let raw: unknown;
 
 	try {
@@ -474,12 +474,12 @@ export function ParsePlugin( text: string ): CsePlugin {
  * A .cseproject's text: a module's dependencies are left out when it has none
  * listed (its rules file says them).
  */
-export function SerializeProject( project: CseProject ): string {
+export function SerializeProject( project: FCseProject ): string {
 	const modules = project.Modules.map( ( module ) => {
 		if ( module.Dependencies.length > 0 ) {
 			return module;
 		}
-		const rest: Partial<ProjectModule> = { ...module };
+		const rest: Partial<FProjectModule> = { ...module };
 
 		delete rest.Dependencies;
 		return rest;
@@ -487,3 +487,15 @@ export function SerializeProject( project: CseProject ): string {
 
 	return `${ JSON.stringify( { ...project, Modules: modules }, null, 2 ) }\n`;
 }
+
+/** @deprecated Use FCseProject. */
+export type { FCseProject as CseProject };
+
+/** @deprecated Use FCsePlugin. */
+export type { FCsePlugin as CsePlugin };
+
+/** @deprecated Use FProjectModule. */
+export type { FProjectModule as ProjectModule };
+
+/** @deprecated Use FProjectTheme. */
+export type { FProjectTheme as ProjectTheme };

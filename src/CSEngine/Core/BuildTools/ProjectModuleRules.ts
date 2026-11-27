@@ -4,7 +4,7 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	type CsePlugin, type CseProject, type ProjectModule,
+	type FCsePlugin, type FCseProject, type FProjectModule,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import {
 	CheckModuleGraph, CoreModuleName, EnabledModules, EngineModuleNames,
@@ -92,9 +92,9 @@ export const ModuleSources: Readonly<Record<string, readonly string[]>> =
  * startup); ones that aren't installed are left to it to report.
  */
 export function EnabledPlugins(
-	project: CseProject,
-	installed: readonly CsePlugin[],
-): CsePlugin[] {
+	project: FCseProject,
+	installed: readonly FCsePlugin[],
+): FCsePlugin[] {
 	const wanted = new Map<string, boolean>();
 
 	for ( const plugin of installed ) {
@@ -105,7 +105,7 @@ export function EnabledPlugins(
 	for ( const reference of project.Plugins ) {
 		wanted.set( reference.Name, reference.Enabled );
 	}
-	const out: CsePlugin[] = [];
+	const out: FCsePlugin[] = [];
 	const Enable = ( name: string ): void => {
 		const plugin = installed.find( ( p ) => p.Name === name );
 
@@ -261,7 +261,7 @@ export async function ProjectRules(
 
 /** Whether a module can participate in this build target. */
 export function ModuleAllowed(
-	module: ProjectModule,
+	module: FProjectModule,
 	target: ModuleRulesTarget,
 ): boolean {
 	return module.Type === "Runtime" || target.Target === "Editor"

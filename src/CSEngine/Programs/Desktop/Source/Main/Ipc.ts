@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { IpcMain } from "electron";
-import type { ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
+import type { FProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import type { CSDesignerService, FDocumentToSave } from "./DesignerService";
 import type { CSProjectsService } from "./ProjectsService";
 import type { CSSolutionService } from "./SolutionService";
@@ -83,7 +83,7 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDes
 	ipc.handle(DesignerChannels.CodeFiles, (_event, file: string) => Answer(() => service.CodeFiles(file)));
 	ipc.handle(DesignerChannels.CodeRead, (_event, file: string, path: string) => Answer(() => service.ReadCode(file, path)));
 	ipc.handle(DesignerChannels.CodeWrite, (_event, file: string, path: string, text: string) => Answer(() => service.WriteCode(file, path, text)));
-	ipc.handle(DesignerChannels.SetTheme, (_event, file: string, theme: ProjectTheme) => Answer(() => service.SetTheme(file, theme)));
+	ipc.handle(DesignerChannels.SetTheme, (_event, file: string, theme: FProjectTheme) => Answer(() => service.SetTheme(file, theme)));
 	ipc.handle(DesignerChannels.Folders, (_event, file: string) => Answer(() => service.Folders(file)));
 	ipc.handle(DesignerChannels.MakeFolder, (_event, file: string, folder: string) => Answer(() => service.MakeFolder(file, folder)));
 	ipc.handle(DesignerChannels.MoveDocument, (_event, file: string, id: string, folder: string) => Answer(() => service.MoveDocument(file, id, folder)));

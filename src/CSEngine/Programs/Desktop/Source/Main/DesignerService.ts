@@ -4,7 +4,7 @@
 import { CompileProjectComponents, type ComponentBundle } from "../../../../Core/BuildTools/ProjectComponents";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { ParseProject, SerializeProject, type ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
+import { ParseProject, SerializeProject, type FProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest, type UiManifestEntry } from "../../../../Modules/Engine/UI/Source/Documents/UiManifest.ts";
 
 /** A project as the UI designer sees it: its name and the UI documents its manifest lists. */
@@ -15,7 +15,7 @@ export interface FDesignerProject {
 	/** Folders under the UI folder, so an empty one still shows in the document tree. */
 	Folders: string[];
 	/** The theme the game draws its documents in (none: the engine's). */
-	Theme?: ProjectTheme;
+	Theme?: FProjectTheme;
 }
 
 /** A document to save: its layout file, and the UiScript class generated from its node graph (when it has one). */
@@ -66,7 +66,7 @@ export class CSDesignerService {
 	}
 
 	/** Makes `theme` the one the game draws its documents in (Ui.Theme of the .cseproject); one that isn't a theme is refused. */
-	public SetTheme(projectFile: string, theme: ProjectTheme): void {
+	public SetTheme(projectFile: string, theme: FProjectTheme): void {
 		const { project } = this.ProjectInternal(projectFile);
 		const text = SerializeProject({ ...project, Ui: { ...project.Ui, Theme: theme } });
 		ParseProject(text); // checks it before anything is written

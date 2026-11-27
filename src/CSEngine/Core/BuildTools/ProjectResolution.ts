@@ -4,14 +4,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
-	ParseProject, type CseProject,
+	ParseProject, type FCseProject,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import { FindProject } from "./Projects.ts";
 
 export interface ResolvedProject {
 	File: string;
 	Directory: string;
-	Project: CseProject;
+	Project: FCseProject;
 }
 
 /** The single .cseproject of a folder. */

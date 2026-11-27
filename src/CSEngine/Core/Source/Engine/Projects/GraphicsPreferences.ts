@@ -3,21 +3,21 @@
 
 /** Optional project defaults, read from Content/Graphics.json at build time. */
 export const GraphicsPath = "Content/Graphics.json";
-export interface GraphicsPreferences {
+export interface FGraphicsPreferences {
 	FileVersion: 1;
 	Antialias: "fxaa" | "off";
 	Shadows: boolean;
 	SdfOcclusion: boolean;
 }
-export const DefaultGraphics: Readonly<GraphicsPreferences> = {
+export const DefaultGraphics: Readonly<FGraphicsPreferences> = {
 	FileVersion: 1,
 	Antialias: "fxaa",
 	Shadows: true,
 	SdfOcclusion: true,
 };
 
-export function ParseGraphicsPreferences( text: string ): GraphicsPreferences {
-	const raw = JSON.parse( text ) as GraphicsPreferences;
+export function ParseGraphicsPreferences( text: string ): FGraphicsPreferences {
+	const raw = JSON.parse( text ) as FGraphicsPreferences;
 
 	if ( !raw
 		|| raw.FileVersion !== 1
@@ -31,3 +31,6 @@ export function ParseGraphicsPreferences( text: string ): GraphicsPreferences {
 	}
 	return raw;
 }
+
+/** @deprecated Use FGraphicsPreferences. */
+export type { FGraphicsPreferences as GraphicsPreferences };
