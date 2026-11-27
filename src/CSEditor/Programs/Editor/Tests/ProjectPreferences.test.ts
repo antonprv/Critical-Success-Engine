@@ -426,7 +426,7 @@ it.each([["training", "arena"], ["deleted", "arena"], ["training", ""]])("replac
 	rejectSave = false;
 	expect(await preferences.Save()).toBe(true);
 	expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
-	const post = fetch.mock.calls.findLast(([, init]) => init?.method === "POST");
+	const post = fetch.mock.calls.filter(([, init]) => init?.method === "POST").at(-1);
 	expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ Path: settings, Expected: original,
 		Text: expect.any(String),
 	});
@@ -441,7 +441,7 @@ it.each([["training", "arena"], ["deleted", "arena"], ["training", ""]])("replac
 		first.Options.splice(0);
 		expect(first.SelectedOption).toBeNull();
 		expect(await preferences.Save()).toBe(true);
-		const automatic = fetch.mock.calls.findLast(([, init]) => init?.method === "POST");
+		const automatic = fetch.mock.calls.filter(([, init]) => init?.method === "POST").at(-1);
 		expect(JSON.parse(JSON.parse(String(automatic?.[1]?.body)).Text).LoadFirst).toBe("");
 	}
 });

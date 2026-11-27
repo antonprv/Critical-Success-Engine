@@ -1699,6 +1699,12 @@ describe("editor shell", () => {
 			browser.Events.Emit("inspectMap", other);
 			await flushPromises();
 			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
+			inspector.Events.Emit("sceneCommand", "unrecognized");
+			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
+			inspector.Events.Emit("sceneCommand", "create");
+			expect(inspector.Properties["mapPreview"]).toBe("");
+			inspector.Events.Emit("updateMapPreview", other);
+			expect(preview()).toEqual({ path: other, error: "Open this map in the Scene viewport before updating its preview." });
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
