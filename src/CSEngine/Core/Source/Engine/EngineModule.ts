@@ -23,7 +23,7 @@ import { CLight } from "./Components/Light";
 import { CMaterial } from "./Components/Material";
 import { CMeshRenderer } from "./Components/MeshRenderer";
 import { CHudText, CSpinner } from "./Gameplay/PresentationScripts";
-import { SceneRegistry } from "./Scenes/SceneRegistry";
+import { CSSceneRegistry } from "./Scenes/SceneRegistry";
 
 /**
  * The engine's own module: the services game modules reach through
@@ -34,7 +34,7 @@ export default class EngineModule extends CSModule {
 	 * The scenes the game offers (the pause menu lists them; the first loads at
 	 * startup).
 	 */
-	public readonly Scenes = new SceneRegistry( true );
+	public readonly Scenes = new CSSceneRegistry( true );
 
 	/**
 	 * Plugin messages between this thread and the other side (the game logic

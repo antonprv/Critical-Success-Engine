@@ -5,7 +5,7 @@ import { TaskCompletionSource } from "@cse/task";
 import { Logger } from "../../Logging/Logger";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneManager } from "../Scenes/SceneManager";
-import type { SceneRegistry } from "../Scenes/SceneRegistry";
+import type { CSSceneRegistry } from "../Scenes/SceneRegistry";
 import type { CSPhysicsService } from "../Services/PhysicsService";
 import type { CSUiService } from "../Services/UiService";
 
@@ -20,7 +20,7 @@ export class CSGameStartup {
 	private _physicsReadyResolve: ( () => void ) | null = null;
 
 	public constructor(
-		private readonly _registry: SceneRegistry,
+		private readonly _registry: CSSceneRegistry,
 		private readonly _ui: CSUiService,
 		private readonly _physics: CSPhysicsService,
 		private readonly _scenes: SceneManager,

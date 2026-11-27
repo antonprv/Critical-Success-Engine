@@ -722,3 +722,8 @@ it( "preserves the legacy entity world constructor", async () => {
 	const api = await import( "../Source/Engine/Core/EntityWorld" );
 	expect( api.EntityWorld ).toBe( api.CSEntityWorld );
 } );
+
+it( "preserves the legacy scene registry constructor", async () => {
+	const api = await import( "../Source/Engine/Scenes/SceneRegistry" );
+	expect( api.SceneRegistry ).toBe( api.CSSceneRegistry );
+} );

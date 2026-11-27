@@ -8,7 +8,7 @@ import { Trace } from "../Diagnostics/Trace";
 import type { IEngineContext } from "../Core/EngineContext";
 import type { FSceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
-import type { SceneRegistry } from "./SceneRegistry";
+import type { CSSceneRegistry } from "./SceneRegistry";
 import { CSMapLoader } from "./CSMapLoader";
 import { IMapLoader } from "../DI/Contracts";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
@@ -31,7 +31,7 @@ export interface FScenePoseSnapshot {
  * back.
  */
 export class SceneManager {
-	private readonly _registry: SceneRegistry;
+	private readonly _registry: CSSceneRegistry;
 
 	private _engine!: IEngineContext;
 
@@ -44,7 +44,7 @@ export class SceneManager {
 	private _authoredEntityIds: number[] | null = null;
 
 	public constructor(
-		registry: SceneRegistry,
+		registry: CSSceneRegistry,
 		public readonly MapLoader = new CSMapLoader( [], "" ),
 	) {
 		this._registry = registry;

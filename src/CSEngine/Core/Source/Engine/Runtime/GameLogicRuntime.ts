@@ -26,7 +26,7 @@ import type {
 import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
 import { CSEntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
-import type { SceneRegistry } from "../Scenes/SceneRegistry";
+import type { CSSceneRegistry } from "../Scenes/SceneRegistry";
 import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
 import type { CSAudioService } from "../Services/AudioService";
 import { CSInputService } from "../Services/InputService";
@@ -156,7 +156,7 @@ export class CSGameLogicRuntime {
 
 	public constructor(
 		ports: FGameLogicPorts,
-		registry: SceneRegistry,
+		registry: CSSceneRegistry,
 		channels: CSChannelHub = new CSChannelHub(),
 		input: FProjectInput = { Manifests: {}, Default: "" },
 		storage: CSSettingsStorage = new CSSettingsStorage( new CSMemoryBackend() ),

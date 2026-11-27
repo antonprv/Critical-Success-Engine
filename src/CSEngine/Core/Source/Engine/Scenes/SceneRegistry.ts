@@ -13,7 +13,7 @@ type FSceneInfo = Pick<FSceneManifest, "id" | "name" | "description">;
  * Scenes available in the menu, in registration order (the first one is loaded
  * at startup).
  */
-export class SceneRegistry {
+export class CSSceneRegistry {
 	private readonly _scenes = new Map<string, FSceneManifest>();
 
 	private readonly _maps = new Map<string, FMapAsset>();
@@ -116,3 +116,6 @@ export class SceneRegistry {
 		};
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSSceneRegistry}. */
+export { CSSceneRegistry as SceneRegistry };
