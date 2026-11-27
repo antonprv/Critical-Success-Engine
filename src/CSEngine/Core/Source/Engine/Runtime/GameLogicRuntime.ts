@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { DataStream } from "@cse/datastream";
-import type { Installer } from "@cse/di";
+import type { CSInstaller } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
 import {
@@ -161,7 +161,7 @@ export class GameLogicRuntime {
 		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),
 		scripts: ScriptsLoader | null = null,
-		installers: readonly Installer<EngineContext>[] = [],
+		installers: readonly CSInstaller<EngineContext>[] = [],
 		maps: readonly FMapAsset[] = [],
 	) {
 		this._ports = ports;

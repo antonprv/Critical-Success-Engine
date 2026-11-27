@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ModuleInterface, ModuleManager } from "@cse/core/modules";
-import { Contract, Installer, type ContainerBuilder } from "@cse/di";
+import { Contract, CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { GameUi, type UiChannels } from "./GameUi";
 
 export { GameUi, UiChannel } from "./GameUi";
@@ -27,8 +27,8 @@ export type IGameUi = { [K in keyof GameUi]: GameUi[K] };
 export const IGameUi = Contract<IGameUi>("IGameUi");
 
 /** Binds IGameUi to the UI plugin's GameUi: a game's installer installs it next to the engine's. */
-export class GameUiInstaller extends Installer {
-	public InstallBindings(builder: ContainerBuilder): void {
+export class GameUiInstaller extends CSInstaller {
+	public InstallBindings(builder: CSContainerBuilder): void {
 		builder.Bind(IGameUi).FromFactory(() => GetGameUi()).AsSingle();
 	}
 }

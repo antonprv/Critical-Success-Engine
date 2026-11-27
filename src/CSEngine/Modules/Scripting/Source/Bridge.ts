@@ -3,7 +3,7 @@
 
 import { Cross } from "@cse/datastream";
 import {
-	Contract, CSharpBindings, InjectWith, type Container,
+	Contract, CSharpBindings, InjectWith, type CSContainer,
 } from "@cse/di";
 import {
 	LocalAreas, SlotReader, SlotWriter, type SlotAreas,
@@ -486,7 +486,7 @@ function EntityOf( target: object ): number {
 export function FromCSharp<T>( contract: Contract<T> ) {
 	return InjectWith(
 		contract,
-		( container: Container, target: object ): T => {
+		( container: CSContainer, target: object ): T => {
 			let bridge: ScriptBridge;
 
 			try {

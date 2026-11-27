@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Contract } from "@cse/di";
+import type { TContract } from "@cse/di";
 import {
 	ImplementsContract, LogLevel,
 	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
@@ -65,7 +65,7 @@ export async function StartGameScripts(
  */
 function ImplementationFor(
 	context: EngineContext,
-	contract: Contract<unknown>,
+	contract: TContract<unknown>,
 	entity: number,
 ): object | null {
 	for ( const component of context.World.Get( entity )?.Components ?? [] ) {

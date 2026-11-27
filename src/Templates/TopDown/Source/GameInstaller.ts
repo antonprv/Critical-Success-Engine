@@ -4,12 +4,12 @@
 // plugin's IGameUi and the game's own services. Split it into more installers
 // as the game grows: builder.Install( new EnemiesInstaller() ).
 
-import { Installer, type ContainerBuilder } from "@cse/di";
+import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import type { EngineContext } from "@cse/core/Engine/Core/EngineContext";
 import { GameUiInstaller } from "@cse/ui/game";
 
-export class GameInstaller extends Installer<EngineContext> {
-	public InstallBindings( builder: ContainerBuilder ): void {
+export class GameInstaller extends CSInstaller<EngineContext> {
+	public InstallBindings( builder: CSContainerBuilder ): void {
 		// the UI plugin's GameUi, as IGameUi
 		builder.Install( new GameUiInstaller() );
 		// the game's own services, by contract:

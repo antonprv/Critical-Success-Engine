@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ContainerBuilder, type Container, type Installer,
+	CSContainerBuilder, type CSContainer, type CSInstaller,
 } from "@cse/di";
 import type { EngineContext } from "../Core/EngineContext";
 import { EngineInstaller } from "./EngineInstaller";
@@ -14,16 +14,16 @@ import { EngineInstaller } from "./EngineInstaller";
  * current one.
  */
 export class EngineContainers {
-	public readonly Root: Container;
+	public readonly Root: CSContainer;
 
-	private _scene: Container | null = null;
+	private _scene: CSContainer | null = null;
 
 	public constructor(
 		private readonly _engine: EngineContext,
-		installers: readonly Installer<EngineContext>[],
-		modules: readonly Installer<EngineContext>[] = [],
+		installers: readonly CSInstaller<EngineContext>[],
+		modules: readonly CSInstaller<EngineContext>[] = [],
 	) {
-		const builder = new ContainerBuilder();
+		const builder = new CSContainerBuilder();
 		builder.Install( new EngineInstaller(), _engine );
 		// the engine modules' (the build's: their parts bring them), then the
 		// game's
@@ -34,14 +34,14 @@ export class EngineContainers {
 	}
 
 	/** The scene's container, or the root when the scene has no installer. */
-	public get Current(): Container {
+	public get Current(): CSContainer {
 		return this._scene ?? this.Root;
 	}
 
 	/**
 	 * A new scene: the last one's container goes, this one's (if any) comes.
 	 */
-	public BeginScene( installer: Installer<EngineContext> | undefined ): void {
+	public BeginScene( installer: CSInstaller<EngineContext> | undefined ): void {
 		this._scene?.Dispose();
 		this._scene = installer
 			? this.Root.CreateChild(

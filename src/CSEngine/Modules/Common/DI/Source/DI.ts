@@ -453,3 +453,6 @@ export { CSBindingBuilder as BindingBuilder };
 
 /** @deprecated Use FInjection. */
 export type { FInjection as Injection };
+
+/** The type of a runtime contract key. */
+export type TContract<T> = Contract<T>;

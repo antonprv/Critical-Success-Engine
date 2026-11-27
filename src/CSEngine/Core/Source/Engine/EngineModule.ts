@@ -10,7 +10,7 @@ import {
 	UiManifest,
 	UiComponents,
 } from "virtual:cse/project";
-import type { Installer } from "@cse/di";
+import type { CSInstaller } from "@cse/di";
 import { ChannelHub } from "./Core/Channels";
 import type { EngineContext } from "./Core/EngineContext";
 import type { ProjectInput } from "./Input/InputActions";
@@ -39,7 +39,7 @@ export default class EngineModule extends ModuleInterface {
 	 * The game's DI installers (its GameInstaller, from the primary module's
 	 * StartupModule): installed into the root container, after the engine's.
 	 */
-	public readonly Installers: Installer<EngineContext>[] = [];
+	public readonly Installers: CSInstaller<EngineContext>[] = [];
 
 	/**
 	 * The project's UI documents: its manifest and how to read a document (the

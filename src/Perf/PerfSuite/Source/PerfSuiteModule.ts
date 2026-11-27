@@ -7,11 +7,11 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
-import { Installer, type ContainerBuilder } from "@cse/di";
+import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { PerfScenes } from "./Scenes/PerfScenes";
 
-class PerfInstaller extends Installer {
-	public InstallBindings( builder: ContainerBuilder ): void {
+class PerfInstaller extends CSInstaller {
+	public InstallBindings( builder: CSContainerBuilder ): void {
 		builder.Install( new GameUiInstaller() );
 	}
 }

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Installer, type ContainerBuilder } from "@cse/di";
+import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import type { EngineContext } from "../Core/EngineContext";
 import {
 	IDataAssets, IDataStream, IInputSubsystem, IMapLoader, IRenderSubsystem,
@@ -15,9 +15,9 @@ import {
  * modules' installers (Source/Modules/<Module>/Installer.ts: only the ones the
  * build has), then the game's.
  */
-export class EngineInstaller extends Installer<EngineContext> {
+export class EngineInstaller extends CSInstaller<EngineContext> {
 	public InstallBindings(
-		builder: ContainerBuilder,
+		builder: CSContainerBuilder,
 		engine: EngineContext,
 	): void {
 		builder.Bind( IInputSubsystem ).FromFactory( () => engine.Input )

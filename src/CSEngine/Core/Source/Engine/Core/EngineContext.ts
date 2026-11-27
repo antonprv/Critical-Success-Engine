@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { DataStream } from "@cse/datastream";
-import type { Container } from "@cse/di";
+import type { CSContainer } from "@cse/di";
 import type { ScriptRuntime } from "@cse/scripting";
 import type { DataAssets } from "../Data/DataAsset";
 import type { SettingsStorage } from "../Storage/SettingsStorage";
@@ -85,5 +85,5 @@ export interface EngineContext {
 	 * Awake): the current scene's, falling back to the game's root container;
 	 * null where nothing installed one (a bare test world).
 	 */
-	readonly Container: Container | null;
+	readonly Container: CSContainer | null;
 }

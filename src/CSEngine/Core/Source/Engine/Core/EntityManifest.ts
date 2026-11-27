@@ -3,7 +3,7 @@
 
 import type { ProbeLightingSource } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { SdfSceneSource } from "../Scenes/SdfSceneCoordinates";
-import type { Installer } from "@cse/di";
+import type { CSInstaller } from "@cse/di";
 import type { Component, ComponentConstructor } from "./Component";
 import type { EngineContext } from "./EngineContext";
 import type { QuatTuple } from "../Math/Quat";
@@ -89,7 +89,7 @@ export interface SceneManifest {
 	 * The scene's own DI bindings: a child container of the game's, for as
 	 * long as the scene is loaded.
 	 */
-	installer?: Installer<EngineContext>;
+	installer?: CSInstaller<EngineContext>;
 	/** The scene's SDF world (its baked base and how it is meshed). */
 	sdf?: SdfSceneSource;
 	entities: EntityManifest[];
