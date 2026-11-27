@@ -136,7 +136,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public QuickDictionary( ref Buffer<TKey> initialKeySpan, ref Buffer<TValue> initialValueSpan, ref Buffer<int> initialTableSpan, TEqualityComparer comparer, int tablePowerOffset = 2 )
 		{
-			ValidateSpanCapacity( ref initialKeySpan, ref initialValueSpan, ref initialTableSpan );
+			ValidateSpanCapacityInternal( ref initialKeySpan, ref initialValueSpan, ref initialTableSpan );
 			Keys = initialKeySpan;
 			Values = initialValueSpan;
 			Table = initialTableSpan;
@@ -145,7 +145,7 @@ namespace CSPhysics.Utilities.Collections
 			TablePowerOffset = tablePowerOffset;
 			EqualityComparer = comparer;
 			Debug.Assert( EqualityComparer != null );
-			ValidateTableIsCleared( ref initialTableSpan );
+			ValidateTableIsClearedInternal( ref initialTableSpan );
 		}
 
 		/// <summary>
@@ -217,8 +217,8 @@ namespace CSPhysics.Utilities.Collections
 		public void Resize( ref Buffer<TKey> newKeySpan, ref Buffer<TValue> newValueSpan, ref Buffer<int> newTableSpan,
 			out Buffer<TKey> oldKeySpan, out Buffer<TValue> oldValueSpan, out Buffer<int> oldTableSpan )
 		{
-			ValidateSpanCapacity( ref newKeySpan, ref newValueSpan, ref newTableSpan );
-			ValidateTableIsCleared( ref newTableSpan );
+			ValidateSpanCapacityInternal( ref newKeySpan, ref newValueSpan, ref newTableSpan );
+			ValidateTableIsClearedInternal( ref newTableSpan );
 			var oldDictionary = this;
 			Keys = newKeySpan;
 			Values = newValueSpan;
@@ -427,7 +427,7 @@ namespace CSPhysics.Utilities.Collections
 		public bool FindOrAllocateSlotUnsafely( ref TKey key, out int slotIndex )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			if ( GetTableIndices( ref key, out int tableIndex, out slotIndex ) )
 				return true;
 			//It wasn't in the dictionary. Allocate it!
@@ -505,7 +505,7 @@ namespace CSPhysics.Utilities.Collections
 		public bool AddAndReplaceUnsafely( ref TKey key, in TValue value )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
@@ -546,7 +546,7 @@ namespace CSPhysics.Utilities.Collections
 		public bool AddUnsafely( ref TKey key, in TValue value )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			if ( GetTableIndices( ref key, out int tableIndex, out int elementIndex ) )
 			{
 				//Already present!
@@ -815,7 +815,7 @@ namespace CSPhysics.Utilities.Collections
 			}
 		}
 		[Conditional( "DEBUG" )]
-		static void ValidateSpanCapacity( ref Buffer<TKey> keySpan, ref Buffer<TValue> valueSpan, ref Buffer<int> tableSpan )
+		static void ValidateSpanCapacityInternal( ref Buffer<TKey> keySpan, ref Buffer<TValue> valueSpan, ref Buffer<int> tableSpan )
 		{
 			Debug.Assert( tableSpan.Length >= keySpan.Length, "The table span must be at least as large as the key span." );
 			Debug.Assert( valueSpan.Length >= keySpan.Length, "The value span must be at least as large as the key span." );
@@ -826,12 +826,12 @@ namespace CSPhysics.Utilities.Collections
 		private void ValidateInternal()
 		{
 			Debug.Assert( Keys.Length != 0 && Values.Length != 0 && Table.Length != 0, "The QuickDictionary must have its internal buffers and pools available; default-constructed or disposed QuickDictionary should not be used." );
-			ValidateSpanCapacity( ref Keys, ref Values, ref Table );
+			ValidateSpanCapacityInternal( ref Keys, ref Values, ref Table );
 		}
 
 
 		[Conditional( "DEBUG" )]
-		void ValidateUnsafeAdd()
+		void ValidateUnsafeAddInternal()
 		{
 			Debug.Assert( Count < Keys.Length, "Unsafe adders can only be used if the capacity is guaranteed to hold the new size." );
 		}
@@ -839,7 +839,7 @@ namespace CSPhysics.Utilities.Collections
 
 
 		[Conditional( "DEBUG" )]
-		void ValidateTableIsCleared( ref Buffer<int> span )
+		void ValidateTableIsClearedInternal( ref Buffer<int> span )
 		{
 			for ( int i = 0; i < span.Length; ++i )
 			{

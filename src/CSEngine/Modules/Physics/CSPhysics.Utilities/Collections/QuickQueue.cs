@@ -72,7 +72,7 @@ namespace CSPhysics.Utilities.Collections
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			get
 			{
-				ValidateIndex( index );
+				ValidateIndexInternal( index );
 				return ref Span[ GetBackingArrayIndex( index ) ];
 			}
 		}
@@ -96,7 +96,7 @@ namespace CSPhysics.Utilities.Collections
 			CapacityMask = GetCapacityMask( Span.Length );
 			FirstIndex = 0;
 			LastIndex = CapacityMask;
-			ValidateSpanCapacity( ref initialSpan, CapacityMask );
+			ValidateSpanCapacityInternal( ref initialSpan, CapacityMask );
 		}
 		/// <summary>
 		/// Creates a new queue.
@@ -111,7 +111,7 @@ namespace CSPhysics.Utilities.Collections
 			CapacityMask = GetCapacityMask( Span.Length );
 			FirstIndex = 0;
 			LastIndex = CapacityMask;
-			ValidateSpanCapacity( ref Span, CapacityMask );
+			ValidateSpanCapacityInternal( ref Span, CapacityMask );
 		}
 
 
@@ -219,7 +219,7 @@ namespace CSPhysics.Utilities.Collections
 		public ref T EnqueueUnsafely()
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			++Count;
 			return ref Span[ ( LastIndex = ( ( LastIndex + 1 ) & CapacityMask ) ) ];
 		}
@@ -233,7 +233,7 @@ namespace CSPhysics.Utilities.Collections
 		public ref T EnqueueFirstUnsafely()
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			++Count;
 			return ref Span[ ( FirstIndex = ( ( FirstIndex - 1 ) & CapacityMask ) ) ];
 		}
@@ -429,7 +429,7 @@ namespace CSPhysics.Utilities.Collections
 		public void RemoveAt( int queueIndex )
 		{
 			ValidateInternal();
-			ValidateIndex( queueIndex );
+			ValidateIndexInternal( queueIndex );
 			var arrayIndex = GetBackingArrayIndex( queueIndex );
 			if ( LastIndex == arrayIndex )
 			{
@@ -550,20 +550,20 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateIndex( int index )
+		void ValidateIndexInternal( int index )
 		{
 			Debug.Assert( index >= 0 && index < Count, "Index must be nonnegative and less than the number of elements in the queue." );
 		}
 
 		[Conditional( "DEBUG" )]
-		static void ValidateSpanCapacity( ref Buffer<T> span, int capacityMask )
+		static void ValidateSpanCapacityInternal( ref Buffer<T> span, int capacityMask )
 		{
 			Debug.Assert( ( 1 << BitOperations.Log2( (uint)span.Length ) ) - 1 == capacityMask,
 				"Capacity mask should be the largest power of 2 that fits in the allocated span, minus one. This is necessary for efficient modulo operations." );
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateUnsafeAdd()
+		void ValidateUnsafeAddInternal()
 		{
 			Debug.Assert( Count <= CapacityMask, "Unsafe adders can only be used if the capacity is guaranteed to hold the new size." );
 		}
@@ -572,7 +572,7 @@ namespace CSPhysics.Utilities.Collections
 		private void ValidateInternal()
 		{
 			Debug.Assert( Span.Length > 0, "Any QuickQueue in use should have a nonzero length Span. Was this instance default constructed without further initialization?" );
-			ValidateSpanCapacity( ref Span, CapacityMask );
+			ValidateSpanCapacityInternal( ref Span, CapacityMask );
 		}
 
 	}

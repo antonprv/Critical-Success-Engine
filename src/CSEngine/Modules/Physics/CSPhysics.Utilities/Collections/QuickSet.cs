@@ -83,7 +83,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public QuickSet( ref Buffer<T> initialSpan, ref Buffer<int> initialTableSpan, TEqualityComparer comparer, int tablePowerOffset = 2 )
 		{
-			ValidateSpanCapacity( ref initialSpan, ref initialTableSpan );
+			ValidateSpanCapacityInternal( ref initialSpan, ref initialTableSpan );
 			Span = initialSpan;
 			Table = initialTableSpan;
 			Count = 0;
@@ -91,7 +91,7 @@ namespace CSPhysics.Utilities.Collections
 			TablePowerOffset = tablePowerOffset;
 			EqualityComparer = comparer;
 			Debug.Assert( EqualityComparer != null );
-			ValidateTableIsCleared( ref initialTableSpan );
+			ValidateTableIsClearedInternal( ref initialTableSpan );
 		}
 
 		/// <summary>
@@ -157,8 +157,8 @@ namespace CSPhysics.Utilities.Collections
 		/// <param name="oldTableSpan">Previous span used for the table.</param>
 		public void Resize( ref Buffer<T> newSpan, ref Buffer<int> newTableSpan, out Buffer<T> oldSpan, out Buffer<int> oldTableSpan )
 		{
-			ValidateSpanCapacity( ref newSpan, ref newTableSpan );
-			ValidateTableIsCleared( ref newTableSpan );
+			ValidateSpanCapacityInternal( ref newSpan, ref newTableSpan );
+			ValidateTableIsClearedInternal( ref newTableSpan );
 			var oldSet = this;
 			Span = newSpan;
 			Table = newTableSpan;
@@ -333,7 +333,7 @@ namespace CSPhysics.Utilities.Collections
 			}
 
 			//It wasn't in the set. Add it!
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			Span[ Count ] = element;
 			//Use the encoding- all indices are offset by 1 since 0 represents 'empty'.
 			Table[ tableIndex ] = ++Count;
@@ -370,7 +370,7 @@ namespace CSPhysics.Utilities.Collections
 			}
 
 			//It wasn't in the set. Add it!
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			Span[ Count ] = element;
 			//Use the encoding- all indices are offset by 1 since 0 represents 'empty'.
 			Table[ tableIndex ] = ++Count;
@@ -625,7 +625,7 @@ namespace CSPhysics.Utilities.Collections
 			}
 		}
 		[Conditional( "DEBUG" )]
-		static void ValidateSpanCapacity( ref Buffer<T> span, ref Buffer<int> tableSpan )
+		static void ValidateSpanCapacityInternal( ref Buffer<T> span, ref Buffer<int> tableSpan )
 		{
 			Debug.Assert( tableSpan.Length >= span.Length, "The table span must be at least as large as the element span." );
 			Debug.Assert( ( tableSpan.Length & ( tableSpan.Length - 1 ) ) == 0, "QuickSets depend upon power of 2 backing table span sizes for efficient modulo operations." );
@@ -635,17 +635,17 @@ namespace CSPhysics.Utilities.Collections
 		private void ValidateInternal()
 		{
 			Debug.Assert( Span.Length != 0 && Table.Length != 0, "The QuickSet must have its internal buffers and pools available; default-constructed or disposed sets should not be used." );
-			ValidateSpanCapacity( ref Span, ref Table );
+			ValidateSpanCapacityInternal( ref Span, ref Table );
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateUnsafeAdd()
+		void ValidateUnsafeAddInternal()
 		{
 			Debug.Assert( Count < Span.Length, "Unsafe adders can only be used if the capacity is guaranteed to hold the new size." );
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateTableIsCleared( ref Buffer<int> span )
+		void ValidateTableIsClearedInternal( ref Buffer<int> span )
 		{
 			for ( int i = 0; i < span.Length; ++i )
 			{

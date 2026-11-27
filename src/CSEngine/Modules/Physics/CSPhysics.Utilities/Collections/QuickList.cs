@@ -46,7 +46,7 @@ namespace CSPhysics.Utilities.Collections
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			get
 			{
-				ValidateIndex( index );
+				ValidateIndexInternal( index );
 				return ref Span[ index ];
 			}
 		}
@@ -59,7 +59,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public unsafe T* GetPointer( int index )
 		{
-			ValidateIndex( index );
+			ValidateIndexInternal( index );
 			return Span.GetPointer( index );
 		}
 
@@ -178,7 +178,7 @@ namespace CSPhysics.Utilities.Collections
 		public void AddRangeUnsafely( Buffer<T> span, int start, int count )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd( count );
+			ValidateUnsafeAddInternal( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
 		}
@@ -229,7 +229,7 @@ namespace CSPhysics.Utilities.Collections
 		public void AddRangeUnsafely( Span<T> span, int start, int count )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd( count );
+			ValidateUnsafeAddInternal( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
 		}
@@ -280,7 +280,7 @@ namespace CSPhysics.Utilities.Collections
 		public void AddRangeUnsafely( ReadOnlySpan<T> span, int start, int count )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd( count );
+			ValidateUnsafeAddInternal( count );
 			SpanHelper.Copy( span, start, Span, Count, count );
 			Count += count;
 		}
@@ -328,7 +328,7 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public ref T AllocateUnsafely()
 		{
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			return ref Span[ Count++ ];
 		}
 
@@ -388,7 +388,7 @@ namespace CSPhysics.Utilities.Collections
 		public void AddUnsafely( in T element )
 		{
 			ValidateInternal();
-			ValidateUnsafeAdd();
+			ValidateUnsafeAddInternal();
 			AllocateUnsafely() = element;
 		}
 
@@ -547,7 +547,7 @@ namespace CSPhysics.Utilities.Collections
 		public void RemoveAt( int index )
 		{
 			ValidateInternal();
-			ValidateIndex( index );
+			ValidateIndexInternal( index );
 			--Count;
 			if ( index < Count )
 			{
@@ -566,7 +566,7 @@ namespace CSPhysics.Utilities.Collections
 		public void FastRemoveAt( int index )
 		{
 			ValidateInternal();
-			ValidateIndex( index );
+			ValidateIndexInternal( index );
 			--Count;
 			if ( index < Count )
 			{
@@ -723,7 +723,7 @@ namespace CSPhysics.Utilities.Collections
 
 
 		[Conditional( "DEBUG" )]
-		void ValidateIndex( int index )
+		void ValidateIndexInternal( int index )
 		{
 			Debug.Assert( index >= 0 && index < Count, "Index must be nonnegative and less than the number of elements in the list." );
 		}
@@ -735,12 +735,12 @@ namespace CSPhysics.Utilities.Collections
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateUnsafeAdd()
+		void ValidateUnsafeAddInternal()
 		{
 			Debug.Assert( Count < Span.Length, "Unsafe adders can only be used if the capacity is guaranteed to hold the new size." );
 		}
 		[Conditional( "DEBUG" )]
-		void ValidateUnsafeAdd( int elementsToAddCount )
+		void ValidateUnsafeAddInternal( int elementsToAddCount )
 		{
 			Debug.Assert( Count + elementsToAddCount <= Span.Length, "Unsafe adders can only be used if the capacity is guaranteed to hold the new size." );
 		}
