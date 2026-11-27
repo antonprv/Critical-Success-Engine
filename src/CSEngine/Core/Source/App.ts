@@ -81,8 +81,8 @@ async function Boot(): Promise<void> {
 
 	// Orchestrator's own module graph is tiny; the real network+parse cost
 	// happens inside the workers.
-	const { Orchestrator } = await import( "./Workers/Orchestrator" );
-	const orchestrator = new Orchestrator(
+	const { CSGameOrchestrator } = await import( "./Workers/Orchestrator" );
+	const orchestrator = new CSGameOrchestrator(
 		canvas,
 		__DEV__,
 		store,

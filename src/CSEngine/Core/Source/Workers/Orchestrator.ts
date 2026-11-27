@@ -15,7 +15,7 @@ import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
  * Composition root of the five workers. Holds no game state: gameplay belongs
  * in GameLogicWorker.
  */
-export class Orchestrator {
+export class CSGameOrchestrator {
 	private readonly _workers: CSGameWorkers;
 
 	private readonly _inputBridge: CSDomInputBridge;
@@ -141,3 +141,6 @@ export class Orchestrator {
 		this._workers.Dispose();
 	}
 }
+
+/** @deprecated Use CSGameOrchestrator. */
+export { CSGameOrchestrator as Orchestrator };

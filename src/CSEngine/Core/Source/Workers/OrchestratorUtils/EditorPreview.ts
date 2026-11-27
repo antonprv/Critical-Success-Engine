@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Orchestrator } from "../Orchestrator";
+import type { CSGameOrchestrator } from "../Orchestrator";
 
 /** Return the mouse to the editor before enabling its transport controls. */
 function ReleasePreviewPointer( document: Document ): Promise<void> {
@@ -24,7 +24,7 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
-	game: Pick<Orchestrator, "PauseFrames" | "ResumeFrames"
+	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames"
 		| "CaptureAuthoredPoses">,
 	page: Window = window,
 ): void {

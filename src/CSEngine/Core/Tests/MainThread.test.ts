@@ -1714,16 +1714,16 @@ describe( "GameWorkers and Orchestrator", () => {
 			+ "Dispose stops the workers",
 		async () => {
 			const {
-				Orchestrator,
+				CSGameOrchestrator,
 			} = await import( "../Source/Workers/Orchestrator" );
 			const store = new CSUiStore();
-			const orchestrator = new Orchestrator( Canvas(), false, store );
+			const orchestrator = new CSGameOrchestrator( Canvas(), false, store );
 			expect( FakeWorker.created ).toHaveLength( 6 );
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
 			expect( orchestrator.Console ).toBeNull();
 			// a dev build: the developer console, linked to every worker; it lets go of held keys
 			const { CSChannelHub } = await import( "../Source/Engine/Core/Channels" );
-			const dev = new Orchestrator( Canvas(), true, new CSUiStore(), new CSChannelHub(), true );
+			const dev = new CSGameOrchestrator( Canvas(), true, new CSUiStore(), new CSChannelHub(), true );
 
 			expect( ( await dev.Console! ).Hub.Threads ).toBe( 7 );
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
@@ -1732,7 +1732,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( EInputEvtType.ReleaseAll );
 			dev.Dispose();
 			// no engine channels (no plugin): the console without the game's cheats
-			const bare = new Orchestrator( Canvas(), true, new CSUiStore(), undefined, true );
+			const bare = new CSGameOrchestrator( Canvas(), true, new CSUiStore(), undefined, true );
 
 			expect( ( await bare.Console! ).Console.Manager.Complete( "god" ) ).toEqual( [] );
 			bare.Dispose();
@@ -1740,7 +1740,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			const flags = globalThis as { __CSE_CONSOLE__?: boolean; };
 
 			flags.__CSE_CONSOLE__ = false;
-			const prod = new Orchestrator( Canvas(), false, new CSUiStore(), undefined, true );
+			const prod = new CSGameOrchestrator( Canvas(), false, new CSUiStore(), undefined, true );
 
 			flags.__CSE_CONSOLE__ = true;
 			expect( prod.Console ).toBeNull();
@@ -1754,8 +1754,8 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	describe( "Orchestrator request ownership", () => {
 		async function Start() {
-			const { Orchestrator } = await import( "../Source/Workers/Orchestrator" );
-			const orchestrator = new Orchestrator( Canvas(), false, new CSUiStore() );
+			const { CSGameOrchestrator } = await import( "../Source/Workers/Orchestrator" );
+			const orchestrator = new CSGameOrchestrator( Canvas(), false, new CSUiStore() );
 			const worker = FakeWorker.created.find( item => item.url.pathname.endsWith( "GameLogicWorker.ts" ) )!;
 			onTestFinished( () => orchestrator.Dispose() );
 
@@ -1897,7 +1897,7 @@ describe( "App.ts (page bootstrap)", () => {
 			} );
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
-				() => ( { Orchestrator: vi.fn( function ( ...args: unknown[] ) {
+				() => ( { CSGameOrchestrator: vi.fn( function ( ...args: unknown[] ) {
 					created.push( args );
 					return { Shutdown: shutdown };
 				} ) } ),
@@ -1966,7 +1966,7 @@ describe( "App.ts (page bootstrap)", () => {
 			const orchestrator = vi.fn();
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
-				() => ( { Orchestrator: orchestrator } ),
+				() => ( { CSGameOrchestrator: orchestrator } ),
 			);
 			/**
 			 * Starts the page and waits until its bootstrap is done (nothing of
@@ -2033,7 +2033,7 @@ describe( "App.ts (page bootstrap)", () => {
 			const log = SilenceConsole();
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
-				() => ( { Orchestrator: vi.fn() } ),
+				() => ( { CSGameOrchestrator: vi.fn() } ),
 			);
 			vi.doMock( "../Source/Project", async ( original ) => {
 				const real = await original<
@@ -2086,7 +2086,7 @@ describe( "App.ts (page bootstrap)", () => {
 			const log = SilenceConsole();
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
-				() => ( { Orchestrator: vi.fn( function () {
+				() => ( { CSGameOrchestrator: vi.fn( function () {
 					throw new Error( "no Worker support" );
 				} ) } ),
 			);

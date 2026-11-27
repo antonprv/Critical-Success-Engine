@@ -10,7 +10,8 @@ import { Ent } from "../Source/Engine/Core/EntityManifest";
 import type { FScenePoseSnapshot } from
 	"../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { Orchestrator } from "../Source/Workers/Orchestrator";
+import { CSGameOrchestrator } from "../Source/Workers/Orchestrator";
+import * as OrchestratorApi from "../Source/Workers/Orchestrator";
 import type { FMainToGameLogicMessage } from
 	"../Source/Workers/Protocol/GameLogicProtocol";
 import { LinkEditorPreview } from
@@ -22,6 +23,12 @@ import GameHost from
 import { Harness } from "./Harness";
 
 const GameOrigin = "http://127.0.0.1:4321";
+
+it( "preserves the legacy game orchestrator constructor", () => {
+	expect( OrchestratorApi.Orchestrator ).toBe(
+		OrchestratorApi.CSGameOrchestrator,
+	);
+} );
 
 /**
  * jsdom delivers postMessage but leaves origin and source empty.
@@ -47,7 +54,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 	} ) );
 
 	await harness.BootToScene();
-	const host = Object.create( Orchestrator.prototype ) as {
+	const host = Object.create( CSGameOrchestrator.prototype ) as {
 		_workers: {
 			GameLogicWorker: {
 				postMessage( message: FMainToGameLogicMessage ): void;
