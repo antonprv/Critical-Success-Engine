@@ -13,7 +13,7 @@ import { ParseLayout } from "@cse/ui";
 import { CompileContracts } from "../../../../CSEngine/Modules/Scripting/Source/Contracts/Index.ts";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
-import type { StatusBarController, UiDocument, UiManifest } from "@cse/ui";
+import type { StatusBarController, CSUiDocument, UiManifest } from "@cse/ui";
 import { ContentMenu, CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
 import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
@@ -300,7 +300,7 @@ class Probe extends EditorForm {
 	}
 }
 
-const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+const Status = (doc: CSUiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
 
 async function MountContentBrowser() {
 	const mount = document.createElement("div");

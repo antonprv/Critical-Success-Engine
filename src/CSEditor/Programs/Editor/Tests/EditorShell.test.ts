@@ -9,7 +9,7 @@ import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/So
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
-import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, UiDocument, UiManifest, WindowController } from "@cse/ui";
+import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, CSUiDocument, UiManifest, WindowController } from "@cse/ui";
 import { MessageBoxResult, WinKit } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
@@ -81,8 +81,8 @@ async function Open(backend: KeepingBackend, main = async () => { await Applicat
 	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
 }
 
-const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
-const Click = (doc: UiDocument, id: string) => doc.Controller<MenuController>("Menu").Invoke(id);
+const Status = (doc: CSUiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+const Click = (doc: CSUiDocument, id: string) => doc.Controller<MenuController>("Menu").Invoke(id);
 
 async function TogglePalette(form: EditorForm, id: string): Promise<void> {
 	const preferences = form.OpenPreferences("Editor");

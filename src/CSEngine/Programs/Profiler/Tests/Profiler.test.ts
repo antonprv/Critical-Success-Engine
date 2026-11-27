@@ -9,7 +9,7 @@ import { EncodeTrace, type CseTraceFile } from "@cse/core/Engine/Diagnostics/Cse
 import { TraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
 import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
 import type {
-	DataGridController, FrameTrackController, LabelController, LineChartController, MenuController, StatusBarController, TimingViewController, UiDocument, UiManifest, WindowController,
+	DataGridController, FrameTrackController, LabelController, LineChartController, MenuController, StatusBarController, TimingViewController, CSUiDocument, UiManifest, WindowController,
 } from "@cse/ui";
 import { ToolThemeIndex, WindowState } from "@cse/ui";
 import { DarkTheme, ProfilerForm, Themes, Views } from "../Source/ProfilerForm";
@@ -62,7 +62,7 @@ class Probe extends ProfilerForm {
 	}
 }
 
-function Click(doc: UiDocument, id: string): void {
+function Click(doc: CSUiDocument, id: string): void {
 	doc.Controller<MenuController>("Menu").Invoke(id);
 }
 
@@ -103,9 +103,9 @@ async function Open(options: { start?: string[]; files?: Record<string, Uint8Arr
 	return { form: Probe.Last, doc: Application.Host.Manager.Get("Profiler")!, native, reopen: (opened: string[]) => reopen(opened), unmount: () => app.unmount() };
 }
 
-const Status = (doc: UiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
-const Fire = (doc: UiDocument, name: string, event: string, ...args: unknown[]) => (doc.Controller<{ Events: { Emit(event: string, ...args: unknown[]): void; }; }>(name)).Events.Emit(event, ...args);
-const Visible = (doc: UiDocument, name: string) => doc.Controller<{ Visible: boolean; }>(name).Visible;
+const Status = (doc: CSUiDocument) => doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+const Fire = (doc: CSUiDocument, name: string, event: string, ...args: unknown[]) => (doc.Controller<{ Events: { Emit(event: string, ...args: unknown[]): void; }; }>(name)).Events.Emit(event, ...args);
+const Visible = (doc: CSUiDocument, name: string) => doc.Controller<{ Visible: boolean; }>(name).Visible;
 
 describe("the profiler's model", () => {
 	it("turns a recording into the panels' rows, lines and marks", () => {

@@ -1,4 +1,4 @@
-import { DialogService, MessageBoxResult, NewLayout, ProjectWidgets, UiDocument, type ButtonController, type CheckBoxController, type ProjectComponentController, type TextBoxController, type WindowController } from "@cse/ui";
+import { DialogService, MessageBoxResult, NewLayout, ProjectWidgets, CSUiDocument, type ButtonController, type CheckBoxController, type ProjectComponentController, type TextBoxController, type WindowController } from "@cse/ui";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { Preferences, type PreferencesHost } from "../Source/Preferences";
@@ -80,7 +80,7 @@ it("does not publish a map list after project preferences close", async () => {
 
 function OpenPreferences(overrides: Partial<PreferencesHost> = {}, kind: "Project" | "Editor" = "Project") {
 	const dialogs = new DialogService();
-	const owner = new UiDocument(NewLayout("Owner"), {
+	const owner = new CSUiDocument(NewLayout("Owner"), {
 		Dialogs: dialogs,
 		Widgets: ProjectWidgets({
 			"InputMapsPanel.vue": { default: InputMapsPanel },

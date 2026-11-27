@@ -10,7 +10,7 @@ import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse
 import { MemoryFileSystem, ViewMode, type ProjectFilesApi } from "@cse/solution";
 import {
 	MessageBoxResult, NodeRect, ParseLayout,
-	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type MenuController, type StatusBarController, type UiDocument, type UiManifest,
+	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type MenuController, type StatusBarController, type CSUiDocument, type UiManifest,
 } from "@cse/ui";
 import { CSTablesRuntime } from "../Source/Generated/CSTables";
 import { LoneFile, RowFilter, TableEditorForm, Themes } from "../Source/TableEditorForm";
@@ -72,7 +72,7 @@ class Probe extends TableEditorForm {
 
 interface Opened {
 	form: Probe;
-	doc: UiDocument;
+	doc: CSUiDocument;
 	disk: Disk;
 	native: ProgramNative & Record<"OpenDialog" | "SetTitle" | "StartFiles" | "OnOpenFiles" | "ProjectOf" | "ReadText" | "WriteText", ReturnType<typeof vi.fn>>;
 	reopen: (files: string[]) => void;
@@ -112,12 +112,12 @@ async function Open(options: { start?: string[]; storage?: MemoryBackend; lone?:
 	return { form: Probe.Last, doc: Application.Host.Manager.Get("TableEditor")!, disk, native: native as unknown as Opened["native"], reopen: (files) => reopen(files), unmount: () => app.unmount() };
 }
 
-const Grid = (doc: UiDocument) => doc.Controller<DataGridController>("Grid");
-const Fire = (doc: UiDocument, name: string, event: string, ...args: unknown[]) => (doc.Controller<{ Events: { Emit(event: string, ...args: unknown[]): void; }; }>(name)).Events.Emit(event, ...args);
-const Status = (doc: UiDocument, panel = 0) => doc.Controller<StatusBarController>("Status").Panels[panel]!.Text;
-const Problems = (doc: UiDocument) => doc.Controller<ListViewController<{ text: string; }>>("Problems").Items.map((item) => item.text);
-const Enabled = (doc: UiDocument, name: string) => doc.Controller<{ Enabled: boolean; }>(name).Enabled;
-const Menu = (doc: UiDocument) => doc.Controller<MenuController>("Menu");
+const Grid = (doc: CSUiDocument) => doc.Controller<DataGridController>("Grid");
+const Fire = (doc: CSUiDocument, name: string, event: string, ...args: unknown[]) => (doc.Controller<{ Events: { Emit(event: string, ...args: unknown[]): void; }; }>(name)).Events.Emit(event, ...args);
+const Status = (doc: CSUiDocument, panel = 0) => doc.Controller<StatusBarController>("Status").Panels[panel]!.Text;
+const Problems = (doc: CSUiDocument) => doc.Controller<ListViewController<{ text: string; }>>("Problems").Items.map((item) => item.text);
+const Enabled = (doc: CSUiDocument, name: string) => doc.Controller<{ Enabled: boolean; }>(name).Enabled;
+const Menu = (doc: CSUiDocument) => doc.Controller<MenuController>("Menu");
 
 describe("the table editor's window", () => {
 	it("tiles toolbar, columns, grid, and problems across the client area", () => {

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { UiDocument } from "@cse/ui";
+import type { CSUiDocument } from "@cse/ui";
 import { expect, it, vi } from "vitest";
 import type { EditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 import { OpenDetachedPlugin } from "../Source/EditorDetachedPlugin";
@@ -15,7 +15,7 @@ it("closes the detached plugin after its window closes", () => {
 		host.AddTab({ Id: "tab", Label: "Tab", Text: "" });
 	});
 	const on = vi.fn<(event: string, listener: () => void) => void>();
-	const open = vi.fn(() => ({ Events: { On: on } }) as unknown as UiDocument);
+	const open = vi.fn(() => ({ Events: { On: on } }) as unknown as CSUiDocument);
 	OpenDetachedPlugin({ Id: "plugin", Label: "Plugin", EnabledByDefault: true, main, close }, open, status);
 
 	expect(status).toHaveBeenCalledWith("Ready");
