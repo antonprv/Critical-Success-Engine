@@ -12,7 +12,7 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSGameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
-import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
+import { ERenderMsg, EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
@@ -609,6 +609,11 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 		expect( clear ).not.toHaveBeenCalled();
 		expect( World.Count ).toBe( 0 );
 		expect( Scenes.CurrentSceneId ).toBe( "arena" );
+		ports.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 7 } );
+		expect( runtime.Context.Time.FrameCount ).toBe( 0 );
+		expect( ports.render.sent ).toContainEqual( expect.objectContaining( {
+			frameId: 7,
+		} ) );
 		expect( ui.sent ).toContainEqual( {
 			type: EUiMsg.LoadFinished, sceneId: "arena", cursor: "free",
 		} );

@@ -39,6 +39,8 @@ export class SceneManager {
 
 	private _loading = false;
 
+	private bMenuOnly = false;
+
 	private _authoredEntityIds: number[] | null = null;
 
 	public constructor(
@@ -54,6 +56,10 @@ export class SceneManager {
 	 */
 	public Attach( engine: IEngineContext ): void {
 		this._engine = engine;
+	}
+
+	public get IsMenuOnly(): boolean {
+		return this.bMenuOnly;
 	}
 
 	public get CurrentSceneId(): string | null {
@@ -141,6 +147,7 @@ export class SceneManager {
 				&& !authored.probeLighting
 				&& !authored.gravity && !authored.input
 				&& !authored.installer ) {
+				this.bMenuOnly = true;
 				this._authoredEntityIds = [];
 				this.FinishLoadInternal( sceneId, authored.cursor ?? "free" );
 				return true;
@@ -148,6 +155,7 @@ export class SceneManager {
 
 			const manifest = ToRuntimeScene( authored );
 			const gravity = ReadSceneGravity( authored );
+			this.bMenuOnly = false;
 			await this.UnloadInternal( sceneId );
 			this.OnBeginScene?.( manifest );
 			await this.ResetSubsystemsInternal( sceneId, manifest, gravity );

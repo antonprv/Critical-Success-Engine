@@ -36,6 +36,12 @@ export class CSGameFrameLoop {
 	}
 
 	public OnFrameRequest( frameId: number, physicsEpoch?: number ): void {
+		if ( this._context.Scenes.IsMenuOnly ) {
+			this._lastFrameMs = null;
+			this._context.Render.PostFrame( frameId, 0, EmptyFrame, null );
+			return;
+		}
+
 		const begin = this._perf.Begin();
 
 		if ( Trace.Recording ) {
