@@ -1,3 +1,4 @@
+import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
@@ -2071,11 +2072,15 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
-	it("saves the selected source scene, supports undo after save and protects unsaved changes when opening another file", async () => {
-		const sources: Record<string, string> = { "Source/Scenes/A.ts": 'Ent("A", [], { position: [0, 1, 0], localEntityId: "a", tags: Tags() })', "Source/Scenes/B.ts": 'export const scene = { entities: [] };' };
+	it("saves the selected authored map, supports undo after save and protects unsaved changes when opening another file", async () => {
+		const map = { version: 1, id: "fixture", name: "Fixture", description: "", entities: [] };
+		const sources: Record<string, string> = {
+			"Content/Maps/A.csemap": JSON.stringify({ ...map, entities: [{ name: "A", localEntityId: "a", position: [0, 1, 0], components: [] }] }),
+			"Content/Maps/B.csemap": JSON.stringify(map),
+		};
 		const read = (path: string): SceneFile => {
 			const text = sources[path]!;
-			const parsed = ReadSceneSource(text);
+			const parsed = ReadMapSceneSource(text);
 			if ("Error" in parsed) throw new Error(parsed.Error);
 			return { Path: path, Text: text, Entities: parsed.Entities };
 		};
@@ -2083,7 +2088,7 @@ describe("editor shell", () => {
 			if (init?.method === "POST") {
 				const body = JSON.parse(init.body as string) as { Path: string; Expected: string; Entities: unknown; };
 				if (body.Expected !== sources[body.Path]) return Response.json({ Error: "The file changed on disk." }, { status: 409 });
-				const patch = PatchSceneSource(body.Expected, body.Entities);
+				const patch = PatchMapSceneSource(body.Expected, body.Entities);
 				if ("Error" in patch) return Response.json(patch, { status: 422 });
 				sources[body.Path] = patch.Text;
 				return Response.json({ Path: body.Path, Text: patch.Text });
@@ -2096,30 +2101,30 @@ describe("editor shell", () => {
 			await first.form.SaveScene();
 			expect(Status(first.doc)).toBe("Open a scene before saving.");
 			first.form.UseTypes([{ Name: "TestComponent", Language: "ts", Text: "class TestComponent extends Component {}" }]);
-			await first.form.OpenPath("Source/Scenes/A.ts");
-			expect(Status(first.doc)).toBe("Opened Source/Scenes/A.ts");
+			await first.form.OpenPath("Content/Maps/A.csemap");
+			expect(Status(first.doc)).toBe("Opened Content/Maps/A.csemap");
 			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toContain("TestComponent");
 			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "3" }));
 			Click(first.doc, "save-code");
 			await flushPromises();
-			expect(sources["Source/Scenes/A.ts"]).toContain("position: [3, 1, 0]");
-			expect(sources["Source/Scenes/A.ts"]).toContain("tags: Tags()");
+			expect(JSON.parse(sources["Content/Maps/A.csemap"]!).entities[0].position).toEqual([3, 1, 0]);
+			expect(JSON.parse(sources["Content/Maps/A.csemap"]!).entities[0].localEntityId).toBe("a");
 			first.form.Undo();
 			window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", ctrlKey: true, cancelable: true }));
 			await flushPromises();
-			expect(sources["Source/Scenes/A.ts"]).toContain("position: [0, 1, 0]");
-			await first.form.OpenScene("Source/Scenes/Missing.ts");
+			expect(JSON.parse(sources["Content/Maps/A.csemap"]!).entities[0].position).toEqual([0, 1, 0]);
+			await first.form.OpenScene("Content/Maps/Missing.csemap");
 			expect(Status(first.doc)).toBe("Missing scene");
 			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe('["A"]');
 			first.form.EditField(JSON.stringify({ Declared: "Transform.Position/0", Text: "4" }));
-			sources["Source/Scenes/A.ts"] += "\n// external";
+			sources["Content/Maps/A.csemap"] += "\n// external";
 			await first.form.SaveScene();
 			expect(Status(first.doc)).toContain("changed on disk");
 			const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-			await first.form.OpenScene("Source/Scenes/B.ts");
+			await first.form.OpenScene("Content/Maps/B.csemap");
 			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe('["A"]');
 			confirm.mockReturnValue(true);
-			await first.form.OpenScene("Source/Scenes/B.ts");
+			await first.form.OpenScene("Content/Maps/B.csemap");
 			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("GraphList").Properties["names"]).toBe("[]");
 			first.form.ClearProject();
 			expect(Status(first.doc)).toBe("Open a project to begin.");

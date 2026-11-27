@@ -84,9 +84,7 @@ function ReadDefaultScene(root: string): ReturnType<typeof ReadSceneDocument> {
 		if (!("Error" in map) && (!startup || ReadMapDocument(map.Text).id === startup)) return map;
 	}
 	if (startup) return { Error: `Startup map "${startup}" was not found.`, Code: "invalid" };
-	const legacy = project.Source.find((path) => path.startsWith("Source/Scenes/")
-		&& path.endsWith(".ts") && !path.endsWith(".d.ts")) ?? "";
-	return ReadSceneDocument(root, legacy);
+	return { Error: "No authored maps were found in Content.", Code: "io" };
 }
 
 async function ReadProjectEngineModules(file: string | undefined): Promise<EditorProjectModules & { EngineModules: readonly string[] }> {

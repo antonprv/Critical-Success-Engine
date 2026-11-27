@@ -100,28 +100,16 @@ describe("scene document storage", () => {
 		} finally { rmSync(root, { recursive: true, force: true }); }
 	});
 
-	it("writes one source file, preserves other files, and refuses conflicts and unsupported changes", () => {
+	it("rejects TypeScript scenes at the map store without modifying them", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-scene-"));
 		try {
 			mkdirSync(join(root, "Source/Scenes"), { recursive: true });
-			const source = 'export const scene = Ent("A", [], { position: [0, 1, 0], localEntityId: "a", tags: Tags() });\n';
 			const path = "Source/Scenes/A.ts";
+			const source = 'export const scene = Ent("A", []);';
 			writeFileSync(join(root, path), source);
-			writeFileSync(join(root, "Source/Scenes/B.ts"), 'Ent("B", [])');
-			const file = ReadSceneDocument(root, path);
-			if ("Error" in file) throw new Error(file.Error);
-			file.Entities[0]!.Position = [3, 1, 0];
-			const saved = SaveSceneDocument(root, path, file.Text, file.Entities);
-			expect(saved).toHaveProperty("Text");
-			expect(readFileSync(join(root, path), "utf8")).toBe(source.replace("[0, 1, 0]", "[3, 1, 0]"));
-			expect(readFileSync(join(root, "Source/Scenes/B.ts"), "utf8")).toBe('Ent("B", [])');
-			expect(SaveSceneDocument(root, path, source, file.Entities)).toMatchObject({ Code: "conflict" });
-			expect(SaveSceneDocument(root, path, source, [])).toMatchObject({ Code: "invalid" });
-			expect(ReadSceneDocument(root, "../outside.ts")).toMatchObject({ Code: "denied" });
-			expect(SaveSceneDocument(root, "Content/a.ts", source, file.Entities)).toMatchObject({ Code: "denied" });
-			expect(ReadSceneDocument(root, "Source/Scenes/Missing.ts")).toMatchObject({ Code: "io" });
-			writeFileSync(join(root, path), "const broken = (");
-			expect(ReadSceneDocument(root, path)).toMatchObject({ Code: "invalid" });
+			expect(ReadSceneDocument(root, path)).toMatchObject({ Code: "denied" });
+			expect(SaveSceneDocument(root, path, source, [])).toMatchObject({ Code: "denied" });
+			expect(readFileSync(join(root, path), "utf8")).toBe(source);
 		} finally { rmSync(root, { recursive: true, force: true }); }
 	});
 

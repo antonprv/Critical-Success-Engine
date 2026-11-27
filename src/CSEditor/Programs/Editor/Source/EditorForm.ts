@@ -1056,7 +1056,7 @@ export class EditorForm extends CSProgramForm {
 	public async OpenPath(path: string): Promise<void> {
 		this._mapInspectionRequest++;
 		this.StatusInternal(path);
-		if (IsMapPath(path) || (path.startsWith("Source/Scenes/") && path.endsWith(".ts") && !path.endsWith(".d.ts"))) {
+		if (IsMapPath(path)) {
 			await this.OpenScene(path);
 			return;
 		}
