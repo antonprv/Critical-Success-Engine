@@ -7,7 +7,7 @@ import {
 	CheatsService,
 } from "../Source/Engine/Services/CheatsService";
 import {
-	DevConsoleBridge,
+	CSDevConsoleBridge,
 } from "../Source/Workers/OrchestratorUtils/DevConsoleBridge";
 import { SetPageConsole } from "../Source/Engine/Core/PageUi";
 import {
@@ -53,7 +53,7 @@ function Link() {
 function Bridge() {
 	const worker = () => ( { postMessage: vi.fn() } );
 
-	return new DevConsoleBridge(
+	return new CSDevConsoleBridge(
 		{
 			RenderWorker: worker(),
 			GameLogicWorker: worker(),

@@ -10,7 +10,7 @@ import {
 	EInputEvtType,
 } from "../Source/Workers/Common/CommonEnums";
 import {
-	DomInputBridge,
+	CSDomInputBridge,
 } from "../Source/Workers/OrchestratorUtils/DomInputBridge";
 import type {
 	CSGameWorkers,
@@ -33,7 +33,7 @@ it(
 		};
 		const canvas = document.createElement( "canvas" );
 
-		new DomInputBridge(
+		new CSDomInputBridge(
 			workers as unknown as CSGameWorkers,
 			canvas,
 		);

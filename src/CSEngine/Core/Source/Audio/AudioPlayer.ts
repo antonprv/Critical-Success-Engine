@@ -29,7 +29,7 @@ export class AudioPlayer {
 	}
 
 	/**
-	 * Call from a real user gesture (see DomInputBridge) - browsers refuse to
+	 * Call from a real user gesture (see CSDomInputBridge) - browsers refuse to
 	 * start a suspended AudioContext otherwise.
 	 */
 	public Resume(): void {

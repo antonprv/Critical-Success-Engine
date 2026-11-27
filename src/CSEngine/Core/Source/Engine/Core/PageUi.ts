@@ -57,7 +57,7 @@ let pageConsole: CSDevConsole | null = null;
 
 const consoleListeners: ( ( console: CSDevConsole ) => void )[] = [];
 
-/** The page's developer console, once it exists (DevConsoleBridge). */
+/** The page's developer console, once it exists (CSDevConsoleBridge). */
 export function SetPageConsole( console: CSDevConsole | null ): void {
 	pageConsole = console;
 	if ( console ) {

@@ -131,7 +131,7 @@ export function BrowserConsolePage(): IConsolePage {
  * recorded - through the desktop shell, else the dev server (both into the
  * project's Saved/Profiling), else as a download.
  */
-export class DevConsoleBridge {
+export class CSDevConsoleBridge {
 	public readonly Hub = new CSDiagnosticsHub();
 
 	public readonly Console: CSDevConsole;
@@ -332,3 +332,6 @@ export type { IConsoleWorkers as ConsoleWorkers };
 
 /** @deprecated Use IConsolePage. */
 export type { IConsolePage as ConsolePage };
+
+/** @deprecated Use CSDevConsoleBridge. */
+export { CSDevConsoleBridge as DevConsoleBridge };

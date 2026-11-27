@@ -4,8 +4,8 @@
 import type { CSChannelHub } from "../Engine/Core/Channels";
 import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
 import type { UiStore } from "../Ui/UiStore";
-import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
-import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
+import type { CSDevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
+import { CSDomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
@@ -18,7 +18,7 @@ import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 export class Orchestrator {
 	private readonly _workers: CSGameWorkers;
 
-	private readonly _inputBridge: DomInputBridge;
+	private readonly _inputBridge: CSDomInputBridge;
 
 	private readonly _uiBridge: UiBridge;
 
@@ -30,7 +30,7 @@ export class Orchestrator {
 		console = false,
 	) {
 		this._workers = new CSGameWorkers( canvas, devMode );
-		this._inputBridge = new DomInputBridge( this._workers, canvas );
+		this._inputBridge = new CSDomInputBridge( this._workers, canvas );
 		this._uiBridge = new UiBridge(
 			this._workers,
 			canvas,
@@ -42,8 +42,8 @@ export class Orchestrator {
 		// (__CSE_CONSOLE__ is false there: the branch and its import go)
 		this.Console = __CSE_CONSOLE__ && console
 			? import( "./OrchestratorUtils/DevConsoleBridge" ).then(
-				( { DevConsoleBridge } ) => {
-					const bridge = new DevConsoleBridge(
+				( { CSDevConsoleBridge } ) => {
+					const bridge = new CSDevConsoleBridge(
 						this._workers,
 						() => this._inputBridge.ReleaseAll(),
 					);
@@ -59,7 +59,7 @@ export class Orchestrator {
 	}
 
 	/** The developer console's bridge, once its chunk is in (null: none). */
-	public readonly Console: Promise<DevConsoleBridge> | null;
+	public readonly Console: Promise<CSDevConsoleBridge> | null;
 
 	/** Stop frames and physics, then suspend audio on confirmation. */
 	public PauseFrames(): Promise<void> {

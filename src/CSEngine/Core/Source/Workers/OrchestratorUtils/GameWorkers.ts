@@ -4,7 +4,7 @@
 import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
 import { DesktopPhysics } from "./DesktopPhysics";
-import { FramePause } from "./FramePause";
+import { CSFramePause } from "./FramePause";
 import { Graphics } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
@@ -61,7 +61,7 @@ export class CSGameWorkers {
 	public readonly GameLogicWorker: Worker;
 
 	/** Frame, physics and audio pause coordination. */
-	public readonly FramePause: FramePause;
+	public readonly FramePause: CSFramePause;
 
 	/** The sounds; null in a build without the Audio module. */
 	public readonly AudioWorker: Worker | null;
@@ -102,7 +102,7 @@ export class CSGameWorkers {
 		);
 		const audio = AudioPagePart?.Spawn() ?? null;
 
-		this.FramePause = new FramePause(
+		this.FramePause = new CSFramePause(
 			this.GameLogicWorker, this.PhysicsWorker,
 			( paused ) => audio?.Player.SetFramePaused( paused ),
 		);

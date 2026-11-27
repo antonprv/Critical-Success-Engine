@@ -14,7 +14,7 @@ import type { CSGameWorkers } from "./GameWorkers";
  * Main-thread DOM listeners (resize, keyboard, pointer, the audio-unlock
  * gesture), forwarded to the workers.
  */
-export class DomInputBridge {
+export class CSDomInputBridge {
 	private readonly _workers: CSGameWorkers;
 
 	private readonly _canvas: HTMLCanvasElement;
@@ -209,3 +209,6 @@ export class DomInputBridge {
 		this._workers.GameLogicWorker.postMessage( message );
 	}
 }
+
+/** @deprecated Use CSDomInputBridge. */
+export { CSDomInputBridge as DomInputBridge };

@@ -14,7 +14,7 @@ import { EConsoleMode } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import { DecodeTrace } from "../Source/Engine/Diagnostics/CseTrace";
 import { DiagnosticsInit } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
 import {
-	BrowserConsolePage, DevConsoleBridge, type IConsolePage, type IConsoleWorkers,
+	BrowserConsolePage, CSDevConsoleBridge, type IConsolePage, type IConsoleWorkers,
 	type IDesktopProfiler,
 } from "../Source/Workers/OrchestratorUtils/DevConsoleBridge";
 import {
@@ -102,7 +102,7 @@ describe( "DevConsoleBridge", () => {
 			+ "itself",
 		() => {
 			const workers = Workers( true );
-			const bridge = new DevConsoleBridge(
+			const bridge = new CSDevConsoleBridge(
 				workers,
 				() => undefined,
 				Page().Page,
@@ -128,7 +128,7 @@ describe( "DevConsoleBridge", () => {
 			).not.toHaveBeenCalled();
 			expect( bridge.Hub.Threads ).toBe( 5 );
 			expect(
-				new DevConsoleBridge(
+				new CSDevConsoleBridge(
 					Workers(),
 					() => undefined,
 					Page().Page,
@@ -143,7 +143,7 @@ describe( "DevConsoleBridge", () => {
 		() => {
 			const page = Page();
 			const release = vi.fn();
-			const bridge = new DevConsoleBridge(
+			const bridge = new CSDevConsoleBridge(
 				Workers(),
 				release,
 				page.Page,
@@ -205,7 +205,7 @@ describe( "DevConsoleBridge", () => {
 			GetPageUi()!.OnConsole( early );
 			SetPageConsole( null );
 			expect( early ).not.toHaveBeenCalled();
-			const bridge = new DevConsoleBridge(
+			const bridge = new CSDevConsoleBridge(
 				Workers(),
 				() => undefined,
 				Page().Page,
@@ -226,7 +226,7 @@ describe( "DevConsoleBridge", () => {
 			"cse.console.history",
 			JSON.stringify( ["stat fps"] ),
 		);
-		const bridge = new DevConsoleBridge(
+		const bridge = new CSDevConsoleBridge(
 			Workers(),
 			() => undefined,
 			page.Page,
@@ -237,7 +237,7 @@ describe( "DevConsoleBridge", () => {
 		expect( JSON.parse( page.Stored.get( "cse.console.history" )! ) )
 			.toEqual( ["stat fps", "stat unit"] );
 		expect(
-			new DevConsoleBridge(
+			new CSDevConsoleBridge(
 				Workers(),
 				() => undefined,
 				Page( { Storage: null } ).Page,
@@ -274,7 +274,7 @@ describe( "DevConsoleBridge", () => {
 					DecodedBytes: 0,
 				},
 			] } );
-			const bridge = new DevConsoleBridge(
+			const bridge = new CSDevConsoleBridge(
 				Workers(),
 				() => undefined,
 				page.Page,
@@ -327,7 +327,7 @@ describe( "DevConsoleBridge", () => {
 				vi.fn( () => Promise.reject( new Error( "no server" ) ) ),
 			] ) {
 				const offline = Page( { fetch } );
-				const other = new DevConsoleBridge(
+				const other = new CSDevConsoleBridge(
 					Workers(),
 					() => undefined,
 					offline.Page,
@@ -364,7 +364,7 @@ describe( "DevConsoleBridge", () => {
 				CollectGarbage: vi.fn( () => Promise.resolve( true ) ),
 			};
 			const page = Page( { cseDesktop: { Profiler: profiler } } );
-			const bridge = new DevConsoleBridge(
+			const bridge = new CSDevConsoleBridge(
 				Workers(),
 				() => undefined,
 				page.Page,

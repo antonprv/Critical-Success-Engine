@@ -1,9 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as DevConsoleBridgeApi from "../Source/Workers/OrchestratorUtils/DevConsoleBridge";
+import * as DomInputBridgeApi from "../Source/Workers/OrchestratorUtils/DomInputBridge";
+import * as FramePauseApi from "../Source/Workers/OrchestratorUtils/FramePause";
 import { expect, it, vi } from "vitest";
 import { EGameLogicMsg, EPhysicsMsg } from "../Source/Workers/Common/CommonEnums";
-import { FramePause } from "../Source/Workers/OrchestratorUtils/FramePause";
+import { CSFramePause } from "../Source/Workers/OrchestratorUtils/FramePause";
 
 class FakeWorker extends EventTarget {
 	public readonly messages: unknown[] = [];
@@ -25,7 +28,7 @@ it(
 		const logic = new FakeWorker();
 		const physics = new FakeWorker();
 		const onPaused = vi.fn();
-		const control = new FramePause(
+		const control = new CSFramePause(
 			logic as unknown as Worker,
 			physics as unknown as Worker,
 			onPaused,
@@ -73,7 +76,7 @@ it(
 	"supports no physics and rejects a pending request on disposal",
 	async () => {
 		const logic = new FakeWorker();
-		const control = new FramePause( logic as unknown as Worker, null );
+		const control = new CSFramePause( logic as unknown as Worker, null );
 		const first = control.Pause();
 
 		logic.Reply( 1 );
@@ -97,7 +100,7 @@ it(
 		try {
 			const logic = new FakeWorker();
 			const physics = new FakeWorker();
-			const control = new FramePause(
+			const control = new CSFramePause(
 				logic as unknown as Worker, physics as unknown as Worker,
 			);
 			const first = control.Pause();
@@ -135,7 +138,7 @@ it( "clears the pending timer when cancelled or disposed", async () => {
 	vi.useFakeTimers();
 	try {
 		const logic = new FakeWorker();
-		const control = new FramePause( logic as unknown as Worker, null );
+		const control = new CSFramePause( logic as unknown as Worker, null );
 		const cancelled = expect( control.Pause() ).rejects
 			.toThrow( "cancelled" );
 
@@ -157,7 +160,7 @@ it( "tries to resume physics if sending to logic fails", async () => {
 	try {
 		const logic = new FakeWorker();
 		const physics = new FakeWorker();
-		const control = new FramePause(
+		const control = new CSFramePause(
 			logic as unknown as Worker, physics as unknown as Worker,
 		);
 		vi.spyOn( logic, "postMessage" ).mockImplementation( () => {
@@ -178,7 +181,7 @@ it( "tries to resume physics if sending to logic fails", async () => {
 it( "attempts physics resume even when logic resume fails", async () => {
 	const logic = new FakeWorker();
 	const physics = new FakeWorker();
-	const control = new FramePause(
+	const control = new CSFramePause(
 		logic as unknown as Worker, physics as unknown as Worker,
 	);
 	const paused = control.Pause();
@@ -199,7 +202,7 @@ it( "keeps committed pauses and closed controls idempotent", async () => {
 	const logic = new FakeWorker();
 	const physics = new FakeWorker();
 	const onPaused = vi.fn();
-	const control = new FramePause(
+	const control = new CSFramePause(
 		logic as unknown as Worker,
 		physics as unknown as Worker,
 		onPaused,
@@ -229,7 +232,7 @@ it(
 	async () => {
 		const logic = new FakeWorker();
 		const physics = new FakeWorker();
-		const control = new FramePause(
+		const control = new CSFramePause(
 			logic as unknown as Worker,
 			physics as unknown as Worker,
 		);
@@ -290,7 +293,7 @@ it(
 		vi.useFakeTimers();
 		const timers = vi.spyOn( globalThis, "setTimeout" );
 		const logic = new FakeWorker();
-		const control = new FramePause( logic as unknown as Worker, null );
+		const control = new CSFramePause( logic as unknown as Worker, null );
 
 		try {
 			const first = control.Pause();
@@ -315,3 +318,12 @@ it(
 		}
 	},
 );
+
+it( "keeps legacy orchestrator exports on the same constructors", () => {
+	expect( DevConsoleBridgeApi.DevConsoleBridge )
+		.toBe( DevConsoleBridgeApi.CSDevConsoleBridge );
+	expect( DomInputBridgeApi.DomInputBridge )
+		.toBe( DomInputBridgeApi.CSDomInputBridge );
+	expect( FramePauseApi.FramePause )
+		.toBe( FramePauseApi.CSFramePause );
+} );

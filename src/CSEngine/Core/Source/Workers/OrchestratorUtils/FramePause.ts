@@ -9,7 +9,7 @@ const PauseTimeoutMs = 10000;
 /**
  * Coordinates frame updates and physics and reports committed pause changes.
  */
-export class FramePause {
+export class CSFramePause {
 	private _nextToken = 0;
 
 	private _pending: { token: number; promise: Promise<void>;
@@ -166,3 +166,6 @@ export class FramePause {
 		this._pending = null;
 	}
 }
+
+/** @deprecated Use CSFramePause. */
+export { CSFramePause as FramePause };

@@ -25,7 +25,7 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import {
-	DomInputBridge,
+	CSDomInputBridge,
 } from "../Source/Workers/OrchestratorUtils/DomInputBridge";
 import type {
 	CSGameWorkers,
@@ -815,7 +815,7 @@ describe( "DomInputBridge", () => {
 			GameLogicWorker: new FakeWorker( new URL( "http://x/g.js" ), {} ),
 			AudioPlayer: { Resume: vi.fn() },
 		};
-		new DomInputBridge( workers as unknown as CSGameWorkers, canvas );
+		new CSDomInputBridge( workers as unknown as CSGameWorkers, canvas );
 		const inputs = () => workers.GameLogicWorker.sent.map(
 			( s ) => ( s.message as { event: unknown; } ).event,
 		);
@@ -1558,7 +1558,7 @@ describe( "GameWorkers and Orchestrator", () => {
 	it( "start no audio worker in a build without the Audio module: no player, and a click unlocks nothing", async () => {
 		vi.doMock( "virtual:cse/part/AudioPage", () => ( { Part: null } ) );
 		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		const { DomInputBridge } = await import( "../Source/Workers/OrchestratorUtils/DomInputBridge" );
+		const { CSDomInputBridge } = await import( "../Source/Workers/OrchestratorUtils/DomInputBridge" );
 		const canvas = Canvas();
 		const workers = new CSGameWorkers( canvas, false );
 		const logic = ( workers.GameLogicWorker as unknown as FakeWorker ).sent[0]!;
@@ -1567,7 +1567,7 @@ describe( "GameWorkers and Orchestrator", () => {
 		expect( FakeWorker.created.map( ( w ) => w.url.pathname.split( "/" ).pop() ) ).not.toContain( "AudioWorker.ts" );
 		expect( logic.message ).not.toHaveProperty( "audioPort" );
 		expect( logic.transfer ).toHaveLength( 4 );
-		new DomInputBridge( workers, canvas );
+		new CSDomInputBridge( workers, canvas );
 		expect( () => window.dispatchEvent( new Event( "pointerdown" ) ) ).not.toThrow();
 		workers.Dispose();
 		vi.doUnmock( "virtual:cse/part/AudioPage" );
