@@ -778,3 +778,10 @@ describe( "movement presets", () => {
 		},
 	);
 } );
+
+it( "preserves the legacy movement motor constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/MovementMotor",
+	);
+	expect( api.MovementMotor ).toBe( api.CSMovementMotor );
+} );

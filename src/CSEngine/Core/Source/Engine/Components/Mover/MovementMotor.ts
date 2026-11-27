@@ -5,10 +5,11 @@ import { Vec3 } from "../../Math/Vec3";
 import type { IMovementTrait, FMovementContext } from "./MovementTypes";
 
 /**
- * Port of MovementMotor: owns the velocity vector and runs the trait list over
- * it once per physics step.
+ * Port of the physics MovementMotor: owns the velocity vector and runs the
+ * trait list over it once per physics step. Trait order stays every
+ * PreProcess, then every Process, then every PostProcess.
  */
-export class MovementMotor {
+export class CSMovementMotor {
 	public readonly Velocity = new Vec3();
 
 	private _traits: IMovementTrait[];
@@ -35,3 +36,6 @@ export class MovementMotor {
 		}
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSMovementMotor}. */
+export { CSMovementMotor as MovementMotor };

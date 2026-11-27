@@ -10,7 +10,7 @@ import type { CSInputService } from "../../Services/InputService";
 import type { CSUiService } from "../../Services/UiService";
 import { CCameraComponent } from "../Camera/CameraComponent";
 import { CCharacterBody } from "../Physics/CharacterBody";
-import { MovementMotor } from "./MovementMotor";
+import { CSMovementMotor } from "./MovementMotor";
 import { CreateMovementPreset } from "./MovementPresets";
 import {
 	EMovementPreset, MProfile, type IMovementProfile, type IMovementTrait,
@@ -62,7 +62,7 @@ export class CMoverComponent extends CCharacterBody {
 	 */
 	public MoveInPhysics = true;
 
-	private _motor!: MovementMotor;
+	private _motor!: CSMovementMotor;
 
 	private readonly _context: FMovementContext = {
 		WishDirection: new Vec3(),
@@ -127,7 +127,7 @@ export class CMoverComponent extends CCharacterBody {
 		}
 
 		this._currentMode = this.InitialMode;
-		this._motor = new MovementMotor(
+		this._motor = new CSMovementMotor(
 			this.BuildTraitsForPreset( this._currentMode ),
 		);
 	}
