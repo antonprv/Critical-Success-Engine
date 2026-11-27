@@ -125,7 +125,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		readonly void ValidateLeafNodeIndices()
+		readonly void ValidateLeafNodeIndicesInternal()
 		{
 			for ( int i = 0; i < LeafCount; ++i )
 			{
@@ -140,9 +140,9 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		readonly void ValidateLeaves()
+		readonly void ValidateLeavesInternal()
 		{
-			ValidateLeafNodeIndices();
+			ValidateLeafNodeIndicesInternal();
 
 			for ( int i = 0; i < LeafCount; ++i )
 			{
@@ -178,11 +178,11 @@ namespace CSPhysics.Trees
 			if ( foundLeafCount != LeafCount )
 				throw new Exception( $"{foundLeafCount} leaves found in tree, expected {LeafCount}." );
 
-			ValidateLeaves();
+			ValidateLeavesInternal();
 
 		}
 
-		readonly int ComputeMaximumDepth( ref Node node, int currentDepth )
+		readonly int ComputeMaximumDepthInternal( ref Node node, int currentDepth )
 		{
 			ref var children = ref node.A;
 			int maximum = currentDepth;
@@ -193,7 +193,7 @@ namespace CSPhysics.Trees
 				ref var child = ref Unsafe.Add( ref children, i );
 				if ( child.Index >= 0 )
 				{
-					var candidate = ComputeMaximumDepth( ref Nodes[ child.Index ], nextDepth );
+					var candidate = ComputeMaximumDepthInternal( ref Nodes[ child.Index ], nextDepth );
 					if ( candidate > maximum )
 						maximum = candidate;
 				}
@@ -201,12 +201,12 @@ namespace CSPhysics.Trees
 			return maximum;
 		}
 
-		public readonly int ComputeMaximumDepth()
+		public readonly int ComputeMaximumDepthInternal()
 		{
-			return ComputeMaximumDepth( ref Nodes[ 0 ], 0 );
+			return ComputeMaximumDepthInternal( ref Nodes[ 0 ], 0 );
 		}
 
-		readonly void MeasureCacheQuality( int nodeIndex, out int foundNodes, out float nodeScore, out int scorableNodeCount )
+		readonly void MeasureCacheQualityInternal( int nodeIndex, out int foundNodes, out float nodeScore, out int scorableNodeCount )
 		{
 			ref var node = ref Nodes[ nodeIndex ];
 			ref var children = ref node.A;
@@ -227,7 +227,7 @@ namespace CSPhysics.Trees
 					{
 						++correctlyPositionedImmediateChildren;
 					}
-					MeasureCacheQuality( child.Index, out int childFoundNodes, out float childNodeScore, out int childScorableNodes );
+					MeasureCacheQualityInternal( child.Index, out int childFoundNodes, out float childNodeScore, out int childScorableNodes );
 					foundNodes += childFoundNodes;
 					expectedChildIndex += childFoundNodes;
 					nodeScore += childNodeScore;
@@ -244,18 +244,18 @@ namespace CSPhysics.Trees
 				++scorableNodeCount;
 			}
 		}
-		public readonly float MeasureCacheQuality()
+		public readonly float MeasureCacheQualityInternal()
 		{
-			MeasureCacheQuality( 0, out int foundNodes, out float nodeScore, out int scorableNodeCount );
+			MeasureCacheQualityInternal( 0, out int foundNodes, out float nodeScore, out int scorableNodeCount );
 			return scorableNodeCount > 0 ? nodeScore / scorableNodeCount : 1;
 
 		}
 
-		public readonly float MeasureCacheQuality( int nodeIndex )
+		public readonly float MeasureCacheQualityInternal( int nodeIndex )
 		{
 			if ( nodeIndex < 0 || nodeIndex >= NodeCount )
 				throw new ArgumentException( "Measurement target index must be nonnegative and less than node count." );
-			MeasureCacheQuality( nodeIndex, out int foundNodes, out float nodeScore, out int scorableNodeCount );
+			MeasureCacheQualityInternal( nodeIndex, out int foundNodes, out float nodeScore, out int scorableNodeCount );
 			return scorableNodeCount > 0 ? nodeScore / scorableNodeCount : 1;
 		}
 

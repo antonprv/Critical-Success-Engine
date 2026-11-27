@@ -168,7 +168,7 @@ namespace CSPhysics.Trees
 			GetOverlapsInNode( ref Nodes[ 0 ], ref results );
 		}
 
-		void GetOverlapsWithLeaf<TOverlapHandler>( ref TOverlapHandler results, NodeChild leaf, int nodeToTest, ref QuickList<int> stack ) where TOverlapHandler : IOverlapHandler
+		void GetOverlapsWithLeafInternal<TOverlapHandler>( ref TOverlapHandler results, NodeChild leaf, int nodeToTest, ref QuickList<int> stack ) where TOverlapHandler : IOverlapHandler
 		{
 			var leafIndex = Encode( leaf.Index );
 			Debug.Assert( stack.Count == 0 );
@@ -235,7 +235,7 @@ namespace CSPhysics.Trees
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static uint EncodeParentIndex( int leafParentIndex, bool childIsB )
+		static uint EncodeParentIndexInternal( int leafParentIndex, bool childIsB )
 		{
 			var encoded = (uint)leafParentIndex;
 			if ( childIsB )
@@ -270,7 +270,7 @@ namespace CSPhysics.Trees
 		}
 
 		//[MethodImpl(MethodImplOptions.AggressiveInlining)]
-		//static void LeftPack(Vector128<int> mask, Vector128<int> a, Vector128<int> b, out Vector128<int> packedA, out Vector128<int> packedB, out int count)
+		//static void LeftPackInternal(Vector128<int> mask, Vector128<int> a, Vector128<int> b, out Vector128<int> packedA, out Vector128<int> packedB, out int count)
 		//{
 		//    var bitmask = Vector128.ExtractMostSignificantBits(mask);
 		//    count = BitOperations.PopCount(bitmask);
@@ -319,7 +319,7 @@ namespace CSPhysics.Trees
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void LeftPack( Vector128<int> mask, Vector128<int> a, Vector128<int> b, out Vector128<int> packedA, out Vector128<int> packedB, out int count )
+		static void LeftPackInternal( Vector128<int> mask, Vector128<int> a, Vector128<int> b, out Vector128<int> packedA, out Vector128<int> packedB, out int count )
 		{
 			var permuteMask = GetLeftPackMask( mask, out count );
 			packedA = Avx.PermuteVar( a.AsSingle(), permuteMask ).AsInt32();
@@ -339,7 +339,7 @@ namespace CSPhysics.Trees
 			public int NodeIndex;
 		}
 
-		unsafe void AddCrossoverResult<TOverlapHandler>( ref NodeChild a, ref NodeChild b, ref QuickList<IndexPair> crossovers, ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
+		unsafe void AddCrossoverResultInternal<TOverlapHandler>( ref NodeChild a, ref NodeChild b, ref QuickList<IndexPair> crossovers, ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
 		{
 			if ( a.Index >= 0 && b.Index >= 0 )
 			{
@@ -357,7 +357,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		void ExecuteCrossoverBatch<TOverlapHandler>( ref QuickList<IndexPair> crossovers, ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
+		void ExecuteCrossoverBatchInternal<TOverlapHandler>( ref QuickList<IndexPair> crossovers, ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
 		{
 			while ( crossovers.TryPop( out var pair ) )
 			{
@@ -375,23 +375,23 @@ namespace CSPhysics.Trees
 
 				if ( aaIntersects )
 				{
-					AddCrossoverResult( ref aa, ref ba, ref crossovers, ref nodeLeaf, ref results, pool );
+					AddCrossoverResultInternal( ref aa, ref ba, ref crossovers, ref nodeLeaf, ref results, pool );
 				}
 				if ( abIntersects )
 				{
-					AddCrossoverResult( ref aa, ref bb, ref crossovers, ref nodeLeaf, ref results, pool );
+					AddCrossoverResultInternal( ref aa, ref bb, ref crossovers, ref nodeLeaf, ref results, pool );
 				}
 				if ( baIntersects )
 				{
-					AddCrossoverResult( ref ab, ref ba, ref crossovers, ref nodeLeaf, ref results, pool );
+					AddCrossoverResultInternal( ref ab, ref ba, ref crossovers, ref nodeLeaf, ref results, pool );
 				}
 				if ( bbIntersects )
 				{
-					AddCrossoverResult( ref ab, ref bb, ref crossovers, ref nodeLeaf, ref results, pool );
+					AddCrossoverResultInternal( ref ab, ref bb, ref crossovers, ref nodeLeaf, ref results, pool );
 				}
 			}
 		}
-		unsafe void ExecuteNodeLeafBatch<TOverlapHandler>( ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
+		unsafe void ExecuteNodeLeafBatchInternal<TOverlapHandler>( ref QuickList<NodeLeafPair> nodeLeaf, ref TOverlapHandler results, BufferPool pool ) where TOverlapHandler : IOverlapHandler
 		{
 			while ( nodeLeaf.TryPop( out var pair ) )
 			{
@@ -427,7 +427,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		void FlushLeafLeaf<TOverlapHandler>( ref QuickList<IndexPair> leafLeaf, ref TOverlapHandler results ) where TOverlapHandler : IOverlapHandler
+		void FlushLeafLeafInternal<TOverlapHandler>( ref QuickList<IndexPair> leafLeaf, ref TOverlapHandler results ) where TOverlapHandler : IOverlapHandler
 		{
 			for ( int leafLeafIndex = 0; leafLeafIndex < leafLeaf.Count; ++leafLeafIndex )
 			{
@@ -468,16 +468,16 @@ namespace CSPhysics.Trees
 				}
 				if ( crossovers.Count >= crossoverBatchSizeTarget )
 				{
-					ExecuteCrossoverBatch( ref crossovers, ref nodeLeaf, ref results, pool );
+					ExecuteCrossoverBatchInternal( ref crossovers, ref nodeLeaf, ref results, pool );
 				}
 				if ( nodeLeaf.Count >= nodeLeafBatchSizeTarget )
 				{
-					ExecuteNodeLeafBatch( ref nodeLeaf, ref results, pool );
+					ExecuteNodeLeafBatchInternal( ref nodeLeaf, ref results, pool );
 				}
 			}
 			//Flush any remaining pairs.
-			ExecuteCrossoverBatch( ref crossovers, ref nodeLeaf, ref results, pool );
-			ExecuteNodeLeafBatch( ref nodeLeaf, ref results, pool );
+			ExecuteCrossoverBatchInternal( ref crossovers, ref nodeLeaf, ref results, pool );
+			ExecuteNodeLeafBatchInternal( ref nodeLeaf, ref results, pool );
 			crossovers.Dispose( pool );
 			nodeLeaf.Dispose( pool );
 		}
@@ -530,7 +530,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		unsafe static void LoopEntryTask<TOverlapHandler>( long taskStartAndEnd, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
+		unsafe static void LoopEntryTaskInternal<TOverlapHandler>( long taskStartAndEnd, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher ) where TOverlapHandler : unmanaged, IThreadedOverlapHandler
 		{
 			var taskStart = (int)taskStartAndEnd;
 			var taskEnd = (int)( taskStartAndEnd >> 32 );
@@ -593,13 +593,13 @@ namespace CSPhysics.Trees
 				var nodeCountForTask = i < remainder ? nodesPerTaskBase + 1 : nodesPerTaskBase;
 				var taskEnd = previousEnd + nodeCountForTask;
 				previousEnd = taskEnd;
-				tasks[ i ] = new Task( &LoopEntryTask<TOverlapHandler>, &context, (uint)taskStart | ( ( (long)taskEnd ) << 32 ) );
+				tasks[ i ] = new Task( &LoopEntryTaskInternal<TOverlapHandler>, &context, (uint)taskStart | ( ( (long)taskEnd ) << 32 ) );
 			}
 			//Stick the early isolated nodes at the end so they're popped first.
 			for ( int i = 0; i < earlyIsolatedNodes.Count; ++i )
 			{
 				var taskStart = earlyIsolatedNodes[ i ];
-				tasks[ tasks.Length - i - 1 ] = new Task( &LoopEntryTask<TOverlapHandler>, &context, (uint)taskStart | ( ( (long)( taskStart + 1 ) ) << 32 ) );
+				tasks[ tasks.Length - i - 1 ] = new Task( &LoopEntryTaskInternal<TOverlapHandler>, &context, (uint)taskStart | ( ( (long)( taskStart + 1 ) ) << 32 ) );
 			}
 			if ( internallyDispatch )
 			{

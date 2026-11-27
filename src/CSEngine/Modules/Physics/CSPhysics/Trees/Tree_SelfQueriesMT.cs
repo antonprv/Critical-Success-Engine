@@ -85,7 +85,7 @@ namespace CSPhysics.Trees
 				this.OverlapHandlers = overlapHandlers;
 				this.Tree = tree;
 				//Collect jobs.
-				CollectJobsInNode( 0, tree.LeafCount, ref OverlapHandlers[ 0 ] );
+				CollectJobsInNodeInternal( 0, tree.LeafCount, ref OverlapHandlers[ 0 ] );
 			}
 
 			/// <summary>
@@ -250,7 +250,7 @@ namespace CSPhysics.Trees
 
 			}
 
-			void CollectJobsInNode( int nodeIndex, int leafCount, ref TOverlapHandler results )
+			void CollectJobsInNodeInternal( int nodeIndex, int leafCount, ref TOverlapHandler results )
 			{
 				if ( leafCount <= leafThreshold )
 				{
@@ -265,9 +265,9 @@ namespace CSPhysics.Trees
 				var ab = BoundingBox.IntersectsUnsafe( a, b );
 
 				if ( a.Index >= 0 )
-					CollectJobsInNode( a.Index, a.LeafCount, ref results );
+					CollectJobsInNodeInternal( a.Index, a.LeafCount, ref results );
 				if ( b.Index >= 0 )
-					CollectJobsInNode( b.Index, b.LeafCount, ref results );
+					CollectJobsInNodeInternal( b.Index, b.LeafCount, ref results );
 
 				if ( ab )
 				{
