@@ -6,8 +6,10 @@ import { AddComponent, type ComponentKind } from "./Components";
 import type { InspectorRow } from "./InspectorRows";
 import type { SceneHistory } from "./SceneHistory";
 import type { TextComponent, TextEntity, TextScene } from "./SceneText";
+import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
+import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 
 /** Applies component edits from the inspector and records their history. */
 export class SceneComponentEdits {
@@ -19,7 +21,7 @@ export class SceneComponentEdits {
 	) {}
 
 	public Edit(declared: string, text: string, label: string): string {
-		const value = ParseText(text);
+		let value = ParseText(text);
 		if (value === undefined) return `${label} needs a number or text.`;
 		const slash = declared.indexOf("/");
 		const head = slash < 0 ? declared : declared.slice(0, slash);
@@ -30,6 +32,14 @@ export class SceneComponentEdits {
 		const entity = this._selected();
 		const component = entity?.Components.find((entry) => entry.Type === type);
 		if (!entity || !component) return "That field is not on this entity.";
+		if (entity.bMapEntity && IsCollisionBody(component)) {
+			if (field === "CollisionMode" && value !== "Simple" && value !== "Convex") return "Choose Simple or Convex.";
+			if (field === "CollisionShape" && value !== "" && !IsMapModelPath(value) && !ResolveMapMesh(value, "")) return "Choose a preset or a .gltf model in Content.";
+			if (field === "CollisionRenderer") {
+				if (value === "") value = null;
+				else if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= CollisionRenderers(entity).length) return "Choose a renderer from this entity.";
+			}
+		}
 		const displayName = DefaultComponentDisplayName(type);
 		if (entity.bMapEntity && component.Kind === "comp" && displayName === "Mesh Renderer") {
 			if (field === "Preset" && value !== "" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";

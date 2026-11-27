@@ -6,6 +6,44 @@ import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
+it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (type) => {
+	const source = JSON.stringify({
+		version: 1, id: "collision", name: "Collision", description: "",
+		entities: [{ localEntityId: "body", name: "Body", components: [
+			{ type, props: {} },
+			{ type: "MeshRenderer", props: { Preset: "Box" } },
+			{ type: "Mesh Renderer", props: { Preset: "Sphere" } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new EditorSession(scene);
+	const field = (name: string) => session.Rows().find((row) => row.Declared === type + "." + name);
+	expect(field("CollisionMode")?.Text).toBe("Simple");
+	expect(field("CollisionShape")?.Kind).toBe("collision-shape");
+	expect(session.Edit(type + ".CollisionShape", "Content/Models/Ramp.gltf")).toContain("set to");
+	expect(session.Edit(type + ".CollisionShape", "../Ramp.gltf")).not.toContain("set to");
+	session.Edit(type + ".CollisionMode", "Convex");
+	expect(field("CollisionShape")).toBeUndefined();
+	expect(field("CollisionRenderer")).toMatchObject({
+		Text: "",
+		Choices: [
+			{ Value: "", Label: "Last renderer (Sphere)" },
+			{ Value: "0", Label: "1. Box" },
+			{ Value: "1", Label: "2. Sphere" },
+		],
+	});
+	expect(session.Edit(type + ".CollisionRenderer", "2")).not.toContain("set to");
+	session.Edit(type + ".CollisionRenderer", "0");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	expect(JSON.parse(saved.Text).entities[0].components[0].props).toEqual({
+		CollisionMode: "Convex", CollisionShape: "Content/Models/Ramp.gltf", CollisionRenderer: 0,
+	});
+	session.Edit(type + ".CollisionRenderer", "");
+	expect(session.Scene.Entities[0]?.Components[0]?.Props.CollisionRenderer).toBeNull();
+});
+
 it("projects the current project class instead of the fixture class and uses those rows for edits", () => {
 	const session = new EditorSession('Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Lights":[{"On":true}]})])');
 	expect(session.Rows().some((row) => row.Declared === "MeshRenderer.Power")).toBe(true);

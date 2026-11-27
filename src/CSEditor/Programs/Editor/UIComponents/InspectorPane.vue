@@ -147,13 +147,19 @@ const InspectorPane = defineComponent({
 				categories.set(label, category);
 			}
 			const renderRow = (row: Row, shortAxis = false): VNode => {
+				if (row.Kind === "choice") return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
+					h("span", row.Name),
+					h("select", { class: "win-textbox", value: row.Text, disabled: !row.Editable,
+						onChange: (event: Event) => EditRow(row, (event.target as HTMLSelectElement).value) },
+					row.Choices?.map(({ Value, Label }) => h("option", { value: Value }, Label))),
+				]);
 				if (row.Kind === "mesh-preset") return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
 					h("select", { class: "win-textbox", value: row.Text, onChange: (event: Event) => EditRow(row, (event.target as HTMLSelectElement).value) },
 						[h("option", { value: "" }, "Current mesh"),
 							...MapMeshPresets.map((preset) => h("option", { value: preset }, preset))]),
 				]);
-				if (row.Kind === "mesh-model") return h("div", {
+				if (row.Kind === "mesh-model" || row.Kind === "collision-shape") return h("div", {
 					key: row.Declared, class: "editor-inspector__row",
 					onDragover: (event: DragEvent) => event.preventDefault(),
 					onDrop: (event: DragEvent) => {
@@ -163,8 +169,16 @@ const InspectorPane = defineComponent({
 						if (path) EditRow(row, path);
 					},
 				}, [
-					h("span", row.Name),
-					h("button", { type: "button", class: "win-button", title: row.Text, onClick: () => { assetRow.value = row.Declared; } }, row.Text || "Choose model…"),
+					row.Kind === "collision-shape" ? h("label", [
+						h("span", row.Name),
+						h("select", { class: "win-textbox", value: row.Text,
+							onChange: (event: Event) => EditRow(row, (event.target as HTMLSelectElement).value) },
+						[h("option", { value: "" }, "Existing shape"),
+							...MapMeshPresets.map((preset) => h("option", { value: preset }, preset)),
+							...(row.Text.startsWith("Content/") ? [h("option", { value: row.Text }, row.Text.split("/").at(-1))] : [])]),
+					]) : h("span", row.Name),
+					h("button", { type: "button", class: "win-button", title: row.Text, onClick: () => { assetRow.value = row.Declared; } },
+						row.Kind === "collision-shape" ? "Choose collision model…" : row.Text || "Choose model…"),
 				]);
 				if (row.Kind === "material-color") {
 					const channels: unknown = JSON.parse(row.Text);
@@ -324,13 +338,13 @@ const InspectorPane = defineComponent({
 							else element.open = true;
 						}
 					},
-					"aria-label": row.Kind === "mesh-model" ? "Choose model" : "Choose color",
+					"aria-label": row.Kind === "material-color" ? "Choose color" : "Choose model",
 					onCancel: () => { assetRow.value = ""; },
 					onContextmenu: (event: MouseEvent) => event.stopPropagation(),
 				}, [
 					h("button", { type: "button", class: "win-button", onClick: () => { assetRow.value = ""; } }, "Close"),
-					row.Kind === "mesh-model" ? h("ul", [
-						h("li", [h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, ""); assetRow.value = ""; } }, "Use preset")]),
+					row.Kind === "mesh-model" || row.Kind === "collision-shape" ? h("ul", [
+						h("li", [h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, ""); assetRow.value = ""; } }, row.Kind === "collision-shape" ? "Use existing shape" : "Use preset")]),
 						...(JSON.parse(props.models) as string[]).map((path) => h("li", { key: path }, [
 							h("button", { type: "button", class: "win-button", onClick: () => { EditRow(row, path); assetRow.value = ""; } }, path),
 						])),

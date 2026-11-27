@@ -4,6 +4,7 @@
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { TextEntity } from "./SceneText";
+import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import {
 	BlenderToLegacyExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -14,6 +15,7 @@ export interface InspectorRow {
 	Declared: string;
 	Editable: boolean;
 	Text: string;
+	Choices?: { Value: string; Label: string }[];
 	/** Component header rows can be removed from the entity. */
 	Removable?: boolean;
 	/** An editable list can grow by one copied item. */
@@ -21,7 +23,7 @@ export interface InspectorRow {
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	/** A boolean value is a checkbox. Reset is the transform action. */
-	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color";
+	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
 }
 
 export interface InspectorSource {
@@ -77,6 +79,35 @@ export function BuildInspectorRows(
 		const defaultName = DefaultComponentDisplayName(className);
 		const label = entity.bMapEntity ? known?.DisplayName ?? defaultName : component.Type;
 		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
+		if (entity.bMapEntity && IsCollisionBody(component)) {
+			const convex = component.Props.CollisionMode === "Convex";
+			rows.push({
+				Name: "Collision mode", Declared: component.Type + ".CollisionMode",
+				Editable: true, Text: convex ? "Convex" : "Simple", Kind: "choice",
+				Choices: ["Simple", "Convex"].map((mode) => ({ Value: mode, Label: mode })),
+			});
+			if (convex) {
+				const renderers = CollisionRenderers(entity).map(({ Props }, index) => ({
+					Value: String(index),
+					Label: String(Props.Model || Props.Preset || "Mesh Renderer").split("/").at(-1)!,
+				}));
+				const last = renderers.at(-1);
+				rows.push({
+					Name: "Collision renderer", Declared: component.Type + ".CollisionRenderer",
+					Editable: !!last, Text: String(component.Props.CollisionRenderer ?? ""), Kind: "choice",
+					Choices: [
+						{ Value: "", Label: last ? `Last renderer (${last.Label})` : "No mesh renderers" },
+						...renderers.map(({ Value, Label }, index) => ({ Value, Label: `${index + 1}. ${Label}` })),
+					],
+				});
+			} else {
+				rows.push({
+					Name: "Collision shape", Declared: component.Type + ".CollisionShape",
+					Editable: true, Text: String(component.Props.CollisionShape ?? ""), Kind: "collision-shape",
+				});
+			}
+			continue;
+		}
 		if (entity.bMapEntity && component.Kind === "comp" && defaultName === "Mesh Renderer") {
 			rows.push(
 				{ Name: "Preset", Declared: component.Type + ".Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },

@@ -10,6 +10,9 @@ test("opens authored maps through the content browser and saves the active map",
 	mkdirSync(root!, { recursive: true });
 	if (readdirSync(root!).length) throw new Error("The map project directory must be empty.");
 	mkdirSync(join(root!, "Content", "Maps"), { recursive: true });
+	mkdirSync(join(root!, "Content", "Models"), { recursive: true });
+	const collisionModel = "Content/Models/Ramp.gltf";
+	writeFileSync(join(root!, collisionModel), JSON.stringify({ asset: { version: "2.0" } }));
 	const first = "Content/Maps/2-Training.csemap";
 	const second = "Content/Maps/1-Arena.csemap";
 	for (const [path, id, entity] of [[first, "training", "TrainingMarker"], [second, "arena", "ArenaMarker"]]) {
@@ -18,6 +21,7 @@ test("opens authored maps through the content browser and saves the active map",
 			entities: [{ localEntityId: "marker", name: entity, position: [0, 0, 0], components: [
 				{ type: path === first ? "MeshRenderer" : "CMesh", props: { Preset: "Sphere" } },
 				{ type: "CMaterial", props: { Color: [0.8, 0.4, 0.1] } },
+				{ type: "Static Body", props: {} },
 			] }],
 		}), { flag: "wx" });
 	}
@@ -67,12 +71,29 @@ test("opens authored maps through the content browser and saves the active map",
 	await expect(color.locator(".q-color-picker")).toBeVisible();
 	await page.screenshot({ path: join(evidence!, "editor-map-color-picker.png") });
 	await color.getByRole("button", { name: "Close" }).click();
+	const mode = page.getByRole("combobox", { name: "Collision mode" });
+	const shape = page.getByRole("combobox", { name: "Collision shape" });
+	const renderer = page.getByRole("combobox", { name: "Collision renderer" });
+	await expect(mode).toHaveValue("Simple");
+	await shape.selectOption("Cylinder");
+	await page.getByRole("button", { name: "Choose collision model…" }).click();
+	await page.getByRole("dialog", { name: "Choose model" }).getByRole("button", { name: collisionModel }).click();
+	await expect(shape).toHaveValue(collisionModel);
+	await page.screenshot({ path: join(evidence!, "editor-collision-simple.png") });
+	await mode.selectOption("Convex");
+	await expect(shape).toHaveCount(0);
+	await expect(renderer.locator("option:checked")).toHaveText("Last renderer (Box)");
+	await renderer.selectOption("0");
+	await page.screenshot({ path: join(evidence!, "editor-collision-convex.png") });
 	await page.getByLabel("Position.x").fill("4");
 	await page.getByRole("button", { name: "Apply", exact: true }).click();
 	await page.keyboard.press("Control+s");
 	await expect.poll(() => JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].position).toEqual([4, 0, 0]);
 	expect(JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].components[0]).toMatchObject({
 		type: "MeshRenderer", props: { Preset: "Box" },
+	});
+	expect(JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].components[2].props).toEqual({
+		CollisionMode: "Convex", CollisionShape: collisionModel, CollisionRenderer: 0,
 	});
 	expect(JSON.parse(readFileSync(join(root!, first), "utf8")).entities[0].position).toEqual([0, 0, 0]);
 	await page.screenshot({ path: join(evidence!, "editor-authored-map.png") });
