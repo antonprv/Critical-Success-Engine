@@ -5,7 +5,7 @@ import type { CodeSession } from "./CodeSession";
 import { MonacoView } from "./MonacoView";
 import WinFileTree from "../WinFileTree.vue";
 import { BuildFileTree, type FFileNode } from "../FileTree";
-import { UseKit, WinKit } from "@cse/ui";
+import { UseKit, EWinKit } from "@cse/ui";
 
 const props = defineProps<{ session: CodeSession; dark?: boolean; fontSize?: number | undefined; }>();
 const emit = defineEmits<{ message: [text: string]; }>();
@@ -17,12 +17,12 @@ const kit = UseKit();
 onMounted(async () => {
 	// Monaco is big: it loads when the code tab first shows.
 	const { monaco } = await import("./MonacoSetup");
-	if (host.value) view = new MonacoView(monaco, host.value, props.session, props.dark, props.fontSize, kit.Kit === WinKit.Classic);
+	if (host.value) view = new MonacoView(monaco, host.value, props.session, props.dark, props.fontSize, kit.Kit === EWinKit.Classic);
 });
 onBeforeUnmount(() => view?.Dispose());
 watch(() => props.dark, (dark) => view?.SetDark(dark));
 watch(() => props.fontSize, (size) => view?.SetFontSize(size ?? 13));
-watch(() => kit.Kit, () => view?.SetWindowsScrollbars(kit.Kit === WinKit.Classic));
+watch(() => kit.Kit, () => view?.SetWindowsScrollbars(kit.Kit === EWinKit.Classic));
 
 async function Open(path: string): Promise<void> {
 	const problem = await props.session.Open(path);

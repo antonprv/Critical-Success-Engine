@@ -12,7 +12,7 @@ import { CSMenuController, type FMenuItem } from "@cse/ui";
 import { CSSplitterController } from "@cse/ui";
 import { CSStatusBarController } from "@cse/ui";
 import { CSToolbarController } from "@cse/ui";
-import { ToolThemes, WinKit, type FToolTheme } from "@cse/ui";
+import { ToolThemes, EWinKit, type FToolTheme } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { WinComboBox } from "@cse/ui";
 import { WinMenuBar } from "@cse/ui";
@@ -21,7 +21,7 @@ import { WinStatusBar } from "@cse/ui";
 import { WinSwitch } from "@cse/ui";
 import { WinThemeProvider } from "@cse/ui";
 import { WinToolbar } from "@cse/ui";
-import { PartInfo, SkinPart, SkinParts, SkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
+import { PartInfo, ESkinPart, SkinParts, ESkinState, type Box4, type PartStyle, type SkinSprite } from "@cse/ui";
 import { BuildDesignerSkinDownload, ReadDesignerSkin, ReadDesignerSkinSprite } from "./DesignerSkinFiles";
 import { SkinPresets } from "@cse/ui";
 import { AnchorMode } from "@cse/ui";
@@ -599,9 +599,9 @@ function Commit(event: KeyboardEvent): void {
 //#region skin panel
 
 const detailsTab = ref<"properties" | "skin">("properties");
-const skinPart = ref(SkinPart.Button);
-const skinState = ref(SkinState.Normal);
-const skinStates = computed(() => Object.keys(PartInfo[skinPart.value].States) as SkinState[]);
+const skinPart = ref(ESkinPart.Button);
+const skinState = ref(ESkinState.Normal);
+const skinStates = computed(() => Object.keys(PartInfo[skinPart.value].States) as ESkinState[]);
 const skinStyle = computed<PartStyle>(() => designer.Layout.Skin?.Parts[skinPart.value]?.[skinState.value] ?? {});
 const sprite = computed(() => skinStyle.value.Sprite);
 /** The layout's skin when it isn't one of the presets (edited, or loaded from a file): listed in the preset box too. */
@@ -618,8 +618,8 @@ function OnPreset(event: Event): void {
 }
 
 function OnSkinPart(event: Event): void {
-	skinPart.value = InputValue(event) as SkinPart;
-	if (!skinStates.value.includes(skinState.value)) skinState.value = SkinState.Normal;
+	skinPart.value = InputValue(event) as ESkinPart;
+	if (!skinStates.value.includes(skinState.value)) skinState.value = ESkinState.Normal;
 }
 
 function SetStyle<K extends keyof PartStyle>(field: K, value: PartStyle[K] | undefined): void {
@@ -740,7 +740,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 
 				<div v-if="!embeddedTheme" class="win-designer__look">
 					<label class="win-designer__kit"><span class="win-designer__bar-label">Kit</span><WinComboBox :controller="kits" /></label>
-					<label v-if="kit === WinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
+					<label v-if="kit === EWinKit.Classic" class="win-designer__theme"><span class="win-designer__bar-label">Theme</span><WinComboBox :controller="themes" /></label>
 					<div v-else class="win-designer__tailwind">
 						<label><span class="win-designer__bar-label">Accent</span><WinComboBox :controller="accents" /></label>
 						<label><span class="win-designer__bar-label">Neutral</span><WinComboBox :controller="neutrals" /></label>
@@ -962,7 +962,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 								</select>
 							</label>
 							<label>State
-								<select class="win-textbox" data-skin="State" :value="skinState" @change="skinState = InputValue($event) as SkinState">
+								<select class="win-textbox" data-skin="State" :value="skinState" @change="skinState = InputValue($event) as ESkinState">
 									<option v-for="state in skinStates" :key="state" :value="state">{{ state }}</option>
 								</select>
 							</label>

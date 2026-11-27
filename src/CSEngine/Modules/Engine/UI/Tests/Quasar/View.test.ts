@@ -6,8 +6,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, shallowRef } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WinThemeProvider from "../../Source/Components/WinThemeProvider.vue";
-import { WinKit } from "../../Source/Core/Kits";
-import { WinTheme } from "../../Source/Core/Themes";
+import { EWinKit } from "../../Source/Core/Kits";
+import { EWinTheme } from "../../Source/Core/Themes";
 import { CreateNode, NewLayout, type LayoutNode, type UiLayout } from "../../Source/Documents/Layout";
 import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
@@ -26,9 +26,9 @@ function Layout(...nodes: LayoutNode[]): UiLayout {
 	return layout;
 }
 
-async function Show(layout: UiLayout, kit = WinKit.Classic, dark = false) {
+async function Show(layout: UiLayout, kit = EWinKit.Classic, dark = false) {
 	const document = new CSUiDocument(layout);
-	const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit, tailwind: { Accent: "indigo", Neutral: "zinc", Dark: dark, Radius: "md" } }, () => h(WinLayoutView, { document })) }, { attachTo: window.document.body });
+	const wrapper = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit, tailwind: { Accent: "indigo", Neutral: "zinc", Dark: dark, Radius: "md" } }, () => h(WinLayoutView, { document })) }, { attachTo: window.document.body });
 	await flushPromises();
 	await vi.waitFor(() => expect(wrapper.find(".win-quasar--loading").exists()).toBe(false), { timeout: 15000 });
 	return { wrapper, document };
@@ -88,7 +88,7 @@ describe("Quasar widgets in a UI document", () => {
 	it("is disabled with its controller, dark in a dark theme, and runs its directives", async () => {
 		const chip = { ...CreateNode("q-card", "Card", 0, 0), Directives: { ripple: true, "touch-swipe:mouse.left": true }, Content: "Swipe me" };
 		const field = { ...CreateNode("q-input", "Field", 0, 100), Props: { label: "F", dark: false } };
-		const { wrapper, document } = await Show(Layout(chip, field), WinKit.Tailwind, true);
+		const { wrapper, document } = await Show(Layout(chip, field), EWinKit.Tailwind, true);
 		expect(wrapper.get('[data-name="Card"] .q-card').classes()).toContain("q-card--dark");
 		expect(wrapper.get('[data-name="Field"] .q-field').classes()).not.toContain("q-field--dark");
 		const swipes = vi.fn();
@@ -109,7 +109,7 @@ describe("Quasar widgets in a UI document", () => {
 		await Show(Layout(CreateNode("q-badge", "First", 0, 0)));
 		const document = new CSUiDocument(Layout({ ...CreateNode("q-badge", "Again", 0, 0), Directives: { ripple: true } }));
 		// an app with Quasar already, a component and a directive loaded before: drawn at once
-		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue }, () => h(WinLayoutView, { document })) }, { global: { config: { globalProperties: { $q: { platform: {} } } } } });
+		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue }, () => h(WinLayoutView, { document })) }, { global: { config: { globalProperties: { $q: { platform: {} } } } } });
 		expect(wrapper.find(".q-badge").exists()).toBe(true);
 
 		const row = { ...QuasarComponentTable.find((r) => r.Name === "QSpace")!, Name: "QBroken", Type: "q-broken", Load: () => Promise.reject(new Error("offline")) };
@@ -135,7 +135,7 @@ describe("Quasar widgets in the designer", () => {
 	it("follow the designer's new document at every change: its controllers and props", async () => {
 		const layout = (label: string, directives?: Record<string, true>): UiLayout => Layout({ ...CreateNode("q-btn", "Ok", 0, 0), Props: { label }, ...(directives ? { Directives: directives } : {}) });
 		const current = shallowRef(new CSUiDocument(layout("First")));
-		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue }, () => h(WinLayoutView, { document: current.value })) }, { attachTo: window.document.body });
+		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue }, () => h(WinLayoutView, { document: current.value })) }, { attachTo: window.document.body });
 		await flushPromises();
 		await vi.waitFor(() => expect(wrapper.find('[data-name="Ok"] .q-btn').exists()).toBe(true));
 		const old = current.value.Controller<QuasarController>("Ok");
@@ -179,7 +179,7 @@ describe("Quasar widgets in the designer", () => {
 		const widgets = BuiltInWidgets.Extend().Register(QuasarWidget(failing)).Register(QuasarWidget(thrown));
 		const document = new CSUiDocument(Layout(CreateNode("q-broken", "Broken", 0, 0, widgets), CreateNode("q-thrown", "Thrown", 0, 40, widgets), CreateNode("q-btn", "Fine", 0, 80)), { Widgets: widgets });
 		vi.spyOn(console, "warn").mockImplementation(() => undefined);
-		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue }, () => h(WinLayoutView, { document })) }, { attachTo: window.document.body });
+		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue }, () => h(WinLayoutView, { document })) }, { attachTo: window.document.body });
 		await vi.waitFor(() => expect(wrapper.find('[data-name="Broken"] .win-quasar--failed').exists()).toBe(true));
 		expect(wrapper.get('[data-name="Broken"] .win-quasar--failed').text()).toBe("QBroken: broken setup");
 		await vi.waitFor(() => expect(wrapper.get('[data-name="Thrown"] .win-quasar--failed').text()).toBe("QThrown: a string"));

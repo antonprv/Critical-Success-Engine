@@ -2,8 +2,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, reactive, watchEffect } from "vue";
 import { HidePortalTheme, KitContextKey, ShowPortalTheme, type FKitContext } from "../Core/KitContext";
-import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type FTailwindTheme } from "../Core/Kits";
-import { GetTheme, WinTheme } from "../Core/Themes";
+import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, EWinKit, type FTailwindTheme } from "../Core/Kits";
+import { GetTheme, EWinTheme } from "../Core/Themes";
 import { SkinClass, type Skin } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
 import "../Styles/classic-kit.css";
@@ -23,27 +23,27 @@ import "../Styles/data-grid.css";
  * kit's default when none is given is Quasar's own blue). A skin goes on top of any. `portals`: Quasar's pop-ups (at the
  * end of <body>) take this look too - the default; a provider nested in another for a preview says false.
  */
-const props = withDefaults(defineProps<{ theme: WinTheme; kit?: WinKit; tailwind?: FTailwindTheme | null; skin?: Skin | null; portals?: boolean; }>(), { kit: WinKit.Classic, tailwind: null, skin: null, portals: true });
+const props = withDefaults(defineProps<{ theme: EWinTheme; kit?: EWinKit; tailwind?: FTailwindTheme | null; skin?: Skin | null; portals?: boolean; }>(), { kit: EWinKit.Classic, tailwind: null, skin: null, portals: true });
 
 const palette = computed(() => props.tailwind ?? (
-	props.kit === WinKit.Babylon ? { ...DefaultBabylonTheme }
-		: props.kit === WinKit.Craft ? { ...DefaultCraftTheme }
-			: props.kit === WinKit.Bootstrap || props.kit === WinKit.Quasar ? { ...DefaultBootstrapTheme }
+	props.kit === EWinKit.Babylon ? { ...DefaultBabylonTheme }
+		: props.kit === EWinKit.Craft ? { ...DefaultCraftTheme }
+			: props.kit === EWinKit.Bootstrap || props.kit === EWinKit.Quasar ? { ...DefaultBootstrapTheme }
 				: { ...DefaultTailwindTheme }
 ));
 const kitClasses = computed(() => {
-	if (props.kit === WinKit.Tailwind) return TailwindThemeClasses(palette.value);
-	if (props.kit === WinKit.Babylon) return BabylonThemeClasses(palette.value);
-	if (props.kit === WinKit.Craft) return CraftThemeClasses(palette.value);
-	if (props.kit === WinKit.Bootstrap || props.kit === WinKit.Quasar) return BootstrapThemeClasses(palette.value);
+	if (props.kit === EWinKit.Tailwind) return TailwindThemeClasses(palette.value);
+	if (props.kit === EWinKit.Babylon) return BabylonThemeClasses(palette.value);
+	if (props.kit === EWinKit.Craft) return CraftThemeClasses(palette.value);
+	if (props.kit === EWinKit.Bootstrap || props.kit === EWinKit.Quasar) return BootstrapThemeClasses(palette.value);
 	const info = GetTheme(props.theme);
 	return ["win-kit--classic", `win-family--${info.Family}`, info.ClassName];
 });
 
 const context: FKitContext = reactive({
 	Kit: computed(() => props.kit),
-	Aero: computed(() => props.kit === WinKit.Classic && [WinTheme.VistaAero, WinTheme.Win7Aero].includes(props.theme)),
-	Dark: computed(() => props.kit !== WinKit.Classic && palette.value.Dark),
+	Aero: computed(() => props.kit === EWinKit.Classic && [EWinTheme.VistaAero, EWinTheme.Win7Aero].includes(props.theme)),
+	Dark: computed(() => props.kit !== EWinKit.Classic && palette.value.Dark),
 }) as unknown as FKitContext;
 provide(KitContextKey, context);
 

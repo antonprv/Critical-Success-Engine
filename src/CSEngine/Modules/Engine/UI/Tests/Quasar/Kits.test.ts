@@ -7,19 +7,19 @@ import { defineComponent, h, nextTick, ref } from "vue";
 import { describe, expect, it } from "vitest";
 import WinThemeProvider from "../../Source/Components/WinThemeProvider.vue";
 import { HidePortalTheme, PortalHost, ShowPortalTheme, UseKit, type KitContext } from "../../Source/Core/KitContext";
-import { AllKits, BabylonThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultCraftTheme, DefaultQuasarTheme, KitLabels, QuasarThemeClasses, WinKit } from "../../Source/Core/Kits";
-import { WinTheme } from "../../Source/Core/Themes";
+import { AllKits, BabylonThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultCraftTheme, DefaultQuasarTheme, KitLabels, QuasarThemeClasses, EWinKit } from "../../Source/Core/Kits";
+import { EWinTheme } from "../../Source/Core/Themes";
 
 describe("the Quasar kit", () => {
 	it("is a third kit of its own look, in Quasar's own colours by default", () => {
-		expect(AllKits).toEqual([WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon, WinKit.Craft]);
-		expect(KitLabels[WinKit.Bootstrap]).toBe("Bootstrap");
-		expect(KitLabels[WinKit.Quasar]).toBe("Bootstrap");
+		expect(AllKits).toEqual([EWinKit.Classic, EWinKit.Tailwind, EWinKit.Bootstrap, EWinKit.Babylon, EWinKit.Craft]);
+		expect(KitLabels[EWinKit.Bootstrap]).toBe("Bootstrap");
+		expect(KitLabels[EWinKit.Quasar]).toBe("Bootstrap");
 		expect(QuasarThemeClasses({ ...DefaultQuasarTheme, Dark: true })).toEqual(["win-kit--bootstrap", "tw-accent--blue", "tw-neutral--gray", "tw-dark"]);
 		expect(QuasarThemeClasses({ ...DefaultQuasarTheme, Accent: "emerald" })).toEqual(["win-kit--bootstrap", "tw-accent--emerald", "tw-neutral--gray", "bk-brand--palette"]);
 		expect(BabylonThemeClasses(DefaultBabylonTheme)).toEqual(["win-kit--babylon", "tw-accent--indigo", "tw-neutral--zinc", "tw-dark"]);
 		expect(BabylonThemeClasses({ ...DefaultBabylonTheme, Accent: "rose", Dark: false })).toEqual(["win-kit--babylon", "tw-accent--rose", "tw-neutral--zinc", "bb-brand--palette"]);
-		expect(KitLabels[WinKit.Craft]).toBe("Craft");
+		expect(KitLabels[EWinKit.Craft]).toBe("Craft");
 		expect(CraftThemeClasses(DefaultCraftTheme)).toEqual(["win-kit--craft", "tw-accent--blue", "tw-neutral--gray", "tw-dark"]);
 		expect(CraftThemeClasses({ ...DefaultCraftTheme, Accent: "rose", Dark: false })).toEqual(["win-kit--craft", "tw-accent--rose", "tw-neutral--gray", "cf-brand--palette"]);
 	});
@@ -28,26 +28,26 @@ describe("the Quasar kit", () => {
 		let seen: KitContext | null = null;
 		const Probe = defineComponent({ setup: () => { seen = UseKit(); return () => null; } });
 		mount(Probe);
-		expect({ ...seen! }).toEqual({ Kit: WinKit.Classic, Dark: false });
+		expect({ ...seen! }).toEqual({ Kit: EWinKit.Classic, Dark: false });
 
-		const kit = ref(WinKit.Quasar);
-		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: kit.value }, () => h(Probe)) });
+		const kit = ref(EWinKit.Quasar);
+		const wrapper = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit: kit.value }, () => h(Probe)) });
 		expect(wrapper.get(".win-root").classes()).toEqual(expect.arrayContaining(["win-kit--bootstrap", "tw-accent--blue"]));
 		expect(wrapper.get(".win-root").classes()).not.toContain("win-kit--tailwind");
-		expect(seen!.Kit).toBe(WinKit.Quasar);
-		const bootstrap = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Bootstrap }, () => h(Probe)) });
+		expect(seen!.Kit).toBe(EWinKit.Quasar);
+		const bootstrap = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit: EWinKit.Bootstrap }, () => h(Probe)) });
 		expect(bootstrap.get(".win-root").classes()).toContain("win-kit--bootstrap");
 		expect(seen!.Dark).toBe(false);
 		bootstrap.unmount();
-		const babylon = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Babylon }, () => h(Probe)) });
+		const babylon = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit: EWinKit.Babylon }, () => h(Probe)) });
 		expect(babylon.get(".win-root").classes()).toEqual(expect.arrayContaining(["win-kit--babylon", "tw-dark"]));
 		expect(seen!.Dark).toBe(true);
 		babylon.unmount();
-		const craft = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Craft }, () => h(Probe)) });
+		const craft = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit: EWinKit.Craft }, () => h(Probe)) });
 		expect(craft.get(".win-root").classes()).toEqual(expect.arrayContaining(["win-kit--craft", "tw-dark"]));
 		expect(seen!.Dark).toBe(true);
 		craft.unmount();
-		const dark = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.XpBlue, kit: WinKit.Tailwind, tailwind: { Accent: "rose", Neutral: "stone", Dark: true, Radius: "lg" } }, () => h(Probe)) });
+		const dark = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.XpBlue, kit: EWinKit.Tailwind, tailwind: { Accent: "rose", Neutral: "stone", Dark: true, Radius: "lg" } }, () => h(Probe)) });
 		expect(seen!.Dark).toBe(true);
 		expect(dark.get(".win-root").classes()).toContain("tw-accent--rose");
 		dark.unmount();
@@ -58,9 +58,9 @@ describe("the Quasar kit", () => {
 		const host = PortalHost();
 		expect(PortalHost()).toBe(host);
 		const portals = ref(true);
-		const classic = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.Win98 }) });
+		const classic = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.Win98 }) });
 		expect(host.className).toBe("win-root win-portals win-kit--classic win-family--classic win-theme--win98");
-		const tailwind = mount({ render: () => h(WinThemeProvider, { theme: WinTheme.Win98, kit: WinKit.Tailwind, portals: portals.value }) });
+		const tailwind = mount({ render: () => h(WinThemeProvider, { theme: EWinTheme.Win98, kit: EWinKit.Tailwind, portals: portals.value }) });
 		expect(host.classList.contains("win-kit--tailwind")).toBe(true);
 		portals.value = false; // a preview inside another tool: it leaves the pop-ups alone
 		await nextTick();

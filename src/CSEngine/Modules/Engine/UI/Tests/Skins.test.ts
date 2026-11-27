@@ -3,20 +3,38 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { EmptySkin, GenerateSkinCss, ParseSkin, PartInfo, SkinClass, SkinPart, SkinParts, SkinState, type Skin } from "../Source/Skins/Skin";
+import * as UiApi from "../Source/index";
+import { EmptySkin, GenerateSkinCss, ParseSkin, PartInfo, SkinClass, ESkinPart, SkinParts, ESkinState, type Skin } from "../Source/Skins/Skin";
 
 const sprite = { Image: "data:image/png;base64,AAAA", Slice: [8, 10, 8, 10] as [number, number, number, number] };
+
+it("exports canonical theme and skin enum names", () => {
+	expect(UiApi).toHaveProperty("EWinTheme.XpBlue", "xp-blue");
+	expect(UiApi).toHaveProperty("EThemeFamily.Luna", "luna");
+	expect(UiApi).toHaveProperty("EWinKit.Quasar", "quasar");
+	expect(UiApi).toHaveProperty("ESkinPart.TitleBar", "titlebar");
+	expect(UiApi).toHaveProperty("ESkinState.Hover", "hover");
+	for (const [api, current, legacy] of [
+		[UiApi, "EWinTheme", "WinTheme"],
+		[UiApi, "EThemeFamily", "ThemeFamily"],
+		[UiApi, "EWinKit", "WinKit"],
+		[UiApi, "ESkinPart", "SkinPart"],
+		[UiApi, "ESkinState", "SkinState"],
+	] as const) {
+		expect(Reflect.get(api, current)).toBe(Reflect.get(api, legacy));
+	}
+});
 
 describe("skin parts", () => {
 	it("every part has a label and a Normal selector, and states only where the controls have them", () => {
 		expect(SkinParts.length).toBeGreaterThanOrEqual(30);
 		for (const part of SkinParts) {
 			expect(PartInfo[part].Label.length, part).toBeGreaterThan(0);
-			expect(PartInfo[part].States[SkinState.Normal], part).toMatch(/^\./);
+			expect(PartInfo[part].States[ESkinState.Normal], part).toMatch(/^\./);
 		}
-		expect(Object.keys(PartInfo[SkinPart.Button].States)).toEqual([SkinState.Normal, SkinState.Hover, SkinState.Pressed, SkinState.Focused, SkinState.Disabled, SkinState.Default]);
-		expect(Object.keys(PartInfo[SkinPart.CheckBox].States)).toEqual(expect.arrayContaining([SkinState.Checked, SkinState.Mixed]));
-		expect(Object.keys(PartInfo[SkinPart.Window].States)).toEqual([SkinState.Normal, SkinState.Inactive]);
+		expect(Object.keys(PartInfo[ESkinPart.Button].States)).toEqual([ESkinState.Normal, ESkinState.Hover, ESkinState.Pressed, ESkinState.Focused, ESkinState.Disabled, ESkinState.Default]);
+		expect(Object.keys(PartInfo[ESkinPart.CheckBox].States)).toEqual(expect.arrayContaining([ESkinState.Checked, ESkinState.Mixed]));
+		expect(Object.keys(PartInfo[ESkinPart.Window].States)).toEqual([ESkinState.Normal, ESkinState.Inactive]);
 	});
 });
 
@@ -36,9 +54,9 @@ describe("GenerateSkinCss", () => {
 
 	it("scopes every rule to the skin and puts states after Normal, so they win", () => {
 		const skin: Skin = { Id: "test", Name: "Test", Parts: {
-			[SkinPart.Button]: {
-				[SkinState.Pressed]: { Background: "#400" },
-				[SkinState.Normal]: { Background: "#800", TextColor: "#fff", Font: "Georgia", FontSize: 14, Padding: [2, 8, 2, 8], Radius: 6, MinHeight: 30, Shadow: "0 0 4px gold" },
+			[ESkinPart.Button]: {
+				[ESkinState.Pressed]: { Background: "#400" },
+				[ESkinState.Normal]: { Background: "#800", TextColor: "#fff", Font: "Georgia", FontSize: 14, Padding: [2, 8, 2, 8], Radius: 6, MinHeight: 30, Shadow: "0 0 4px gold" },
 			},
 		} };
 		const css = GenerateSkinCss(skin);
@@ -57,7 +75,7 @@ describe("GenerateSkinCss", () => {
 	});
 
 	it("a sprite becomes a 9-slice border image that replaces the theme's bevels; the drawn border defaults to the slice", () => {
-		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [SkinPart.Button]: { [SkinState.Hover]: { Sprite: sprite } } } });
+		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [ESkinPart.Button]: { [ESkinState.Hover]: { Sprite: sprite } } } });
 		expect(css).toContain(`${scope} .win-button.win-button--hovered {`);
 		expect(css).toContain('border-image: url("data:image/png;base64,AAAA") 8 10 8 10 fill / 8px 10px 8px 10px / 0 stretch;');
 		expect(css).toContain("border-style: solid;");
@@ -67,7 +85,7 @@ describe("GenerateSkinCss", () => {
 	});
 
 	it("sprite options: a different drawn border, no fill, round/repeat; an explicit background keeps its colour", () => {
-		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [SkinPart.Window]: { [SkinState.Normal]: {
+		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [ESkinPart.Window]: { [ESkinState.Normal]: {
 			Background: "#222",
 			Sprite: { ...sprite, Border: [4, 4, 4, 4], Fill: false, Repeat: "round" },
 		} } } });
@@ -78,8 +96,8 @@ describe("GenerateSkinCss", () => {
 
 	it("parts whose theme draws glyphs (check marks, title bar symbols) hide them when a sprite takes over", () => {
 		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: {
-			[SkinPart.CheckBox]: { [SkinState.Checked]: { Sprite: sprite } },
-			[SkinPart.Button]: { [SkinState.Normal]: { Sprite: sprite } },
+			[ESkinPart.CheckBox]: { [ESkinState.Checked]: { Sprite: sprite } },
+			[ESkinPart.Button]: { [ESkinState.Normal]: { Sprite: sprite } },
 		} });
 		expect(css).toContain(`${scope} .win-checkbox__box[aria-checked="true"]::before, ${scope} .win-checkbox__box[aria-checked="true"]::after { display: none; }`);
 		expect(css).not.toContain(".win-button::after");
@@ -93,7 +111,7 @@ describe("GenerateSkinCss", () => {
 	});
 
 	it("values can't break out of their declaration or rule; image URLs can't break out of url()", () => {
-		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [SkinPart.Button]: { [SkinState.Normal]: {
+		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [ESkinPart.Button]: { [ESkinState.Normal]: {
 			Background: "red; } body { display: none",
 			Sprite: { Image: 'x") } body { display:none } .a { b: url("', Slice: [1, 1, 1, 1] },
 		} } } });
@@ -103,7 +121,7 @@ describe("GenerateSkinCss", () => {
 	});
 
 	it("states a part doesn't have are ignored", () => {
-		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [SkinPart.Panel]: { [SkinState.Pressed]: { Background: "#123" } } } });
+		const css = GenerateSkinCss({ Id: "test", Name: "", Parts: { [ESkinPart.Panel]: { [ESkinState.Pressed]: { Background: "#123" } } } });
 		expect(css).toBe("");
 	});
 });
@@ -148,8 +166,8 @@ describe("skin presets", () => {
 		expect(SkinPresets.map((p) => p.Name)).toEqual(["Celestial (bright adventure)", "Grimoire (dark fantasy RPG)"]);
 		for (const preset of SkinPresets) {
 			expect(ParseSkin(JSON.stringify(preset)), preset.Name).toEqual(preset);
-			const button = preset.Parts[SkinPart.Button]!;
-			for (const state of [SkinState.Normal, SkinState.Hover, SkinState.Pressed, SkinState.Disabled]) {
+			const button = preset.Parts[ESkinPart.Button]!;
+			for (const state of [ESkinState.Normal, ESkinState.Hover, ESkinState.Pressed, ESkinState.Disabled]) {
 				expect(button[state]?.Sprite?.Image, `${preset.Name} ${state}`).toMatch(/^data:image\/svg\+xml,/);
 			}
 			expect(GenerateSkinCss(preset)).toContain(`.win-skin.${SkinClass(preset)}.${SkinClass(preset)} .win-window`);
@@ -177,13 +195,13 @@ describe("UseSkinStyle", () => {
 
 describe("skins in layouts and the designer", () => {
 	it("an empty style produces no rule", () => {
-		expect(GenerateSkinCss({ Id: "test", Name: "", Parts: { [SkinPart.Window]: { [SkinState.Inactive]: {} } } })).toBe("");
+		expect(GenerateSkinCss({ Id: "test", Name: "", Parts: { [ESkinPart.Window]: { [ESkinState.Inactive]: {} } } })).toBe("");
 	});
 
 	it("a layout file can carry its skin; a broken skin makes the file invalid", async () => {
 		const { NewLayout, ParseLayout, SerializeLayout } = await import("../Source/Documents/Layout");
 		const layout = NewLayout("Skinned");
-		layout.Skin = { Id: "mine", Name: "Mine", TextColor: "#fff", Parts: { [SkinPart.Button]: { [SkinState.Hover]: { Background: "#f00" } } } };
+		layout.Skin = { Id: "mine", Name: "Mine", TextColor: "#fff", Parts: { [ESkinPart.Button]: { [ESkinState.Hover]: { Background: "#f00" } } } };
 		expect(ParseLayout(SerializeLayout(layout))).toEqual(layout);
 		expect(() => ParseLayout(JSON.stringify({ ...layout, Skin: { Id: 1 } }))).toThrow(/Not a UI layout: Not a skin file/);
 		expect(ParseLayout(SerializeLayout(NewLayout("Plain"))).Skin).toBeUndefined();
@@ -197,7 +215,7 @@ describe("skins in layouts and the designer", () => {
 		const { CSUiDocument } = await import("../Source/Documents/UiDocument");
 		const WinLayoutView = (await import("../Source/Documents/WinLayoutView.vue")).default;
 		const WinThemeProvider = (await import("../Source/Components/WinThemeProvider.vue")).default;
-		const { WinTheme } = await import("../Source/Core/Themes");
+		const { EWinTheme } = await import("../Source/Core/Themes");
 
 		const layout = NewLayout("Skinned");
 		layout.Skin = { Id: "mine", Name: "Mine", TextColor: "#fff", Parts: {} };
@@ -207,7 +225,7 @@ describe("skins in layouts and the designer", () => {
 		const plain = mount(WinLayoutView, { props: { document: new CSUiDocument(NewLayout("Plain")) } });
 		expect(plain.get(".win-layout").classes()).not.toContain("win-skin");
 
-		const provider = mount(WinThemeProvider, { props: { theme: WinTheme.XpBlue, skin: layout.Skin } });
+		const provider = mount(WinThemeProvider, { props: { theme: EWinTheme.XpBlue, skin: layout.Skin } });
 		expect(provider.classes()).toEqual(expect.arrayContaining(["win-skin", "win-skin--mine"]));
 		await provider.setProps({ skin: null } as never);
 		await nextTick();

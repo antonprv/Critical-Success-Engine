@@ -8,7 +8,7 @@ import { h, nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
 import { DesignerMode, type DesignerController } from "../Source/DesignerController";
-import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, GraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, WidgetType, EWinKit, EWinTheme, type ToolTheme } from "@cse/ui";
 import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
 import WinDock from "../Source/WinDock.vue";
@@ -432,7 +432,7 @@ describe("WinDesigner: menus, files, keys", () => {
 		const target = document.createElement("div");
 		target.id = "designer-host-menu";
 		document.body.append(target);
-		const look: ToolTheme = { Kit: WinKit.Classic, Theme: WinTheme.XpBlue, Tailwind: DefaultTailwindTheme };
+		const look: ToolTheme = { Kit: EWinKit.Classic, Theme: EWinTheme.XpBlue, Tailwind: DefaultTailwindTheme };
 		const { wrapper } = Mount({
 			menuTarget: "#designer-host-menu", embeddedTheme: look,
 			menuExtensions: [
@@ -608,12 +608,12 @@ describe("WinDesigner: menus, files, keys", () => {
 		const again = Mount();
 		await nextTick();
 		expect(again.wrapper.get(".win-root").classes()).toContain("win-kit--tailwind");
-		expect(RememberedTheme("UIDesigner")).toMatchObject({ Kit: WinKit.Tailwind, Theme: WinTheme.Win98, Tailwind: { Dark: true } });
+		expect(RememberedTheme("UIDesigner")).toMatchObject({ Kit: EWinKit.Tailwind, Theme: EWinTheme.Win98, Tailwind: { Dark: true } });
 		again.wrapper.unmount();
 	});
 
 	it("on a project: wears the project's theme (not remembering it), and makes its own the project's on request", async () => {
-		const tailwind: ToolTheme = { Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Accent: "rose", Dark: true } };
+		const tailwind: ToolTheme = { Kit: EWinKit.Tailwind, Theme: EWinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Accent: "rose", Dark: true } };
 		const setTheme = vi.fn(async (_theme: ToolTheme) => undefined);
 		const project = reactive({ State: { Name: "Moonrise", File: "/m", Documents: [], Current: null, Theme: tailwind as ToolTheme | null }, SetTheme: async (theme: ToolTheme) => { await setTheme(theme); return "Moonrise now uses this theme in the game"; } });
 		const { wrapper } = Mount({ project });

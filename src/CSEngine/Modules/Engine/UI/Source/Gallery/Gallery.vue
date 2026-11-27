@@ -23,8 +23,8 @@ import { CSTooltipController } from "../Controls/TooltipController";
 import { CSTreeViewController } from "../Controls/TreeViewController";
 import { CSWindowController, EWindowState } from "../Controls/WindowController";
 import { CSWindowManager } from "../Controls/WindowManager";
-import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, WinKit, type FTailwindTheme } from "../Core/Kits";
-import { AllThemes, GetTheme, WinTheme } from "../Core/Themes";
+import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, EWinKit, type FTailwindTheme } from "../Core/Kits";
+import { AllThemes, GetTheme, EWinTheme } from "../Core/Themes";
 import { UseControl } from "../Core/UseControl";
 import WinButton from "../Components/WinButton.vue";
 import WinCheckBox from "../Components/WinCheckBox.vue";
@@ -61,18 +61,18 @@ function Log(source: string, text: string): void {
 }
 
 //#region themes
-const theme = ref(WinTheme.XpBlue);
-const themes = UseControl(new CSRadioGroupController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), Value: WinTheme.XpBlue }));
+const theme = ref(EWinTheme.XpBlue);
+const themes = UseControl(new CSRadioGroupController({ Options: AllThemes.map((t) => ({ Value: t.Id, Label: t.Name })), Value: EWinTheme.XpBlue }));
 themes.Events.On("change", (value) => {
 	theme.value = value;
 	Log("Theme", GetTheme(value).Name);
 });
 // The kit: classic Windows themes, or the Tailwind kit with its palettes, radius and dark mode.
-const kit = ref(WinKit.Classic);
-const kits = UseControl(new CSRadioGroupController({ Options: [{ Value: WinKit.Classic, Label: "Windows (Classic)" }, { Value: WinKit.Tailwind, Label: "Tailwind" }], Value: WinKit.Classic }));
+const kit = ref(EWinKit.Classic);
+const kits = UseControl(new CSRadioGroupController({ Options: [{ Value: EWinKit.Classic, Label: "Windows (Classic)" }, { Value: EWinKit.Tailwind, Label: "Tailwind" }], Value: EWinKit.Classic }));
 kits.Events.On("change", (value) => {
 	kit.value = value;
-	Log("Kit", value === WinKit.Tailwind ? "Tailwind" : "Classic");
+	Log("Kit", value === EWinKit.Tailwind ? "Tailwind" : "Classic");
 });
 
 const tailwind = reactive<FTailwindTheme>({ ...DefaultTailwindTheme });
@@ -237,7 +237,7 @@ for (const window of windows) {
 		<WinDesktop :manager="manager">
 			<WinWindow :controller="themesWindow" :manager="manager">
 				<WinRadioGroup :controller="kits" class="gallery-kit" />
-				<div v-if="kit === WinKit.Classic" class="gallery-classic">
+				<div v-if="kit === EWinKit.Classic" class="gallery-classic">
 					<WinRadioGroup :controller="themes" />
 				</div>
 				<div v-else class="gallery-tailwind">

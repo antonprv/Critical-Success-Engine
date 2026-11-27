@@ -7,8 +7,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, TailwindThemeClasses, WinKit } from "../Source/Core/Kits";
-import { WinTheme } from "../Source/Core/Themes";
+import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, TailwindThemeClasses, EWinKit } from "../Source/Core/Kits";
+import { EWinTheme } from "../Source/Core/Themes";
 import WinThemeProvider from "../Source/Components/WinThemeProvider.vue";
 
 describe("Tailwind themes", () => {
@@ -42,16 +42,16 @@ describe("Tailwind themes", () => {
 
 describe("WinThemeProvider kits", () => {
 	it("draws the classic Windows themes by default", () => {
-		const wrapper = mount(WinThemeProvider, { props: { theme: WinTheme.XpBlue } });
+		const wrapper = mount(WinThemeProvider, { props: { theme: EWinTheme.XpBlue } });
 		expect(wrapper.classes()).toEqual(expect.arrayContaining(["win-root", "win-kit--classic", "win-family--luna", "win-theme--xp-blue"]));
 	});
 
 	it("with the Tailwind kit it carries the Tailwind theme instead, and a skin still applies on top", () => {
-		const wrapper = mount(WinThemeProvider, { props: { theme: WinTheme.XpBlue, kit: WinKit.Tailwind, tailwind: { ...DefaultTailwindTheme, Dark: true }, skin: { Id: "s", Name: "", Parts: {} } } });
+		const wrapper = mount(WinThemeProvider, { props: { theme: EWinTheme.XpBlue, kit: EWinKit.Tailwind, tailwind: { ...DefaultTailwindTheme, Dark: true }, skin: { Id: "s", Name: "", Parts: {} } } });
 		expect(wrapper.classes()).toEqual(expect.arrayContaining(["win-root", "win-kit--tailwind", "tw-accent--indigo", "tw-dark", "win-skin", "win-skin--s"]));
 		expect(wrapper.classes()).not.toContain("win-family--luna");
 		expect(wrapper.classes()).not.toContain("win-kit--classic");
-		const plain = mount(WinThemeProvider, { props: { theme: WinTheme.XpBlue, kit: WinKit.Tailwind } });
+		const plain = mount(WinThemeProvider, { props: { theme: EWinTheme.XpBlue, kit: EWinKit.Tailwind } });
 		expect(plain.classes()).toContain("tw-accent--indigo"); // the default Tailwind theme
 	});
 });

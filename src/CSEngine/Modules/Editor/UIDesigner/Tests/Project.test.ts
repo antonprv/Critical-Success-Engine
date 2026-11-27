@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { CreateNode, DefaultTailwindTheme, DefaultToolTheme, GraphNodeKind, NewLayout, SerializeLayout, WidgetType, WinKit, WinTheme, type ToolTheme, type UiManifestEntry } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, DefaultToolTheme, GraphNodeKind, NewLayout, SerializeLayout, WidgetType, EWinKit, EWinTheme, type ToolTheme, type UiManifestEntry } from "@cse/ui";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { DesignerController } from "../Source/DesignerController";
@@ -99,7 +99,7 @@ describe("ProjectSession: the designer on a project's UI documents", () => {
 describe("the project's theme (what the game draws its documents in)", () => {
 	it("is read with the project; SetTheme writes it into the project, and says so", async () => {
 		const { api, themes } = MemoryProject();
-		const tailwind: ToolTheme = { Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } };
+		const tailwind: ToolTheme = { Kit: EWinKit.Tailwind, Theme: EWinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } };
 		const themed = { ...api, Open: async (file: string) => ({ Name: "Moonrise", File: file, Documents: [], Theme: tailwind }) };
 		const session = await ProjectSession.Start(themed, "/p.cseproject", new DesignerController());
 		expect(session.State.Theme).toEqual(tailwind);
@@ -118,10 +118,10 @@ describe("the project's theme (what the game draws its documents in)", () => {
 		expect(view.get(".win-designer__project-theme").text()).toBe("Theme in the game: the engine's (Windows XP (Blue))");
 		await view.get(".win-designer__use-theme").trigger("click");
 		expect(view.emitted("use-theme")).toHaveLength(1);
-		session.State.Theme = { Kit: WinKit.Tailwind, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Accent: "rose", Dark: true } };
+		session.State.Theme = { Kit: EWinKit.Tailwind, Theme: EWinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Accent: "rose", Dark: true } };
 		await nextTick();
 		expect(view.get(".win-designer__project-theme").text()).toBe("Theme in the game: Tailwind rose, dark");
-		session.State.Theme = { ...DefaultToolTheme, Theme: WinTheme.Win98 };
+		session.State.Theme = { ...DefaultToolTheme, Theme: EWinTheme.Win98 };
 		await nextTick();
 		expect(view.get(".win-designer__project-theme").text()).toBe("Theme in the game: Windows 98");
 	});
@@ -257,7 +257,7 @@ describe("the project chooser (the designer started without a project)", () => {
 	});
 
 	it("keeps the selected theme and shows progress and project-list failures", async () => {
-		localStorage.setItem("cse.theme.UIDesigner", JSON.stringify({ Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } }));
+		localStorage.setItem("cse.theme.UIDesigner", JSON.stringify({ Kit: EWinKit.Craft, Theme: EWinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme, Dark: true } }));
 		let reject!: (error: Error) => void;
 		const view = mount(WinProjectChooser, { props: { projects: { List: () => new Promise((_resolve, fail) => { reject = fail; }) }, open: vi.fn() } });
 		expect(view.find(".win-kit--craft").exists()).toBe(true);

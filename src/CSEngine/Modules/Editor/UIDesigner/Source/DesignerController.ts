@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { EventHub } from "@cse/ui";
-import { PartInfo, type PartStyle, type Skin, type SkinPart, type SkinState } from "@cse/ui";
+import { PartInfo, type PartStyle, type Skin, type ESkinPart, type ESkinState } from "@cse/ui";
 import type { FKeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
@@ -454,13 +454,13 @@ export class DesignerController {
 	}
 
 	/** Sets (or, with undefined, removes) one field of a part's style in one state; false for states the part doesn't have. */
-	public SetSkinStyle<K extends keyof PartStyle>(part: SkinPart, state: SkinState, field: K, value: PartStyle[K] | undefined): boolean {
+	public SetSkinStyle<K extends keyof PartStyle>(part: ESkinPart, state: ESkinState, field: K, value: PartStyle[K] | undefined): boolean {
 		if (!PartInfo[part].States[state]) return false;
 		this.MutateInternal(() => WriteSkinStyle(this._layout, part, state, field, value));
 		return true;
 	}
 
-	public ClearSkinState(part: SkinPart, state: SkinState): void {
+	public ClearSkinState(part: ESkinPart, state: ESkinState): void {
 		if (!this._layout.Skin?.Parts[part]?.[state]) return;
 		this.MutateInternal(() => ClearSkinStyle(this._layout.Skin!, part, state));
 	}

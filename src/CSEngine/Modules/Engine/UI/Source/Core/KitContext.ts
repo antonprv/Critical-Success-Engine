@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { inject, type InjectionKey } from "vue";
-import { WinKit } from "./Kits";
+import { EWinKit } from "./Kits";
 
 /** The look a part of the page is drawn in, as WinThemeProvider gives it to what is inside. */
 export interface FKitContext {
-	readonly Kit: WinKit;
+	readonly Kit: EWinKit;
 	/** The theme is dark (a dark Tailwind or Quasar theme): Quasar's components get their dark look. */
 	readonly Dark: boolean;
 	/** The Windows Vista/7 glass family. */
@@ -17,7 +17,7 @@ export const KitContextKey: InjectionKey<FKitContext> = Symbol("cse.kit");
 
 /** The look around a component (the Classic kit, light, outside any provider). */
 export function UseKit(): FKitContext {
-	return inject(KitContextKey, { Kit: WinKit.Classic, Dark: false });
+	return inject(KitContextKey, { Kit: EWinKit.Classic, Dark: false });
 }
 
 //#region pop-ups

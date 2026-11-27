@@ -4,7 +4,7 @@
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
+	EMessageBoxButtons, EMessageBoxResult, ParseLayout, EWinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
@@ -525,8 +525,8 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(index));
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
-		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.StatusInternal(chosen.Label);
 	}
 
@@ -730,10 +730,10 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<CSButtonController>("BtnPlugin").IsDefault = pluginOn;
 		this.Widget<CSButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
 		this.CodeInternal().SetProp("active", false);
-		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
 		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneDocuments.Current);
 		this.StatusInternal(plugin?.Label ?? selected!.Label);
@@ -813,7 +813,7 @@ export class EditorForm extends CSProgramForm {
 				const design = route.Id === "design";
 				const { Title, Name, Type } = route.Window;
 				this.OpenToolDialogInternal(Title, Name, Type, {
-					shown: true, path: design ? this._designPath : this._codePath, themeIndex: String(this.ThemeIndexInternal()), fontSize: String(this.Settings.Get("Editor.FontSize", 14)), dark: ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true,
+					shown: true, path: design ? this._designPath : this._codePath, themeIndex: String(this.ThemeIndexInternal()), fontSize: String(this.Settings.Get("Editor.FontSize", 14)), dark: ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true,
 					...design ? { menuTarget: "" } : {},
 				});
 				return;
@@ -1108,7 +1108,7 @@ export class EditorForm extends CSProgramForm {
 		this.CodeInternal().SetProp("text", text);
 		this.CodeInternal().SetProp("language", "typescript");
 		this.CodeInternal().SetProp("active", true);
-		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== WinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.StatusInternal("Scene text");
 	}
 

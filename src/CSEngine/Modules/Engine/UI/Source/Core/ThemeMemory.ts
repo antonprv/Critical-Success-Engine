@@ -1,17 +1,17 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DefaultTailwindTheme, KitLabels, WinKit, type FTailwindTheme } from "./Kits";
-import { GetTheme, WinTheme } from "./Themes";
+import { DefaultTailwindTheme, KitLabels, EWinKit, type FTailwindTheme } from "./Kits";
+import { GetTheme, EWinTheme } from "./Themes";
 
 /** A whole look: the kit, the Windows theme (the classic kit's), the Tailwind palette (the Tailwind kit's). */
 export interface FToolTheme {
-	Kit: WinKit;
-	Theme: WinTheme;
+	Kit: EWinKit;
+	Theme: EWinTheme;
 	Tailwind: FTailwindTheme;
 }
 
-export const DefaultToolTheme: Readonly<FToolTheme> = Object.freeze({ Kit: WinKit.Classic, Theme: WinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme } });
+export const DefaultToolTheme: Readonly<FToolTheme> = Object.freeze({ Kit: EWinKit.Classic, Theme: EWinTheme.XpBlue, Tailwind: { ...DefaultTailwindTheme } });
 
 /** Where a tool's theme is kept: the page's localStorage (each tool's under its own key). */
 type Store = Pick<Storage, "getItem" | "setItem"> | undefined;
@@ -48,12 +48,12 @@ export function RememberTheme(tool: string, theme: FToolTheme, store: Store = De
 /** A project's theme (Ui.Theme of its .cseproject) as a whole look; the engine's default when it names none. */
 export function ThemeOfProject(theme: { Kit: string; Theme: string; Tailwind?: FTailwindTheme; } | undefined): FToolTheme {
 	if (!theme) return { ...DefaultToolTheme, Tailwind: { ...DefaultTailwindTheme } };
-	return { Kit: theme.Kit as WinKit, Theme: theme.Theme as WinTheme, Tailwind: theme.Tailwind ?? { ...DefaultTailwindTheme } };
+	return { Kit: theme.Kit as EWinKit, Theme: theme.Theme as EWinTheme, Tailwind: theme.Tailwind ?? { ...DefaultTailwindTheme } };
 }
 
 /** A look in words: the Windows theme's name, or the Tailwind palette ("Tailwind rose, dark"). */
 export function ThemeLabel(theme: FToolTheme): string {
-	return theme.Kit === WinKit.Classic ? GetTheme(theme.Theme).Name : `${KitLabels[theme.Kit]} ${theme.Tailwind.Accent}${theme.Tailwind.Dark ? ", dark" : ""}`;
+	return theme.Kit === EWinKit.Classic ? GetTheme(theme.Theme).Name : `${KitLabels[theme.Kit]} ${theme.Tailwind.Accent}${theme.Tailwind.Dark ? ", dark" : ""}`;
 }
 
 /** @deprecated Use FToolTheme. */

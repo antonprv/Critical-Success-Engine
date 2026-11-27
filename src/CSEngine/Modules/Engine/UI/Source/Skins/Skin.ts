@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** States a part can be styled in. The value is what skin files store. */
-export const enum SkinState {
+export const enum ESkinState {
 	Normal = "normal",
 	Hover = "hover",
 	Pressed = "pressed",
@@ -16,7 +16,7 @@ export const enum SkinState {
 }
 
 /** Every skinnable piece of the toolkit. */
-export const enum SkinPart {
+export const enum ESkinPart {
 	Desktop = "desktop",
 	Window = "window",
 	TitleBar = "titlebar",
@@ -81,7 +81,7 @@ export interface PartStyle {
 	Shadow?: string;
 }
 
-export type SkinParts = Partial<Record<SkinPart, Partial<Record<SkinState, PartStyle>>>>;
+export type SkinParts = Partial<Record<ESkinPart, Partial<Record<ESkinState, PartStyle>>>>;
 
 /** A look applied on top of a theme: per part and state, any of sprite, colours, font, spacing. */
 export interface Skin {
@@ -100,58 +100,58 @@ export interface Skin {
 interface PartDefinition {
 	Label: string;
 	/** Selector per state; Normal is the part itself. */
-	States: Partial<Record<SkinState, string>>;
+	States: Partial<Record<ESkinState, string>>;
 	/** The theme draws symbols with ::before/::after (check marks, title bar glyphs): a sprite replaces them. */
 	Glyphs?: boolean;
 }
 
-const Part = (Label: string, States: Partial<Record<SkinState, string>>, Glyphs = false): PartDefinition => ({ Label, States, Glyphs });
+const Part = (Label: string, States: Partial<Record<ESkinState, string>>, Glyphs = false): PartDefinition => ({ Label, States, Glyphs });
 
-export const PartInfo: Record<SkinPart, PartDefinition> = {
-	[SkinPart.Desktop]: Part("Desktop", { [SkinState.Normal]: ".win-desktop" }),
-	[SkinPart.Window]: Part("Window frame", { [SkinState.Normal]: ".win-window", [SkinState.Inactive]: ".win-window.win-window--inactive" }),
-	[SkinPart.TitleBar]: Part("Title bar", { [SkinState.Normal]: ".win-window__titlebar", [SkinState.Inactive]: ".win-window--inactive .win-window__titlebar" }),
-	[SkinPart.TitleButton]: Part("Title bar button", { [SkinState.Normal]: ".win-window__button", [SkinState.Hover]: ".win-window__button:hover", [SkinState.Pressed]: ".win-window__button:active", [SkinState.Disabled]: ".win-window__button:disabled" }, true),
-	[SkinPart.CloseButton]: Part("Close button", { [SkinState.Normal]: ".win-window__button.win-window__button--close", [SkinState.Hover]: ".win-window__button.win-window__button--close:hover", [SkinState.Pressed]: ".win-window__button.win-window__button--close:active" }, true),
-	[SkinPart.Panel]: Part("Window body", { [SkinState.Normal]: ".win-window__body" }),
-	[SkinPart.Label]: Part("Label", { [SkinState.Normal]: ".win-layout__label" }),
-	[SkinPart.Button]: Part("Button", {
-		[SkinState.Normal]: ".win-button", [SkinState.Hover]: ".win-button.win-button--hovered", [SkinState.Pressed]: ".win-button.win-button--pressed",
-		[SkinState.Focused]: ".win-button.win-button--focused", [SkinState.Disabled]: ".win-button:disabled", [SkinState.Default]: ".win-button.win-button--default",
+export const PartInfo: Record<ESkinPart, PartDefinition> = {
+	[ESkinPart.Desktop]: Part("Desktop", { [ESkinState.Normal]: ".win-desktop" }),
+	[ESkinPart.Window]: Part("Window frame", { [ESkinState.Normal]: ".win-window", [ESkinState.Inactive]: ".win-window.win-window--inactive" }),
+	[ESkinPart.TitleBar]: Part("Title bar", { [ESkinState.Normal]: ".win-window__titlebar", [ESkinState.Inactive]: ".win-window--inactive .win-window__titlebar" }),
+	[ESkinPart.TitleButton]: Part("Title bar button", { [ESkinState.Normal]: ".win-window__button", [ESkinState.Hover]: ".win-window__button:hover", [ESkinState.Pressed]: ".win-window__button:active", [ESkinState.Disabled]: ".win-window__button:disabled" }, true),
+	[ESkinPart.CloseButton]: Part("Close button", { [ESkinState.Normal]: ".win-window__button.win-window__button--close", [ESkinState.Hover]: ".win-window__button.win-window__button--close:hover", [ESkinState.Pressed]: ".win-window__button.win-window__button--close:active" }, true),
+	[ESkinPart.Panel]: Part("Window body", { [ESkinState.Normal]: ".win-window__body" }),
+	[ESkinPart.Label]: Part("Label", { [ESkinState.Normal]: ".win-layout__label" }),
+	[ESkinPart.Button]: Part("Button", {
+		[ESkinState.Normal]: ".win-button", [ESkinState.Hover]: ".win-button.win-button--hovered", [ESkinState.Pressed]: ".win-button.win-button--pressed",
+		[ESkinState.Focused]: ".win-button.win-button--focused", [ESkinState.Disabled]: ".win-button:disabled", [ESkinState.Default]: ".win-button.win-button--default",
 	}),
-	[SkinPart.CheckBox]: Part("Check box", {
-		[SkinState.Normal]: ".win-checkbox__box", [SkinState.Checked]: '.win-checkbox__box[aria-checked="true"]', [SkinState.Mixed]: '.win-checkbox__box[aria-checked="mixed"]',
-		[SkinState.Focused]: ".win-checkbox__box:focus-visible", [SkinState.Disabled]: ".win-checkbox--disabled .win-checkbox__box",
+	[ESkinPart.CheckBox]: Part("Check box", {
+		[ESkinState.Normal]: ".win-checkbox__box", [ESkinState.Checked]: '.win-checkbox__box[aria-checked="true"]', [ESkinState.Mixed]: '.win-checkbox__box[aria-checked="mixed"]',
+		[ESkinState.Focused]: ".win-checkbox__box:focus-visible", [ESkinState.Disabled]: ".win-checkbox--disabled .win-checkbox__box",
 	}, true),
-	[SkinPart.Radio]: Part("Radio button", { [SkinState.Normal]: ".win-radio__dot", [SkinState.Checked]: '.win-radio__dot[aria-checked="true"]', [SkinState.Disabled]: ".win-radio--disabled .win-radio__dot" }, true),
-	[SkinPart.TextBox]: Part("Text box", { [SkinState.Normal]: ".win-textbox", [SkinState.Focused]: ".win-textbox:focus", [SkinState.Disabled]: ".win-textbox:disabled" }),
-	[SkinPart.SpinnerButton]: Part("Spinner button", { [SkinState.Normal]: ".win-spinner__button", [SkinState.Pressed]: ".win-spinner__button:active" }, true),
-	[SkinPart.ComboBox]: Part("Combo box", { [SkinState.Normal]: ".win-combobox", [SkinState.Focused]: ".win-combobox:focus", [SkinState.Disabled]: '.win-combobox[aria-disabled="true"]' }),
-	[SkinPart.ComboList]: Part("Combo box list", { [SkinState.Normal]: ".win-combobox__list", [SkinState.Selected]: '.win-combobox__option[aria-selected="true"]' }),
-	[SkinPart.ProgressTrack]: Part("Progress bar", { [SkinState.Normal]: ".win-progress" }),
-	[SkinPart.ProgressFill]: Part("Progress fill", { [SkinState.Normal]: ".win-progress__fill" }),
-	[SkinPart.SliderTrack]: Part("Slider track", { [SkinState.Normal]: ".win-slider__track" }),
-	[SkinPart.SliderThumb]: Part("Slider thumb", { [SkinState.Normal]: ".win-slider__thumb", [SkinState.Focused]: ".win-slider:focus .win-slider__thumb" }),
-	[SkinPart.Tab]: Part("Tab", { [SkinState.Normal]: ".win-tab", [SkinState.Hover]: ".win-tab:hover", [SkinState.Selected]: ".win-tab.win-tab--selected", [SkinState.Disabled]: '.win-tab[aria-disabled="true"]' }),
-	[SkinPart.TabPage]: Part("Tab page", { [SkinState.Normal]: ".win-tabs__page" }),
-	[SkinPart.MenuBar]: Part("Menu bar", { [SkinState.Normal]: ".win-menubar" }),
-	[SkinPart.Menu]: Part("Menu", { [SkinState.Normal]: ".win-menu" }),
-	[SkinPart.MenuItem]: Part("Menu item", { [SkinState.Normal]: ".win-menu__item", [SkinState.Hover]: ".win-menu__item.win-menu__item--highlighted", [SkinState.Disabled]: ".win-menu__item.win-menu__item--disabled" }),
-	[SkinPart.ListView]: Part("List", { [SkinState.Normal]: ".win-listview" }),
-	[SkinPart.ListRow]: Part("List row", { [SkinState.Normal]: ".win-listview__row", [SkinState.Selected]: ".win-listview__row.win-listview__row--selected" }),
-	[SkinPart.Tree]: Part("Tree", { [SkinState.Normal]: ".win-tree" }),
-	[SkinPart.ScrollTrack]: Part("Scroll bar", { [SkinState.Normal]: ".win-scrollbar" }),
-	[SkinPart.ScrollThumb]: Part("Scroll thumb", { [SkinState.Normal]: ".win-scrollbar__thumb" }),
-	[SkinPart.ToolbarButton]: Part("Toolbar button", { [SkinState.Normal]: ".win-toolbar__button", [SkinState.Hover]: ".win-toolbar__button:hover:not(:disabled)", [SkinState.Pressed]: ".win-toolbar__button.win-toolbar__button--pressed", [SkinState.Disabled]: ".win-toolbar__button:disabled" }),
-	[SkinPart.StatusBar]: Part("Status bar", { [SkinState.Normal]: ".win-statusbar" }),
-	[SkinPart.Taskbar]: Part("Taskbar", { [SkinState.Normal]: ".win-taskbar" }),
-	[SkinPart.TaskButton]: Part("Taskbar button", { [SkinState.Normal]: ".win-taskbar__button", [SkinState.Selected]: ".win-taskbar__button.win-taskbar__button--active" }),
-	[SkinPart.Tooltip]: Part("Tooltip", { [SkinState.Normal]: ".win-tooltip" }),
-	[SkinPart.GroupBox]: Part("Group box", { [SkinState.Normal]: ".win-groupbox" }),
-	[SkinPart.MessageBox]: Part("Message box", { [SkinState.Normal]: ".win-messagebox__dialog" }),
+	[ESkinPart.Radio]: Part("Radio button", { [ESkinState.Normal]: ".win-radio__dot", [ESkinState.Checked]: '.win-radio__dot[aria-checked="true"]', [ESkinState.Disabled]: ".win-radio--disabled .win-radio__dot" }, true),
+	[ESkinPart.TextBox]: Part("Text box", { [ESkinState.Normal]: ".win-textbox", [ESkinState.Focused]: ".win-textbox:focus", [ESkinState.Disabled]: ".win-textbox:disabled" }),
+	[ESkinPart.SpinnerButton]: Part("Spinner button", { [ESkinState.Normal]: ".win-spinner__button", [ESkinState.Pressed]: ".win-spinner__button:active" }, true),
+	[ESkinPart.ComboBox]: Part("Combo box", { [ESkinState.Normal]: ".win-combobox", [ESkinState.Focused]: ".win-combobox:focus", [ESkinState.Disabled]: '.win-combobox[aria-disabled="true"]' }),
+	[ESkinPart.ComboList]: Part("Combo box list", { [ESkinState.Normal]: ".win-combobox__list", [ESkinState.Selected]: '.win-combobox__option[aria-selected="true"]' }),
+	[ESkinPart.ProgressTrack]: Part("Progress bar", { [ESkinState.Normal]: ".win-progress" }),
+	[ESkinPart.ProgressFill]: Part("Progress fill", { [ESkinState.Normal]: ".win-progress__fill" }),
+	[ESkinPart.SliderTrack]: Part("Slider track", { [ESkinState.Normal]: ".win-slider__track" }),
+	[ESkinPart.SliderThumb]: Part("Slider thumb", { [ESkinState.Normal]: ".win-slider__thumb", [ESkinState.Focused]: ".win-slider:focus .win-slider__thumb" }),
+	[ESkinPart.Tab]: Part("Tab", { [ESkinState.Normal]: ".win-tab", [ESkinState.Hover]: ".win-tab:hover", [ESkinState.Selected]: ".win-tab.win-tab--selected", [ESkinState.Disabled]: '.win-tab[aria-disabled="true"]' }),
+	[ESkinPart.TabPage]: Part("Tab page", { [ESkinState.Normal]: ".win-tabs__page" }),
+	[ESkinPart.MenuBar]: Part("Menu bar", { [ESkinState.Normal]: ".win-menubar" }),
+	[ESkinPart.Menu]: Part("Menu", { [ESkinState.Normal]: ".win-menu" }),
+	[ESkinPart.MenuItem]: Part("Menu item", { [ESkinState.Normal]: ".win-menu__item", [ESkinState.Hover]: ".win-menu__item.win-menu__item--highlighted", [ESkinState.Disabled]: ".win-menu__item.win-menu__item--disabled" }),
+	[ESkinPart.ListView]: Part("List", { [ESkinState.Normal]: ".win-listview" }),
+	[ESkinPart.ListRow]: Part("List row", { [ESkinState.Normal]: ".win-listview__row", [ESkinState.Selected]: ".win-listview__row.win-listview__row--selected" }),
+	[ESkinPart.Tree]: Part("Tree", { [ESkinState.Normal]: ".win-tree" }),
+	[ESkinPart.ScrollTrack]: Part("Scroll bar", { [ESkinState.Normal]: ".win-scrollbar" }),
+	[ESkinPart.ScrollThumb]: Part("Scroll thumb", { [ESkinState.Normal]: ".win-scrollbar__thumb" }),
+	[ESkinPart.ToolbarButton]: Part("Toolbar button", { [ESkinState.Normal]: ".win-toolbar__button", [ESkinState.Hover]: ".win-toolbar__button:hover:not(:disabled)", [ESkinState.Pressed]: ".win-toolbar__button.win-toolbar__button--pressed", [ESkinState.Disabled]: ".win-toolbar__button:disabled" }),
+	[ESkinPart.StatusBar]: Part("Status bar", { [ESkinState.Normal]: ".win-statusbar" }),
+	[ESkinPart.Taskbar]: Part("Taskbar", { [ESkinState.Normal]: ".win-taskbar" }),
+	[ESkinPart.TaskButton]: Part("Taskbar button", { [ESkinState.Normal]: ".win-taskbar__button", [ESkinState.Selected]: ".win-taskbar__button.win-taskbar__button--active" }),
+	[ESkinPart.Tooltip]: Part("Tooltip", { [ESkinState.Normal]: ".win-tooltip" }),
+	[ESkinPart.GroupBox]: Part("Group box", { [ESkinState.Normal]: ".win-groupbox" }),
+	[ESkinPart.MessageBox]: Part("Message box", { [ESkinState.Normal]: ".win-messagebox__dialog" }),
 };
 
-export const SkinParts = Object.keys(PartInfo) as SkinPart[];
+export const SkinParts = Object.keys(PartInfo) as ESkinPart[];
 
 export function EmptySkin(): Skin {
 	return { Id: "custom", Name: "Custom", Parts: {} };
@@ -212,7 +212,7 @@ export function GenerateSkinCss(skin: Skin): string {
 	for (const part of SkinParts) {
 		const states = skin.Parts[part];
 		const definition = PartInfo[part];
-		for (const [state, selector] of Object.entries(definition.States) as [SkinState, string][]) {
+		for (const [state, selector] of Object.entries(definition.States) as [ESkinState, string][]) {
 			const style = states?.[state];
 			if (!style) continue;
 			const declarations = Declarations(style);
@@ -264,13 +264,13 @@ export function ValidateSkin(raw: unknown): Skin {
 	for (const key of ["DesktopOpacity", "DesktopBlur"] as const) if (typeof raw[key] === "number") skin[key] = raw[key];
 
 	for (const [part, rawStates] of Object.entries(raw["Parts"])) {
-		const definition = PartInfo[part as SkinPart] as PartDefinition | undefined;
+		const definition = PartInfo[part as ESkinPart] as PartDefinition | undefined;
 		if (!definition) continue;
-		const states: Partial<Record<SkinState, PartStyle>> = {};
+		const states: Partial<Record<ESkinState, PartStyle>> = {};
 		for (const [state, rawStyle] of Object.entries(IsObject(rawStates) ? rawStates : {})) {
-			if (definition.States[state as SkinState] && IsObject(rawStyle)) states[state as SkinState] = ReadStyle(rawStyle);
+			if (definition.States[state as ESkinState] && IsObject(rawStyle)) states[state as ESkinState] = ReadStyle(rawStyle);
 		}
-		skin.Parts[part as SkinPart] = states;
+		skin.Parts[part as ESkinPart] = states;
 	}
 	return skin;
 }
@@ -286,3 +286,9 @@ export function ParseSkin(text: string): Skin {
 }
 
 //#endregion
+
+/** @deprecated Use ESkinState. */
+export { ESkinState as SkinState };
+
+/** @deprecated Use ESkinPart. */
+export { ESkinPart as SkinPart };

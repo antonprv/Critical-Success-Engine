@@ -10,7 +10,7 @@ import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument"
 import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, CSUiDocument, UiManifest, WindowController } from "@cse/ui";
-import { MessageBoxResult, WinKit } from "@cse/ui";
+import { MessageBoxResult, EWinKit } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import DesignerHost from "../UIComponents/DesignerHost.vue";
@@ -2191,7 +2191,7 @@ describe("editor shell", () => {
 			"Editor.Layout": "Kept",
 		};
 		const first = await Open(new KeepingBackend(kept));
-		expect(ProgramLook()).toMatchObject({ Kit: WinKit.Babylon, Tailwind: { Dark: true } });
+		expect(ProgramLook()).toMatchObject({ Kit: EWinKit.Babylon, Tailwind: { Dark: true } });
 		expect(first.doc.Controller<MenuController>("Menu").Find("open")!.Disabled).toBe(true);
 		expect(first.doc.Controller<MenuController>("Menu").Find("theme")!.Items!.find((item) => item.Checked)!.Label).toBe("Babylon (dark)");
 		expect(Status(first.doc)).toBe("Scene");

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { ControlBase } from "../Source/Core/ControlBase";
 import { ButtonController, type ButtonEvents } from "../Source/Controls/ButtonController";
-import { AllThemes, GetTheme, ThemeFamily, WinTheme } from "../Source/Core/Themes";
+import { AllThemes, GetTheme, EThemeFamily, EWinTheme } from "../Source/Core/Themes";
 
 describe("ControlBase", () => {
 	class Probe extends ControlBase {}
@@ -69,18 +69,18 @@ describe("ControlBase", () => {
 describe("themes", () => {
 	it("covers every Windows from 98 to 7 and their colour schemes, each in one of three looks", () => {
 		expect(AllThemes.map((t) => t.Id)).toEqual([
-			WinTheme.Win98, WinTheme.WinMe, WinTheme.Win2000, WinTheme.Classic,
-			WinTheme.XpBlue, WinTheme.XpOlive, WinTheme.XpSilver, WinTheme.XpRoyale,
-			WinTheme.VistaBasic, WinTheme.VistaAero, WinTheme.Win7Basic, WinTheme.Win7Aero,
+			EWinTheme.Win98, EWinTheme.WinMe, EWinTheme.Win2000, EWinTheme.Classic,
+			EWinTheme.XpBlue, EWinTheme.XpOlive, EWinTheme.XpSilver, EWinTheme.XpRoyale,
+			EWinTheme.VistaBasic, EWinTheme.VistaAero, EWinTheme.Win7Basic, EWinTheme.Win7Aero,
 		]);
-		expect(AllThemes.filter((t) => t.Family === ThemeFamily.Classic).map((t) => t.Id)).toEqual([WinTheme.Win98, WinTheme.WinMe, WinTheme.Win2000, WinTheme.Classic]);
-		expect(AllThemes.filter((t) => t.Family === ThemeFamily.Luna)).toHaveLength(4);
-		expect(AllThemes.filter((t) => t.Family === ThemeFamily.Aero)).toHaveLength(4);
+		expect(AllThemes.filter((t) => t.Family === EThemeFamily.Classic).map((t) => t.Id)).toEqual([EWinTheme.Win98, EWinTheme.WinMe, EWinTheme.Win2000, EWinTheme.Classic]);
+		expect(AllThemes.filter((t) => t.Family === EThemeFamily.Luna)).toHaveLength(4);
+		expect(AllThemes.filter((t) => t.Family === EThemeFamily.Aero)).toHaveLength(4);
 	});
 
 	it("each theme has a name, a year and a CSS class; looking one up returns it", () => {
-		const xp = GetTheme(WinTheme.XpBlue);
-		expect(xp).toMatchObject({ Name: "Windows XP (Blue)", Year: 2001, Family: ThemeFamily.Luna, ClassName: "win-theme--xp-blue" });
+		const xp = GetTheme(EWinTheme.XpBlue);
+		expect(xp).toMatchObject({ Name: "Windows XP (Blue)", Year: 2001, Family: EThemeFamily.Luna, ClassName: "win-theme--xp-blue" });
 		for (const theme of AllThemes) {
 			expect(theme.Name).toMatch(/^Windows /);
 			expect(theme.ClassName).toBe(`win-theme--${theme.Id}`);

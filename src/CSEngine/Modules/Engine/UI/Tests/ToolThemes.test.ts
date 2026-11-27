@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { WinKit } from "../Source/Core/Kits";
+import { EWinKit } from "../Source/Core/Kits";
 import { AllThemes } from "../Source/Core/Themes";
 import { DefaultToolThemeIndex, ToolThemeIndex, ToolThemes } from "../Source/Core/ToolThemes";
 
@@ -13,7 +13,7 @@ describe("ToolThemes", () => {
 			"Tailwind (light)", "Tailwind (dark)", "Bootstrap (light)", "Bootstrap (dark)", "Babylon (light)", "Babylon (dark)", "Craft (light)", "Craft (dark)",
 		]);
 		expect(ToolThemes[DefaultToolThemeIndex]!.Label).toBe("Bootstrap (dark)");
-		expect(ToolThemes.filter((theme) => theme.Kit === WinKit.Classic)).toHaveLength(AllThemes.length);
+		expect(ToolThemes.filter((theme) => theme.Kit === EWinKit.Classic)).toHaveLength(AllThemes.length);
 	});
 
 	it("reads a stored label, a leftover five-theme index, or falls back", () => {

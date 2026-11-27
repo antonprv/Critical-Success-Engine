@@ -4,7 +4,7 @@
 // Two example skins showing how far a skin can take the toolkit. Every sprite is drawn here as SVG.
 
 import { FMath } from "@cse/fastmath";
-import { SkinPart, SkinState, type Box4, type PartStyle, type Skin, type SkinSprite } from "./Skin";
+import { ESkinPart, ESkinState, type Box4, type PartStyle, type Skin, type SkinSprite } from "./Skin";
 
 const Svg = (size: number, body: string): string =>
 	`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`)}`;
@@ -50,30 +50,30 @@ const Celestial: Skin = {
 	Font: "\"Trebuchet MS\", Tahoma, sans-serif",
 	TextColor: "#3b4256",
 	Parts: {
-		[SkinPart.Window]: { [SkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#fbf7ec", Bottom: "#efe3c8", Stroke: "#c9a86a", Radius: 14, Inner: "#e8d5a8" }), 16, 8), Shadow: "0 10px 28px rgba(40, 60, 110, 0.35)" } },
-		[SkinPart.TitleBar]: {
-			[SkinState.Normal]: { Background: "linear-gradient(90deg, #3a4a6b, #56688f)", TextColor: "#f6e7c1", FontSize: 13, Radius: 8, MinHeight: 26, Padding: Pad(0, 10) },
-			[SkinState.Inactive]: { Background: "linear-gradient(90deg, #7d8aa6, #98a4be)", TextColor: "#eef0f5" },
+		[ESkinPart.Window]: { [ESkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#fbf7ec", Bottom: "#efe3c8", Stroke: "#c9a86a", Radius: 14, Inner: "#e8d5a8" }), 16, 8), Shadow: "0 10px 28px rgba(40, 60, 110, 0.35)" } },
+		[ESkinPart.TitleBar]: {
+			[ESkinState.Normal]: { Background: "linear-gradient(90deg, #3a4a6b, #56688f)", TextColor: "#f6e7c1", FontSize: 13, Radius: 8, MinHeight: 26, Padding: Pad(0, 10) },
+			[ESkinState.Inactive]: { Background: "linear-gradient(90deg, #7d8aa6, #98a4be)", TextColor: "#eef0f5" },
 		},
-		[SkinPart.TitleButton]: { [SkinState.Normal]: { Sprite: Sprite(Box("#f6e7c1", "#c9a86a", 11), 8, 6) } },
-		[SkinPart.CloseButton]: { [SkinState.Normal]: { Sprite: Sprite(Box("#f3c9a8", "#c9785a", 11, '<path d="M8 8l8 8M16 8l-8 8" stroke="#8a3f2a" stroke-width="2.5" stroke-linecap="round"/>'), 8, 6) } },
-		[SkinPart.Panel]: { [SkinState.Normal]: { Background: "transparent" } },
-		[SkinPart.Button]: {
-			[SkinState.Normal]: CelestialButton("#fffaf0", "#eadbb8", "#b8955a"),
-			[SkinState.Hover]: CelestialButton("#fffdf6", "#f3e6c4", "#e2b768", { Shadow: "0 0 10px rgba(255, 214, 120, 0.85)" }),
-			[SkinState.Pressed]: CelestialButton("#e8d7b0", "#d9c49a", "#a8854a"),
-			[SkinState.Disabled]: CelestialButton("#e6e1d6", "#d9d3c6", "#b9b2a3", { TextColor: "#a19b8f" }),
-			[SkinState.Focused]: { Shadow: "0 0 0 2px #f2c66d" },
+		[ESkinPart.TitleButton]: { [ESkinState.Normal]: { Sprite: Sprite(Box("#f6e7c1", "#c9a86a", 11), 8, 6) } },
+		[ESkinPart.CloseButton]: { [ESkinState.Normal]: { Sprite: Sprite(Box("#f3c9a8", "#c9785a", 11, '<path d="M8 8l8 8M16 8l-8 8" stroke="#8a3f2a" stroke-width="2.5" stroke-linecap="round"/>'), 8, 6) } },
+		[ESkinPart.Panel]: { [ESkinState.Normal]: { Background: "transparent" } },
+		[ESkinPart.Button]: {
+			[ESkinState.Normal]: CelestialButton("#fffaf0", "#eadbb8", "#b8955a"),
+			[ESkinState.Hover]: CelestialButton("#fffdf6", "#f3e6c4", "#e2b768", { Shadow: "0 0 10px rgba(255, 214, 120, 0.85)" }),
+			[ESkinState.Pressed]: CelestialButton("#e8d7b0", "#d9c49a", "#a8854a"),
+			[ESkinState.Disabled]: CelestialButton("#e6e1d6", "#d9d3c6", "#b9b2a3", { TextColor: "#a19b8f" }),
+			[ESkinState.Focused]: { Shadow: "0 0 0 2px #f2c66d" },
 		},
-		[SkinPart.CheckBox]: {
-			[SkinState.Normal]: { Sprite: Sprite(Box("#fffaf0", "#b8955a", 7), 8, 4), Radius: 4 },
-			[SkinState.Checked]: { Sprite: Sprite(Box("#fffaf0", "#b8955a", 7, '<path d="M6 12l4 4 8-9" fill="none" stroke="#d4a43a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'), 8, 4) },
+		[ESkinPart.CheckBox]: {
+			[ESkinState.Normal]: { Sprite: Sprite(Box("#fffaf0", "#b8955a", 7), 8, 4), Radius: 4 },
+			[ESkinState.Checked]: { Sprite: Sprite(Box("#fffaf0", "#b8955a", 7, '<path d="M6 12l4 4 8-9" fill="none" stroke="#d4a43a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'), 8, 4) },
 		},
-		[SkinPart.TextBox]: { [SkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#ffffff", Bottom: "#fbf6ea", Stroke: "#d8c49a", Radius: 8 }), 12, 5), TextColor: "#3b4256" } },
-		[SkinPart.ProgressTrack]: { [SkinState.Normal]: { Background: "#e9e2d0", Radius: 8, Shadow: "inset 0 1px 3px rgba(0, 0, 0, 0.2)" } },
-		[SkinPart.ProgressFill]: { [SkinState.Normal]: { Background: "linear-gradient(90deg, #f6d27a, #e9a93b)", Radius: 6 } },
-		[SkinPart.StatusBar]: { [SkinState.Normal]: { Background: "rgba(255, 255, 255, 0.5)", Radius: 6 } },
-		[SkinPart.Label]: { [SkinState.Normal]: { TextColor: "#4a5470" } },
+		[ESkinPart.TextBox]: { [ESkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#ffffff", Bottom: "#fbf6ea", Stroke: "#d8c49a", Radius: 8 }), 12, 5), TextColor: "#3b4256" } },
+		[ESkinPart.ProgressTrack]: { [ESkinState.Normal]: { Background: "#e9e2d0", Radius: 8, Shadow: "inset 0 1px 3px rgba(0, 0, 0, 0.2)" } },
+		[ESkinPart.ProgressFill]: { [ESkinState.Normal]: { Background: "linear-gradient(90deg, #f6d27a, #e9a93b)", Radius: 6 } },
+		[ESkinPart.StatusBar]: { [ESkinState.Normal]: { Background: "rgba(255, 255, 255, 0.5)", Radius: 6 } },
+		[ESkinPart.Label]: { [ESkinState.Normal]: { TextColor: "#4a5470" } },
 	},
 };
 
@@ -93,30 +93,30 @@ const Grimoire: Skin = {
 	Font: "Georgia, \"Times New Roman\", serif",
 	TextColor: "#e6d6b0",
 	Parts: {
-		[SkinPart.Window]: { [SkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#2c2119", Bottom: "#16100c", Stroke: "#8a6a3a", Radius: 4, Inner: Gold, Corners: Gold }), 16, 8), Shadow: "0 12px 30px rgba(0, 0, 0, 0.7)" } },
-		[SkinPart.TitleBar]: {
-			[SkinState.Normal]: { Background: "linear-gradient(180deg, #3b2a1d, #22170f)", TextColor: "#e8d3a0", Font: "Georgia, serif", FontSize: 14, MinHeight: 26, Padding: Pad(0, 10) },
-			[SkinState.Inactive]: { Background: "#1c140f", TextColor: "#8f7a58" },
+		[ESkinPart.Window]: { [ESkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#2c2119", Bottom: "#16100c", Stroke: "#8a6a3a", Radius: 4, Inner: Gold, Corners: Gold }), 16, 8), Shadow: "0 12px 30px rgba(0, 0, 0, 0.7)" } },
+		[ESkinPart.TitleBar]: {
+			[ESkinState.Normal]: { Background: "linear-gradient(180deg, #3b2a1d, #22170f)", TextColor: "#e8d3a0", Font: "Georgia, serif", FontSize: 14, MinHeight: 26, Padding: Pad(0, 10) },
+			[ESkinState.Inactive]: { Background: "#1c140f", TextColor: "#8f7a58" },
 		},
-		[SkinPart.TitleButton]: { [SkinState.Normal]: { Sprite: Sprite(Box("#2a1d15", Gold, 2), 8, 5) } },
-		[SkinPart.CloseButton]: { [SkinState.Normal]: { Sprite: Sprite(Box("#5a1f18", Gold, 2, `<path d="M8 8l8 8M16 8l-8 8" stroke="${Gold}" stroke-width="2"/>`), 8, 5) } },
-		[SkinPart.Panel]: { [SkinState.Normal]: { Background: "transparent", TextColor: "#e6d6b0" } },
-		[SkinPart.Button]: {
-			[SkinState.Normal]: GrimoireButton("#5a1f18", "#33100b", "#a8823f"),
-			[SkinState.Hover]: GrimoireButton("#7a2a1f", "#45160f", "#e0b860", { Shadow: "0 0 8px rgba(224, 184, 96, 0.6)" }),
-			[SkinState.Pressed]: GrimoireButton("#33100b", "#4a1812", "#8a6a3a"),
-			[SkinState.Disabled]: GrimoireButton("#3a302a", "#26201b", "#5c4c38", { TextColor: "#7d6f5c" }),
-			[SkinState.Focused]: { Shadow: "0 0 0 1px #e0b860" },
+		[ESkinPart.TitleButton]: { [ESkinState.Normal]: { Sprite: Sprite(Box("#2a1d15", Gold, 2), 8, 5) } },
+		[ESkinPart.CloseButton]: { [ESkinState.Normal]: { Sprite: Sprite(Box("#5a1f18", Gold, 2, `<path d="M8 8l8 8M16 8l-8 8" stroke="${Gold}" stroke-width="2"/>`), 8, 5) } },
+		[ESkinPart.Panel]: { [ESkinState.Normal]: { Background: "transparent", TextColor: "#e6d6b0" } },
+		[ESkinPart.Button]: {
+			[ESkinState.Normal]: GrimoireButton("#5a1f18", "#33100b", "#a8823f"),
+			[ESkinState.Hover]: GrimoireButton("#7a2a1f", "#45160f", "#e0b860", { Shadow: "0 0 8px rgba(224, 184, 96, 0.6)" }),
+			[ESkinState.Pressed]: GrimoireButton("#33100b", "#4a1812", "#8a6a3a"),
+			[ESkinState.Disabled]: GrimoireButton("#3a302a", "#26201b", "#5c4c38", { TextColor: "#7d6f5c" }),
+			[ESkinState.Focused]: { Shadow: "0 0 0 1px #e0b860" },
 		},
-		[SkinPart.CheckBox]: {
-			[SkinState.Normal]: { Sprite: Sprite(Box("#140e0a", Gold, 2), 8, 4) },
-			[SkinState.Checked]: { Sprite: Sprite(Box("#140e0a", Gold, 2, `<path d="M7 7l10 10M17 7L7 17" stroke="#e0b860" stroke-width="3" stroke-linecap="round"/>`), 8, 4) },
+		[ESkinPart.CheckBox]: {
+			[ESkinState.Normal]: { Sprite: Sprite(Box("#140e0a", Gold, 2), 8, 4) },
+			[ESkinState.Checked]: { Sprite: Sprite(Box("#140e0a", Gold, 2, `<path d="M7 7l10 10M17 7L7 17" stroke="#e0b860" stroke-width="3" stroke-linecap="round"/>`), 8, 4) },
 		},
-		[SkinPart.TextBox]: { [SkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#120d0a", Bottom: "#1a130e", Stroke: "#6e5530", Radius: 2 }), 8, 4), TextColor: "#e8d3a0" } },
-		[SkinPart.ProgressTrack]: { [SkinState.Normal]: { Background: "#120d0a", Shadow: `inset 0 0 0 1px ${Gold}` } },
-		[SkinPart.ProgressFill]: { [SkinState.Normal]: { Background: "linear-gradient(180deg, #d14b3b, #7a1d14)" } },
-		[SkinPart.StatusBar]: { [SkinState.Normal]: { Background: "rgba(0, 0, 0, 0.35)", TextColor: "#cdb78a" } },
-		[SkinPart.Label]: { [SkinState.Normal]: { TextColor: "#d9c49a" } },
+		[ESkinPart.TextBox]: { [ESkinState.Normal]: { Sprite: Sprite(Panel({ Top: "#120d0a", Bottom: "#1a130e", Stroke: "#6e5530", Radius: 2 }), 8, 4), TextColor: "#e8d3a0" } },
+		[ESkinPart.ProgressTrack]: { [ESkinState.Normal]: { Background: "#120d0a", Shadow: `inset 0 0 0 1px ${Gold}` } },
+		[ESkinPart.ProgressFill]: { [ESkinState.Normal]: { Background: "linear-gradient(180deg, #d14b3b, #7a1d14)" } },
+		[ESkinPart.StatusBar]: { [ESkinState.Normal]: { Background: "rgba(0, 0, 0, 0.35)", TextColor: "#cdb78a" } },
+		[ESkinPart.Label]: { [ESkinState.Normal]: { TextColor: "#d9c49a" } },
 	},
 };
 

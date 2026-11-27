@@ -1,8 +1,8 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, WinKit, type FTailwindTheme } from "../Core/Kits";
-import { AllThemes, WinTheme } from "../Core/Themes";
+import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, EWinKit, type FTailwindTheme } from "../Core/Kits";
+import { AllThemes, EWinTheme } from "../Core/Themes";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { CreateNode, NewLayout, ParseLayout, type FUiLayout } from "../Documents/Layout";
 import { CSUiDocument } from "../Documents/UiDocument";
@@ -15,9 +15,9 @@ import type { JsonValue } from "../Documents/Json";
 // screenshot tests photograph (?kit=classic|tailwind, &theme=, &dark=1, &only=QBtn,QInput).
 
 const query = new URLSearchParams(location.search);
-const kit = ref((query.get("kit") as WinKit | null) ?? WinKit.Classic);
-const theme = ref((query.get("theme") as WinTheme | null) ?? WinTheme.XpBlue);
-const tailwind = reactive<FTailwindTheme>({ ...(kit.value === WinKit.Quasar ? DefaultQuasarTheme : DefaultTailwindTheme), Dark: query.get("dark") === "1" });
+const kit = ref((query.get("kit") as EWinKit | null) ?? EWinKit.Classic);
+const theme = ref((query.get("theme") as EWinTheme | null) ?? EWinTheme.XpBlue);
+const tailwind = reactive<FTailwindTheme>({ ...(kit.value === EWinKit.Quasar ? DefaultQuasarTheme : DefaultTailwindTheme), Dark: query.get("dark") === "1" });
 const only = query.get("only")?.split(",") ?? null;
 /** ?sample=PropertyEditor: one of the sample apps (Content/Samples) instead of the components. */
 const Samples = import.meta.glob<string>("../../Content/Samples/*.ui.json", { query: "?raw", import: "default", eager: true });

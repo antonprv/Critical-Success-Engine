@@ -6,7 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { KitContextKey } from "../Source/Core/KitContext";
-import { WinKit } from "../Source/Core/Kits";
+import { EWinKit } from "../Source/Core/Kits";
 import WinNativeFrame from "../Source/Components/WinNativeFrame.vue";
 
 describe("the themed native frame", () => {
@@ -70,7 +70,7 @@ describe("the themed native frame", () => {
 		window.dispatchEvent(new Event("resize")); expect(Command).not.toHaveBeenCalled();
 	});
 	it("selects native glass with the theme and disables it in fullscreen and on teardown", async () => {
-		const kit = reactive({ Kit: WinKit.Classic, Dark: false, Aero: false });
+		const kit = reactive({ Kit: EWinKit.Classic, Dark: false, Aero: false });
 		let fullscreen = false;
 		const Command = vi.fn(async (command: string) => ({ Maximized: false, Fullscreen: fullscreen, Backdrop: command === "aero" }));
 		vi.stubGlobal("cseWindow", { Command });

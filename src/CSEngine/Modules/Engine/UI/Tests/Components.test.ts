@@ -12,7 +12,7 @@ import { RadioGroupController } from "../Source/Controls/RadioGroupController";
 import { SliderController } from "../Source/Controls/SliderController";
 import { TabsController } from "../Source/Controls/TabsController";
 import { UseControl } from "../Source/Core/UseControl";
-import { WinTheme } from "../Source/Core/Themes";
+import { EWinTheme } from "../Source/Core/Themes";
 import WinButton from "../Source/Components/WinButton.vue";
 import WinCheckBox from "../Source/Components/WinCheckBox.vue";
 import WinProgressBar from "../Source/Components/WinProgressBar.vue";
@@ -32,10 +32,10 @@ async function pointer(target: { element: Element; } | Element | Window, type: s
 
 describe("WinThemeProvider", () => {
 	it("puts the family and theme classes on its root, and follows theme changes", async () => {
-		const wrapper = mount(WinThemeProvider, { props: { theme: WinTheme.XpOlive }, slots: { default: "<p>inside</p>" } });
+		const wrapper = mount(WinThemeProvider, { props: { theme: EWinTheme.XpOlive }, slots: { default: "<p>inside</p>" } });
 		expect(wrapper.classes()).toEqual(expect.arrayContaining(["win-root", "win-family--luna", "win-theme--xp-olive"]));
 		expect(wrapper.text()).toBe("inside");
-		await wrapper.setProps({ theme: WinTheme.Win98 } as never);
+		await wrapper.setProps({ theme: EWinTheme.Win98 } as never);
 		expect(wrapper.classes()).toEqual(expect.arrayContaining(["win-family--classic", "win-theme--win98"]));
 	});
 });

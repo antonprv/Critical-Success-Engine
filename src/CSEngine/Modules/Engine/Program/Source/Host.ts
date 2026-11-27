@@ -3,7 +3,7 @@
 
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
-import { ProjectWidgets, CSUiManager, CSUiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
+import { ProjectWidgets, CSUiManager, CSUiScriptRegistry, WinNativeFrame, EWinKit, WinThemeProvider, EWinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
 import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 
@@ -32,7 +32,7 @@ export interface FProgramPage {
 	Storage?: StorageBackend;
 }
 
-export const DefaultProgramTheme: FProgramTheme = { Kit: WinKit.Bootstrap, Theme: WinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };
+export const DefaultProgramTheme: FProgramTheme = { Kit: EWinKit.Bootstrap, Theme: EWinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };
 
 /** The page's look, which a program changes on the fly (SetTheme). */
 const look = reactive<FProgramTheme>({ ...DefaultProgramTheme });
@@ -40,11 +40,11 @@ let chromeNative: IProgramNative = new CSBrowserNative();
 
 /** The native surface behind the themed frame follows the kit's light or dark palette. */
 function ChromeOf(theme: FProgramTheme): { Color: string; Symbol: string; } {
-	const dark = theme.Kit !== WinKit.Classic && theme.Tailwind?.Dark === true;
-	if (theme.Kit === WinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
-	if (theme.Kit === WinKit.Craft) return dark ? { Color: "#535353", Symbol: "#eeeeee" } : { Color: "#f0f0f0", Symbol: "#141414" };
-	if (theme.Kit === WinKit.Tailwind) return dark ? { Color: "#0a0a0a", Symbol: "#fafafa" } : { Color: "#f5f5f5", Symbol: "#171717" };
-	if (theme.Kit === WinKit.Bootstrap || theme.Kit === WinKit.Quasar) return dark ? { Color: "#212529", Symbol: "#dee2e6" } : { Color: "#f8f9fa", Symbol: "#212529" };
+	const dark = theme.Kit !== EWinKit.Classic && theme.Tailwind?.Dark === true;
+	if (theme.Kit === EWinKit.Babylon) return dark ? { Color: "#222222", Symbol: "#f4f4f5" } : { Color: "#fafafa", Symbol: "#232323" };
+	if (theme.Kit === EWinKit.Craft) return dark ? { Color: "#535353", Symbol: "#eeeeee" } : { Color: "#f0f0f0", Symbol: "#141414" };
+	if (theme.Kit === EWinKit.Tailwind) return dark ? { Color: "#0a0a0a", Symbol: "#fafafa" } : { Color: "#f5f5f5", Symbol: "#171717" };
+	if (theme.Kit === EWinKit.Bootstrap || theme.Kit === EWinKit.Quasar) return dark ? { Color: "#212529", Symbol: "#dee2e6" } : { Color: "#f8f9fa", Symbol: "#212529" };
 	return { Color: "#ece9d8", Symbol: "#000000" };
 }
 
@@ -73,7 +73,7 @@ export async function StartProgram(mount: Element, page: FProgramPage): Promise<
 	SetProgramTheme(page.Theme ?? DefaultProgramTheme);
 	const app = createApp({
 		render: () => {
-			return h(WinThemeProvider, { theme: look.Theme as WinTheme, kit: look.Kit as WinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () =>
+			return h(WinThemeProvider, { theme: look.Theme as EWinTheme, kit: look.Kit as EWinKit, tailwind: look.Tailwind ?? null, class: "cse-program" }, () =>
 				h(WinNativeFrame, { title: page.Name, always: true, controlsInMenu: page.WindowControlsInMenu === true }, () => h(WinUiHost, { manager })),
 			);
 		},

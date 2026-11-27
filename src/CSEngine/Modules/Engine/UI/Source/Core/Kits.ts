@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** How the toolkit's components look: the same components, controllers and skins, two sets of styles. */
-export const enum WinKit {
-	/** Windows 98 to 7 (the WinTheme themes). */
+export const enum EWinKit {
+	/** Windows 98 to 7 (the EWinTheme themes). */
 	Classic = "classic",
 	/** Tailwind CSS design tokens: any palette, light or dark, any radius. */
 	Tailwind = "tailwind",
@@ -19,16 +19,16 @@ export const enum WinKit {
 	Craft = "craft",
 }
 
-export const AllKits: readonly WinKit[] = [WinKit.Classic, WinKit.Tailwind, WinKit.Bootstrap, WinKit.Babylon, WinKit.Craft];
+export const AllKits: readonly EWinKit[] = [EWinKit.Classic, EWinKit.Tailwind, EWinKit.Bootstrap, EWinKit.Babylon, EWinKit.Craft];
 
 /** The kit's name for people. */
-export const KitLabels: Readonly<Record<WinKit, string>> = {
-	[WinKit.Classic]: "Windows (Classic)",
-	[WinKit.Tailwind]: "Tailwind",
-	[WinKit.Quasar]: "Bootstrap",
-	[WinKit.Bootstrap]: "Bootstrap",
-	[WinKit.Babylon]: "Babylon",
-	[WinKit.Craft]: "Craft",
+export const KitLabels: Readonly<Record<EWinKit, string>> = {
+	[EWinKit.Classic]: "Windows (Classic)",
+	[EWinKit.Tailwind]: "Tailwind",
+	[EWinKit.Quasar]: "Bootstrap",
+	[EWinKit.Bootstrap]: "Bootstrap",
+	[EWinKit.Babylon]: "Babylon",
+	[EWinKit.Craft]: "Craft",
 };
 
 /** Every colour palette of Tailwind CSS 4, in Tailwind's order: any of them can be the accent. */
@@ -102,3 +102,6 @@ export function CraftThemeClasses(theme: FTailwindTheme): string[] {
 
 /** @deprecated Use FTailwindTheme. */
 export type { FTailwindTheme as TailwindTheme };
+
+/** @deprecated Use EWinKit. */
+export { EWinKit as WinKit };

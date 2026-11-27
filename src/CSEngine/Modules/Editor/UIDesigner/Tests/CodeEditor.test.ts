@@ -4,7 +4,7 @@
 
 import { mount } from "@vue/test-utils";
 import { nextTick, reactive } from "vue";
-import { KitContextKey, WinKit } from "@cse/ui";
+import { KitContextKey, EWinKit } from "@cse/ui";
 import { describe, expect, it, vi } from "vitest";
 import { CodeSession, MemoryCodeHost } from "../Source/Code/CodeSession";
 import { MonacoView } from "../Source/Code/MonacoView";
@@ -105,15 +105,15 @@ describe("MonacoView: a code session shown in Monaco", () => {
 describe("WinCodeEditor", () => {
 	it("uses Windows arrow controls only in Windows themes, including theme changes during lazy loading", async () => {
 		const {session}=await Session();const fake=FakeMonaco();loaded.monaco=fake.monaco;
-		const kit=reactive({Kit:WinKit.Classic as WinKit,Dark:false});
+		const kit=reactive({Kit:EWinKit.Classic as EWinKit,Dark:false});
 		const {default:WinCodeEditor}=await import("../Source/Code/WinCodeEditor.vue");
 		const view=mount(WinCodeEditor,{props:{session},global:{provide:{[KitContextKey as symbol]:kit}}});
-		kit.Kit=WinKit.Craft;await settle();
+		kit.Kit=EWinKit.Craft;await settle();
 		expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:false,horizontalHasArrows:false});
 		await session.Open("Source/Game.ts");await nextTick();const model=fake.editor.model;
-		kit.Kit=WinKit.Classic;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:true,verticalScrollbarSize:17});expect(fake.editor.options["model"]).toBe(model);expect(fake.editor.restoreViewState).toHaveBeenCalledWith({scrollTop:20});
-		await view.setProps({dark:true});fake.editor.hasTextFocus.mockReturnValueOnce(true);kit.Kit=WinKit.Bootstrap;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:false,verticalScrollbarSize:14});expect(fake.editor.options["theme"]).toBe("vs-dark");expect(fake.editor.focus).toHaveBeenCalled();
-		const creates=fake.monaco.editor.create.mock.calls.length;kit.Kit=WinKit.Craft;await nextTick();expect(fake.monaco.editor.create).toHaveBeenCalledTimes(creates);view.unmount();
+		kit.Kit=EWinKit.Classic;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:true,verticalScrollbarSize:17});expect(fake.editor.options["model"]).toBe(model);expect(fake.editor.restoreViewState).toHaveBeenCalledWith({scrollTop:20});
+		await view.setProps({dark:true});fake.editor.hasTextFocus.mockReturnValueOnce(true);kit.Kit=EWinKit.Bootstrap;await nextTick();expect(fake.editor.options["scrollbar"]).toMatchObject({verticalHasArrows:false,verticalScrollbarSize:14});expect(fake.editor.options["theme"]).toBe("vs-dark");expect(fake.editor.focus).toHaveBeenCalled();
+		const creates=fake.monaco.editor.create.mock.calls.length;kit.Kit=EWinKit.Craft;await nextTick();expect(fake.monaco.editor.create).toHaveBeenCalledTimes(creates);view.unmount();
 	});
 	async function Mounted() {
 		const { session, host } = await Session();

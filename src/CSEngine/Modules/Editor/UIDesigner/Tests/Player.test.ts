@@ -6,7 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import type { App } from "vue";
 import { describe, expect, it, vi } from "vitest";
-import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, WidgetType, WinKit, WinTheme } from "@cse/ui";
+import { CreateNode, DefaultTailwindTheme, NewLayout, SerializeLayout, WidgetType, EWinKit, EWinTheme } from "@cse/ui";
 import PlayerView from "../Source/PlayerView.vue";
 import type { PlayerLaunch } from "../Source/UiPlayer";
 
@@ -83,7 +83,7 @@ describe("PlayerView", () => {
 		await nextTick();
 		expect(wrapper.get(".ui-player__fit").attributes("style")).toContain("scale(0.4)");
 		window.dispatchEvent(new MessageEvent("message", {
-			data: { type: "cse-player", payload: Payload({ Kit: WinKit.Craft, Theme: WinTheme.XpBlue, Tailwind: DefaultTailwindTheme }) },
+			data: { type: "cse-player", payload: Payload({ Kit: EWinKit.Craft, Theme: EWinTheme.XpBlue, Tailwind: DefaultTailwindTheme }) },
 		}));
 		await nextTick();
 		expect(wrapper.find('[data-name="Button1"]').exists()).toBe(true);
