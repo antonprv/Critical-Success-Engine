@@ -16,7 +16,7 @@ export interface DevConsoleCompletion {
 /** Unreal's MAX_AUTOCOMPLETION_LINES: the list shows this many, then "[N more matches]". */
 export const MaxCompletionLines = 20;
 
-export type DevConsoleEvents = FControlEvents & {
+export type FDevConsoleEvents = FControlEvents & {
 	/** Enter: the line to run (may be empty: the console closes). */
 	submit: [line: string];
 	/** Escape on an empty line. */
@@ -29,7 +29,7 @@ export type DevConsoleEvents = FControlEvents & {
  * for an empty line), the one picked, the log and how far it is scrolled. The
  * page's console fills the log and the mode and answers the completions.
  */
-export class DevConsoleController extends ControlBase<DevConsoleEvents> {
+export class DevConsoleController extends ControlBase<FDevConsoleEvents> {
 	public Mode: DevConsoleMode = "closed";
 
 	/** The log, oldest first, each line in its color. */
@@ -190,3 +190,6 @@ export class DevConsoleController extends ControlBase<DevConsoleEvents> {
 		this._completed = null;
 	}
 }
+
+/** @deprecated Use FDevConsoleEvents. */
+export type { FDevConsoleEvents as DevConsoleEvents };

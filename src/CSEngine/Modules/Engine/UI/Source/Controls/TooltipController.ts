@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface TooltipOptions extends FControlOptions {
+export interface FTooltipOptions extends FControlOptions {
 	Text?: string;
 	/** How long the pointer has to rest before the tip shows (TTDT_INITIAL). */
 	Delay?: number;
@@ -11,9 +11,9 @@ export interface TooltipOptions extends FControlOptions {
 	AutoPopDelay?: number;
 }
 
-export type TooltipEvents = { show: []; hide: []; };
+export type FTooltipEvents = { show: []; hide: []; };
 
-export class TooltipController extends ControlBase<TooltipEvents> {
+export class TooltipController extends ControlBase<FTooltipEvents> {
 	public Text: string;
 	public Delay: number;
 	public AutoPopDelay: number;
@@ -21,7 +21,7 @@ export class TooltipController extends ControlBase<TooltipEvents> {
 	private _shown = false;
 	private _timer: ReturnType<typeof setTimeout> | undefined;
 
-	public constructor(options: TooltipOptions = {}) {
+	public constructor(options: FTooltipOptions = {}) {
 		super(options);
 		this.Text = options.Text ?? "";
 		this.Delay = options.Delay ?? 500;
@@ -58,3 +58,9 @@ export class TooltipController extends ControlBase<TooltipEvents> {
 		this.EmitProtected("hide");
 	}
 }
+
+/** @deprecated Use FTooltipEvents. */
+export type { FTooltipEvents as TooltipEvents };
+
+/** @deprecated Use FTooltipOptions. */
+export type { FTooltipOptions as TooltipOptions };

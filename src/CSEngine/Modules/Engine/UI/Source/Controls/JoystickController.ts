@@ -4,14 +4,14 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface JoystickOptions extends FControlOptions {
+export interface FJoystickOptions extends FControlOptions {
 	/** How far the knob travels from the middle, in pixels. */
 	Radius?: number;
 	/** The share of the travel in the middle that counts as nothing (0..1). */
 	DeadZone?: number;
 }
 
-export type JoystickEvents = {
+export type FJoystickEvents = {
 	/** The stick's position changed: -1..1 each way, up and left negative (as a gamepad's stick). */
 	move: [x: number, y: number];
 	release: [];
@@ -21,7 +21,7 @@ export type JoystickEvents = {
  * A virtual stick (touch controls): the knob follows the finger within its radius; X and Y go -1..1 past a dead zone in
  * the middle. Let go, it springs back to the middle (Returning is set for the animation).
  */
-export class JoystickController extends ControlBase<JoystickEvents> {
+export class JoystickController extends ControlBase<FJoystickEvents> {
 	public DeadZone: number;
 	private _radius: number;
 	private _active = false;
@@ -31,7 +31,7 @@ export class JoystickController extends ControlBase<JoystickEvents> {
 	private _x = 0;
 	private _y = 0;
 
-	public constructor(options: JoystickOptions = {}) {
+	public constructor(options: FJoystickOptions = {}) {
 		super(options);
 		this._radius = options.Radius ?? 40;
 		this.DeadZone = options.DeadZone ?? 0.1;
@@ -90,3 +90,9 @@ export class JoystickController extends ControlBase<JoystickEvents> {
 		this.Events.Emit("move", x, y);
 	}
 }
+
+/** @deprecated Use FJoystickEvents. */
+export type { FJoystickEvents as JoystickEvents };
+
+/** @deprecated Use FJoystickOptions. */
+export type { FJoystickOptions as JoystickOptions };

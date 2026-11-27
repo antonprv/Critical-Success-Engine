@@ -30,7 +30,7 @@ export const enum MessageBoxIcon {
 	Question,
 }
 
-export interface MessageBoxOptions extends FControlOptions {
+export interface FMessageBoxOptions extends FControlOptions {
 	Title?: string;
 	Text?: string;
 	Icon?: MessageBoxIcon;
@@ -39,7 +39,7 @@ export interface MessageBoxOptions extends FControlOptions {
 	DefaultButton?: number;
 }
 
-export type MessageBoxEvents = { close: [result: MessageBoxResult]; };
+export type FMessageBoxEvents = { close: [result: MessageBoxResult]; };
 
 const ResultSets: Record<MessageBoxButtons, MessageBoxResult[]> = {
 	[MessageBoxButtons.Ok]: [MessageBoxResult.Ok],
@@ -61,7 +61,7 @@ const Labels: Record<MessageBoxResult, string> = {
 };
 
 /** Modal MessageBox: one of the classic button sets, a result once a button is chosen. */
-export class MessageBoxController extends ControlBase<MessageBoxEvents> {
+export class MessageBoxController extends ControlBase<FMessageBoxEvents> {
 	public Title: string;
 	public Text: string;
 	public Icon: MessageBoxIcon;
@@ -70,7 +70,7 @@ export class MessageBoxController extends ControlBase<MessageBoxEvents> {
 
 	private _result: MessageBoxResult | null = null;
 
-	public constructor(options: MessageBoxOptions = {}) {
+	public constructor(options: FMessageBoxOptions = {}) {
 		super(options);
 		this.Title = options.Title ?? "";
 		this.Text = options.Text ?? "";
@@ -104,3 +104,9 @@ export class MessageBoxController extends ControlBase<MessageBoxEvents> {
 		else if (code === "Escape") this.Choose(this.Buttons === MessageBoxButtons.Ok ? MessageBoxResult.Ok : MessageBoxResult.Cancel);
 	}
 }
+
+/** @deprecated Use FMessageBoxEvents. */
+export type { FMessageBoxEvents as MessageBoxEvents };
+
+/** @deprecated Use FMessageBoxOptions. */
+export type { FMessageBoxOptions as MessageBoxOptions };

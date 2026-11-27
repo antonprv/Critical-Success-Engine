@@ -3,22 +3,22 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ButtonOptions extends FControlOptions {
+export interface FButtonOptions extends FControlOptions {
 	Label?: string;
 	/** The dialog's default button: drawn with a thicker frame, pressed by Enter anywhere in the dialog. */
 	IsDefault?: boolean;
 }
 
-export type ButtonEvents = { press: []; release: []; click: []; };
+export type FButtonEvents = { press: []; release: []; click: []; };
 
 /** Push button: pressed while the mouse button or Space is held, clicked on release over the button. */
-export class ButtonController extends ControlBase<ButtonEvents> {
+export class ButtonController extends ControlBase<FButtonEvents> {
 	public Label: string;
 	public IsDefault: boolean;
 
 	private _pressed = false;
 
-	public constructor(options: ButtonOptions = {}) {
+	public constructor(options: FButtonOptions = {}) {
 		super(options);
 		this.Label = options.Label ?? "";
 		this.IsDefault = options.IsDefault ?? false;
@@ -62,3 +62,9 @@ export class ButtonController extends ControlBase<ButtonEvents> {
 		this.Release(false);
 	}
 }
+
+/** @deprecated Use FButtonEvents. */
+export type { FButtonEvents as ButtonEvents };
+
+/** @deprecated Use FButtonOptions. */
+export type { FButtonOptions as ButtonOptions };

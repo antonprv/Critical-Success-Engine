@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface SliderOptions extends FControlOptions {
+export interface FSliderOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	Step?: number;
@@ -14,10 +14,10 @@ export interface SliderOptions extends FControlOptions {
 	Value?: number;
 }
 
-export type SliderEvents = { change: [value: number]; };
+export type FSliderEvents = { change: [value: number]; };
 
 /** Trackbar: a thumb on a track, snapped to `Step`, moved by mouse or keys. */
-export class SliderController extends ControlBase<SliderEvents> {
+export class SliderController extends ControlBase<FSliderEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;
@@ -26,7 +26,7 @@ export class SliderController extends ControlBase<SliderEvents> {
 
 	private _value: number;
 
-	public constructor(options: SliderOptions = {}) {
+	public constructor(options: FSliderOptions = {}) {
 		super(options);
 		this.Min = options.Min ?? 0;
 		this.Max = options.Max ?? 100;
@@ -78,3 +78,9 @@ export class SliderController extends ControlBase<SliderEvents> {
 		return FMath.Min(this.Max, FMath.Max(this.Min, stepped));
 	}
 }
+
+/** @deprecated Use FSliderEvents. */
+export type { FSliderEvents as SliderEvents };
+
+/** @deprecated Use FSliderOptions. */
+export type { FSliderOptions as SliderOptions };

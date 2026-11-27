@@ -10,22 +10,22 @@ export const enum CheckState {
 	Indeterminate,
 }
 
-export interface CheckBoxOptions extends FControlOptions {
+export interface FCheckBoxOptions extends FControlOptions {
 	Label?: string;
 	State?: CheckState;
 	/** Clicking cycles through Indeterminate too (BS_AUTO3STATE). */
 	ThreeState?: boolean;
 }
 
-export type CheckBoxEvents = { change: [state: CheckState, previous: CheckState]; };
+export type FCheckBoxEvents = { change: [state: CheckState, previous: CheckState]; };
 
-export class CheckBoxController extends ControlBase<CheckBoxEvents> {
+export class CheckBoxController extends ControlBase<FCheckBoxEvents> {
 	public Label: string;
 	public ThreeState: boolean;
 
 	private _state: CheckState;
 
-	public constructor(options: CheckBoxOptions = {}) {
+	public constructor(options: FCheckBoxOptions = {}) {
 		super(options);
 		this.Label = options.Label ?? "";
 		this.ThreeState = options.ThreeState ?? false;
@@ -56,3 +56,9 @@ export class CheckBoxController extends ControlBase<CheckBoxEvents> {
 		if (code === "Space") this.Toggle();
 	}
 }
+
+/** @deprecated Use FCheckBoxEvents. */
+export type { FCheckBoxEvents as CheckBoxEvents };
+
+/** @deprecated Use FCheckBoxOptions. */
+export type { FCheckBoxOptions as CheckBoxOptions };

@@ -28,7 +28,7 @@ export interface VisibleSolutionNode {
 	Expandable: boolean;
 }
 
-export interface SolutionTreeOptions extends FControlOptions {
+export interface FSolutionTreeOptions extends FControlOptions {
 	/** The top level (one solution node, or a folder's items). */
 	Nodes?: SolutionTreeNode[];
 	/** Expanded at start. */
@@ -43,7 +43,7 @@ export interface Modifiers {
 	Shift?: boolean;
 }
 
-export type SolutionTreeEvents = {
+export type FSolutionTreeEvents = {
 	"expand-change": [id: string, expanded: boolean];
 	"selection-change": [ids: string[]];
 	/** Double click or Enter: open it. */
@@ -71,7 +71,7 @@ export type SolutionTreeEvents = {
  * renaming in place, a search filter, drag and drop, and the window of rows on screen for big trees. It only draws and
  * reports: what the commands do to files is up to whoever listens (the solution model of a tool).
  */
-export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
+export class SolutionTreeController extends ControlBase<FSolutionTreeEvents> {
 	public Nodes: SolutionTreeNode[];
 	public readonly RowHeight: number;
 	/** The search box's text: only matching nodes and their ancestors are shown, all expanded. */
@@ -91,7 +91,7 @@ export class SolutionTreeController extends ControlBase<SolutionTreeEvents> {
 	private _anchor: string | null = null;
 	private _focus: string | null = null;
 
-	public constructor(options: SolutionTreeOptions = {}) {
+	public constructor(options: FSolutionTreeOptions = {}) {
 		super(options);
 		this.Nodes = options.Nodes ?? [];
 		this._expanded = new Set(options.Expanded ?? []);
@@ -387,3 +387,9 @@ export function SolutionIcon(node: SolutionTreeNode): string {
 	const dot = name.indexOf(".", 1);
 	return dot < 0 ? "file" : `file-${name.slice(dot + 1).replace(/\./g, "-")}`;
 }
+
+/** @deprecated Use FSolutionTreeEvents. */
+export type { FSolutionTreeEvents as SolutionTreeEvents };
+
+/** @deprecated Use FSolutionTreeOptions. */
+export type { FSolutionTreeOptions as SolutionTreeOptions };

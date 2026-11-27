@@ -15,24 +15,24 @@ export interface MenuItem {
 	Items?: MenuItem[];
 }
 
-export interface MenuOptions extends FControlOptions {
+export interface FMenuOptions extends FControlOptions {
 	Items: MenuItem[];
 }
 
-export type MenuEvents = {
+export type FMenuEvents = {
 	"open-change": [path: readonly string[]];
 	invoke: [item: MenuItem];
 	"check-change": [item: MenuItem, checked: boolean];
 };
 
 /** A menu bar with its drop-down menus and submenus, driven by mouse or keyboard like a Win32 menu. */
-export class MenuController extends ControlBase<MenuEvents> {
+export class MenuController extends ControlBase<FMenuEvents> {
 	public readonly Items: MenuItem[];
 
 	private _openPath: string[] = [];
 	private _highlighted: string | null = null;
 
-	public constructor(options: MenuOptions) {
+	public constructor(options: FMenuOptions) {
 		super(options);
 		this.Items = options.Items;
 	}
@@ -189,3 +189,9 @@ export class MenuController extends ControlBase<MenuEvents> {
 		this.Open(tops[(index + direction + tops.length) % tops.length]!.Id);
 	}
 }
+
+/** @deprecated Use FMenuEvents. */
+export type { FMenuEvents as MenuEvents };
+
+/** @deprecated Use FMenuOptions. */
+export type { FMenuOptions as MenuOptions };

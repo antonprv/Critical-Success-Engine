@@ -16,24 +16,24 @@ export interface VisibleTreeNode {
 	Parent: TreeNode | null;
 }
 
-export interface TreeViewOptions extends FControlOptions {
+export interface FTreeViewOptions extends FControlOptions {
 	Nodes: TreeNode[];
 }
 
-export type TreeViewEvents = {
+export type FTreeViewEvents = {
 	"expand-change": [node: TreeNode, expanded: boolean];
 	"selection-change": [node: TreeNode];
 	activate: [node: TreeNode];
 };
 
 /** Explorer's folder tree: expandable nodes, one selected, the classic tree keys. */
-export class TreeViewController extends ControlBase<TreeViewEvents> {
+export class TreeViewController extends ControlBase<FTreeViewEvents> {
 	public readonly Nodes: TreeNode[];
 
 	private readonly _expanded = new Set<string>();
 	private _selectedId: string | null = null;
 
-	public constructor(options: TreeViewOptions) {
+	public constructor(options: FTreeViewOptions) {
 		super(options);
 		this.Nodes = options.Nodes;
 	}
@@ -145,3 +145,9 @@ export class TreeViewController extends ControlBase<TreeViewEvents> {
 		else if (visible.Parent) this.Select(visible.Parent.Id);
 	}
 }
+
+/** @deprecated Use FTreeViewEvents. */
+export type { FTreeViewEvents as TreeViewEvents };
+
+/** @deprecated Use FTreeViewOptions. */
+export type { FTreeViewOptions as TreeViewOptions };

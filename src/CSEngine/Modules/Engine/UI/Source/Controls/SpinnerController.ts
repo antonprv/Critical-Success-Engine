@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface SpinnerOptions extends FControlOptions {
+export interface FSpinnerOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	Step?: number;
@@ -13,10 +13,10 @@ export interface SpinnerOptions extends FControlOptions {
 	Wrap?: boolean;
 }
 
-export type SpinnerEvents = { change: [value: number]; };
+export type FSpinnerEvents = { change: [value: number]; };
 
 /** Up-down control with its buddy edit box: arrows step, PageUp/PageDown step by ten, typed numbers are checked. */
-export class SpinnerController extends ControlBase<SpinnerEvents> {
+export class SpinnerController extends ControlBase<FSpinnerEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;
@@ -24,7 +24,7 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 
 	private _value: number;
 
-	public constructor(options: SpinnerOptions = {}) {
+	public constructor(options: FSpinnerOptions = {}) {
 		super(options);
 		this.Min = options.Min ?? 0;
 		this.Max = options.Max ?? 100;
@@ -82,3 +82,9 @@ export class SpinnerController extends ControlBase<SpinnerEvents> {
 		return FMath.Min(this.Max, FMath.Max(this.Min, value));
 	}
 }
+
+/** @deprecated Use FSpinnerEvents. */
+export type { FSpinnerEvents as SpinnerEvents };
+
+/** @deprecated Use FSpinnerOptions. */
+export type { FSpinnerOptions as SpinnerOptions };

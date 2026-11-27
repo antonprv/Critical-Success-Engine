@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface SplitterOptions extends FControlOptions {
+export interface FSplitterOptions extends FControlOptions {
 	/** The size of the panel the splitter resizes, in pixels. */
 	Size: number;
 	Min?: number;
@@ -15,10 +15,10 @@ export interface SplitterOptions extends FControlOptions {
 	Reverse?: boolean;
 }
 
-export type SplitterEvents = { resize: [size: number]; "drag-start": []; "drag-end": []; };
+export type FSplitterEvents = { resize: [size: number]; "drag-start": []; "drag-end": []; };
 
 /** A sash between two panels: drag it, or use the arrow keys; a double click goes back to the first size. */
-export class SplitterController extends ControlBase<SplitterEvents> {
+export class SplitterController extends ControlBase<FSplitterEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public Step: number;
@@ -28,7 +28,7 @@ export class SplitterController extends ControlBase<SplitterEvents> {
 	private _size: number;
 	private _drag: { Pointer: number; Size: number; } | null = null;
 
-	public constructor(options: SplitterOptions) {
+	public constructor(options: FSplitterOptions) {
 		super(options);
 		this.Min = options.Min ?? 0;
 		this.Max = options.Max ?? Infinity;
@@ -83,3 +83,9 @@ export class SplitterController extends ControlBase<SplitterEvents> {
 		return this.Reverse ? -1 : 1;
 	}
 }
+
+/** @deprecated Use FSplitterEvents. */
+export type { FSplitterEvents as SplitterEvents };
+
+/** @deprecated Use FSplitterOptions. */
+export type { FSplitterOptions as SplitterOptions };

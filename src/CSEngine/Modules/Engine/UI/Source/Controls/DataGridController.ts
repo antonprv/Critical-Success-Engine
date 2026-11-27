@@ -30,7 +30,7 @@ export const enum SortOrder {
 	Descending = "descending",
 }
 
-export interface DataGridOptions extends FControlOptions {
+export interface FDataGridOptions extends FControlOptions {
 	Columns?: DataGridColumn[];
 	Rows?: DataGridRow[];
 	RowHeight?: number;
@@ -41,7 +41,7 @@ export interface DataGridOptions extends FControlOptions {
 /** The id of the row that adds a row. */
 export const NewRowId = "$new";
 
-export type DataGridEvents = {
+export type FDataGridEvents = {
 	"selection-change": [ids: string[]];
 	/** A cell got a new text. */
 	"cell-edit": [id: string, key: string, value: string];
@@ -106,7 +106,7 @@ export function ParseTsv(text: string): string[][] {
  * errors...), copy and paste of blocks (tab-separated, as Excel), and only the rows on screen drawn. It only draws and
  * reports: what an edit does to the data is up to whoever listens.
  */
-export class DataGridController extends ControlBase<DataGridEvents> {
+export class DataGridController extends ControlBase<FDataGridEvents> {
 	public Columns: DataGridColumn[];
 	public Rows: DataGridRow[];
 	public readonly RowHeight: number;
@@ -127,7 +127,7 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 	private _anchor: string | null = null;
 	private _focus: { Id: string; Key: string; } | null = null;
 
-	public constructor(options: DataGridOptions = {}) {
+	public constructor(options: FDataGridOptions = {}) {
 		super(options);
 		this.Columns = options.Columns ?? [];
 		this.Rows = options.Rows ?? [];
@@ -360,3 +360,9 @@ export class DataGridController extends ControlBase<DataGridEvents> {
 		this.Select(visible[row ?? current]!.Id, { Shift: shift }, this.Columns[column]!.Key);
 	}
 }
+
+/** @deprecated Use FDataGridEvents. */
+export type { FDataGridEvents as DataGridEvents };
+
+/** @deprecated Use FDataGridOptions. */
+export type { FDataGridOptions as DataGridOptions };

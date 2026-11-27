@@ -9,16 +9,16 @@ export interface StatusPanel {
 	Width?: number;
 }
 
-export interface StatusBarOptions extends FControlOptions {
+export interface FStatusBarOptions extends FControlOptions {
 	Panels: StatusPanel[];
 }
 
-export type StatusBarEvents = { change: [index: number, text: string]; };
+export type FStatusBarEvents = { change: [index: number, text: string]; };
 
-export class StatusBarController extends ControlBase<StatusBarEvents> {
+export class StatusBarController extends ControlBase<FStatusBarEvents> {
 	public readonly Panels: StatusPanel[];
 
-	public constructor(options: StatusBarOptions) {
+	public constructor(options: FStatusBarOptions) {
 		super(options);
 		this.Panels = options.Panels;
 	}
@@ -30,3 +30,9 @@ export class StatusBarController extends ControlBase<StatusBarEvents> {
 		this.EmitProtected("change", index, text);
 	}
 }
+
+/** @deprecated Use FStatusBarEvents. */
+export type { FStatusBarEvents as StatusBarEvents };
+
+/** @deprecated Use FStatusBarOptions. */
+export type { FStatusBarOptions as StatusBarOptions };

@@ -23,7 +23,7 @@ export const enum ResizeEdge {
 	BottomRight = 10,
 }
 
-export interface WindowOptions extends FControlOptions {
+export interface FWindowOptions extends FControlOptions {
 	Title?: string;
 	X?: number;
 	Y?: number;
@@ -43,7 +43,7 @@ export interface WindowOptions extends FControlOptions {
 
 export interface Area { Width: number; Height: number; }
 
-export type WindowEvents = {
+export type FWindowEvents = {
 	move: [x: number, y: number];
 	resize: [width: number, height: number];
 	"state-change": [state: WindowState];
@@ -62,7 +62,7 @@ export type WindowEvents = {
 interface Bounds { X: number; Y: number; Width: number; Height: number; }
 
 /** A top-level window: title bar buttons, moving by the title bar, resizing by the borders, closing with a veto. */
-export class WindowController extends ControlBase<WindowEvents> {
+export class WindowController extends ControlBase<FWindowEvents> {
 	public Title: string;
 	public readonly MinWidth: number;
 	public readonly MinHeight: number;
@@ -89,7 +89,7 @@ export class WindowController extends ControlBase<WindowEvents> {
 	private _drag: { OffsetX: number; OffsetY: number; } | null = null;
 	private _resize: { Edge: ResizeEdge; StartX: number; StartY: number; Start: Bounds; } | null = null;
 
-	public constructor(options: WindowOptions = {}) {
+	public constructor(options: FWindowOptions = {}) {
 		super(options);
 		this.Title = options.Title ?? "";
 		this._x = options.X ?? 0;
@@ -279,3 +279,9 @@ function ResizeAxis(start: number, size: number, delta: number, min: number, nea
 	}
 	return [start, far ? FMath.Max(min, size + delta) : size];
 }
+
+/** @deprecated Use FWindowEvents. */
+export type { FWindowEvents as WindowEvents };
+
+/** @deprecated Use FWindowOptions. */
+export type { FWindowOptions as WindowOptions };

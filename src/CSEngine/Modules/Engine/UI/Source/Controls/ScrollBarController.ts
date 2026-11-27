@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ScrollBarOptions extends FControlOptions {
+export interface FScrollBarOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	/** How much of the range is visible at once: the thumb's size, and how far a page click scrolls. */
@@ -14,10 +14,10 @@ export interface ScrollBarOptions extends FControlOptions {
 	Horizontal?: boolean;
 }
 
-export type ScrollBarEvents = { scroll: [value: number]; };
+export type FScrollBarEvents = { scroll: [value: number]; };
 
 /** Scroll bar: arrows scroll a line, the track a page, the thumb is dragged; the thumb is proportional to the page. */
-export class ScrollBarController extends ControlBase<ScrollBarEvents> {
+export class ScrollBarController extends ControlBase<FScrollBarEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly PageSize: number;
@@ -26,7 +26,7 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 
 	private _value: number;
 
-	public constructor(options: ScrollBarOptions = {}) {
+	public constructor(options: FScrollBarOptions = {}) {
 		super(options);
 		this.Min = options.Min ?? 0;
 		this.Max = options.Max ?? 100;
@@ -82,3 +82,9 @@ export class ScrollBarController extends ControlBase<ScrollBarEvents> {
 		return FMath.Min(this.MaxValue, FMath.Max(this.Min, value));
 	}
 }
+
+/** @deprecated Use FScrollBarEvents. */
+export type { FScrollBarEvents as ScrollBarEvents };
+
+/** @deprecated Use FScrollBarOptions. */
+export type { FScrollBarOptions as ScrollBarOptions };

@@ -14,16 +14,16 @@ export interface ToolbarButton {
 	Disabled?: boolean;
 }
 
-export interface ToolbarOptions extends FControlOptions {
+export interface FToolbarOptions extends FControlOptions {
 	Buttons: ToolbarButton[];
 }
 
-export type ToolbarEvents = { click: [id: string]; toggle: [id: string, pressed: boolean]; };
+export type FToolbarEvents = { click: [id: string]; toggle: [id: string, pressed: boolean]; };
 
-export class ToolbarController extends ControlBase<ToolbarEvents> {
+export class ToolbarController extends ControlBase<FToolbarEvents> {
 	public readonly Buttons: ToolbarButton[];
 
-	public constructor(options: ToolbarOptions) {
+	public constructor(options: FToolbarOptions) {
 		super(options);
 		this.Buttons = options.Buttons;
 	}
@@ -65,3 +65,9 @@ export class ToolbarController extends ControlBase<ToolbarEvents> {
 		return this.Buttons.find((b) => b.Id === id);
 	}
 }
+
+/** @deprecated Use FToolbarEvents. */
+export type { FToolbarEvents as ToolbarEvents };
+
+/** @deprecated Use FToolbarOptions. */
+export type { FToolbarOptions as ToolbarOptions };

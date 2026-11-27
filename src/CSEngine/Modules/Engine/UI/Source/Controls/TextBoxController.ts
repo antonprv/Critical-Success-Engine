@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { KeyModifiers } from "./TabsController";
 
-export interface TextBoxOptions extends FControlOptions {
+export interface FTextBoxOptions extends FControlOptions {
 	Value?: string;
 	MaxLength?: number;
 	ReadOnly?: boolean;
@@ -16,10 +16,10 @@ export interface TextBoxOptions extends FControlOptions {
 	Multiline?: boolean;
 }
 
-export type TextBoxEvents = { change: [value: string, previous: string]; select: [start: number, end: number]; };
+export type FTextBoxEvents = { change: [value: string, previous: string]; select: [start: number, end: number]; };
 
 /** Edit control. User input respects ReadOnly and MaxLength; SetValue from code only MaxLength. */
-export class TextBoxController extends ControlBase<TextBoxEvents> {
+export class TextBoxController extends ControlBase<FTextBoxEvents> {
 	public readonly MaxLength: number;
 	public ReadOnly: boolean;
 	public Password: boolean;
@@ -30,7 +30,7 @@ export class TextBoxController extends ControlBase<TextBoxEvents> {
 	private _selectionStart = 0;
 	private _selectionEnd = 0;
 
-	public constructor(options: TextBoxOptions = {}) {
+	public constructor(options: FTextBoxOptions = {}) {
 		super(options);
 		this.MaxLength = options.MaxLength ?? Infinity;
 		this.ReadOnly = options.ReadOnly ?? false;
@@ -78,3 +78,9 @@ export class TextBoxController extends ControlBase<TextBoxEvents> {
 		if (code === "KeyA" && modifiers.Ctrl) this.SelectAll();
 	}
 }
+
+/** @deprecated Use FTextBoxEvents. */
+export type { FTextBoxEvents as TextBoxEvents };
+
+/** @deprecated Use FTextBoxOptions. */
+export type { FTextBoxOptions as TextBoxOptions };

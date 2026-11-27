@@ -67,10 +67,10 @@ export type DropLevel = "" | "1%" | "0.1%";
 /** One bar of the frames track: a frame, or the longest of the frames under one column of pixels. */
 export interface FrameBar { X: number; Width: number; Ms: number; Index: number; Drop: DropLevel; }
 
-export type FrameTrackEvents = FControlEvents & { select: [index: number]; };
+export type FFrameTrackEvents = FControlEvents & { select: [index: number]; };
 
 /** Unreal Insights' Frames panel: a bar per frame (its length is its height), the worst 1 % and 0.1 % in color. */
-export class FrameTrackController extends ControlBase<FrameTrackEvents> {
+export class FrameTrackController extends ControlBase<FFrameTrackEvents> {
 	public Frames: TrackFrame[] = [];
 	public Drops = new Map<number, DropLevel>();
 	public Selected = -1;
@@ -139,7 +139,7 @@ export interface TimingMarker { At: number; Ms: number; Color: string; Label: st
 /** A box the timing view draws: a span, or spans too narrow to tell apart merged into one. */
 export interface TimingBox { Track: number; Row: number; X: number; Width: number; Name: string; Color: string; Span: number; Merged: number; }
 
-export type TimingViewEvents = FControlEvents & { select: [track: number, span: number]; view: [from: number, to: number]; };
+export type FTimingViewEvents = FControlEvents & { select: [track: number, span: number]; view: [from: number, to: number]; };
 
 /** Rows of a track: its header, then a row for each depth. */
 export const TrackHeader = 18, RowHeight = 16;
@@ -189,7 +189,7 @@ export function PanelRowMetrics(preview: string, size: number): PanelMetrics {
  * Unreal Insights' Timing view: a track per thread with its spans nested by depth, over a window of time that zooms
  * (around the cursor) and pans; spans narrower than a pixel merge, so a long recording draws as fast as a short one.
  */
-export class TimingViewController extends ControlBase<TimingViewEvents> {
+export class TimingViewController extends ControlBase<FTimingViewEvents> {
 	public Tracks: TimingTrack[] = [];
 	public Markers: TimingMarker[] = [];
 	public Duration = 1;
@@ -347,3 +347,9 @@ export class LineChartController extends ControlBase {
 		return [...columns].sort((a, b) => a[0] - b[0]).flatMap(([x, [low, high]]) => (low === high ? [`${x},${y(low)}`] : [`${x},${y(low)}`, `${x},${y(high)}`])).join(" ");
 	}
 }
+
+/** @deprecated Use FFrameTrackEvents. */
+export type { FFrameTrackEvents as FrameTrackEvents };
+
+/** @deprecated Use FTimingViewEvents. */
+export type { FTimingViewEvents as TimingViewEvents };

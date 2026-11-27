@@ -3,11 +3,11 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface GameButtonOptions extends FControlOptions {
+export interface FGameButtonOptions extends FControlOptions {
 	Label?: string;
 }
 
-export type GameButtonEvents = {
+export type FGameButtonEvents = {
 	press: [];
 	release: [];
 	/** Let go over the button. */
@@ -18,11 +18,11 @@ export type GameButtonEvents = {
  * A game button (touch controls): pressed while a finger holds it - one finger at a time, so others can press other
  * buttons. Letting go over it is a click.
  */
-export class GameButtonController extends ControlBase<GameButtonEvents> {
+export class GameButtonController extends ControlBase<FGameButtonEvents> {
 	public Label: string;
 	private _finger: number | null = null;
 
-	public constructor(options: GameButtonOptions = {}) {
+	public constructor(options: FGameButtonOptions = {}) {
 		super(options);
 		this.Label = options.Label ?? "";
 	}
@@ -44,3 +44,9 @@ export class GameButtonController extends ControlBase<GameButtonEvents> {
 		if (over) this.Events.Emit("click");
 	}
 }
+
+/** @deprecated Use FGameButtonEvents. */
+export type { FGameButtonEvents as GameButtonEvents };
+
+/** @deprecated Use FGameButtonOptions. */
+export type { FGameButtonOptions as GameButtonOptions };

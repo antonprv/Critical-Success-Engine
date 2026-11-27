@@ -6,7 +6,7 @@ import { ControlBase } from "../Core/ControlBase";
 
 export type SplitAxis = "horizontal" | "vertical";
 
-export type SplitEvents = { weights: [weights: number[]]; };
+export type FSplitEvents = { weights: [weights: number[]]; };
 
 const MinShare = 0.08;
 
@@ -44,7 +44,7 @@ export function DragWeights(weights: readonly number[], left: number, right: num
 }
 
 /** A row or column of panels. Dragging a sash changes only the two sides it touches. */
-export class SplitController extends ControlBase<SplitEvents> {
+export class SplitController extends ControlBase<FSplitEvents> {
 	public Axis: SplitAxis;
 	private _weights: number[];
 
@@ -65,3 +65,6 @@ export class SplitController extends ControlBase<SplitEvents> {
 		this.SetWeights(DragWeights(this._weights, left, right, share));
 	}
 }
+
+/** @deprecated Use FSplitEvents. */
+export type { FSplitEvents as SplitEvents };

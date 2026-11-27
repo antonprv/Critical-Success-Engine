@@ -11,7 +11,7 @@ export const enum ProgressState {
 	Error,
 }
 
-export interface ProgressBarOptions extends FControlOptions {
+export interface FProgressBarOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	Value?: number;
@@ -22,14 +22,14 @@ export interface ProgressBarOptions extends FControlOptions {
 	Variant?: string;
 }
 
-export type ProgressBarEvents = {
+export type FProgressBarEvents = {
 	change: [value: number];
 	complete: [];
 	"state-change": [state: ProgressState];
 	"marquee-change": [marquee: boolean];
 };
 
-export class ProgressBarController extends ControlBase<ProgressBarEvents> {
+export class ProgressBarController extends ControlBase<FProgressBarEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public StepSize: number;
@@ -39,7 +39,7 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 	private _marquee: boolean;
 	private _state: ProgressState;
 
-	public constructor(options: ProgressBarOptions = {}) {
+	public constructor(options: FProgressBarOptions = {}) {
 		super(options);
 		this.Min = options.Min ?? 0;
 		this.Max = options.Max ?? 100;
@@ -86,3 +86,9 @@ export class ProgressBarController extends ControlBase<ProgressBarEvents> {
 		return FMath.Min(this.Max, FMath.Max(this.Min, value));
 	}
 }
+
+/** @deprecated Use FProgressBarEvents. */
+export type { FProgressBarEvents as ProgressBarEvents };
+
+/** @deprecated Use FProgressBarOptions. */
+export type { FProgressBarOptions as ProgressBarOptions };

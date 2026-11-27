@@ -3,7 +3,7 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface LabelOptions extends FControlOptions {
+export interface FLabelOptions extends FControlOptions {
 	Label?: string;
 }
 
@@ -11,8 +11,11 @@ export interface LabelOptions extends FControlOptions {
 export class LabelController extends ControlBase<Record<string, unknown[]>> {
 	public Label: string;
 
-	public constructor(options: LabelOptions = {}) {
+	public constructor(options: FLabelOptions = {}) {
 		super(options);
 		this.Label = options.Label ?? "";
 	}
 }
+
+/** @deprecated Use FLabelOptions. */
+export type { FLabelOptions as LabelOptions };

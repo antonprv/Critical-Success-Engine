@@ -10,7 +10,7 @@ export interface TabInfo {
 	Disabled?: boolean;
 }
 
-export interface TabsOptions extends FControlOptions {
+export interface FTabsOptions extends FControlOptions {
 	Tabs: TabInfo[];
 	SelectedId?: string;
 }
@@ -27,14 +27,14 @@ export class TabSelectingEvent extends CancelableEvent {
 	}
 }
 
-export type TabsEvents = { selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; };
+export type FTabsEvents = { selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; };
 
-export class TabsController extends ControlBase<TabsEvents> {
+export class TabsController extends ControlBase<FTabsEvents> {
 	public Tabs: TabInfo[];
 
 	private _selectedId: string | null;
 
-	public constructor(options: TabsOptions) {
+	public constructor(options: FTabsOptions) {
 		super(options);
 		this.Tabs = options.Tabs;
 		this._selectedId = options.SelectedId ?? this.Tabs.find((t) => !t.Disabled)?.Id ?? null;
@@ -68,3 +68,9 @@ export class TabsController extends ControlBase<TabsEvents> {
 		else if (code === "End") this.Select(at(enabled.length - 1));
 	}
 }
+
+/** @deprecated Use FTabsEvents. */
+export type { FTabsEvents as TabsEvents };
+
+/** @deprecated Use FTabsOptions. */
+export type { FTabsOptions as TabsOptions };

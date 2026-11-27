@@ -4,16 +4,16 @@
 import { EventHub } from "../Core/EventHub";
 import { WindowState, type WindowController } from "./WindowController";
 
-export interface WindowManagerOptions {
+export interface FWindowManagerOptions {
 	/** How far a cascaded window is placed from the one under it. */
 	CascadeOffset?: number;
 }
 
-export type WindowManagerEvents = { "active-change": [window: WindowController | null]; };
+export type FWindowManagerEvents = { "active-change": [window: WindowController | null]; };
 
 /** The desktop's window stack: z-order, the one active window, and who becomes active when it goes away. */
 export class WindowManager {
-	public readonly Events = new EventHub<WindowManagerEvents>();
+	public readonly Events = new EventHub<FWindowManagerEvents>();
 
 	private readonly _windows: WindowController[] = [];
 	private readonly _taskOrder: WindowController[] = [];
@@ -21,7 +21,7 @@ export class WindowManager {
 	private readonly _cascadeOffset: number;
 	private _active: WindowController | null = null;
 
-	public constructor(options: WindowManagerOptions = {}) {
+	public constructor(options: FWindowManagerOptions = {}) {
 		this._cascadeOffset = options.CascadeOffset ?? 22;
 	}
 
@@ -87,3 +87,9 @@ export class WindowManager {
 		this.Events.Emit("active-change", window);
 	}
 }
+
+/** @deprecated Use FWindowManagerEvents. */
+export type { FWindowManagerEvents as WindowManagerEvents };
+
+/** @deprecated Use FWindowManagerOptions. */
+export type { FWindowManagerOptions as WindowManagerOptions };
