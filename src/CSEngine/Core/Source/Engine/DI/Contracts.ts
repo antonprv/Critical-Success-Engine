@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Contract } from "@cse/di";
-import type { DataStream } from "@cse/datastream";
+import type { CSDataStream } from "@cse/datastream";
 import type { EntityWorld } from "../Core/EntityWorld";
 import type { TimeInfo } from "../Core/EngineContext";
 import type { DataAssets } from "../Data/DataAsset";
@@ -69,5 +69,5 @@ export type ITime = TimeInfo;
 export const ITime = Contract<ITime>( "ITime" );
 
 /** The DataStream: tagged messages, TypeScript and C# alike. */
-export type IDataStream = PublicOf<DataStream>;
+export type IDataStream = PublicOf<CSDataStream>;
 export const IDataStream = Contract<IDataStream>( "IDataStream" );

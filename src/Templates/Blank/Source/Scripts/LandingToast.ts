@@ -1,9 +1,9 @@
 // A component written in TypeScript that listens to one written in C#:
 // BallWatcher (Source/Scripts/BallWatcher.cs) publishes "Ball.Landed" on the
-// DataStream when the ball lands; this shows it. Neither knows the other - only
+// CSDataStream when the ball lands; this shows it. Neither knows the other - only
 // the tag and the data.
 
-import type { Subscription } from "@cse/datastream";
+import type { CSSubscription } from "@cse/datastream";
 import { Inject } from "@cse/di";
 import { Component } from "@cse/core/Engine/Core/Component";
 import { IDataStream, IUiSubsystem } from "@cse/core/Engine/DI/Contracts";
@@ -24,7 +24,7 @@ export class LandingToast extends Component {
 
 	@Inject( IUiSubsystem ) private readonly _ui!: IUiSubsystem;
 
-	private _landed: Subscription | null = null;
+	private _landed: CSSubscription | null = null;
 
 	public override Start(): void {
 		this._landed = this._stream.Subscribe<Landing>(

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { StreamBatch } from "@cse/datastream";
+import type { FStreamBatch } from "@cse/datastream";
 import type { CursorMode } from "../../Engine/Core/EntityManifest";
 import { MenuMode, type UiMsg } from "../Common/CommonEnums";
 /**
@@ -101,7 +101,7 @@ export type GameLogicToUiMessage =
  */
 export type ChannelMessage = {
 	type: UiMsg.Channel;
-	batch: StreamBatch;
+	batch: FStreamBatch;
 };
 
 export type UiToGameLogicMessage =

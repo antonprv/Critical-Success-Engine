@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
-	type StreamBatch,
+	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue,
+	type FStreamBatch,
 } from "@cse/datastream";
 
 /**
@@ -21,7 +21,7 @@ export class ChannelHub {
 	private _send: ( ( channel: string, payload: unknown ) => void )
 		| null = null;
 
-	private _sendBatch: ( ( batch: StreamBatch ) => void ) | null = null;
+	private _sendBatch: ( ( batch: FStreamBatch ) => void ) | null = null;
 
 	// the messages so far (encoded when they go), and where each keyed one is
 	private readonly _pending: [string, unknown][] = [];
@@ -29,7 +29,7 @@ export class ChannelHub {
 	private readonly _keyed = new Map<string, number>();
 
 	// a batch is encoded into these
-	private readonly _batch = new SlotWriter( LocalAreas() );
+	private readonly _batch = new CSSlotWriter( LocalAreas() );
 
 	private _flushScheduled = false;
 
@@ -61,7 +61,7 @@ export class ChannelHub {
 	 * Connects a transport of batches (another thread); anything posted before
 	 * goes out with the first batch.
 	 */
-	public ConnectBatched( send: ( batch: StreamBatch ) => void ): void {
+	public ConnectBatched( send: ( batch: FStreamBatch ) => void ): void {
 		this._sendBatch = send;
 		for ( const [channel, payload] of this._waiting.splice( 0 ) ) {
 			this.AddInternal( channel, null, payload );
@@ -140,8 +140,8 @@ export class ChannelHub {
 	}
 
 	/** Called by the engine with a batch from the other side. */
-	public Receive( batch: StreamBatch ): void {
-		const reader = new SlotReader( batch );
+	public Receive( batch: FStreamBatch ): void {
+		const reader = new CSSlotReader( batch );
 		const count = reader.Number();
 
 		// an acknowledgement (a count of -1): the next batch may go

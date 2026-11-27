@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataStream } from "@cse/datastream";
+import { CSDataStream } from "@cse/datastream";
 import type { CSInstaller } from "@cse/di";
 import { EngineContainers } from "../DI/EngineContainers";
 import { PerfSamples } from "../Diagnostics/PerfProbe";
@@ -220,7 +220,7 @@ export class GameLogicRuntime {
 				: MissingModule<AudioService>( "Audio", {} ),
 			Scenes: this._scenes,
 			Time: this._time,
-			Stream: new DataStream( {
+			Stream: new CSDataStream( {
 				OnError: ( error ) => Logger.LogException(
 					error,
 					"[DataStream] a subscriber failed:",

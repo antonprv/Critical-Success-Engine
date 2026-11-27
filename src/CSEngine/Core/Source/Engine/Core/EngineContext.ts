@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DataStream } from "@cse/datastream";
+import type { CSDataStream } from "@cse/datastream";
 import type { CSContainer } from "@cse/di";
 import type { ScriptRuntime } from "@cse/scripting";
 import type { DataAssets } from "../Data/DataAsset";
@@ -74,7 +74,7 @@ export interface EngineContext {
 	 * The DataStream: tagged messages between components that don't know each
 	 * other, in TypeScript and in C# alike (`Publish`, `Subscribe`, `Observe`).
 	 */
-	readonly Stream: DataStream;
+	readonly Stream: CSDataStream;
 	/**
 	 * The runtime of the project's C# components (`CSharp( "Class" )` in a
 	 * manifest); null when the project has none or they failed to load.

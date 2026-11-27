@@ -4,7 +4,7 @@
 // The scripts of the "Coin Hunt" sample game - the finished result of guide 07
 // (docs/en/guides/07-coin-hunt.md).
 
-import type { Subscription } from "@cse/datastream";
+import type { CSSubscription } from "@cse/datastream";
 import { Inject } from "@cse/di";
 import { FromCSharp, Implements } from "@cse/scripting";
 import { FMath } from "@cse/fastmath";
@@ -40,7 +40,7 @@ export interface CoinCollected {
 
 /**
  * The referee: counts coins, runs the clock, decides win/lose, restarts on R.
- * It knows no coin: coins publish "Coin.Collected" on the DataStream, it
+ * It knows no coin: coins publish "Coin.Collected" on the CSDataStream, it
  * listens. Everything it uses of the engine comes by contract (@Inject).
  *
  * It talks with C# through Source/Contracts/CoinHunt.contract: it is the
@@ -68,7 +68,7 @@ export class GameRules extends Component implements IRound {
 	// the C# StreakTracker on this entity
 	@FromCSharp( IStreaks ) private readonly _streaks!: IStreaks;
 
-	private _collected: Subscription | null = null;
+	private _collected: CSSubscription | null = null;
 
 	private _showing = false;
 
@@ -256,7 +256,7 @@ export class GameRules extends Component implements IRound {
 
 /**
  * A pickup: a sensor volume that vanishes when the player touches it. It
- * doesn't know the rules: it says "Coin.Collected" on the DataStream (the
+ * doesn't know the rules: it says "Coin.Collected" on the CSDataStream (the
  * GameRules count it, the C# StreakTracker counts streaks).
  */
 export class Coin extends TriggerArea {
