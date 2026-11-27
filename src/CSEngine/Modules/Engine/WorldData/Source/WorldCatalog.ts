@@ -35,6 +35,13 @@ export interface IWorldCatalog {
 	levelsOf(worldId: string): readonly string[] | undefined;
 }
 
+/** Lookups exposed by the factory in addition to the structural adapter API. */
+export interface ICreatedWorldCatalog extends IWorldCatalog {
+	FindPlacement: IWorldCatalog["findPlacement"];
+	FindEntity: IWorldCatalog["findEntity"];
+	LevelsOf: IWorldCatalog["levelsOf"];
+}
+
 function CheckId( id: string | undefined, scope: string ): asserts id is string {
 	if (typeof id !== "string" || !id || id.trim() !== id) {
 		throw new Error(`${scope}: expected a nonempty ID without surrounding whitespace`);
@@ -80,7 +87,7 @@ function CopyPlacement(
 }
 
 /** Resolve references using authored metadata, without loading scene factories. */
-export function CreateWorldCatalog( input: FWorldCatalogInput ): IWorldCatalog {
+export function CreateWorldCatalog( input: FWorldCatalogInput ): ICreatedWorldCatalog {
 	const coordinateVersion = input.coordinateVersion ?? 1;
 	if (coordinateVersion !== 1 && coordinateVersion !== 2) {
 		throw new Error("Unsupported world catalog coordinate version");
@@ -120,21 +127,26 @@ export function CreateWorldCatalog( input: FWorldCatalogInput ): IWorldCatalog {
 		worldLevels.set(world.id, Object.freeze([...world.levelIds]));
 	}
 
-	const findPlacement = (locationId: string, instanceId: string) =>
+	const FindPlacement = (locationId: string, instanceId: string) =>
 		locations.get(locationId)?.get(instanceId);
+	const FindEntity = (address: FWorldEntityAddress) => {
+		const placement = FindPlacement(address.locationId, address.instanceId);
+		if (placement && scenes.get(placement.sceneId)?.has(address.localEntityId)) {
+			return placement;
+		}
+		return undefined;
+	};
+	const LevelsOf = (worldId: string) => worldLevels.get(worldId);
 
 	return Object.freeze({
 		version: 1,
 		coordinateVersion,
-		findPlacement,
-		findEntity(address: FWorldEntityAddress) {
-			const placement = findPlacement(address.locationId, address.instanceId);
-			if (placement && scenes.get(placement.sceneId)?.has(address.localEntityId)) {
-				return placement;
-			}
-			return undefined;
-		},
-		levelsOf: (worldId: string) => worldLevels.get(worldId),
+		FindPlacement,
+		FindEntity,
+		LevelsOf,
+		findPlacement: FindPlacement,
+		findEntity: FindEntity,
+		levelsOf: LevelsOf,
 	});
 }
 

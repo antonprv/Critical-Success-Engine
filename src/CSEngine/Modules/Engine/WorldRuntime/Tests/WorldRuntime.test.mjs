@@ -34,6 +34,13 @@ test("supports canonical world operations alongside legacy callers", async () =>
 	assert.equal(runtime.GetActive(east), undefined);
 });
 
+test("exposes canonical catalog lookups with identical legacy results", () => {
+	assert.equal(catalog.FindPlacement("town", "east"), catalog.findPlacement("town", "east"));
+	assert.equal(catalog.FindEntity(door), catalog.findEntity(door));
+	assert.equal(catalog.FindEntity({ ...door, localEntityId: "missing" }), undefined);
+	assert.equal(catalog.LevelsOf("missing"), catalog.levelsOf("missing"));
+});
+
 test("loads separate instances and keeps logical addresses available while dormant", async () => {
 	const released = [];
 	const runtime = new WorldRuntime(catalog, (context) => ({
