@@ -4,7 +4,7 @@
 /**
  * Raw physics keeps stepping during loading; the game's step count does not.
  */
-export class PhysicsStepClock {
+export class CSPhysicsStepClock {
 	private _epoch = 0;
 
 	private _offset = 0;
@@ -39,3 +39,6 @@ export class PhysicsStepClock {
 			? logicalStep + this._offset : null;
 	}
 }
+
+/** @deprecated Use CSPhysicsStepClock. */
+export { CSPhysicsStepClock as PhysicsStepClock };

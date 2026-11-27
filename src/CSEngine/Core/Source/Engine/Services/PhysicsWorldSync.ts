@@ -5,7 +5,7 @@ import type { Task } from "@cse/task";
 import { SyncTracker } from "../Core/SyncTracker";
 
 /** Tracks worker acknowledgments and gates snapshots during world resets. */
-export class PhysicsWorldSync {
+export class CSPhysicsWorldSync {
 	private readonly _tracker = new SyncTracker();
 
 	private _resets = 0;
@@ -34,3 +34,6 @@ export class PhysicsWorldSync {
 		this._tracker.Acknowledge( token );
 	}
 }
+
+/** @deprecated Use CSPhysicsWorldSync. */
+export { CSPhysicsWorldSync as PhysicsWorldSync };

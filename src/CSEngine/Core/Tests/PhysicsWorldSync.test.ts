@@ -2,11 +2,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { PhysicsWorldSync } from "../Source/Engine/Services/PhysicsWorldSync";
+import { CSPhysicsWorldSync } from "../Source/Engine/Services/PhysicsWorldSync";
+import * as SyncApi from "../Source/Engine/Services/PhysicsWorldSync";
+import * as ClockApi from "../Source/Engine/Core/PhysicsStepClock";
+
+it( "retains the physics clock and world sync constructors", () => {
+	expect( SyncApi.PhysicsWorldSync ).toBe( SyncApi.CSPhysicsWorldSync );
+	expect( ClockApi.PhysicsStepClock ).toBe( ClockApi.CSPhysicsStepClock );
+} );
 
 it( "gates snapshots until both resets are acknowledged", async () => {
 	const sent: number[] = [];
-	const sync = new PhysicsWorldSync( ( token ) => sent.push( token ) );
+	const sync = new CSPhysicsWorldSync( ( token ) => sent.push( token ) );
 	const first = sync.BeginReset();
 	const second = sync.BeginReset();
 

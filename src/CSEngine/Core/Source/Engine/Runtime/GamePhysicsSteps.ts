@@ -4,13 +4,13 @@
 import { EPhysObjectKind } from "../../Workers/Common/CommonEnums";
 import type { FTimeInfo } from "../Core/EngineContext";
 import type { EntityWorld } from "../Core/EntityWorld";
-import { PhysicsStepClock } from "../Core/PhysicsStepClock";
+import { CSPhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { InputService } from "../Services/InputService";
 import type { FOverlapEventData, PhysicsService } from "../Services/PhysicsService";
 
 /** Applies a completed physics step to the game world in lifecycle order. */
 export class CSGamePhysicsSteps {
-	private readonly _physicsClock = new PhysicsStepClock();
+	private readonly _physicsClock = new CSPhysicsStepClock();
 
 	private _sdfPhysicsEpoch = 0;
 

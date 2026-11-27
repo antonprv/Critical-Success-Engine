@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { PhysicsStepClock } from "../Source/Engine/Core/PhysicsStepClock";
+import { CSPhysicsStepClock } from "../Source/Engine/Core/PhysicsStepClock";
 
 it(
 	"maps loading-filtered game time only in the observed physics world",
 	() => {
-		const clock = new PhysicsStepClock();
+		const clock = new CSPhysicsStepClock();
 
 		expect( clock.ToRaw( 1, 0 ) ).toBeNull();
 		expect( clock.ToRaw( 0, 0 ) ).toBeNull();

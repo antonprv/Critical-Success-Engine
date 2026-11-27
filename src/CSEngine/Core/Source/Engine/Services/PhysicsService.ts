@@ -22,7 +22,7 @@ import type {
 import {
 	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
-import { PhysicsWorldSync } from "./PhysicsWorldSync";
+import { CSPhysicsWorldSync } from "./PhysicsWorldSync";
 import type { Vec3, FVec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
 import {
@@ -83,7 +83,7 @@ export class PhysicsService {
 
 	private readonly _pendingQueries = new PhysicsPendingQueries();
 
-	private readonly _sync: PhysicsWorldSync;
+	private readonly _sync: CSPhysicsWorldSync;
 
 	private readonly _gravity = { Poses: new Float64Array( 3 ) };
 
@@ -138,7 +138,7 @@ export class PhysicsService {
 	public constructor( port: MessagePort, remote = false ) {
 		this.LegacyGravity.Set( ...DefaultGravity );
 		this._transport = new PhysicsCommandTransport( port, remote );
-		this._sync = new PhysicsWorldSync(
+		this._sync = new CSPhysicsWorldSync(
 			( token ) => this._transport.Writer.Sync( token ),
 		);
 		this._bodyPoses = new PhysicsBodyPoseCommands( this._transport.Writer );
