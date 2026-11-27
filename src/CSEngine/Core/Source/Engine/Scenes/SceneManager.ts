@@ -6,7 +6,7 @@ import { Task, TaskCompletionSource } from "@cse/task";
 import { Logger } from "../../Logging/Logger";
 import { Trace } from "../Diagnostics/Trace";
 import type { EngineContext } from "../Core/EngineContext";
-import type { SceneManifest } from "../Core/EntityManifest";
+import type { FSceneManifest } from "../Core/EntityManifest";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { SceneRegistry } from "./SceneRegistry";
 import { CSMapLoader } from "./CSMapLoader";
@@ -68,7 +68,7 @@ export class SceneManager {
 	 * Called as a scene starts loading, after the last one is gone (the game
 	 * logic runtime makes the scene's DI container here).
 	 */
-	public OnBeginScene: ( ( manifest: SceneManifest ) => void ) | null = null;
+	public OnBeginScene: ( ( manifest: FSceneManifest ) => void ) | null = null;
 
 	public get IsLoading(): boolean {
 		return this._loading;
@@ -187,7 +187,7 @@ export class SceneManager {
 	 */
 	private async ResetSubsystemsInternal(
 		sceneId: string,
-		manifest: SceneManifest,
+		manifest: FSceneManifest,
 		gravity: Vec3Tuple,
 	): Promise<void> {
 		this._engine.Ui.LoadProgress(
@@ -226,7 +226,7 @@ export class SceneManager {
 	 */
 	private async WaitForSdfInternal(
 		sceneId: string,
-		manifest: SceneManifest,
+		manifest: FSceneManifest,
 	): Promise<void> {
 		if ( !manifest.sdf ) {
 			return;
@@ -275,7 +275,7 @@ export class SceneManager {
 
 	private async SpawnEntitiesInternal(
 		sceneId: string,
-		manifest: SceneManifest,
+		manifest: FSceneManifest,
 	): Promise<number[]> {
 		const total = manifest.entities.length;
 		const ids: number[] = [];
@@ -296,7 +296,7 @@ export class SceneManager {
 
 	private async StartScriptsInternal(
 		sceneId: string,
-		manifest: SceneManifest,
+		manifest: FSceneManifest,
 	): Promise<void> {
 		this._engine.Ui.LoadProgress( sceneId, "Starting scripts…", 0.95 );
 		await Yield();

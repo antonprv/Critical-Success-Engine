@@ -19,8 +19,8 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshForShape, Meshes, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -42,8 +42,8 @@ import { CSharp } from "@cse/core/Engine/Components/CSharp";
 const Grey: [number, number, number] = [0.45, 0.47, 0.5];
 const Wall: [number, number, number] = [0.3, 0.33, 0.38];
 
-function Crates(): EntityManifest[] {
-	const crates: EntityManifest[] = [];
+function Crates(): FEntityManifest[] {
+	const crates: FEntityManifest[] = [];
 	let index = 0;
 
 	for ( let row = 0; row < 3; row++ ) {
@@ -76,7 +76,7 @@ const PlayerShape = Shapes.Capsule( 0.5, 2 );
  * convex-hull rigid body, a triangle-mesh wedge, a trigger zone. Everything
  * physics-related the bridge exposes is used at least once here.
  */
-export const CharacterTestScene: SceneManifest = {
+export const CharacterTestScene: FSceneManifest = {
 	id: "character-test",
 	name: "Character test room",
 	description:

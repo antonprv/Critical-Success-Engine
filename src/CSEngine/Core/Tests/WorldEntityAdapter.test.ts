@@ -3,7 +3,7 @@ import { Component } from "../Source/Engine/Core/Component";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import {
 	BuildSceneIndex,
@@ -114,7 +114,7 @@ it(
 );
 
 function Fixture(
-	scene: SceneManifest,
+	scene: FSceneManifest,
 	version: 1 | 2 = 1,
 	readPosition?: WorldEntityPositionReader,
 	prepare?: WorldInstancePreparer,

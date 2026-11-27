@@ -8,8 +8,8 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { Meshes, MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -44,7 +44,7 @@ import { UiLoad } from "../Scripts/UiLoad";
 import { BallGun } from "../Scripts/BallGun";
 import { Shuttle } from "../Scripts/Shuttle";
 
-const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): EntityManifest => (
+const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): FEntityManifest => (
 	Ent(
 		"Camera",
 		[Comp( FixedCamera, {
@@ -58,8 +58,8 @@ const Scene = (
 	id: string,
 	name: string,
 	description: string,
-	entities: EntityManifest[],
-): SceneManifest => ( {
+	entities: FEntityManifest[],
+): FSceneManifest => ( {
 	id, name, description, input: "PerfSuite", clearColor: [0.06, 0.08, 0.12],
 	entities,
 } );
@@ -403,7 +403,7 @@ export const UiScene = Scene(
 );
 
 /** The SDF scenes' world: ground and smoothly joined shapes, baked at load. */
-const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
+const SdfWorld: NonNullable<FSceneManifest["sdf"]> = {
 	// where the camera's focus (FocusAhead in front of it) is
 	Start: [ 0, 0, 0 ],
 	Base: {
@@ -448,7 +448,7 @@ const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
 };
 
 /** 200 balls dropped onto the SDF world (its chunks in the physics). */
-const Balls = (): EntityManifest[] => Array.from(
+const Balls = (): FEntityManifest[] => Array.from(
 	{ length: 200 },
 	( _, i ) => DynamicShape(
 		`Ball ${ i }`,
@@ -468,7 +468,7 @@ const Balls = (): EntityManifest[] => Array.from(
  * pool and given to the physics), 200 balls on it, the sun's shadows and the
  * occlusion between the world and the balls.
  */
-export const SdfScene: SceneManifest = {
+export const SdfScene: FSceneManifest = {
 	...Scene(
 		"sdf",
 		"SDF world",
@@ -487,7 +487,7 @@ export const SdfScene: SceneManifest = {
  * what they cost is the GPU's (a ray-marched hull each, the chunks they
  * reach cut), nothing is remeshed, written or sent to the SDF worker.
  */
-const SdfDynamic = ( id: string, holes: number ): SceneManifest => ( {
+const SdfDynamic = ( id: string, holes: number ): FSceneManifest => ( {
 	...Scene(
 		id,
 		`SDF, ${ holes } dynamic edits`,
@@ -516,7 +516,7 @@ export const SdfDynamicStressScene = SdfDynamic( "sdf-dynamic-16", 16 );
  * each remeshed by the SDF worker's pool, sampled into the renderer's
  * volume and swapped into the physics under the balls resting there.
  */
-export const SdfDiggingScene: SceneManifest = {
+export const SdfDiggingScene: FSceneManifest = {
 	...Scene(
 		"sdf-digging",
 		"SDF digging",
@@ -535,7 +535,7 @@ export const SdfDiggingScene: SceneManifest = {
  * paddle, pressing the blades flat where they roll (they stand up again
  * behind them), a hole circling through it, felt by the physics.
  */
-export const SdfGrassScene: SceneManifest = {
+export const SdfGrassScene: FSceneManifest = {
 	...Scene(
 		"sdf-grass",
 		"SDF grass",
@@ -623,7 +623,7 @@ export const SdfGrassScene: SceneManifest = {
  * world, drawn by the GPU), each stuck where it lands (an edit, remeshed);
  * the pile grows, every other one on a layer of its own.
  */
-export const SdfSplatsScene: SceneManifest = {
+export const SdfSplatsScene: FSceneManifest = {
 	...Scene(
 		"sdf-splats",
 		"SDF splats",
@@ -657,8 +657,8 @@ export const SdfSplatsScene: SceneManifest = {
 
 /** A flat SDF floor (ground at 0) for the scenes below. */
 const FlatWorld = (
-	extra: Partial<NonNullable<SceneManifest["sdf"]>> = {},
-): NonNullable<SceneManifest["sdf"]> => ( {
+	extra: Partial<NonNullable<FSceneManifest["sdf"]>> = {},
+): NonNullable<FSceneManifest["sdf"]> => ( {
 	...SdfWorld,
 	Base: {
 		Bake: {
@@ -679,7 +679,7 @@ const SdfCube = (
 	name: string,
 	position: Vec3Tuple,
 	material: number,
-): EntityManifest => Ent( name, [
+): FEntityManifest => Ent( name, [
 	Comp(
 		RigidBody,
 		{ Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: ECollisionLayer.Prop },
@@ -697,7 +697,7 @@ const SdfCube = (
  * the SDF floor as they slide) pushed around by balls of the SDF world a
  * cannon fires at them.
  */
-export const SdfPushScene: SceneManifest = {
+export const SdfPushScene: FSceneManifest = {
 	...Scene(
 		"sdf-push",
 		"SDF cubes pushed",
@@ -720,7 +720,7 @@ export const SdfPushScene: SceneManifest = {
  * with every shot, until they go through (and the shots after fly on
  * through the hole: the physics has it too).
  */
-export const SdfBreachScene: SceneManifest = {
+export const SdfBreachScene: FSceneManifest = {
 	...Scene(
 		"sdf-breach",
 		"SDF breach",
@@ -764,7 +764,7 @@ export const SdfBreachScene: SceneManifest = {
  * A worm of the SDF world growing over the floor (SdfWorm: a curve, a round
  * cone per piece, real edits), balls dropped on it rolling off its back.
  */
-export const SdfWormScene: SceneManifest = {
+export const SdfWormScene: FSceneManifest = {
 	...Scene(
 		"sdf-worm",
 		"SDF worm",
@@ -796,7 +796,7 @@ export const SdfWormScene: SceneManifest = {
  * chunks grow with the distance (cells 0.25 m near, 4 m far). The camera
  * flies round it, so the chunks split and merge all along.
  */
-export const SdfLodScene: SceneManifest = {
+export const SdfLodScene: FSceneManifest = {
 	...Scene(
 		"sdf-lod",
 		"SDF land, levels of detail",
@@ -867,7 +867,7 @@ export const SdfLodScene: SceneManifest = {
  * meshed with five levels of detail as the camera circles inside it. The
  * sun stays out (a closed cave would be all shadow).
  */
-export const SdfFractalScene: SceneManifest = {
+export const SdfFractalScene: FSceneManifest = {
 	...Scene(
 		"sdf-fractal",
 		"SDF fractal cave",

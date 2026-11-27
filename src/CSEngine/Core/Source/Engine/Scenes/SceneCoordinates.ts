@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SceneManifest } from "../Core/EntityManifest";
+import type { FSceneManifest } from "../Core/EntityManifest";
 import { PrepareComponentCoordinates } from "../Core/ComponentCoordinates";
 import {
 	BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -9,7 +9,7 @@ import {
 import type { Vec3Tuple } from "../Math/Vec3";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
-function SceneVersion( scene: SceneManifest ): 1 | 2 {
+function SceneVersion( scene: FSceneManifest ): 1 | 2 {
 	// Omitted scene documents stay version 1. Direct spawns use
 	// DefaultCoordinateVersion instead.
 	const version = scene.coordinateVersion ?? 1;
@@ -23,7 +23,7 @@ function SceneVersion( scene: SceneManifest ): 1 | 2 {
 }
 
 /** Authored world gravity for the native PhysicsService.ResetWorld boundary. */
-export function ReadSceneGravity( scene: SceneManifest ): Vec3Tuple {
+export function ReadSceneGravity( scene: FSceneManifest ): Vec3Tuple {
 	const version = SceneVersion( scene );
 
 	if ( !scene.gravity ) {
@@ -38,7 +38,7 @@ export function ReadSceneGravity( scene: SceneManifest ): Vec3Tuple {
  * Native entity poses; legacy scene-level data/property adapters remain
  * explicit.
  */
-export function ToRuntimeScene( scene: SceneManifest ): SceneManifest {
+export function ToRuntimeScene( scene: FSceneManifest ): FSceneManifest {
 	const version = SceneVersion( scene );
 
 	return {

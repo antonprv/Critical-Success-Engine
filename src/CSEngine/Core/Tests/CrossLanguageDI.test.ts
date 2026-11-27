@@ -12,7 +12,7 @@ import { Harness } from "./Harness";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
@@ -150,7 +150,7 @@ class Referee extends Component {
 	@Inject( IArena ) public Arena!: IArena;
 }
 
-const Scene: SceneManifest = {
+const Scene: FSceneManifest = {
 	id: "bridge",
 	name: "Bridge",
 	description: "",

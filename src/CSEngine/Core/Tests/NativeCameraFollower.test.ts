@@ -9,7 +9,7 @@ import { Follower } from "../Source/Engine/Components/Follower";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
@@ -27,7 +27,7 @@ describe( "Native fixed camera and follower properties", () => {
 	it(
 		"keeps component defaults when a legacy scene omits vector properties",
 		() => {
-			const source: SceneManifest = {
+			const source: FSceneManifest = {
 				id: "defaults", name: "Defaults", description: "",
 				coordinateVersion: 1,
 				entities: [Ent( "Actor", [
@@ -98,7 +98,7 @@ describe( "Native fixed camera and follower properties", () => {
 			`prepares version ${ coordinateVersion } properties exactly once `
 				+ "and preserves the source",
 			() => {
-				const source: SceneManifest = {
+				const source: FSceneManifest = {
 					id: "fields", name: "Fields", description: "",
 					coordinateVersion,
 					entities: [Ent( "Actor", [
@@ -218,7 +218,7 @@ describe( "Native fixed camera and follower properties", () => {
 	);
 
 	it( "restores serialized property markers without converting again", () => {
-		const source: SceneManifest = {
+		const source: FSceneManifest = {
 			id: "s",
 			name: "S",
 			description: "",
@@ -228,7 +228,7 @@ describe( "Native fixed camera and follower properties", () => {
 			] )],
 		};
 		const ready = ToRuntimeScene( source );
-		const data = JSON.parse( JSON.stringify( ready ) ) as SceneManifest;
+		const data = JSON.parse( JSON.stringify( ready ) ) as FSceneManifest;
 		data.entities[0]!.components.forEach(
 			( c, i ) => {
 				c.type = source.entities[0]!.components[i]!.type;

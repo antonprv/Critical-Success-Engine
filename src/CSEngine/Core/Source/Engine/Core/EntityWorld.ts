@@ -12,7 +12,7 @@ import type { EngineContext } from "./EngineContext";
 import { Entity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
-	type EntityManifest,
+	type FEntityManifest,
 } from "./EntityManifest";
 import { Transform } from "./Transform";
 import { TransformStore } from "./TransformStore";
@@ -177,7 +177,7 @@ export class EntityWorld {
 	 * Creates the entity and its components; Awake/Start follow on the next
 	 * FlushLifecycle.
 	 */
-	public Spawn( manifest: EntityManifest ): Entity {
+	public Spawn( manifest: FEntityManifest ): Entity {
 		const version = manifest.coordinateVersion ?? DefaultCoordinateVersion;
 
 		if ( version !== 1 && version !== 2 ) {

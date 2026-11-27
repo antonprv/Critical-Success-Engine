@@ -1,6 +1,6 @@
 import type { Entity } from "../../../../Core/Source/Engine/Core/Entity.ts";
 import type {
-	SceneManifest,
+	FSceneManifest,
 } from "../../../../Core/Source/Engine/Core/EntityManifest.ts";
 import type {
 	EntityWorld,
@@ -73,7 +73,7 @@ export function CreateWorldEntityPlacement(
  */
 export function CreateWorldEntityActivator(
 	world: EntityWorld,
-	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
+	resolveScene: ( sceneId: string ) => FSceneManifest | undefined,
 	readPosition?: IWorldEntityPositionReader,
 ): TWorldInstanceActivator<FWorldEntityInstance> {
 	return ( context ) => {

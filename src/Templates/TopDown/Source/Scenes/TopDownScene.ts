@@ -4,8 +4,8 @@
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshForShape, Meshes, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -25,7 +25,7 @@ const Wall: [number, number, number] = [0.3, 0.33, 0.38];
 const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
 /** A pad in each corner of the arena. */
-function Pads(): EntityManifest[] {
+function Pads(): FEntityManifest[] {
 	return [[-10, 10], [10, 10], [-10, -10], [10, -10]].map(
 		( [x, y], i ) => Ent( `Pad ${ i + 1 }`, [
 			Comp(
@@ -37,7 +37,7 @@ function Pads(): EntityManifest[] {
 	);
 }
 
-export const TopDownScene: SceneManifest = {
+export const TopDownScene: FSceneManifest = {
 	id: "top-down",
 	name: "Top-down arena",
 	description:

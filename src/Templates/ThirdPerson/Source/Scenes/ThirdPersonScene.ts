@@ -4,8 +4,8 @@
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -26,7 +26,7 @@ const Wall: [number, number, number] = [0.3, 0.33, 0.38];
 const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
 /** A walled arena with steps and a deck to climb. */
-function Arena(): EntityManifest[] {
+function Arena(): FEntityManifest[] {
 	return [
 		StaticBox( "Floor", [30, 30, 1], [0, 0, -0.5], [0.48, 0.55, 0.45] ),
 		StaticBox( "Wall North", [30, 1, 4], [0, 14.5, 2], Wall ),
@@ -40,7 +40,7 @@ function Arena(): EntityManifest[] {
 	];
 }
 
-export const ThirdPersonScene: SceneManifest = {
+export const ThirdPersonScene: FSceneManifest = {
 	id: "third-person",
 	name: "Third person arena",
 	description:

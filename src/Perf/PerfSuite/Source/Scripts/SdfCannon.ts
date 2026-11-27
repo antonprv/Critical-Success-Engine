@@ -6,7 +6,7 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
+	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { Despawn, EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Shapes } from "@cse/core/Engine/Core/Shapes";
@@ -73,7 +73,7 @@ export class SdfCannon extends Component {
 		} );
 	}
 
-	private static BallInternal(): EntityManifest {
+	private static BallInternal(): FEntityManifest {
 		return Ent( "Shot", [
 			Comp(
 				RigidBody,

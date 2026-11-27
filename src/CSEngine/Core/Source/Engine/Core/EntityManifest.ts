@@ -13,7 +13,7 @@ import type { Vec3Tuple } from "../Math/Vec3";
  * Data fields of a component class (everything that is not a method) - what a
  * manifest may set.
  */
-export type ComponentProps<T> = Partial<{
+export type TComponentProps<T> = Partial<{
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 	[K in keyof T as T[K] extends Function ? never : K]: T[K];
 }>;
@@ -22,7 +22,7 @@ export type ComponentProps<T> = Partial<{
  * One "component to attach" entry of an entity. Use {@link Comp} to build it
  * with checked props.
  */
-export interface ComponentManifest {
+export interface FComponentManifest {
 	type: ComponentConstructor;
 	/** Property axes only; inherited from the scene, never the entity pose. */
 	coordinateVersion?: 1 | 2;
@@ -36,7 +36,7 @@ export interface ComponentManifest {
  */
 export const DefaultCoordinateVersion = 2 as const;
 
-export interface EntityManifest {
+export interface FEntityManifest {
 	name: string;
 	/**
 	 * Pose only. Omitted on a scene entity inherits the scene version.
@@ -53,16 +53,16 @@ export interface EntityManifest {
 	rotation?: QuatTuple;
 	tags?: string[];
 	/** Attached - and later visited by every lifecycle hook - in this order. */
-	components: ComponentManifest[];
+	components: FComponentManifest[];
 }
 
 /**
  * Whether a scene takes the mouse (first or third person) or leaves the cursor
  * free (top-down, strategy).
  */
-export type CursorMode = "locked" | "free";
+export type FCursorMode = "locked" | "free";
 
-export interface SceneManifest {
+export interface FSceneManifest {
 	id: string;
 	name: string;
 	description: string;
@@ -79,7 +79,7 @@ export interface SceneManifest {
 	 * "free": the cursor stays visible (Esc opens the menu); "locked" (the
 	 * default): the game takes the mouse.
 	 */
-	cursor?: CursorMode;
+	cursor?: FCursorMode;
 	/**
 	 * Which of the project's input manifests this scene plays with (its Id);
 	 * omitted: the project's default.
@@ -92,7 +92,7 @@ export interface SceneManifest {
 	installer?: CSInstaller<EngineContext>;
 	/** The scene's SDF world (its baked base and how it is meshed). */
 	sdf?: SdfSceneSource;
-	entities: EntityManifest[];
+	entities: FEntityManifest[];
 }
 
 /**
@@ -101,9 +101,9 @@ export interface SceneManifest {
  */
 export function Comp<T extends Component>(
 	type: ComponentConstructor<T>,
-	props?: ComponentProps<T>,
-	options: Pick<ComponentManifest, "coordinateVersion"> = {},
-): ComponentManifest {
+	props?: TComponentProps<T>,
+	options: Pick<FComponentManifest, "coordinateVersion"> = {},
+): FComponentManifest {
 	return props
 		? { type, props: props as Record<string, unknown>, ...options }
 		: { type, ...options };
@@ -115,8 +115,23 @@ export function Comp<T extends Component>(
  */
 export function Ent(
 	name: string,
-	components: ComponentManifest[],
-	options: Omit<EntityManifest, "name" | "components"> = {},
-): EntityManifest {
+	components: FComponentManifest[],
+	options: Omit<FEntityManifest, "name" | "components"> = {},
+): FEntityManifest {
 	return { name, components, ...options };
 }
+
+/** @deprecated Use TComponentProps. */
+export type { TComponentProps as ComponentProps };
+
+/** @deprecated Use FComponentManifest. */
+export type { FComponentManifest as ComponentManifest };
+
+/** @deprecated Use FEntityManifest. */
+export type { FEntityManifest as EntityManifest };
+
+/** @deprecated Use FSceneManifest. */
+export type { FSceneManifest as SceneManifest };
+
+/** @deprecated Use FCursorMode. */
+export type { FCursorMode as CursorMode };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { CursorMode } from "../Core/EntityManifest";
+import type { FCursorMode } from "../Core/EntityManifest";
 import type {
 	GameLogicToUiMessage,
 	SceneInfo,
@@ -55,7 +55,7 @@ export class UiService {
 	 */
 	public LoadFinished(
 		sceneId: string,
-		cursor: CursorMode = "locked",
+		cursor: FCursorMode = "locked",
 	): void {
 		this.PostInternal( { type: EUiMsg.LoadFinished, sceneId, cursor } );
 	}

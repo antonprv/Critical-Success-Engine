@@ -6,7 +6,7 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
+	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
@@ -59,7 +59,7 @@ export class BallGun extends Component {
 		} );
 	}
 
-	private static BallInternal(): EntityManifest {
+	private static BallInternal(): FEntityManifest {
 		return Ent( "Shot", [
 			Comp(
 				MeshRenderer,

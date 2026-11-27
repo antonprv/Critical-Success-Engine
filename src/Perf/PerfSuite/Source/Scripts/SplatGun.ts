@@ -5,7 +5,7 @@ import { Component } from "@cse/core/Engine/Core/Component";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
+	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Projectile } from "@cse/core/Engine/Components/Physics/Projectile";
@@ -90,7 +90,7 @@ export class SplatGun extends Component {
 		} );
 	}
 
-	private static SplatInternal(): EntityManifest {
+	private static SplatInternal(): FEntityManifest {
 		return Ent( "Splat", [
 			Comp( Projectile, {
 				Radius: 0.15,

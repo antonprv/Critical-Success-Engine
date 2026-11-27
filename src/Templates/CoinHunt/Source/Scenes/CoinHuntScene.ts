@@ -6,8 +6,8 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshForShape, Meshes, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -40,7 +40,7 @@ const CoinShape = Shapes.Sphere( 0.6 );
 const LiftShape = Shapes.Box( 4, 4, 0.4 );
 const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
-function CoinAt( index: number, position: Vec3Tuple ): EntityManifest {
+function CoinAt( index: number, position: Vec3Tuple ): FEntityManifest {
 	return Ent( `Coin ${ index }`, [
 		Comp(
 			MeshRenderer,
@@ -72,7 +72,7 @@ const CoinPositions: Vec3Tuple[] = [
  * script-to-script messaging by entity name, HUD lines, toasts and a scene
  * reload. Guide: docs/en/guides/07-coin-hunt.md
  */
-export const CoinHuntScene: SceneManifest = {
+export const CoinHuntScene: FSceneManifest = {
 	id: "coin-hunt",
 	name: "Coin Hunt (sample game)",
 	description:

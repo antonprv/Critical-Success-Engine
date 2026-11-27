@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CursorMode } from "../../Engine/Core/EntityManifest";
+import type { FCursorMode } from "../../Engine/Core/EntityManifest";
 import {
 	CreateInitialUiState,
 	type GameLogicToUiMessage,
@@ -133,7 +133,7 @@ export class UiController {
 		}
 	}
 
-	private OnLoadFinishedInternal( sceneId: string, cursor: CursorMode ): void {
+	private OnLoadFinishedInternal( sceneId: string, cursor: FCursorMode ): void {
 		this._state.loading = { visible: false, label: "", fraction: 1 };
 		this._state.menu = {
 			...this._state.menu,

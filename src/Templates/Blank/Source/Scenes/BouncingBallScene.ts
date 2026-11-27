@@ -5,7 +5,7 @@ import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
 import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
@@ -24,7 +24,7 @@ const BallShape = Shapes.Sphere( 0.5 );
  * The original demo: one falling ball over a ground slab; Space kicks it
  * upwards.
  */
-export const BouncingBallScene: SceneManifest = {
+export const BouncingBallScene: FSceneManifest = {
 	id: "bouncing-ball",
 	name: "Bouncing ball",
 	description:

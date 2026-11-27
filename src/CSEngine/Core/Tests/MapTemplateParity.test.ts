@@ -16,11 +16,11 @@ import {
 import {
 	TopDownScene,
 } from "../../../Templates/TopDown/Source/Scenes/TopDownScene";
-import type { SceneManifest } from "../Source/Engine/Core/EntityManifest";
+import type { FSceneManifest } from "../Source/Engine/Core/EntityManifest";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 
-const Cases: [string, string, SceneManifest][] = [
+const Cases: [string, string, FSceneManifest][] = [
 	["Blank", "BouncingBall", BouncingBallScene],
 	["FirstPerson", "CharacterTest", CharacterTestScene],
 	["ThirdPerson", "ThirdPerson", ThirdPersonScene],

@@ -4,7 +4,7 @@
 // Code of guide 05 (docs/en/guides/05-player-and-camera.md).
 
 // <<imports
-import { Comp, Ent, type EntityManifest } from "../Engine/Core/EntityManifest";
+import { Comp, Ent, type FEntityManifest } from "../Engine/Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
@@ -26,7 +26,7 @@ const PlayerShape = Shapes.Capsule( 0.5, 2 );
  * A faster, floatier player: profile values override the defaults for every
  * movement mode.
  */
-export const TunedPlayer: EntityManifest = Ent( "Player", [
+export const TunedPlayer: FEntityManifest = Ent( "Player", [
 	Comp(
 		MeshRenderer,
 		{ Mesh: MeshForShape( PlayerShape ), Color: [0.9, 0.9, 0.95] },
@@ -40,7 +40,7 @@ export const TunedPlayer: EntityManifest = Ent( "Player", [
 	} ),
 ], { position: [0, 1.2, 8], tags: ["player"] } );
 
-export const TunedCamera: EntityManifest = Ent( "Camera", [
+export const TunedCamera: FEntityManifest = Ent( "Camera", [
 	Comp(
 		CameraComponent,
 		{

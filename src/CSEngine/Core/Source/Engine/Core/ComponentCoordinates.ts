@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ComponentManifest } from "./EntityManifest";
+import type { FComponentManifest } from "./EntityManifest";
 
 /** Prepare only components with an explicit conversion contract. */
 export function PrepareComponentCoordinates(
-	component: ComponentManifest,
+	component: FComponentManifest,
 	inheritedVersion: 1 | 2 = 1,
-): ComponentManifest {
+): FComponentManifest {
 	const version = component.coordinateVersion ?? inheritedVersion;
 	const { type, props } = component;
 

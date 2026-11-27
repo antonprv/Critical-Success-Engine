@@ -4,7 +4,7 @@
 import { EScriptOverlapEvent } from "@cse/scripting";
 import { Component } from "../Core/Component";
 import type { Entity } from "../Core/Entity";
-import { Comp, type ComponentManifest } from "../Core/EntityManifest";
+import { Comp, type FComponentManifest } from "../Core/EntityManifest";
 import { Logger } from "../../Logging/Logger";
 
 /**
@@ -111,6 +111,6 @@ export class CSharpComponent extends Component {
 export function CSharp(
 	className: string,
 	fields: Record<string, unknown> = {},
-): ComponentManifest {
+): FComponentManifest {
 	return Comp( CSharpComponent, { Class: className, Fields: fields } );
 }

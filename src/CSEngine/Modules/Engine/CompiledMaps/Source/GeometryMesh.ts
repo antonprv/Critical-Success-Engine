@@ -1,5 +1,5 @@
 import { MeshRenderer } from "../../../../Core/Source/Engine/Components/MeshRenderer";
-import type { ComponentManifest } from "../../../../Core/Source/Engine/Core/EntityManifest";
+import type { FComponentManifest } from "../../../../Core/Source/Engine/Core/EntityManifest";
 import { Meshes } from "../../../../Core/Source/Engine/Core/Shapes";
 import type { Vec3Tuple } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
@@ -44,7 +44,7 @@ export function CreateCompiledLevelMeshRenderer(
 			Mesh: Meshes.Triangles( vertices, lightmapUvs, lightmap ),
 			...(color && { Color: color }),
 		},
-	} satisfies ComponentManifest;
+	} satisfies FComponentManifest;
 }
 
 /** Attach at the world origin. Bounds and vertices use world Blender axes. */

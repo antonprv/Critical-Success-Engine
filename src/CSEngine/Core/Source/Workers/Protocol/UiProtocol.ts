@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FStreamBatch } from "@cse/datastream";
-import type { CursorMode } from "../../Engine/Core/EntityManifest";
+import type { FCursorMode } from "../../Engine/Core/EntityManifest";
 import { EMenuMode, type EUiMsg } from "../Common/CommonEnums";
 /**
  * Vue needs a DOM, so the UI is split like audio: UiWorker owns the state and
@@ -50,7 +50,7 @@ export interface UiState {
 	 * The current scene's cursor: "free" scenes don't take the mouse (Resume
 	 * doesn't ask for it, Esc pauses).
 	 */
-	cursor: CursorMode;
+	cursor: FCursorMode;
 	/**
 	 * The page only: a plugin draws the menu and the loading screen (UI
 	 * documents), so the page's own ones step aside.
@@ -87,7 +87,7 @@ export type GameLogicToUiMessage =
 		label: string;
 		fraction: number;
 	}
-	| { type: EUiMsg.LoadFinished; sceneId: string; cursor?: CursorMode; }
+	| { type: EUiMsg.LoadFinished; sceneId: string; cursor?: FCursorMode; }
 	| { type: EUiMsg.LoadFailed; sceneId: string; message: string; }
 	| { type: EUiMsg.Hud; lines: string[]; }
 	| { type: EUiMsg.Bars; bars: UiBar[]; }

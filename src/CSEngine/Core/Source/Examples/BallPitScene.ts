@@ -10,8 +10,8 @@ import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
-	type EntityManifest,
-	type SceneManifest,
+	type FEntityManifest,
+	type FSceneManifest,
 } from "../Engine/Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { FixedCamera } from "../Engine/Components/Camera/CameraComponent";
@@ -24,7 +24,7 @@ import { HudText } from "../Engine/Gameplay/Scripts";
 // <<scene
 const BallShape = Shapes.Sphere( 0.5 );
 
-function Ball( index: number ): EntityManifest {
+function Ball( index: number ): FEntityManifest {
 	// Colours are 0..1 rgb; this just walks round the colour wheel.
 	const color: [number, number, number] = [
 		( FMath.FastSin( index * 1.7 ) + 1 ) / 2,
@@ -54,7 +54,7 @@ function Ball( index: number ): EntityManifest {
 	);
 }
 
-export const BallPitScene: SceneManifest = {
+export const BallPitScene: FSceneManifest = {
 	id: "ball-pit",
 	name: "Ball pit",
 	description: "Twelve balls fall into a box.",

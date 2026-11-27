@@ -19,7 +19,7 @@ import { CreateRegistry, Harness } from "./Harness";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { CSharp, CSharpComponent } from "../Source/Engine/Components/CSharp";
@@ -114,7 +114,7 @@ function ReadEntries( batch: StreamBatch ): unknown[][] {
 class Probe extends Component {
 }
 
-const Scene: SceneManifest = {
+const Scene: FSceneManifest = {
 	id: "csharp",
 	name: "C#",
 	description: "",

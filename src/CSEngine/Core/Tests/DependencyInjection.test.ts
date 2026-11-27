@@ -11,7 +11,7 @@ import type { EngineContext } from "../Source/Engine/Core/EngineContext";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import {
 	IDataAssets, IDataStream, IInputSubsystem,
@@ -90,8 +90,8 @@ class NeedsNothingBound extends Component {
 const Scene = (
 	id: string,
 	room: string,
-	extra: SceneManifest["entities"] = [],
-): SceneManifest => ( {
+	extra: FSceneManifest["entities"] = [],
+): FSceneManifest => ( {
 	id,
 	name: id,
 	description: "",

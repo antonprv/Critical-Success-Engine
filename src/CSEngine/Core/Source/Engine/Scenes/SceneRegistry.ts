@@ -1,25 +1,25 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SceneManifest } from "../Core/EntityManifest";
+import type { FSceneManifest } from "../Core/EntityManifest";
 import type { ComponentConstructor } from "../Core/Component";
 import type { FMapAsset } from "./CSMapLoader";
 import type { FMapDocument } from "./MapDocument";
 
-type FSceneInfo = Pick<SceneManifest, "id" | "name" | "description">;
+type FSceneInfo = Pick<FSceneManifest, "id" | "name" | "description">;
 
 /**
  * Scenes available in the menu, in registration order (the first one is loaded
  * at startup).
  */
 export class SceneRegistry {
-	private readonly _scenes = new Map<string, SceneManifest>();
+	private readonly _scenes = new Map<string, FSceneManifest>();
 
 	private readonly _maps = new Map<string, FMapAsset>();
 
 	private readonly _mapComponents = new Map<string, ComponentConstructor>();
 
-	public Register( scene: SceneManifest ): this {
+	public Register( scene: FSceneManifest ): this {
 		if ( this._scenes.has( scene.id ) ) {
 			throw new Error( `Scene "${ scene.id }" is already registered.` );
 		}
@@ -27,15 +27,15 @@ export class SceneRegistry {
 		return this;
 	}
 
-	public Get( id: string ): SceneManifest | undefined {
+	public Get( id: string ): FSceneManifest | undefined {
 		return this._scenes.get( id );
 	}
 
-	public get All(): SceneManifest[] {
+	public get All(): FSceneManifest[] {
 		return [...this._scenes.values()];
 	}
 
-	public get First(): SceneManifest | undefined {
+	public get First(): FSceneManifest | undefined {
 		return this._scenes.values().next().value;
 	}
 
@@ -72,7 +72,7 @@ export class SceneRegistry {
 
 	public ResolveMapManifest(
 		{ version: _version, entities, ...map }: FMapDocument,
-	): SceneManifest {
+	): FSceneManifest {
 		return {
 			...map,
 			entities: entities.map( ( entity ) => ( {

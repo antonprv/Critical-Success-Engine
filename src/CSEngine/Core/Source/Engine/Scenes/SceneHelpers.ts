@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ECollisionLayer } from "../Core/CollisionLayer";
-import { Comp, Ent, type EntityManifest } from "../Core/EntityManifest";
+import { Comp, Ent, type FEntityManifest } from "../Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import { RigidBody, StaticBody } from "../Components/Physics/PhysicsBodies";
@@ -20,7 +20,7 @@ import type {
 export function StaticBox(
 	name: string, size: Vec3Tuple, position: Vec3Tuple, color: Vec3Tuple,
 	options: { rotationX?: number; rotationY?: number; rotation?: [number, number, number, number]; } = {},
-): EntityManifest {
+): FEntityManifest {
 	const shape = Shapes.Box( ...size );
 
 	return Ent( name, [
@@ -35,7 +35,7 @@ export function DynamicBox(
 	position: Vec3Tuple,
 	color: Vec3Tuple,
 	mass = 1,
-): EntityManifest {
+): FEntityManifest {
 	const shape = Shapes.Box( ...size );
 
 	return Ent( name, [
@@ -50,7 +50,7 @@ export function DynamicBox(
 export function DynamicShape(
 	name: string, shape: PhysicsShapeDescriptor, position: Vec3Tuple,
 	color: Vec3Tuple, mass = 1,
-): EntityManifest {
+): FEntityManifest {
 	return Ent( name, [
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
 		Comp(

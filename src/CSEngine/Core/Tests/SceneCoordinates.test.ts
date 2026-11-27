@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
 	Comp,
 	Ent,
-	type SceneManifest,
+	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
 import { Component } from "../Source/Engine/Core/Component";
 import {
@@ -41,7 +41,7 @@ import {
 } from "../../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts";
 import { MakeWorld } from "./helpers";
 
-const Scene = ( props: Partial<SceneManifest> = {} ): SceneManifest => ( {
+const Scene = ( props: Partial<FSceneManifest> = {} ): FSceneManifest => ( {
 	id: "scene", name: "Scene", description: "", entities: [], ...props,
 } );
 
@@ -149,7 +149,7 @@ describe( "Versioned scene placement", () => {
 			const ready = ToRuntimeScene( source );
 			const reopened = JSON.parse(
 				JSON.stringify( ready ),
-			) as SceneManifest;
+			) as FSceneManifest;
 			expect( ToRuntimeScene( reopened ) ).toEqual( ready );
 			expect( reopened.entities.map( e => e.position ) )
 				.toEqual( [[2, -5, 3], [7, 11, 13]] );

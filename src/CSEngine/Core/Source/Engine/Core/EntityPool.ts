@@ -10,7 +10,7 @@ import { Component } from "./Component";
 import type { Entity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
-	type EntityManifest,
+	type FEntityManifest,
 } from "./EntityManifest";
 import type { EntityWorld } from "./EntityWorld";
 
@@ -44,7 +44,7 @@ export class EntityPool {
 
 	public constructor(
 		private readonly _world: EntityWorld,
-		private readonly _build: () => EntityManifest,
+		private readonly _build: () => FEntityManifest,
 		options: EntityPoolOptions = {},
 	) {
 		this._maxSize = options.MaxSize ?? 64;

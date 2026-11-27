@@ -1,4 +1,4 @@
-import type { EntityManifest, SceneManifest } from "../Core/EntityManifest.ts";
+import type { FEntityManifest, FSceneManifest } from "../Core/EntityManifest.ts";
 
 export interface FMapComponent {
 	readonly type: string;
@@ -6,13 +6,13 @@ export interface FMapComponent {
 	readonly coordinateVersion?: 1 | 2;
 }
 
-export type FMapEntity = Omit<EntityManifest, "localEntityId" | "components">
+export type FMapEntity = Omit<FEntityManifest, "localEntityId" | "components">
 	& {
 		readonly localEntityId: string;
 		readonly components: readonly FMapComponent[];
 	};
 
-export type FMapDocument = Omit<SceneManifest, "installer" | "entities"> & {
+export type FMapDocument = Omit<FSceneManifest, "installer" | "entities"> & {
 	readonly version: 1;
 	readonly entities: readonly FMapEntity[];
 };
