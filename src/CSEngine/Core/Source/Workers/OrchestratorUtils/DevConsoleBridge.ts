@@ -23,7 +23,7 @@ import {
 	CheatsChannel, type FCheatsMessage,
 } from "../../Engine/Services/CheatsService";
 
-/** What the bridge needs of the page's channels (the engine's ChannelHub). */
+/** What the bridge needs of the page's channels (the engine's CSChannelHub). */
 export interface ICheatChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;

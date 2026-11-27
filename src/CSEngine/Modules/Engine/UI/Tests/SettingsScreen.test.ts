@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ListViewController } from "../Source/Controls/ListViewController";
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
@@ -20,7 +20,7 @@ const definitions = [
 ];
 
 function Make() {
-	const page = new ChannelHub();
+	const page = new CSChannelHub();
 	const fromPage: { op: string; [key: string]: unknown; }[] = [];
 	page.Connect((_c, payload) => fromPage.push(payload as never));
 	const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
@@ -93,7 +93,7 @@ describe("SettingsScreen: the game's settings on the page", () => {
 describe("SettingsScreen: loose settings and odd input", () => {
 
 	it("a number with no step or range moves by 1; a choice with no options stays; a missing value shows the default; other messages are ignored", async () => {
-		const page = new ChannelHub();
+		const page = new CSChannelHub();
 		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const screen = new SettingsScreen(manager, page);
 		page.Deliver("settings", { op: "something-else" });
@@ -114,7 +114,7 @@ describe("SettingsScreen: loose settings and odd input", () => {
 
 describe("SettingsScreen: the way to the controls", () => {
 	it("its Controls button opens the controls screen", async () => {
-		const page = new ChannelHub();
+		const page = new CSChannelHub();
 		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		let opened = 0;
 		const screen = new SettingsScreen(manager, page, () => opened++);

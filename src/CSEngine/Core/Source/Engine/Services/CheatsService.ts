@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-/** What a thread's channels offer (the engine's ChannelHub). */
+/** What a thread's channels offer (the engine's CSChannelHub). */
 interface ICheatsChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;

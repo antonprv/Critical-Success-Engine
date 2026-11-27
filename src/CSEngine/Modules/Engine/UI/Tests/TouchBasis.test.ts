@@ -5,7 +5,7 @@
 import { InputService } from "@cse/core/Engine/Services/InputService";
 import { nextTick, reactive } from "vue";
 import { expect, it, vi } from "vitest";
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { TouchControls } from "../Source/Runtime/TouchControls";
 
 const Action = ( Name: string, Touch: string ) => ( {
@@ -46,7 +46,7 @@ it(
 			Pause: vi.fn(),
 			SetTouchMode: vi.fn(),
 		} );
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		const sent: { op: string; action?: string; value?: number; }[] = [];
 
 		channels.Connect( ( _channel, payload ) => {

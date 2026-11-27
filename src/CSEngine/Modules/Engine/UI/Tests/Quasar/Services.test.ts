@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { HidePortalTheme, ShowPortalTheme } from "../../Source/Core/KitContext";
@@ -213,8 +213,8 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 	});
 
 	it("the game asks through GameUi; the page runs them and answers", async () => {
-		const game = new ChannelHub();
-		const page = new ChannelHub();
+		const game = new CSChannelHub();
+		const page = new CSChannelHub();
 		game.Connect((channel, payload) => page.Deliver(channel, structuredClone(payload)));
 		page.Connect((channel, payload) => game.Deliver(channel, structuredClone(payload)));
 		const layout = NewLayout("Form");

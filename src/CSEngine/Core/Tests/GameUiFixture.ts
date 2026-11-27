@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	EModuleLoadingPhase,
 	ModuleInterface,
@@ -18,7 +18,7 @@ import {
 export const UiCommands: unknown[] = [];
 
 class TestEngine extends ModuleInterface {
-	public readonly Channels = new ChannelHub();
+	public readonly Channels = new CSChannelHub();
 }
 
 const modules = ModuleManager.Get();

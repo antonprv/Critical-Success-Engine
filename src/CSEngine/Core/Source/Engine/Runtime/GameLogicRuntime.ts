@@ -15,7 +15,7 @@ import { DataAssets } from "../Data/DataAsset";
 import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
 import { SettingsService } from "../Services/SettingsService";
 import type { FProjectInput } from "../Input/InputActions";
-import { ChannelHub } from "../Core/Channels";
+import { CSChannelHub } from "../Core/Channels";
 import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
@@ -121,7 +121,7 @@ export class GameLogicRuntime {
 
 	private readonly _startup: GameStartup;
 
-	private readonly _channels: ChannelHub;
+	private readonly _channels: CSChannelHub;
 
 	private readonly _frameLoop: GameFrameLoop;
 
@@ -156,7 +156,7 @@ export class GameLogicRuntime {
 	public constructor(
 		ports: FGameLogicPorts,
 		registry: SceneRegistry,
-		channels: ChannelHub = new ChannelHub(),
+		channels: CSChannelHub = new CSChannelHub(),
 		input: FProjectInput = { Manifests: {}, Default: "" },
 		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),

@@ -134,9 +134,9 @@ describe( "the controls screen's channel in the runtime", () => {
 			+ "in use",
 		async () => {
 			const {
-				ChannelHub,
+				CSChannelHub,
 			} = await import( "../Source/Engine/Core/Channels" );
-			const channels = new ChannelHub();
+			const channels = new CSChannelHub();
 			const harness = new Harness(
 				new SceneRegistry().Register(
 					{

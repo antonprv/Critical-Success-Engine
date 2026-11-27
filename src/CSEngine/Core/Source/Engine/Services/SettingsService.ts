@@ -73,7 +73,7 @@ export const GeneralSettings: readonly FSettingDefinition[] = [
 	},
 ];
 
-/** What a thread's channels offer (the engine's ChannelHub). */
+/** What a thread's channels offer (the engine's CSChannelHub). */
 interface ISettingsChannels {
 	Post( channel: string, payload: unknown ): void;
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;

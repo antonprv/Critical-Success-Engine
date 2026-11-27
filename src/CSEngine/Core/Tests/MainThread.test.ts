@@ -644,11 +644,11 @@ describe( "UiBridge", () => {
 			+ "ways",
 		async () => {
 			const {
-				ChannelHub,
+				CSChannelHub,
 			} = await import( "../Source/Engine/Core/Channels" );
 			const canvas = document.createElement( "canvas" );
 			const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
-			const channels = new ChannelHub();
+			const channels = new CSChannelHub();
 			new UiBridge(
 				{ UiWorker: ui } as unknown as GameWorkers,
 				canvas,
@@ -1586,8 +1586,8 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
 			expect( orchestrator.Console ).toBeNull();
 			// a dev build: the developer console, linked to every worker; it lets go of held keys
-			const { ChannelHub } = await import( "../Source/Engine/Core/Channels" );
-			const dev = new Orchestrator( Canvas(), true, new UiStore(), new ChannelHub(), true );
+			const { CSChannelHub } = await import( "../Source/Engine/Core/Channels" );
+			const dev = new Orchestrator( Canvas(), true, new UiStore(), new CSChannelHub(), true );
 
 			expect( ( await dev.Console! ).Hub.Threads ).toBe( 7 );
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;

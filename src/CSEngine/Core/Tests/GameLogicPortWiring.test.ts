@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import { WireGameLogicPorts } from "../Source/Engine/Runtime/GameLogicPortWiring";
 
 it( "connects render and UI in a build without a physics port", () => {
@@ -11,7 +11,7 @@ it( "connects render and UI in a build without a physics port", () => {
 	WireGameLogicPorts(
 		{ render: render as unknown as MessagePort,
 			ui: ui as unknown as MessagePort },
-		new ChannelHub(),
+		new CSChannelHub(),
 		{ Render: vi.fn(), Ui: vi.fn(), Physics: vi.fn() },
 	);
 	expect( render.onmessage ).toBeTypeOf( "function" );

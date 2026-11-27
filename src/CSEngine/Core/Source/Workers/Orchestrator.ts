@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ChannelHub } from "../Engine/Core/Channels";
+import type { CSChannelHub } from "../Engine/Core/Channels";
 import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
 import type { UiStore } from "../Ui/UiStore";
 import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
@@ -26,7 +26,7 @@ export class Orchestrator {
 		canvas: HTMLCanvasElement,
 		devMode: boolean,
 		uiStore: UiStore,
-		channels?: ChannelHub,
+		channels?: CSChannelHub,
 		console = false,
 	) {
 		this._workers = new GameWorkers( canvas, devMode );

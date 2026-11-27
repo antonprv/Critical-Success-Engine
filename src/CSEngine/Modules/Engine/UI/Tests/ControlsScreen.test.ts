@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ListViewController } from "../Source/Controls/ListViewController";
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
@@ -32,7 +32,7 @@ function Pad() {
 }
 
 function Make() {
-	const page = new ChannelHub();
+	const page = new CSChannelHub();
 	const fromPage: { op: string; [key: string]: unknown; }[] = [];
 	page.Connect((_c, payload) => fromPage.push(payload as never));
 	const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
@@ -125,7 +125,7 @@ describe("ControlsScreen: rebinding on the page", () => {
 	});
 
 	it("Arrange touch hands over to the touch controls' arranging (made without it: nothing)", async () => {
-		const page = new ChannelHub();
+		const page = new CSChannelHub();
 		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const arrange = vi.fn();
 		const screen = new ControlsScreen(manager, page, undefined, arrange);
@@ -157,7 +157,7 @@ describe("ControlsScreen: rebinding on the page", () => {
 	});
 
 	it("without a gamepad API, the gamepad slot waits for nothing but Esc", async () => {
-		const page = new ChannelHub();
+		const page = new CSChannelHub();
 		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const frames: (() => void)[] = [];
 		const screen = new ControlsScreen(manager, page, { Target: window, Gamepads: () => [], Frame: (callback) => { frames.push(callback); } });
@@ -178,7 +178,7 @@ describe("ControlsScreen: in the browser, and before it is open", () => {
 	it("uses the browser's frames and gamepads (an unplugged pad and a pad-less browser are fine); a stick pushed right binds", async () => {
 		const frames: FrameRequestCallback[] = [];
 		vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
-		const page = new ChannelHub();
+		const page = new CSChannelHub();
 		const fromPage: { op: string; [key: string]: unknown; }[] = [];
 		page.Connect((_c, payload) => fromPage.push(payload as never));
 		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));

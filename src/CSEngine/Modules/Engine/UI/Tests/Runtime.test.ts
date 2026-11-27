@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { EModuleLoadingPhase, ModuleInterface, ModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
 import { h, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
@@ -23,9 +23,9 @@ function Hud(): string {
 }
 
 /** Two hubs wired to each other, as the engine's threads are (game logic <-> page). */
-function Wire(): { game: ChannelHub; page: ChannelHub; } {
-	const game = new ChannelHub();
-	const page = new ChannelHub();
+function Wire(): { game: CSChannelHub; page: CSChannelHub; } {
+	const game = new CSChannelHub();
+	const page = new CSChannelHub();
 	game.Connect((channel, payload) => page.Deliver(channel, structuredClone(payload)));
 	page.Connect((channel, payload) => game.Deliver(channel, structuredClone(payload)));
 	return { game, page };
@@ -54,7 +54,7 @@ describe("labels are live widgets", () => {
 
 describe("GameUi (the game thread's side of the UI plugin)", () => {
 	it("posts commands for the page: show, hide, toggle, text, visibility, enabled", () => {
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		const sent: unknown[] = [];
 		channels.Connect((channel, payload) => { expect(channel).toBe(UiChannel); sent.push(payload); });
 		const ui = new GameUi(channels);
@@ -77,8 +77,8 @@ describe("GameUi (the game thread's side of the UI plugin)", () => {
 	});
 
 	it("across threads, a widget's state not sent yet keeps only its newest value, in the place of the first", async () => {
-		const channels = new ChannelHub();
-		const batches: Parameters<Parameters<ChannelHub["ConnectBatched"]>[0]>[0][] = [];
+		const channels = new CSChannelHub();
+		const batches: Parameters<Parameters<CSChannelHub["ConnectBatched"]>[0]>[0][] = [];
 		channels.ConnectBatched((batch) => batches.push(batch));
 		const ui = new GameUi(channels);
 		ui.Show("Hud"); // a first batch, not taken yet
@@ -91,7 +91,7 @@ describe("GameUi (the game thread's side of the UI plugin)", () => {
 		expect(batches).toHaveLength(1);
 		channels.Receive({ Numbers: Float64Array.of(-1), Chars: new Uint16Array(), Bytes: new Uint8Array() });
 		const page: unknown[] = [];
-		const other = new ChannelHub();
+		const other = new CSChannelHub();
 		other.On(UiChannel, (payload) => page.push(payload));
 		other.Receive(batches[1]!);
 		expect(page).toEqual([
@@ -101,7 +101,7 @@ describe("GameUi (the game thread's side of the UI plugin)", () => {
 	});
 
 	it("On listens to a widget's event once per kind, calls every handler, and stops when they unsubscribe; errors from the page are reported", () => {
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		const sent: unknown[] = [];
 		channels.Connect((_channel, payload) => sent.push(payload));
 		const ui = new GameUi(channels);
@@ -238,7 +238,7 @@ describe("UiHostBridge (the page's side): commands from the game reach the UI do
 describe("the UI plugin's modules", () => {
 	it("UIGame gives the game its GameUi; UIHost draws the project's documents over the game, and goes away when unloaded", async () => {
 		const page = ModuleManager.Get();
-		const engineChannels = new ChannelHub();
+		const engineChannels = new CSChannelHub();
 		class FakeEngine extends ModuleInterface {
 			public readonly Channels = engineChannels;
 			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Components: {
@@ -275,7 +275,7 @@ describe("the UI plugin's modules", () => {
 	it("on a page that offers its menu and loading screen, UIHost draws them as the engine's documents", async () => {
 		vi.resetModules();
 		const { ModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
-		const { ChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
+		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		const { reactive } = await import("vue");
 		const page = {
 			State: reactive({ loading: { visible: true, label: "Starting workers…", fraction: 0.02 }, menu: { visible: false, mode: 0, scenes: [], currentSceneId: null }, hud: { visible: true, lines: [], bars: [] } }),
@@ -329,7 +329,7 @@ describe("the UI plugin's modules", () => {
 	it("without the engine's own UI mount, the layer is appended to the page", async () => {
 		vi.resetModules();
 		const { ModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
-		const { ChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
+		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		class FakeEngine extends Base {
 			public readonly Channels = new Hub();
 			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" };
@@ -363,7 +363,7 @@ describe("values, lists and loading screens", () => {
 
 	it("GameUi posts values and items; the page puts them on the widgets", async () => {
 		const sent: unknown[] = [];
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		channels.Connect((_c, payload) => sent.push(payload));
 		new GameUi(channels).SetValue("Loading", "Progress", 40);
 		new GameUi(channels).SetItems("Loading", "Tips", ["Jump with Space"]);
@@ -416,7 +416,7 @@ describe("values, lists and loading screens", () => {
 
 	it("LoadingScreen sends a value or a label only when it changes, and takes other widget names", () => {
 		const sent: unknown[] = [];
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		channels.Connect((_c, payload) => sent.push(payload));
 		return import("../Source/Runtime/LoadingScreen").then(({ LoadingScreen }) => {
 			const loading = new LoadingScreen(new GameUi(channels), "Splash", { Bar: "Bar", Label: "Text" });
@@ -450,7 +450,7 @@ describe("variables: a component's parameters reach the document's graph", () =>
 
 	it("GameUi posts a variable only when its value changes (a component can set it every frame)", () => {
 		const sent: unknown[] = [];
-		const channels = new ChannelHub();
+		const channels = new CSChannelHub();
 		channels.Connect((_c, payload) => sent.push(payload));
 		const ui = new GameUi(channels);
 		ui.SetVariable("Hud", "Coins", 1);

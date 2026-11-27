@@ -12,7 +12,7 @@ import type { FProjectInput } from "../Source/Engine/Input/InputActions";
 import { GamesSampleData, HarnessInput } from "./InputFixture";
 // the scenes' games use the UI plugin (Coin Hunt's HUD)
 import "./GameUiFixture";
-import type { ChannelHub } from "../Source/Engine/Core/Channels";
+import type { CSChannelHub } from "../Source/Engine/Core/Channels";
 import type { Installer } from "@cse/di";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
@@ -105,7 +105,7 @@ export class Harness {
 
 	public constructor(
 		registry: SceneRegistry,
-		channels?: ChannelHub,
+		channels?: CSChannelHub,
 		input: FProjectInput = HarnessInput(),
 		storage?: SettingsStorage,
 		data: DataAssets = GamesSampleData(),

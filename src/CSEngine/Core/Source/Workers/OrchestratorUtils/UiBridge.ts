@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { BatchBuffers } from "@cse/datastream";
-import { ChannelHub } from "../../Engine/Core/Channels";
+import { CSChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
 import type { IUiActions, UiStore } from "../../Ui/UiStore";
 import type { FMainToUiMessage, FUiToMainMessage } from "../Protocol/UiProtocol";
@@ -25,13 +25,13 @@ export class UiBridge implements IUiActions {
 	/** The touch scheme is on: no pointer lock to ask for. */
 	private _touch = false;
 
-	private readonly _channels: ChannelHub;
+	private readonly _channels: CSChannelHub;
 
 	public constructor(
 		workers: GameWorkers,
 		canvas: HTMLCanvasElement,
 		store: UiStore,
-		channels: ChannelHub = new ChannelHub(),
+		channels: CSChannelHub = new CSChannelHub(),
 	) {
 		this._workers = workers;
 		this._canvas = canvas;

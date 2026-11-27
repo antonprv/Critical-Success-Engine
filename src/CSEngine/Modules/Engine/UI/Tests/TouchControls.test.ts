@@ -2,7 +2,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ChannelHub } from "@cse/core/Engine/Core/Channels";
+import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick, reactive } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { TouchControls } from "../Source/Runtime/TouchControls";
@@ -24,7 +24,7 @@ const snapshot = {
 
 function Make() {
 	const page = reactive({ State: { loading: { visible: false }, menu: { visible: true } }, Pause: vi.fn(), SetTouchMode: vi.fn() });
-	const channels = new ChannelHub();
+	const channels = new CSChannelHub();
 	const sent: { op: string; [key: string]: unknown; }[] = [];
 	channels.Connect((_channel, payload) => sent.push(payload as never));
 	const touch = new TouchControls(channels, page);
@@ -100,7 +100,7 @@ describe("TouchControls: the touch scheme on the page", () => {
 describe("TouchControls: the edges, and the overlay on screen", () => {
 	it("the on-screen pause button pauses; other settings messages and a values-less one are fine; a stick action without a direction gets 0", async () => {
 		const { page, touch, settings, sent, game } = Make();
-		const channels = (touch as unknown as { _channels: ChannelHub; })._channels;
+		const channels = (touch as unknown as { _channels: CSChannelHub; })._channels;
 		channels.Deliver("settings", { op: "something" });
 		channels.Deliver("settings", { op: "definitions", definitions: [] }); // no values: off (as it was)
 		expect(page.SetTouchMode).not.toHaveBeenCalled();

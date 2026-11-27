@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	GeneralSettings,
 	SettingsChannel,
@@ -37,7 +37,7 @@ const TimeLimit: FSettingDefinition = {
 };
 
 function Wired() {
-	const channels = new ChannelHub();
+	const channels = new CSChannelHub();
 	const sent: { op: string; [key: string]: unknown; }[] = [];
 	channels.Connect( ( channel, payload ) => {
 		if ( channel === SettingsChannel ) {
@@ -115,7 +115,7 @@ describe(
 					"Settings",
 					{ MouseSensitivity: 2, FieldOfView: 85, Bogus: "x" },
 				);
-				const channels = new ChannelHub();
+				const channels = new CSChannelHub();
 				const settings = new SettingsService( channels, storage );
 				expect( settings.Number( "MouseSensitivity" ) ).toBe( 2 );
 				expect( settings.Declare( Fov ) ).toBe( 85 );

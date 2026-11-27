@@ -17,7 +17,7 @@ import {
  * SlotCodec), one postMessage with its buffers transferred - nothing encoded.
  * Payloads are plain data.
  */
-export class ChannelHub {
+export class CSChannelHub {
 	private _send: ( ( channel: string, payload: unknown ) => void )
 		| null = null;
 
@@ -186,3 +186,6 @@ export class ChannelHub {
 		}
 	}
 }
+
+/** @deprecated Use CSChannelHub. */
+export { CSChannelHub as ChannelHub };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	InputBindings,
 	InputChannel,
@@ -48,7 +48,7 @@ async function Make() {
 	system.Install( { Manifests: { City }, Default: "City" } );
 	const storage = new SettingsStorage( new MemoryBackend() );
 	await storage.Open();
-	const channels = new ChannelHub();
+	const channels = new CSChannelHub();
 	const told: { op: string; [key: string]: unknown; }[] = [];
 	channels.Connect( ( channel, payload ) => {
 		if ( channel === InputChannel ) {
@@ -225,7 +225,7 @@ describe(
 						{ op: "error", message: "No input action \"Fly\"" },
 					);
 				page( { op: "something" } );
-				const channels = new ChannelHub();
+				const channels = new CSChannelHub();
 				const sent: unknown[] = [];
 				channels.Connect( ( _c, payload ) => sent.push( payload ) );
 				new InputBindings(
@@ -338,7 +338,7 @@ describe(
 				storage.Set( "TouchLayout", "broken" );
 				page( { op: "request" } );
 				expect( told.at( -1 )!["touchLayout"] ).toEqual( {} );
-				const channels = new ChannelHub();
+				const channels = new CSChannelHub();
 				const store = new SettingsStorage( new MemoryBackend() );
 				new InputBindings( new InputService(), store, channels );
 				channels.Deliver(

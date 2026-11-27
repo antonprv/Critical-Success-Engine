@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { CreateRegistry, Harness } from "./Harness";
 import type { StreamBatch } from "@cse/datastream";
@@ -13,7 +13,7 @@ describe( "plugin channels in the game logic runtime", () => {
 		"what the game posts goes to the UI worker; what arrives from it "
 			+ "reaches the channel's handlers",
 		async () => {
-			const channels = new ChannelHub();
+			const channels = new CSChannelHub();
 			// before the runtime exists: it waits
 			channels.Post( "ui", { op: "show", id: "Hud" } );
 			const harness = new Harness( CreateRegistry(), channels );
@@ -46,6 +46,6 @@ describe( "plugin channels in the game logic runtime", () => {
 		const {
 			default: EngineModule,
 		} = await import( "../Source/Engine/EngineModule" );
-		expect( new EngineModule().Channels ).toBeInstanceOf( ChannelHub );
+		expect( new EngineModule().Channels ).toBeInstanceOf( CSChannelHub );
 	} );
 } );

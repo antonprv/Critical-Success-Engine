@@ -35,10 +35,10 @@ export type UiReport =
 	| { op: "reply"; request: number; ok: boolean; data: JsonValue; }
 	| { op: "error"; message: string; };
 
-/** What a thread's channels offer (the engine's ChannelHub). */
+/** What a thread's channels offer (the engine's CSChannelHub). */
 export interface UiChannels {
 	Post(channel: string, payload: unknown): void;
-	/** A value replacing the last one of its key not sent yet (ChannelHub.PostLatest); without it, Post. */
+	/** A value replacing the last one of its key not sent yet (CSChannelHub.PostLatest); without it, Post. */
 	PostLatest?(channel: string, key: string, payload: unknown): void;
 	On(channel: string, handler: (payload: unknown) => void): () => void;
 }

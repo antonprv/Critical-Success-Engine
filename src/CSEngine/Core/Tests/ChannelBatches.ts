@@ -6,7 +6,7 @@ import {
 	type StreamBatch,
 } from "@cse/datastream";
 
-/** A batch of [channel, payload] messages, as ChannelHub sends them. */
+/** A batch of [channel, payload] messages, as CSChannelHub sends them. */
 export function ChannelBatch( messages: [string, unknown][] ): StreamBatch {
 	const writer = new SlotWriter( LocalAreas() );
 
@@ -27,7 +27,7 @@ export function ReadChannelBatch( batch: StreamBatch ): [string, unknown][] {
 		: reader.Array( () => [ reader.String(), ReadValue( reader ) ] );
 }
 
-/** The other side took the last batch (ChannelHub.Receive sends it). */
+/** The other side took the last batch (CSChannelHub.Receive sends it). */
 export function ChannelAck(): StreamBatch {
 	return {
 		Numbers: Float64Array.of( -1 ),

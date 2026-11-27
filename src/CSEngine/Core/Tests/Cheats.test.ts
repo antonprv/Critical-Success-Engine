@@ -20,7 +20,7 @@ import { SplitError } from "../Source/Engine/Diagnostics/TraceAnalysis";
 
 /**
  * Two ends of a channel, as the logic worker and the page see the engine's
- * ChannelHub.
+ * CSChannelHub.
  */
 function Link() {
 	type Handler = ( payload: unknown ) => void;

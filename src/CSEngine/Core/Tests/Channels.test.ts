@@ -4,14 +4,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StreamBatch } from "@cse/datastream";
 import { ChannelAck, ReadChannelBatch } from "./ChannelBatches";
-import { ChannelHub } from "../Source/Engine/Core/Channels";
+import { ChannelHub, CSChannelHub } from "../Source/Engine/Core/Channels";
 
 describe( "ChannelHub: plugin messages between threads", () => {
+	it( "keeps the previous export on the same constructor", () => {
+		expect( ChannelHub ).toBe( CSChannelHub );
+	} );
+
 	it(
 		"posts wait until the thread is connected, then go out in order; later "
 			+ "posts go straight out",
 		() => {
-			const hub = new ChannelHub();
+			const hub = new CSChannelHub();
 			hub.Post( "ui", { op: "show", id: "Hud" } );
 			hub.Post( "audio", 1 );
 			const send = vi.fn();
@@ -28,7 +32,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 		"delivers what arrives to the handlers of that channel only, until "
 			+ "they unsubscribe",
 		() => {
-			const hub = new ChannelHub();
+			const hub = new CSChannelHub();
 			const ui = vi.fn();
 			const other = vi.fn();
 			const off = hub.On( "ui", ui );
@@ -47,7 +51,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 			+ "one batch of typed arrays, and a batch from the other side is "
 			+ "delivered message by message",
 		async () => {
-			const hub = new ChannelHub();
+			const hub = new CSChannelHub();
 			hub.Post( "ui", { op: "show", id: "Hud" } ); // before connecting
 			const batches: StreamBatch[] = [];
 			hub.ConnectBatched( ( batch ) => batches.push( batch ) );
@@ -86,7 +90,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 			expect( hub.Connected ).toBe( true );
 
 			const got: unknown[] = [];
-			const other = new ChannelHub();
+			const other = new CSChannelHub();
 			other.On( "ui", ( payload ) => got.push( payload ) );
 			other.Receive( batches[0]! );
 			expect( got ).toEqual( [
@@ -102,7 +106,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 			expect( ReadChannelBatch( batches.at( -1 )! ) )
 				.toEqual( [ [ "ui", 2 ], [ "hud", "other channel" ] ] );
 			const direct: unknown[] = [];
-			const near = new ChannelHub();
+			const near = new CSChannelHub();
 
 			near.PostLatest( "ui", "k", "waits" );
 			near.Connect( ( _channel, payload ) => direct.push( payload ) );
@@ -110,7 +114,7 @@ describe( "ChannelHub: plugin messages between threads", () => {
 			expect( direct ).toEqual( [ "waits", "at once" ] );
 			// a side on another thread acknowledges what it took
 			const acks: StreamBatch[] = [];
-			const side = new ChannelHub();
+			const side = new CSChannelHub();
 
 			side.ConnectBatched( ( batch ) => acks.push( batch ) );
 			side.Receive( batches[0]! );

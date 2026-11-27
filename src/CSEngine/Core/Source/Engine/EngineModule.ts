@@ -11,7 +11,7 @@ import {
 	UiComponents,
 } from "virtual:cse/project";
 import type { CSInstaller } from "@cse/di";
-import { ChannelHub } from "./Core/Channels";
+import { CSChannelHub } from "./Core/Channels";
 import type { IEngineContext } from "./Core/EngineContext";
 import type { FProjectInput } from "./Input/InputActions";
 import { GetPageUi, type IPageUi } from "./Core/PageUi";
@@ -33,7 +33,7 @@ export default class EngineModule extends ModuleInterface {
 	 * Plugin messages between this thread and the other side (the game logic
 	 * worker and the page).
 	 */
-	public readonly Channels = new ChannelHub();
+	public readonly Channels = new CSChannelHub();
 
 	/**
 	 * The game's DI installers (its GameInstaller, from the primary module's
