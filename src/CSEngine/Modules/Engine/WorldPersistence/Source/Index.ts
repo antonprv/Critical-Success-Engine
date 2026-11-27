@@ -2,29 +2,29 @@ import {
 	Decode,
 	Encode,
 } from "../../../Common/DataStream/Source/MessagePack.ts";
-import type { WorldEntityAddress } from "../../WorldData/Source/Index.ts";
+import type { FWorldEntityAddress } from "../../WorldData/Source/Index.ts";
 import type {
-	WorldEntityPositionReader,
+	IWorldEntityPositionReader,
 } from "../../WorldRuntime/Source/EntityAdapter.ts";
 import type {
 	JsonValue,
 	StorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
-export interface FWorldPositionDelta extends WorldEntityAddress {
+export interface FWorldPositionDelta extends FWorldEntityAddress {
 	readonly position: readonly [number, number, number];
 }
 
 /** Map old content addresses to current ones, omitting removed entities. */
 export type IWorldPositionAddressMigration = (
-	address: Readonly<WorldEntityAddress>,
-) => Readonly<WorldEntityAddress> | undefined;
+	address: Readonly<FWorldEntityAddress>,
+) => Readonly<FWorldEntityAddress> | undefined;
 
 const Kind = "cse-world-positions";
 const Version = 1;
 
 function AddressKey(
-	{ locationId, instanceId, localEntityId }: WorldEntityAddress,
+	{ locationId, instanceId, localEntityId }: FWorldEntityAddress,
 ) {
 	return JSON.stringify( [locationId, instanceId, localEntityId] );
 }
@@ -111,7 +111,7 @@ export function WriteWorldPositionSave(
 export function ReadWorldPositionSave(
 	bytes: Uint8Array,
 	migrateAddress?: IWorldPositionAddressMigration,
-): WorldEntityPositionReader {
+): IWorldEntityPositionReader {
 	const file = Decode( bytes );
 
 	if ( !Array.isArray( file ) || file.length !== 3 || file[0] !== Kind
@@ -138,7 +138,7 @@ export class WorldPositionStore {
 
 	public async Load(
 		migrateAddress?: IWorldPositionAddressMigration,
-	): Promise<WorldEntityPositionReader> {
+	): Promise<IWorldEntityPositionReader> {
 		const bytes = this.backend.Read
 			? await this.backend.Read( this.key )
 			: await this.ReadFromEntriesInternal();

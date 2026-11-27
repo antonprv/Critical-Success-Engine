@@ -2,7 +2,7 @@ import type { SceneManager } from "../../../../Core/Source/Engine/Scenes/SceneMa
 import type { Transform } from "../../../../Core/Source/Engine/Core/Transform";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
-import type { LevelSource } from "../../WorldData/Source/Index.ts";
+import type { FLevelSource } from "../../WorldData/Source/Index.ts";
 import type { PreparedTransition, PrepareTransition, TransitionEndpoint } from "./Index.ts";
 
 export interface PlayerSceneState<T> {
@@ -15,7 +15,7 @@ export interface PlayerSceneState<T> {
 /** Connect location-file anchors to the player's Blender world transform. */
 export function PrepareAnchoredPlayerSceneTransition(
 	scenes: Parameters<typeof PreparePlayerSceneTransition>[0],
-	levels: readonly LevelSource[],
+	levels: readonly FLevelSource[],
 	findPlayer: ( actorId: string ) => Pick<Transform, "Position" | "Teleport"> | undefined,
 	canArrive?: (
 		actorId: string, destination: TransitionEndpoint,

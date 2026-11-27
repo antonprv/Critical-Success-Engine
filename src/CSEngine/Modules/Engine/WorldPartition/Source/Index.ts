@@ -1,10 +1,10 @@
 import type {
-	WorldInstanceAddress, WorldRuntime,
+	FWorldInstanceAddress, CSWorldRuntime,
 } from "../../WorldRuntime/Source/Index.ts";
 
 export interface FPartitionCell {
 	readonly Id: string;
-	readonly Instances: readonly WorldInstanceAddress[];
+	readonly Instances: readonly FWorldInstanceAddress[];
 	readonly Bounds?: FPartitionBounds;
 }
 
@@ -28,11 +28,11 @@ export interface FCellDemand {
 
 /** Reconciles demand from the current set of sources against a cell budget. */
 export class WorldPartition {
-	private readonly cells = new Map<string, readonly WorldInstanceAddress[]>();
+	private readonly cells = new Map<string, readonly FWorldInstanceAddress[]>();
 
 	private readonly bounds = new Map<string, FPartitionBounds>();
 
-	private readonly resident = new Map<string, WorldInstanceAddress[]>();
+	private readonly resident = new Map<string, FWorldInstanceAddress[]>();
 
 	private readonly retiring = new Set<string>();
 
@@ -40,7 +40,7 @@ export class WorldPartition {
 
 	public constructor(
 		private readonly runtime: Pick<
-			WorldRuntime<unknown>,
+			CSWorldRuntime<unknown>,
 			"load" | "unload"
 		>,
 		cells: readonly FPartitionCell[],
