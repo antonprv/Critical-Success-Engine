@@ -133,6 +133,19 @@ export class SceneManager {
 						.Resolve( IMapLoader ).Load( sceneId ),
 				)
 				: source!;
+
+			if ( asset && this._currentId === null
+				&& this._engine.World.Count === 0
+				&& authored.entities.length === 0
+				&& !authored.sdf && !authored.clearColor
+				&& !authored.probeLighting
+				&& !authored.gravity && !authored.input
+				&& !authored.installer ) {
+				this._authoredEntityIds = [];
+				this.FinishLoadInternal( sceneId, authored.cursor ?? "free" );
+				return true;
+			}
+
 			const manifest = ToRuntimeScene( authored );
 			const gravity = ReadSceneGravity( authored );
 			await this.UnloadInternal( sceneId );
@@ -313,9 +326,15 @@ export class SceneManager {
 			);
 		}
 
+		this.FinishLoadInternal( sceneId, manifest.cursor ?? "locked" );
+	}
+
+	private FinishLoadInternal(
+		sceneId: string, cursor: NonNullable<FSceneManifest["cursor"]>,
+	): void {
 		this._currentId = sceneId;
 		this._engine.Ui.LoadProgress( sceneId, "Done", 1 );
-		this._engine.Ui.LoadFinished( sceneId, manifest.cursor ?? "locked" );
+		this._engine.Ui.LoadFinished( sceneId, cursor );
 	}
 }
 

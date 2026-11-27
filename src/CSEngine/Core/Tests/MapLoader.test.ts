@@ -573,3 +573,44 @@ it(
 		] );
 	},
 );
+
+it( "opens an initially empty authored map without resetting gameplay systems",
+	async () => {
+		vi.stubGlobal( "Worker", class {
+			public onmessage: Worker["onmessage"] = null;
+
+			public terminate(): void {
+			}
+
+			public postMessage( { id }: { id: number; } ): void {
+				this.onmessage!.call( this as unknown as Worker, {
+					data: { id, map: MapDocument },
+				} as MessageEvent );
+			}
+		} );
+		const ui = new FakePort();
+		const ports = {
+			render: new FakePort(), physics: new FakePort(),
+			audio: new FakePort(), ui, assetBase: BaseUrl,
+		};
+		const runtime = new CSGameLogicRuntime(
+			ports as never, new SceneRegistry(), undefined, undefined,
+			undefined, undefined, null, [], Catalog,
+		);
+		const { Scenes, Render, World } = runtime.Context;
+		const clear = vi.spyOn( Render, "ClearScene" )
+			.mockImplementation( () => {
+				throw new Error(
+					"An empty startup map must not reset the renderer.",
+				);
+			} );
+
+		await expect( Scenes.TryLoad( "arena" ) ).resolves.toBe( true );
+		expect( clear ).not.toHaveBeenCalled();
+		expect( World.Count ).toBe( 0 );
+		expect( Scenes.CurrentSceneId ).toBe( "arena" );
+		expect( ui.sent ).toContainEqual( {
+			type: EUiMsg.LoadFinished, sceneId: "arena", cursor: "free",
+		} );
+	},
+);
