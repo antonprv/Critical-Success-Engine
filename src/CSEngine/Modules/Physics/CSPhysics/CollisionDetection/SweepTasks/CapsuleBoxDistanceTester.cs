@@ -162,7 +162,7 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void Select(
+		private static void SelectInternal(
 			ref Vector<float> depth, ref Vector3Wide localNormal, ref Vector3Wide localClosest,
 			ref Vector<float> depthCandidate, ref Vector3Wide localNormalCandidate, ref Vector3Wide localClosestCandidate )
 		{
@@ -226,11 +226,11 @@ namespace CSPhysics.CollisionDetection.SweepTasks
 			if ( Vector.LessThanAny( edgeDepth, depth ) )
 			{
 				GetEdgeClosestPoint( ref edgeLocalNormal, edgeDirectionIndex, b, localOffsetA, localCapsuleAxis, a.HalfLength, out var edgeLocalClosest );
-				Select( ref depth, ref localNormal, ref localClosest, ref edgeDepth, ref edgeLocalNormal, ref edgeLocalClosest );
+				SelectInternal( ref depth, ref localNormal, ref localClosest, ref edgeDepth, ref edgeLocalNormal, ref edgeLocalClosest );
 			}
 
 			TestVertexAxis( b, localOffsetA, localCapsuleAxis, a.HalfLength, out depthCandidate, out localNormalCandidate, out var localClosestCandidate );
-			Select( ref depth, ref localNormal, ref localClosest, ref depthCandidate, ref localNormalCandidate, ref localClosestCandidate );
+			SelectInternal( ref depth, ref localNormal, ref localClosest, ref depthCandidate, ref localNormalCandidate, ref localClosestCandidate );
 
 			//Transform normal and closest point back into world space.
 			Matrix3x3Wide.TransformWithoutOverlap( localNormal, rB, out normal );
