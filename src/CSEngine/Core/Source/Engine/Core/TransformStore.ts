@@ -124,7 +124,7 @@ const Constructing = OwnPose();
  * A Vec3 that is three numbers of a store (a transform's position): every
  * Vec3 method works on it, writing through to the store.
  */
-export class StoredVec3 extends Vec3 {
+export class CSTransformVectorProxy extends Vec3 {
 	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;
@@ -160,7 +160,7 @@ export class StoredVec3 extends Vec3 {
 }
 
 /** A Quat that is four numbers of a store (a transform's rotation). */
-export class StoredQuat extends Quat {
+export class CSTransformQuaternionProxy extends Quat {
 	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;
@@ -239,8 +239,14 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 	Object.defineProperties( view.prototype, numbers );
 }
 
-DefineNumbers( StoredVec3, [ "X", "Y", "Z" ] );
-DefineNumbers( StoredQuat, [ "X", "Y", "Z", "W" ] );
+DefineNumbers( CSTransformVectorProxy, [ "X", "Y", "Z" ] );
+DefineNumbers( CSTransformQuaternionProxy, [ "X", "Y", "Z", "W" ] );
 
 /** @deprecated Use CSTransformStore. */
 export { CSTransformStore as TransformStore };
+
+/** @deprecated Use CSTransformVectorProxy. */
+export { CSTransformVectorProxy as StoredVec3 };
+
+/** @deprecated Use CSTransformQuaternionProxy. */
+export { CSTransformQuaternionProxy as StoredQuat };

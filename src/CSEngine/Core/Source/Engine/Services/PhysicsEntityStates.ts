@@ -7,7 +7,7 @@ import {
 import {
 	BODY_STRIDE, CHARACTER_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
-import { StoredQuat, StoredVec3 } from "../Core/TransformStore";
+import { CSTransformQuaternionProxy, CSTransformVectorProxy } from "../Core/TransformStore";
 import type { Quat } from "../Math/Quat";
 import type { Vec3 } from "../Math/Vec3";
 import { WriteBlenderPose } from "../Math/WorldBasis";
@@ -69,10 +69,10 @@ export class CSPhysicsEntityStates {
 
 			WriteBlenderPose( args.transform, 0, arrays.Poses, 0 );
 			const view = ( legacy: boolean ): FBodyState => ( {
-				Position: new StoredVec3( arrays, 0, legacy ),
-				Rotation: new StoredQuat( arrays, 3, legacy ),
-				LinearVelocity: new StoredVec3( arrays, 7, legacy ),
-				AngularVelocity: new StoredVec3( arrays, 10, legacy ),
+				Position: new CSTransformVectorProxy( arrays, 0, legacy ),
+				Rotation: new CSTransformQuaternionProxy( arrays, 3, legacy ),
+				LinearVelocity: new CSTransformVectorProxy( arrays, 7, legacy ),
+				AngularVelocity: new CSTransformVectorProxy( arrays, 10, legacy ),
 			} );
 
 			this._bodies.set( args.entityId, {
@@ -126,9 +126,9 @@ export class CSPhysicsEntityStates {
 		const arrays = { Poses: new Float64Array( [0, 0, 1, 0, 0, 0] ) };
 		const state: FCharacterState = {
 			IsOnFloor: false,
-			FloorNormal: new StoredVec3( arrays, 0 ),
+			FloorNormal: new CSTransformVectorProxy( arrays, 0 ),
 			GroundEntityId: 0,
-			Velocity: new StoredVec3( arrays, 3 ),
+			Velocity: new CSTransformVectorProxy( arrays, 3 ),
 		};
 		const legacy: FCharacterState = {
 			get IsOnFloor() {
@@ -143,8 +143,8 @@ export class CSPhysicsEntityStates {
 			set GroundEntityId( value ) {
 				state.GroundEntityId = value;
 			},
-			FloorNormal: new StoredVec3( arrays, 0, true ),
-			Velocity: new StoredVec3( arrays, 3, true ),
+			FloorNormal: new CSTransformVectorProxy( arrays, 0, true ),
+			Velocity: new CSTransformVectorProxy( arrays, 3, true ),
 		};
 		const tracked = Object.assign( state, { Legacy: legacy } );
 		this._characters.set( entityId, tracked );

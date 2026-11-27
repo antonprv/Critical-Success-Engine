@@ -24,7 +24,7 @@ import {
 } from "../../Workers/Protocol/TransformProtocol";
 import { CSPhysicsWorldSync } from "./PhysicsWorldSync";
 import type { Vec3, FVec3Tuple } from "../Math/Vec3";
-import { StoredVec3 } from "../Core/TransformStore";
+import { CSTransformVectorProxy } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
 } from "../Math/WorldBasis";
@@ -88,10 +88,10 @@ export class CSPhysicsService {
 	private readonly _gravity = { Poses: new Float64Array( 3 ) };
 
 	/** Gravity of the loaded world in Blender coordinates (m/s²). */
-	public readonly Gravity: Vec3 = new StoredVec3( this._gravity, 0 );
+	public readonly Gravity: Vec3 = new CSTransformVectorProxy( this._gravity, 0 );
 
 	/** Version-1 view retained for character motors awaiting migration. */
-	public readonly LegacyGravity: Vec3 = new StoredVec3(
+	public readonly LegacyGravity: Vec3 = new CSTransformVectorProxy(
 		this._gravity, 0, true,
 	);
 

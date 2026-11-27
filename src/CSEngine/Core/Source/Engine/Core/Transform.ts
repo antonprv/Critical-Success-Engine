@@ -7,8 +7,8 @@ import { WriteLegacyPose } from "../Math/WorldBasis";
 import { CSPoseHistoryStore } from "./PoseHistoryStore";
 import {
 	PoseStride,
-	StoredQuat,
-	StoredVec3,
+	CSTransformQuaternionProxy,
+	CSTransformVectorProxy,
 	type CSTransformStore,
 } from "./TransformStore";
 
@@ -67,14 +67,14 @@ export class Transform {
 		const at = slot >= 0 ? slot * PoseStride : 0;
 		const legacy = Basis === "legacy";
 
-		this.Position = new StoredVec3( this._state.Arrays, at, legacy );
-		this.Rotation = new StoredQuat( this._state.Arrays, at + 3, legacy );
-		this.PreviousPosition = new StoredVec3(
+		this.Position = new CSTransformVectorProxy( this._state.Arrays, at, legacy );
+		this.Rotation = new CSTransformQuaternionProxy( this._state.Arrays, at + 3, legacy );
+		this.PreviousPosition = new CSTransformVectorProxy(
 			this._state.Previous,
 			0,
 			legacy,
 		);
-		this.PreviousRotation = new StoredQuat(
+		this.PreviousRotation = new CSTransformQuaternionProxy(
 			this._state.Previous,
 			3,
 			legacy,
@@ -102,8 +102,8 @@ export class Transform {
 			Poses: this._state.Arrays.Poses.slice( at, at + PoseStride ),
 		};
 		for ( const view of this._state.Views ) {
-			( view.Position as StoredVec3 ).Rebind( this._state.Arrays, 0 );
-			( view.Rotation as StoredQuat ).Rebind( this._state.Arrays, 3 );
+			( view.Position as CSTransformVectorProxy ).Rebind( this._state.Arrays, 0 );
+			( view.Rotation as CSTransformQuaternionProxy ).Rebind( this._state.Arrays, 3 );
 		}
 		if ( this._state.History ) {
 			const shared = this._state.History;

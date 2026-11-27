@@ -9,8 +9,8 @@ import * as SyncApi from "../Source/Engine/Core/SyncTracker";
 import { Transform } from "../Source/Engine/Core/Transform";
 import {
 	PoseStride,
-	StoredQuat,
-	StoredVec3,
+	CSTransformQuaternionProxy,
+	CSTransformVectorProxy,
 	CSTransformStore,
 } from "../Source/Engine/Core/TransformStore";
 import { Quat } from "../Source/Engine/Math/Quat";
@@ -25,8 +25,8 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		const store = new CSTransformStore();
 		const transform = new Transform( store );
 		const at = transform.Slot * PoseStride;
-		const position = new StoredVec3( store, at, legacy );
-		const rotation = new StoredQuat( store, at + 3, legacy );
+		const position = new CSTransformVectorProxy( store, at, legacy );
+		const rotation = new CSTransformQuaternionProxy( store, at + 3, legacy );
 		const q = Math.SQRT1_2;
 		transform.Position.Set( 2, 3, 5 );
 		transform.Rotation.Set( 0, 0, q, q );
@@ -74,7 +74,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			const transform = new Transform( store );
 			const at = transform.Slot * PoseStride;
 
-			expect( transform.Position ).toBeInstanceOf( StoredVec3 );
+			expect( transform.Position ).toBeInstanceOf( CSTransformVectorProxy );
 			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
 				.toEqual( [ 0, 0, 0, 0, 0, 0, 1 ] );
 			transform.Position.Set( 1, 2, 3 );
@@ -129,7 +129,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			const own = new Transform();
 
 			own.Release();
-			expect( [ own.Slot, own.Position instanceof StoredVec3 ] )
+			expect( [ own.Slot, own.Position instanceof CSTransformVectorProxy ] )
 				.toEqual( [ -1, true ] );
 		},
 	);
@@ -154,8 +154,8 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		transform.Release();
 		expect( store.Interpolated[new Transform( store ).Slot] ).toBe( 0 );
 		// views made apart from a transform write where they point
-		const vector = new StoredVec3( store, 0 );
-		const rotation = new StoredQuat( store, 3 );
+		const vector = new CSTransformVectorProxy( store, 0 );
+		const rotation = new CSTransformQuaternionProxy( store, 3 );
 
 		vector.Z = 4;
 		rotation.Y = 2;
@@ -251,4 +251,10 @@ it( "keeps legacy storage and synchronization constructors", () => {
 	expect( StoreApi.TransformStore ).toBe( StoreApi.CSTransformStore );
 	expect( HistoryApi.PoseHistoryStore ).toBe( HistoryApi.CSPoseHistoryStore );
 	expect( SyncApi.SyncTracker ).toBe( SyncApi.CSSyncTracker );
+} );
+
+it( "preserves legacy transform view constructors", async () => {
+	const api = await import( "../Source/Engine/Core/TransformStore" );
+	expect( api.StoredVec3 ).toBe( api.CSTransformVectorProxy );
+	expect( api.StoredQuat ).toBe( api.CSTransformQuaternionProxy );
 } );
