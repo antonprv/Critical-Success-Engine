@@ -68,7 +68,7 @@ namespace CSPhysics.Trees
 		const int MaximumBinCount = 64;
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static unsafe byte* Suballocate( byte* Memory, ref int memoryAllocated, int byteCount )
+		static unsafe byte* SuballocateInternal( byte* Memory, ref int memoryAllocated, int byteCount )
 		{
 			//When creating binned resources, we suballocate from a single buffer. This is partially an artifact of the old implementation, but 
 			//it would also be an awful lot of bufferPool.Take invocations. By doing it explicitly and inline, we can reduce a little overhead.
@@ -95,37 +95,37 @@ namespace CSPhysics.Trees
 			var memory = buffer.Memory;
 			int memoryAllocated = 0;
 
-			resources.BoundingBoxes = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * maximumSubtreeCount );
-			resources.LeafCounts = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
-			resources.IndexMap = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
-			resources.Centroids = (Vector3*)Suballocate( memory, ref memoryAllocated, sizeof( Vector3 ) * maximumSubtreeCount );
-			resources.SubtreeHeapEntries = (SubtreeHeapEntry*)Suballocate( memory, ref memoryAllocated, sizeof( SubtreeHeapEntry ) * maximumSubtreeCount );
-			resources.StagingNodes = (Node*)Suballocate( memory, ref memoryAllocated, sizeof( Node ) * nodeCount );
-			resources.RefineFlags = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
+			resources.BoundingBoxes = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * maximumSubtreeCount );
+			resources.LeafCounts = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.IndexMap = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.Centroids = (Vector3*)SuballocateInternal( memory, ref memoryAllocated, sizeof( Vector3 ) * maximumSubtreeCount );
+			resources.SubtreeHeapEntries = (SubtreeHeapEntry*)SuballocateInternal( memory, ref memoryAllocated, sizeof( SubtreeHeapEntry ) * maximumSubtreeCount );
+			resources.StagingNodes = (Node*)SuballocateInternal( memory, ref memoryAllocated, sizeof( Node ) * nodeCount );
+			resources.RefineFlags = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
 
-			resources.SubtreeBinIndicesX = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
-			resources.SubtreeBinIndicesY = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
-			resources.SubtreeBinIndicesZ = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
-			resources.TempIndexMap = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.SubtreeBinIndicesX = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.SubtreeBinIndicesY = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.SubtreeBinIndicesZ = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
+			resources.TempIndexMap = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * maximumSubtreeCount );
 
-			resources.ALeafCountsX = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
-			resources.ALeafCountsY = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
-			resources.ALeafCountsZ = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
-			resources.AMergedX = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
-			resources.AMergedY = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
-			resources.AMergedZ = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
+			resources.ALeafCountsX = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
+			resources.ALeafCountsY = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
+			resources.ALeafCountsZ = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * nodeCount );
+			resources.AMergedX = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
+			resources.AMergedY = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
+			resources.AMergedZ = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * nodeCount );
 
-			resources.BinBoundingBoxesX = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
-			resources.BinBoundingBoxesY = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
-			resources.BinBoundingBoxesZ = (BoundingBox*)Suballocate( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
-			resources.BinLeafCountsX = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinLeafCountsY = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinLeafCountsZ = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinSubtreeCountsX = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinSubtreeCountsY = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinSubtreeCountsZ = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinStartIndices = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
-			resources.BinSubtreeCountsSecondPass = (int*)Suballocate( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinBoundingBoxesX = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
+			resources.BinBoundingBoxesY = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
+			resources.BinBoundingBoxesZ = (BoundingBox*)SuballocateInternal( memory, ref memoryAllocated, sizeof( BoundingBox ) * MaximumBinCount );
+			resources.BinLeafCountsX = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinLeafCountsY = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinLeafCountsZ = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinSubtreeCountsX = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinSubtreeCountsY = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinSubtreeCountsZ = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinStartIndices = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
+			resources.BinSubtreeCountsSecondPass = (int*)SuballocateInternal( memory, ref memoryAllocated, sizeof( int ) * MaximumBinCount );
 
 			Debug.Assert( memoryAllocated <= buffer.Length, "The allocated buffer should be large enough for all the suballocations." );
 		}

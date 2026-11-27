@@ -243,7 +243,7 @@ namespace CSPhysics.Trees
 			return encoded;
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static Vector128<int> Encode( Vector128<int> indices )
+		static Vector128<int> EncodeInternal( Vector128<int> indices )
 		{
 			return Vector128<int>.AllBitsSet - indices;
 		}
