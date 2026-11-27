@@ -149,7 +149,7 @@ namespace CSPhysics.Trees
 				}
 			}
 
-			void DispatchTestForLeaf( int leafIndex, ref NodeChild leafChild, int nodeIndex, int nodeLeafCount, ref TOverlapHandler results )
+			void DispatchTestForLeafInternal( int leafIndex, ref NodeChild leafChild, int nodeIndex, int nodeLeafCount, ref TOverlapHandler results )
 			{
 				if ( nodeIndex < 0 )
 				{
@@ -160,11 +160,11 @@ namespace CSPhysics.Trees
 					if ( nodeLeafCount <= leafThreshold )
 						jobs.Add( new Job { A = Encode( leafIndex ), B = nodeIndex }, Pool );
 					else
-						TestLeafAgainstNode( leafIndex, ref leafChild, nodeIndex, ref results );
+						TestLeafAgainstNodeInternal( leafIndex, ref leafChild, nodeIndex, ref results );
 				}
 			}
 
-			void TestLeafAgainstNode( int leafIndex, ref NodeChild leafChild, int nodeIndex, ref TOverlapHandler results )
+			void TestLeafAgainstNodeInternal( int leafIndex, ref NodeChild leafChild, int nodeIndex, ref TOverlapHandler results )
 			{
 				ref var node = ref Tree.Nodes[ nodeIndex ];
 				ref var a = ref node.A;
@@ -179,16 +179,16 @@ namespace CSPhysics.Trees
 				var bIntersects = BoundingBox.IntersectsUnsafe( leafChild, b );
 				if ( aIntersects )
 				{
-					DispatchTestForLeaf( leafIndex, ref leafChild, a.Index, a.LeafCount, ref results );
+					DispatchTestForLeafInternal( leafIndex, ref leafChild, a.Index, a.LeafCount, ref results );
 				}
 				if ( bIntersects )
 				{
-					DispatchTestForLeaf( leafIndex, ref leafChild, bIndex, bLeafCount, ref results );
+					DispatchTestForLeafInternal( leafIndex, ref leafChild, bIndex, bLeafCount, ref results );
 				}
 			}
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
-			void DispatchTestForNodes( ref NodeChild a, ref NodeChild b, ref TOverlapHandler results )
+			void DispatchTestForNodesInternal( ref NodeChild a, ref NodeChild b, ref TOverlapHandler results )
 			{
 				if ( a.Index >= 0 )
 				{
@@ -203,13 +203,13 @@ namespace CSPhysics.Trees
 					else
 					{
 						//leaf B versus node A.
-						TestLeafAgainstNode( Encode( b.Index ), ref b, a.Index, ref results );
+						TestLeafAgainstNodeInternal( Encode( b.Index ), ref b, a.Index, ref results );
 					}
 				}
 				else if ( b.Index >= 0 )
 				{
 					//leaf A versus node B.
-					TestLeafAgainstNode( Encode( a.Index ), ref a, b.Index, ref results );
+					TestLeafAgainstNodeInternal( Encode( a.Index ), ref a, b.Index, ref results );
 				}
 				else
 				{
@@ -233,19 +233,19 @@ namespace CSPhysics.Trees
 
 				if ( aaIntersects )
 				{
-					DispatchTestForNodes( ref aa, ref ba, ref results );
+					DispatchTestForNodesInternal( ref aa, ref ba, ref results );
 				}
 				if ( abIntersects )
 				{
-					DispatchTestForNodes( ref aa, ref bb, ref results );
+					DispatchTestForNodesInternal( ref aa, ref bb, ref results );
 				}
 				if ( baIntersects )
 				{
-					DispatchTestForNodes( ref ab, ref ba, ref results );
+					DispatchTestForNodesInternal( ref ab, ref ba, ref results );
 				}
 				if ( bbIntersects )
 				{
-					DispatchTestForNodes( ref ab, ref bb, ref results );
+					DispatchTestForNodesInternal( ref ab, ref bb, ref results );
 				}
 
 			}
@@ -271,7 +271,7 @@ namespace CSPhysics.Trees
 
 				if ( ab )
 				{
-					DispatchTestForNodes( ref a, ref b, ref results );
+					DispatchTestForNodesInternal( ref a, ref b, ref results );
 				}
 
 			}
