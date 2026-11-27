@@ -4,12 +4,12 @@
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
-import { PoseHistoryStore } from "./PoseHistoryStore";
+import { CSPoseHistoryStore } from "./PoseHistoryStore";
 import {
 	PoseStride,
 	StoredQuat,
 	StoredVec3,
-	type TransformStore,
+	type CSTransformStore,
 } from "./TransformStore";
 
 /**
@@ -19,7 +19,7 @@ interface FTransformState {
 	Slot: number;
 	Arrays: { Poses: Float64Array; };
 	Previous: { Poses: Float64Array; };
-	History: PoseHistoryStore | null;
+	History: CSPoseHistoryStore | null;
 	HistorySlot: number;
 	PhysicsDriven: boolean;
 	Views: Transform[];
@@ -50,7 +50,7 @@ export class Transform {
 	 * here, given back by Release); without, the pose is the transform's own.
 	 */
 	public constructor(
-		private readonly _store: TransformStore | null = null,
+		private readonly _store: CSTransformStore | null = null,
 		public readonly Basis: "blender" | "legacy" = "blender",
 		/** @internal Shared only by InBasis; not a second pose allocation. */
 		shared?: FTransformState,
@@ -272,7 +272,7 @@ export class Transform {
 	private RememberInternal( step: number, position: Vec3, rotation: Quat ): void {
 		if ( !this._state.History ) {
 			this._state.History = this._state.Slot >= 0
-				? this._store!.History : new PoseHistoryStore();
+				? this._store!.History : new CSPoseHistoryStore();
 			this._state.HistorySlot = this._state.History.Take();
 			if ( this._state.Slot >= 0 ) {
 				this._store!.HistorySlots[this._state.Slot] =

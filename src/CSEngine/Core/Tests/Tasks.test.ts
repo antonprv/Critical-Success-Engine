@@ -4,12 +4,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { PlayerLoop, Task, ETaskStatus } from "@cse/task";
 import { CreateRegistry, Harness } from "./Harness";
-import { SyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
+import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
 
 describe( "the engine's tasks", () => {
 	it( "a sync marker is a task, done when its token comes back", () => {
-		const tracker = new SyncTracker();
+		const tracker = new CSSyncTracker();
 		const sent: number[] = [];
 		const done = tracker.Begin( ( token ) => sent.push( token ) );
 		expect( done.IsCompleted ).toBe( false );

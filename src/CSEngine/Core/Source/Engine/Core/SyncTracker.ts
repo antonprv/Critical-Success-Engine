@@ -10,7 +10,7 @@ import { Task, TaskCompletionSource, ETaskStatus } from "@cse/task";
  * applied - that is how scene loading knows the physics/render worlds are
  * really clean before it spawns anything.
  */
-export class SyncTracker {
+export class CSSyncTracker {
 	private _nextToken = 1;
 
 	private readonly _waiting = new Map<number, TaskCompletionSource>();
@@ -51,3 +51,6 @@ export function WithTimeout(
 	} );
 	return source.Task;
 }
+
+/** @deprecated Use CSSyncTracker. */
+export { CSSyncTracker as SyncTracker };

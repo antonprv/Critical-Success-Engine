@@ -12,7 +12,7 @@ import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
 import { MeshForShape, Meshes, Shapes } from "../Source/Engine/Core/Shapes";
-import { SyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
+import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { Transform } from "../Source/Engine/Core/Transform";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Quat } from "../Source/Engine/Math/Quat";
@@ -656,7 +656,7 @@ describe( "SyncTracker and WithTimeout", () => {
 		"resolves a Begin() when its token comes back, and ignores unknown "
 			+ "tokens",
 		async () => {
-			const tracker = new SyncTracker();
+			const tracker = new CSSyncTracker();
 			const sent: number[] = [];
 			const first = tracker.Begin( ( token ) => sent.push( token ) );
 			const second = tracker.Begin( ( token ) => sent.push( token ) );

@@ -2,19 +2,19 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { PoseHistoryStore } from "../Source/Engine/Core/PoseHistoryStore";
-import { TransformStore } from "../Source/Engine/Core/TransformStore";
+import { CSPoseHistoryStore } from "../Source/Engine/Core/PoseHistoryStore";
+import { CSTransformStore } from "../Source/Engine/Core/TransformStore";
 import { Transform } from "../Source/Engine/Core/Transform";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { Quat } from "../Source/Engine/Math/Quat";
 
 function Put(
-	store: PoseHistoryStore, slot: number, step: number, x: number,
+	store: CSPoseHistoryStore, slot: number, step: number, x: number,
 ): void {
 	store.Remember( slot, step, x, 2, 3, 0, 0, 0, 1 );
 }
 
-function Read( store: PoseHistoryStore, slot: number, at: number ): number[] {
+function Read( store: CSPoseHistoryStore, slot: number, at: number ): number[] {
 	const out = new Float64Array( 9 ).fill( -99 );
 
 	expect( store.WriteInterpolated( slot, at, out, 1 ) ).toBe( true );
@@ -24,7 +24,7 @@ function Read( store: PoseHistoryStore, slot: number, at: number ): number[] {
 
 describe( "dense physics pose histories", () => {
 	it( "allocates lazily, and empty histories leave the output alone", () => {
-		const store = new PoseHistoryStore();
+		const store = new CSPoseHistoryStore();
 
 		expect( store.Capacity ).toBe( 0 );
 		const slot = store.Take();
@@ -37,7 +37,7 @@ describe( "dense physics pose histories", () => {
 	} );
 
 	it( "growth and shifting a full history preserve its neighbours", () => {
-		const store = new PoseHistoryStore();
+		const store = new CSPoseHistoryStore();
 		const slots = Array.from( { length: 5 }, () => {
 			const slot = store.Take();
 
@@ -64,7 +64,7 @@ describe( "dense physics pose histories", () => {
 	} );
 
 	it( "a clone survives clearing and reusing its original slot", () => {
-		const store = new PoseHistoryStore();
+		const store = new CSPoseHistoryStore();
 
 		Put( store, store.Take(), 1, -100 );
 		const slot = store.Take();
@@ -82,7 +82,7 @@ describe( "dense physics pose histories", () => {
 	} );
 
 	it( "only physical transforms take slots; release detaches them", () => {
-		const store = new TransformStore();
+		const store = new CSTransformStore();
 		const transforms = Array.from(
 			{ length: 100 }, () => new Transform( store ),
 		);

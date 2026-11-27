@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Transform } from "../Source/Engine/Core/Transform";
-import { TransformStore } from "../Source/Engine/Core/TransformStore";
+import { CSTransformStore } from "../Source/Engine/Core/TransformStore";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { WriteBlenderPose } from "../Source/Engine/Math/WorldBasis";
@@ -31,7 +31,7 @@ describe( "Blender Transform", () => {
 		"shares one slot, previous pose and interpolation state between cached "
 			+ "basis views",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const native = new Transform( store );
 			const legacy = native.InBasis( "legacy" );
 
@@ -59,7 +59,7 @@ describe( "Blender Transform", () => {
 	it(
 		"keeps basis views linked after release and isolates a reused slot",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const native = new Transform( store );
 			const legacy = native.InBasis( "legacy" );
 
@@ -87,7 +87,7 @@ describe( "Blender Transform", () => {
 		"can create a second basis view after a standalone or dense pose was "
 			+ "released",
 		() => {
-			for ( const store of [null, new TransformStore()] ) {
+			for ( const store of [null, new CSTransformStore()] ) {
 				const native = new Transform( store );
 
 				native.Teleport( new Vec3( 4, 6, 5 ) );
@@ -135,7 +135,7 @@ describe( "Blender Transform", () => {
 			`${ mode }: writes native positions and rotations without a basis `
 				+ "conversion",
 			() => {
-				const store = dense ? new TransformStore() : null;
+				const store = dense ? new CSTransformStore() : null;
 				const transform = new Transform( store );
 				const rotation = Quat.FromYawPitch( 0.7, -0.4 );
 
@@ -156,7 +156,7 @@ describe( "Blender Transform", () => {
 			`${ mode }: interpolates all axes and retains native history `
 				+ "across release",
 			() => {
-				const store = dense ? new TransformStore() : null;
+				const store = dense ? new CSTransformStore() : null;
 				const transform = new Transform( store );
 				const first = Quat.FromYawPitch( 0.2, -0.1 );
 				const last = Quat.FromYawPitch( 0.6, 0.3 );
@@ -194,7 +194,7 @@ describe( "Blender Transform", () => {
 			`${ mode }: simulated targets and teleport use the same basis`,
 			() => {
 				const transform = new Transform(
-					dense ? new TransformStore() : null,
+					dense ? new CSTransformStore() : null,
 				);
 				const turn = Quat.FromYawPitch( Math.PI / 2, 0 );
 
@@ -214,7 +214,7 @@ describe( "Blender Transform", () => {
 		"keeps legacy views explicit while sharing the Blender storage "
 			+ "contract",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const transform = new Transform( store, "legacy" );
 			const rotation = Quat.FromLegacyYawPitch( 0.4, -0.2 );
 			const expected = new Float64Array( 7 );

@@ -3,7 +3,7 @@
 
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
-import { PoseHistoryStore } from "./PoseHistoryStore";
+import { CSPoseHistoryStore } from "./PoseHistoryStore";
 
 /** Doubles a pose takes in the store: position (3), rotation (4). */
 export const PoseStride = 7;
@@ -19,9 +19,9 @@ interface FPoseArrays {
  * object. A slot is reused after its entity is gone; the arrays grow by
  * doubling (the views read `Poses` anew each time).
  */
-export class TransformStore implements FPoseArrays {
+export class CSTransformStore implements FPoseArrays {
 	/** Compact history slots only for transforms that receive physics poses. */
-	public readonly History = new PoseHistoryStore();
+	public readonly History = new CSPoseHistoryStore();
 
 	/** [x, y, z, qx, qy, qz, qw] in Blender axes. */
 	public Poses = new Float64Array( 64 * PoseStride );
@@ -241,3 +241,6 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 
 DefineNumbers( StoredVec3, [ "X", "Y", "Z" ] );
 DefineNumbers( StoredQuat, [ "X", "Y", "Z", "W" ] );
+
+/** @deprecated Use CSTransformStore. */
+export { CSTransformStore as TransformStore };

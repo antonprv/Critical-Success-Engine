@@ -15,7 +15,7 @@ import {
 	type FEntityManifest,
 } from "./EntityManifest";
 import { Transform } from "./Transform";
-import { TransformStore } from "./TransformStore";
+import { CSTransformStore } from "./TransformStore";
 
 type FEntityHook = ( component: Component ) => void;
 
@@ -87,7 +87,7 @@ export class EntityWorld {
 	public readonly Renderables = new Map<number, Entity>();
 
 	/** The entities' poses in dense arrays (docs/soa-design.md). */
-	public readonly Poses = new TransformStore();
+	public readonly Poses = new CSTransformStore();
 
 	/**
 	 * The renderables again, dense (the frame goes over them in a row):

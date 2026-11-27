@@ -2,13 +2,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import * as StoreApi from "../Source/Engine/Core/TransformStore";
+import * as HistoryApi from "../Source/Engine/Core/PoseHistoryStore";
+import * as SyncApi from "../Source/Engine/Core/SyncTracker";
 
 import { Transform } from "../Source/Engine/Core/Transform";
 import {
 	PoseStride,
 	StoredQuat,
 	StoredVec3,
-	TransformStore,
+	CSTransformStore,
 } from "../Source/Engine/Core/TransformStore";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
@@ -19,7 +22,7 @@ import { MakeEngine } from "./engine";
 
 describe( "TransformStore - the poses in dense arrays", () => {
 	it.each( [false, true] )( "detaches pose views (legacy=%s)", legacy => {
-		const store = new TransformStore();
+		const store = new CSTransformStore();
 		const transform = new Transform( store );
 		const at = transform.Slot * PoseStride;
 		const position = new StoredVec3( store, at, legacy );
@@ -47,7 +50,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 	} );
 
 	it( "notifies only interpolation transitions, including release", () => {
-		const store = new TransformStore();
+		const store = new CSTransformStore();
 		const transform = new Transform( store );
 		const transitions: number[] = [];
 
@@ -67,7 +70,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		"a transform's pose is its slot's numbers: written through every "
 			+ "Vec3 and Quat method",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const transform = new Transform( store );
 			const at = transform.Slot * PoseStride;
 
@@ -91,7 +94,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		"grows with the poses kept; a slot given back is the next one taken, "
 			+ "as new; the released transform keeps its pose as its own",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const transforms = Array.from(
 				{ length: 70 },
 				() => new Transform( store ),
@@ -132,7 +135,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 	);
 
 	it( "marks a slot drawn from physics poses (and a new one not)", () => {
-		const store = new TransformStore();
+		const store = new CSTransformStore();
 		const transform = new Transform( store );
 
 		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
@@ -163,7 +166,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 		"can return a dense transform from script rotation to its physics "
 			+ "timeline",
 		() => {
-			const store = new TransformStore();
+			const store = new CSTransformStore();
 			const transform = new Transform( store );
 			const out = new Float64Array( 7 );
 
@@ -242,4 +245,10 @@ describe( "EntityWorld - the renderables in a row", () => {
 				.toEqual( [ 0, 0 ] );
 		},
 	);
+} );
+
+it( "keeps legacy storage and synchronization constructors", () => {
+	expect( StoreApi.TransformStore ).toBe( StoreApi.CSTransformStore );
+	expect( HistoryApi.PoseHistoryStore ).toBe( HistoryApi.CSPoseHistoryStore );
+	expect( SyncApi.SyncTracker ).toBe( SyncApi.CSSyncTracker );
 } );

@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Task } from "@cse/task";
-import { SyncTracker } from "../Core/SyncTracker";
+import { CSSyncTracker } from "../Core/SyncTracker";
 
 /** Tracks worker acknowledgments and gates snapshots during world resets. */
 export class CSPhysicsWorldSync {
-	private readonly _tracker = new SyncTracker();
+	private readonly _tracker = new CSSyncTracker();
 
 	private _resets = 0;
 

@@ -15,7 +15,7 @@ const SlotStride = HistoryLength * EntryStride;
  * Only physics-driven transforms take slots; static entities take no space.
  * A renderer can use the same interpolation over its own incoming snapshots.
  */
-export class PoseHistoryStore {
+export class CSPoseHistoryStore {
 	private _poses = new Float64Array( 0 );
 
 	private _counts = new Uint8Array( 0 );
@@ -128,8 +128,8 @@ export class PoseHistoryStore {
 	}
 
 	/** A destroyed entity's retained Transform keeps its history of its own. */
-	public Clone( slot: number ): PoseHistoryStore {
-		const own = new PoseHistoryStore();
+	public Clone( slot: number ): CSPoseHistoryStore {
+		const own = new CSPoseHistoryStore();
 
 		own.Take();
 		own._counts[0] = this._counts[slot]!;
@@ -141,3 +141,6 @@ export class PoseHistoryStore {
 		return own;
 	}
 }
+
+/** @deprecated Use CSPoseHistoryStore. */
+export { CSPoseHistoryStore as PoseHistoryStore };

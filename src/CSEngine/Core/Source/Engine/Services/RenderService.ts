@@ -19,7 +19,7 @@ import {
 	TRANSFORM_STRIDE,
 	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
-import { SyncTracker } from "../Core/SyncTracker";
+import { CSSyncTracker } from "../Core/SyncTracker";
 import type { FVec3Tuple } from "../Math/Vec3";
 import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
 import { LegacyRenderMesh } from "./RenderMeshBasis";
@@ -43,7 +43,7 @@ export interface ICameraSource {
 export class CSRenderService {
 	private readonly _port: MessagePort;
 
-	private readonly _sync = new SyncTracker();
+	private readonly _sync = new CSSyncTracker();
 
 	private _modelCollisionToken = 0;
 
