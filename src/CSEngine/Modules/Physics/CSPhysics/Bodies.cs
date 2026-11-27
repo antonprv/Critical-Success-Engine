@@ -144,7 +144,7 @@ namespace CSPhysics
 
 		}
 
-		void AddCollidableToBroadPhaseInternal( BodyHandle bodyHandle, in RigidPose pose, in BodyInertia localInertia, ref Collidable collidable )
+		void AddCollidableToBroadPhase( BodyHandle bodyHandle, in RigidPose pose, in BodyInertia localInertia, ref Collidable collidable )
 		{
 			Debug.Assert( collidable.Shape.Exists );
 			//This body has a collidable; stick it in the broadphase.
@@ -206,7 +206,7 @@ namespace CSPhysics
 
 			if ( description.Collidable.Shape.Exists )
 			{
-				AddCollidableToBroadPhaseInternal( handle, description.Pose, description.LocalInertia, ref ActiveSet.Collidables[ index ] );
+				AddCollidableToBroadPhase( handle, description.Pose, description.LocalInertia, ref ActiveSet.Collidables[ index ] );
 			}
 			else
 			{
@@ -466,7 +466,7 @@ namespace CSPhysics
 				{
 					//Add a collidable to the simulation for the new shape.
 					ref var state = ref set.DynamicsState[ activeBodyIndex ];
-					AddCollidableToBroadPhaseInternal( handle, state.Motion.Pose, state.Inertia.Local, ref set.Collidables[ activeBodyIndex ] );
+					AddCollidableToBroadPhase( handle, state.Motion.Pose, state.Inertia.Local, ref set.Collidables[ activeBodyIndex ] );
 				}
 				else
 				{

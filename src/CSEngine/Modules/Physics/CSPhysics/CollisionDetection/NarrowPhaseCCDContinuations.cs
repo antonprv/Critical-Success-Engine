@@ -185,7 +185,7 @@ namespace CSPhysics.CollisionDetection
 			}
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
-			CollidablePair GetCollidablePairInternal( int pairId )
+			CollidablePair GetCollidablePair( int pairId )
 			{
 				var continuation = new CCDContinuationIndex( pairId );
 				Debug.Assert( continuation.Exists );
@@ -205,13 +205,13 @@ namespace CSPhysics.CollisionDetection
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			public bool AllowCollisionTesting( int pairId, int childA, int childB )
 			{
-				return narrowPhase.Callbacks.AllowContactGeneration( workerIndex, GetCollidablePairInternal( pairId ), childA, childB );
+				return narrowPhase.Callbacks.AllowContactGeneration( workerIndex, GetCollidablePair( pairId ), childA, childB );
 			}
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
 			public void OnChildPairCompleted( int pairId, int childA, int childB, ref ConvexContactManifold manifold )
 			{
-				var keepManifold = narrowPhase.Callbacks.ConfigureContactManifold( workerIndex, GetCollidablePairInternal( pairId ), childA, childB, ref manifold );
+				var keepManifold = narrowPhase.Callbacks.ConfigureContactManifold( workerIndex, GetCollidablePair( pairId ), childA, childB, ref manifold );
 				//This looks a little weird because it is. 
 				//The other ConfigureContactManifold function (over the entire pair) has a bool return for whether a constraint should be created.
 				//For API consistency, we also have a bool return for the per-subpair case, but it's not about whether to create a constraint.

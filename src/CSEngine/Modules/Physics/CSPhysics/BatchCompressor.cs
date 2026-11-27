@@ -111,7 +111,7 @@ namespace CSPhysics
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref analysisJobIndex ) ) < analysisJobs.Count )
 			{
-				DoJobInternal( ref analysisJobs[ jobIndex ], workerIndex, threadDispatcher.WorkerPools[ workerIndex ] );
+				DoJob( ref analysisJobs[ jobIndex ], workerIndex, threadDispatcher.WorkerPools[ workerIndex ] );
 			}
 		}
 
@@ -142,7 +142,7 @@ namespace CSPhysics
 		}
 
 
-		void DoJobInternal( ref AnalysisRegion region, int workerIndex, BufferPool pool )
+		void DoJob( ref AnalysisRegion region, int workerIndex, BufferPool pool )
 		{
 			ref var compressions = ref this.workerCompressions[ workerIndex ];
 			ref var batch = ref Solver.ActiveSet.Batches[ nextBatchIndex ];
@@ -194,7 +194,7 @@ namespace CSPhysics
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private void ApplyCompressionInternal( int sourceBatchIndex, ref ConstraintBatch sourceBatch, ref Compression compression )
+		private void ApplyCompression( int sourceBatchIndex, ref ConstraintBatch sourceBatch, ref Compression compression )
 		{
 			var constraintLocation = Solver.HandleToConstraint[ compression.ConstraintHandle.Value ];
 			var typeProcessor = Solver.TypeProcessors[ constraintLocation.TypeId ];
@@ -320,7 +320,7 @@ namespace CSPhysics
 			{
 				for ( int i = 0; i < analysisJobs.Count; ++i )
 				{
-					DoJobInternal( ref analysisJobs[ i ], 0, pool );
+					DoJob( ref analysisJobs[ i ], 0, pool );
 				}
 			}
 			//var analyzeEnd = Stopwatch.GetTimestamp();
@@ -368,7 +368,7 @@ namespace CSPhysics
 					for ( int i = 0; i < compressionsToSort.Count && i < maximumCompressionCount; ++i )
 					{
 						ref var target = ref compressionsToSort[ i ];
-						ApplyCompressionInternal( nextBatchIndex, ref sourceBatch, ref workerCompressions[ target.WorkerIndex ][ target.Index ] );
+						ApplyCompression( nextBatchIndex, ref sourceBatch, ref workerCompressions[ target.WorkerIndex ][ target.Index ] );
 					}
 
 					compressionsToSort.Dispose( pool );
@@ -383,7 +383,7 @@ namespace CSPhysics
 					ref var compressions = ref workerCompressions[ i ];
 					for ( int j = compressions.Count - 1; j >= 0 && compressionsApplied < maximumCompressionCount; --j )
 					{
-						ApplyCompressionInternal( nextBatchIndex, ref sourceBatch, ref compressions[ j ] );
+						ApplyCompression( nextBatchIndex, ref sourceBatch, ref compressions[ j ] );
 						++compressionsApplied;
 					}
 

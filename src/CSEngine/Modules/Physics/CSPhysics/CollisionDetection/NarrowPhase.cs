@@ -201,10 +201,10 @@ namespace CSPhysics.CollisionDetection
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref flushJobIndex ) ) < flushJobs.Count )
 			{
-				ExecuteFlushJobInternal( ref flushJobs[ jobIndex ] );
+				ExecuteFlushJob( ref flushJobs[ jobIndex ] );
 			}
 		}
-		void ExecuteFlushJobInternal( ref NarrowPhaseFlushJob job )
+		void ExecuteFlushJob( ref NarrowPhaseFlushJob job )
 		{
 			switch ( job.Type )
 			{
@@ -261,7 +261,7 @@ namespace CSPhysics.CollisionDetection
 			{
 				for ( int i = 0; i < flushJobs.Count; ++i )
 				{
-					ExecuteFlushJobInternal( ref flushJobs[ i ] );
+					ExecuteFlushJob( ref flushJobs[ i ] );
 				}
 			}
 			else

@@ -78,7 +78,7 @@ namespace CSPhysics
 			}
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		unsafe static void FallbackGatherInertiaInternal( BodyDynamics* states, Vector<int> encodedBodyIndices, ref BodyInertiaWide inertia, int offsetInFloats )
+		unsafe static void FallbackGatherInertia( BodyDynamics* states, Vector<int> encodedBodyIndices, ref BodyInertiaWide inertia, int offsetInFloats )
 		{
 			var pMass = (float*)Unsafe.AsPointer( ref inertia.InverseMass );
 			var pInertiaXX = (float*)Unsafe.AsPointer( ref inertia.InverseInertiaTensor.XX );
@@ -473,7 +473,7 @@ namespace CSPhysics
 				Unsafe.SkipInit( out velocity );
 				Unsafe.SkipInit( out inertia );
 				FallbackGatherMotionState( solverStates, encodedBodyIndices, ref position, ref orientation, ref velocity );
-				FallbackGatherInertiaInternal( solverStates, encodedBodyIndices, ref inertia, worldInertia ? 24 : 16 );
+				FallbackGatherInertia( solverStates, encodedBodyIndices, ref inertia, worldInertia ? 24 : 16 );
 			}
 		}
 
