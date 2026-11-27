@@ -16,7 +16,7 @@ import { PhysicsBodies, type FBodyEntry } from "./PhysicsBodies";
 import { PhysicsCharacters } from "./PhysicsCharacters";
 import { PhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
 import { PhysicsQueries } from "./PhysicsQueries";
-import { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
+import { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsSdfSurface } from "./PhysicsSdfSurface";
 import { PhysicsStepRows } from "./PhysicsStepRows";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
@@ -66,12 +66,12 @@ export class PhysicsWorld {
 
 	private _renderVersion = 0;
 
-	public readonly RenderPoses: PhysicsRenderPoseStore | null;
+	public readonly RenderPoses: CSPhysicsRenderPoseStore | null;
 
 	public constructor( bridge: IPhysicsBridgeExports, renderPoses = false ) {
 		this._bridge = bridge;
 		this._sdf = new PhysicsSdfSurface( bridge );
-		this.RenderPoses = renderPoses ? new PhysicsRenderPoseStore() : null;
+		this.RenderPoses = renderPoses ? new CSPhysicsRenderPoseStore() : null;
 		this._bodies = new PhysicsBodies( bridge, this.RenderPoses );
 		this._queries = new PhysicsQueries(
 			bridge, ( entityId ) => this._bodies.GetMovable( entityId )?.handle,

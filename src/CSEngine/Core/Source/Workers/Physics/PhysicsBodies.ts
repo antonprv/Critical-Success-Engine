@@ -9,7 +9,7 @@ import type { FFlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 import type { PhysicsCharacters } from "./PhysicsCharacters";
-import type { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
+import type { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
 
 type FTuple3 = [number, number, number];
@@ -43,7 +43,7 @@ export class PhysicsBodies {
 
 	public constructor(
 		private readonly _bridge: IPhysicsBridgeExports,
-		private readonly _renderPoses: PhysicsRenderPoseStore | null,
+		private readonly _renderPoses: CSPhysicsRenderPoseStore | null,
 	) {
 		this._shapes = new PhysicsShapeCache( _bridge );
 	}

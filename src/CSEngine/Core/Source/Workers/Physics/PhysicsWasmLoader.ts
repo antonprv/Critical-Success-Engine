@@ -30,10 +30,10 @@ export function SupportsWasmSimd(
  * Boots the .NET wasm runtime in the worker and returns the PhysicsBridge
  * exports.
  */
-export class PhysicsWasmLoader {
+export class CSPhysicsWasmLoader {
 	private readonly _dotnetJsUrl: string;
 
-	public constructor( dotnetJsUrl: string = PhysicsWasmLoader.DefaultUrlInternal() ) {
+	public constructor( dotnetJsUrl: string = CSPhysicsWasmLoader.DefaultUrlInternal() ) {
 		this._dotnetJsUrl = dotnetJsUrl;
 	}
 
@@ -167,3 +167,6 @@ export class PhysicsWasmLoader {
 		} )();
 	}
 }
+
+/** @deprecated Use CSPhysicsWasmLoader. */
+export { CSPhysicsWasmLoader as PhysicsWasmLoader };

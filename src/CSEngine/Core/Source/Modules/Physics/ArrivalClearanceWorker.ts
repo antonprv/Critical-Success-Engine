@@ -1,4 +1,4 @@
-import { PhysicsWasmLoader } from "../../Workers/Physics/PhysicsWasmLoader";
+import { CSPhysicsWasmLoader } from "../../Workers/Physics/PhysicsWasmLoader";
 import type { FArrivalSweep } from "./ArrivalClearance";
 
 // The .NET loader distinguishes a runtime worker by its onmessage property.
@@ -10,7 +10,7 @@ self.addEventListener( "message", async ( event: MessageEvent ) => {
 		event.data.sweep as FArrivalSweep;
 
 	try {
-		const physics = await new PhysicsWasmLoader().Load();
+		const physics = await new CSPhysicsWasmLoader().Load();
 
 		if ( !physics.CreateWorldZUp ) {
 			throw new Error( "Z-up physics unavailable" );

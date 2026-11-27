@@ -1018,7 +1018,7 @@ describe( "PhysicsWorker", () => {
 		vi.spyOn( performance, "now" ).mockImplementation( () => clock );
 		vi.doMock(
 			"../Source/Workers/Physics/PhysicsWasmLoader",
-			() => ( { PhysicsWasmLoader: class {
+			() => ( { CSPhysicsWasmLoader: class {
 				public Load = load;
 			} } ),
 		);
@@ -2081,7 +2081,7 @@ describe( "PhysicsWasmLoader", () => {
 			+ "PhysicsBridge exports of the main assembly",
 		async () => {
 			const {
-				PhysicsWasmLoader,
+				CSPhysicsWasmLoader,
 			} = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
 			const heap = { __heap: Float64Array.from(
 				{ length: 32 },
@@ -2089,7 +2089,7 @@ describe( "PhysicsWasmLoader", () => {
 			) };
 
 			Object.assign( globalThis, heap );
-			const bridge = await new PhysicsWasmLoader( FakeDotnet() ).Load();
+			const bridge = await new CSPhysicsWasmLoader( FakeDotnet() ).Load();
 			const named = bridge as unknown as { assembly(): string; };
 
 			expect( named.assembly() ).toBe( "PhysicsBridge" );
@@ -2111,10 +2111,10 @@ describe( "PhysicsWasmLoader", () => {
 			+ "the runtime",
 		async () => {
 			const {
-				PhysicsWasmLoader,
+				CSPhysicsWasmLoader,
 			} = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
 			expect(
-				( new PhysicsWasmLoader() as unknown as {
+				( new CSPhysicsWasmLoader() as unknown as {
 					_dotnetJsUrl: string;
 				} )._dotnetJsUrl,
 			).toBe( "/physics-wasm/_framework/dotnet.js" );
@@ -2122,8 +2122,8 @@ describe( "PhysicsWasmLoader", () => {
 	);
 
 	it( "without WebAssembly SIMD it loads the fallback build (FastMath instead of SIMD), in dev and in a built site", async () => {
-		const { PhysicsWasmLoader, SupportsWasmSimd } = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
-		const url = () => ( new PhysicsWasmLoader() as unknown as { _dotnetJsUrl: string; } )._dotnetJsUrl;
+		const { CSPhysicsWasmLoader, SupportsWasmSimd } = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
+		const url = () => ( new CSPhysicsWasmLoader() as unknown as { _dotnetJsUrl: string; } )._dotnetJsUrl;
 		expect( SupportsWasmSimd() ).toBe( true ); // Node's V8 has it
 		expect( SupportsWasmSimd( { validate: () => false } ) ).toBe( false );
 		vi.stubGlobal( "WebAssembly", undefined ); // no WebAssembly at all
@@ -2136,8 +2136,8 @@ describe( "PhysicsWasmLoader", () => {
 	} );
 
 	it( "in a built site, finds the runtime next to the worker's assets folder, so the site can live under any path", async () => {
-		const { PhysicsWasmLoader } = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
-		const url = () => ( new PhysicsWasmLoader() as unknown as { _dotnetJsUrl: string; } )._dotnetJsUrl;
+		const { CSPhysicsWasmLoader } = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
+		const url = () => ( new CSPhysicsWasmLoader() as unknown as { _dotnetJsUrl: string; } )._dotnetJsUrl;
 
 		vi.stubGlobal( "__DEV__", false );
 		vi.stubGlobal( "self", { location: { href: "https://host/games/run/assets/PhysicsWorker-abc.js" } } );
@@ -2159,9 +2159,9 @@ describe( "PhysicsWasmLoader", () => {
 	describe( "resource loader", () => {
 		async function Loader(): Promise<Loader> {
 			const {
-				PhysicsWasmLoader,
+				CSPhysicsWasmLoader,
 			} = await import( "../Source/Workers/Physics/PhysicsWasmLoader" );
-			await new PhysicsWasmLoader( FakeDotnet() ).Load();
+			await new CSPhysicsWasmLoader( FakeDotnet() ).Load();
 			return loaderOf();
 		}
 		const wasm = new Uint8Array(

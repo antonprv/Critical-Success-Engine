@@ -4,7 +4,7 @@
 import { PhysicsRenderPoseStride } from "../Protocol/PhysicsRenderProtocol";
 
 /** Complete dynamic poses, including bodies omitted from sleeping snapshots. */
-export class PhysicsRenderPoseStore {
+export class CSPhysicsRenderPoseStore {
 	public Data = new Float64Array( 0 );
 
 	public Count = 0;
@@ -65,3 +65,6 @@ export class PhysicsRenderPoseStore {
 		return this.Data[at + 1]!;
 	}
 }
+
+/** @deprecated Use CSPhysicsRenderPoseStore. */
+export { CSPhysicsRenderPoseStore as PhysicsRenderPoseStore };

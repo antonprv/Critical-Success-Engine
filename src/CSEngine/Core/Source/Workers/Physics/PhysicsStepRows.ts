@@ -7,7 +7,7 @@ import {
 	CHARACTER_STRIDE,
 } from "../Protocol/TransformProtocol";
 import { RotateBasis, RotateColliderPose } from "./PhysicsBasis";
-import type { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
+import type { CSPhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
 type FTuple3 = [number, number, number];
@@ -46,7 +46,7 @@ export class PhysicsStepRows {
 		bodiesByBridgeId: ReadonlyMap<number, TBody>,
 		characters: ReadonlyMap<number, TCharacter>,
 		legacy: boolean,
-		poses: PhysicsRenderPoseStore | null,
+		poses: CSPhysicsRenderPoseStore | null,
 	): {
 		bodies: Float64Array<ArrayBuffer>;
 		bodyCount: number;

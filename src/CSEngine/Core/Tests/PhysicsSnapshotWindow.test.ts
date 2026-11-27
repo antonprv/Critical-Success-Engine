@@ -3,8 +3,12 @@
 
 import { describe, expect, it } from "vitest";
 import { Quat } from "../Source/Engine/Math/Quat";
+import * as AnswerApi from "../Source/Workers/Physics/PhysicsAnswerBuffer";
+import * as RenderPosesApi from "../Source/Workers/Physics/PhysicsRenderPoseStore";
+import * as SnapshotsApi from "../Source/Workers/Physics/PhysicsSnapshotSender";
+import * as WasmApi from "../Source/Workers/Physics/PhysicsWasmLoader";
 import {
-	PhysicsSnapshotSender,
+	CSPhysicsSnapshotSender,
 } from "../Source/Workers/Physics/PhysicsSnapshotSender";
 import {
 	PhysicsSnapshotWindow,
@@ -18,6 +22,19 @@ import type {
 	FRenderToPhysicsMessage,
 } from "../Source/Workers/Protocol/PhysicsRenderProtocol";
 import { BODY_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
+
+it( "keeps legacy physics worker constructor exports", () => {
+	expect( AnswerApi.PhysicsAnswerBuffer ).toBe(
+		AnswerApi.CSPhysicsAnswerBuffer,
+	);
+	expect( RenderPosesApi.PhysicsRenderPoseStore ).toBe(
+		RenderPosesApi.CSPhysicsRenderPoseStore,
+	);
+	expect( SnapshotsApi.PhysicsSnapshotSender ).toBe(
+		SnapshotsApi.CSPhysicsSnapshotSender,
+	);
+	expect( WasmApi.PhysicsWasmLoader ).toBe( WasmApi.CSPhysicsWasmLoader );
+} );
 
 /** Real clone/transfer ownership, but deterministic message delivery. */
 function Pipeline( copied = false ) {
@@ -50,7 +67,7 @@ function Pipeline( copied = false ) {
 			);
 		},
 	};
-	const sender = new PhysicsSnapshotSender(
+	const sender = new CSPhysicsSnapshotSender(
 		physicsPort as unknown as MessagePort, copied ? true : undefined,
 	);
 	const window = new PhysicsSnapshotWindow(

@@ -6,9 +6,9 @@ import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
 import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
 import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
-import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
+import { CSPhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
-import { PhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
+import { CSPhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
 import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
@@ -18,7 +18,7 @@ import type {
 import type { FMainToPhysicsMessage } from "./Protocol/PhysicsProtocol";
 
 let world: PhysicsWorld | null = null;
-let renderSnapshots: PhysicsSnapshotSender | null = null;
+let renderSnapshots: CSPhysicsSnapshotSender | null = null;
 let physicsEpoch = 0;
 let gameLogicPort: MessagePort | null = null;
 let running = false;
@@ -43,7 +43,7 @@ function LoadBridge(): Promise<IPhysicsBridgeExports> {
 		__cseNativePhysics?: () => Promise<IPhysicsBridgeExports>;
 	} ).__cseNativePhysics;
 
-	return native ? native() : new PhysicsWasmLoader().Load();
+	return native ? native() : new CSPhysicsWasmLoader().Load();
 }
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
@@ -286,7 +286,7 @@ function InitializeWorld(
 	gameLogicPort = message.gameLogicPort;
 	physicsEpoch = 0;
 	renderSnapshots = message.renderPort
-		? new PhysicsSnapshotSender(
+		? new CSPhysicsSnapshotSender(
 			message.renderPort, message.renderCopiesBuffers ?? false,
 		) : null;
 	fixedTimestepMs = message.fixedTimestepMs;

@@ -16,7 +16,7 @@ import { BODY_STRIDE } from "../Protocol/TransformProtocol";
  * No credit: skip this render snapshot, never stall the simulation. Native
  * ports keep and reuse their source buffer; browser ports get it back.
  */
-export class PhysicsSnapshotSender {
+export class CSPhysicsSnapshotSender {
 	private readonly _pool = new BufferPool( PhysicsSnapshotBufferLimit, 1024 );
 
 	private readonly _ids = new Float64Array( PhysicsSnapshotBufferLimit );
@@ -113,3 +113,6 @@ export class PhysicsSnapshotSender {
 		return false;
 	}
 }
+
+/** @deprecated Use CSPhysicsSnapshotSender. */
+export { CSPhysicsSnapshotSender as PhysicsSnapshotSender };

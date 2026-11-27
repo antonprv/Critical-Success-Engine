@@ -14,7 +14,7 @@ export interface FPhysicsAnswerCopy {
  * Query answers for the batch being applied. PhysicsWorld runs each
  * query and decides when these answers go back.
  */
-export class PhysicsAnswerBuffer {
+export class CSPhysicsAnswerBuffer {
 	private _answers = new Float64Array( 16 * QUERY_RESULT_STRIDE );
 
 	private _count = 0;
@@ -79,3 +79,6 @@ export class PhysicsAnswerBuffer {
 
 /** @deprecated Use FPhysicsAnswerCopy. */
 export type { FPhysicsAnswerCopy as PhysicsAnswerCopy };
+
+/** @deprecated Use CSPhysicsAnswerBuffer. */
+export { CSPhysicsAnswerBuffer as PhysicsAnswerBuffer };

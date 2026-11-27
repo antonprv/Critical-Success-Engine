@@ -5,13 +5,13 @@ import { EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import type {
 	FPhysicsToGameLogicMessage,
 } from "../Protocol/PhysicsGameLogicProtocol";
-import { PhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
+import { CSPhysicsAnswerBuffer } from "./PhysicsAnswerBuffer";
 import { RotateBasis } from "./PhysicsBasis";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
 
 /** Runs bridge queries and packages their answers for the command batch. */
 export class PhysicsQueries {
-	private readonly _queryAnswers = new PhysicsAnswerBuffer();
+	private readonly _queryAnswers = new CSPhysicsAnswerBuffer();
 
 	public constructor(
 		private readonly _bridge: IPhysicsBridgeExports,

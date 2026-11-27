@@ -3,14 +3,14 @@
 
 import { PhysicsWorld } from "../../Source/Workers/Physics/PhysicsWorld.ts";
 import { PhysicsWorld as ReferenceWorld } from "physics-world-reference";
-import { PhysicsWasmLoader } from "../../Source/Workers/Physics/PhysicsWasmLoader.ts";
+import { CSPhysicsWasmLoader } from "../../Source/Workers/Physics/PhysicsWasmLoader.ts";
 import { runMeshSweepScenario } from "../../../Modules/Physics/Bridge/Profiling/MeshSweeps.mjs";
 import { EPhysBodyType, EPhysObjectKind, EPhysOpType, EPhysQueryType, EPhysShape,
 	EPhysState } from "../../Source/Workers/Common/CommonEnums.ts";
 
 async function Bridge() {
 	self.postMessage( { phase: "Loading physics runtime" } );
-	const native = await new PhysicsWasmLoader().Load();
+	const native = await new CSPhysicsWasmLoader().Load();
 
 	self.postMessage( { phase: "Physics runtime ready" } );
 	let calls = {};

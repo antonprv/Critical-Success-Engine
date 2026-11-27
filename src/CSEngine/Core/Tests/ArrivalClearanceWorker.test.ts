@@ -3,7 +3,7 @@ import type { FArrivalSweep } from "../Source/Modules/Physics/ArrivalClearance";
 
 const { load } = vi.hoisted( () => ( { load: vi.fn() } ) );
 vi.mock( "../Source/Workers/Physics/PhysicsWasmLoader", () => ( {
-	PhysicsWasmLoader: class {
+	CSPhysicsWasmLoader: class {
 		public Load = load;
 	},
 } ) );
