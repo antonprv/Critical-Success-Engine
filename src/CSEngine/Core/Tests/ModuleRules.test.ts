@@ -37,16 +37,16 @@ import {
 	ExpandEngine,
 	RulesFileName,
 	VisibleModules,
-	type ModuleRulesTarget,
-	type RulesNode,
+	type FModuleRulesTarget,
+	type FRulesNode,
 } from "../Source/Engine/Modules/ModuleRules";
 
-const Web: ModuleRulesTarget = {
+const Web: FModuleRulesTarget = {
 	Platform: "Web",
 	Configuration: "Prod",
 	Target: "Game",
 };
-const Desktop: ModuleRulesTarget = { ...Web, Platform: "Desktop" };
+const Desktop: FModuleRulesTarget = { ...Web, Platform: "Desktop" };
 /** "Engine": the core and every optional module. */
 const All = [ "Engine", "Physics", "Sdf", "CSharpScripting", "Audio", "CSRender" ];
 
@@ -67,7 +67,7 @@ const Node = (
 	name: string,
 	publicNames: string[] = [],
 	privateNames: string[] = [],
-): RulesNode => ( {
+): FRulesNode => ( {
 	Name: name,
 	Rules: { Public: publicNames, Private: privateNames },
 } );
@@ -84,7 +84,7 @@ describe( "a module's rules (<Module>.Build.ts)", () => {
 			Web,
 			"A.Build.ts",
 		) ).toEqual( { Public: [ "Engine" ], Private: [ "Saves" ] } );
-		const rules = ( target: ModuleRulesTarget ) => ( {
+		const rules = ( target: FModuleRulesTarget ) => ( {
 			PublicDependencies: [ "Engine" ],
 			PrivateDependencies: target.Platform === "Desktop"
 				? [ "Saves" ]

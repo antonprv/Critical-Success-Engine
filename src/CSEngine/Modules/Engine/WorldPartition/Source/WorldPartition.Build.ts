@@ -1,3 +1,3 @@
-import type { ModuleRules } from "../../../../Core/Source/Engine/Modules/ModuleRules.ts";
+import type { FModuleRules } from "../../../../Core/Source/Engine/Modules/ModuleRules.ts";
 
-export default { PublicDependencies: ["WorldRuntime"] } satisfies ModuleRules;
+export default { PublicDependencies: ["WorldRuntime"] } satisfies FModuleRules;

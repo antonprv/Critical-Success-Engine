@@ -22,26 +22,26 @@
  */
 
 /** Where the game runs. */
-export type RulesPlatform = "Web" | "Desktop";
+export type FRulesPlatform = "Web" | "Desktop";
 
 /**
  * Dev: a development build (__DEV__ on); Test: what players get, with the
  * developer console; Prod: what players get.
  */
-export type RulesConfiguration = "Dev" | "Test" | "Prod";
+export type FRulesConfiguration = "Dev" | "Test" | "Prod";
 
 /** What is built: the game, or the editor (which also has editor modules). */
-export type RulesTarget = "Game" | "Editor";
+export type FRulesTarget = "Game" | "Editor";
 
 /** What a rules file may decide by (ReadOnlyTargetRules). */
-export interface ModuleRulesTarget {
-	Platform: RulesPlatform;
-	Configuration: RulesConfiguration;
-	Target: RulesTarget;
+export interface FModuleRulesTarget {
+	Platform: FRulesPlatform;
+	Configuration: FRulesConfiguration;
+	Target: FRulesTarget;
 }
 
 /** What a rules file says. */
-export interface ModuleRulesValues {
+export interface FModuleRulesValues {
 	/**
 	 * Modules it needs that those depending on it see too
 	 * (PublicDependencyModuleNames).
@@ -52,12 +52,12 @@ export interface ModuleRulesValues {
 }
 
 /** A rules file's default export: the rules, or a function of the build. */
-export type ModuleRules =
-	| ModuleRulesValues
-	| ( ( target: ModuleRulesTarget ) => ModuleRulesValues );
+export type FModuleRules =
+	| FModuleRulesValues
+	| ( ( target: FModuleRulesTarget ) => FModuleRulesValues );
 
 /** A module's dependencies for one build. */
-export interface ResolvedRules {
+export interface FResolvedRules {
 	Public: string[];
 	Private: string[];
 }
@@ -89,7 +89,7 @@ export const EngineModuleNames: readonly string[] = [
  */
 export function EnabledModules(
 	roots: readonly string[],
-	nodes: readonly RulesNode[],
+	nodes: readonly FRulesNode[],
 ): string[] {
 	const byName = new Map( nodes.map( ( node ) => [ node.Name, node ] ) );
 	const out: string[] = [];
@@ -133,11 +133,11 @@ const Names = ( value: unknown, what: string, file: string ): string[] => {
  */
 export function ApplyRules(
 	rules: unknown,
-	target: ModuleRulesTarget,
+	target: FModuleRulesTarget,
 	file: string,
-): ResolvedRules {
+): FResolvedRules {
 	const values: unknown = typeof rules === "function"
-		? ( rules as ( target: ModuleRulesTarget ) => unknown )( target )
+		? ( rules as ( target: FModuleRulesTarget ) => unknown )( target )
 		: rules;
 
 	if ( typeof values !== "object" || values === null ) {
@@ -191,19 +191,19 @@ export function ExpandEngine(
 }
 
 /** A module in the graph: its name and dependencies. */
-export interface RulesNode {
+export interface FRulesNode {
 	Name: string;
-	Rules: ResolvedRules;
+	Rules: FResolvedRules;
 }
 
 /**
  * What is wrong with the modules' dependencies, as messages: a dependency on
  * a module that isn't there, a module that depends on itself through others.
  */
-export function CheckModuleGraph( nodes: readonly RulesNode[] ): string[] {
+export function CheckModuleGraph( nodes: readonly FRulesNode[] ): string[] {
 	const byName = new Map( nodes.map( ( node ) => [ node.Name, node ] ) );
 	const errors: string[] = [];
-	const Needs = ( node: RulesNode ): string[] => [
+	const Needs = ( node: FRulesNode ): string[] => [
 		...node.Rules.Public,
 		...node.Rules.Private,
 	];
@@ -221,7 +221,7 @@ export function CheckModuleGraph( nodes: readonly RulesNode[] ): string[] {
 	}
 	// cycles: a depth-first walk, each cycle reported once
 	const done = new Set<string>();
-	const Walk = ( node: RulesNode, path: string[] ): void => {
+	const Walk = ( node: FRulesNode, path: string[] ): void => {
 		if ( path.includes( node.Name ) ) {
 			const cycle = [
 				...path.slice( path.indexOf( node.Name ) ),
@@ -259,7 +259,7 @@ export function CheckModuleGraph( nodes: readonly RulesNode[] ): string[] {
  */
 export function VisibleModules(
 	name: string,
-	nodes: readonly RulesNode[],
+	nodes: readonly FRulesNode[],
 ): string[] {
 	const byName = new Map( nodes.map( ( node ) => [ node.Name, node ] ) );
 	const node = byName.get( name );
@@ -282,3 +282,27 @@ export function VisibleModules(
 	}
 	return seen;
 }
+
+/** @deprecated Use FRulesPlatform. */
+export type { FRulesPlatform as RulesPlatform };
+
+/** @deprecated Use FRulesConfiguration. */
+export type { FRulesConfiguration as RulesConfiguration };
+
+/** @deprecated Use FRulesTarget. */
+export type { FRulesTarget as RulesTarget };
+
+/** @deprecated Use FModuleRulesTarget. */
+export type { FModuleRulesTarget as ModuleRulesTarget };
+
+/** @deprecated Use FModuleRulesValues. */
+export type { FModuleRulesValues as ModuleRulesValues };
+
+/** @deprecated Use FModuleRules. */
+export type { FModuleRules as ModuleRules };
+
+/** @deprecated Use FResolvedRules. */
+export type { FResolvedRules as ResolvedRules };
+
+/** @deprecated Use FRulesNode. */
+export type { FRulesNode as RulesNode };

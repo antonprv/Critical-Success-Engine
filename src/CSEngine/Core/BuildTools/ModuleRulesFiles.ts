@@ -10,11 +10,11 @@ import {
 	ApplyRules,
 	ExpandEngine,
 	RulesFileName,
-	type ModuleRulesTarget,
-	type ResolvedRules,
-	type RulesConfiguration,
-	type RulesPlatform,
-	type RulesTarget,
+	type FModuleRulesTarget,
+	type FResolvedRules,
+	type FRulesConfiguration,
+	type FRulesPlatform,
+	type FRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 
 /**
@@ -24,7 +24,7 @@ import {
  */
 
 /** A module's rules for one build, and the file they came from. */
-export interface ModuleRulesOf extends ResolvedRules {
+export interface ModuleRulesOf extends FResolvedRules {
 	/** The rules file; null when the module has none (see Legacy). */
 	File: string | null;
 }
@@ -37,12 +37,12 @@ export interface ModuleRulesOf extends ResolvedRules {
 export function RulesTargetOf(
 	mode: string,
 	env: NodeJS.ProcessEnv = process.env,
-	buildTarget: RulesTarget = "Game",
-): ModuleRulesTarget {
-	const platform: RulesPlatform = env["CSE_PLATFORM"] === "Desktop"
+	buildTarget: FRulesTarget = "Game",
+): FModuleRulesTarget {
+	const platform: FRulesPlatform = env["CSE_PLATFORM"] === "Desktop"
 		? "Desktop"
 		: "Web";
-	const configuration: RulesConfiguration = ConfigurationOf( mode );
+	const configuration: FRulesConfiguration = ConfigurationOf( mode );
 
 	return {
 		Platform: platform,
@@ -68,7 +68,7 @@ export async function ReadModuleRules(
 	name: string,
 	entry: string,
 	legacy: readonly string[],
-	target: ModuleRulesTarget,
+	target: FModuleRulesTarget,
 	rulesFile?: string,
 	expand = true,
 ): Promise<ModuleRulesOf> {

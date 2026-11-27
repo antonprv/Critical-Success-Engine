@@ -6,8 +6,8 @@
 // engine; a rule may depend on the build (`( target ) => ( { ... } )`, with
 // target.Platform "Web" or "Desktop", target.Configuration "Dev" or "Prod").
 
-import type { ModuleRules } from "@cse/core/build";
+import type { FModuleRules } from "@cse/core/build";
 
 export default {
 	PublicDependencies: [ "Engine" ],
-} satisfies ModuleRules;
+} satisfies FModuleRules;

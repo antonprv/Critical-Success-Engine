@@ -9,7 +9,7 @@ import {
 	searchForWorkspaceRoot, type Plugin,
 } from "vite";
 import {
-	type ModuleRulesTarget,
+	type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import { RulesTargetOf } from "./ModuleRulesFiles.ts";
 import { InstalledPluginsIn } from "./InstalledPlugins.ts";
@@ -61,7 +61,7 @@ export const PartVirtualPrefix = "virtual:cse/part/";
 
 export interface ProjectPluginOptions {
 	/** Explicit editor host; games remain the default in every mode. */
-	Target?: ModuleRulesTarget["Target"];
+	Target?: FModuleRulesTarget["Target"];
 	/** What CSE_PROJECT would say; read from the environment when absent. */
 	Request?: string;
 	/** The project registry; the user's when absent. */
@@ -250,7 +250,7 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 	// worker (and reject its modules). Dev serves modules lazily, and
 	// ModuleManager checks the thread before Load: no filtering needed.
 	let serving = false;
-	let target: ModuleRulesTarget = RulesTargetOf(
+	let target: FModuleRulesTarget = RulesTargetOf(
 		"production",
 		process.env,
 		options.Target,

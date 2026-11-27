@@ -4,8 +4,8 @@
 // The Sdf engine module's build rules (ModuleRules.ts): engine modules name
 // each other ("Engine" is the core here). CSRender: the world is drawn by it.
 
-import type { ModuleRules } from "@cse/core/build";
+import type { FModuleRules } from "@cse/core/build";
 
 export default {
 	PublicDependencies: [ "Engine", "Physics", "CSRender" ],
-} satisfies ModuleRules;
+} satisfies FModuleRules;

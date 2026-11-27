@@ -4,8 +4,8 @@
 // The UIGame module's build rules (@cse/core/build): it gives game scripts the UI (GetGameUi), in the game logic worker, on
 // top of the engine.
 
-import type { ModuleRules } from "@cse/core/build";
+import type { FModuleRules } from "@cse/core/build";
 
 export default {
 	PublicDependencies: [ "Engine" ],
-} satisfies ModuleRules;
+} satisfies FModuleRules;

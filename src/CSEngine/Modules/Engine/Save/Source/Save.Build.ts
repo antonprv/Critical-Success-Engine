@@ -1,5 +1,5 @@
 import type {
-	ModuleRules,
+	FModuleRules,
 } from "../../../../Core/Source/Engine/Modules/ModuleRules.ts";
 
-export default { PublicDependencies: ["Storage"] } satisfies ModuleRules;
+export default { PublicDependencies: ["Storage"] } satisfies FModuleRules;

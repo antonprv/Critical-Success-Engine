@@ -6,7 +6,7 @@ import {
 	type FCseProject, type FProjectModule,
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import {
-	EngineModuleNames, type ModuleRulesTarget,
+	EngineModuleNames, type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import { RulesTargetOf, type ModuleRulesOf } from "./ModuleRulesFiles.ts";
 import {
@@ -77,7 +77,7 @@ function ModuleSource(
 	from: string,
 	thread?: string,
 	rules?: ModuleRulesOf,
-	target: ModuleRulesTarget = RulesTargetOf( "production" ),
+	target: FModuleRulesTarget = RulesTargetOf( "production" ),
 	enabled = true,
 ): string {
 	const {

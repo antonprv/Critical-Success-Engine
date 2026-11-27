@@ -4,6 +4,6 @@
 // The engine module's build rules (ModuleRules.ts): the core needs no other
 // module.
 
-import type { ModuleRules } from "@cse/core/build";
+import type { FModuleRules } from "@cse/core/build";
 
-export default {} satisfies ModuleRules;
+export default {} satisfies FModuleRules;

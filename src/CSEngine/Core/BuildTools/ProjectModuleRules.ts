@@ -8,7 +8,7 @@ import {
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import {
 	CheckModuleGraph, CoreModuleName, EnabledModules, EngineModuleNames,
-	type ModuleRulesTarget,
+	type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import { ReadModuleRules, type ModuleRulesOf } from "./ModuleRulesFiles.ts";
 import { InstalledPluginsIn } from "./InstalledPlugins.ts";
@@ -134,7 +134,7 @@ export function EnabledPlugins(
  */
 export interface ProjectRulesOf {
 	/** Target used to prepare import-free excluded module descriptors. */
-	Target?: ModuleRulesTarget;
+	Target?: FModuleRulesTarget;
 	Engine: Map<string, ModuleRulesOf>;
 	Project: Map<string, ModuleRulesOf>;
 	/** By "Plugin/Module". */
@@ -154,7 +154,7 @@ export interface ProjectRulesOf {
 export async function ProjectRules(
 	{ Directory, Project }: ResolvedProject,
 	pluginsDirectories: string[],
-	target: ModuleRulesTarget,
+	target: FModuleRulesTarget,
 	engine: readonly { Name: string; Entry: string; }[] = EngineModuleEntries,
 ): Promise<ProjectRulesOf> {
 	const rules: ProjectRulesOf = {
@@ -262,7 +262,7 @@ export async function ProjectRules(
 /** Whether a module can participate in this build target. */
 export function ModuleAllowed(
 	module: FProjectModule,
-	target: ModuleRulesTarget,
+	target: FModuleRulesTarget,
 ): boolean {
 	return module.Type === "Runtime" || target.Target === "Editor"
 		|| ( module.Type === "Developer" && target.Configuration === "Dev" );

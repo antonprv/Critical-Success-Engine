@@ -4,8 +4,8 @@
 // The UIHost module's build rules (@cse/core/build): it draws the project's UI documents over the game, on the page, on
 // top of the engine.
 
-import type { ModuleRules } from "@cse/core/build";
+import type { FModuleRules } from "@cse/core/build";
 
 export default {
 	PublicDependencies: [ "Engine" ],
-} satisfies ModuleRules;
+} satisfies FModuleRules;
