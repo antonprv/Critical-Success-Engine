@@ -1,12 +1,12 @@
 import type {
-	StorageBackend,
+	IStorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
 /** Sections of a project database with distinct key spaces. */
 export class StorageSubsystem {
-	public constructor( private readonly backend: StorageBackend ) {}
+	public constructor( private readonly backend: IStorageBackend ) {}
 
-	public Scope( namespace: string ): Required<StorageBackend> {
+	public Scope( namespace: string ): Required<IStorageBackend> {
 		const backend = this.backend;
 		const prefix = `cse-storage:${ JSON.stringify( namespace ) }:`;
 		return {

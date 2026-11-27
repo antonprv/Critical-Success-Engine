@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createApp, h, reactive, type App } from "vue";
-import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import { IndexedDbBackend, SettingsStorage, type IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { ProjectWidgets, CSUiManager, CSUiScriptRegistry, WinNativeFrame, EWinKit, WinThemeProvider, EWinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
 import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
@@ -29,7 +29,7 @@ export interface FProgramPage {
 	/** The window's native side (the desktop app's preload by default). */
 	Native?: IProgramNative;
 	/** Where settings are kept (IndexedDB, one database per program, by default). */
-	Storage?: StorageBackend;
+	Storage?: IStorageBackend;
 }
 
 export const DefaultProgramTheme: FProgramTheme = { Kit: EWinKit.Bootstrap, Theme: EWinTheme.XpBlue, Tailwind: { Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" } };

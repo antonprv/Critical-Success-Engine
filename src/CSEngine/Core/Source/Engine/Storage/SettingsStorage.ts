@@ -12,27 +12,27 @@ import { Task, TaskCompletionSource } from "@cse/task";
  * in memory and says why. Export/Import move everything as one readable JSON.
  */
 
-export type JsonValue = null
+export type FJsonValue = null
 	| boolean
 	| number
 	| string
-	| JsonValue[]
-	| { [key: string]: JsonValue; };
+	| FJsonValue[]
+	| { [key: string]: FJsonValue; };
 
 /** A platform's storage: every entry at start, then single writes. */
-export interface StorageBackend {
+export interface IStorageBackend {
 	readonly Name: string;
-	Load(): Promise<Record<string, JsonValue>>;
-	Read?( key: string ): Promise<JsonValue | undefined>;
-	Write( key: string, value: JsonValue ): Promise<void>;
+	Load(): Promise<Record<string, FJsonValue>>;
+	Read?( key: string ): Promise<FJsonValue | undefined>;
+	Write( key: string, value: FJsonValue ): Promise<void>;
 	Remove( key: string ): Promise<void>;
 }
 
 /** Nothing outside this process: tests, and the fallback. */
-export class MemoryBackend implements StorageBackend {
+export class MemoryBackend implements IStorageBackend {
 	public readonly Name = "Memory";
 
-	public async Load(): Promise<Record<string, JsonValue>> {
+	public async Load(): Promise<Record<string, FJsonValue>> {
 		return {};
 	}
 
@@ -53,7 +53,7 @@ const Store = "entries";
  * value as JSON text, readable in the browser's tools; a release build as
  * MessagePack bytes. Either reads back, whichever wrote it.
  */
-export class IndexedDbBackend implements StorageBackend {
+export class IndexedDbBackend implements IStorageBackend {
 	public readonly Name = "IndexedDB";
 
 	private _database: Task<IDBDatabase> | null = null;
@@ -73,7 +73,7 @@ export class IndexedDbBackend implements StorageBackend {
 	) {
 	}
 
-	public async Load(): Promise<Record<string, JsonValue>> {
+	public async Load(): Promise<Record<string, FJsonValue>> {
 		const database = await this.DatabaseInternal();
 		const transaction = database.transaction( Store, "readonly" );
 		const [keys, values] = await Task.WhenAll(
@@ -88,7 +88,7 @@ export class IndexedDbBackend implements StorageBackend {
 		);
 	}
 
-	public async Read( key: string ): Promise<JsonValue | undefined> {
+	public async Read( key: string ): Promise<FJsonValue | undefined> {
 		const database = await this.DatabaseInternal();
 		const transaction = database.transaction( Store, "readonly" );
 		const value = await Request( transaction.objectStore( Store ).get( key ) );
@@ -96,7 +96,7 @@ export class IndexedDbBackend implements StorageBackend {
 		return value === undefined ? undefined : DecodeEntry( value );
 	}
 
-	public async Write( key: string, value: JsonValue ): Promise<void> {
+	public async Write( key: string, value: FJsonValue ): Promise<void> {
 		await this.ChangeInternal( ( store ) => store.put(
 			this._binary ? Encode( value ) : JSON.stringify( value ),
 			key,
@@ -145,11 +145,11 @@ export class IndexedDbBackend implements StorageBackend {
 }
 
 /** Reads development JSON, release MessagePack and legacy objects. */
-function DecodeEntry( value: unknown ): JsonValue {
+function DecodeEntry( value: unknown ): FJsonValue {
 	if ( value instanceof Uint8Array ) {
-		return Decode( value ) as JsonValue;
+		return Decode( value ) as FJsonValue;
 	}
-	return typeof value === "string" ? JSON.parse( value ) : value as JsonValue;
+	return typeof value === "string" ? JSON.parse( value ) : value as FJsonValue;
 }
 
 function Request<T>( request: IDBRequest<T> ): Task<T> {
@@ -159,20 +159,20 @@ function Request<T>( request: IDBRequest<T> ): Task<T> {
 	return done.Task;
 }
 
-const Copy = <T extends JsonValue>( value: T ): T => JSON.parse(
+const Copy = <T extends FJsonValue>( value: T ): T => JSON.parse(
 	JSON.stringify( value ),
 ) as T;
 
 export class SettingsStorage {
-	private readonly _cache = new Map<string, JsonValue>();
+	private readonly _cache = new Map<string, FJsonValue>();
 
-	private _backend: StorageBackend;
+	private _backend: IStorageBackend;
 
 	private _writes: Task = Task.CompletedTask;
 
 	private _problem: string | null = null;
 
-	public constructor( backend: StorageBackend ) {
+	public constructor( backend: IStorageBackend ) {
 		this._backend = backend;
 	}
 
@@ -218,13 +218,13 @@ export class SettingsStorage {
 		return this._cache.has( key );
 	}
 
-	public Get<T extends JsonValue>( key: string, fallback: T ): T {
+	public Get<T extends FJsonValue>( key: string, fallback: T ): T {
 		return this._cache.has( key )
 			? Copy( this._cache.get( key ) as T )
 			: fallback;
 	}
 
-	public Set( key: string, value: JsonValue ): void {
+	public Set( key: string, value: FJsonValue ): void {
 		const copy = Copy( value );
 		this._cache.set( key, copy );
 		this.QueueInternal( ( backend ) => backend.Write( key, copy ) );
@@ -266,11 +266,11 @@ export class SettingsStorage {
 			this.Delete( key );
 		}
 		for ( const [key, value] of Object.entries( raw ) ) {
-			this.Set( key, value as JsonValue );
+			this.Set( key, value as FJsonValue );
 		}
 	}
 
-	private QueueInternal( write: ( backend: StorageBackend ) => Promise<void> ): void {
+	private QueueInternal( write: ( backend: IStorageBackend ) => Promise<void> ): void {
 		const backend = this._backend;
 		this._writes = this._writes.then( () => write( backend ) )
 			.catch( ( error: Error ) => {
@@ -278,3 +278,9 @@ export class SettingsStorage {
 			} );
 	}
 }
+
+/** @deprecated Use IStorageBackend. */
+export type { IStorageBackend as StorageBackend };
+
+/** @deprecated Use FJsonValue. */
+export type { FJsonValue as JsonValue };

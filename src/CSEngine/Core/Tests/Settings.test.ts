@@ -7,17 +7,17 @@ import {
 	GeneralSettings,
 	SettingsChannel,
 	SettingsService,
-	type SettingDefinition,
+	type FSettingDefinition,
 } from "../Source/Engine/Services/SettingsService";
 
-const EdgeScroll: SettingDefinition = {
+const EdgeScroll: FSettingDefinition = {
 	Key: "EdgeScroll",
 	Label: "Scroll at the screen edges",
 	Category: "Camera",
 	Kind: "Toggle",
 	Default: false,
 };
-const Fov: SettingDefinition = {
+const Fov: FSettingDefinition = {
 	Key: "FieldOfView",
 	Label: "Field of view",
 	Category: "Camera",
@@ -27,7 +27,7 @@ const Fov: SettingDefinition = {
 	Max: 100,
 	Step: 5,
 };
-const TimeLimit: SettingDefinition = {
+const TimeLimit: FSettingDefinition = {
 	Key: "TimeLimit",
 	Label: "Time limit",
 	Category: "Coin Hunt",
@@ -162,7 +162,7 @@ describe(
 				// unknown: kept for when it is declared
 				settings.Set( "Nope", 1 );
 				expect( settings.Get( "Nope" ) ).toBeUndefined();
-				const loose: SettingDefinition = {
+				const loose: FSettingDefinition = {
 					Key: "Loose",
 					Label: "L",
 					Category: "",

@@ -7,8 +7,8 @@ import type {
 	IWorldEntityPositionReader,
 } from "../../WorldRuntime/Source/EntityAdapter.ts";
 import type {
-	JsonValue,
-	StorageBackend,
+	FJsonValue,
+	IStorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
 export interface FWorldPositionDelta extends FWorldEntityAddress {
@@ -126,7 +126,7 @@ export function ReadWorldPositionSave(
 /** Persists a world-position snapshot through the project's storage backend. */
 export class WorldPositionStore {
 	public constructor(
-		private readonly backend: Pick<StorageBackend, "Load" | "Read" | "Write">,
+		private readonly backend: Pick<IStorageBackend, "Load" | "Read" | "Write">,
 		private readonly key: string,
 	) {}
 
@@ -157,7 +157,7 @@ export class WorldPositionStore {
 		);
 	}
 
-	private async ReadFromEntriesInternal(): Promise<JsonValue | undefined> {
+	private async ReadFromEntriesInternal(): Promise<FJsonValue | undefined> {
 		const entries = await this.backend.Load();
 		return Object.hasOwn( entries, this.key ) ? entries[this.key] : undefined;
 	}

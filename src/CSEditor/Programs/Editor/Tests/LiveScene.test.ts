@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
 import type { MenuController, StatusBarController, UiManifest } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
@@ -32,11 +32,11 @@ const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
 const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
 
-class KeepingBackend implements StorageBackend {
+class KeepingBackend implements IStorageBackend {
 	public readonly Name = "Memory";
-	public constructor(private readonly _kept: Record<string, JsonValue>) {}
-	public async Load(): Promise<Record<string, JsonValue>> { return { ...this._kept }; }
-	public async Write(key: string, value: JsonValue): Promise<void> { this._kept[key] = value; }
+	public constructor(private readonly _kept: Record<string, FJsonValue>) {}
+	public async Load(): Promise<Record<string, FJsonValue>> { return { ...this._kept }; }
+	public async Write(key: string, value: FJsonValue): Promise<void> { this._kept[key] = value; }
 	public async Remove(key: string): Promise<void> { delete this._kept[key]; }
 }
 

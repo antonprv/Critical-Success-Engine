@@ -1,16 +1,16 @@
 import type {
-	JsonValue,
-	StorageBackend,
+	FJsonValue,
+	IStorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
 
-type Capture = () => JsonValue | Promise<JsonValue>;
+type Capture = () => FJsonValue | Promise<FJsonValue>;
 const Version = 4;
 
 export interface SavePieceOptions {
 	readonly version: number;
 	/** Converts a stored value directly from its version to this version. */
-	readonly migrate?: ( value: JsonValue, fromVersion: number ) => JsonValue;
+	readonly migrate?: ( value: FJsonValue, fromVersion: number ) => FJsonValue;
 }
 
 export interface SaveSummary {
@@ -22,14 +22,14 @@ export interface SaveSummary {
 	readonly sizeBytes: number;
 }
 
-function ParseSave( id: string, file: JsonValue ) {
+function ParseSave( id: string, file: FJsonValue ) {
 	if ( !Array.isArray( file ) ) {
 		throw new Error( "Unsupported save record" );
 	}
 	let name = id;
 	let savedAt: number | null = null;
 	let preview: string | null = null;
-	let rows: JsonValue | undefined;
+	let rows: FJsonValue | undefined;
 	if ( file[0] === 1 && file.length === 2 ) {
 		rows = file[1];
 	} else if ( ( ( file[0] === 2 || file[0] === 3 ) && file.length === 4
@@ -47,7 +47,7 @@ function ParseSave( id: string, file: JsonValue ) {
 	if ( !Array.isArray( rows ) ) {
 		throw new Error( "Invalid save pieces" );
 	}
-	const pieces = new Map<string, { value: JsonValue; version: number; }>();
+	const pieces = new Map<string, { value: FJsonValue; version: number; }>();
 	const pieceLength = file[0] === 3 || file[0] === Version ? 3 : 2;
 	for ( const piece of rows ) {
 		if ( !Array.isArray( piece ) || piece.length !== pieceLength
@@ -61,16 +61,16 @@ function ParseSave( id: string, file: JsonValue ) {
 		}
 
 		// The validated row lengths include the value in both formats.
-		pieces.set( piece[0], { value: piece[1] as JsonValue, version } );
+		pieces.set( piece[0], { value: piece[1] as FJsonValue, version } );
 	}
 	return { summary: { id, name, savedAt, preview }, pieces };
 }
 
 /** Collects registered pieces and persists each save with one storage write. */
 export class SaveSubsystem {
-	private readonly storage: Required<StorageBackend>;
+	private readonly storage: Required<IStorageBackend>;
 	private readonly captures = new Map<string, SavePieceOptions & { capture: Capture; }>();
-	private loaded = new Map<string, JsonValue>();
+	private loaded = new Map<string, FJsonValue>();
 
 	public constructor( storage: StorageSubsystem ) {
 		this.storage = storage.Scope( "game-saves" );
@@ -106,7 +106,7 @@ export class SaveSubsystem {
 	): Promise<void> {
 		const pieces = await Promise.all(
 			Array.from( this.captures, async ( [key, { capture, version }] ) => (
-				[key, structuredClone( await capture() ), version] as JsonValue[]
+				[key, structuredClone( await capture() ), version] as FJsonValue[]
 			) ),
 		);
 		const preview = capturePreview ? await capturePreview() : null;
@@ -188,7 +188,7 @@ export class SaveSubsystem {
 		if ( file === undefined ) {
 			return false;
 		}
-		const loaded = new Map<string, JsonValue>();
+		const loaded = new Map<string, FJsonValue>();
 		for ( const [key, { value, version }] of ParseSave( id, file ).pieces ) {
 			const registration = this.captures.get( key );
 			if ( !registration || registration.version === version ) {
@@ -204,7 +204,7 @@ export class SaveSubsystem {
 		return true;
 	}
 
-	public Read( key: string ): JsonValue | undefined {
+	public Read( key: string ): FJsonValue | undefined {
 		return structuredClone( this.loaded.get( key ) );
 	}
 }

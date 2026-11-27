@@ -7,7 +7,7 @@ import {
 	IndexedDbBackend,
 	MemoryBackend,
 	SettingsStorage,
-	type StorageBackend,
+	type IStorageBackend,
 } from "../Source/Engine/Storage/SettingsStorage";
 import { Decode } from "@cse/datastream";
 
@@ -216,7 +216,7 @@ describe(
 				+ "and "
 			+ "says why",
 			async () => {
-				const broken: StorageBackend = {
+				const broken: IStorageBackend = {
 					Name: "Broken",
 					Load: () => Promise.reject(
 						new Error( "blocked by the browser" ),
@@ -231,7 +231,7 @@ describe(
 				storage.Set( "A", 1 );
 				await storage.Flush();
 				expect( storage.Get( "A", 0 ) ).toBe( 1 );
-				const failingWrites: StorageBackend = {
+				const failingWrites: IStorageBackend = {
 					Name: "Flaky",
 					Load: async () => ( {} ),
 					Write: () => Promise.reject( new Error( "quota" ) ),

@@ -7,7 +7,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
-import type { JsonValue, StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, CSUiDocument, UiManifest, WindowController } from "@cse/ui";
 import { MessageBoxResult, EWinKit } from "@cse/ui";
@@ -44,11 +44,11 @@ const Content = join(import.meta.dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
 const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
 
-class KeepingBackend implements StorageBackend {
+class KeepingBackend implements IStorageBackend {
 	public readonly Name = "Memory";
-	public constructor(private readonly _kept: Record<string, JsonValue>) {}
-	public async Load(): Promise<Record<string, JsonValue>> { return { ...this._kept }; }
-	public async Write(key: string, value: JsonValue): Promise<void> { this._kept[key] = value; }
+	public constructor(private readonly _kept: Record<string, FJsonValue>) {}
+	public async Load(): Promise<Record<string, FJsonValue>> { return { ...this._kept }; }
+	public async Write(key: string, value: FJsonValue): Promise<void> { this._kept[key] = value; }
 	public async Remove(key: string): Promise<void> { delete this._kept[key]; }
 }
 
@@ -1467,7 +1467,7 @@ describe("editor shell", () => {
 	});
 
 	it("keeps designer bridge theme and menu commands in the editor shell", async () => {
-		const settings: Record<string, JsonValue> = {};
+		const settings: Record<string, FJsonValue> = {};
 		const first = await Open(new KeepingBackend(settings));
 		try {
 			first.form.ShowWorkspace("design");
@@ -2186,7 +2186,7 @@ describe("editor shell", () => {
 
 	it("opens on Babylon dark, switches themes, and shows or hides a panel", async () => {
 		expect(CraftDark).toBeGreaterThanOrEqual(0);
-		const kept: Record<string, JsonValue> = {
+		const kept: Record<string, FJsonValue> = {
 			"Editor.Layouts": ["bad", { Name: "Kept", Splits: { CenterSplit: [0.5, 0.4, 0.1] }, Hidden: ["InspectorWindow"], Console: false }],
 			"Editor.Layout": "Kept",
 		};
@@ -2919,7 +2919,7 @@ describe("editor shell", () => {
 	});
 
 	it("restores editor preferences and summons a closed content browser", async () => {
-		const saved: Record<string, JsonValue> = {};
+		const saved: Record<string, FJsonValue> = {};
 		const first = await Open(new KeepingBackend(saved));
 		try {
 			const preferences = first.form.OpenPreferences("Editor");

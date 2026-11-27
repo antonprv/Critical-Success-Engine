@@ -6,7 +6,7 @@ import {
 	ToolThemeIndex, ToolThemes,
 	EMessageBoxButtons, EMessageBoxResult, ParseLayout, EWinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
-import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { FJsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
@@ -1665,7 +1665,7 @@ export class EditorForm extends CSProgramForm {
 		const layouts = this.LayoutsInternal();
 		const preset = this.CaptureInternal(`Layout ${layouts.length + 1}`);
 		layouts.push(preset);
-		this.Settings.Set("Editor.Layouts", layouts as unknown as JsonValue);
+		this.Settings.Set("Editor.Layouts", layouts as unknown as FJsonValue);
 		this._layout = preset.Name;
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
@@ -1698,7 +1698,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private LayoutsInternal(): LayoutPreset[] {
-		return ReadLayoutPresets(this.Settings.Get("Editor.Layouts", [] as JsonValue[]));
+		return ReadLayoutPresets(this.Settings.Get("Editor.Layouts", [] as FJsonValue[]));
 	}
 
 	private ThemeIndexInternal(): number {

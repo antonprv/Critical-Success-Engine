@@ -24,7 +24,7 @@ export const DataAssetFileVersion = 1;
 export abstract class DataAsset {
 }
 
-export interface DataAssetClass<T extends DataAsset> {
+export interface IDataAssetClass<T extends DataAsset> {
 	new(): T;
 	readonly AssetType: string;
 }
@@ -52,7 +52,7 @@ function KindOf( value: unknown ): string {
  * wrong>".
  */
 export function ParseDataAsset<T extends DataAsset>(
-	Type: DataAssetClass<T>,
+	Type: IDataAssetClass<T>,
 	text: string,
 	file = "data asset",
 ): T {
@@ -104,7 +104,7 @@ export function ParseDataAsset<T extends DataAsset>(
 
 /** The asset as a file: every field, readable. */
 export function SerializeDataAsset( asset: DataAsset ): string {
-	const type = ( asset.constructor as DataAssetClass<DataAsset> ).AssetType;
+	const type = ( asset.constructor as IDataAssetClass<DataAsset> ).AssetType;
 
 	return `${
 		JSON.stringify(
@@ -191,7 +191,7 @@ export class DataAssets {
 	 * asset (a component that works without it).
 	 */
 	public GetOrDefault<T extends DataAsset>(
-		Type: DataAssetClass<T>,
+		Type: IDataAssetClass<T>,
 		id: string,
 	): T {
 		return this.Has( id ) ? this.Get( Type, id ) : new Type();
@@ -201,7 +201,7 @@ export class DataAssets {
 	 * The asset by Id as an instance of its class (read and checked once, then
 	 * shared).
 	 */
-	public Get<T extends DataAsset>( Type: DataAssetClass<T>, id: string ): T {
+	public Get<T extends DataAsset>( Type: IDataAssetClass<T>, id: string ): T {
 		const made = this._assets.get( id );
 
 		if ( made ) {
@@ -222,3 +222,6 @@ export class DataAssets {
 		return asset;
 	}
 }
+
+/** @deprecated Use IDataAssetClass. */
+export type { IDataAssetClass as DataAssetClass };

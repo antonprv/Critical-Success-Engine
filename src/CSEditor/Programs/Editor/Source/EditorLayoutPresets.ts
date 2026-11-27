@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { FJsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 
 /** A saved arrangement of the editor dock. */
 export interface LayoutPreset {
@@ -11,7 +11,7 @@ export interface LayoutPreset {
 	Console: boolean;
 }
 
-export function ReadLayoutPresets(stored: JsonValue): LayoutPreset[] {
+export function ReadLayoutPresets(stored: FJsonValue): LayoutPreset[] {
 	if (!Array.isArray(stored)) return [];
 	const presets: LayoutPreset[] = [];
 	for (const entry of stored) {
@@ -21,7 +21,7 @@ export function ReadLayoutPresets(stored: JsonValue): LayoutPreset[] {
 	return presets;
 }
 
-function IsPreset(value: JsonValue): boolean {
+function IsPreset(value: FJsonValue): boolean {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
 	const name = value["Name"];
 	const splits = value["Splits"];

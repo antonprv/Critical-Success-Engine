@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { JsonValue, SettingsStorage } from "../Storage/SettingsStorage";
+import type { FJsonValue, SettingsStorage } from "../Storage/SettingsStorage";
 
 /**
  * Game settings the player changes in the pause menu. The engine's general ones
@@ -13,9 +13,9 @@ import type { JsonValue, SettingsStorage } from "../Storage/SettingsStorage";
  * changes over the "settings" plugin channel.
  */
 
-export type SettingValue = boolean | number | string;
+export type FSettingValue = boolean | number | string;
 
-export interface SettingDefinition {
+export interface FSettingDefinition {
 	Key: string;
 	Label: string;
 	/**
@@ -24,7 +24,7 @@ export interface SettingDefinition {
 	 */
 	Category: string;
 	Kind: "Toggle" | "Number" | "Choice";
-	Default: SettingValue;
+	Default: FSettingValue;
 	/** Number: its range and step. */
 	Min?: number;
 	Max?: number;
@@ -36,7 +36,7 @@ export interface SettingDefinition {
 export const SettingsChannel = "settings";
 
 /** What the engine's own subsystems read. Multipliers start at 1. */
-export const GeneralSettings: readonly SettingDefinition[] = [
+export const GeneralSettings: readonly FSettingDefinition[] = [
 	{
 		Key: "TouchControls",
 		Label: "Touch controls",
@@ -79,13 +79,13 @@ interface Channels {
 	On( channel: string, handler: ( payload: unknown ) => void ): () => void;
 }
 
-type FromPage = { op: "set"; key: string; value: SettingValue; };
+type FromPage = { op: "set"; key: string; value: FSettingValue; };
 
 /** The storage key of the player's values. */
 const StorageKey = "Settings";
 
 /** A value that fits the definition, or undefined. */
-function Fit( definition: SettingDefinition, value: unknown ): SettingValue
+function Fit( definition: FSettingDefinition, value: unknown ): FSettingValue
 	| undefined {
 	switch ( definition.Kind ) {
 		case "Toggle":
@@ -116,7 +116,7 @@ function Fit( definition: SettingDefinition, value: unknown ): SettingValue
 }
 
 export class SettingsService {
-	private readonly _definitions = new Map<string, SettingDefinition>(
+	private readonly _definitions = new Map<string, FSettingDefinition>(
 		GeneralSettings.map( ( d ) => [d.Key, d] ),
 	);
 
@@ -124,7 +124,7 @@ export class SettingsService {
 	 * The player's values, also for settings not declared (yet): a game's own
 	 * come back with its scene.
 	 */
-	private readonly _values = new Map<string, SettingValue>();
+	private readonly _values = new Map<string, FSettingValue>();
 
 	/**
 	 * channels: to the page that shows the settings; storage: where the
@@ -134,11 +134,11 @@ export class SettingsService {
 		private readonly _channels?: Channels,
 		private readonly _storage?: SettingsStorage,
 	) {
-		const kept = _storage?.Get<JsonValue>( StorageKey, {} );
+		const kept = _storage?.Get<FJsonValue>( StorageKey, {} );
 
 		if ( kept && typeof kept === "object" && !Array.isArray( kept ) ) {
 			for ( const [key, value] of Object.entries( kept ) ) {
-				this._values.set( key, value as SettingValue );
+				this._values.set( key, value as FSettingValue );
 			}
 		}
 		_channels?.On(
@@ -148,12 +148,12 @@ export class SettingsService {
 		this.TellInternal();
 	}
 
-	public get Definitions(): SettingDefinition[] {
+	public get Definitions(): FSettingDefinition[] {
 		return [...this._definitions.values()];
 	}
 
 	/** Every declared setting's current value. */
-	public get Values(): Record<string, SettingValue> {
+	public get Values(): Record<string, FSettingValue> {
 		return Object.fromEntries(
 			this.Definitions.map( ( d ) => [d.Key, this.Get( d.Key )!] ),
 		);
@@ -163,7 +163,7 @@ export class SettingsService {
 	 * A game's own setting (declared once, by the component that uses it);
 	 * returns its current value.
 	 */
-	public Declare( definition: SettingDefinition ): SettingValue {
+	public Declare( definition: FSettingDefinition ): FSettingValue {
 		if ( !this._definitions.has( definition.Key ) ) {
 			this._definitions.set( definition.Key, definition );
 			this.TellInternal();
@@ -185,7 +185,7 @@ export class SettingsService {
 	 * A declared setting's value (the player's, else the default); undefined
 	 * when nothing declares it.
 	 */
-	public Get( key: string ): SettingValue | undefined {
+	public Get( key: string ): FSettingValue | undefined {
 		const definition = this._definitions.get( key );
 
 		if ( !definition ) {
@@ -214,7 +214,7 @@ export class SettingsService {
 	 * Changes a value (kept within the setting's range, on its step, among its
 	 * choices).
 	 */
-	public Set( key: string, value: SettingValue ): void {
+	public Set( key: string, value: FSettingValue ): void {
 		const definition = this._definitions.get( key );
 
 		if ( !definition ) {
@@ -250,3 +250,9 @@ export class SettingsService {
 		);
 	}
 }
+
+/** @deprecated Use FSettingValue. */
+export type { FSettingValue as SettingValue };
+
+/** @deprecated Use FSettingDefinition. */
+export type { FSettingDefinition as SettingDefinition };
