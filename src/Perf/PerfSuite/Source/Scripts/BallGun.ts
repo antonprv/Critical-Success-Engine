@@ -8,7 +8,7 @@ import {
 	Ent,
 	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
-import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
+import { CSEntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
@@ -32,12 +32,12 @@ export class BallGun extends Component {
 
 	public Fired = 0;
 
-	private _pool: EntityPool | null = null;
+	private _pool: CSEntityPool | null = null;
 
 	private _timer = 0;
 
 	public override Update( dt: number ): void {
-		this._pool ??= new EntityPool(
+		this._pool ??= new CSEntityPool(
 			this.Engine.World,
 			BallGun.BallInternal,
 			{ MaxSize: this.InFlight },

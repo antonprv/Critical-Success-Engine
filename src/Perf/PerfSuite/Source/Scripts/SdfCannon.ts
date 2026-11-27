@@ -8,7 +8,7 @@ import {
 	Ent,
 	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
-import { Despawn, EntityPool } from "@cse/core/Engine/Core/EntityPool";
+import { Despawn, CSEntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Shapes } from "@cse/core/Engine/Core/Shapes";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
@@ -43,12 +43,12 @@ export class SdfCannon extends Component {
 
 	public Fired = 0;
 
-	private _pool: EntityPool | null = null;
+	private _pool: CSEntityPool | null = null;
 
 	private _timer = 0;
 
 	public override Update( dt: number ): void {
-		this._pool ??= new EntityPool(
+		this._pool ??= new CSEntityPool(
 			this.Engine.World,
 			SdfCannon.BallInternal,
 			{ MaxSize: this.InFlight },

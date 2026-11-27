@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { EntityPool } from "../Source/Engine/Core/EntityPool";
+import { CSEntityPool } from "../Source/Engine/Core/EntityPool";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Component } from "../Source/Engine/Core/Component";
 import { Shapes } from "../Source/Engine/Core/Shapes";
@@ -39,7 +39,7 @@ describe( "Native entity pool placement", () => {
 					},
 				);
 				const before = JSON.stringify( source );
-				const pool = new EntityPool(
+				const pool = new CSEntityPool(
 					t.world,
 					() => source,
 					{ MaxSize: 1 },
@@ -79,7 +79,7 @@ describe( "Native entity pool placement", () => {
 			+ "mutating inputs",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool( t.world, () => Ent( "Old", [] ) );
+			const pool = new CSEntityPool( t.world, () => Ent( "Old", [] ) );
 			const point = new Vec3( 2, 3, 5 );
 			const actor = pool.AcquireLegacy(
 				point,
@@ -108,7 +108,7 @@ describe( "Native entity pool placement", () => {
 					);
 				}
 			}
-			const pool = new EntityPool(
+			const pool = new CSEntityPool(
 				t.world,
 				() => Ent( "Body", [Comp( RigidBody ), Comp( Observe )] ),
 			);
@@ -147,7 +147,7 @@ describe( "Native entity pool placement", () => {
 			+ "entity",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool(
+			const pool = new CSEntityPool(
 				t.world,
 				() => ( {
 					...Ent( "Bad", [] ),

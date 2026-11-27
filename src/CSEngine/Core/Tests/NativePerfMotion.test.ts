@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { EntityPool } from "../Source/Engine/Core/EntityPool";
+import { CSEntityPool } from "../Source/Engine/Core/EntityPool";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import {
@@ -134,7 +134,7 @@ describe( "Native PerfSuite motion", () => {
 		"relaunches pooled bodies natively and resets lifetime after reuse",
 		() => {
 			const t = MakeEngine(),
-				pool = new EntityPool(
+				pool = new CSEntityPool(
 					t.world,
 					() => Ent(
 						"Shot",

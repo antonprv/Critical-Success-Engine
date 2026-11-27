@@ -26,7 +26,7 @@ export interface FEntityPoolOptions {
  * Marks an entity as owned by a pool, so `Despawn` knows to return it there.
  */
 export class CPooledEntity extends Component {
-	public Pool: EntityPool | null = null;
+	public Pool: CSEntityPool | null = null;
 }
 
 /**
@@ -35,7 +35,7 @@ export class CPooledEntity extends Component {
  * components hide meshes and leave the physics world in OnDisable, and come
  * back in OnEnable when the entity is acquired again.
  */
-export class EntityPool {
+export class CSEntityPool {
 	private readonly _available: Entity[] = [];
 
 	private readonly _active: Entity[] = [];
@@ -179,3 +179,6 @@ export type { FEntityPoolOptions as EntityPoolOptions };
 export {
 	CPooledEntity as PooledEntity,
 };
+
+/** @deprecated Use CSEntityPool. */
+export { CSEntityPool as EntityPool };

@@ -28,7 +28,7 @@ import {
 	ReadSceneGravity,
 	ToRuntimeScene,
 } from "../Source/Engine/Scenes/SceneCoordinates";
-import { EntityPool } from "../Source/Engine/Core/EntityPool";
+import { CSEntityPool } from "../Source/Engine/Core/EntityPool";
 import {
 	BuildSceneIndex,
 	CreateWorldCatalog,
@@ -200,13 +200,13 @@ describe( "Versioned scene placement", () => {
 			expect( up.Transform.Position.ToTuple() ).toEqual( [0, 0, 1] );
 			expect( up.LegacyTransform.Position.ToTuple() )
 				.toEqual( [0, 1, 0] );
-			const pool = new EntityPool(
+			const pool = new CSEntityPool(
 				world,
 				() => Ent( "Spin", [], { rotation: [0, 1, 0, 0] } ),
 			);
 			const spun = pool.Acquire( new Vec3( 0, 0, 0 ) );
 			expect( spun.Transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
-			const oldPool = new EntityPool(
+			const oldPool = new CSEntityPool(
 				world,
 				() => Ent( "OldSpin", [], {
 					coordinateVersion: 1, rotation: [0, 1, 0, 0],

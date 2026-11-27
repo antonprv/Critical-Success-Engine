@@ -9,7 +9,7 @@ import { FMath } from "@cse/fastmath";
 import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Component } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
-import { EntityPool } from "../Core/EntityPool";
+import { CSEntityPool } from "../Core/EntityPool";
 import type { Entity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { CCameraComponent } from "../Components/Camera/CameraComponent";
@@ -119,7 +119,7 @@ export class CShooter extends Component {
 	/** How many shots it has fired (what a HUD's counter shows). */
 	public ShotsFired = 0;
 
-	private _bullets: EntityPool | null = null;
+	private _bullets: CSEntityPool | null = null;
 
 	public override OnInputUpdate( input: CSInputService ): void {
 		if ( !input.ActionJustPressed( "Fire" ) ) {
@@ -134,7 +134,7 @@ export class CShooter extends Component {
 		}
 
 		const forward = camera.GetForwardDirection();
-		this._bullets ??= new EntityPool(
+		this._bullets ??= new CSEntityPool(
 			this.Engine.World,
 			CShooter.BulletInternal,
 			{ MaxSize: this.MaxBullets },

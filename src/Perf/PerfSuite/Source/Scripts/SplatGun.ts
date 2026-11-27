@@ -7,7 +7,7 @@ import {
 	Ent,
 	type FEntityManifest,
 } from "@cse/core/Engine/Core/EntityManifest";
-import { EntityPool } from "@cse/core/Engine/Core/EntityPool";
+import { CSEntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { Projectile } from "@cse/core/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "@cse/core/Engine/Components/Sdf/SdfSplat";
 import { ALL_LAYERS } from "@cse/sdf";
@@ -48,12 +48,12 @@ export class SplatGun extends Component {
 	/** How many stuck so far (thrown and landed). */
 	public Thrown = 0;
 
-	private _pool: EntityPool | null = null;
+	private _pool: CSEntityPool | null = null;
 
 	private _timer = 0;
 
 	public override Update( dt: number ): void {
-		this._pool ??= new EntityPool(
+		this._pool ??= new CSEntityPool(
 			this.Engine.World,
 			SplatGun.SplatInternal,
 			{ MaxSize: this.InFlight },

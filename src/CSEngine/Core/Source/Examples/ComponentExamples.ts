@@ -9,7 +9,7 @@ import { FMath } from "@cse/fastmath";
 import { Component } from "../Engine/Core/Component";
 import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { Comp, Ent } from "../Engine/Core/EntityManifest";
-import { Despawn, EntityPool } from "../Engine/Core/EntityPool";
+import { Despawn, CSEntityPool } from "../Engine/Core/EntityPool";
 import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
@@ -109,7 +109,7 @@ export class BallGun extends Component {
 
 	public MaxBalls = 16;
 
-	private _balls: EntityPool | null = null;
+	private _balls: CSEntityPool | null = null;
 
 	public override OnInputUpdate( input: CSInputService ): void {
 		if ( !input.ActionJustPressed( "Fire" ) ) {
@@ -124,7 +124,7 @@ export class BallGun extends Component {
 		}
 
 		const forward = camera.GetForwardDirection();
-		this._balls ??= new EntityPool(
+		this._balls ??= new CSEntityPool(
 			this.Engine.World,
 			BallGun.BallInternal,
 			{ MaxSize: this.MaxBalls },

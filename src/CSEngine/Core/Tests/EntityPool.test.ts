@@ -14,7 +14,7 @@ import { Component } from "../Source/Engine/Core/Component";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import {
 	Despawn,
-	EntityPool,
+	CSEntityPool,
 	PooledEntity,
 } from "../Source/Engine/Core/EntityPool";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
@@ -241,7 +241,7 @@ describe( "EntityPool", () => {
 			+ "instead of spawning again",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool( t.world, Bullet, { MaxSize: 4 } );
+			const pool = new CSEntityPool( t.world, Bullet, { MaxSize: 4 } );
 
 			const first = pool.Acquire( new Vec3( 1, 2, 3 ) );
 			expect( first.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
@@ -269,7 +269,7 @@ describe( "EntityPool", () => {
 		"runs `prepare` before the entity wakes up or is switched back on",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool( t.world, Bullet );
+			const pool = new CSEntityPool( t.world, Bullet );
 			const order: string[] = [];
 			const fresh = pool.Acquire(
 				new Vec3(),
@@ -299,7 +299,7 @@ describe( "EntityPool", () => {
 
 	it( "at MaxSize it recycles the oldest active entity", () => {
 		const t = MakeEngine();
-		const pool = new EntityPool( t.world, Bullet, { MaxSize: 2 } );
+		const pool = new CSEntityPool( t.world, Bullet, { MaxSize: 2 } );
 		const a = pool.Acquire( new Vec3() );
 		const b = pool.Acquire( new Vec3() );
 		t.world.FlushLifecycle();
@@ -316,7 +316,7 @@ describe( "EntityPool", () => {
 			+ "entities that were destroyed",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool( t.world, Bullet );
+			const pool = new CSEntityPool( t.world, Bullet );
 			const a = pool.Acquire( new Vec3() );
 			t.world.FlushLifecycle();
 			pool.Release( a );
@@ -339,7 +339,7 @@ describe( "EntityPool", () => {
 
 	it( "defaults to 64 entities", () => {
 		const t = MakeEngine();
-		const pool = new EntityPool( t.world, Bullet );
+		const pool = new CSEntityPool( t.world, Bullet );
 
 		for ( let i = 0; i < 70; i++ ) {
 			pool.Acquire( new Vec3() );
@@ -351,7 +351,7 @@ describe( "EntityPool", () => {
 		"Despawn returns pooled entities to their pool and destroys the rest",
 		() => {
 			const t = MakeEngine();
-			const pool = new EntityPool( t.world, Bullet );
+			const pool = new CSEntityPool( t.world, Bullet );
 			const pooled = pool.Acquire( new Vec3() );
 			const plain = t.world.Spawn( Ent( "Plain", [] ) );
 			t.world.FlushLifecycle();
@@ -369,7 +369,7 @@ describe( "EntityPool", () => {
 describe( "projectiles from a pool", () => {
 	function Gun() {
 		const t = MakeEngine();
-		const pool = new EntityPool(
+		const pool = new CSEntityPool(
 			t.world,
 			() => Ent(
 				"Bullet",
@@ -558,4 +558,9 @@ describe( "sample shooters use pools", () => {
 		t.Frame( 0.8 );
 		expect( entity.IsDestroyed ).toBe( false );
 	} );
+} );
+
+it( "preserves the legacy entity pool constructor", async () => {
+	const api = await import( "../Source/Engine/Core/EntityPool" );
+	expect( api.EntityPool ).toBe( api.CSEntityPool );
 } );
