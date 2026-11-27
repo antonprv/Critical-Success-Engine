@@ -53,8 +53,8 @@ namespace CSPhysics.CollisionDetection
 
 			activeRefineContext = new Tree.RefitAndRefineMultithreadedContext();
 			staticRefineContext = new Tree.RefitAndRefineMultithreadedContext();
-			executeRefitAndMarkAction = ExecuteRefitAndMark;
-			executeRefineAction = ExecuteRefine;
+			executeRefitAndMarkAction = ExecuteRefitAndMarkInternal;
+			executeRefineAction = ExecuteRefineInternal;
 
 			ActiveRefinementSchedule = DefaultActiveRefinementScheduler;
 			StaticRefinementSchedule = DefaultStaticRefinementScheduler;
@@ -157,7 +157,7 @@ namespace CSPhysics.CollisionDetection
 		int frameIndex;
 		int remainingJobCount;
 		IThreadDispatcher threadDispatcher;
-		void ExecuteRefitAndMark( int workerIndex )
+		void ExecuteRefitAndMarkInternal( int workerIndex )
 		{
 			var threadPool = threadDispatcher.WorkerPools[ workerIndex ];
 			while ( true )
@@ -178,7 +178,7 @@ namespace CSPhysics.CollisionDetection
 			}
 		}
 
-		void ExecuteRefine( int workerIndex )
+		void ExecuteRefineInternal( int workerIndex )
 		{
 			var threadPool = threadDispatcher.WorkerPools[ workerIndex ];
 			var maximumSubtrees = FMath.Max( activeRefineContext.MaximumSubtrees, staticRefineContext.MaximumSubtrees );
@@ -343,7 +343,7 @@ namespace CSPhysics.CollisionDetection
 			public Buffer<Node> TargetNodes;
 		}
 
-		static void ActiveEntrypointTask( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+		static void ActiveEntrypointTaskInternal( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 		{
 			ref var context = ref *(RefinementContext*)untypedContext;
 			var pool = dispatcher.WorkerPools[ workerIndex ];
@@ -354,7 +354,7 @@ namespace CSPhysics.CollisionDetection
 			context.Tree.Refit2WithCacheOptimization( sourceNodes, pool, dispatcher, context.TaskStack, workerIndex, context.TargetTotalTaskCount );
 		}
 
-		static void StaticEntrypointTask( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
+		static void StaticEntrypointTaskInternal( long taskId, void* untypedContext, int workerIndex, IThreadDispatcher dispatcher )
 		{
 			ref var context = ref *(RefinementContext*)untypedContext;
 			var pool = dispatcher.WorkerPools[ workerIndex ];
@@ -420,8 +420,8 @@ namespace CSPhysics.CollisionDetection
 					UsePriorityQueue = usePriorityQueueStatic,
 				};
 				Span<Task> tasks = stackalloc Task[ 2 ];
-				tasks[ 0 ] = new Task( &ActiveEntrypointTask, &activeRefineContext );
-				tasks[ 1 ] = new Task( &StaticEntrypointTask, &staticRefineContext );
+				tasks[ 0 ] = new Task( &ActiveEntrypointTaskInternal, &activeRefineContext );
+				tasks[ 1 ] = new Task( &StaticEntrypointTaskInternal, &staticRefineContext );
 				taskStack.AllocateContinuationAndPush( tasks, 0, threadDispatcher, onComplete: TaskStack.GetRequestStopTask( &taskStack ) );
 				TaskStack.DispatchWorkers( threadDispatcher, &taskStack );
 				taskStack.Dispose( Pool, threadDispatcher );
@@ -470,7 +470,7 @@ namespace CSPhysics.CollisionDetection
 			if ( leaves.Length < capacity )
 				Pool.ResizeToAtLeast( ref leaves, capacity, tree.LeafCount );
 		}
-		void ResizeCapacity( ref Tree tree, ref Buffer<CollidableReference> leaves, int capacity )
+		void ResizeCapacityInternal( ref Tree tree, ref Buffer<CollidableReference> leaves, int capacity )
 		{
 			capacity = FMath.Max( capacity, tree.LeafCount );
 			if ( tree.Leaves.Length != BufferPool.GetCapacityForCount<Leaf>( capacity ) )
@@ -501,8 +501,8 @@ namespace CSPhysics.CollisionDetection
 		/// <param name="staticCapacity">Number of leaves to allocate space for in the static tree.</param>
 		public void Resize( int activeCapacity, int staticCapacity )
 		{
-			ResizeCapacity( ref ActiveTree, ref ActiveLeaves, activeCapacity );
-			ResizeCapacity( ref StaticTree, ref StaticLeaves, staticCapacity );
+			ResizeCapacityInternal( ref ActiveTree, ref ActiveLeaves, activeCapacity );
+			ResizeCapacityInternal( ref StaticTree, ref StaticLeaves, staticCapacity );
 		}
 
 		/// <summary>

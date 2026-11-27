@@ -144,7 +144,7 @@ namespace CSPhysics
 
 		}
 
-		void AddCollidableToBroadPhase( BodyHandle bodyHandle, in RigidPose pose, in BodyInertia localInertia, ref Collidable collidable )
+		void AddCollidableToBroadPhaseInternal( BodyHandle bodyHandle, in RigidPose pose, in BodyInertia localInertia, ref Collidable collidable )
 		{
 			Debug.Assert( collidable.Shape.Exists );
 			//This body has a collidable; stick it in the broadphase.
@@ -206,7 +206,7 @@ namespace CSPhysics
 
 			if ( description.Collidable.Shape.Exists )
 			{
-				AddCollidableToBroadPhase( handle, description.Pose, description.LocalInertia, ref ActiveSet.Collidables[ index ] );
+				AddCollidableToBroadPhaseInternal( handle, description.Pose, description.LocalInertia, ref ActiveSet.Collidables[ index ] );
 			}
 			else
 			{
@@ -392,7 +392,7 @@ namespace CSPhysics
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void UpdateForKinematicStateChange( BodyHandle handle, ref BodyMemoryLocation location, ref BodySet set, bool previouslyKinematic, bool currentlyKinematic )
+		void UpdateForKinematicStateChangeInternal( BodyHandle handle, ref BodyMemoryLocation location, ref BodySet set, bool previouslyKinematic, bool currentlyKinematic )
 		{
 			Debug.Assert( location.SetIndex == 0, "If we're changing kinematic state, we should have already awoken the body." );
 			if ( previouslyKinematic != currentlyKinematic )
@@ -453,11 +453,11 @@ namespace CSPhysics
 			//In the event that the body is now kinematic, it won't be updated by pose integration and such, so it should be initialized to zeroes.
 			//Since initializing it to zeroes unconditionally avoids dynamics having some undefined data lingering around in the worst case, might as well.
 			inertiaReference.World = default;
-			UpdateForKinematicStateChange( handle, ref location, ref set, previouslyKinematic, nowKinematic );
+			UpdateForKinematicStateChangeInternal( handle, ref location, ref set, previouslyKinematic, nowKinematic );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void UpdateForShapeChange( BodyHandle handle, int activeBodyIndex, TypedIndex oldShape, TypedIndex newShape )
+		void UpdateForShapeChangeInternal( BodyHandle handle, int activeBodyIndex, TypedIndex oldShape, TypedIndex newShape )
 		{
 			if ( oldShape.Exists != newShape.Exists )
 			{
@@ -466,7 +466,7 @@ namespace CSPhysics
 				{
 					//Add a collidable to the simulation for the new shape.
 					ref var state = ref set.DynamicsState[ activeBodyIndex ];
-					AddCollidableToBroadPhase( handle, state.Motion.Pose, state.Inertia.Local, ref set.Collidables[ activeBodyIndex ] );
+					AddCollidableToBroadPhaseInternal( handle, state.Motion.Pose, state.Inertia.Local, ref set.Collidables[ activeBodyIndex ] );
 				}
 				else
 				{
@@ -495,7 +495,7 @@ namespace CSPhysics
 			ref var collidable = ref set.Collidables[ location.Index ];
 			var oldShape = collidable.Shape;
 			collidable.Shape = newShape;
-			UpdateForShapeChange( handle, location.Index, oldShape, newShape );
+			UpdateForShapeChangeInternal( handle, location.Index, oldShape, newShape );
 			UpdateBounds( handle );
 		}
 
@@ -522,8 +522,8 @@ namespace CSPhysics
 			var nowKinematic = IsKinematic( description.LocalInertia );
 			var previouslyKinematic = IsKinematicUnsafeGCHole( ref set.DynamicsState[ location.Index ].Inertia.Local );
 			set.ApplyDescriptionByIndex( location.Index, description );
-			UpdateForShapeChange( handle, location.Index, oldShape, description.Collidable.Shape );
-			UpdateForKinematicStateChange( handle, ref location, ref set, previouslyKinematic, nowKinematic );
+			UpdateForShapeChangeInternal( handle, location.Index, oldShape, description.Collidable.Shape );
+			UpdateForKinematicStateChangeInternal( handle, ref location, ref set, previouslyKinematic, nowKinematic );
 			UpdateBounds( handle );
 		}
 

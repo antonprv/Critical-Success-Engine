@@ -102,16 +102,16 @@ namespace CSPhysics
 			this.Bodies = bodies;
 			TargetCandidateFraction = targetCandidateFraction;
 			this.MaximumCompressionFraction = maximumCompressionFraction;
-			analysisWorkerDelegate = AnalysisWorker;
+			analysisWorkerDelegate = AnalysisWorkerInternal;
 		}
 
 
-		void AnalysisWorker( int workerIndex )
+		void AnalysisWorkerInternal( int workerIndex )
 		{
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref analysisJobIndex ) ) < analysisJobs.Count )
 			{
-				DoJob( ref analysisJobs[ jobIndex ], workerIndex, threadDispatcher.WorkerPools[ workerIndex ] );
+				DoJobInternal( ref analysisJobs[ jobIndex ], workerIndex, threadDispatcher.WorkerPools[ workerIndex ] );
 			}
 		}
 
@@ -142,7 +142,7 @@ namespace CSPhysics
 		}
 
 
-		void DoJob( ref AnalysisRegion region, int workerIndex, BufferPool pool )
+		void DoJobInternal( ref AnalysisRegion region, int workerIndex, BufferPool pool )
 		{
 			ref var compressions = ref this.workerCompressions[ workerIndex ];
 			ref var batch = ref Solver.ActiveSet.Batches[ nextBatchIndex ];
@@ -320,7 +320,7 @@ namespace CSPhysics
 			{
 				for ( int i = 0; i < analysisJobs.Count; ++i )
 				{
-					DoJob( ref analysisJobs[ i ], 0, pool );
+					DoJobInternal( ref analysisJobs[ i ], 0, pool );
 				}
 			}
 			//var analyzeEnd = Stopwatch.GetTimestamp();
