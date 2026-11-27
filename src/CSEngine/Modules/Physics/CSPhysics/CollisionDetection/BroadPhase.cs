@@ -478,7 +478,7 @@ namespace CSPhysics.CollisionDetection
 			if ( leaves.Length != BufferPool.GetCapacityForCount<CollidableReference>( capacity ) )
 				Pool.ResizeToAtLeast( ref leaves, capacity, tree.LeafCount );
 		}
-		void DisposeInternal( ref Tree tree, ref Buffer<CollidableReference> leaves )
+		void Dispose( ref Tree tree, ref Buffer<CollidableReference> leaves )
 		{
 			Pool.Return( ref leaves );
 			tree.Dispose( Pool );
@@ -510,8 +510,8 @@ namespace CSPhysics.CollisionDetection
 		/// </summary>
 		public void Dispose()
 		{
-			DisposeInternal( ref ActiveTree, ref ActiveLeaves );
-			DisposeInternal( ref StaticTree, ref StaticLeaves );
+			Dispose( ref ActiveTree, ref ActiveLeaves );
+			Dispose( ref StaticTree, ref StaticLeaves );
 		}
 
 	}
