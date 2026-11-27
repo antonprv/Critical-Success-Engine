@@ -3,7 +3,7 @@
 
 import type { IEngineContext } from "./EngineContext";
 import type { Entity } from "./Entity";
-import type { Transform } from "./Transform";
+import type { CSTransform } from "./Transform";
 import type { CSInputService } from "../Services/InputService";
 import type { CSUiService } from "../Services/UiService";
 
@@ -33,14 +33,14 @@ export abstract class Component {
 		return this.Entity.Engine;
 	}
 
-	public get Transform(): Transform {
+	public get Transform(): CSTransform {
 		return this.Entity.Transform;
 	}
 
 	/**
 	 * Temporary version-1 coordinate view; new component code uses Transform.
 	 */
-	public get LegacyTransform(): Transform {
+	public get LegacyTransform(): CSTransform {
 		return this.Entity.LegacyTransform;
 	}
 

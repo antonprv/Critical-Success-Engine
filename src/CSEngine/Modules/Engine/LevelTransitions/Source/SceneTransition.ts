@@ -1,5 +1,5 @@
 import type { SceneManager } from "../../../../Core/Source/Engine/Scenes/SceneManager";
-import type { Transform } from "../../../../Core/Source/Engine/Core/Transform";
+import type { CSTransform } from "../../../../Core/Source/Engine/Core/Transform";
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { FLevelSource } from "../../WorldData/Source/Index.ts";
@@ -16,7 +16,7 @@ export interface PlayerSceneState<T> {
 export function PrepareAnchoredPlayerSceneTransition(
 	scenes: Parameters<typeof PreparePlayerSceneTransition>[0],
 	levels: readonly FLevelSource[],
-	findPlayer: ( actorId: string ) => Pick<Transform, "Position" | "Teleport"> | undefined,
+	findPlayer: ( actorId: string ) => Pick<CSTransform, "Position" | "Teleport"> | undefined,
 	canArrive?: (
 		actorId: string, destination: TransitionEndpoint,
 		position: readonly [number, number, number],

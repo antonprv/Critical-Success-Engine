@@ -3,7 +3,7 @@
 
 import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
-import { Transform } from "./Transform";
+import { CSTransform } from "./Transform";
 import type { FVec3Tuple } from "../Math/Vec3";
 
 /**
@@ -23,13 +23,13 @@ export class Entity {
 
 	public readonly Tags = new Set<string>();
 
-	public readonly Transform: Transform;
+	public readonly Transform: CSTransform;
 
 	/**
 	 * Temporary adapter for components and scenes that still use version-1
 	 * axes.
 	 */
-	public readonly LegacyTransform: Transform;
+	public readonly LegacyTransform: CSTransform;
 
 	public readonly Engine: IEngineContext;
 
@@ -44,7 +44,7 @@ export class Entity {
 		id: number,
 		name: string,
 		engine: IEngineContext,
-		transform: Transform = new Transform(),
+		transform: CSTransform = new CSTransform(),
 		localEntityId?: string,
 	) {
 		this.Id = id;

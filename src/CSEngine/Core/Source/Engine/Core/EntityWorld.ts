@@ -14,7 +14,7 @@ import {
 	DefaultCoordinateVersion,
 	type FEntityManifest,
 } from "./EntityManifest";
-import { Transform } from "./Transform";
+import { CSTransform } from "./Transform";
 import { CSTransformStore } from "./TransformStore";
 
 type FEntityHook = ( component: Component ) => void;
@@ -193,7 +193,7 @@ export class CSEntityWorld {
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
-			new Transform( this.Poses ),
+			new CSTransform( this.Poses ),
 			manifest.localEntityId,
 		);
 

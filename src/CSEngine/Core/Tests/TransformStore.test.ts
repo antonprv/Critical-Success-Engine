@@ -258,3 +258,8 @@ it( "preserves legacy transform view constructors", async () => {
 	expect( api.StoredVec3 ).toBe( api.CSTransformVectorProxy );
 	expect( api.StoredQuat ).toBe( api.CSTransformQuaternionProxy );
 } );
+
+it( "preserves the legacy transform constructor", async () => {
+	const api = await import( "../Source/Engine/Core/Transform" );
+	expect( api.Transform ).toBe( api.CSTransform );
+} );

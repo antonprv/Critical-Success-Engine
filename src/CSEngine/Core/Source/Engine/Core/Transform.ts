@@ -22,7 +22,7 @@ interface FTransformState {
 	History: CSPoseHistoryStore | null;
 	HistorySlot: number;
 	PhysicsDriven: boolean;
-	Views: Transform[];
+	Views: CSTransform[];
 }
 
 /**
@@ -32,7 +32,7 @@ interface FTransformState {
  * the pose at a step time between them: steps that come late or several at
  * once (the physics worker catches up in bursts) don't show on screen.
  */
-export class Transform {
+export class CSTransform {
 	/** In the world's store (a view of its numbers), or a Vec3 of its own. */
 	public readonly Position: Vec3;
 
@@ -83,9 +83,9 @@ export class Transform {
 	}
 
 	/** A cached coordinate view of the same pose, history and lifetime. */
-	public InBasis( basis: "blender" | "legacy" ): Transform {
+	public InBasis( basis: "blender" | "legacy" ): CSTransform {
 		return this._state.Views.find( ( view ) => view.Basis === basis )
-			?? new Transform( this._store, basis, this._state );
+			?? new CSTransform( this._store, basis, this._state );
 	}
 
 	/**
@@ -303,3 +303,6 @@ export class Transform {
 		];
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSTransform}. */
+export { CSTransform as Transform };
