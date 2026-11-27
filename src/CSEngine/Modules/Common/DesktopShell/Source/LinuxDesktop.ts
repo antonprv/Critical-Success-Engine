@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
  */
 
 /** A file type on Linux. */
-export interface LinuxFileType {
+export interface FLinuxFileType {
 	/** With its dot: ".cstables". */
 	Extension: string;
 	Description: string;
@@ -24,18 +24,18 @@ export interface LinuxFileType {
 	MimeType?: string;
 }
 
-export interface LinuxRegistration {
+export interface FLinuxRegistration {
 	/** Names the desktop entry and the MIME package. */
 	AppId: string;
 	/** What the menus call the program (AppId when not given). */
 	Name?: string;
 	/** The program to run: an AppImage's own path, not the mounted copy. */
 	Executable: string;
-	Types: readonly LinuxFileType[];
+	Types: readonly FLinuxFileType[];
 }
 
 /** What registering touches (tests replace it). */
-export interface LinuxDesktop {
+export interface FLinuxDesktop {
 	/** $XDG_DATA_HOME, else ~/.local/share. */
 	DataHome: string;
 	Read( path: string ): string | null;
@@ -47,7 +47,7 @@ export interface LinuxDesktop {
 /** The current user's desktop. */
 export function UserDesktop(
 	env: NodeJS.ProcessEnv = process.env,
-): LinuxDesktop {
+): FLinuxDesktop {
 	return {
 		DataHome: env["XDG_DATA_HOME"] || join( homedir(), ".local", "share" ),
 		Read: ( path ) => ( existsSync( path )
@@ -66,7 +66,7 @@ export function UserDesktop(
 }
 
 /** A file type's MIME type. */
-export const MimeType = ( type: LinuxFileType ): string => type.MimeType
+export const MimeType = ( type: FLinuxFileType ): string => type.MimeType
 	?? `application/x-${ type.Extension.replace( /^\./, "" ).toLowerCase() }`;
 
 /**
@@ -87,7 +87,7 @@ const Escape = ( text: string ): string => text
 	.replaceAll( "\"", "&quot;" );
 
 /** The desktop entry: the program, the MIME types it opens. */
-export function DesktopEntry( registration: LinuxRegistration ): string {
+export function DesktopEntry( registration: FLinuxRegistration ): string {
 	// the Exec key quotes its arguments; a quote, a backslash, a dollar or
 	// a backquote inside them is escaped with a backslash
 	const program = registration.Executable.replace( /["`$\\]/g, "\\$&" );
@@ -107,7 +107,7 @@ export function DesktopEntry( registration: LinuxRegistration ): string {
 const SharedMimeInfo = "http://www.freedesktop.org/standards/shared-mime-info";
 
 /** The MIME package: each type, its description, its file names. */
-export function MimePackage( registration: LinuxRegistration ): string {
+export function MimePackage( registration: FLinuxRegistration ): string {
 	const types = registration.Types.map( ( type ) => [
 		`\t<mime-type type="${ Escape( MimeType( type ) ) }">`,
 		`\t\t<comment>${ Escape( type.Description ) }</comment>`,
@@ -124,7 +124,7 @@ export function MimePackage( registration: LinuxRegistration ): string {
 	].join( "\n" );
 }
 
-const Paths = ( desktop: LinuxDesktop, id: string ) => ( {
+const Paths = ( desktop: FLinuxDesktop, id: string ) => ( {
 	Applications: join( desktop.DataHome, "applications" ),
 	Entry: join( desktop.DataHome, "applications", `${ id }.desktop` ),
 	Mime: join( desktop.DataHome, "mime" ),
@@ -133,8 +133,8 @@ const Paths = ( desktop: LinuxDesktop, id: string ) => ( {
 
 /** Writes the entry and the package, updates the databases, sets defaults. */
 export async function RegisterLinuxFileTypes(
-	registration: LinuxRegistration,
-	desktop: LinuxDesktop = UserDesktop(),
+	registration: FLinuxRegistration,
+	desktop: FLinuxDesktop = UserDesktop(),
 ): Promise<void> {
 	const paths = Paths( desktop, registration.AppId );
 
@@ -154,11 +154,20 @@ export async function RegisterLinuxFileTypes(
  * executable and these types.
  */
 export function AreLinuxFileTypesRegistered(
-	registration: LinuxRegistration,
-	desktop: LinuxDesktop = UserDesktop(),
+	registration: FLinuxRegistration,
+	desktop: FLinuxDesktop = UserDesktop(),
 ): boolean {
 	const paths = Paths( desktop, registration.AppId );
 
 	return desktop.Read( paths.Entry ) === DesktopEntry( registration )
 		&& desktop.Read( paths.Package ) === MimePackage( registration );
 }
+
+/** @deprecated Use FLinuxFileType. */
+export type { FLinuxFileType as LinuxFileType };
+
+/** @deprecated Use FLinuxRegistration. */
+export type { FLinuxRegistration as LinuxRegistration };
+
+/** @deprecated Use FLinuxDesktop. */
+export type { FLinuxDesktop as LinuxDesktop };

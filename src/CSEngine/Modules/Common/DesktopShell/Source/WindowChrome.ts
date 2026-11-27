@@ -1,23 +1,23 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-export type WindowCommand = "state"
+export type FWindowCommand = "state"
 	| "minimize"
 	| "maximize"
 	| "close"
 	| "aero"
 	| "opaque";
-export interface WindowChromeState { Maximized: boolean; Fullscreen: boolean;
+export interface FWindowChromeState { Maximized: boolean; Fullscreen: boolean;
 	Backdrop?: boolean; }
-export interface WindowChromeApi {
-	Command( command: WindowCommand ): Promise<WindowChromeState>;
+export interface IWindowChromeApi {
+	Command( command: FWindowCommand ): Promise<FWindowChromeState>;
 }
 
-export interface WindowBounds { x: number; y: number; width: number;
+export interface FWindowBounds { x: number; y: number; width: number;
 	height: number; }
 interface NativeWindow {
-	getBounds(): WindowBounds;
-	setBounds( bounds: WindowBounds ): void;
+	getBounds(): FWindowBounds;
+	setBounds( bounds: FWindowBounds ): void;
 	isMaximized(): boolean;
 	isFullScreen(): boolean;
 	minimize(): void;
@@ -33,18 +33,18 @@ interface WindowIpc {
 		listener: (
 			event: { sender: unknown; },
 			command: unknown,
-		) => WindowChromeState
+		) => FWindowChromeState
 	): unknown;
 }
 
-function BoundsMatch( bounds: WindowBounds, target: WindowBounds ): boolean {
+function BoundsMatch( bounds: FWindowBounds, target: FWindowBounds ): boolean {
 	return ( ["x", "y", "width", "height"] as const )
 		.every( ( key ) => Math.abs( bounds[key] - target[key] ) <= 1 );
 }
 
 function RestoreWindowBounds(
 	window: NativeWindow,
-	normal: WindowBounds,
+	normal: FWindowBounds,
 ): void {
 	window.setBounds( normal );
 	const actual = window.getBounds();
@@ -72,7 +72,7 @@ function RestoreWindowBounds(
  */
 export function IsWindowFullscreen(
 	window: Pick<NativeWindow, "isFullScreen" | "getBounds">,
-	display?: WindowBounds,
+	display?: FWindowBounds,
 ): boolean {
 	if ( window.isFullScreen() ) {
 		return true;
@@ -96,10 +96,10 @@ export function RegisterWindowChrome(
 	find: ( sender: unknown ) => NativeWindow | null,
 	platform: string = process.platform,
 	version: string = "0",
-	display?: ( window: NativeWindow ) => WindowBounds | undefined,
-	workArea?: ( window: NativeWindow ) => WindowBounds | undefined,
+	display?: ( window: NativeWindow ) => FWindowBounds | undefined,
+	workArea?: ( window: NativeWindow ) => FWindowBounds | undefined,
 ): void {
-	const normalBounds = new WeakMap<NativeWindow, WindowBounds>();
+	const normalBounds = new WeakMap<NativeWindow, FWindowBounds>();
 
 	ipc.handle( Channel, ( event, command ) => {
 		if ( command !== "state"
@@ -118,7 +118,7 @@ export function RegisterWindowChrome(
 		const bounds = window.getBounds();
 		const work = workArea?.( window );
 		const nativeMaximized = window.isMaximized();
-		const state: WindowChromeState = {
+		const state: FWindowChromeState = {
 			Maximized: nativeMaximized || ( work !== undefined
 				&& BoundsMatch( bounds, work ) ),
 			Fullscreen: IsWindowFullscreen( window, display?.( window ) ),
@@ -172,17 +172,29 @@ export function RegisterWindowChrome(
  * selection.
  */
 export function ExposeWindowChrome(
-	bridge: { exposeInMainWorld( key: string, api: WindowChromeApi ): void; },
+	bridge: { exposeInMainWorld( key: string, api: IWindowChromeApi ): void; },
 	ipc: {
-		invoke( channel: string, command: WindowCommand ): Promise<unknown>;
+		invoke( channel: string, command: FWindowCommand ): Promise<unknown>;
 	},
 ): void {
 	bridge.exposeInMainWorld(
 		"cseWindow",
 		{
 			Command: ( command ) => ipc.invoke( Channel, command ) as Promise<
-				WindowChromeState
+				FWindowChromeState
 			>,
 		},
 	);
 }
+
+/** @deprecated Use FWindowCommand. */
+export type { FWindowCommand as WindowCommand };
+
+/** @deprecated Use FWindowChromeState. */
+export type { FWindowChromeState as WindowChromeState };
+
+/** @deprecated Use IWindowChromeApi. */
+export type { IWindowChromeApi as WindowChromeApi };
+
+/** @deprecated Use FWindowBounds. */
+export type { FWindowBounds as WindowBounds };

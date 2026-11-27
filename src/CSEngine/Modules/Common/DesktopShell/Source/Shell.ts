@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
 	AreLinuxFileTypesRegistered, RegisterLinuxFileTypes, UserDesktop,
-	type LinuxDesktop,
+	type FLinuxDesktop,
 } from "./LinuxDesktop.ts";
 
 /**
@@ -18,7 +18,7 @@ import {
  */
 
 /** The part of Electron's `app` the helpers use. */
-export interface ShellApp {
+export interface IShellApp {
 	requestSingleInstanceLock(): boolean;
 	quit(): void;
 	on(
@@ -74,7 +74,7 @@ export function FilesInArguments(
  * is quitting: start nothing).
  */
 export function SingleInstance(
-	app: ShellApp,
+	app: IShellApp,
 	open: ( files: string[] ) => void,
 	extensions: readonly string[] = [],
 ): boolean {
@@ -93,7 +93,7 @@ export function SingleInstance(
 }
 
 /** A file type the program opens. */
-export interface FileType {
+export interface FFileType {
 	/** With its dot: ".cstables". */
 	Extension: string;
 	/** What Explorer calls it: "CSTables table". */
@@ -102,7 +102,7 @@ export interface FileType {
 	MimeType?: string;
 }
 
-export interface FileTypeRegistration {
+export interface FFileTypeRegistration {
 	/**
 	 * The program's id ("CriticalSuccess.TableEditor"): names its file types.
 	 */
@@ -114,26 +114,26 @@ export interface FileTypeRegistration {
 	 * ExecutablePath() (an AppImage's own file).
 	 */
 	Executable: string;
-	Types: readonly FileType[];
+	Types: readonly FFileType[];
 }
 
 /** Runs reg.exe (tests replace it). */
-export type RegistryRunner = ( args: string[] ) => Promise<void>;
+export type IRegistryRunner = ( args: string[] ) => Promise<void>;
 
 /** Runs a program and gives its output (node's execFile; tests replace it). */
-export type ExecFile = (
+export type IExecFile = (
 	file: string,
 	args: string[],
 	options: { windowsHide: boolean; },
 	callback: ( error: Error | null, stdout: string ) => void,
 ) => unknown;
 
-const NodeExecFile = execFile as unknown as ExecFile;
+const NodeExecFile = execFile as unknown as IExecFile;
 
 /** Runs reg.exe with the arguments; its failure is the promise's. */
 export function RunRegistry(
 	args: string[],
-	exec: ExecFile = NodeExecFile,
+	exec: IExecFile = NodeExecFile,
 ): Promise<void> {
 	return new Promise( ( done, fail ) => {
 		exec( "reg.exe", args, { windowsHide: true }, ( error ) => {
@@ -146,11 +146,11 @@ export function RunRegistry(
 	} );
 }
 
-const Reg: RegistryRunner = ( args ) => RunRegistry( args );
+const Reg: IRegistryRunner = ( args ) => RunRegistry( args );
 
 /** The registry keys and values of a registration (HKCU: no admin rights). */
 export function RegistryCommands(
-	registration: FileTypeRegistration,
+	registration: FFileTypeRegistration,
 ): string[][] {
 	const classes = "HKCU\\Software\\Classes";
 	const program = `"${ registration.Executable }"`;
@@ -181,10 +181,10 @@ export function RegistryCommands(
  * nothing and says so (false).
  */
 export async function RegisterFileTypes(
-	registration: FileTypeRegistration,
+	registration: FFileTypeRegistration,
 	platform: string = process.platform,
-	run: RegistryRunner = Reg,
-	desktop: LinuxDesktop = UserDesktop(),
+	run: IRegistryRunner = Reg,
+	desktop: FLinuxDesktop = UserDesktop(),
 ): Promise<boolean> {
 	if ( platform === "linux" ) {
 		await RegisterLinuxFileTypes( registration, desktop );
@@ -205,10 +205,10 @@ export async function RegisterFileTypes(
  * when any is missing or another program's).
  */
 export async function AreFileTypesRegistered(
-	registration: FileTypeRegistration,
+	registration: FFileTypeRegistration,
 	platform: string = process.platform,
 	query: ( key: string ) => Promise<string | null> = QueryDefault,
-	desktop: LinuxDesktop = UserDesktop(),
+	desktop: FLinuxDesktop = UserDesktop(),
 ): Promise<boolean> {
 	if ( platform === "linux" ) {
 		return AreLinuxFileTypesRegistered( registration, desktop );
@@ -238,7 +238,7 @@ export async function AreFileTypesRegistered(
 /** The default value of a registry key (null: no such key). */
 export function QueryDefault(
 	key: string,
-	exec: ExecFile = NodeExecFile,
+	exec: IExecFile = NodeExecFile,
 ): Promise<string | null> {
 	return new Promise( ( done ) => {
 		exec(
@@ -277,3 +277,18 @@ export function FileLog(
 	} );
 	return Write;
 }
+
+/** @deprecated Use IShellApp. */
+export type { IShellApp as ShellApp };
+
+/** @deprecated Use FFileType. */
+export type { FFileType as FileType };
+
+/** @deprecated Use FFileTypeRegistration. */
+export type { FFileTypeRegistration as FileTypeRegistration };
+
+/** @deprecated Use IRegistryRunner. */
+export type { IRegistryRunner as RegistryRunner };
+
+/** @deprecated Use IExecFile. */
+export type { IExecFile as ExecFile };
