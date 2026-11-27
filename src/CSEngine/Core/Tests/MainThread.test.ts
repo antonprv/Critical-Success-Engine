@@ -16,13 +16,13 @@ import { UiStore } from "../Source/Ui/UiStore";
 import {
 	GameLogicMsg,
 	InputEvtType,
-	MenuMode,
+	EMenuMode,
 	PhysicsMsg,
 	RenderMsg,
 	SdfMsg,
 	SoundAction,
 	SoundType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import {
 	DomInputBridge,
@@ -336,7 +336,7 @@ describe( "the Vue/Quasar UI (Windows XP look)", () => {
 					loading: { visible: false, label: "", fraction: 1 },
 					menu: {
 						visible: true,
-						mode: MenuMode.Start,
+						mode: EMenuMode.Start,
 						currentSceneId: "b",
 						scenes,
 					},
@@ -391,7 +391,7 @@ describe( "the Vue/Quasar UI (Windows XP look)", () => {
 				loading: { visible: false, label: "", fraction: 1 },
 				menu: {
 					visible: true,
-					mode: MenuMode.Paused,
+					mode: EMenuMode.Paused,
 					currentSceneId: "a",
 					scenes,
 				},
@@ -418,7 +418,7 @@ describe( "the Vue/Quasar UI (Windows XP look)", () => {
 				loading: { visible: true, label: "Loading…", fraction: 0.5 },
 				menu: {
 					visible: true,
-					mode: MenuMode.Paused,
+					mode: EMenuMode.Paused,
 					currentSceneId: null,
 					scenes: [scenes[0]!],
 				},
@@ -463,7 +463,7 @@ describe( "the Vue/Quasar UI (Windows XP look)", () => {
 						loading: { visible: false, label: "", fraction: 1 },
 						menu: {
 							visible: true,
-							mode: MenuMode.Start,
+							mode: EMenuMode.Start,
 							currentSceneId: null,
 							scenes,
 						},
@@ -570,7 +570,7 @@ describe( "UiBridge", () => {
 			store.State.loading.visible = false;
 			bridge.SetTouchMode( true );
 			expect( sent() )
-				.toContainEqual( { type: UiMsg.SetTouch, enabled: true } );
+				.toContainEqual( { type: EUiMsg.SetTouch, enabled: true } );
 			bridge.Resume();
 			expect( lock ).not.toHaveBeenCalled();
 			bridge.Pause();
@@ -581,7 +581,7 @@ describe( "UiBridge", () => {
 			expect(
 				sent()
 					.filter(
-						( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Pause,
+						( m ) => ( m as { type: EUiMsg; } ).type === EUiMsg.Pause,
 					),
 			).toHaveLength( 2 );
 			bridge.SetTouchMode( false );
@@ -596,9 +596,9 @@ describe( "UiBridge", () => {
 		() => {
 			const { store, fromUi } = Make();
 			expect( store.State.cursor ).toBe( "locked" );
-			fromUi( { type: UiMsg.State, patch: { cursor: "free" } } );
+			fromUi( { type: EUiMsg.State, patch: { cursor: "free" } } );
 			expect( store.State.cursor ).toBe( "free" );
-			fromUi( { type: UiMsg.State, patch: { menu: { visible: true } } } );
+			fromUi( { type: EUiMsg.State, patch: { menu: { visible: true } } } );
 			// other sections leave it alone
 			expect( store.State.cursor ).toBe( "free" );
 		},
@@ -615,11 +615,11 @@ describe( "UiBridge", () => {
 			store.State.loading.visible = false; // booted: playing
 			bridge.Resume();
 			expect( lock ).not.toHaveBeenCalled();
-			expect( sent() ).toContainEqual( { type: UiMsg.Resume } );
+			expect( sent() ).toContainEqual( { type: EUiMsg.Resume } );
 			window.dispatchEvent(
 				new KeyboardEvent( "keydown", { code: "Escape" } ),
 			);
-			expect( sent() ).toContainEqual( { type: UiMsg.Pause } );
+			expect( sent() ).toContainEqual( { type: EUiMsg.Pause } );
 			const count = sent().length;
 			// the menu is up: Esc there is the menu's business
 			store.State.menu.visible = true;
@@ -657,15 +657,15 @@ describe( "UiBridge", () => {
 			);
 			channels.Post( "ui", { op: "event" } );
 			await Promise.resolve(); // a batch goes at the end of the run
-			const batch = ( ui.sent.map( ( s ) => s.message ) as { type: UiMsg; batch?: StreamBatch; }[] )
-				.find( ( m ) => m.type === UiMsg.Channel )!.batch!;
+			const batch = ( ui.sent.map( ( s ) => s.message ) as { type: EUiMsg; batch?: StreamBatch; }[] )
+				.find( ( m ) => m.type === EUiMsg.Channel )!.batch!;
 			expect( ReadChannelBatch( batch ) ).toEqual( [["ui", { op: "event" }]] );
 			const handler = vi.fn();
 			channels.On( "ui", handler );
 			ui.onmessage!(
 				{
 					data: {
-						type: UiMsg.Channel,
+						type: EUiMsg.Channel,
 						batch: ChannelBatch( [["ui", { op: "show" }]] ),
 					},
 				},
@@ -685,12 +685,12 @@ describe( "UiBridge", () => {
 
 			store.Actions.Resume();
 			expect( canvas.requestPointerLock ).toHaveBeenCalled();
-			expect( sent() ).toContainEqual( { type: UiMsg.Resume } );
+			expect( sent() ).toContainEqual( { type: EUiMsg.Resume } );
 
 			store.Actions.SelectScene( "coin-hunt" );
 			expect( sent() )
 				.toContainEqual(
-					{ type: UiMsg.SelectScene, sceneId: "coin-hunt" },
+					{ type: EUiMsg.SelectScene, sceneId: "coin-hunt" },
 				);
 		},
 	);
@@ -699,7 +699,7 @@ describe( "UiBridge", () => {
 		const { store, fromUi } = Make();
 		fromUi(
 			{
-				type: UiMsg.State,
+				type: EUiMsg.State,
 				patch: { hud: { visible: true, lines: ["x"], bars: [] } },
 			},
 		);
@@ -715,36 +715,36 @@ describe( "UiBridge", () => {
 			canvas.requestPointerLock = vi.fn(
 				() => Promise.resolve(),
 			) as never;
-			fromUi( { type: UiMsg.RequestPointerLock } );
+			fromUi( { type: EUiMsg.RequestPointerLock } );
 			expect( canvas.requestPointerLock ).toHaveBeenCalledTimes( 1 );
 
 			// older browsers return nothing
 			canvas.requestPointerLock = vi.fn( () => undefined ) as never;
-			fromUi( { type: UiMsg.RequestPointerLock } );
+			fromUi( { type: EUiMsg.RequestPointerLock } );
 
 			canvas.requestPointerLock = vi.fn(
 				() => Promise.reject(
 					new DOMException( "no", "NotAllowedError" ),
 				),
 			) as never;
-			fromUi( { type: UiMsg.RequestPointerLock } );
+			fromUi( { type: EUiMsg.RequestPointerLock } );
 			await Promise.resolve();
 			await Promise.resolve();
 			canvas.requestPointerLock = vi.fn( () => {
 				throw new Error( "not allowed" );
 			} ) as never;
-			fromUi( { type: UiMsg.RequestPointerLock } );
+			fromUi( { type: EUiMsg.RequestPointerLock } );
 			expect(
 				sent()
 					.filter(
 						( m ) => ( m as {
-							type: UiMsg;
-						} ).type === UiMsg.PointerLockFailed,
+							type: EUiMsg;
+						} ).type === EUiMsg.PointerLockFailed,
 					),
 			).toHaveLength( 2 );
 
 			document.exitPointerLock = vi.fn();
-			fromUi( { type: UiMsg.ExitPointerLock } );
+			fromUi( { type: EUiMsg.ExitPointerLock } );
 			expect( document.exitPointerLock ).toHaveBeenCalled();
 		},
 	);
@@ -754,7 +754,7 @@ describe( "UiBridge", () => {
 		const { fromUi, store } = Make();
 		store.State.documentScreens = true;
 		for ( const text of ["one", "two", "three", "four", "five"] ) {
-			fromUi( { type: UiMsg.Toast, message: text } );
+			fromUi( { type: EUiMsg.Toast, message: text } );
 		}
 		expect( store.State.toasts ).toEqual( ["two", "three", "four", "five"] );
 		vi.advanceTimersByTime( 4000 );
@@ -771,7 +771,7 @@ describe( "UiBridge", () => {
 		notify.create = create;
 		try {
 			const { fromUi } = Make();
-			fromUi( { type: UiMsg.Toast, message: "Hello" } );
+			fromUi( { type: EUiMsg.Toast, message: "Hello" } );
 			expect( create )
 				.toHaveBeenCalledWith(
 					expect.objectContaining( { message: "Hello" } ),
@@ -796,9 +796,9 @@ describe( "UiBridge", () => {
 				.toEqual(
 					expect.arrayContaining(
 						[
-							{ type: UiMsg.PointerLock, locked: true },
-							{ type: UiMsg.PointerLock, locked: false },
-							{ type: UiMsg.PointerLockFailed },
+							{ type: EUiMsg.PointerLock, locked: true },
+							{ type: EUiMsg.PointerLock, locked: false },
+							{ type: EUiMsg.PointerLockFailed },
 						],
 					),
 				);

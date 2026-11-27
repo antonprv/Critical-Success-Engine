@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { MenuMode } from "../../Workers/Common/CommonEnums";
+import { EMenuMode } from "../../Workers/Common/CommonEnums";
 import type { UiState } from "../../Workers/Protocol/UiProtocol";
 import type { DevConsole } from "../Diagnostics/Console/DevConsole";
 
@@ -76,7 +76,7 @@ export function LinkPageUi( store: PageStore, title: string ): void {
 		// the time of the click.
 		Resume: () => store.Actions.Resume(),
 		SelectScene: ( sceneId ) => store.Actions.SelectScene( sceneId ),
-		IsStartMenu: () => store.State.menu.mode === MenuMode.Start,
+		IsStartMenu: () => store.State.menu.mode === EMenuMode.Start,
 		Pause: () => store.Actions.Pause(),
 		SetTouchMode: ( enabled ) => store.Actions.SetTouchMode( enabled ),
 		UseDocumentScreens: () => {

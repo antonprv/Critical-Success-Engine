@@ -8,7 +8,7 @@ import type {
 	SceneInfo,
 	UiBar,
 } from "../../Workers/Protocol/UiProtocol";
-import { UiMsg } from "../../Workers/Common/CommonEnums";
+import { EUiMsg } from "../../Workers/Common/CommonEnums";
 
 /**
  * GameLogic's handle on the UI. HUD lines are keyed per owner and sent at most
@@ -38,7 +38,7 @@ export class UiService {
 	}
 
 	public PublishScenes( scenes: SceneInfo[] ): void {
-		this.PostInternal( { type: UiMsg.Scenes, scenes } );
+		this.PostInternal( { type: EUiMsg.Scenes, scenes } );
 	}
 
 	public LoadProgress(
@@ -46,7 +46,7 @@ export class UiService {
 		label: string,
 		fraction: number,
 	): void {
-		this.PostInternal( { type: UiMsg.LoadProgress, sceneId, label, fraction } );
+		this.PostInternal( { type: EUiMsg.LoadProgress, sceneId, label, fraction } );
 	}
 
 	/**
@@ -57,15 +57,15 @@ export class UiService {
 		sceneId: string,
 		cursor: CursorMode = "locked",
 	): void {
-		this.PostInternal( { type: UiMsg.LoadFinished, sceneId, cursor } );
+		this.PostInternal( { type: EUiMsg.LoadFinished, sceneId, cursor } );
 	}
 
 	public LoadFailed( sceneId: string, message: string ): void {
-		this.PostInternal( { type: UiMsg.LoadFailed, sceneId, message } );
+		this.PostInternal( { type: EUiMsg.LoadFailed, sceneId, message } );
 	}
 
 	public Toast( message: string ): void {
-		this.PostInternal( { type: UiMsg.Toast, message } );
+		this.PostInternal( { type: EUiMsg.Toast, message } );
 	}
 
 	/**
@@ -122,11 +122,11 @@ export class UiService {
 
 		if ( this._hudDirty ) {
 			this._hudDirty = false;
-			this.PostInternal( { type: UiMsg.Hud, lines: [...this._hud.values()] } );
+			this.PostInternal( { type: EUiMsg.Hud, lines: [...this._hud.values()] } );
 		}
 		if ( this._barsDirty ) {
 			this._barsDirty = false;
-			this.PostInternal( { type: UiMsg.Bars, bars: [...this._bars.values()] } );
+			this.PostInternal( { type: EUiMsg.Bars, bars: [...this._bars.values()] } );
 		}
 	}
 }

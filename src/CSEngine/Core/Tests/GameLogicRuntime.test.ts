@@ -34,7 +34,7 @@ import {
 	InputEvtType,
 	RenderMsg,
 	RendOpType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 
 
@@ -277,8 +277,8 @@ describe( "GameLogicRuntime", () => {
 		async () => {
 			await harness.BootToScene();
 
-			expect( harness.UiMessages( UiMsg.Scenes ) ).toHaveLength( 1 );
-			expect( harness.UiMessages( UiMsg.LoadFinished ) )
+			expect( harness.UiMessages( EUiMsg.Scenes ) ).toHaveLength( 1 );
+			expect( harness.UiMessages( EUiMsg.LoadFinished ) )
 				.toHaveLength( 1 );
 			expect( harness.runtime.Context.Scenes.CurrentSceneId )
 				.toBe( "bouncing-ball" );
@@ -311,7 +311,7 @@ describe( "GameLogicRuntime", () => {
 				.toBe( "bouncing-ball" );
 			expect( harness.runtime.Context.Physics.Failed ).toBe( true );
 			expect(
-				harness.UiMessages( UiMsg.Toast )
+				harness.UiMessages( EUiMsg.Toast )
 					.some(
 						( t ) => String( t["message"] )
 							.includes( "Physics failed to load" ),
@@ -323,7 +323,7 @@ describe( "GameLogicRuntime", () => {
 			// Scene switching keeps working (rendering + scripts), also without
 			// waiting for acks that cannot come.
 			harness.ui.Receive(
-				{ type: UiMsg.LoadScene, sceneId: "character-test" },
+				{ type: EUiMsg.LoadScene, sceneId: "character-test" },
 			);
 			await harness.Pump();
 			expect( harness.runtime.Context.Scenes.CurrentSceneId )
@@ -971,7 +971,7 @@ describe( "GameLogicRuntime", () => {
 			harness.ClearSent();
 
 			harness.ui.Receive(
-				{ type: UiMsg.LoadScene, sceneId: "character-test" },
+				{ type: EUiMsg.LoadScene, sceneId: "character-test" },
 			);
 			await harness.Pump();
 
@@ -1000,7 +1000,7 @@ describe( "GameLogicRuntime", () => {
 			expect(
 				commands.some( ( c ) => c.operation === PhysOpType.RemoveBody ),
 			).toBe( false );
-			expect( harness.UiMessages( UiMsg.LoadFinished ) )
+			expect( harness.UiMessages( EUiMsg.LoadFinished ) )
 				.toHaveLength( 2 );
 		},
 	);
@@ -1009,10 +1009,10 @@ describe( "GameLogicRuntime", () => {
 		beforeEach( async () => {
 			await harness.BootToScene();
 			harness.ui.Receive(
-				{ type: UiMsg.LoadScene, sceneId: "character-test" },
+				{ type: EUiMsg.LoadScene, sceneId: "character-test" },
 			);
 			await harness.Pump();
-			harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+			harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 			harness.ClearSent();
 		} );
 
@@ -1107,7 +1107,7 @@ describe( "GameLogicRuntime", () => {
 					[player(), pad.Id, 1],
 				);
 
-				const toast = harness.UiMessages( UiMsg.Toast );
+				const toast = harness.UiMessages( EUiMsg.Toast );
 				expect(
 					toast.some(
 						( t ) => String( t["message"] )
@@ -1116,7 +1116,7 @@ describe( "GameLogicRuntime", () => {
 				).toBe( true );
 
 				harness.ui.Receive(
-					{ type: UiMsg.SetCapture, enabled: false },
+					{ type: EUiMsg.SetCapture, enabled: false },
 				);
 				harness.runtime.HandleInput( { kind: 0, code: "KeyW" } );
 				harness.ClearSent();
@@ -1141,10 +1141,10 @@ describe( "GameLogicRuntime", () => {
 		beforeEach( async () => {
 			await harness.BootToScene();
 			harness.ui.Receive(
-				{ type: UiMsg.LoadScene, sceneId: "coin-hunt" },
+				{ type: EUiMsg.LoadScene, sceneId: "coin-hunt" },
 			);
 			await harness.Pump();
-			harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+			harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 			harness.ClearSent();
 		} );
 
@@ -1208,7 +1208,7 @@ describe( "GameLogicRuntime", () => {
 				expect( game().State ).toBe( CoinHuntState.Won );
 				expect( game().Collected ).toBe( 9 );
 				expect(
-					harness.UiMessages( UiMsg.Toast )
+					harness.UiMessages( EUiMsg.Toast )
 						.some(
 							( t ) => String( t["message"] )
 								.includes( "All coins collected" ),

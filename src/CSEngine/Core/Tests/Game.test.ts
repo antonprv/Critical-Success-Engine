@@ -68,7 +68,7 @@ import {
 import {
 	PhysOpType,
 	PhysQueryType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -185,7 +185,7 @@ describe( "sample scripts", () => {
 			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 			expect(
-				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
+				( t.uiMessages( EUiMsg.Hud )[0] as { lines: string[]; } ).lines,
 			)
 				.toEqual( ["one", "two"] );
 			const writes = vi.spyOn( t.engine.Ui, "SetHud" );
@@ -237,7 +237,7 @@ describe( "sample scripts", () => {
 			component.OnTriggerExit( b );
 			expect( zone.GetComponent( MeshRenderer )!.Color )
 				.toEqual( [0, 0, 1] );
-			expect( t.uiMessages( UiMsg.Toast ).map( ( m ) => m["message"] ) )
+			expect( t.uiMessages( EUiMsg.Toast ).map( ( m ) => m["message"] ) )
 				.toEqual(
 					[
 						"A entered Pad",
@@ -466,7 +466,7 @@ describe( "Coin Hunt scripts", () => {
 			expect( rules.State ).toBe( CoinHuntState.Playing );
 			rules.Collect();
 			expect( rules.State ).toBe( CoinHuntState.Won );
-			expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
+			expect( t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toBe(
 					"All coins collected in 15.0 s! Press R to play again.",
 				);
@@ -485,7 +485,7 @@ describe( "Coin Hunt scripts", () => {
 			rules.Collect();
 			expect( [rules.CoinsLeft(), rules.SecondsLeft()] )
 				.toEqual( [1, 42] );
-			const toasts = (): unknown[] => t.uiMessages( UiMsg.Toast )
+			const toasts = (): unknown[] => t.uiMessages( EUiMsg.Toast )
 				.map( ( m ) => m["message"] );
 			// no C# scripts here: asking fails, nothing is said
 			rules.Collect();
@@ -499,7 +499,7 @@ describe( "Coin Hunt scripts", () => {
 			};
 			again.rules.Collect();
 			again.rules.Collect();
-			expect( again.t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
+			expect( again.t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toContain( "All coins collected" );
 			const third = Game();
 			( third.rules as unknown as WithStreaks )._streaks = {
@@ -507,7 +507,7 @@ describe( "Coin Hunt scripts", () => {
 			};
 			third.rules.Collect();
 			third.rules.Collect();
-			expect( third.t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
+			expect( third.t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toBe( "Best streak: x3" );
 		},
 	);
@@ -521,7 +521,7 @@ describe( "Coin Hunt scripts", () => {
 			rules.TimeLeft = 0.5;
 			t.Frame( 1 );
 			expect( rules.State ).toBe( CoinHuntState.Lost );
-			expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
+			expect( t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toBe( "Time's up! Press R to try again." );
 			t.Frame( 5 );
 			expect( rules.TimeLeft ).toBe( 0 );
@@ -755,7 +755,7 @@ describe( "recipes", () => {
 		t.Step( [{ id: player.Id, pos: [1, 0, 0] }] );
 		expect( player.LegacyTransform.Position.ToTuple() )
 			.toEqual( [0, 1.2, 8] );
-		expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
+		expect( t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 			.toBe( "Ouch!" );
 	} );
 
@@ -950,11 +950,11 @@ describe( "guide examples", () => {
 			t.world.FlushLifecycle();
 			t.Frame( 0 );
 			t.engine.Ui.Flush( 1000 );
-			expect( t.uiMessages( UiMsg.Hud ) ).toEqual( [] );
+			expect( t.uiMessages( EUiMsg.Hud ) ).toEqual( [] );
 			t.Frame( 0.02 );
 			t.engine.Ui.Flush( 2000 );
 			expect(
-				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
+				( t.uiMessages( EUiMsg.Hud )[0] as { lines: string[]; } ).lines,
 			)
 				.toEqual( ["FPS: 50"] );
 		},
@@ -969,7 +969,7 @@ describe( "guide examples", () => {
 		t.Frame( 0.02 );
 		t.engine.Ui.Flush( 1000 );
 		expect(
-			( t.uiMessages( UiMsg.Hud ).at( -1 ) as { lines: string[]; } )
+			( t.uiMessages( EUiMsg.Hud ).at( -1 ) as { lines: string[]; } )
 				.lines,
 		)
 			.toEqual( ["C#: 2 a frame"] );
@@ -981,7 +981,7 @@ describe( "guide examples", () => {
 			Ent( "Greeter", [Comp( Greeter, { TargetName: "Nobody" } )] ),
 		);
 		t.world.FlushLifecycle();
-		expect( t.uiMessages( UiMsg.Toast )[0]!["message"] )
+		expect( t.uiMessages( EUiMsg.Toast )[0]!["message"] )
 			.toBe( "Greeter: nobody called \"Nobody\" here" );
 
 		t.world.Spawn(
@@ -989,7 +989,7 @@ describe( "guide examples", () => {
 		);
 		t.world.Spawn( Ent( "Greeter 2", [Comp( Greeter )] ) );
 		t.world.FlushLifecycle();
-		expect( t.uiMessages( UiMsg.Toast )[1]!["message"] )
+		expect( t.uiMessages( EUiMsg.Toast )[1]!["message"] )
 			.toBe( "Greeter 2 sees Player at (1.00, -3.00, 2.00)" );
 	} );
 
@@ -1005,10 +1005,10 @@ describe( "guide examples", () => {
 		expect( health.Current ).toBe( 0 );
 		t.Frame();
 		t.engine.Ui.Flush( 1000 );
-		expect( t.uiMessages( UiMsg.Bars )[0] )
+		expect( t.uiMessages( EUiMsg.Bars )[0] )
 			.toEqual(
 				{
-					type: UiMsg.Bars,
+					type: EUiMsg.Bars,
 					bars: [{ id: "hp", label: "HP 0/100", value: 0 }],
 				},
 			);
@@ -1082,7 +1082,7 @@ describe( "guide examples", () => {
 			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 			expect(
-				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
+				( t.uiMessages( EUiMsg.Hud )[0] as { lines: string[]; } ).lines,
 			)
 				.toEqual( ["Range: -"] );
 		},

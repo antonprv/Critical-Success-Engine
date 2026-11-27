@@ -112,7 +112,7 @@ describe( "the game logic without the CSharpScripting module", () => {
 		const { Harness } = await import( "./Harness" );
 		const { SceneRegistry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
 		const { Logger } = await import( "../Source/Logging/Logger" );
-		const { UiMsg } = await import( "../Source/Workers/Common/CommonEnums" );
+		const { EUiMsg } = await import( "../Source/Workers/Common/CommonEnums" );
 		const exceptions = vi.spyOn( Logger, "LogException" ).mockImplementation( () => undefined );
 		const load = vi.fn();
 		const harness = new Harness(
@@ -126,7 +126,7 @@ describe( "the game logic without the CSharpScripting module", () => {
 		expect( harness.runtime.Context.Scripts ).toBeNull();
 		expect( ( exceptions.mock.calls[0]![0] as Error ).message )
 			.toMatch( /^Running C# components is part of the engine's CSharpScripting module/ );
-		expect( harness.UiMessages( UiMsg.Toast ).some( ( t ) => String( t["message"] ).includes( "C# scripts failed to load" ) ) )
+		expect( harness.UiMessages( EUiMsg.Toast ).some( ( t ) => String( t["message"] ).includes( "C# scripts failed to load" ) ) )
 			.toBe( true );
 		vi.doUnmock( "virtual:cse/part/CSharpGameLogic" );
 	} );

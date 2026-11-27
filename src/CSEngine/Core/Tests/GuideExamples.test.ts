@@ -35,7 +35,7 @@ import {
 import {
 	PhysOpType,
 	RenderMsg,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
 
@@ -48,7 +48,7 @@ async function Boot(
 		),
 	);
 	await harness.BootToScene();
-	harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+	harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 	harness.ClearSent();
 	return harness;
 }
@@ -234,7 +234,7 @@ describe( "guide 04: physics", () => {
 				{ type: RenderMsg.FrameRequest, frameId: 1 },
 			);
 
-			const hud = ( harness.UiMessages( UiMsg.Hud ) as unknown as {
+			const hud = ( harness.UiMessages( EUiMsg.Hud ) as unknown as {
 				lines: string[];
 			}[] ).flatMap( ( m ) => m.lines );
 			expect( hud ).toContain( "Range: 7.5 m" );

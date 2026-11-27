@@ -29,7 +29,7 @@ import { Logger } from "../Source/Logging/Logger";
 import {
 	InputEvtType,
 	RenderMsg,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { HarnessInput } from "./InputFixture";
 import { ScriptsWasmUrl } from "../Source/Workers/Common/ScriptsWasmUrl";
@@ -305,7 +305,7 @@ describe( "C# components in the game logic runtime", () => {
 				.toEqual( [5, 6, 7] );
 			expect( cart.LegacyTransform.Rotation.Y ).toBe( 1 );
 			expect(
-				harness.UiMessages( UiMsg.Toast ).map( ( t ) => t["message"] ),
+				harness.UiMessages( EUiMsg.Toast ).map( ( t ) => t["message"] ),
 			)
 				.toContain( "hello" );
 			expect( infos ).toHaveBeenCalledWith( "[C#] i" );
@@ -419,7 +419,7 @@ describe( "C# components in the game logic runtime", () => {
 					"[GameLogicRuntime] the C# scripts failed to load:",
 				);
 			expect(
-				harness.UiMessages( UiMsg.Toast )
+				harness.UiMessages( EUiMsg.Toast )
 					.some(
 						( t ) => String( t["message"] )
 							.includes( "C# scripts failed to load" ),
@@ -500,7 +500,7 @@ describe(
 				const stream = harness.runtime.Context.Stream;
 				stream.Publish( "Ball.Landed", { Count: 2, Height: 3.25 } );
 				expect(
-					harness.UiMessages( UiMsg.Toast )
+					harness.UiMessages( EUiMsg.Toast )
 						.map( ( t ) => t["message"] ),
 				)
 					.toContain( "Landing 2, from 3.3 m" );

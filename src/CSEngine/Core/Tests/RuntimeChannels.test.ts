@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ChannelHub } from "../Source/Engine/Core/Channels";
-import { UiMsg } from "../Source/Workers/Common/CommonEnums";
+import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { CreateRegistry, Harness } from "./Harness";
 import type { StreamBatch } from "@cse/datastream";
 import { ChannelBatch, ReadChannelBatch } from "./ChannelBatches";
@@ -20,7 +20,7 @@ describe( "plugin channels in the game logic runtime", () => {
 			await Promise.resolve(); // a batch goes at the end of the run
 			const batches = harness.ui.sent
 				.filter(
-					( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Channel,
+					( m ) => ( m as { type: EUiMsg; } ).type === EUiMsg.Channel,
 				)
 				.map(
 					( m ) => ReadChannelBatch(
@@ -34,7 +34,7 @@ describe( "plugin channels in the game logic runtime", () => {
 			channels.On( "ui", handler );
 			harness.ui.Receive(
 				{
-					type: UiMsg.Channel,
+					type: EUiMsg.Channel,
 					batch: ChannelBatch( [["ui", { op: "event" }]] ),
 				},
 			);

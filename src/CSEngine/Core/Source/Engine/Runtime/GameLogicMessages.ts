@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { GameLogicMsg, UiMsg } from "../../Workers/Common/CommonEnums";
+import { GameLogicMsg, EUiMsg } from "../../Workers/Common/CommonEnums";
 import type { InputEvent, MainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
@@ -40,13 +40,13 @@ export function DispatchUiMessage(
 	input: Pick<InputService, "CapturePlayerInput">,
 ): void {
 	switch ( message.type ) {
-		case UiMsg.Channel:
+		case EUiMsg.Channel:
 			channels.Receive( message.batch );
 			break;
-		case UiMsg.LoadScene:
+		case EUiMsg.LoadScene:
 			void scenes.Load( message.sceneId );
 			break;
-		case UiMsg.SetCapture:
+		case EUiMsg.SetCapture:
 			input.CapturePlayerInput = message.enabled;
 			break;
 	}

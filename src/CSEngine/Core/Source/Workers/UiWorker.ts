@@ -12,7 +12,7 @@ import type {
 	UiToGameLogicMessage,
 	UiToMainMessage,
 } from "./Protocol/UiProtocol";
-import { UiMsg } from "./Common/CommonEnums";
+import { EUiMsg } from "./Common/CommonEnums";
 import { WorkerScope } from "./Common/WorkerScope";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
@@ -24,8 +24,8 @@ const mainThread = WorkerScope();
 
 let controller: UiController | null = null;
 
-function Moved( message: { type: UiMsg; } ): ArrayBuffer[] {
-	return message.type === UiMsg.Channel
+function Moved( message: { type: EUiMsg; } ): ArrayBuffer[] {
+	return message.type === EUiMsg.Channel
 		? BatchBuffers( ( message as ChannelMessage ).batch )
 		: [];
 }
@@ -33,7 +33,7 @@ function Moved( message: { type: UiMsg; } ): ArrayBuffer[] {
 self.onmessage = ( event: MessageEvent<MainToUiMessage> ) => {
 	const message = event.data;
 
-	if ( message.type === UiMsg.Init ) {
+	if ( message.type === EUiMsg.Init ) {
 		const gameLogicPort = message.gameLogicPort;
 		// a plugins' batch passed on: its buffers moved, not copied
 		const created = new UiController(

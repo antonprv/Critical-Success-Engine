@@ -15,12 +15,12 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
 	GameLogicMsg,
 	InputEvtType,
-	MenuMode,
+	EMenuMode,
 	PhysOpType,
 	PhysState,
 	RenderMsg,
 	RendOpType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { UiController } from "../Source/Workers/Ui/UiController";
 import { FakePort, Harness, tick } from "./Harness";
@@ -36,8 +36,8 @@ const Scene = ( id: string, entities: ReturnType<typeof Ent>[] = [] ) => ( {
 	description: "",
 	entities,
 } );
-const messages = ( port: FakePort, type: UiMsg ) => ( port.sent as {
-	type: UiMsg;
+const messages = ( port: FakePort, type: EUiMsg ) => ( port.sent as {
+	type: EUiMsg;
 }[] ).filter( ( m ) => m.type === type ) as unknown as Record<
 	string,
 	unknown
@@ -52,7 +52,7 @@ describe( "GameLogicRuntime - the corners", () => {
 				new SceneRegistry().Register( Scene( "a" ) ),
 			);
 			await harness.BootToScene();
-			harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+			harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 
 			harness.runtime.HandleMainMessage(
 				{
@@ -96,9 +96,9 @@ describe( "GameLogicRuntime - the corners", () => {
 			new SceneRegistry().Register( Scene( "a" ) ),
 		);
 		await harness.BootToScene();
-		const loads = messages( harness.ui, UiMsg.LoadFinished ).length;
+		const loads = messages( harness.ui, EUiMsg.LoadFinished ).length;
 		await harness.runtime.Boot();
-		expect( messages( harness.ui, UiMsg.LoadFinished ) )
+		expect( messages( harness.ui, EUiMsg.LoadFinished ) )
 			.toHaveLength( loads );
 	} );
 
@@ -107,7 +107,7 @@ describe( "GameLogicRuntime - the corners", () => {
 		async () => {
 			const harness = new Harness( new SceneRegistry() );
 			await harness.runtime.Boot();
-			expect( messages( harness.ui, UiMsg.LoadFailed )[0] )
+			expect( messages( harness.ui, EUiMsg.LoadFailed )[0] )
 				.toMatchObject( { message: "No scenes are registered." } );
 		},
 	);
@@ -122,14 +122,14 @@ describe( "GameLogicRuntime - the corners", () => {
 			const boot = harness.runtime.Boot();
 			await tick();
 			expect(
-				messages( harness.ui, UiMsg.LoadProgress )
+				messages( harness.ui, EUiMsg.LoadProgress )
 					.map( ( m ) => m["label"] ),
 			).toEqual( ["Starting renderer…"] );
 
 			harness.render.Receive( { type: RenderMsg.Ready } );
 			await tick();
 			expect(
-				messages( harness.ui, UiMsg.LoadProgress ).at( -1 )!["label"],
+				messages( harness.ui, EUiMsg.LoadProgress ).at( -1 )!["label"],
 			)
 				.toContain( "Starting physics" );
 
@@ -173,7 +173,7 @@ describe( "GameLogicRuntime - the corners", () => {
 		harness.physics.Receive( { state: PhysState.Failed, message: "404" } );
 		await harness.Pump();
 		await boot;
-		expect( messages( harness.ui, UiMsg.Toast )[0]!["message"] )
+		expect( messages( harness.ui, EUiMsg.Toast )[0]!["message"] )
 			.toContain( "Physics failed to load" );
 	} );
 
@@ -226,7 +226,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			expect( probe.steps ).toBe( 1 );
 
 			// loading starts (synchronously up to its first await)
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "b" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "b" } );
 			expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
 			harness.Step( [] );
 			expect( probe.steps ).toBe( 1 );
@@ -245,7 +245,7 @@ describe( "GameLogicRuntime - the corners", () => {
 			await harness.BootToScene();
 			harness.ClearSent();
 
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "b" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "b" } );
 			harness.render.Receive(
 				{ type: RenderMsg.FrameRequest, frameId: 41 },
 			);
@@ -338,7 +338,7 @@ describe( "SceneManager - an SDF scene", () => {
 			const world = harness.runtime.Context.World;
 
 			expect(
-				messages( harness.ui, UiMsg.LoadProgress ).at( -1 )!["label"],
+				messages( harness.ui, EUiMsg.LoadProgress ).at( -1 )!["label"],
 			).toBe( "Building the SDF world…" );
 			expect( world.FindByName( "A" ) ).toBeUndefined();
 
@@ -375,7 +375,7 @@ describe( "SceneManager - an SDF scene", () => {
 		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
 		expect( harness.runtime.Context.World.FindByName( "A" ) )
 			.toBeUndefined();
-		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+		expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 			.toMatchObject( { message: "The SDF world failed to load: HTTP 404" } );
 		expect( log.error.mock.calls.some(
 			( c ) => String( c[0] ).includes( "HTTP 404" ),
@@ -411,8 +411,8 @@ describe( "SceneManager - an SDF scene", () => {
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
 		expect( harness.runtime.Context.World.FindByName( "A" ) )
 			.toBeUndefined();
-		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 0 );
-		expect( messages( harness.ui, UiMsg.LoadProgress ).at( -1 ) )
+		expect( messages( harness.ui, EUiMsg.LoadFinished ) ).toHaveLength( 0 );
+		expect( messages( harness.ui, EUiMsg.LoadProgress ).at( -1 ) )
 			.toMatchObject( { label: "Still building the SDF world…" } );
 		harness.sdf.Receive( { Type: "loaded", Epoch: 1, Error: null } );
 		harness.sdf.Receive( { Type: "meshed", Epoch: 1 } );
@@ -448,7 +448,7 @@ describe( "SceneManager - an SDF scene", () => {
 		await vi.advanceTimersByTimeAsync( 1_000 );
 		harness.AckSyncs();
 		await boot;
-		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+		expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 			.toMatchObject( { message: "The SDF world did not become ready in time." } );
 		expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
@@ -476,7 +476,7 @@ describe( "SceneManager - an SDF scene", () => {
 				await vi.advanceTimersByTimeAsync( 31_000 );
 				expect( harness.runtime.Context.World.FindByName( "A" ) )
 					.toBeUndefined();
-				const progress = messages( harness.ui, UiMsg.LoadProgress );
+				const progress = messages( harness.ui, EUiMsg.LoadProgress );
 				expect( progress.at( -1 ) ).toMatchObject( {
 					label: "Still preparing the SDF view…",
 				} );
@@ -496,7 +496,7 @@ describe( "SceneManager - an SDF scene", () => {
 			// The final barrier has the same deadline after startup.
 			await vi.advanceTimersByTimeAsync( 30_000 );
 			await boot;
-			expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+			expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 				.toMatchObject( { message: "The SDF view did not become ready in time." } );
 			expect( harness.runtime.Context.Scenes.CurrentSceneId ).toBeNull();
 			expect( harness.runtime.Context.World.FindByName( "A" ) )
@@ -603,11 +603,11 @@ describe( "SceneManager - the corners", () => {
 		} );
 		expect( harness.runtime.Context.World.FindByName( "B" ) ).toBeDefined();
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
-		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 0 );
+		expect( messages( harness.ui, EUiMsg.LoadFinished ) ).toHaveLength( 0 );
 		harness.render.Receive( { type: RenderMsg.SyncAck, token: shaderSync!.token } );
 		await loading;
 		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
-		expect( messages( harness.ui, UiMsg.LoadFinished ) ).toHaveLength( 1 );
+		expect( messages( harness.ui, EUiMsg.LoadFinished ) ).toHaveLength( 1 );
 	} );
 
 	it( "an unknown scene id is reported, not loaded", async () => {
@@ -616,7 +616,7 @@ describe( "SceneManager - the corners", () => {
 		);
 		await harness.BootToScene();
 		await harness.runtime.Context.Scenes.Load( "nope" );
-		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+		expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 			.toMatchObject(
 				{ sceneId: "nope", message: "Unknown scene \"nope\"." },
 			);
@@ -680,14 +680,14 @@ describe( "SceneManager - the corners", () => {
 			const harness = new Harness( registry );
 			await harness.BootToScene();
 
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "bad" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "bad" } );
 			await harness.Pump();
-			expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+			expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 				.toMatchObject( { sceneId: "bad", message: "bad component" } );
 			expect( log.error ).toHaveBeenCalled();
 			expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
 
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "good" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "good" } );
 			await harness.Pump();
 			expect( harness.runtime.Context.Scenes.CurrentSceneId )
 				.toBe( "good" );
@@ -706,9 +706,9 @@ describe( "SceneManager - the corners", () => {
 				.Register( Scene( "bad", [Ent( "X", [Comp( Strange )] )] ) ),
 		);
 		await harness.BootToScene();
-		harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "bad" } );
+		harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "bad" } );
 		await harness.Pump();
-		expect( messages( harness.ui, UiMsg.LoadFailed ).at( -1 ) )
+		expect( messages( harness.ui, EUiMsg.LoadFailed ).at( -1 ) )
 			.toMatchObject( { message: "just text" } );
 	} );
 
@@ -721,7 +721,7 @@ describe( "SceneManager - the corners", () => {
 			new SceneRegistry().Register( Scene( "big", entities ) ),
 		);
 		await harness.BootToScene();
-		const labels = messages( harness.ui, UiMsg.LoadProgress )
+		const labels = messages( harness.ui, EUiMsg.LoadProgress )
 			.map( ( m ) => String( m["label"] ) );
 		expect(
 			labels.some( ( l ) => l.startsWith( "Creating entities (8/20)" ) ),
@@ -749,12 +749,12 @@ describe( "UiController - the corners", () => {
 			+ "the 'paused' menu rather than the start menu",
 		() => {
 			const { ui } = Controller();
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: true } );
 			ui.OnGameLogicMessage(
-				{ type: UiMsg.LoadFailed, sceneId: "x", message: "boom" },
+				{ type: EUiMsg.LoadFailed, sceneId: "x", message: "boom" },
 			);
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Paused } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Paused } );
 		},
 	);
 
@@ -766,9 +766,9 @@ describe( "UiController - the corners", () => {
 			const before = JSON.stringify( ui.State );
 			toMain.length = 0;
 			ui.OnMainMessage(
-				{ type: UiMsg.Init, gameLogicPort: {} as MessagePort },
+				{ type: EUiMsg.Init, gameLogicPort: {} as MessagePort },
 			);
-			ui.OnMainMessage( { type: UiMsg.Resume } );
+			ui.OnMainMessage( { type: EUiMsg.Resume } );
 			expect( JSON.stringify( ui.State ) ).toBe( before );
 			expect( toMain ).toEqual( [] );
 			expect( toGame ).toEqual( [] );
@@ -782,13 +782,13 @@ describe( "UiController - the corners", () => {
 			const { ui } = Controller();
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.LoadProgress,
+					type: EUiMsg.LoadProgress,
 					sceneId: "x",
 					label: "…",
 					fraction: 0.1,
 				},
 			);
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 			expect( ui.State.menu.visible ).toBe( false );
 		},
 	);

@@ -54,7 +54,7 @@ import {
 	PhysState,
 	RenderMsg,
 	RendOpType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -187,11 +187,11 @@ export class Harness {
 		return this.physics.sent.flatMap( ( _, i ) => this.PhysicsBatchInternal( i ) );
 	}
 
-	public UiMessages( type: UiMsg ): {
-		type: UiMsg;
+	public UiMessages( type: EUiMsg ): {
+		type: EUiMsg;
 		[key: string]: unknown;
 	}[] {
-		return ( this.ui.sent as { type: UiMsg; }[] ).filter(
+		return ( this.ui.sent as { type: EUiMsg; }[] ).filter(
 			( m ) => m.type === type,
 		);
 	}

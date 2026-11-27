@@ -154,7 +154,7 @@ export const enum SoundAction {
  * Message types between the main thread, UiWorker and GameLogic
  * (UiProtocol.ts).
  */
-export const enum UiMsg {
+export const enum EUiMsg {
 	// main -> UiWorker
 	Init = 0,
 	PointerLock,
@@ -232,7 +232,13 @@ export const enum AudioMsg {
  * Which variant of the menu is shown: before the first Play, or after the
  * player released the mouse.
  */
-export const enum MenuMode {
+export const enum EMenuMode {
 	Start = 0,
 	Paused,
 }
+
+/** @deprecated Use EUiMsg. */
+export { EUiMsg as UiMsg };
+
+/** @deprecated Use EMenuMode. */
+export { EMenuMode as MenuMode };

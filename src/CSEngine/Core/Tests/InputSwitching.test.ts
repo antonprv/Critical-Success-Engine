@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { UiMsg } from "../Source/Workers/Common/CommonEnums";
+import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
 import type { StreamBatch } from "@cse/datastream";
 import {
@@ -59,7 +59,7 @@ describe( "switching input manifests with the game (level 1)", () => {
 			).toEqual( ["FirstPerson", "OnFoot"] );
 			expect( harness.runtime.Input.Map.Codes( "Fire" ) )
 				.toEqual( ["Mouse0", "Pad:RT"] );
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "plain" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "plain" } );
 			await harness.Pump();
 			expect( harness.runtime.Input.System.ActiveManifest )
 				.toBe( "Tests" );
@@ -72,10 +72,10 @@ describe( "switching input manifests with the game (level 1)", () => {
 		async () => {
 			const harness = Project();
 			await harness.BootToScene();
-			harness.ui.Receive( { type: UiMsg.LoadScene, sceneId: "broken" } );
+			harness.ui.Receive( { type: EUiMsg.LoadScene, sceneId: "broken" } );
 			await harness.Pump();
 			expect(
-				harness.UiMessages( UiMsg.LoadFailed )
+				harness.UiMessages( EUiMsg.LoadFailed )
 					.map( ( m ) => m["message"] ),
 			).toEqual( ["The project has no input manifest \"Ghost\""] );
 			// what was in use stays
@@ -151,10 +151,10 @@ describe( "the controls screen's channel in the runtime", () => {
 			);
 			await harness.BootToScene();
 			// the page took the engine's first batch: the next may go
-			harness.ui.Receive( { type: UiMsg.Channel, batch: ChannelAck() } );
+			harness.ui.Receive( { type: EUiMsg.Channel, batch: ChannelAck() } );
 			harness.ui.Receive(
 				{
-					type: UiMsg.Channel,
+					type: EUiMsg.Channel,
 					batch: ChannelBatch( [["input", { op: "request" }]] ),
 				},
 			);
@@ -162,12 +162,12 @@ describe( "the controls screen's channel in the runtime", () => {
 			for ( let i = 0; i < 3; i++ ) {
 				await Promise.resolve();
 				harness.ui.Receive(
-					{ type: UiMsg.Channel, batch: ChannelAck() },
+					{ type: EUiMsg.Channel, batch: ChannelAck() },
 				);
 			}
 			const answer = harness.ui.sent
 				.filter(
-					( m ) => ( m as { type: UiMsg; } ).type === UiMsg.Channel,
+					( m ) => ( m as { type: EUiMsg; } ).type === EUiMsg.Channel,
 				)
 				.flatMap(
 					( m ) => ReadChannelBatch(

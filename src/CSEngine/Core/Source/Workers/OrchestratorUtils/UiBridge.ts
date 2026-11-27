@@ -7,7 +7,7 @@ import { Notify } from "quasar";
 import type { UiActions, UiStore } from "../../Ui/UiStore";
 import type { MainToUiMessage, UiToMainMessage } from "../Protocol/UiProtocol";
 import type { GameWorkers } from "./GameWorkers";
-import { UiMsg } from "../Common/CommonEnums";
+import { EUiMsg } from "../Common/CommonEnums";
 
 /**
  * Main-thread end of the UI worker: applies its state patches to the Vue store,
@@ -46,7 +46,7 @@ export class UiBridge implements UiActions {
 		this._channels = channels;
 		channels.ConnectBatched(
 			( batch ) => workers.UiWorker.postMessage(
-				{ type: UiMsg.Channel, batch },
+				{ type: EUiMsg.Channel, batch },
 				BatchBuffers( batch ),
 			),
 		);
@@ -54,14 +54,14 @@ export class UiBridge implements UiActions {
 		document.addEventListener( "pointerlockchange", () => {
 			this.SendInternal(
 				{
-					type: UiMsg.PointerLock,
+					type: EUiMsg.PointerLock,
 					locked: document.pointerLockElement === this._canvas,
 				},
 			);
 		} );
 		document.addEventListener(
 			"pointerlockerror",
-			() => this.SendInternal( { type: UiMsg.PointerLockFailed } ),
+			() => this.SendInternal( { type: EUiMsg.PointerLockFailed } ),
 		);
 		// Esc while playing a free-cursor scene: no pointer lock for the
 		// browser to release, so the page asks for the menu.
@@ -73,7 +73,7 @@ export class UiBridge implements UiActions {
 				|| this._touch )
 					&& !state.menu.visible
 					&& !state.loading.visible ) {
-				this.SendInternal( { type: UiMsg.Pause } );
+				this.SendInternal( { type: EUiMsg.Pause } );
 			}
 		} );
 	}
@@ -84,19 +84,19 @@ export class UiBridge implements UiActions {
 
 	private OnMessageInternal( message: UiToMainMessage ): void {
 		switch ( message.type ) {
-			case UiMsg.State:
+			case EUiMsg.State:
 				this._store.ApplyPatch( message.patch );
 				break;
-			case UiMsg.RequestPointerLock:
+			case EUiMsg.RequestPointerLock:
 				this.RequestPointerLockInternal();
 				break;
-			case UiMsg.ExitPointerLock:
+			case EUiMsg.ExitPointerLock:
 				document.exitPointerLock();
 				break;
-			case UiMsg.Channel:
+			case EUiMsg.Channel:
 				this._channels.Receive( message.batch );
 				break;
-			case UiMsg.Toast:
+			case EUiMsg.Toast:
 				if ( this._store.State.documentScreens ) {
 					this.ShowToastInternal( message.message );
 				}
@@ -139,11 +139,11 @@ export class UiBridge implements UiActions {
 
 			if ( result instanceof Promise ) {
 				result.catch(
-					() => this.SendInternal( { type: UiMsg.PointerLockFailed } ),
+					() => this.SendInternal( { type: EUiMsg.PointerLockFailed } ),
 				);
 			}
 		} catch {
-			this.SendInternal( { type: UiMsg.PointerLockFailed } );
+			this.SendInternal( { type: EUiMsg.PointerLockFailed } );
 		}
 	}
 
@@ -155,20 +155,20 @@ export class UiBridge implements UiActions {
 		if ( this._store.State.cursor !== "free" && !this._touch ) {
 			this.RequestPointerLockInternal();
 		}
-		this.SendInternal( { type: UiMsg.Resume } );
+		this.SendInternal( { type: EUiMsg.Resume } );
 	}
 
 	public Pause(): void {
-		this.SendInternal( { type: UiMsg.Pause } );
+		this.SendInternal( { type: EUiMsg.Pause } );
 	}
 
 	public SetTouchMode( enabled: boolean ): void {
 		this._touch = enabled;
-		this.SendInternal( { type: UiMsg.SetTouch, enabled } );
+		this.SendInternal( { type: EUiMsg.SetTouch, enabled } );
 	}
 
 	public SelectScene( sceneId: string ): void {
-		this.SendInternal( { type: UiMsg.SelectScene, sceneId } );
+		this.SendInternal( { type: EUiMsg.SelectScene, sceneId } );
 	}
 
 	//#endregion

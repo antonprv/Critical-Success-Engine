@@ -45,7 +45,7 @@ import {
 	PhysOpType,
 	PhysQueryType,
 	RendOpType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -1039,7 +1039,7 @@ describe( "MoverComponent", () => {
 			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 
-			const lines = ( t.uiMessages( UiMsg.Hud )
+			const lines = ( t.uiMessages( EUiMsg.Hud )
 				.at( -1 ) as { lines: string[]; } ).lines;
 			expect( lines ).toContain( "Mode: QuakeStrafeDoom2016" );
 			const speed = lines.find( ( l ) => l.startsWith( "Speed: " ) )!;
@@ -1060,7 +1060,7 @@ describe( "MoverComponent", () => {
 				t.Frame();
 				t.engine.Ui.Flush( 1000 );
 				expect(
-					( t.uiMessages( UiMsg.Hud )
+					( t.uiMessages( EUiMsg.Hud )
 						.at( -1 ) as { lines: string[]; } ).lines,
 				).toContain( "Floor: yes" );
 
@@ -1071,7 +1071,7 @@ describe( "MoverComponent", () => {
 				mover.SetNoclip( true );
 				t.Frame();
 				t.engine.Ui.Flush( 2000 );
-				const lines = ( t.uiMessages( UiMsg.Hud )
+				const lines = ( t.uiMessages( EUiMsg.Hud )
 					.at( -1 ) as { lines: string[]; } ).lines;
 				expect( lines ).toContain( "Floor: air" );
 				expect( lines )
@@ -1084,7 +1084,7 @@ describe( "MoverComponent", () => {
 			Level( t, { ShowHud: false } );
 			t.Frame();
 			t.engine.Ui.Flush( 1000 );
-			expect( t.uiMessages( UiMsg.Hud ) ).toEqual( [] );
+			expect( t.uiMessages( EUiMsg.Hud ) ).toEqual( [] );
 		} );
 	} );
 } );

@@ -35,7 +35,7 @@ import { Harness, tick } from "./Harness";
 import {
 	PhysOpType,
 	RenderMsg,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 
 const DoorShape = Shapes.Box( 4, 4, 0.4 );
@@ -82,7 +82,7 @@ describe( "recipes (guide 08)", () => {
 			} );
 			harness = new Harness( registry );
 			await harness.BootToScene();
-			harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+			harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 			harness.ClearSent();
 		} );
 
@@ -250,7 +250,7 @@ describe( "recipes (guide 08)", () => {
 				} );
 				const harness = new Harness( registry );
 				await harness.BootToScene();
-				harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+				harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 				harness.ClearSent();
 
 				const id = harness.runtime.Context.World.FindByName(
@@ -314,7 +314,7 @@ describe( "recipes (guide 08)", () => {
 			} );
 			harness = new Harness( registry );
 			await harness.BootToScene();
-			harness.ui.Receive( { type: UiMsg.SetCapture, enabled: true } );
+			harness.ui.Receive( { type: EUiMsg.SetCapture, enabled: true } );
 			harness.ClearSent();
 			player = harness.runtime.Context.World.FindByName( "Player" )!.Id;
 			pad = harness.runtime.Context.World.FindByName( "Pad" )!.Id;

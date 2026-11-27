@@ -12,7 +12,7 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { GameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
-import { UiMsg } from "../Source/Workers/Common/CommonEnums";
+import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
@@ -350,7 +350,7 @@ it(
 		expect( World.Get( existing.Id ) ).toBe( existing );
 		expect( Scenes.IsLoading ).toBe( false );
 		expect( ui.sent ).toContainEqual( {
-			type: UiMsg.LoadFailed, sceneId: "arena",
+			type: EUiMsg.LoadFailed, sceneId: "arena",
 			message: "Invalid authored map",
 		} );
 	},

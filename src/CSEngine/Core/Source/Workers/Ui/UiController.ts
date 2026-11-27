@@ -10,7 +10,7 @@ import {
 	type UiToGameLogicMessage,
 	type UiToMainMessage,
 } from "../Protocol/UiProtocol";
-import { MenuMode, UiMsg } from "../Common/CommonEnums";
+import { EMenuMode, EUiMsg } from "../Common/CommonEnums";
 
 export const enum EUiPhase {
 	/** Waiting for the first scene to finish loading. */
@@ -81,12 +81,12 @@ export class UiController {
 
 	public OnGameLogicMessage( message: GameLogicToUiMessage ): void {
 		switch ( message.type ) {
-			case UiMsg.Channel:
+			case EUiMsg.Channel:
 				// a plugin's message: passed on as it is
 				this._toMain( message );
 				break;
 
-			case UiMsg.Scenes:
+			case EUiMsg.Scenes:
 				this._state.menu = {
 					...this._state.menu,
 					scenes: message.scenes,
@@ -94,7 +94,7 @@ export class UiController {
 				this.PushStateInternal( { menu: this._state.menu } );
 				break;
 
-			case UiMsg.LoadProgress:
+			case EUiMsg.LoadProgress:
 				if ( this._phase !== EUiPhase.Booting ) {
 					this._phase = EUiPhase.Loading;
 				}
@@ -106,29 +106,29 @@ export class UiController {
 				this.PushStateInternal( { loading: this._state.loading } );
 				break;
 
-			case UiMsg.LoadFinished:
+			case EUiMsg.LoadFinished:
 				this.OnLoadFinishedInternal(
 					message.sceneId,
 					message.cursor ?? "locked",
 				);
 				break;
 
-			case UiMsg.LoadFailed:
+			case EUiMsg.LoadFailed:
 				this.OnLoadFailedInternal( message.message );
 				break;
 
-			case UiMsg.Hud:
+			case EUiMsg.Hud:
 				this._state.hud = { ...this._state.hud, lines: message.lines };
 				this.PushStateInternal( { hud: this._state.hud } );
 				break;
 
-			case UiMsg.Bars:
+			case EUiMsg.Bars:
 				this._state.hud = { ...this._state.hud, bars: message.bars };
 				this.PushStateInternal( { hud: this._state.hud } );
 				break;
 
-			case UiMsg.Toast:
-				this._toMain( { type: UiMsg.Toast, message: message.message } );
+			case EUiMsg.Toast:
+				this._toMain( { type: EUiMsg.Toast, message: message.message } );
 				break;
 		}
 	}
@@ -148,13 +148,13 @@ export class UiController {
 			// The cursor stays visible: nothing to ask the browser for. A mouse
 			// still held from the last scene goes.
 			if ( this._locked ) {
-				this._toMain( { type: UiMsg.ExitPointerLock } );
+				this._toMain( { type: EUiMsg.ExitPointerLock } );
 			}
 			if ( this._hasPlayed ) {
 				this.PlayWithFreeCursorInternal();
 			}
 			else {
-				this.ShowMenuInternal( MenuMode.Start );
+				this.ShowMenuInternal( EMenuMode.Start );
 			}
 			return;
 		}
@@ -165,16 +165,16 @@ export class UiController {
 			this._phase = EUiPhase.Playing;
 		} else {
 			this._phase = EUiPhase.AwaitingLock;
-			this._toMain( { type: UiMsg.RequestPointerLock } );
+			this._toMain( { type: EUiMsg.RequestPointerLock } );
 		}
 	}
 
 	private OnLoadFailedInternal( reason: string ): void {
 		this._state.loading = { visible: false, label: "", fraction: 0 };
-		this.ShowMenuInternal( this._hasPlayed ? MenuMode.Paused : MenuMode.Start );
+		this.ShowMenuInternal( this._hasPlayed ? EMenuMode.Paused : EMenuMode.Start );
 		this.PushStateInternal( { loading: this._state.loading } );
 		this._toMain(
-			{ type: UiMsg.Toast, message: `Failed to load: ${ reason }` },
+			{ type: EUiMsg.Toast, message: `Failed to load: ${ reason }` },
 		);
 	}
 
@@ -184,14 +184,14 @@ export class UiController {
 
 	public OnMainMessage( message: MainToUiMessage ): void {
 		switch ( message.type ) {
-			case UiMsg.Channel:
+			case EUiMsg.Channel:
 				this._toGameLogic( message );
 				break;
 
-			case UiMsg.Init:
+			case EUiMsg.Init:
 				break; // handled by the worker shell
 
-			case UiMsg.PointerLock:
+			case EUiMsg.PointerLock:
 				if ( message.locked ) {
 					this.OnLockAcquiredInternal();
 				}
@@ -200,24 +200,24 @@ export class UiController {
 				}
 				break;
 
-			case UiMsg.PointerLockFailed:
+			case EUiMsg.PointerLockFailed:
 				// Nothing to do while a scene is loading; the next
 				// load-finished asks again.
 				if ( this._phase === EUiPhase.AwaitingLock
 					|| this._phase === EUiPhase.Playing ) {
 					this.ShowMenuInternal(
-						this._hasPlayed ? MenuMode.Paused : MenuMode.Start,
+						this._hasPlayed ? EMenuMode.Paused : EMenuMode.Start,
 					);
 				}
 				break;
 
-			case UiMsg.SelectScene:
+			case EUiMsg.SelectScene:
 				if ( this._phase === EUiPhase.Loading
 					|| this._phase === EUiPhase.Booting ) {
 					return;
 				}
 				this._phase = EUiPhase.Loading;
-				this._toGameLogic( { type: UiMsg.SetCapture, enabled: false } );
+				this._toGameLogic( { type: EUiMsg.SetCapture, enabled: false } );
 				this._state.menu = { ...this._state.menu, visible: false };
 				this._state.loading = {
 					visible: true,
@@ -228,11 +228,11 @@ export class UiController {
 					{ menu: this._state.menu, loading: this._state.loading },
 				);
 				this._toGameLogic(
-					{ type: UiMsg.LoadScene, sceneId: message.sceneId },
+					{ type: EUiMsg.LoadScene, sceneId: message.sceneId },
 				);
 				break;
 
-			case UiMsg.Resume:
+			case EUiMsg.Resume:
 				// A free-cursor scene just goes on. Otherwise the main thread
 				// already asked the browser for the lock inside the click
 				// handler (that is the user gesture the browser demands); if
@@ -242,23 +242,23 @@ export class UiController {
 				}
 				break;
 
-			case UiMsg.SetTouch:
+			case EUiMsg.SetTouch:
 				// The touch scheme plays every scene without taking the mouse
 				// (a phone has no pointer lock).
 				this._touch = message.enabled;
 				if ( message.enabled && this._locked ) {
-					this._toMain( { type: UiMsg.ExitPointerLock } );
+					this._toMain( { type: EUiMsg.ExitPointerLock } );
 				}
 				break;
 
-			case UiMsg.Pause:
+			case EUiMsg.Pause:
 				// Esc in a free-cursor scene: there is no pointer lock for the
 				// browser to release, so the page says so.
 				if ( this.Free && this._phase === EUiPhase.Playing ) {
 					this._toGameLogic(
-						{ type: UiMsg.SetCapture, enabled: false },
+						{ type: EUiMsg.SetCapture, enabled: false },
 					);
-					this.ShowMenuInternal( MenuMode.Paused );
+					this.ShowMenuInternal( EMenuMode.Paused );
 				}
 				break;
 		}
@@ -270,7 +270,7 @@ export class UiController {
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
 		this.PushStateInternal( { menu: this._state.menu } );
-		this._toGameLogic( { type: UiMsg.SetCapture, enabled: true } );
+		this._toGameLogic( { type: EUiMsg.SetCapture, enabled: true } );
 	}
 
 	private OnLockLostInternal(): void {
@@ -280,9 +280,9 @@ export class UiController {
 		// let go on purpose (a free-cursor scene, the touch scheme): not a
 		// pause
 		}
-		this._toGameLogic( { type: UiMsg.SetCapture, enabled: false } );
+		this._toGameLogic( { type: EUiMsg.SetCapture, enabled: false } );
 		if ( this._phase === EUiPhase.Playing ) {
-			this.ShowMenuInternal( MenuMode.Paused );
+			this.ShowMenuInternal( EMenuMode.Paused );
 		}
 	}
 
@@ -301,17 +301,17 @@ export class UiController {
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
 		this.PushStateInternal( { menu: this._state.menu } );
-		this._toGameLogic( { type: UiMsg.SetCapture, enabled: true } );
+		this._toGameLogic( { type: EUiMsg.SetCapture, enabled: true } );
 	}
 
-	private ShowMenuInternal( mode: MenuMode ): void {
+	private ShowMenuInternal( mode: EMenuMode ): void {
 		this._phase = EUiPhase.Menu;
 		this._state.menu = { ...this._state.menu, visible: true, mode };
 		this.PushStateInternal( { menu: this._state.menu } );
 	}
 
 	private PushStateInternal( patch: Partial<UiState> ): void {
-		this._toMain( { type: UiMsg.State, patch } );
+		this._toMain( { type: EUiMsg.State, patch } );
 	}
 }
 

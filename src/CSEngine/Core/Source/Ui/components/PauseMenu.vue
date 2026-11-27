@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { MenuMode } from "../../Workers/Common/CommonEnums";
+import { EMenuMode } from "../../Workers/Common/CommonEnums";
 import type { UiMenuState } from "../../Workers/Protocol/UiProtocol";
 import { GameTitle } from "../Branding";
 import Taskbar from "./Taskbar.vue";
@@ -9,7 +9,7 @@ import Taskbar from "./Taskbar.vue";
 const props = defineProps<{ menu: UiMenuState; disabled: boolean }>();
 defineEmits<{ (e: "resume"): void; (e: "select", sceneId: string): void }>();
 
-const isStart = computed(() => props.menu.mode === MenuMode.Start);
+const isStart = computed(() => props.menu.mode === EMenuMode.Start);
 const sceneCount = computed(() => (props.menu.scenes.length === 1 ? "1 scene" : `${props.menu.scenes.length} scenes`));
 const currentName = computed(() => props.menu.scenes.find((s) => s.id === props.menu.currentSceneId)?.name);
 </script>

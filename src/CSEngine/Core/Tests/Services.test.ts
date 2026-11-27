@@ -22,7 +22,7 @@ import {
 	RendMesh,
 	RendOpType,
 	SoundAction,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -198,18 +198,18 @@ describe( "UiService", () => {
 			ui.Toast( "hello" );
 			expect( port.sent ).toEqual( [
 				{
-					type: UiMsg.Scenes,
+					type: EUiMsg.Scenes,
 					scenes: [{ id: "a", name: "A", description: "d" }],
 				},
 				{
-					type: UiMsg.LoadProgress,
+					type: EUiMsg.LoadProgress,
 					sceneId: "a",
 					label: "working",
 					fraction: 0.5,
 				},
-				{ type: UiMsg.LoadFinished, sceneId: "a", cursor: "locked" },
-				{ type: UiMsg.LoadFailed, sceneId: "a", message: "boom" },
-				{ type: UiMsg.Toast, message: "hello" },
+				{ type: EUiMsg.LoadFinished, sceneId: "a", cursor: "locked" },
+				{ type: EUiMsg.LoadFailed, sceneId: "a", message: "boom" },
+				{ type: EUiMsg.Toast, message: "hello" },
 			] );
 		},
 	);
@@ -226,20 +226,20 @@ describe( "UiService", () => {
 		ui.SetHud( "b", "two" );
 		ui.Flush( 1000 );
 		expect( port.sent )
-			.toEqual( [{ type: UiMsg.Hud, lines: ["one", "two"] }] );
+			.toEqual( [{ type: EUiMsg.Hud, lines: ["one", "two"] }] );
 
 		ui.SetHud( "a", "uno" );
 		ui.Flush( 1050 ); // too soon
 		expect( port.sent ).toHaveLength( 1 );
 		ui.Flush( 1100 );
 		expect( port.sent[1] )
-			.toEqual( { type: UiMsg.Hud, lines: ["uno", "two"] } );
+			.toEqual( { type: EUiMsg.Hud, lines: ["uno", "two"] } );
 
 		ui.SetHud( "a", null );
 		// removing something absent changes nothing
 		ui.SetHud( "missing", null );
 		ui.Flush( 1300 );
-		expect( port.sent[2] ).toEqual( { type: UiMsg.Hud, lines: ["two"] } );
+		expect( port.sent[2] ).toEqual( { type: EUiMsg.Hud, lines: ["two"] } );
 	} );
 
 	it( "bars: clamps, replaces, removes, and only sends what changed", () => {
@@ -253,7 +253,7 @@ describe( "UiService", () => {
 			.toEqual(
 				[
 					{
-						type: UiMsg.Bars,
+						type: EUiMsg.Bars,
 						bars: [
 							{ id: "hp", label: "HP", value: 1 },
 							{ id: "mp", label: "MP", value: 0 },
@@ -274,7 +274,7 @@ describe( "UiService", () => {
 		expect( port.sent[1] )
 			.toEqual(
 				{
-					type: UiMsg.Bars,
+					type: EUiMsg.Bars,
 					bars: [{ id: "hp", label: "HP!", value: 1 }],
 				},
 			);
@@ -300,8 +300,8 @@ describe( "UiService", () => {
 			expect( port.sent )
 				.toEqual(
 					[
-						{ type: UiMsg.Hud, lines: [] },
-						{ type: UiMsg.Bars, bars: [] },
+						{ type: EUiMsg.Hud, lines: [] },
+						{ type: EUiMsg.Bars, bars: [] },
 					],
 				);
 		},
@@ -1617,7 +1617,7 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 			UiService,
 		} = await import( "../Source/Engine/Services/UiService" );
 		const {
-			UiMsg,
+			EUiMsg,
 		} = await import( "../Source/Workers/Common/CommonEnums" );
 		const sent: unknown[] = [];
 		const ui = new UiService(
@@ -1629,12 +1629,12 @@ describe( "InputService: the cursor and the wheel (free-cursor scenes)", () => {
 			.toEqual(
 				[
 					{
-						type: UiMsg.LoadFinished,
+						type: EUiMsg.LoadFinished,
 						sceneId: "top-down",
 						cursor: "free",
 					},
 					{
-						type: UiMsg.LoadFinished,
+						type: EUiMsg.LoadFinished,
 						sceneId: "room",
 						cursor: "locked",
 					},

@@ -7,7 +7,7 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Health } from "../Source/Examples/HealthBar";
 import { UiController } from "../Source/Workers/Ui/UiController";
 import { Harness } from "./Harness";
-import { UiMsg, RenderMsg } from "../Source/Workers/Common/CommonEnums";
+import { EUiMsg, RenderMsg } from "../Source/Workers/Common/CommonEnums";
 
 describe( "HUD bars (guide 06)", () => {
 	it( "script -> UiService -> message -> UiController state", async () => {
@@ -18,7 +18,7 @@ describe( "HUD bars (guide 06)", () => {
 		await harness.BootToScene();
 		harness.render.Receive( { type: RenderMsg.FrameRequest, frameId: 1 } );
 
-		const bars = harness.UiMessages( UiMsg.Bars ) as unknown as {
+		const bars = harness.UiMessages( EUiMsg.Bars ) as unknown as {
 			bars: { id: string; label: string; value: number; }[];
 		}[];
 		expect( bars.at( -1 )?.bars )
@@ -26,7 +26,7 @@ describe( "HUD bars (guide 06)", () => {
 
 		const ui = new UiController( () => undefined, () => undefined );
 		ui.OnGameLogicMessage(
-			{ type: UiMsg.Bars, bars: bars.at( -1 )!.bars },
+			{ type: EUiMsg.Bars, bars: bars.at( -1 )!.bars },
 		);
 		expect( ui.State.hud.bars ).toHaveLength( 1 );
 	} );

@@ -67,7 +67,7 @@ describe(
 					&& touch.mock.calls[0]?.[0] === true,
 					);
 				expect( page.IsStartMenu() ).toBe( true );
-				store.State.menu.mode = 1; // MenuMode.Paused
+				store.State.menu.mode = 1; // EMenuMode.Paused
 				expect( page.IsStartMenu() ).toBe( false );
 			},
 		);

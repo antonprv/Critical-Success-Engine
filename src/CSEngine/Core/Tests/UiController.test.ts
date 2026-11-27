@@ -10,13 +10,28 @@ import type {
 	UiToGameLogicMessage,
 	UiToMainMessage,
 } from "../Source/Workers/Protocol/UiProtocol";
-import { MenuMode, UiMsg } from "../Source/Workers/Common/CommonEnums";
+import { EMenuMode, EUiMsg } from "../Source/Workers/Common/CommonEnums";
+import * as CommonEnums from "../Source/Workers/Common/CommonEnums";
 import { ChannelBatch } from "./ChannelBatches";
 
 const scenes = [
 	{ id: "a", name: "A", description: "" },
 	{ id: "b", name: "B", description: "" },
 ];
+
+it( "exports canonical UI protocol enums", () => {
+	expect( CommonEnums ).toHaveProperty( "EUiMsg.Init", 0 );
+	expect( CommonEnums ).toHaveProperty( "EUiMsg.SetTouch", 19 );
+	expect( CommonEnums ).toHaveProperty( "EMenuMode.Start", 0 );
+	expect( CommonEnums ).toHaveProperty( "EMenuMode.Paused", 1 );
+	for ( const [api, current, legacy] of [
+		[CommonEnums, "EUiMsg", "UiMsg"],
+		[CommonEnums, "EMenuMode", "MenuMode"],
+	] as const ) {
+		expect( Reflect.get( api, current ) )
+			.toBe( Reflect.get( api, legacy ) );
+	}
+} );
 
 it( "exports canonical UI enums for the existing values", () => {
 	expect( ControllerApi ).toHaveProperty( "EUiPhase.Booting", 0 );
@@ -40,7 +55,7 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	let toGame: UiToGameLogicMessage[];
 	let ui: UiController;
 
-	const of = <T extends { type: UiMsg; }>( list: T[], type: UiMsg ): T[] => (
+	const of = <T extends { type: EUiMsg; }>( list: T[], type: EUiMsg ): T[] => (
 		list.filter( ( m ) => m.type === type )
 	);
 
@@ -51,7 +66,7 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			( m ) => toMain.push( m ),
 			( m ) => toGame.push( m ),
 		);
-		ui.OnGameLogicMessage( { type: UiMsg.Scenes, scenes } );
+		ui.OnGameLogicMessage( { type: EUiMsg.Scenes, scenes } );
 	} );
 
 	/**
@@ -61,14 +76,14 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	const startPlaying = (): void => {
 		ui.OnGameLogicMessage(
 			{
-				type: UiMsg.LoadProgress,
+				type: EUiMsg.LoadProgress,
 				sceneId: "a",
 				label: "x",
 				fraction: 0.5,
 			},
 		);
-		ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "a" } );
-		ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
+		ui.OnGameLogicMessage( { type: EUiMsg.LoadFinished, sceneId: "a" } );
+		ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: true } );
 	};
 
 	it(
@@ -78,7 +93,7 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			expect( ui.State.loading.visible ).toBe( true );
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.LoadProgress,
+					type: EUiMsg.LoadProgress,
 					sceneId: "a",
 					label: "Spawning",
 					fraction: 0.5,
@@ -87,10 +102,10 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			expect( ui.State.loading )
 				.toEqual( { visible: true, label: "Spawning", fraction: 0.5 } );
 
-			ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "a" } );
+			ui.OnGameLogicMessage( { type: EUiMsg.LoadFinished, sceneId: "a" } );
 			expect( ui.State.loading.visible ).toBe( false );
 			expect( ui.State.menu.currentSceneId ).toBe( "a" );
-			expect( of( toMain, UiMsg.RequestPointerLock ) ).toHaveLength( 1 );
+			expect( of( toMain, EUiMsg.RequestPointerLock ) ).toHaveLength( 1 );
 		},
 	);
 
@@ -98,11 +113,11 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 		"falls back to the 'Play' menu when the browser refuses the first "
 			+ "pointer lock (no user gesture yet)",
 		() => {
-			ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "a" } );
-			ui.OnMainMessage( { type: UiMsg.PointerLockFailed } );
+			ui.OnGameLogicMessage( { type: EUiMsg.LoadFinished, sceneId: "a" } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLockFailed } );
 
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Start } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Start } );
 		},
 	);
 
@@ -113,16 +128,16 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			startPlaying();
 			expect( ui.State.menu.visible ).toBe( false );
 			expect( toGame )
-				.toContainEqual( { type: UiMsg.SetCapture, enabled: true } );
+				.toContainEqual( { type: EUiMsg.SetCapture, enabled: true } );
 
 			toGame.length = 0;
 			// browser released it (Esc)
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 
 			expect( toGame )
-				.toContainEqual( { type: UiMsg.SetCapture, enabled: false } );
+				.toContainEqual( { type: EUiMsg.SetCapture, enabled: false } );
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Paused } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Paused } );
 		},
 	);
 
@@ -131,52 +146,52 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			+ "and re-requests the lock when done",
 		() => {
 			startPlaying();
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 			toGame.length = 0;
 			toMain.length = 0;
 
-			ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "b" } );
+			ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "b" } );
 			expect( ui.State.menu.visible ).toBe( false );
 			expect( ui.State.loading.visible ).toBe( true );
 			expect( toGame )
-				.toContainEqual( { type: UiMsg.LoadScene, sceneId: "b" } );
+				.toContainEqual( { type: EUiMsg.LoadScene, sceneId: "b" } );
 			expect( toGame )
-				.toContainEqual( { type: UiMsg.SetCapture, enabled: false } );
+				.toContainEqual( { type: EUiMsg.SetCapture, enabled: false } );
 
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.LoadProgress,
+					type: EUiMsg.LoadProgress,
 					sceneId: "b",
 					label: "Working",
 					fraction: 0.4,
 				},
 			);
-			ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "b" } );
+			ui.OnGameLogicMessage( { type: EUiMsg.LoadFinished, sceneId: "b" } );
 			expect( ui.State.loading.visible ).toBe( false );
 			expect( ui.State.menu.currentSceneId ).toBe( "b" );
-			expect( of( toMain, UiMsg.RequestPointerLock ) ).toHaveLength( 1 );
+			expect( of( toMain, EUiMsg.RequestPointerLock ) ).toHaveLength( 1 );
 
 			// Browser says no (the click's user activation expired): back to
 			// the menu, one click returns control.
-			ui.OnMainMessage( { type: UiMsg.PointerLockFailed } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLockFailed } );
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Paused } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Paused } );
 
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: true } );
 			expect( ui.State.menu.visible ).toBe( false );
 			expect( toGame )
-				.toContainEqual( { type: UiMsg.SetCapture, enabled: true } );
+				.toContainEqual( { type: EUiMsg.SetCapture, enabled: true } );
 		},
 	);
 
 	it( "ignores a second scene request while one is loading", () => {
 		startPlaying();
-		ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
-		ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "b" } );
+		ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
+		ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "b" } );
 		toGame.length = 0;
 
-		ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "a" } );
-		expect( of( toGame, UiMsg.LoadScene ) ).toHaveLength( 0 );
+		ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "a" } );
+		expect( of( toGame, EUiMsg.LoadScene ) ).toHaveLength( 0 );
 	} );
 
 	it(
@@ -184,27 +199,27 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			+ "loading screen",
 		() => {
 			startPlaying();
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
-			ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "b" } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
+			ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "b" } );
 
-			ui.OnMainMessage( { type: UiMsg.PointerLockFailed } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLockFailed } );
 			expect( ui.State.menu.visible ).toBe( false );
 		},
 	);
 
 	it( "a load failure brings the menu back and tells the player", () => {
 		startPlaying();
-		ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
-		ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "b" } );
+		ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
+		ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "b" } );
 		toMain.length = 0;
 
 		ui.OnGameLogicMessage(
-			{ type: UiMsg.LoadFailed, sceneId: "b", message: "boom" },
+			{ type: EUiMsg.LoadFailed, sceneId: "b", message: "boom" },
 		);
 		expect( ui.State.loading.visible ).toBe( false );
 		expect( ui.State.menu.visible ).toBe( true );
 		expect(
-			of( toMain, UiMsg.Toast )
+			of( toMain, EUiMsg.Toast )
 				.some(
 					( t ) => String( ( t as { message: string; } ).message )
 						.includes( "boom" ),
@@ -213,10 +228,10 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	} );
 
 	it( "forwards HUD lines and toasts", () => {
-		ui.OnGameLogicMessage( { type: UiMsg.Hud, lines: ["a", "b"] } );
+		ui.OnGameLogicMessage( { type: EUiMsg.Hud, lines: ["a", "b"] } );
 		expect( ui.State.hud.lines ).toEqual( ["a", "b"] );
-		ui.OnGameLogicMessage( { type: UiMsg.Toast, message: "hi" } );
-		expect( toMain ).toContainEqual( { type: UiMsg.Toast, message: "hi" } );
+		ui.OnGameLogicMessage( { type: EUiMsg.Toast, message: "hi" } );
+		expect( toMain ).toContainEqual( { type: EUiMsg.Toast, message: "hi" } );
 	} );
 
 	it(
@@ -228,24 +243,24 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.LoadProgress,
+					type: EUiMsg.LoadProgress,
 					sceneId: "a",
 					label: "Reloading",
 					fraction: 0.3,
 				},
 			);
 			expect( ui.State.loading.visible ).toBe( true );
-			ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "a" } );
+			ui.OnGameLogicMessage( { type: EUiMsg.LoadFinished, sceneId: "a" } );
 
 			expect( ui.State.loading.visible ).toBe( false );
 			expect( ui.Phase ).toBe( EUiPhase.Playing );
 			// already locked: nothing to ask for
-			expect( of( toMain, UiMsg.RequestPointerLock ) ).toHaveLength( 0 );
+			expect( of( toMain, EUiMsg.RequestPointerLock ) ).toHaveLength( 0 );
 
 			// Esc
-			ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+			ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Paused } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Paused } );
 		},
 	);
 } );
@@ -261,11 +276,11 @@ describe( "UiController: plugin channels", () => {
 		// batches of plugin messages pass through as they are
 		const fromGame = ChannelBatch( [["ui", { op: "show", id: "Hud" }]] );
 		const fromPage = ChannelBatch( [["ui", { op: "event", id: "Hud" }]] );
-		ui.OnGameLogicMessage( { type: UiMsg.Channel, batch: fromGame } );
-		ui.OnMainMessage( { type: UiMsg.Channel, batch: fromPage } );
+		ui.OnGameLogicMessage( { type: EUiMsg.Channel, batch: fromGame } );
+		ui.OnMainMessage( { type: EUiMsg.Channel, batch: fromPage } );
 		expect( toMain )
-			.toContainEqual( { type: UiMsg.Channel, batch: fromGame } );
-		expect( toGame ).toEqual( [{ type: UiMsg.Channel, batch: fromPage }] );
+			.toContainEqual( { type: EUiMsg.Channel, batch: fromGame } );
+		expect( toGame ).toEqual( [{ type: EUiMsg.Channel, batch: fromPage }] );
 	} );
 } );
 
@@ -275,13 +290,13 @@ describe(
 		let toMain: UiToMainMessage[];
 		let toGame: UiToGameLogicMessage[];
 		let ui: UiController;
-		const of = <T extends { type: UiMsg; }>(
+		const of = <T extends { type: EUiMsg; }>(
 			list: T[],
-			type: UiMsg,
+			type: EUiMsg,
 		): T[] => (
 			list.filter( ( m ) => m.type === type )
 		);
-		const capture = () => of( toGame, UiMsg.SetCapture ).at( -1 );
+		const capture = () => of( toGame, EUiMsg.SetCapture ).at( -1 );
 
 		beforeEach( () => {
 			toMain = [];
@@ -292,7 +307,7 @@ describe(
 			);
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.Scenes,
+					type: EUiMsg.Scenes,
 					scenes: [
 						{ id: "a", name: "A", description: "" },
 						{ id: "b", name: "B", description: "" },
@@ -307,17 +322,17 @@ describe(
 			+ "without taking the mouse",
 			() => {
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a", cursor: "free" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a", cursor: "free" },
 				);
-				expect( of( toMain, UiMsg.RequestPointerLock ) ).toEqual( [] );
+				expect( of( toMain, EUiMsg.RequestPointerLock ) ).toEqual( [] );
 				expect( ui.State.cursor ).toBe( "free" );
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
-					.toEqual( [true, MenuMode.Start] );
-				ui.OnMainMessage( { type: UiMsg.Resume } );
+					.toEqual( [true, EMenuMode.Start] );
+				ui.OnMainMessage( { type: EUiMsg.Resume } );
 				expect( [ui.Phase, ui.State.menu.visible] )
 					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
-					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
+					.toEqual( { type: EUiMsg.SetCapture, enabled: true } );
 			},
 		);
 
@@ -326,18 +341,18 @@ describe(
 				+ "outside "
 			+ "play does nothing",
 			() => {
-				ui.OnMainMessage( { type: UiMsg.Pause } ); // still booting
+				ui.OnMainMessage( { type: EUiMsg.Pause } ); // still booting
 				expect( ui.State.menu.visible ).toBe( false );
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a", cursor: "free" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a", cursor: "free" },
 				);
-				ui.OnMainMessage( { type: UiMsg.Resume } );
-				ui.OnMainMessage( { type: UiMsg.Pause } );
+				ui.OnMainMessage( { type: EUiMsg.Resume } );
+				ui.OnMainMessage( { type: EUiMsg.Pause } );
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
-					.toEqual( [true, MenuMode.Paused] );
+					.toEqual( [true, EMenuMode.Paused] );
 				expect( capture() )
-					.toEqual( { type: UiMsg.SetCapture, enabled: false } );
-				ui.OnMainMessage( { type: UiMsg.Resume } );
+					.toEqual( { type: EUiMsg.SetCapture, enabled: false } );
+				ui.OnMainMessage( { type: EUiMsg.Resume } );
 				expect( ui.Phase ).toBe( EUiPhase.Playing );
 			},
 		);
@@ -348,18 +363,18 @@ describe(
 			+ "plays straight away",
 			() => {
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a", cursor: "free" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a", cursor: "free" },
 				);
-				ui.OnMainMessage( { type: UiMsg.Resume } );
-				ui.OnMainMessage( { type: UiMsg.Pause } );
-				ui.OnMainMessage( { type: UiMsg.SelectScene, sceneId: "b" } );
+				ui.OnMainMessage( { type: EUiMsg.Resume } );
+				ui.OnMainMessage( { type: EUiMsg.Pause } );
+				ui.OnMainMessage( { type: EUiMsg.SelectScene, sceneId: "b" } );
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "b", cursor: "free" },
+					{ type: EUiMsg.LoadFinished, sceneId: "b", cursor: "free" },
 				);
 				expect( [ui.Phase, ui.State.menu.visible] )
 					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
-					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
+					.toEqual( { type: EUiMsg.SetCapture, enabled: true } );
 			},
 		);
 
@@ -369,27 +384,27 @@ describe(
 			+ "go - and that is not a pause",
 			() => {
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a" },
 				);
 				// playing scene a, mouse held
-				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
+				ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: true } );
 				// a script loaded b (mouse still held)
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "b", cursor: "free" },
+					{ type: EUiMsg.LoadFinished, sceneId: "b", cursor: "free" },
 				);
-				expect( of( toMain, UiMsg.ExitPointerLock ) ).toHaveLength( 1 );
-				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+				expect( of( toMain, EUiMsg.ExitPointerLock ) ).toHaveLength( 1 );
+				ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 				expect( [ui.Phase, ui.State.menu.visible] )
 					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
-					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
+					.toEqual( { type: EUiMsg.SetCapture, enabled: true } );
 				expect( ui.State.cursor ).toBe( "free" );
 				// back to a held-mouse scene: it asks for the mouse again
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a" },
 				);
 				expect( ui.State.cursor ).toBe( "locked" );
-				expect( of( toMain, UiMsg.RequestPointerLock ).length )
+				expect( of( toMain, EUiMsg.RequestPointerLock ).length )
 					.toBeGreaterThan( 0 );
 			},
 		);
@@ -402,9 +417,9 @@ describe(
 		let toMain: UiToMainMessage[];
 		let toGame: UiToGameLogicMessage[];
 		let ui: UiController;
-		const of = <T extends { type: UiMsg; }>(
+		const of = <T extends { type: EUiMsg; }>(
 			list: T[],
-			type: UiMsg,
+			type: EUiMsg,
 		): T[] => (
 			list.filter( ( m ) => m.type === type )
 		);
@@ -418,7 +433,7 @@ describe(
 			);
 			ui.OnGameLogicMessage(
 				{
-					type: UiMsg.Scenes,
+					type: EUiMsg.Scenes,
 					scenes: [{ id: "a", name: "A", description: "" }],
 				},
 			);
@@ -428,22 +443,22 @@ describe(
 			"with touch on, a scene that would take the mouse starts on Play "
 			+ "without it; the page's pause pauses",
 			() => {
-				ui.OnMainMessage( { type: UiMsg.SetTouch, enabled: true } );
+				ui.OnMainMessage( { type: EUiMsg.SetTouch, enabled: true } );
 				// a "locked" scene
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a" },
 				);
-				expect( of( toMain, UiMsg.RequestPointerLock ) ).toEqual( [] );
+				expect( of( toMain, EUiMsg.RequestPointerLock ) ).toEqual( [] );
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
-					.toEqual( [true, MenuMode.Start] );
-				ui.OnMainMessage( { type: UiMsg.Resume } );
+					.toEqual( [true, EMenuMode.Start] );
+				ui.OnMainMessage( { type: EUiMsg.Resume } );
 				expect( ui.Phase ).toBe( EUiPhase.Playing );
-				ui.OnMainMessage( { type: UiMsg.Pause } );
+				ui.OnMainMessage( { type: EUiMsg.Pause } );
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
-					.toEqual( [true, MenuMode.Paused] );
+					.toEqual( [true, EMenuMode.Paused] );
 				// not a pause of its own
-				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
-				expect( ui.State.menu.mode ).toBe( MenuMode.Paused );
+				ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
+				expect( ui.State.menu.mode ).toBe( EMenuMode.Paused );
 			},
 		);
 
@@ -453,18 +468,18 @@ describe(
 			+ "turning it off brings the old rules back",
 			() => {
 				ui.OnGameLogicMessage(
-					{ type: UiMsg.LoadFinished, sceneId: "a" },
+					{ type: EUiMsg.LoadFinished, sceneId: "a" },
 				);
-				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
+				ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: true } );
 				expect( ui.Phase ).toBe( EUiPhase.Playing );
-				ui.OnMainMessage( { type: UiMsg.SetTouch, enabled: true } );
-				expect( of( toMain, UiMsg.ExitPointerLock ) ).toHaveLength( 1 );
-				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
+				ui.OnMainMessage( { type: EUiMsg.SetTouch, enabled: true } );
+				expect( of( toMain, EUiMsg.ExitPointerLock ) ).toHaveLength( 1 );
+				ui.OnMainMessage( { type: EUiMsg.PointerLock, locked: false } );
 				expect( [ui.Phase, ui.State.menu.visible] )
 					.toEqual( [EUiPhase.Playing, false] );
-				ui.OnMainMessage( { type: UiMsg.SetTouch, enabled: false } );
+				ui.OnMainMessage( { type: EUiMsg.SetTouch, enabled: false } );
 				// a locked scene without touch: the page's pause means nothing
-				ui.OnMainMessage( { type: UiMsg.Pause } );
+				ui.OnMainMessage( { type: EUiMsg.Pause } );
 				expect( ui.State.menu.visible ).toBe( false );
 			},
 		);

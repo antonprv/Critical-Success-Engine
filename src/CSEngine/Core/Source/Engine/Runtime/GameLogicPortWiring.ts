@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { BatchBuffers } from "@cse/datastream";
-import { UiMsg } from "../../Workers/Common/CommonEnums";
+import { EUiMsg } from "../../Workers/Common/CommonEnums";
 import type { PhysicsToGameLogicMessage } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { RenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
@@ -33,7 +33,7 @@ export function WireGameLogicPorts(
 	) => handlers.Ui( e.data );
 	channels.ConnectBatched(
 		( batch ) => ports.ui.postMessage(
-			{ type: UiMsg.Channel, batch }, BatchBuffers( batch ),
+			{ type: EUiMsg.Channel, batch }, BatchBuffers( batch ),
 		),
 	);
 }

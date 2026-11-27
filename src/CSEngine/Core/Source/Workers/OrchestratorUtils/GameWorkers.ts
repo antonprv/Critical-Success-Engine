@@ -21,7 +21,7 @@ import {
 	PhysicsFixedTimestepMs,
 } from "../Common/EngineConstants";
 import {
-	UiMsg,
+	EUiMsg,
 	RenderMsg,
 	PhysicsMsg,
 	GameLogicMsg,
@@ -300,7 +300,7 @@ export class GameWorkers {
 	}
 
 	private InitUiInternal( gameLogicPort: MessagePort ): void {
-		const message: MainToUiMessage = { type: UiMsg.Init, gameLogicPort };
+		const message: MainToUiMessage = { type: EUiMsg.Init, gameLogicPort };
 		this.UiWorker.postMessage( message, [gameLogicPort] );
 	}
 

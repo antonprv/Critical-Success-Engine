@@ -3,7 +3,7 @@
 
 import type { FStreamBatch } from "@cse/datastream";
 import type { CursorMode } from "../../Engine/Core/EntityManifest";
-import { MenuMode, type UiMsg } from "../Common/CommonEnums";
+import { EMenuMode, type EUiMsg } from "../Common/CommonEnums";
 /**
  * Vue needs a DOM, so the UI is split like audio: UiWorker owns the state and
  * logic (UiController), the main thread only renders that state and forwards
@@ -24,7 +24,7 @@ export interface UiLoadingState {
 
 export interface UiMenuState {
 	visible: boolean;
-	mode: MenuMode;
+	mode: EMenuMode;
 	scenes: SceneInfo[];
 	currentSceneId: string | null;
 }
@@ -68,7 +68,7 @@ export function CreateInitialUiState(): UiState {
 		loading: { visible: true, label: "Starting…", fraction: 0 },
 		menu: {
 			visible: false,
-			mode: MenuMode.Start,
+			mode: EMenuMode.Start,
 			scenes: [],
 			currentSceneId: null,
 		},
@@ -80,18 +80,18 @@ export function CreateInitialUiState(): UiState {
 // GameLogic <-> UiWorker
 
 export type GameLogicToUiMessage =
-	| { type: UiMsg.Scenes; scenes: SceneInfo[]; }
+	| { type: EUiMsg.Scenes; scenes: SceneInfo[]; }
 	| {
-		type: UiMsg.LoadProgress;
+		type: EUiMsg.LoadProgress;
 		sceneId: string;
 		label: string;
 		fraction: number;
 	}
-	| { type: UiMsg.LoadFinished; sceneId: string; cursor?: CursorMode; }
-	| { type: UiMsg.LoadFailed; sceneId: string; message: string; }
-	| { type: UiMsg.Hud; lines: string[]; }
-	| { type: UiMsg.Bars; bars: UiBar[]; }
-	| { type: UiMsg.Toast; message: string; }
+	| { type: EUiMsg.LoadFinished; sceneId: string; cursor?: CursorMode; }
+	| { type: EUiMsg.LoadFailed; sceneId: string; message: string; }
+	| { type: EUiMsg.Hud; lines: string[]; }
+	| { type: EUiMsg.Bars; bars: UiBar[]; }
+	| { type: EUiMsg.Toast; message: string; }
 	| ChannelMessage;
 
 /**
@@ -100,35 +100,35 @@ export type GameLogicToUiMessage =
  * worker and the page.
  */
 export type ChannelMessage = {
-	type: UiMsg.Channel;
+	type: EUiMsg.Channel;
 	batch: FStreamBatch;
 };
 
 export type UiToGameLogicMessage =
-	| { type: UiMsg.LoadScene; sceneId: string; }
-	| { type: UiMsg.SetCapture; enabled: boolean; }
+	| { type: EUiMsg.LoadScene; sceneId: string; }
+	| { type: EUiMsg.SetCapture; enabled: boolean; }
 	| ChannelMessage;
 
 // main <-> UiWorker
 
 export type MainToUiMessage =
-	| { type: UiMsg.Init; gameLogicPort: MessagePort; }
+	| { type: EUiMsg.Init; gameLogicPort: MessagePort; }
 	/** document.pointerLockElement changed. */
-	| { type: UiMsg.PointerLock; locked: boolean; }
+	| { type: EUiMsg.PointerLock; locked: boolean; }
 	/**
 	 * requestPointerLock() was refused (no user gesture, or the browser's
 	 * post-Esc cooldown).
 	 */
-	| { type: UiMsg.PointerLockFailed; }
-	| { type: UiMsg.SelectScene; sceneId: string; }
-	| { type: UiMsg.Resume; }
-	| { type: UiMsg.Pause; }
-	| { type: UiMsg.SetTouch; enabled: boolean; }
+	| { type: EUiMsg.PointerLockFailed; }
+	| { type: EUiMsg.SelectScene; sceneId: string; }
+	| { type: EUiMsg.Resume; }
+	| { type: EUiMsg.Pause; }
+	| { type: EUiMsg.SetTouch; enabled: boolean; }
 	| ChannelMessage;
 
 export type UiToMainMessage =
-	| { type: UiMsg.State; patch: Partial<UiState>; }
-	| { type: UiMsg.RequestPointerLock; }
-	| { type: UiMsg.ExitPointerLock; }
-	| { type: UiMsg.Toast; message: string; }
+	| { type: EUiMsg.State; patch: Partial<UiState>; }
+	| { type: EUiMsg.RequestPointerLock; }
+	| { type: EUiMsg.ExitPointerLock; }
+	| { type: EUiMsg.Toast; message: string; }
 	| ChannelMessage;

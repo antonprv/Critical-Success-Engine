@@ -15,7 +15,7 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Logger } from "../Source/Logging/Logger";
 import {
-	MenuMode,
+	EMenuMode,
 	PhysBodyType,
 	PhysObjectKind,
 	PhysOpType,
@@ -23,7 +23,7 @@ import {
 	PhysShape,
 	PhysState,
 	RenderMsg,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsBridgeExports,
@@ -243,10 +243,10 @@ describe( "UiController", () => {
 		() => {
 			const ui = new UiController( () => undefined, () => undefined );
 			ui.OnGameLogicMessage(
-				{ type: UiMsg.LoadFailed, sceneId: "x", message: "boom" },
+				{ type: EUiMsg.LoadFailed, sceneId: "x", message: "boom" },
 			);
 			expect( ui.State.menu )
-				.toMatchObject( { visible: true, mode: MenuMode.Start } );
+				.toMatchObject( { visible: true, mode: EMenuMode.Start } );
 		},
 	);
 } );

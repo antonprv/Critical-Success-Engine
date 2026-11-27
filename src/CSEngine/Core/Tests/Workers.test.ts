@@ -21,7 +21,7 @@ import {
 	SdfMsg,
 	SoundAction,
 	SoundType,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
 import { SilenceConsole } from "./helpers";
@@ -100,37 +100,37 @@ describe( "UiWorker", () => {
 			// no controller yet
 			expect(
 				() => fakeSelf.Send(
-					{ type: UiMsg.PointerLock, locked: true },
+					{ type: EUiMsg.PointerLock, locked: true },
 				),
 			).not.toThrow();
 
 			const gameLogic = new FakePort();
-			fakeSelf.Send( { type: UiMsg.Init, gameLogicPort: gameLogic } );
+			fakeSelf.Send( { type: EUiMsg.Init, gameLogicPort: gameLogic } );
 
 			gameLogic.Receive(
 				{
-					type: UiMsg.Scenes,
+					type: EUiMsg.Scenes,
 					scenes: [{ id: "a", name: "A", description: "" }],
 				},
 			);
 			const patches = fakeSelf.posted.map(
 				( p ) => p.message as {
-					type: UiMsg;
+					type: EUiMsg;
 					patch?: { menu?: { scenes?: unknown[]; }; };
 				},
 			);
 			expect(
 				patches.some(
-					( m ) => m.type === UiMsg.State
+					( m ) => m.type === EUiMsg.State
 					&& m.patch?.menu?.scenes?.length === 1,
 				),
 			).toBe( true );
 
 			// booting is over: the menu takes picks now
-			gameLogic.Receive( { type: UiMsg.LoadFinished, sceneId: "a" } );
-			fakeSelf.Send( { type: UiMsg.SelectScene, sceneId: "a" } );
+			gameLogic.Receive( { type: EUiMsg.LoadFinished, sceneId: "a" } );
+			fakeSelf.Send( { type: EUiMsg.SelectScene, sceneId: "a" } );
 			expect( gameLogic.sent )
-				.toContainEqual( { type: UiMsg.LoadScene, sceneId: "a" } );
+				.toContainEqual( { type: EUiMsg.LoadScene, sceneId: "a" } );
 
 			// a plugins' batch passed on with its buffers moved, both ways
 			const batch = {
@@ -139,16 +139,16 @@ describe( "UiWorker", () => {
 				Bytes: new Uint8Array( 1 ),
 			};
 
-			gameLogic.Receive( { type: UiMsg.Channel, batch } );
+			gameLogic.Receive( { type: EUiMsg.Channel, batch } );
 			expect( fakeSelf.posted.at( -1 ) ).toEqual( {
-				message: { type: UiMsg.Channel, batch },
+				message: { type: EUiMsg.Channel, batch },
 				transfer: [
 					batch.Numbers.buffer, batch.Chars.buffer, batch.Bytes.buffer,
 				],
 			} );
-			fakeSelf.Send( { type: UiMsg.Channel, batch } );
+			fakeSelf.Send( { type: EUiMsg.Channel, batch } );
 			expect( gameLogic.sent.at( -1 ) )
-				.toEqual( { type: UiMsg.Channel, batch } );
+				.toEqual( { type: EUiMsg.Channel, batch } );
 		},
 	);
 } );

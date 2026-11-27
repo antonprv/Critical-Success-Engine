@@ -24,7 +24,7 @@ import { UiService } from "../Source/Engine/Services/UiService";
 import {
 	InputEvtType,
 	PhysState,
-	UiMsg,
+	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
 	PhysicsCommand,
@@ -191,8 +191,8 @@ export function MakeEngine() {
 		},
 
 		/** Everything the UI service has sent. */
-		uiMessages: ( type: UiMsg ) => ( ports.ui.sent as {
-			type: UiMsg;
+		uiMessages: ( type: EUiMsg ) => ( ports.ui.sent as {
+			type: EUiMsg;
 		}[] ).filter( ( m ) => m.type === type ) as unknown as Record<
 			string,
 			unknown
