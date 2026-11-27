@@ -12,6 +12,15 @@ import type {
 
 type FTuple3 = [number, number, number];
 
+/** Preserve volume for spheres and radial area for vertical primitives. */
+export function RoundShapeScale( [x, y, z]: Readonly<FTuple3> ) {
+	return { Sphere: Math.cbrt( x * y * z ), Radius: Math.sqrt( x * y ), Height: z };
+}
+
+export function ScaledCapsuleHeight( height: number, radius: number ): number {
+	return Math.max( height, 2 * radius + 0.01 );
+}
+
 /**
  * Collision shape builders. Native values use Blender XYZ and local Z for
  * capsule/cylinder height. Scene property versions also preserve old authoring.

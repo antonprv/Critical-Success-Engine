@@ -10,6 +10,7 @@ import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
 import type { SnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import { RoundShapeScale, ScaledCapsuleHeight } from "../../../../CSEngine/Core/Source/Engine/Core/Shapes";
 
 /** One entity the editor session already has a position for. */
 export interface ViewportMark {
@@ -68,14 +69,15 @@ export function ScaledViewportShape(shape: FViewportShape, scale: readonly [numb
 		return { Kind: "Box", Size: [shape.Size[0] * scale[0], shape.Size[1] * scale[1], shape.Size[2] * scale[2]] };
 	}
 	if (shape.Kind === "Sphere") {
-		const uniform = Math.cbrt(scale[0] * scale[1] * scale[2]);
+		const uniform = RoundShapeScale(scale).Sphere;
 		return { Kind: "Sphere", Diameter: shape.Diameter * uniform };
 	}
 	if (shape.Kind === "Capsule") {
-		return { Kind: "Capsule", Radius: shape.Radius * Math.cbrt(scale[0] * scale[1]), Height: shape.Height * scale[2] };
+		const radius = shape.Radius * RoundShapeScale(scale).Radius;
+		return { Kind: "Capsule", Radius: radius, Height: ScaledCapsuleHeight(shape.Height * scale[2], radius) };
 	}
 	if (shape.Kind === "Cylinder") {
-		return { Kind: "Cylinder", Diameter: shape.Diameter * Math.cbrt(scale[0] * scale[1]), Height: shape.Height * scale[2] };
+		return { Kind: "Cylinder", Diameter: shape.Diameter * RoundShapeScale(scale).Radius, Height: shape.Height * scale[2] };
 	}
 	const vertices = shape.Vertices.map((value, index) => value * scale[index % 3]!);
 	return { ...shape, Vertices: vertices };

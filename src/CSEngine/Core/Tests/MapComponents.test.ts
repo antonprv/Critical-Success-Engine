@@ -16,6 +16,33 @@ import { FakePort } from "./Harness";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 
+it( "scales round render and physics primitives consistently", () => {
+	const engine = MakeEngine();
+
+	for ( const preset of ["Sphere", "Cylinder", "Capsule"] as const ) {
+		engine.world.Spawn( {
+			name: preset, scale: [8, 8, 2],
+			components: [
+				Comp( MeshRenderer, { Preset: preset } ),
+				Comp( CStaticBody, { CollisionShape: preset } ),
+			],
+		} );
+	}
+	engine.world.FlushLifecycle();
+	expect( engine.ports.render.sent ).toEqual( [
+		expect.objectContaining( { mesh: Meshes.Sphere( Math.cbrt( 128 ) / 2 ) } ),
+		expect.objectContaining( { mesh: Meshes.Cylinder( 4, 2 ) } ),
+		expect.objectContaining( { mesh: Meshes.Capsule( 2, 4.01 ) } ),
+	] );
+	const shapes = engine.Commands()
+		.filter( command => command.operation === EPhysOpType.SpawnBody )
+		.map( command => command.shape );
+	expect( shapes ).toEqual( [
+		Shapes.Sphere( Math.cbrt( 128 ) / 2 ), Shapes.Cylinder( 4, 2 ),
+		Shapes.Capsule( 2, 4.01 ),
+	] );
+} );
+
 it( "sends glTF scale in model-local axes", () => {
 	const engine = MakeEngine();
 	engine.world.Spawn( {

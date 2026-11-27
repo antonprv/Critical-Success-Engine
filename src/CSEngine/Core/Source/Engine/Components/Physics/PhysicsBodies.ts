@@ -13,7 +13,7 @@ import type {
 import { Component } from "../../Core/Component";
 import type { FComponentManifest } from "../../Core/EntityManifest";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
-import { Shapes } from "../../Core/Shapes";
+import { RoundShapeScale, Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
@@ -87,6 +87,25 @@ export abstract class CPhysicsBody extends Component {
 		let scaled = shape;
 
 		switch ( shape.shape ) {
+			case EPhysShape.Sphere:
+				scaled = Shapes.Sphere(
+					shape.radius * RoundShapeScale( this.Entity.Scale ).Sphere,
+				);
+				break;
+			case EPhysShape.Cylinder:
+				scaled = Shapes.Cylinder(
+					shape.radius * RoundShapeScale( this.Entity.Scale ).Radius,
+					shape.height * z,
+				);
+				break;
+			case EPhysShape.Capsule:
+				if ( x !== 1 || y !== 1 || z !== 1 ) {
+					scaled = Shapes.Capsule(
+						shape.radius * RoundShapeScale( this.Entity.Scale ).Radius,
+						( shape.cylinderLength + 2 * shape.radius ) * z,
+					);
+				}
+				break;
 			case EPhysShape.Box:
 				scaled = Shapes.Box( shape.size[0] * x, shape.size[1] * y, shape.size[2] * z );
 				break;

@@ -10,6 +10,7 @@ import { NativeRenderMesh } from "../Services/RenderMeshBasis";
 import { CMaterial } from "./Material";
 import { ResolveMapMesh, type EMapMeshPreset } from "./MapMeshSelection";
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
+import { RoundShapeScale, ScaledCapsuleHeight } from "../Core/Shapes";
 
 /**
  * Draws a mesh at the entity's transform. The mesh lives in the render worker;
@@ -71,6 +72,26 @@ export class CMeshRenderer extends Component {
 
 		if ( mesh.shape === ERendMesh.Gltf && ( x !== 1 || y !== 1 || z !== 1 ) ) {
 			mesh = { ...mesh, scale: [x, z, y] };
+		}
+		if ( x !== 1 || y !== 1 || z !== 1 ) {
+			const scale = RoundShapeScale( this.Entity.Scale );
+
+			switch ( mesh.shape ) {
+				case ERendMesh.Sphere:
+					mesh = { ...mesh, diameter: mesh.diameter * scale.Sphere };
+					break;
+				case ERendMesh.Cylinder:
+					mesh = { ...mesh, diameter: mesh.diameter * scale.Radius,
+						height: mesh.height * scale.Height };
+					break;
+				case ERendMesh.Capsule: {
+					const radius = mesh.radius * scale.Radius;
+
+					mesh = { ...mesh, radius,
+						height: ScaledCapsuleHeight( mesh.height * scale.Height, radius ) };
+					break;
+				}
+			}
 		}
 
 		this.Engine.Render.Spawn(
