@@ -15,7 +15,7 @@ import { RoundCone, ShapeRadius } from "./Shapes";
 const Stride = 20;
 
 /** Where each number of a compiled edit sits. */
-const enum Slot {
+const enum EProgramSlot {
 	Op = 0,
 	Shape = 1,
 	/** Position. */
@@ -82,26 +82,26 @@ export class SdfProgram {
 			const at = index * Stride;
 			const d = this._data;
 
-			d[at + Slot.Op] = edit.Op;
-			d[at + Slot.Shape] = edit.Shape;
-			d[at + Slot.Px] = edit.Position[0];
-			d[at + Slot.Py] = edit.Position[1];
-			d[at + Slot.Pz] = edit.Position[2];
-			d[at + Slot.Qx] = -edit.Rotation[0];
-			d[at + Slot.Qy] = -edit.Rotation[1];
-			d[at + Slot.Qz] = -edit.Rotation[2];
-			d[at + Slot.Qw] = edit.Rotation[3];
-			d[at + Slot.Scale] = edit.Scale;
-			d[at + Slot.InvScale] = 1 / edit.Scale;
-			d[at + Slot.P0] = edit.Params[0];
-			d[at + Slot.P1] = edit.Params[1];
-			d[at + Slot.P2] = edit.Params[2];
-			d[at + Slot.P3] = edit.Params[3];
-			d[at + Slot.K] = edit.SmoothK;
-			d[at + Slot.Material] = edit.MaterialId;
-			d[at + Slot.Layer] = LayerIndex( edit.Layer );
-			d[at + Slot.Mask] = edit.Mask;
-			d[at + Slot.Bound] = ShapeRadius(
+			d[at + EProgramSlot.Op] = edit.Op;
+			d[at + EProgramSlot.Shape] = edit.Shape;
+			d[at + EProgramSlot.Px] = edit.Position[0];
+			d[at + EProgramSlot.Py] = edit.Position[1];
+			d[at + EProgramSlot.Pz] = edit.Position[2];
+			d[at + EProgramSlot.Qx] = -edit.Rotation[0];
+			d[at + EProgramSlot.Qy] = -edit.Rotation[1];
+			d[at + EProgramSlot.Qz] = -edit.Rotation[2];
+			d[at + EProgramSlot.Qw] = edit.Rotation[3];
+			d[at + EProgramSlot.Scale] = edit.Scale;
+			d[at + EProgramSlot.InvScale] = 1 / edit.Scale;
+			d[at + EProgramSlot.P0] = edit.Params[0];
+			d[at + EProgramSlot.P1] = edit.Params[1];
+			d[at + EProgramSlot.P2] = edit.Params[2];
+			d[at + EProgramSlot.P3] = edit.Params[3];
+			d[at + EProgramSlot.K] = edit.SmoothK;
+			d[at + EProgramSlot.Material] = edit.MaterialId;
+			d[at + EProgramSlot.Layer] = LayerIndex( edit.Layer );
+			d[at + EProgramSlot.Mask] = edit.Mask;
+			d[at + EProgramSlot.Bound] = ShapeRadius(
 				edit.Shape,
 				edit.Params,
 			) * edit.Scale
@@ -152,28 +152,28 @@ export class SdfProgram {
 			);
 		}
 		for ( let at = 0; at < this._count * Stride; at += Stride ) {
-			const dx = x - data[at + Slot.Px]!;
-			const dy = y - data[at + Slot.Py]!;
-			const dz = z - data[at + Slot.Pz]!;
+			const dx = x - data[at + EProgramSlot.Px]!;
+			const dy = y - data[at + EProgramSlot.Py]!;
+			const dz = z - data[at + EProgramSlot.Pz]!;
 
 			// too far to change this point: its shape isn't evaluated
 			if ( !state.Reaches(
-				data[at + Slot.Op]!,
-				data[at + Slot.Layer]!,
-				data[at + Slot.Mask]!,
+				data[at + EProgramSlot.Op]!,
+				data[at + EProgramSlot.Layer]!,
+				data[at + EProgramSlot.Mask]!,
 				Math.sqrt(
 					dx * dx + dy * dy + dz * dz,
-				) - data[at + Slot.Bound]!,
+				) - data[at + EProgramSlot.Bound]!,
 			) ) {
 				continue;
 			}
 			state.Apply(
-				data[at + Slot.Op]!,
-				data[at + Slot.Layer]!,
-				data[at + Slot.Mask]!,
+				data[at + EProgramSlot.Op]!,
+				data[at + EProgramSlot.Layer]!,
+				data[at + EProgramSlot.Mask]!,
 				EditAt( data, at, x, y, z ),
-				data[at + Slot.K]!,
-				data[at + Slot.Material]!,
+				data[at + EProgramSlot.K]!,
+				data[at + EProgramSlot.Material]!,
 			);
 		}
 		return state.Result();
@@ -188,31 +188,31 @@ function EditAt(
 	y: number,
 	z: number,
 ): number {
-	const px = x - data[at + Slot.Px]!;
-	const py = y - data[at + Slot.Py]!;
-	const pz = z - data[at + Slot.Pz]!;
-	const qx = data[at + Slot.Qx]!;
-	const qy = data[at + Slot.Qy]!;
-	const qz = data[at + Slot.Qz]!;
-	const qw = data[at + Slot.Qw]!;
+	const px = x - data[at + EProgramSlot.Px]!;
+	const py = y - data[at + EProgramSlot.Py]!;
+	const pz = z - data[at + EProgramSlot.Pz]!;
+	const qx = data[at + EProgramSlot.Qx]!;
+	const qy = data[at + EProgramSlot.Qy]!;
+	const qz = data[at + EProgramSlot.Qz]!;
+	const qw = data[at + EProgramSlot.Qw]!;
 	// v + w t + q x t, t = 2 q x v
 	const tx = 2 * ( qy * pz - qz * py );
 	const ty = 2 * ( qz * px - qx * pz );
 	const tz = 2 * ( qx * py - qy * px );
-	const inv = data[at + Slot.InvScale]!;
+	const inv = data[at + EProgramSlot.InvScale]!;
 	const lx = ( px + qw * tx + qy * tz - qz * ty ) * inv;
 	const ly = ( py + qw * ty + qz * tx - qx * tz ) * inv;
 	const lz = ( pz + qw * tz + qx * ty - qy * tx ) * inv;
-	const p0 = data[at + Slot.P0]!;
-	const p1 = data[at + Slot.P1]!;
+	const p0 = data[at + EProgramSlot.P0]!;
+	const p1 = data[at + EProgramSlot.P1]!;
 	let d: number;
 
-	switch ( data[at + Slot.Shape]! ) {
+	switch ( data[at + EProgramSlot.Shape]! ) {
 		case SdfShape.Sphere:
 			d = Math.sqrt( lx * lx + ly * ly + lz * lz ) - p0;
 			break;
 		case SdfShape.Box:
-			d = RoundBox( lx, ly, lz, p0, p1, data[at + Slot.P2]!, 0 );
+			d = RoundBox( lx, ly, lz, p0, p1, data[at + EProgramSlot.P2]!, 0 );
 			break;
 		case SdfShape.RoundBox:
 			d = RoundBox(
@@ -221,8 +221,8 @@ function EditAt(
 				lz,
 				p0,
 				p1,
-				data[at + Slot.P2]!,
-				data[at + Slot.P3]!,
+				data[at + EProgramSlot.P2]!,
+				data[at + EProgramSlot.P3]!,
 			);
 			break;
 		case SdfShape.Capsule: {
@@ -249,10 +249,10 @@ function EditAt(
 			break;
 		}
 		case SdfShape.RoundCone:
-			d = RoundCone( lx, ly, lz, p0, p1, data[at + Slot.P2]! );
+			d = RoundCone( lx, ly, lz, p0, p1, data[at + EProgramSlot.P2]! );
 			break;
 		default: {
-			const rz = data[at + Slot.P2]!;
+			const rz = data[at + EProgramSlot.P2]!;
 			const ax = lx / p0;
 			const ay = ly / p1;
 			const az = lz / rz;
@@ -268,7 +268,7 @@ function EditAt(
 			break;
 		}
 	}
-	return d * data[at + Slot.Scale]!;
+	return d * data[at + EProgramSlot.Scale]!;
 }
 
 function RoundBox(

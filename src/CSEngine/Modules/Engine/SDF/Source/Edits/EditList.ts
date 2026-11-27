@@ -29,7 +29,7 @@ export const EDIT_LIST_VERSION = 1;
 /** A delta record: kind, id, version, a spare word, then the edit. */
 const DELTA_WORDS = 4 + EDIT_WORDS;
 
-const enum DeltaKind {
+const enum EDeltaKind {
 	Upsert = 0,
 	Remove = 1,
 	/** Removed after being folded into the base (SdfWorld). */
@@ -83,7 +83,7 @@ export class EditList {
 	/** Per watcher: the boxes changed since it last took them. */
 	private readonly _watchers = new Set<Aabb[]>();
 
-	private _delta: Array<[ DeltaKind, SdfEdit ]> = [];
+	private _delta: Array<[ EDeltaKind, SdfEdit ]> = [];
 
 	/** Grows with every change: what a worker reports it has applied. */
 	public get Version(): number {
@@ -176,7 +176,7 @@ export class EditList {
 
 	/** Takes an edit out (false if there is no such one). */
 	public Remove( id: number ): boolean {
-		return this.DropInternal( id, DeltaKind.Remove );
+		return this.DropInternal( id, EDeltaKind.Remove );
 	}
 
 	/**
@@ -185,16 +185,16 @@ export class EditList {
 	 * delta, so their bases fold it too.
 	 */
 	public Fold( id: number ): boolean {
-		return this.DropInternal( id, DeltaKind.Fold );
+		return this.DropInternal( id, EDeltaKind.Fold );
 	}
 
-	private DropInternal( id: number, kind: DeltaKind, foldBase = true ): boolean {
+	private DropInternal( id: number, kind: EDeltaKind, foldBase = true ): boolean {
 		const edit = this._edits.get( id );
 
 		if ( !edit ) {
 			return false;
 		}
-		if ( kind === DeltaKind.Fold && foldBase ) {
+		if ( kind === EDeltaKind.Fold && foldBase ) {
 			this.OnFold?.( edit, this.Reach( edit ) );
 		}
 		this._edits.delete( id );
@@ -296,7 +296,7 @@ export class EditList {
 	}
 
 	public TakeDelta(): ArrayBuffer {
-		const latest = new Map<number, [ DeltaKind, SdfEdit ]>();
+		const latest = new Map<number, [ EDeltaKind, SdfEdit ]>();
 
 		// in the order of each edit's last change: folds don't commute
 		for ( const entry of this._delta ) {
@@ -346,7 +346,7 @@ export class EditList {
 			const at = index * DELTA_WORDS;
 			const id = words[at + 1]!;
 
-			if ( words[at] === DeltaKind.Remove ) {
+			if ( words[at] === EDeltaKind.Remove ) {
 				this.Remove( id );
 				continue;
 			}
@@ -358,12 +358,12 @@ export class EditList {
 				0,
 			);
 
-			if ( words[at] === DeltaKind.Fold ) {
+			if ( words[at] === EDeltaKind.Fold ) {
 				// folded as the sender had it, even if never seen here
 				if ( !this.Update( id, edit ) ) {
 					this.AdoptInternal( edit );
 				}
-				this.DropInternal( id, DeltaKind.Fold, foldBase );
+				this.DropInternal( id, EDeltaKind.Fold, foldBase );
 				continue;
 			}
 
@@ -462,7 +462,7 @@ export class EditList {
 
 	private TouchedInternal( edit: SdfEdit ): void {
 		this.MarkDirtyInternal( edit );
-		this._delta.push( [ DeltaKind.Upsert, edit ] );
+		this._delta.push( [ EDeltaKind.Upsert, edit ] );
 		this._version++;
 	}
 

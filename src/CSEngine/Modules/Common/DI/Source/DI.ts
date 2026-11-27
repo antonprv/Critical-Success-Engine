@@ -127,14 +127,14 @@ export function InjectionsOf( type: IInjectionConstructor ): FInjection[] {
 	return list;
 }
 
-const enum Lifetime {
+const enum ELifetime {
 	Single,
 	Transient,
 }
 
 interface FBinding {
 	Contract: Contract<unknown>;
-	Lifetime: Lifetime;
+	Lifetime: ELifetime;
 	Eager: boolean;
 	Make: ( ( container: CSContainer ) => unknown ) | null;
 	/** Given from outside: the container does not dispose it. */
@@ -201,13 +201,13 @@ export class CSBindingBuilder<T> {
 	 * One instance for the container, made when first resolved (the default).
 	 */
 	public AsSingle(): this {
-		this._binding.Lifetime = Lifetime.Single;
+		this._binding.Lifetime = ELifetime.Single;
 		return this;
 	}
 
 	/** A new instance on every resolve. */
 	public AsTransient(): this {
-		this._binding.Lifetime = Lifetime.Transient;
+		this._binding.Lifetime = ELifetime.Transient;
 		return this;
 	}
 
@@ -216,7 +216,7 @@ export class CSBindingBuilder<T> {
 	 * built.
 	 */
 	public NonLazy(): this {
-		this._binding.Lifetime = Lifetime.Single;
+		this._binding.Lifetime = ELifetime.Single;
 		this._binding.Eager = true;
 		return this;
 	}
@@ -244,7 +244,7 @@ export class CSContainerBuilder {
 		}
 		const binding: FBinding = {
 			Contract: contract as Contract<unknown>,
-			Lifetime: Lifetime.Single,
+			Lifetime: ELifetime.Single,
 			Eager: false,
 			Make: null,
 			Owned: true,
@@ -428,7 +428,7 @@ export class CSContainer {
 				`The container of ${ binding.Contract.Name } is disposed`,
 			);
 		}
-		if ( binding.Lifetime === Lifetime.Transient ) {
+		if ( binding.Lifetime === ELifetime.Transient ) {
 			return binding.Make!( this );
 		}
 		if ( !binding.Made ) {

@@ -298,7 +298,7 @@ export class CSSlotReader {
 }
 
 // a value's kind (MessageMapper.WriteValue in C#)
-const enum ValueKind {
+const enum EValueKind {
 	Null = 0,
 	Number = 1,
 	Boolean = 2,
@@ -315,22 +315,22 @@ const enum ValueKind {
  */
 export function WriteValue( writer: CSSlotWriter, value: unknown ): void {
 	if ( value === null || value === undefined ) {
-		writer.Number( ValueKind.Null );
+		writer.Number( EValueKind.Null );
 	}
 	else if ( typeof value === "boolean" ) {
-		writer.Number( ValueKind.Boolean );
+		writer.Number( EValueKind.Boolean );
 		writer.Bool( value );
 	}
 	else if ( typeof value === "string" ) {
-		writer.Number( ValueKind.Text );
+		writer.Number( EValueKind.Text );
 		writer.String( value );
 	}
 	else if ( value instanceof Uint8Array ) {
-		writer.Number( ValueKind.Bytes );
+		writer.Number( EValueKind.Bytes );
 		writer.Blob( value );
 	}
 	else if ( Array.isArray( value ) ) {
-		writer.Number( ValueKind.Array );
+		writer.Number( EValueKind.Array );
 		writer.Number( value.length );
 		for ( const item of value ) {
 			WriteValue( writer, item );
@@ -344,7 +344,7 @@ export function WriteValue( writer: CSSlotWriter, value: unknown ): void {
 			( [, item] ) => item !== undefined,
 		);
 
-		writer.Number( ValueKind.Map );
+		writer.Number( EValueKind.Map );
 		writer.Number( entries.length );
 		for ( const [key, item] of entries ) {
 			writer.String( key );
@@ -352,7 +352,7 @@ export function WriteValue( writer: CSSlotWriter, value: unknown ): void {
 		}
 	}
 	else if ( typeof value === "number" || typeof value === "bigint" ) {
-		writer.Number( ValueKind.Number );
+		writer.Number( EValueKind.Number );
 		writer.Number( Number( value ) );
 	}
 	else {
@@ -363,12 +363,12 @@ export function WriteValue( writer: CSSlotWriter, value: unknown ): void {
 /** A value as WriteValue wrote it. */
 export function ReadValue( r: CSSlotReader ): unknown {
 	switch ( r.Number() ) {
-		case ValueKind.Number: return r.Number();
-		case ValueKind.Boolean: return r.Bool();
-		case ValueKind.Text: return r.String();
-		case ValueKind.Bytes: return r.Blob();
-		case ValueKind.Array: return r.Array( () => ReadValue( r ) );
-		case ValueKind.Map: return Object.fromEntries(
+		case EValueKind.Number: return r.Number();
+		case EValueKind.Boolean: return r.Bool();
+		case EValueKind.Text: return r.String();
+		case EValueKind.Bytes: return r.Blob();
+		case EValueKind.Array: return r.Array( () => ReadValue( r ) );
+		case EValueKind.Map: return Object.fromEntries(
 			r.Array( () => [ r.String(), ReadValue( r ) ] ),
 		);
 		default: return null;
