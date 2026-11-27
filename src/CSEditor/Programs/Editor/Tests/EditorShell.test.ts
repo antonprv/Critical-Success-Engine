@@ -1368,12 +1368,12 @@ describe("editor shell", () => {
 			expect(preview()).toEqual({ path, loading: true });
 			finish(Response.json({ Path: path, Text: "{}", Entities: [] }));
 			await flushPromises();
-			expect(preview()).toEqual({ path, marks: "[]" });
+			expect(preview()).toEqual({ path, stats: { entities: 0, components: 0 } });
 
 			browser.Events.Emit("updateMapPreview", path);
-			finish(Response.json({ Error: "Map unavailable." }, { status: 404 }));
 			await flushPromises();
-			expect(preview()).toEqual({ path, error: "Map unavailable." });
+			expect(fetch).toHaveBeenCalledTimes(1);
+			expect(preview()).toMatchObject({ path, error: "Open this map in the Scene viewport before updating its preview." });
 
 			emit();
 			first.form.ShowProject("Replacement", [path], [], "C:/Other/Other.cseproject");

@@ -21,12 +21,13 @@ const ViewportHost = defineComponent({
 		snap: { type: Boolean, default: false, ui: "Snap" },
 		editorBackground: { type: Boolean, default: true, ui: "Editor background" },
 		selected: { type: String, default: "", ui: "Selected" },
+		mapCaptureRequest: { type: Number, default: 0 },
 		cameraRequest: { type: String, default: "" },
 		canPaste: { type: Boolean, default: false },
 		keymap: { type: String, default: "", ui: "Keymap" },
 		livePoses: { type: String, default: "[]" },
 	},
-	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap", "interaction"],
+	emits: ["select", "transform", "undo", "redo", "sceneCommand", "tool", "toggleSnap", "interaction", "mapCapture"],
 	setup(props, { emit }) {
 		const pointers = new Set<number>();
 		const keys = new Set<string>();
@@ -60,6 +61,14 @@ const ViewportHost = defineComponent({
 		let generation = 0;
 		let cancel = { cancelled: false };
 		let view: EditorView | null = null;
+		let pendingCapture: number | undefined;
+		const capture = (request: number): void => {
+			pendingCapture = undefined;
+			let image = "";
+			try { image = view?.CapturePreview?.() ?? ""; }
+			catch { /* EditorForm reports a capture failure. */ }
+			emit("mapCapture", { request, image });
+		};
 		const clips = ref<readonly string[]>([]);
 		const clip = ref("");
 		const time = ref(0);
@@ -153,6 +162,7 @@ const ViewportHost = defineComponent({
 			transformHint.value = "";
 			view?.Stop();
 			view = null;
+			if (pendingCapture !== undefined) capture(pendingCapture);
 			clips.value = [];
 		};
 		const open = (): void => {
@@ -186,15 +196,22 @@ const ViewportHost = defineComponent({
 					refreshClips();
 					configure();
 					background();
+					if (pendingCapture !== undefined) capture(pendingCapture);
 					if (pendingFrame !== undefined) {
 						frame(pendingFrame);
 						pendingFrame = undefined;
 					}
 				} catch {
-					if (token === generation) note.value = "Viewport did not start.";
+					if (token === generation) {
+						note.value = "Viewport did not start.";
+						if (pendingCapture !== undefined) capture(pendingCapture);
+					}
 				}
 			}, () => {
-				if (token === generation) note.value = "Viewport did not start.";
+				if (token === generation) {
+					note.value = "Viewport did not start.";
+					if (pendingCapture !== undefined) capture(pendingCapture);
+				}
 			});
 		};
 		onMounted(() => {
@@ -211,6 +228,10 @@ const ViewportHost = defineComponent({
 		watch(() => props.selected, () => refreshClips(true));
 		watch(() => [props.selected, props.tool, props.space, props.snap, snapOptions.value], configure);
 		watch(() => props.editorBackground, background);
+		watch(() => props.mapCaptureRequest, (request) => {
+			if (view || !props.active || note.value) capture(request);
+			else pendingCapture = request;
+		});
 		watch(() => props.cameraRequest, (request) => frame(request.startsWith("selection:")));
 		onBeforeUnmount(() => { resetInteraction(); theme?.disconnect(); close(); });
 		return () => {

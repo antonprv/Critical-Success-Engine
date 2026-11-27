@@ -77,6 +77,7 @@ export interface EditorView {
 	Background?(colors?: readonly [string, string, string]): void;
 	Frame?(selectionOnly: boolean): void;
 	Pick?(event: MouseEvent): string;
+	CapturePreview?(): string;
 	/** Yaw and pitch, in radians, around the session center. */
 	Orbit(yaw: number, pitch: number): void;
 	/** Moves the look target along the camera's right and up axes. */
@@ -493,6 +494,11 @@ export async function MountEditorViewport(
 			gizmo?.Configure(name, mode, local, snap, options);
 		},
 		Background(colors): void { scene.EditorBackground?.(colors); scene.UpdateGrid?.(PoseOf(rig)); },
+		CapturePreview(): string {
+			if (stopped || canvas.clientWidth < 1 || canvas.clientHeight < 1) return "";
+			renderer.Render(scene);
+			return canvas.toDataURL("image/png");
+		},
 		Pick(event): string { return stopped ? "" : gizmo?.Pick(event) ?? ""; },
 		Frame(selectionOnly): void {
 			if (stopped) return;

@@ -4,7 +4,6 @@ import { defineComponent, getCurrentInstance, h, nextTick, onBeforeUnmount, ref,
 import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui";
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
-import ViewportHost from "./ViewportHost.vue";
 
 interface ComponentChoice { Name: string; Category: string; Path?: string; }
 
@@ -19,7 +18,7 @@ const InspectorPane = defineComponent({
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo"],
+	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -115,12 +114,22 @@ const InspectorPane = defineComponent({
 		onBeforeUnmount(() => closeChoices());
 		return () => {
 			if (props.mapPreview) {
-				const preview = JSON.parse(props.mapPreview) as { path: string; marks?: string; loading?: boolean; error?: string };
+				const preview = JSON.parse(props.mapPreview) as {
+					path: string; image?: string; loading?: boolean; error?: string;
+					stats?: { entities: number; components: number };
+				};
 				return h("section", { class: "editor-inspector", "aria-label": "Map properties" }, [
 					h("p", preview.path),
-					preview.marks
-						? h("div", { style: { height: "180px" } }, [h(ViewportHost, { marks: preview.marks })])
-						: h("p", { role: "status" }, preview.error ?? "Loading map preview…"),
+					preview.stats && h("dl", [
+						h("dt", "Entities"), h("dd", String(preview.stats.entities)),
+						h("dt", "Components"), h("dd", String(preview.stats.components)),
+					]),
+					h("button", {
+						type: "button", class: "win-button", disabled: preview.loading,
+						onClick: () => emit("updateMapPreview", preview.path),
+					}, "Update preview"),
+					preview.image && h("img", { src: preview.image, alt: "Scene preview", style: { width: "100%" } }),
+					(preview.loading || preview.error) && h("p", { role: "status" }, preview.error ?? "Loading map properties..."),
 				]);
 			}
 			const rows = JSON.parse(props.rows) as Row[];

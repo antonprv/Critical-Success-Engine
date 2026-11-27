@@ -37,7 +37,6 @@ import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
 import { OpenSceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
-import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
@@ -86,7 +85,8 @@ interface CodeSurface {
 }
 
 interface ProjectProp {
-	SetProp(key: string, value: string | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
+	SetProp(key: string, value: string | number | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
+	readonly Properties: Record<string, unknown>;
 }
 
 
@@ -115,6 +115,8 @@ export class EditorForm extends CSProgramForm {
 	private _session = new EditorSession();
 	private _content = SampleContent;
 	private _mapInspectionRequest = 0;
+	private _pendingMapCapture: { request: number; path: string } | undefined;
+	private readonly _mapPreviews = new Map<string, string>();
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new FolderIndex();
@@ -280,7 +282,18 @@ export class EditorForm extends CSProgramForm {
 		this.On("SceneMap", "drop", (path) => this.DropScript(String(path)));
 		this.On("BrowserList", "open", (path) => this.OpenPath(String(path)));
 		this.On("BrowserList", "inspectMap", (path) => { void this.InspectMapInternal(String(path)); });
-		this.On("BrowserList", "updateMapPreview", (path) => { void this.InspectMapInternal(String(path)); });
+		for (const widget of ["BrowserList", "InspectorPane"]) {
+			this.On(widget, "updateMapPreview", (path) => this.UpdateMapPreviewInternal(String(path)));
+		}
+		this.On("ViewportHost", "mapCapture", (payload) => {
+			const { request, image } = payload as { request: number; image: string };
+			const pending = this._pendingMapCapture;
+			if (!pending || pending.request !== request || request !== this._mapInspectionRequest) return;
+			this._pendingMapCapture = undefined;
+			const captured = image.startsWith("data:image/png;base64,");
+			if (captured) this._mapPreviews.set(pending.path, image);
+			this.ShowMapStatsInternal(pending.path, this._session.Scene.Entities, captured ? undefined : "The active viewport could not capture a preview.");
+		});
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
 		this.On("BrowserList", "import", (payload) => void this.ImportBrowserItem(payload));
@@ -1064,10 +1077,30 @@ export class EditorForm extends CSProgramForm {
 		pane.SetProp("mapPreview", JSON.stringify({ path, loading: true }));
 		const file = await OpenSceneDocument(path);
 		if (request !== this._mapInspectionRequest || !this._content.includes(path)) return;
-		const preview = "Error" in file
-			? { path, error: file.Error }
-			: { path, marks: JSON.stringify(BuildViewportMarks(file.Entities)) };
-		pane.SetProp("mapPreview", JSON.stringify(preview));
+		if ("Error" in file) pane.SetProp("mapPreview", JSON.stringify({ path, error: file.Error }));
+		else this.ShowMapStatsInternal(path, path === this._sceneDocuments.Current?.Path ? this._session.Scene.Entities : file.Entities);
+	}
+
+	private ShowMapStatsInternal(path: string, entities: readonly { Components: readonly unknown[] }[], error?: string): void {
+		this.Widget<ProjectProp>("InspectorPane").SetProp("mapPreview", JSON.stringify({
+			path, stats: { entities: entities.length, components: entities.reduce((total, entity) => total + entity.Components.length, 0) },
+			image: this._mapPreviews.get(path), error,
+		}));
+	}
+
+	private UpdateMapPreviewInternal(path: string): void {
+		if (!IsMapPath(path) || !this._content.includes(path)) return;
+		const request = ++this._mapInspectionRequest;
+		this._pendingMapCapture = undefined;
+		if (this._sceneDocuments.Current?.Path !== path || this._space !== "edit") {
+			const error = "Open this map in the Scene viewport before updating its preview.";
+			const pane = this.Widget<ProjectProp>("InspectorPane");
+			const current = JSON.parse(String(pane.Properties["mapPreview"] || "{}")) as { path?: string };
+			pane.SetProp("mapPreview", JSON.stringify({ ...(current.path === path ? current : {}), path, error }));
+			return;
+		}
+		this._pendingMapCapture = { request, path };
+		this.Widget<ProjectProp>("ViewportHost").SetProp("mapCaptureRequest", request);
 	}
 
 	/** Loads a UI document into the designer workspace. */
@@ -1420,6 +1453,8 @@ export class EditorForm extends CSProgramForm {
 		this.ClearLiveSceneInternal();
 		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
+		this._mapPreviews.clear();
+		this._pendingMapCapture = undefined;
 		this._sceneDocuments.Switch();
 		this._types = [];
 		this._content = [];
@@ -1541,6 +1576,8 @@ export class EditorForm extends CSProgramForm {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
 		if (!name) return;
+		this._mapPreviews.clear();
+		this._pendingMapCapture = undefined;
 		this._projectPlugins.ResetProject();
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
