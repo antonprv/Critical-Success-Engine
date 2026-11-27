@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	MeshDescriptor,
+	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../Core/Component";
 import type { Vec3Tuple } from "../Math/Vec3";
@@ -17,14 +17,14 @@ export class MeshRenderer extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const mesh = props["Mesh"] as MeshDescriptor | null | undefined;
+		const mesh = props["Mesh"] as FMeshDescriptor | null | undefined;
 
 		return mesh
 			? { ...props, Mesh: NativeRenderMesh( mesh ) }
 			: { ...props };
 	}
 
-	public Mesh: MeshDescriptor | null = null;
+	public Mesh: FMeshDescriptor | null = null;
 
 	/** rgb 0..1 */
 	public Color: Vec3Tuple = [0.75, 0.78, 0.82];

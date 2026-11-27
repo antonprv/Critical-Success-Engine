@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type {
-	CameraPose,
+	FCameraPose,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
@@ -203,7 +203,7 @@ export class CameraComponent extends Component implements ICameraSource {
 	 * Asked every frame: written into what this camera keeps (the render
 	 * service copies it into its message) - nothing made.
 	 */
-	public GetPose( at: number ): CameraPose {
+	public GetPose( at: number ): FCameraPose {
 		const rotation = this._rotation.SetYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
@@ -231,7 +231,7 @@ export class CameraComponent extends Component implements ICameraSource {
 		return pose;
 	}
 
-	private readonly _pose: CameraPose = {
+	private readonly _pose: FCameraPose = {
 		basis: "blender",
 		transform: [ 0, 0, 0, 0, 0, 0, 1 ],
 		fov: 0,
@@ -275,7 +275,7 @@ export class FixedCamera extends Component implements ICameraSource {
 		this.Engine.Render.MainCamera = this;
 	}
 
-	public GetPose( _at: number ): CameraPose {
+	public GetPose( _at: number ): FCameraPose {
 		const p = this.Transform.Position;
 		const look = this.LookAt;
 		const last = this._pose;
@@ -307,7 +307,7 @@ export class FixedCamera extends Component implements ICameraSource {
 	}
 
 	/** The last pose, and the position and target it was made from. */
-	private _pose: CameraPose | null = null;
+	private _pose: FCameraPose | null = null;
 
 	private _from: number[] = [];
 }

@@ -5,13 +5,13 @@ import type { Vec3Tuple } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { CompiledLevelGeometry } from "./Index.ts";
 import { FindViewSector } from "./SectorBounds.ts";
-import type { SurfaceLightmap } from "../../../../Core/Source/Workers/Protocol/RenderGameLogicProtocol";
+import type { FSurfaceLightmap } from "../../../../Core/Source/Workers/Protocol/RenderGameLogicProtocol";
 
 /** Expands validated geometry and explicitly preserves its Blender basis. */
 export function CreateCompiledLevelMeshRenderer(
 	geometry: CompiledLevelGeometry, color?: Vec3Tuple,
 	view?: string | readonly [number, number, number],
-	lightmap?: SurfaceLightmap,
+	lightmap?: FSurfaceLightmap,
 ) {
 	const { Positions, Indices, TriangleSectors } = geometry;
 	const viewSector = typeof view === "string" || view === undefined
@@ -50,7 +50,7 @@ export function CreateCompiledLevelMeshRenderer(
 /** Attach at the world origin. Bounds and vertices use world Blender axes. */
 export class CameraSectorMeshRenderer extends MeshRenderer {
 	public Geometry!: CompiledLevelGeometry;
-	public Lightmap?: SurfaceLightmap;
+	public Lightmap?: FSurfaceLightmap;
 	private sector: string | undefined;
 
 	private ViewSectorInternal(): string | undefined {

@@ -17,8 +17,8 @@ import {
 	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
-	PhysicsShapeDescriptor,
+	FPhysicsCommand,
+	FPhysicsShapeDescriptor,
 	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { BODY_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
@@ -94,8 +94,8 @@ const Identity: [number, number, number, number, number, number, number] = [
 	0,
 	1,
 ];
-const Box: PhysicsShapeDescriptor = { shape: EPhysShape.Box, size: [1, 1, 1] };
-const Capsule: PhysicsShapeDescriptor = {
+const Box: FPhysicsShapeDescriptor = { shape: EPhysShape.Box, size: [1, 1, 1] };
+const Capsule: FPhysicsShapeDescriptor = {
 	shape: EPhysShape.Capsule,
 	radius: 0.5,
 	cylinderLength: 1,
@@ -106,15 +106,15 @@ function Setup( renderPoses = false ) {
 	const world = new PhysicsWorld( bridge as unknown as PhysicsBridgeExports, renderPoses );
 	world.CreateWorld( { gravity: [0, -20, 0] } );
 	const replies: FPhysicsToGameLogicMessage[] = [];
-	const apply = ( ...commands: PhysicsCommand[] ): void => (
+	const apply = ( ...commands: FPhysicsCommand[] ): void => (
 		world.ApplyCommands( commands, ( m ) => replies.push( m ) )
 	);
 	const spawn = (
 		entityId: number,
 		bodyType: EPhysBodyType,
-		shape: PhysicsShapeDescriptor = Box,
+		shape: FPhysicsShapeDescriptor = Box,
 		extra: Partial<
-			Extract<PhysicsCommand, { operation: EPhysOpType.SpawnBody; }>
+			Extract<FPhysicsCommand, { operation: EPhysOpType.SpawnBody; }>
 		> = {},
 	): void => apply(
 		{
@@ -220,7 +220,7 @@ describe(
 
 		it( "uses the new coordinate basis after a reset in the batch", () => {
 			const { bridge, apply } = Setup();
-			const sweep: PhysicsCommand = {
+			const sweep: FPhysicsCommand = {
 				operation: EPhysOpType.Query, queryId: 1,
 				query: {
 					type: EPhysQueryType.SweepSphere, origin: [2, 3, -4],
@@ -732,20 +732,20 @@ describe(
 		describe( "shapes", () => {
 			it( "builds every kind, caching only the primitive ones", () => {
 				const { bridge, spawn } = Setup();
-				const sphere: PhysicsShapeDescriptor = {
+				const sphere: FPhysicsShapeDescriptor = {
 					shape: EPhysShape.Sphere,
 					radius: 1,
 				};
-				const cylinder: PhysicsShapeDescriptor = {
+				const cylinder: FPhysicsShapeDescriptor = {
 					shape: EPhysShape.Cylinder,
 					radius: 1,
 					height: 2,
 				};
-				const hull: PhysicsShapeDescriptor = {
+				const hull: FPhysicsShapeDescriptor = {
 					shape: EPhysShape.ConvexHull,
 					points: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				};
-				const mesh: PhysicsShapeDescriptor = {
+				const mesh: FPhysicsShapeDescriptor = {
 					shape: EPhysShape.TriangleMesh,
 					vertices: [0, 0, 0, 1, 0, 0, 0, 0, 1],
 					scale: [2, 2, 2],
@@ -796,7 +796,7 @@ describe(
 					spawn( 1, EPhysBodyType.Dynamic );
 					const query = (
 						excludeEntityId?: number,
-					): PhysicsCommand => ( {
+					): FPhysicsCommand => ( {
 						operation: EPhysOpType.Query, queryId: 1,
 						query: {
 							type: EPhysQueryType.SweepSphere,
@@ -840,7 +840,7 @@ describe(
 						Box,
 						{ objectKind: EPhysObjectKind.Projectile },
 					);
-					const sweep = ( entityId: number ): PhysicsCommand => ( {
+					const sweep = ( entityId: number ): FPhysicsCommand => ( {
 						operation: EPhysOpType.Query, queryId: entityId,
 						query: {
 							type: EPhysQueryType.SweepProjectile,
@@ -1066,7 +1066,7 @@ describe(
 			}
 			const move = (
 				v: [number, number, number] = [0, 0, -5],
-			): PhysicsCommand => ( {
+			): FPhysicsCommand => ( {
 				operation: EPhysOpType.MoveCharacter,
 				entityId: 10,
 				velocity: v,
@@ -1158,7 +1158,7 @@ describe(
 				+ "before it - and reuses the answer buffers given back",
 			() => {
 				const { apply, replies, world, spawn } = Setup();
-				const awake = ( queryId: number ): PhysicsCommand => ( {
+				const awake = ( queryId: number ): FPhysicsCommand => ( {
 					operation: EPhysOpType.Query,
 					queryId,
 					query: { type: EPhysQueryType.AwakeState, entityId: 99 },
@@ -1404,7 +1404,7 @@ describe(
 			// a floor at y = 1 over x, z in 0..4, wound counter-clockwise
 			// seen from above (facing up); `flip`: facing down (a ceiling)
 			type ChunkCommand = Extract<
-				PhysicsCommand,
+				FPhysicsCommand,
 				{ operation: EPhysOpType.SdfChunk; }
 			>;
 			const Floor = ( flip = false ): ChunkCommand => ( {
@@ -1501,7 +1501,7 @@ describe(
 						{
 							operation: EPhysOpType.RemoveBody,
 							entityId: 6,
-						} as PhysicsCommand,
+						} as FPhysicsCommand,
 					);
 					for ( let i = 0; i < 125; i++ ) {
 						world.Step( 1 / 60 );

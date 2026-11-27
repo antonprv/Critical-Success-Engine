@@ -3,7 +3,7 @@
 
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
-	MeshDescriptor,
+	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import {
 	BlenderToLegacyExtents,
@@ -16,7 +16,7 @@ import {
  * Copy native mesh geometry to the legacy render wire. Asset URLs stay
  * unchanged.
  */
-export function LegacyRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
+export function LegacyRenderMesh( mesh: FMeshDescriptor ): FMeshDescriptor {
 	switch ( mesh.shape ) {
 		case ERendMesh.Box: return {
 			...mesh,
@@ -31,7 +31,7 @@ export function LegacyRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
 }
 
 /** Copy version-1 authored mesh geometry to native Blender axes. */
-export function NativeRenderMesh( mesh: MeshDescriptor ): MeshDescriptor {
+export function NativeRenderMesh( mesh: FMeshDescriptor ): FMeshDescriptor {
 	switch ( mesh.shape ) {
 		case ERendMesh.Box: return {
 			...mesh,

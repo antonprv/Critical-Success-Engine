@@ -18,7 +18,7 @@ import type {
 import { Logger } from "../../Logging/Logger";
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
-	MeshDescriptor, SurfaceLightmap,
+	FMeshDescriptor, FSurfaceLightmap,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import {
 	TRANSFORM_STRIDE,
@@ -55,7 +55,7 @@ function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] 
  * for every entity that has it.
  */
 type Primitive = Exclude<
-	MeshDescriptor,
+	FMeshDescriptor,
 	{ shape: ERendMesh.Triangles | ERendMesh.Gltf | ERendMesh.Light; }
 >;
 
@@ -171,7 +171,7 @@ export class CsrRegistry implements WorkerRegistry {
 		/** Worker input uses Blender poses. Direct legacy callers can omit this. */
 		private readonly _blenderPoses = false,
 		private readonly _loadLightmap?: (
-			source: SurfaceLightmap, signal: AbortSignal,
+			source: FSurfaceLightmap, signal: AbortSignal,
 		) => Promise<Texture>,
 	) {
 		this._physicsPoses = new CsrPhysicsPoses(
@@ -191,7 +191,7 @@ export class CsrRegistry implements WorkerRegistry {
 
 	public Spawn(
 		id: number,
-		mesh: MeshDescriptor,
+		mesh: FMeshDescriptor,
 		transform: FlatTransform,
 		color?: Tuple3,
 		slot = -1,
@@ -638,7 +638,7 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 	}
 
-	private BindLightmapInternal( source: SurfaceLightmap ) {
+	private BindLightmapInternal( source: FSurfaceLightmap ) {
 		const load = this._loadLightmap;
 
 		return load && ( ( material: Material & { lightMap?: Texture | null; } ) => {

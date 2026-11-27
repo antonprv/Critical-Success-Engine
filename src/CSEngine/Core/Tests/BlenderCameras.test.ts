@@ -15,7 +15,7 @@ import {
 } from "../Source/Engine/Math/WorldBasis";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import type {
-	CameraPose,
+	FCameraPose,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import type {
 	FlatTransform,
@@ -127,7 +127,7 @@ describe( "Blender camera boundaries", () => {
 			const legacy: FlatTransform = [...native];
 			WriteLegacyPose( native, 0, legacy, 0 );
 			for ( const source of ["blender", undefined] as const ) {
-				const camera: CameraPose = {
+				const camera: FCameraPose = {
 					transform: [...( source ? native : legacy )],
 					fov: 1,
 					...( source ? { basis: source } : {} ),

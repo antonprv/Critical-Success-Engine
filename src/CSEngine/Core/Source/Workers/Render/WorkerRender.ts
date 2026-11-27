@@ -3,8 +3,8 @@
 
 import type { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type {
-	CameraPose,
-	MeshDescriptor,
+	FCameraPose,
+	FMeshDescriptor,
 	FProbeLightingSource,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
@@ -23,7 +23,7 @@ export interface WorkerScene {
 	SetProbeLighting?( source?: FProbeLightingSource ): void;
 	SetClearColor( r: number, g: number, b: number ): void;
 	/** Camera pose in Blender world axes. */
-	PoseCamera( pose: CameraPose ): void;
+	PoseCamera( pose: FCameraPose ): void;
 	/** r.VSync 0: t.MaxFPS, not the display. */
 	Uncap(): void;
 	/** The console's r.VSync and t.MaxFPS (0: no limit), at once. */
@@ -68,7 +68,7 @@ export interface WorkerRegistry {
 	): void;
 	Spawn(
 		entityId: number,
-		mesh: MeshDescriptor,
+		mesh: FMeshDescriptor,
 		transform: FlatTransform,
 		color?: Tuple3,
 		/**

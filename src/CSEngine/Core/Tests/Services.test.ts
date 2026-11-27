@@ -25,7 +25,7 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import type {
 	FGameLogicToRenderMessage,
@@ -669,7 +669,7 @@ describe( "PhysicsService", () => {
 	const create = () => {
 		const port = new FakePort();
 		const service = new PhysicsService( asPort( port ) );
-		const commands = (): PhysicsCommand[] => port.sent.flatMap(
+		const commands = (): FPhysicsCommand[] => port.sent.flatMap(
 			SentCommands,
 		);
 
@@ -1006,7 +1006,7 @@ describe( "PhysicsService", () => {
 				dynamicBody,
 				kinematicBody,
 			] = commands() as Extract<
-				PhysicsCommand,
+				FPhysicsCommand,
 				{ operation: EPhysOpType.SpawnBody; }
 			>[];
 			expect( staticBody ).not.toHaveProperty( "mass" );
@@ -1198,7 +1198,7 @@ describe( "PhysicsService", () => {
 			const queries = commands()
 				.filter(
 					( c ): c is Extract<
-						PhysicsCommand,
+						FPhysicsCommand,
 						{ operation: EPhysOpType.Query; }
 					> => c.operation === EPhysOpType.Query,
 				);

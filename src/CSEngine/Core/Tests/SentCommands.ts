@@ -8,12 +8,12 @@ import {
 } from "../Source/Workers/Protocol/PhysicsCommandBuffer";
 import type {
 	FGameLogicToPhysicsMessage,
-	PhysicsCommand,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 
 /** The commands of a message the game logic sent the physics, as objects. */
-export function SentCommands( message: unknown ): PhysicsCommand[] {
+export function SentCommands( message: unknown ): FPhysicsCommand[] {
 	const { commands, length, objects } = message as FGameLogicToPhysicsMessage;
 
 	return ReadPhysicsCommands( commands, length, objects );

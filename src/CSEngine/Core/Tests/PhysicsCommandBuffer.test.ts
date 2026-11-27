@@ -24,7 +24,7 @@ import {
 } from "../Source/Workers/Protocol/PhysicsCommandBuffer";
 import type {
 	FGameLogicToPhysicsMessage,
-	PhysicsCommand,
+	FPhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { FakePort } from "./Harness";
 import { Answer, SentCommands } from "./SentCommands";
@@ -69,7 +69,7 @@ describe( "BufferPool", () => {
 } );
 
 describe( "PhysicsCommandWriter", () => {
-	const spawn: PhysicsCommand = {
+	const spawn: FPhysicsCommand = {
 		operation: EPhysOpType.SpawnBody,
 		entityId: 3,
 		bodyType: EPhysBodyType.Dynamic,
@@ -79,7 +79,7 @@ describe( "PhysicsCommandWriter", () => {
 		mask: 2,
 		objectKind: EPhysObjectKind.Solid,
 	};
-	const every: PhysicsCommand[] = [
+	const every: FPhysicsCommand[] = [
 		spawn,
 		{ operation: EPhysOpType.RemoveBody, entityId: 4 },
 		{

@@ -4,10 +4,10 @@
 import { FMath } from "@cse/fastmath";
 import { EPhysShape, ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type {
-	MeshDescriptor,
+	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 
 type Tuple3 = [number, number, number];
@@ -22,12 +22,12 @@ export const Shapes = {
 		xExtent: number,
 		yExtent: number,
 		zExtent: number,
-	): PhysicsShapeDescriptor => ( {
+	): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.Box,
 		size: [xExtent, yExtent, zExtent],
 	} ),
 
-	Sphere: ( radius: number ): PhysicsShapeDescriptor => ( {
+	Sphere: ( radius: number ): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.Sphere,
 		radius,
 	} ),
@@ -36,20 +36,20 @@ export const Shapes = {
 	 * `height` is the total height including both caps (Godot's
 	 * CapsuleShape3D.Height); converted like GodotShapeConverter does.
 	 */
-	Capsule: ( radius: number, height: number ): PhysicsShapeDescriptor => ( {
+	Capsule: ( radius: number, height: number ): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.Capsule,
 		radius,
 		cylinderLength: FMath.Max( 0.01, height - 2 * radius ),
 	} ),
 
-	Cylinder: ( radius: number, height: number ): PhysicsShapeDescriptor => ( {
+	Cylinder: ( radius: number, height: number ): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.Cylinder,
 		radius,
 		height,
 	} ),
 
 	/** Convex hull of a flat [x0,y0,z0,...] point cloud. */
-	ConvexHull: ( points: number[] ): PhysicsShapeDescriptor => ( {
+	ConvexHull: ( points: number[] ): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.ConvexHull,
 		points,
 	} ),
@@ -58,7 +58,7 @@ export const Shapes = {
 	TriangleMesh: (
 		vertices: number[],
 		scale: Tuple3 = [1, 1, 1],
-	): PhysicsShapeDescriptor => ( {
+	): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.TriangleMesh,
 		vertices,
 		scale,
@@ -71,28 +71,28 @@ export const Meshes = {
 		xExtent: number,
 		yExtent: number,
 		zExtent: number,
-	): MeshDescriptor => ( {
+	): FMeshDescriptor => ( {
 		shape: ERendMesh.Box,
 		size: [xExtent, yExtent, zExtent],
 	} ),
-	Sphere: ( radius: number ): MeshDescriptor => ( {
+	Sphere: ( radius: number ): FMeshDescriptor => ( {
 		shape: ERendMesh.Sphere,
 		diameter: radius * 2,
 	} ),
-	Capsule: ( radius: number, height: number ): MeshDescriptor => ( {
+	Capsule: ( radius: number, height: number ): FMeshDescriptor => ( {
 		shape: ERendMesh.Capsule,
 		radius,
 		height,
 	} ),
-	Cylinder: ( radius: number, height: number ): MeshDescriptor => ( {
+	Cylinder: ( radius: number, height: number ): FMeshDescriptor => ( {
 		shape: ERendMesh.Cylinder,
 		diameter: radius * 2,
 		height,
 	} ),
 	Triangles: (
 		vertices: number[], lightmapUvs?: number[],
-		lightmap?: Extract<MeshDescriptor, { shape: ERendMesh.Triangles; }>["lightmap"],
-	): MeshDescriptor => ( {
+		lightmap?: Extract<FMeshDescriptor, { shape: ERendMesh.Triangles; }>["lightmap"],
+	): FMeshDescriptor => ( {
 		shape: ERendMesh.Triangles,
 		vertices,
 		...( lightmapUvs === undefined ? {} : { lightmapUvs } ),
@@ -104,7 +104,7 @@ export const Meshes = {
  * Visual counterpart in the input shape's coordinate basis, so a scene never
  * has to repeat numbers twice.
  */
-export function MeshForShape( shape: PhysicsShapeDescriptor ): MeshDescriptor
+export function MeshForShape( shape: FPhysicsShapeDescriptor ): FMeshDescriptor
 	| null {
 	switch ( shape.shape ) {
 		case EPhysShape.Box: return Meshes.Box( ...shape.size );

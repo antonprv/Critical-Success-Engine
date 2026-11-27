@@ -4,9 +4,9 @@
 import { EPhysOpType, EPhysQueryType } from "../Common/CommonEnums";
 import { BufferPool } from "../Common/BufferPool";
 import type {
-	CharacterMoveOptionsDescriptor,
-	PhysicsCommand,
-	PhysicsQuery,
+	FCharacterMoveOptionsDescriptor,
+	FPhysicsCommand,
+	FPhysicsQuery,
 } from "./PhysicsGameLogicProtocol";
 import type { FlatTransform } from "./TransformProtocol";
 
@@ -63,7 +63,7 @@ export class PhysicsCommandWriter {
 
 	private _length = 0;
 
-	private _objects: PhysicsCommand[] | null = null;
+	private _objects: FPhysicsCommand[] | null = null;
 
 	public constructor( private readonly _pool = new BufferPool( 64, 1024 ) ) {
 		this._data = new Float64Array( this._pool.Take( 0 ) );
@@ -83,7 +83,7 @@ export class PhysicsCommandWriter {
 		return this._length;
 	}
 
-	public get Objects(): PhysicsCommand[] | null {
+	public get Objects(): FPhysicsCommand[] | null {
 		return this._objects;
 	}
 
@@ -198,7 +198,7 @@ export class PhysicsCommandWriter {
 		x: number, y: number, z: number,
 		layer: number,
 		mask: number,
-		options?: CharacterMoveOptionsDescriptor,
+		options?: FCharacterMoveOptionsDescriptor,
 	): void {
 		const d = this.ReserveInternal();
 		let i = this._length;
@@ -324,7 +324,7 @@ export class PhysicsCommandWriter {
 	}
 
 	/** A rare command, kept as it is (its place in the frame is kept). */
-	public Object( command: PhysicsCommand ): void {
+	public Object( command: FPhysicsCommand ): void {
 		const d = this.ReserveInternal();
 
 		d[this._length++] = command.operation;
@@ -332,7 +332,7 @@ export class PhysicsCommandWriter {
 	}
 
 	/** Any command, by its fields (tests, and the object API of the world). */
-	public Write( command: PhysicsCommand ): void {
+	public Write( command: FPhysicsCommand ): void {
 		switch ( command.operation ) {
 			case EPhysOpType.RemoveBody:
 				this.RemoveBody( command.entityId );
@@ -383,7 +383,7 @@ export class PhysicsCommandWriter {
 		}
 	}
 
-	private QueryInternal( queryId: number, query: PhysicsQuery ): void {
+	private QueryInternal( queryId: number, query: FPhysicsQuery ): void {
 		switch ( query.type ) {
 			case EPhysQueryType.SweepSphere:
 				this.SweepSphere(
@@ -411,9 +411,9 @@ export class PhysicsCommandWriter {
 export function ReadPhysicsCommands(
 	data: ArrayLike<number>,
 	length: number,
-	objects: readonly PhysicsCommand[] | null,
-): PhysicsCommand[] {
-	const commands: PhysicsCommand[] = [];
+	objects: readonly FPhysicsCommand[] | null,
+): FPhysicsCommand[] {
+	const commands: FPhysicsCommand[] = [];
 	const tuple3 = ( at: number ): [number, number, number] => (
 		[data[at]!, data[at + 1]!, data[at + 2]!]
 	);
@@ -467,7 +467,7 @@ export function ReadPhysicsCommands(
 				i += 2;
 				break;
 			case EPhysOpType.MoveCharacter: {
-				const options: CharacterMoveOptionsDescriptor = {};
+				const options: FCharacterMoveOptionsDescriptor = {};
 				const names = [
 					"maxSlideIterations", "skinWidth", "maxFloorAngleDegrees",
 					"floorProbeDistance",
@@ -508,7 +508,7 @@ export function ReadPhysicsCommands(
 			case EPhysOpType.Query: {
 				const queryId = entityId;
 				const type = data[i + 1] as EPhysQueryType;
-				let query: PhysicsQuery;
+				let query: FPhysicsQuery;
 
 				i += 2;
 				if ( type === EPhysQueryType.SweepSphere ) {

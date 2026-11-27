@@ -3,7 +3,7 @@
 
 import { EPhysShape } from "../../Workers/Common/CommonEnums";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	BlenderToLegacyExtents,
@@ -14,8 +14,8 @@ import {
 
 /** Native shapes to the version-1 wire; inputs are never modified. */
 export function LegacyPhysicsShape(
-	shape: PhysicsShapeDescriptor,
-): PhysicsShapeDescriptor {
+	shape: FPhysicsShapeDescriptor,
+): FPhysicsShapeDescriptor {
 	switch ( shape.shape ) {
 		case EPhysShape.Box: return {
 			...shape,
@@ -38,8 +38,8 @@ export function LegacyPhysicsShape(
  * modified.
  */
 export function NativePhysicsShape(
-	shape: PhysicsShapeDescriptor,
-): PhysicsShapeDescriptor {
+	shape: FPhysicsShapeDescriptor,
+): FPhysicsShapeDescriptor {
 	switch ( shape.shape ) {
 		case EPhysShape.Box: return {
 			...shape,

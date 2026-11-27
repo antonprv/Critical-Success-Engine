@@ -16,7 +16,7 @@ import {
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { ERendOpType, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 import type {
-	MeshDescriptor,
+	FMeshDescriptor,
 } from "../Source/Workers/Protocol/RenderGameLogicProtocol";
 import { MakeEngine } from "./engine";
 
@@ -34,7 +34,7 @@ describe( "Native mesh boundaries", () => {
 		"copies asymmetric geometry and preserves scalar, asset and light "
 			+ "fields",
 		() => {
-			const meshes: MeshDescriptor[] = [
+			const meshes: FMeshDescriptor[] = [
 				Meshes.Box( 2, 3, 5 ),
 				Meshes.Triangles( [1, 2, 3, 4, 5, 6, 7, 8, 9] ),
 				Meshes.Capsule( .5, 3 ),

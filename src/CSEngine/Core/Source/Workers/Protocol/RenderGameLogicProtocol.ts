@@ -9,15 +9,15 @@ type Tuple3 = [number, number, number];
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
 
-export type FProbeLightingSource = Omit<SurfaceLightmap, "path">;
+export type FProbeLightingSource = Omit<FSurfaceLightmap, "path">;
 
-export interface SurfaceLightmap {
+export interface FSurfaceLightmap {
 	manifestUrl: string;
 	path: string;
 	expected: Parameters<typeof import( "../../../../Modules/Engine/BakedLighting/Source/RenderPart" ).Part.LoadSurface>[2];
 }
 
-export type MeshDescriptor =
+export type FMeshDescriptor =
 	| { shape: ERendMesh.Sphere; diameter: number; }
 	// full extents, same convention as PhysicsShapeDescriptor
 	| { shape: ERendMesh.Box; size: Tuple3; }
@@ -25,7 +25,7 @@ export type MeshDescriptor =
 	| { shape: ERendMesh.Capsule; radius: number; height: number; }
 	| { shape: ERendMesh.Cylinder; diameter: number; height: number; }
 	| { shape: ERendMesh.Triangles; vertices: number[]; lightmapUvs?: number[];
-		lightmap?: SurfaceLightmap; }
+		lightmap?: FSurfaceLightmap; }
 	| { shape: ERendMesh.Gltf; rootUrl: string; sceneFilename: string; }
 	/**
 	 * A light at the entity, its colour the entity's (a spot shines along the
@@ -40,7 +40,7 @@ export type MeshDescriptor =
 		penumbra?: number;
 	};
 
-export interface CameraPose {
+export interface FCameraPose {
 	/** Untagged custom sources retain the version-1 Y-up contract. */
 	basis?: "blender";
 	transform: FlatTransform;
@@ -55,7 +55,7 @@ export type FGameLogicToRenderMessage =
 		/** Its pose slot: what a frame names it by (Transform.Slot). */
 		slot?: number;
 		/** Internal geometry remains version 1; basis marks only the pose. */
-		mesh: MeshDescriptor;
+		mesh: FMeshDescriptor;
 		transform: FlatTransform;
 		basis?: "blender";
 		color?: Tuple3;
@@ -123,3 +123,12 @@ export type { FGameLogicToRenderMessage as GameLogicToRenderMessage };
 
 /** @deprecated Use FRenderToGameLogicMessage. */
 export type { FRenderToGameLogicMessage as RenderToGameLogicMessage };
+
+/** @deprecated Use FSurfaceLightmap. */
+export type { FSurfaceLightmap as SurfaceLightmap };
+
+/** @deprecated Use FMeshDescriptor. */
+export type { FMeshDescriptor as MeshDescriptor };
+
+/** @deprecated Use FCameraPose. */
+export type { FCameraPose as CameraPose };

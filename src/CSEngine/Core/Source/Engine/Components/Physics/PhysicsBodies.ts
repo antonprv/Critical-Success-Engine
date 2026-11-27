@@ -6,7 +6,7 @@ import {
 	EPhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Component } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
@@ -25,14 +25,14 @@ export abstract class PhysicsBody extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const shape = props["Shape"] as PhysicsShapeDescriptor | undefined;
+		const shape = props["Shape"] as FPhysicsShapeDescriptor | undefined;
 
 		return shape
 			? { ...props, Shape: NativePhysicsShape( shape ) }
 			: { ...props };
 	}
 
-	public Shape: PhysicsShapeDescriptor = Shapes.Box( 1, 1, 1 );
+	public Shape: FPhysicsShapeDescriptor = Shapes.Box( 1, 1, 1 );
 
 	public Layer: number = ECollisionLayer.World;
 

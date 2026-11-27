@@ -71,16 +71,16 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { MakeEngine } from "./engine";
 import { UiCommands } from "./GameUiFixture";
 
 const find = <T extends EPhysOpType>(
-	commands: PhysicsCommand[],
+	commands: FPhysicsCommand[],
 	operation: T,
-): Extract<PhysicsCommand, { operation: T; }>[] => commands.filter(
-	( c ): c is Extract<PhysicsCommand, { operation: T; }> => (
+): Extract<FPhysicsCommand, { operation: T; }>[] => commands.filter(
+	( c ): c is Extract<FPhysicsCommand, { operation: T; }> => (
 		c.operation === operation
 	),
 );

@@ -5,9 +5,9 @@ import { Logger } from "../../Logging/Logger";
 import { EPhysOpType, EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
-	PhysicsWorldSettingsDescriptor,
+	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { RotateLegacyCommand } from "./PhysicsBasis";
 import type { BodyEntry, PhysicsBodies } from "./PhysicsBodies";
@@ -17,9 +17,9 @@ import type { PhysicsQueries } from "./PhysicsQueries";
 interface WorldCommands {
 	IsZUp(): boolean;
 	UsesLegacyCoordinates(): boolean;
-	CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void;
+	CreateWorld( settings: FPhysicsWorldSettingsDescriptor ): void;
 	SetSdfChunk(
-		command: Extract<PhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
+		command: Extract<FPhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
 		rotation: number,
 	): void;
 	RemoveSdfChunk( key: string ): void;
@@ -41,7 +41,7 @@ export class PhysicsCommandDispatcher {
 	 * the game logic's are.
 	 */
 	public ApplyCommands(
-		commands: PhysicsCommand[],
+		commands: FPhysicsCommand[],
 		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		const writer = new PhysicsCommandWriter();
@@ -61,7 +61,7 @@ export class PhysicsCommandDispatcher {
 	public ApplyBatch(
 		data: Float64Array,
 		length: number,
-		objects: readonly PhysicsCommand[] | null,
+		objects: readonly FPhysicsCommand[] | null,
 		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		let object = 0;
@@ -173,7 +173,7 @@ export class PhysicsCommandDispatcher {
 	}
 
 	/** A rare command, as it came. */
-	private ApplyObjectInternal( command: PhysicsCommand ): void {
+	private ApplyObjectInternal( command: FPhysicsCommand ): void {
 		switch ( command.operation ) {
 			case EPhysOpType.SpawnBody:
 				this._bodies.SpawnBody(

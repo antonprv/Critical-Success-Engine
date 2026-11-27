@@ -27,7 +27,7 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import {
@@ -152,7 +152,7 @@ export function MakeEngine() {
 		 * Flushes queued physics commands and returns every command sent since
 		 * the previous call.
 		 */
-		Commands(): PhysicsCommand[] {
+		Commands(): FPhysicsCommand[] {
 			physics.Flush();
 			const batches = ports.physics.sent.slice( physicsSeen );
 			physicsSeen = ports.physics.sent.length;

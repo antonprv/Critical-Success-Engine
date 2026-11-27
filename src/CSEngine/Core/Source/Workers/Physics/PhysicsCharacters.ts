@@ -3,7 +3,7 @@
 
 import { EPhysBodyType } from "../Common/CommonEnums";
 import type {
-	CharacterMoveOptionsDescriptor, CharacterMoverDescriptor,
+	FCharacterMoveOptionsDescriptor, FCharacterMoverDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
@@ -20,7 +20,7 @@ interface CharacterBody {
  * Defaults identical to Framework.Physics.CharacterMoveOptions /
  * PhysicsWorldSettings in C#.
  */
-const DefaultCharacterOptions: Required<CharacterMoveOptionsDescriptor> = {
+const DefaultCharacterOptions: Required<FCharacterMoveOptionsDescriptor> = {
 	maxSlideIterations: 4,
 	skinWidth: 0.015,
 	maxFloorAngleDegrees: 46,
@@ -48,7 +48,7 @@ interface CharacterEntry<TBody> {
 		velocity: Tuple3;
 		layer: number;
 		mask: number;
-		options: Required<CharacterMoveOptionsDescriptor>;
+		options: Required<FCharacterMoveOptionsDescriptor>;
 	} | null;
 
 	// Results of the most recent MoveCharacter, reported every step until the
@@ -105,7 +105,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 	 */
 	public SetCharacterMover(
 		entityId: number,
-		mover: CharacterMoverDescriptor | null,
+		mover: FCharacterMoverDescriptor | null,
 	): void {
 		const character = this._characters.get( entityId );
 

@@ -3,7 +3,7 @@
 
 import type { SdfAppliedState, SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
 import { EPhysObjectKind, EPhysOpType } from "../Common/CommonEnums";
-import type { PhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
+import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsSdfQueue } from "./PhysicsSdfQueue";
 
@@ -141,7 +141,7 @@ export class PhysicsSdfSurface {
 	 * its id, bodies resting on it wake up) and frees the old mesh.
 	 */
 	public SetSdfChunk(
-		command: Extract<PhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
+		command: Extract<FPhysicsCommand, { operation: EPhysOpType.SdfChunk; }>,
 		// Signed quarter turns about X from the geometry's basis to the solver.
 		rotation = 0,
 	): void {

@@ -10,7 +10,7 @@ import { LegacyToBlenderPoints } from "../Math/WorldBasis";
 import { Quat } from "../Math/Quat";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 
 /**
@@ -48,7 +48,7 @@ export function DynamicBox(
 }
 
 export function DynamicShape(
-	name: string, shape: PhysicsShapeDescriptor, position: Vec3Tuple,
+	name: string, shape: FPhysicsShapeDescriptor, position: Vec3Tuple,
 	color: Vec3Tuple, mass = 1,
 ): FEntityManifest {
 	return Ent( name, [

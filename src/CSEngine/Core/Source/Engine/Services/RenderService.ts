@@ -6,9 +6,9 @@ import type { Task } from "@cse/task";
 import { ERendMesh, ERendOpType } from "../../Workers/Common/CommonEnums";
 import {
 	PhysicsBindingStride,
-	type CameraPose,
+	type FCameraPose,
 	type FGameLogicToRenderMessage,
-	type MeshDescriptor,
+	type FMeshDescriptor,
 	type FProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { BufferPool } from "../../Workers/Common/BufferPool";
@@ -30,7 +30,7 @@ const EmptyBindings = new Float64Array( 0 );
  */
 export interface ICameraSource {
 	/** Native poses set basis="blender"; untagged custom poses remain Y-up. */
-	GetPose( at: number ): CameraPose;
+	GetPose( at: number ): FCameraPose;
 }
 
 export class RenderService {
@@ -90,7 +90,7 @@ export class RenderService {
 		this._port = port;
 	}
 
-	private AssetMeshInternal( mesh: MeshDescriptor ): MeshDescriptor {
+	private AssetMeshInternal( mesh: FMeshDescriptor ): FMeshDescriptor {
 		if ( this._assetBase && mesh.shape === ERendMesh.Triangles && mesh.lightmap ) {
 			return { ...mesh, lightmap: { ...mesh.lightmap,
 				manifestUrl: new URL( mesh.lightmap.manifestUrl, this._assetBase ).href,
@@ -111,7 +111,7 @@ export class RenderService {
 	/** Native Blender pose and geometry; capsule/cylinder local Z. */
 	public Spawn(
 		entityId: number,
-		mesh: MeshDescriptor,
+		mesh: FMeshDescriptor,
 		transform: FlatTransform,
 		color?: Vec3Tuple,
 		slot?: number,
@@ -131,7 +131,7 @@ export class RenderService {
 	/** Explicit version-1 pose and geometry adapter. */
 	public SpawnLegacy(
 		entityId: number,
-		mesh: MeshDescriptor,
+		mesh: FMeshDescriptor,
 		transform: FlatTransform,
 		color?: Vec3Tuple,
 		slot?: number,
@@ -197,7 +197,7 @@ export class RenderService {
 		frameId: number,
 		entityCount: number,
 		buffer: ArrayBuffer,
-		camera: CameraPose | null,
+		camera: FCameraPose | null,
 		sdfDynamic: Float32Array | null = null,
 		renderStep = 0,
 		physicsEpoch?: number,
@@ -256,7 +256,7 @@ export const EmptyFrame = new ArrayBuffer( 0 );
 function WriteCamera(
 	frame: Float64Array,
 	at: number,
-	camera: CameraPose | null,
+	camera: FCameraPose | null,
 	basis?: "blender",
 ): void {
 	frame[at] = camera ? 1 : 0;

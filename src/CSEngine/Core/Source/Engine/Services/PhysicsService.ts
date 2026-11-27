@@ -11,13 +11,13 @@ import {
 	EPhysState,
 } from "../../Workers/Common/CommonEnums";
 import type {
-	CharacterMoveOptionsDescriptor,
-	CharacterMoverDescriptor,
-	PhysicsCommand,
+	FCharacterMoveOptionsDescriptor,
+	FCharacterMoverDescriptor,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
-	PhysicsWorldSettingsDescriptor,
-	ProjectileSweepResult,
-	ShapeCastResult,
+	FPhysicsWorldSettingsDescriptor,
+	FProjectileSweepResult,
+	FShapeCastResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	type FlatTransform,
@@ -147,7 +147,7 @@ export class PhysicsService {
 
 	//#region Commands
 
-	private EnqueueInternal( command: PhysicsCommand ): void {
+	private EnqueueInternal( command: FPhysicsCommand ): void {
 		this._transport.Writer.Object( command );
 	}
 
@@ -317,7 +317,7 @@ export class PhysicsService {
 		velocity: Vec3,
 		layer: number,
 		mask: number,
-		options?: CharacterMoveOptionsDescriptor,
+		options?: FCharacterMoveOptionsDescriptor,
 	): void {
 		this._characterCommands.Move( entityId, velocity, layer, mask, false, options );
 	}
@@ -328,7 +328,7 @@ export class PhysicsService {
 		velocity: Vec3,
 		layer: number,
 		mask: number,
-		options?: CharacterMoveOptionsDescriptor,
+		options?: FCharacterMoveOptionsDescriptor,
 	): void {
 		this._characterCommands.Move( entityId, velocity, layer, mask, true, options );
 	}
@@ -340,7 +340,7 @@ export class PhysicsService {
 	 */
 	public SetCharacterMover(
 		entityId: number,
-		mover: CharacterMoverDescriptor | null,
+		mover: FCharacterMoverDescriptor | null,
 	): void {
 		this.EnqueueInternal(
 			{ operation: EPhysOpType.SetCharacterMover, entityId, mover },
@@ -375,8 +375,8 @@ export class PhysicsService {
 	public SweepSphere(
 		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
-	): Task<ShapeCastResult> {
-		const [queryId, task] = this._pendingQueries.Ask<ShapeCastResult>(
+	): Task<FShapeCastResult> {
+		const [queryId, task] = this._pendingQueries.Ask<FShapeCastResult>(
 			EPhysQueryType.SweepSphere,
 		);
 
@@ -416,7 +416,7 @@ export class PhysicsService {
 	public SweepProjectile(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
-	): Task<ProjectileSweepResult> {
+	): Task<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, false,
 		);
@@ -426,7 +426,7 @@ export class PhysicsService {
 	public SweepLegacyProjectile(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
-	): Task<ProjectileSweepResult> {
+	): Task<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, true,
 		);
@@ -435,8 +435,8 @@ export class PhysicsService {
 	private ProjectileQueryInternal(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number, legacy: boolean,
-	): Task<ProjectileSweepResult> {
-		const [queryId, task] = this._pendingQueries.Ask<ProjectileSweepResult>(
+	): Task<FProjectileSweepResult> {
+		const [queryId, task] = this._pendingQueries.Ask<FProjectileSweepResult>(
 			EPhysQueryType.SweepProjectile, legacy,
 		);
 
@@ -503,7 +503,7 @@ export class PhysicsService {
 	 */
 	public ResetWorld(
 		settings: Omit<
-			PhysicsWorldSettingsDescriptor,
+			FPhysicsWorldSettingsDescriptor,
 			"zUp" | "legacyGameCoordinates"
 		>,
 	): Promise<void> {
@@ -514,7 +514,7 @@ export class PhysicsService {
 
 	/** Explicit version-1 settings boundary for existing scene manifests. */
 	public async ResetLegacyWorld(
-		settings: PhysicsWorldSettingsDescriptor,
+		settings: FPhysicsWorldSettingsDescriptor,
 	): Promise<void> {
 		this._transport.Writer.Clear();
 		this._states.Clear();

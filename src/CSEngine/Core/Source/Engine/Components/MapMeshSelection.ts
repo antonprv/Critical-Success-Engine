@@ -1,5 +1,5 @@
 import type {
-	MeshDescriptor,
+	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import { Meshes } from "../Core/Shapes";
@@ -11,7 +11,7 @@ export type EMapMeshPreset = typeof MapMeshPresets[number];
 /** The map's mesh descriptor is shared by gameplay and the editor viewport. */
 export function ResolveMapMesh(
 	preset: unknown, model: unknown,
-): MeshDescriptor | null {
+): FMeshDescriptor | null {
 	if ( typeof model === "string" && model.length ) {
 		if ( !IsMapModelPath( model ) ) {
 			return null;

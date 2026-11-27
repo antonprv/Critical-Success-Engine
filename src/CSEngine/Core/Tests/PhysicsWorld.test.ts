@@ -16,7 +16,7 @@ import {
 	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import {
@@ -159,7 +159,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 	let world: PhysicsWorld;
 	let replies: FPhysicsToGameLogicMessage[];
 
-	const apply = ( ...commands: PhysicsCommand[] ): void => (
+	const apply = ( ...commands: FPhysicsCommand[] ): void => (
 		world.ApplyCommands( commands, ( m ) => replies.push( m ) )
 	);
 
@@ -187,7 +187,7 @@ describe( "PhysicsWorld (physics worker side)", () => {
 			const spawn = (
 				entityId: number,
 				renderSlot = entityId,
-			): PhysicsCommand => ( {
+			): FPhysicsCommand => ( {
 				operation: EPhysOpType.SpawnBody, entityId,
 				bodyType: EPhysBodyType.Dynamic,
 				shape: { shape: EPhysShape.Sphere, radius: 1 },

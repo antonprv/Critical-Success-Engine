@@ -16,7 +16,7 @@ import { Trace } from "../Engine/Diagnostics/Trace";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { WriteBlenderPose } from "../Engine/Math/WorldBasis";
 import type {
-	CameraPose,
+	FCameraPose,
 	FGameLogicToRenderMessage,
 	FRenderToGameLogicMessage,
 } from "./Protocol/RenderGameLogicProtocol";
@@ -60,13 +60,13 @@ let receivedFrameId = 0;
  * so one replaced unseen would lose them).
  */
 let freshFrame = false;
-let pendingCamera: CameraPose | null = null;
+let pendingCamera: FCameraPose | null = null;
 
 /** Latest frame's sampling time, including frames with only a camera. */
 let renderStep = 0;
 
 /** The newest frame's camera, copied out of its buffer (one object, kept). */
-const frameCamera: CameraPose = { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 };
+const frameCamera: FCameraPose = { transform: [ 0, 0, 0, 0, 0, 0, 1 ], fov: 1 };
 
 /**
  * A frame's camera, after its poses (CAMERA_STRIDE doubles): into frameCamera,
@@ -76,7 +76,7 @@ function ReadCamera(
 	frame: Float64Array,
 	entityCount: number,
 	basis?: "blender",
-): CameraPose | null {
+): FCameraPose | null {
 	const at = entityCount * TRANSFORM_STRIDE;
 
 	if ( frame.length < at + CAMERA_STRIDE || frame[at] !== 1 ) {

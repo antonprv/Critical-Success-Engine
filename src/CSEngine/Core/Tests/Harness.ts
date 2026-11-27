@@ -57,7 +57,7 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	BODY_STRIDE,
@@ -168,7 +168,7 @@ export class Harness {
 		}
 	}
 
-	private PhysicsBatchInternal( index: number ): PhysicsCommand[] {
+	private PhysicsBatchInternal( index: number ): FPhysicsCommand[] {
 		return SentCommands( this.physics.sent[index] );
 	}
 
@@ -183,7 +183,7 @@ export class Harness {
 		this._renderSeen = 0;
 	}
 
-	public AllPhysicsCommands(): PhysicsCommand[] {
+	public AllPhysicsCommands(): FPhysicsCommand[] {
 		return this.physics.sent.flatMap( ( _, i ) => this.PhysicsBatchInternal( i ) );
 	}
 

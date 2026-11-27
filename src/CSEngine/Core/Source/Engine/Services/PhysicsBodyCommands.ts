@@ -5,7 +5,7 @@ import {
 	EPhysOpType, type EPhysBodyType, type EPhysObjectKind,
 } from "../../Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand, PhysicsShapeDescriptor,
+	FPhysicsCommand, FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
 import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
@@ -18,7 +18,7 @@ import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
 export interface SpawnBodyArgs {
 	entityId: number;
 	bodyType: EPhysBodyType;
-	shape: PhysicsShapeDescriptor;
+	shape: FPhysicsShapeDescriptor;
 	transform: FlatTransform;
 	layer: number;
 	mask: number;
@@ -41,7 +41,7 @@ export function SpawnBodyCommand(
 	args: SpawnBodyArgs,
 	kind: EPhysObjectKind,
 	binding: PhysicsRenderBinding | undefined,
-): PhysicsCommand {
+): FPhysicsCommand {
 	return {
 		operation: EPhysOpType.SpawnBody,
 		entityId: args.entityId,

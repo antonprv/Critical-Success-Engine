@@ -4,7 +4,7 @@
 import { Quat } from "../../Engine/Math/Quat";
 import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
 import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
-import type { PhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
+import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import { RotateColliderPose } from "./PhysicsBasis";
 import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
@@ -15,7 +15,7 @@ import { PhysicsShapeCache } from "./PhysicsShapeCache";
 type Tuple3 = [number, number, number];
 
 type SpawnCommand = Extract<
-	PhysicsCommand,
+	FPhysicsCommand,
 	{ operation: EPhysOpType.SpawnBody; }
 >;
 

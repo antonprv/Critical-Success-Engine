@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
-import type { CharacterMoveOptionsDescriptor } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
+import type { FCharacterMoveOptionsDescriptor } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { Vec3 } from "../Math/Vec3";
 
 /** Encodes character movement for the physics worker's legacy basis. */
@@ -14,7 +14,7 @@ export class PhysicsCharacterCommands {
 
 	public Move(
 		entityId: number, velocity: Vec3, layer: number, mask: number,
-		legacy: boolean, options?: CharacterMoveOptionsDescriptor,
+		legacy: boolean, options?: FCharacterMoveOptionsDescriptor,
 	): void {
 		this._writer.MoveCharacter(
 			entityId, velocity.X, legacy ? velocity.Y : velocity.Z,

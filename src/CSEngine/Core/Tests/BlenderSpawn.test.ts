@@ -14,7 +14,7 @@ import {
 	LegacyPhysicsShape,
 } from "../Source/Engine/Services/PhysicsShapeBasis";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 
 describe( "Blender spawn boundaries", () => {
@@ -93,7 +93,7 @@ describe( "Blender spawn boundaries", () => {
 	it(
 		"converts asymmetric hulls and mesh scales, preserving source arrays",
 		() => {
-			const shapes: PhysicsShapeDescriptor[] = [
+			const shapes: FPhysicsShapeDescriptor[] = [
 				{
 					shape: EPhysShape.ConvexHull,
 					points: [2, 3, 5, -7, -11, -13],

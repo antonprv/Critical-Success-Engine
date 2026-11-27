@@ -12,7 +12,7 @@ import { Vec3 } from "../Source/Engine/Math/Vec3";
 import type { FromSdfWorker, ToSdfWorker } from "@cse/sdf";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 } from "../Source/Workers/Protocol/PhysicsGameLogicProtocol";
 import { MakeEngine } from "./engine";
 
@@ -180,7 +180,7 @@ describe( "SdfSplat", () => {
 function physicsSweep( t: ReturnType<typeof MakeEngine> ) {
 	return t.Commands().filter(
 		( c ): c is Extract<
-			PhysicsCommand,
+			FPhysicsCommand,
 			{ operation: EPhysOpType.Query; }
 		> => (
 			c.operation === EPhysOpType.Query

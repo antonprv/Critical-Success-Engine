@@ -14,7 +14,7 @@ import type { SdfAppliedState } from "@cse/sdf";
 
 type Tuple3 = [number, number, number];
 
-export type PhysicsShapeDescriptor =
+export type FPhysicsShapeDescriptor =
 	| { shape: EPhysShape.Box; size: Tuple3; } // full extents
 	| { shape: EPhysShape.Sphere; radius: number; }
 	// straight segment only, not total height
@@ -35,7 +35,7 @@ export type PhysicsShapeDescriptor =
  * Mirrors Framework.Physics.CharacterMoveOptions; omitted fields use the same
  * defaults as the C# struct.
  */
-export interface CharacterMoveOptionsDescriptor {
+export interface FCharacterMoveOptionsDescriptor {
 	maxSlideIterations?: number;
 	skinWidth?: number;
 	maxFloorAngleDegrees?: number;
@@ -43,7 +43,7 @@ export interface CharacterMoveOptionsDescriptor {
 }
 
 /** The tunables of a character's movement (C# Physics.MovementProfile). */
-export interface MovementProfileDescriptor {
+export interface FMovementProfileDescriptor {
 	GroundAcceleration: number;
 	MaxSpeed: number;
 	GroundFriction: number;
@@ -60,17 +60,17 @@ export interface MovementProfileDescriptor {
  * the movement preset (MovementPreset, not Custom) and profile, the doom 3
  * jump, the layers and the mover's options.
  */
-export interface CharacterMoverDescriptor {
+export interface FCharacterMoverDescriptor {
 	preset: number;
-	profile: MovementProfileDescriptor;
+	profile: FMovementProfileDescriptor;
 	doom3JumpHeightInches: number;
 	layer: number;
 	mask: number;
-	options?: CharacterMoveOptionsDescriptor;
+	options?: FCharacterMoveOptionsDescriptor;
 }
 
 /** Mirrors Framework.Physics.PhysicsWorldSettings. */
-export interface PhysicsWorldSettingsDescriptor {
+export interface FPhysicsWorldSettingsDescriptor {
 	/** With Z up, all positions, velocities and normals use the Blender world basis. */
 	zUp?: boolean;
 	/** Transitional game/renderer ports still exchange Y-up data with a Z-up solver. */
@@ -82,7 +82,7 @@ export interface PhysicsWorldSettingsDescriptor {
 	maximumRecoveryVelocity?: number;
 }
 
-export type PhysicsQuery =
+export type FPhysicsQuery =
 	| {
 		type: EPhysQueryType.SweepSphere;
 		origin: Tuple3;
@@ -106,7 +106,7 @@ export type PhysicsQuery =
 	}
 	| { type: EPhysQueryType.AwakeState; entityId: number; };
 
-export interface ShapeCastResult {
+export interface FShapeCastResult {
 	hit: boolean;
 	position: Tuple3;
 	point: Tuple3;
@@ -115,7 +115,7 @@ export interface ShapeCastResult {
 	hitEntityId: number;
 }
 
-export interface ProjectileSweepResult {
+export interface FProjectileSweepResult {
 	hit: boolean;
 	position: Tuple3;
 	point: Tuple3;
@@ -123,16 +123,16 @@ export interface ProjectileSweepResult {
 	hitEntityId: number;
 }
 
-export type PhysicsQueryResult = ShapeCastResult
-	| ProjectileSweepResult
+export type FPhysicsQueryResult = FShapeCastResult
+	| FProjectileSweepResult
 	| { awake: boolean; };
 
-export type PhysicsCommand =
+export type FPhysicsCommand =
 	| {
 		operation: PhysOp.SpawnBody;
 		entityId: number;
 		bodyType: EPhysBodyType;
-		shape: PhysicsShapeDescriptor;
+		shape: FPhysicsShapeDescriptor;
 		transform: FlatTransform;
 		layer: number;
 		mask: number;
@@ -178,13 +178,13 @@ export type PhysicsCommand =
 		velocity: Tuple3;
 		layer: number;
 		mask: number;
-		options?: CharacterMoveOptionsDescriptor;
+		options?: FCharacterMoveOptionsDescriptor;
 	}
 	| {
 		operation: PhysOp.SetCharacterMover;
 		entityId: number;
 		/** Null: the character goes back to MoveCharacter from its script. */
-		mover: CharacterMoverDescriptor | null;
+		mover: FCharacterMoverDescriptor | null;
 	}
 	| {
 		operation: PhysOp.CharacterIntent;
@@ -196,10 +196,10 @@ export type PhysicsCommand =
 		/** A script set the velocity: the next step starts from it. */
 		velocity?: Tuple3;
 	}
-	| { operation: PhysOp.Query; queryId: number; query: PhysicsQuery; }
+	| { operation: PhysOp.Query; queryId: number; query: FPhysicsQuery; }
 	| {
 		operation: PhysOp.ResetWorld;
-		settings: PhysicsWorldSettingsDescriptor;
+		settings: FPhysicsWorldSettingsDescriptor;
 	}
 	| { operation: PhysOp.Sync; token: number; }
 	| {
@@ -228,7 +228,7 @@ export type PhysicsCommand =
 export interface FGameLogicToPhysicsMessage {
 	commands: Float64Array<ArrayBuffer>;
 	length: number;
-	objects: PhysicsCommand[] | null;
+	objects: FPhysicsCommand[] | null;
 	/**
 	 * The commands' buffer was transferred: the physics gives it back with its
 	 * next message (not when it was copied to another process).
@@ -290,3 +290,33 @@ export type { FGameLogicToPhysicsMessage as GameLogicToPhysicsMessage };
 
 /** @deprecated Use FPhysicsToGameLogicMessage. */
 export type { FPhysicsToGameLogicMessage as PhysicsToGameLogicMessage };
+
+/** @deprecated Use FPhysicsShapeDescriptor. */
+export type { FPhysicsShapeDescriptor as PhysicsShapeDescriptor };
+
+/** @deprecated Use FCharacterMoveOptionsDescriptor. */
+export type { FCharacterMoveOptionsDescriptor as CharacterMoveOptionsDescriptor };
+
+/** @deprecated Use FMovementProfileDescriptor. */
+export type { FMovementProfileDescriptor as MovementProfileDescriptor };
+
+/** @deprecated Use FCharacterMoverDescriptor. */
+export type { FCharacterMoverDescriptor as CharacterMoverDescriptor };
+
+/** @deprecated Use FPhysicsWorldSettingsDescriptor. */
+export type { FPhysicsWorldSettingsDescriptor as PhysicsWorldSettingsDescriptor };
+
+/** @deprecated Use FPhysicsQuery. */
+export type { FPhysicsQuery as PhysicsQuery };
+
+/** @deprecated Use FShapeCastResult. */
+export type { FShapeCastResult as ShapeCastResult };
+
+/** @deprecated Use FProjectileSweepResult. */
+export type { FProjectileSweepResult as ProjectileSweepResult };
+
+/** @deprecated Use FPhysicsQueryResult. */
+export type { FPhysicsQueryResult as PhysicsQueryResult };
+
+/** @deprecated Use FPhysicsCommand. */
+export type { FPhysicsCommand as PhysicsCommand };

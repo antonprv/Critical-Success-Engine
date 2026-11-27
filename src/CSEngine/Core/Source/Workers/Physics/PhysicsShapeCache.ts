@@ -3,7 +3,7 @@
 
 import { EPhysShape } from "../Common/CommonEnums";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
 
@@ -46,7 +46,7 @@ export class PhysicsShapeCache {
 	}
 
 	public Resolve(
-		shape: PhysicsShapeDescriptor,
+		shape: FPhysicsShapeDescriptor,
 		mass: number,
 	): PhysicsShapeRecord {
 		const key = PhysicsShapeCache.KeyInternal( shape );
@@ -136,7 +136,7 @@ export class PhysicsShapeCache {
 	}
 
 	/** Null for a hull or mesh: caching one would only keep its points. */
-	private static KeyInternal( shape: PhysicsShapeDescriptor ): string | null {
+	private static KeyInternal( shape: FPhysicsShapeDescriptor ): string | null {
 		switch ( shape.shape ) {
 			case EPhysShape.Box:
 				return `box:${ shape.size.join( "," ) }`;

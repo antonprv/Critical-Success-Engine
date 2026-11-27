@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	PhysicsWorldSettingsDescriptor,
+	FPhysicsWorldSettingsDescriptor,
 } from "./PhysicsGameLogicProtocol";
 import type { EPhysicsMsg } from "../Common/CommonEnums";
 
@@ -15,7 +15,7 @@ export type FMainToPhysicsMessage =
 		renderCopiesBuffers?: boolean;
 		/** The SDF worker's chunks (SdfToPhysics), if there is one. */
 		sdfPort?: MessagePort;
-		settings: PhysicsWorldSettingsDescriptor;
+		settings: FPhysicsWorldSettingsDescriptor;
 		fixedTimestepMs: number;
 	}
 	/** After Init, a stop token is acknowledged on the game-logic port. */

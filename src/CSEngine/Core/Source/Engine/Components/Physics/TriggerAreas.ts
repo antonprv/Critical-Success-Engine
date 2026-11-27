@@ -8,7 +8,7 @@ import {
 	EPhysShape,
 } from "../../../Workers/Common/CommonEnums";
 import type {
-	PhysicsShapeDescriptor,
+	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Logger } from "../../../Logging/Logger";
 import { Component } from "../../Core/Component";
@@ -93,7 +93,7 @@ export class SimpleTriggerArea extends Component {
 		return PhysicsBody.ToNativeSceneProps( props );
 	}
 
-	public Shape: PhysicsShapeDescriptor = Shapes.Box( 2, 2, 2 );
+	public Shape: FPhysicsShapeDescriptor = Shapes.Box( 2, 2, 2 );
 
 	public TargetName = "Player";
 

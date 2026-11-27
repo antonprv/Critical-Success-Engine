@@ -4,7 +4,7 @@
 import { TaskCompletionSource, type Task } from "@cse/task";
 import type { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
-	PhysicsQueryResult,
+	FPhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import {
 	QUERY_RESULT_STRIDE,
@@ -16,7 +16,7 @@ import {
 interface PendingQuery {
 	type: EPhysQueryType;
 	legacy: boolean;
-	source: TaskCompletionSource<PhysicsQueryResult>;
+	source: TaskCompletionSource<FPhysicsQueryResult>;
 }
 
 /** Tracks query IDs across world resets and matches answers to callers. */
@@ -56,12 +56,12 @@ export class PhysicsPendingQueries {
 	}
 
 	/** A query id, its answer awaited through a task. */
-	public Ask<T extends PhysicsQueryResult>(
+	public Ask<T extends FPhysicsQueryResult>(
 		type: EPhysQueryType,
 		legacy = false,
 	): [number, Task<T>] {
 		const queryId = this._nextQueryId++;
-		const source = new TaskCompletionSource<PhysicsQueryResult>();
+		const source = new TaskCompletionSource<FPhysicsQueryResult>();
 
 		this._queries.set( queryId, { type, source, legacy } );
 		return [queryId, source.Task as unknown as Task<T>];

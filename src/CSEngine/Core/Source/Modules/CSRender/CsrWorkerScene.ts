@@ -15,7 +15,7 @@ import { FMath } from "@cse/fastmath";
 import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
-	CameraPose,
+	FCameraPose,
 	FProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
@@ -197,7 +197,7 @@ export class CsrWorkerScene implements WorkerScene {
 		this.Csr.SetClearColor( r, g, b );
 	}
 
-	public PoseCamera( pose: CameraPose ): void {
+	public PoseCamera( pose: FCameraPose ): void {
 		this.Csr.PoseCamera( pose.transform, pose.fov );
 	}
 

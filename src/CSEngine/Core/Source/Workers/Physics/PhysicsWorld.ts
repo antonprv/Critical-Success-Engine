@@ -7,9 +7,9 @@ import type {
 import { Logger } from "../../Logging/Logger";
 import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import type {
-	PhysicsCommand,
+	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
-	PhysicsWorldSettingsDescriptor,
+	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 import { PhysicsBodies, type BodyEntry } from "./PhysicsBodies";
@@ -112,7 +112,7 @@ export class PhysicsWorld {
 		return this._zUp && !this._legacyGameCoordinates ? "blender" : "legacy";
 	}
 
-	public CreateWorld( settings: PhysicsWorldSettingsDescriptor ): void {
+	public CreateWorld( settings: FPhysicsWorldSettingsDescriptor ): void {
 		let zUp = settings.zUp === true;
 
 		if ( zUp && !this._bridge.CreateWorldZUp && settings.legacyGameCoordinates ) {
@@ -166,7 +166,7 @@ export class PhysicsWorld {
 	//#region Commands
 
 	public ApplyCommands(
-		commands: PhysicsCommand[],
+		commands: FPhysicsCommand[],
 		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		this._commands.ApplyCommands( commands, reply );
@@ -175,7 +175,7 @@ export class PhysicsWorld {
 	public ApplyBatch(
 		data: Float64Array,
 		length: number,
-		objects: readonly PhysicsCommand[] | null,
+		objects: readonly FPhysicsCommand[] | null,
 		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
 		this._commands.ApplyBatch( data, length, objects, reply );

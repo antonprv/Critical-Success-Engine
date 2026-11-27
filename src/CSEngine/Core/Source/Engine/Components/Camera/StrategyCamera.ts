@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	CameraPose,
+	FCameraPose,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
@@ -209,7 +209,7 @@ export class StrategyCamera extends CameraComponent {
 
 	private readonly _followScratch = new Float64Array( 7 );
 
-	public override GetPose( at: number ): CameraPose {
+	public override GetPose( at: number ): FCameraPose {
 		if ( this.Following ) {
 			this.FollowTargetInternal( at );
 		}

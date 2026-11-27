@@ -3,7 +3,7 @@
 
 import { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
-	PhysicsQueryResult,
+	FPhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Vec3, type Vec3Tuple } from "../Math/Vec3";
 
@@ -70,7 +70,7 @@ export function ReadPhysicsQueryAnswer(
 	r: Float64Array,
 	a: number,
 	legacy: boolean,
-): PhysicsQueryResult {
+): FPhysicsQueryResult {
 	if ( type === EPhysQueryType.AwakeState ) {
 		return { awake: r[a + 1] === 1 };
 	}
