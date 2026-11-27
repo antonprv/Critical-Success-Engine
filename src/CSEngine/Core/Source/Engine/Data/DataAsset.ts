@@ -21,10 +21,10 @@ export const DataAssetFileVersion = 1;
  * The base of a project's data types: public fields with their defaults, and a
  * static AssetType.
  */
-export abstract class DataAsset {
+export abstract class CSDataAsset {
 }
 
-export interface IDataAssetClass<T extends DataAsset> {
+export interface IDataAssetClass<T extends CSDataAsset> {
 	new(): T;
 	readonly AssetType: string;
 }
@@ -51,7 +51,7 @@ function KindOf( value: unknown ): string {
  * Reads a .csedata file into an instance of the class; throws "<file>: <what is
  * wrong>".
  */
-export function ParseDataAsset<T extends DataAsset>(
+export function ParseDataAsset<T extends CSDataAsset>(
 	Type: IDataAssetClass<T>,
 	text: string,
 	file = "data asset",
@@ -103,8 +103,10 @@ export function ParseDataAsset<T extends DataAsset>(
 }
 
 /** The asset as a file: every field, readable. */
-export function SerializeDataAsset( asset: DataAsset ): string {
-	const type = ( asset.constructor as IDataAssetClass<DataAsset> ).AssetType;
+export function SerializeDataAsset( asset: CSDataAsset ): string {
+	const type = (
+		asset.constructor as IDataAssetClass<CSDataAsset>
+	).AssetType;
 
 	return `${
 		JSON.stringify(
@@ -124,7 +126,7 @@ export function SerializeDataAsset( asset: DataAsset ): string {
 export class DataAssets {
 	private readonly _texts = new Map<string, string>();
 
-	private readonly _assets = new Map<string, DataAsset>();
+	private readonly _assets = new Map<string, CSDataAsset>();
 
 	/**
 	 * urls: each asset's file by Id; fetchText reads one (fetch in the
@@ -190,7 +192,7 @@ export class DataAssets {
 	 * The asset by Id, or the class's defaults when the project has no such
 	 * asset (a component that works without it).
 	 */
-	public GetOrDefault<T extends DataAsset>(
+	public GetOrDefault<T extends CSDataAsset>(
 		Type: IDataAssetClass<T>,
 		id: string,
 	): T {
@@ -201,7 +203,9 @@ export class DataAssets {
 	 * The asset by Id as an instance of its class (read and checked once, then
 	 * shared).
 	 */
-	public Get<T extends DataAsset>( Type: IDataAssetClass<T>, id: string ): T {
+	public Get<T extends CSDataAsset>(
+		Type: IDataAssetClass<T>, id: string,
+	): T {
 		const made = this._assets.get( id );
 
 		if ( made ) {
@@ -225,3 +229,6 @@ export class DataAssets {
 
 /** @deprecated Use IDataAssetClass. */
 export type { IDataAssetClass as DataAssetClass };
+
+/** Legacy constructor name. Same function as {@link CSDataAsset}. */
+export { CSDataAsset as DataAsset };

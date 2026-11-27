@@ -257,3 +257,8 @@ describe(
 		);
 	},
 );
+
+it( "preserves the legacy data asset constructor", async () => {
+	const api = await import( "../Source/Engine/Data/DataAsset" );
+	expect( api.DataAsset ).toBe( api.CSDataAsset );
+} );
