@@ -36,7 +36,7 @@ export function ReadProjectMapModels(
 
 		for ( const entity of map.entities ) {
 			for ( const { type, props } of entity.components ) {
-				if ( type !== "CMesh" || !props["Model"] ) {
+				if ( type !== "MeshRenderer" || !props["Model"] ) {
 					continue;
 				}
 				const path = props["Model"];

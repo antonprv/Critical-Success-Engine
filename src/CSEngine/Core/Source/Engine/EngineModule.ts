@@ -20,6 +20,7 @@ import { CameraComponent, FixedCamera } from "./Components/Camera/CameraComponen
 import { StrategyCamera } from "./Components/Camera/StrategyCamera";
 import { Follower } from "./Components/Follower";
 import { Light } from "./Components/Light";
+import { CMaterial } from "./Components/Material";
 import { MeshRenderer } from "./Components/MeshRenderer";
 import { HudText, Spinner } from "./Gameplay/PresentationScripts";
 import { SceneRegistry } from "./Scenes/SceneRegistry";
@@ -84,8 +85,8 @@ export default class EngineModule extends ModuleInterface {
 
 	public override StartupModule(): void {
 		for ( const [name, component] of Object.entries( {
-			CameraComponent, FixedCamera, Follower, HudText, Light, MeshRenderer,
-			Spinner, StrategyCamera,
+			CameraComponent, CMaterial, FixedCamera, Follower, HudText, Light,
+			MeshRenderer, Spinner, StrategyCamera,
 		} ) ) {
 			this.Scenes.RegisterMapComponent( name, component );
 		}

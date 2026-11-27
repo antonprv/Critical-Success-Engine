@@ -16,7 +16,7 @@ test("opens authored maps through the content browser and saves the active map",
 		writeFileSync(join(root!, path!), JSON.stringify({
 			version: 1, id, name: id, description: "", coordinateVersion: 2,
 			entities: [{ localEntityId: "marker", name: entity, position: [0, 0, 0], components: [
-				{ type: "CMesh", props: { Preset: "Sphere" } },
+				{ type: path === first ? "MeshRenderer" : "CMesh", props: { Preset: "Sphere" } },
 				{ type: "CMaterial", props: { Color: [0.8, 0.4, 0.1] } },
 			] }],
 		}), { flag: "wx" });
@@ -70,7 +70,9 @@ test("opens authored maps through the content browser and saves the active map",
 	await page.getByRole("button", { name: "Apply", exact: true }).click();
 	await page.keyboard.press("Control+s");
 	await expect.poll(() => JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].position).toEqual([4, 0, 0]);
-	expect(JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].components[0].props.Preset).toBe("Box");
+	expect(JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].components[0]).toMatchObject({
+		type: "MeshRenderer", props: { Preset: "Box" },
+	});
 	expect(JSON.parse(readFileSync(join(root!, first), "utf8")).entities[0].position).toEqual([0, 0, 0]);
 	await page.screenshot({ path: join(evidence!, "editor-authored-map.png") });
 	await page.locator('[data-name="Menu"] .win-menubar__item').filter({ hasText: "Edit" }).click();

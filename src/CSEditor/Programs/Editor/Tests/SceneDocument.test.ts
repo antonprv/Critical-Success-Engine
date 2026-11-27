@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit/Source/SceneStore";
-import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 import { BuildInspectorRows } from "../../../Modules/SceneEdit/Source/InspectorRows";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
@@ -30,18 +30,19 @@ describe("scene document storage", () => {
 	});
 
 	it("uses the authored mesh and material in the map viewport", () => {
-		const scene = ReadMapSceneSource(JSON.stringify({
+		const source = JSON.stringify({
 			version: 1, id: "preview", name: "Preview", description: "", coordinateVersion: 2,
 			entities: [{
 				name: "Colored sphere", localEntityId: "sphere", position: [0, 1, 2],
 				components: [{ type: "CMesh", props: { Preset: "Sphere" } },
 					{ type: "CMaterial", props: { Color: [0.3, 0.5, 0.7] } }],
 			}],
-		}));
+		});
+		const scene = ReadMapSceneSource(source);
 		if ("Error" in scene) throw new Error(scene.Error);
 		expect(BuildInspectorRows(scene.Entities[0]!, new Map(), "", "")).toEqual(expect.arrayContaining([
-			expect.objectContaining({ Declared: "CMesh.Preset", Kind: "mesh-preset", Text: "Sphere" }),
-			expect.objectContaining({ Declared: "CMesh.Model", Kind: "mesh-model", Editable: true }),
+			expect.objectContaining({ Declared: "MeshRenderer.Preset", Kind: "mesh-preset", Text: "Sphere" }),
+			expect.objectContaining({ Declared: "MeshRenderer.Model", Kind: "mesh-model", Editable: true }),
 			expect.objectContaining({ Declared: "CMaterial.Color", Kind: "material-color", Text: "[0.3,0.5,0.7]" }),
 		]));
 		expect(BuildViewportMarks(scene.Entities)).toMatchObject([{
@@ -50,12 +51,17 @@ describe("scene document storage", () => {
 		}]);
 		const session = new EditorSession(scene);
 		expect(session.Edit("CMaterial.Color", "[2,0,0]")).toBe("Choose a valid material color.");
-		expect(session.Edit("CMesh.Model", "Content/Models/Prop.glb")).toContain(".gltf");
+		expect(session.Edit("MeshRenderer.Model", "Content/Models/Prop.glb")).toContain(".gltf");
 		session.Edit("CMaterial.Color", "[1,0,0]");
-		session.Edit("CMesh.Preset", "Box");
+		session.Edit("MeshRenderer.Preset", "Box");
 		expect(session.Marks()).toMatchObject([{ Shape: { Kind: "Box" }, Color: [1, 0, 0] }]);
-		session.Edit("CMesh.Model", "Content/Models/Prop.gltf");
+		session.Edit("MeshRenderer.Model", "Content/Models/Prop.gltf");
 		expect(session.Marks()).toMatchObject([{ Model: { RootUrl: "Content/Models/", Filename: "Prop.gltf" } }]);
+		const saved = PatchMapSceneSource(source, session.Scene.Entities);
+		if ("Error" in saved) throw new Error(saved.Error);
+		expect(JSON.parse(saved.Text).entities[0].components[0]).toEqual({
+			type: "MeshRenderer", props: { Preset: "Box", Model: "Content/Models/Prop.gltf" },
+		});
 	});
 
 	it("edits a JSON map through the scene store and retains runtime metadata", () => {

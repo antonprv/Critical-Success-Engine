@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { CMesh } from "../Source/Engine/Components/Mesh";
+import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { CMaterial } from "../Source/Engine/Components/Material";
 import { ResolveMapMesh } from "../Source/Engine/Components/MapMeshSelection";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
@@ -10,10 +10,10 @@ import { MakeEngine } from "./engine";
 it( "spawns the selected mesh and material on the same ECS entity", () => {
 	const { world, ports } = MakeEngine();
 	const entity = world.Spawn( Ent( "Map prop", [
-		Comp( CMesh, { Preset: "Sphere" } ),
+		Comp( MeshRenderer, { Preset: "Sphere" } ),
 		Comp( CMaterial, { Color: [0.3, 0.5, 0.7] } ),
 	] ) );
-	const mesh = entity.RequireComponent( CMesh );
+	const mesh = entity.RequireComponent( MeshRenderer );
 
 	world.FlushLifecycle();
 	expect( mesh.Mesh ).toEqual( { shape: ERendMesh.Sphere, diameter: 1 } );
@@ -54,8 +54,9 @@ it(
 	"keeps the default mesh color and accepts a material without a renderer",
 	() => {
 		const { world } = MakeEngine();
-		const mesh = world.Spawn( Ent( "Prop", [Comp( CMesh )] ) )
-			.RequireComponent( CMesh );
+		const mesh = world.Spawn( Ent( "Prop", [
+			Comp( MeshRenderer, { Preset: "Box" } ),
+		] ) ).RequireComponent( MeshRenderer );
 		const material = world.Spawn( Ent( "Tint", [Comp( CMaterial )] ) )
 			.RequireComponent( CMaterial );
 

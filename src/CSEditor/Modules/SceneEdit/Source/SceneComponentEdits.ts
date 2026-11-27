@@ -20,8 +20,8 @@ export class SceneComponentEdits {
 	public Edit(declared: string, text: string, label: string): string {
 		const value = ParseText(text);
 		if (value === undefined) return `${label} needs a number or text.`;
-		if (declared === "CMesh.Preset" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";
-		if (declared === "CMesh.Model" && value !== "" && !ResolveMapMesh("Box", typeof value === "string" ? value : "invalid")) return "Choose a .gltf model in Content.";
+		if (this._selected()?.bMapEntity && declared === "MeshRenderer.Preset" && value !== "" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";
+		if (this._selected()?.bMapEntity && declared === "MeshRenderer.Model" && value !== "" && !ResolveMapMesh("Box", typeof value === "string" ? value : "invalid")) return "Choose a .gltf model in Content.";
 		if (declared === "CMaterial.Color" && (!Array.isArray(value) || value.length !== 3
 			|| !value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 1))) {
 			return "Choose a valid material color.";

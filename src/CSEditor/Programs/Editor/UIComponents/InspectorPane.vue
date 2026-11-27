@@ -150,7 +150,8 @@ const InspectorPane = defineComponent({
 				if (row.Kind === "mesh-preset") return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", row.Name),
 					h("select", { class: "win-textbox", value: row.Text, onChange: (event: Event) => EditRow(row, (event.target as HTMLSelectElement).value) },
-						MapMeshPresets.map((preset) => h("option", { value: preset }, preset))),
+						[h("option", { value: "" }, "Current mesh"),
+							...MapMeshPresets.map((preset) => h("option", { value: preset }, preset))]),
 				]);
 				if (row.Kind === "mesh-model") return h("div", {
 					key: row.Declared, class: "editor-inspector__row",

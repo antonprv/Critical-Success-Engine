@@ -37,13 +37,13 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 	for (const entity of entities) {
 		if (!entity.Position && !entity.bMapEntity) continue;
 		const world = SceneWorldPose(entities, entity);
-		const renderer = entity.Components.find((component) => component.Type === "MeshRenderer" || component.Type === "CMesh");
+		const renderer = entity.Components.find((component) => component.Type === "MeshRenderer");
 		const material = entity.Components.find((component) => component.Type === "CMaterial");
-		const model = renderer?.Type === "CMesh"
-			? ResolveMapMesh(renderer.Props.Preset ?? "Box", renderer.Props.Model)
+		const model = renderer && (renderer.Props.Preset || renderer.Props.Model)
+			? ResolveMapMesh(renderer.Props.Preset, renderer.Props.Model)
 			: renderer?.Props.Mesh;
 		const mesh = model && typeof model === "object" && !Array.isArray(model) ? model : undefined;
-		const primitive = entity.bMapEntity || renderer?.Type === "CMesh"
+		const primitive = entity.bMapEntity
 			? ReadMapPrimitive(mesh as Record<string, unknown> | undefined, renderer?.PreviewBasis ?? 2)
 			: undefined;
 		const raw = mesh?.shape === ERendMesh.Triangles && Array.isArray(mesh.vertices) ? mesh.vertices : undefined;

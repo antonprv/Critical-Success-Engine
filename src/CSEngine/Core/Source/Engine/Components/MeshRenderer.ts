@@ -7,6 +7,8 @@ import type {
 import { Component } from "../Core/Component";
 import type { FVec3Tuple } from "../Math/Vec3";
 import { NativeRenderMesh } from "../Services/RenderMeshBasis";
+import { CMaterial } from "./Material";
+import { ResolveMapMesh, type EMapMeshPreset } from "./MapMeshSelection";
 
 /**
  * Draws a mesh at the entity's transform. The mesh lives in the render worker;
@@ -26,16 +28,26 @@ export class MeshRenderer extends Component {
 
 	public Mesh: FMeshDescriptor | null = null;
 
+	// @Expose
+	public Preset: EMapMeshPreset | "" = "";
+
+	// @Expose
+	public Model = "";
+
 	/** rgb 0..1 */
 	public Color: FVec3Tuple = [0.75, 0.78, 0.82];
 
 	public Visible = true;
 
 	public override Awake(): void {
+		if ( this.Preset || this.Model ) {
+			this.Mesh = ResolveMapMesh( this.Preset, this.Model );
+		}
 		if ( !this.Mesh ) {
 			return;
 		}
 
+		this.Color = this.Entity.GetComponent( CMaterial )?.Color ?? this.Color;
 		this.Engine.Render.Spawn(
 			this.Entity.Id,
 			this.Mesh,

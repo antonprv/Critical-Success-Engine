@@ -5,6 +5,7 @@ import { CSMapLoader } from "../Source/Engine/Scenes/CSMapLoader";
 import { CompileMapDocument } from
 	"../Source/Engine/Scenes/CompiledMapDocument";
 import { IMapLoader } from "../Source/Engine/DI/Contracts";
+import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import { EngineInstaller } from "../Source/Engine/DI/EngineInstaller";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
@@ -65,7 +66,7 @@ it(
 						name: "Fixture",
 						localEntityId: "fixture",
 						components: [
-							{ type: "CMesh", props: { Model: model } },
+							{ type: "MeshRenderer", props: { Model: model } },
 						],
 					}],
 				} ),
@@ -693,4 +694,23 @@ it( "resolves core map components without project registrations", async () => {
 			}],
 		} ) ).toThrow( `Unknown map component "${ type }"` );
 	}
+} );
+
+it( "loads legacy CMesh map records as MeshRenderer with a box preset", async () => {
+	const { default: EngineModule } = await import( "../Source/Engine/EngineModule" );
+	const engine = new EngineModule();
+	engine.StartupModule();
+
+	const map = ReadMapDocument( JSON.stringify( {
+		...MapDocument, entities: [{
+			name: "Fixture", localEntityId: "fixture",
+			components: [{ type: "CMesh", props: {}, coordinateVersion: 2 }],
+		}],
+	} ) );
+	const [entry] = engine.Scenes.ResolveMapManifest( map ).entities[0]!.components;
+	expect( entry ).toMatchObject( {
+		type: expect.objectContaining( { name: "MeshRenderer" } ),
+		props: { Preset: "Box" },
+		coordinateVersion: 2,
+	} );
 } );

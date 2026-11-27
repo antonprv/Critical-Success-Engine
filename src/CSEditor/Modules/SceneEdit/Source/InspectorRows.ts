@@ -71,10 +71,10 @@ export function BuildInspectorRows(
 	}
 	for (const component of entity.Components) {
 		rows.push({ Name: component.Type, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
-		if (component.Type === "CMesh") {
+		if (entity.bMapEntity && component.Type === "MeshRenderer") {
 			rows.push(
-				{ Name: "Preset", Declared: "CMesh.Preset", Editable: true, Text: String(component.Props.Preset ?? "Box"), Kind: "mesh-preset" },
-				{ Name: "Model", Declared: "CMesh.Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
+				{ Name: "Preset", Declared: "MeshRenderer.Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },
+				{ Name: "Model", Declared: "MeshRenderer.Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
 			);
 			continue;
 		}

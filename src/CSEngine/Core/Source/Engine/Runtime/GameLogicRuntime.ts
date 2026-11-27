@@ -28,8 +28,6 @@ import { EntityWorld } from "../Core/EntityWorld";
 import { SceneManager } from "../Scenes/SceneManager";
 import type { SceneRegistry } from "../Scenes/SceneRegistry";
 import { CSMapLoader, type FMapAsset } from "../Scenes/CSMapLoader";
-import { CMesh } from "../Components/Mesh";
-import { CMaterial } from "../Components/Material";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
 import type {
@@ -196,8 +194,6 @@ export class CSGameLogicRuntime {
 		for ( const asset of maps ) {
 			registry.RegisterMap( asset );
 		}
-		registry.RegisterMapComponent( "CMesh", CMesh );
-		registry.RegisterMapComponent( "CMaterial", CMaterial );
 		this._scenes = new SceneManager(
 			registry,
 			new CSMapLoader(

@@ -69,6 +69,7 @@ export function ValidateMapDocument( value: unknown ): FMapDocument {
 	}
 
 	const ids = new Set<string>();
+	let bLegacyMesh = false;
 
 	for ( const entity of value.entities as unknown[] ) {
 		if ( !IsRecord( entity ) || !IsName( entity.localEntityId )
@@ -96,9 +97,29 @@ export function ValidateMapDocument( value: unknown ): FMapDocument {
 						+ `"${ entity.localEntityId }"`,
 				);
 			}
+			bLegacyMesh ||= component.type === "CMesh";
 		}
 	}
-	return value as unknown as FMapDocument;
+	const map = value as unknown as FMapDocument;
+
+	if ( !bLegacyMesh ) {
+		return map;
+	}
+
+	return {
+		...map,
+		entities: map.entities.map( ( entity ) => ( {
+			...entity,
+			components: entity.components.map( ( component ) => (
+				component.type === "CMesh"
+					? {
+						...component, type: "MeshRenderer",
+						props: { Preset: "Box", ...component.props },
+					}
+					: component
+			) ),
+		} ) ),
+	};
 }
 
 /** Reads editable JSON without evaluating project code. */
