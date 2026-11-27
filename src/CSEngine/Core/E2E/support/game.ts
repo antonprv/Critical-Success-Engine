@@ -57,11 +57,11 @@ export class Game {
 	public constructor( public readonly page: Page ) {
 		page.on(
 			"pageerror",
-			( error ) => this.Note( `pageerror: ${ error.message }` ),
+			( error ) => this.NoteInternal( `pageerror: ${ error.message }` ),
 		);
 		page.on( "console", ( message ) => {
 			if ( message.type() === "error" || message.type() === "warning" ) {
-				this.Note( `console.${ message.type() }: ${ message.text() }` );
+				this.NoteInternal( `console.${ message.type() }: ${ message.text() }` );
 			}
 		} );
 		page.on( "requestfailed", ( request ) => {
@@ -73,12 +73,12 @@ export class Game {
 				&& reason.includes( "ERR_ABORTED" ) ) {
 				return;
 			}
-			this.Note( `request failed: ${ request.url() } (${ reason })` );
+			this.NoteInternal( `request failed: ${ request.url() } (${ reason })` );
 		} );
-		page.on( "crash", () => this.Note( "PAGE CRASHED" ) );
+		page.on( "crash", () => this.NoteInternal( "PAGE CRASHED" ) );
 	}
 
-	private Note( issue: string ): void {
+	private NoteInternal( issue: string ): void {
 		if ( !this._allowed.some( ( pattern ) => pattern.test( issue ) ) ) {
 			this.issues.push( issue );
 		}

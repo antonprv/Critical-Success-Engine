@@ -40,7 +40,7 @@ class FakeBridge {
 
 	public moveResult = [0, 0, 0, 1, 0, 1, 0, 0, 1, 2, 3];
 
-	private Record( name: string, args: ( number | boolean )[] ): void {
+	private RecordInternal( name: string, args: ( number | boolean )[] ): void {
 		this.calls.push( { name, args } );
 	}
 
@@ -50,23 +50,23 @@ class FakeBridge {
 	}
 
 	public SetKinematicTarget = ( ...a: number[] ): void => (
-		this.Record( "SetKinematicTarget", a )
+		this.RecordInternal( "SetKinematicTarget", a )
 	);
 
 	public CreateWorld = ( ...args: ( number | boolean )[] ): void => (
-		this.Record( "CreateWorld", args )
+		this.RecordInternal( "CreateWorld", args )
 	);
 
 	public AddBoxShape = ( ...a: number[] ): number => {
-		this.Record( "AddBoxShape", a ); return this._nextId++;
+		this.RecordInternal( "AddBoxShape", a ); return this._nextId++;
 	};
 
 	public AddSphereShape = ( ...a: number[] ): number => {
-		this.Record( "AddSphereShape", a ); return this._nextId++;
+		this.RecordInternal( "AddSphereShape", a ); return this._nextId++;
 	};
 
 	public AddCapsuleShape = ( ...a: number[] ): number => {
-		this.Record( "AddCapsuleShape", a ); return this._nextId++;
+		this.RecordInternal( "AddCapsuleShape", a ); return this._nextId++;
 	};
 
 	public AddConvexHullShape = (
@@ -76,23 +76,23 @@ class FakeBridge {
 
 	public AddDynamicBody = ( ...a: number[] ): number => {
 		const id = this._nextId++; this.poses.set( id, a.slice( 1, 8 ) );
-		this.Record( "AddDynamicBody", a ); return id;
+		this.RecordInternal( "AddDynamicBody", a ); return id;
 	};
 
 	public AddKinematicBody = ( ...a: number[] ): number => {
 		const id = this._nextId++; this.poses.set( id, a.slice( 1, 8 ) );
-		this.Record( "AddKinematicBody", a ); return id;
+		this.RecordInternal( "AddKinematicBody", a ); return id;
 	};
 
 	public AddStaticBody = ( ...a: number[] ): number => {
-		this.Record( "AddStaticBody", a ); return this._nextId++;
+		this.RecordInternal( "AddStaticBody", a ); return this._nextId++;
 	};
 
 	public GetBodyPose = ( id: number ): number[] => this.poses.get( id )
 		?? [0, 0, 0, 0, 0, 0, 1];
 
 	public SetBodyPose = ( id: number, ...pose: number[] ): void => {
-		this.poses.set( id, pose ); this.Record( "SetBodyPose", [id, ...pose] );
+		this.poses.set( id, pose ); this.RecordInternal( "SetBodyPose", [id, ...pose] );
 	};
 
 	public GetLinearVelocity = ( id: number ): number[] => (
@@ -101,11 +101,11 @@ class FakeBridge {
 
 	public SetLinearVelocity = ( id: number, ...v: number[] ): void => {
 		this.linearVelocities.set( id, v );
-		this.Record( "SetLinearVelocity", [id, ...v] );
+		this.RecordInternal( "SetLinearVelocity", [id, ...v] );
 	};
 
 	public SetAngularVelocity = ( id: number, ...v: number[] ): void => (
-		this.Record( "SetAngularVelocity", [id, ...v] )
+		this.RecordInternal( "SetAngularVelocity", [id, ...v] )
 	);
 
 	public SetAwakeState = (): void => undefined;
@@ -115,21 +115,21 @@ class FakeBridge {
 	};
 
 	public MoveCharacter = ( ...a: number[] ): number[] => {
-		this.Record( "MoveCharacter", a ); return this.moveResult;
+		this.RecordInternal( "MoveCharacter", a ); return this.moveResult;
 	};
 
 	public characterStates: number[] = [];
 
 	public SetCharacterController = ( ...a: number[] ): void => (
-		this.Record( "SetCharacterController", a )
+		this.RecordInternal( "SetCharacterController", a )
 	);
 
 	public RemoveCharacterController = ( id: number ): void => (
-		this.Record( "RemoveCharacterController", [id] )
+		this.RecordInternal( "RemoveCharacterController", [id] )
 	);
 
 	public SetCharacterIntent = ( ...a: ( number | boolean )[] ): void => (
-		this.Record( "SetCharacterIntent", a )
+		this.RecordInternal( "SetCharacterIntent", a )
 	);
 
 	public GetCharacterStates = () => (
@@ -137,7 +137,7 @@ class FakeBridge {
 	);
 
 	public Step = ( dt: number ) => {
-		this.Record( "Step", [dt] );
+		this.RecordInternal( "Step", [dt] );
 		return BridgeView( Float64Array.from( this.stepSnapshot ) );
 	};
 

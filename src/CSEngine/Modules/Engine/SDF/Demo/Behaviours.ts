@@ -69,14 +69,14 @@ export class SplatThrower {
 		this._timer += dt;
 		while ( this._timer >= this._every && this._flying.length < 15 ) {
 			this._timer -= this._every;
-			this.Throw();
+			this.ThrowInternal();
 		}
 		for ( const splat of [ ...this._flying ] ) {
-			this.Fly( splat, dt );
+			this.FlyInternal( splat, dt );
 		}
 	}
 
-	private Throw(): void {
+	private ThrowInternal(): void {
 		const n = this._thrown++;
 		// a spread over the wall, the same every run
 		const spread = ( k: number ): number => ( ( n * k ) % 97 ) / 97 - 0.5;
@@ -113,7 +113,7 @@ export class SplatThrower {
 		this._flying.push( splat );
 	}
 
-	private Fly( splat: Flying, dt: number ): void {
+	private FlyInternal( splat: Flying, dt: number ): void {
 		const p = splat.Position;
 		const field = this._world.Field;
 		// steps no longer than half its radius: it never flies through a wall

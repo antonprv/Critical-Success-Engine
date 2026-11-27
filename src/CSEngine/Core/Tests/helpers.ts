@@ -36,58 +36,58 @@ export function MakeProbe( log: string[] ): new () => Component
 	return class Probe extends Component {
 		public Tag = "";
 
-		private Note( hook: string, other?: Entity ): void {
+		private NoteInternal( hook: string, other?: Entity ): void {
 			log.push(
 				`${ this.Tag }:${ hook }${ other ? `(${ other.Name })` : "" }`,
 			);
 		}
 
 		public override Awake(): void {
-			this.Note( "Awake" );
+			this.NoteInternal( "Awake" );
 		}
 
 		public override Start(): void {
-			this.Note( "Start" );
+			this.NoteInternal( "Start" );
 		}
 
 		public override Update(): void {
-			this.Note( "Update" );
+			this.NoteInternal( "Update" );
 		}
 
 		public override OnPhysicsUpdate(): void {
-			this.Note( "OnPhysicsUpdate" );
+			this.NoteInternal( "OnPhysicsUpdate" );
 		}
 
 		public override OnInputUpdate(): void {
-			this.Note( "OnInputUpdate" );
+			this.NoteInternal( "OnInputUpdate" );
 		}
 
 		public override OnUIUpdate(): void {
-			this.Note( "OnUIUpdate" );
+			this.NoteInternal( "OnUIUpdate" );
 		}
 
 		public override OnPhysicsSync(): void {
-			this.Note( "OnPhysicsSync" );
+			this.NoteInternal( "OnPhysicsSync" );
 		}
 
 		public override OnCollisionEnter( other: Entity ): void {
-			this.Note( "OnCollisionEnter", other );
+			this.NoteInternal( "OnCollisionEnter", other );
 		}
 
 		public override OnCollisionExit( other: Entity ): void {
-			this.Note( "OnCollisionExit", other );
+			this.NoteInternal( "OnCollisionExit", other );
 		}
 
 		public override OnTriggerEnter( other: Entity ): void {
-			this.Note( "OnTriggerEnter", other );
+			this.NoteInternal( "OnTriggerEnter", other );
 		}
 
 		public override OnTriggerExit( other: Entity ): void {
-			this.Note( "OnTriggerExit", other );
+			this.NoteInternal( "OnTriggerExit", other );
 		}
 
 		public override OnDestroy(): void {
-			this.Note( "OnDestroy" );
+			this.NoteInternal( "OnDestroy" );
 		}
 	};
 }

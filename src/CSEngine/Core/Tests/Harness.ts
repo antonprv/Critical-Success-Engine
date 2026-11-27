@@ -145,7 +145,7 @@ export class Harness {
 	public AckSyncs(): void {
 		for ( ; this._physicsSeen
 			< this.physics.sent.length; this._physicsSeen++ ) {
-			for ( const command of this.PhysicsBatch( this._physicsSeen ) ) {
+			for ( const command of this.PhysicsBatchInternal( this._physicsSeen ) ) {
 				if ( command.operation === PhysOpType.Sync ) {
 					this.physics.Receive(
 						{ state: PhysState.SyncAck, token: command.token },
@@ -168,7 +168,7 @@ export class Harness {
 		}
 	}
 
-	private PhysicsBatch( index: number ): PhysicsCommand[] {
+	private PhysicsBatchInternal( index: number ): PhysicsCommand[] {
 		return SentCommands( this.physics.sent[index] );
 	}
 
@@ -184,7 +184,7 @@ export class Harness {
 	}
 
 	public AllPhysicsCommands(): PhysicsCommand[] {
-		return this.physics.sent.flatMap( ( _, i ) => this.PhysicsBatch( i ) );
+		return this.physics.sent.flatMap( ( _, i ) => this.PhysicsBatchInternal( i ) );
 	}
 
 	public UiMessages( type: UiMsg ): {
