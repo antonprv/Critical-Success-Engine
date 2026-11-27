@@ -5,14 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	EBuildTarget, EModuleChangeReason, EModuleLoadingPhase, EModuleLoadResult,
 	EModuleType, GameModule, LoadingPhases, ModuleInterface, ModuleManager,
-	type ModuleDescriptor,
+	type FModuleDescriptor,
 } from "../Source/Engine/Modules/ModuleManager";
 import * as Modules from "../Source/Engine/Modules/ModuleManager";
 import {
 	InitEngine,
 	PluginManager,
-	type PluginDescriptor,
-	type ProjectDescriptor,
+	type FPluginDescriptor,
+	type FProjectDescriptor,
 } from "../Source/Engine/Modules/Plugins";
 
 it( "exports canonical module enum names alongside legacy names", () => {
@@ -76,9 +76,9 @@ function Recording(
 function Module(
 	name: string,
 	log: string[],
-	extra: Partial<ModuleDescriptor> = {},
+	extra: Partial<FModuleDescriptor> = {},
 	options: Parameters<typeof Recording>[2] = {},
-): ModuleDescriptor {
+): FModuleDescriptor {
 	const loader = vi.fn(
 		async () => ( { default: Recording( name, log, options ) } ),
 	);
@@ -443,8 +443,8 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 	const log: string[] = [];
 	const Plugin = (
 		name: string,
-		extra: Partial<PluginDescriptor> = {},
-	): PluginDescriptor => ( {
+		extra: Partial<FPluginDescriptor> = {},
+	): FPluginDescriptor => ( {
 		Name: name, FriendlyName: name, Version: "1.0", EnabledByDefault: false,
 		Modules: [Module( `${ name }Module`, log )], ...extra,
 	} );
@@ -466,7 +466,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 				.AddPlugin( Plugin( "Unused" ) );
 			expect( () => plugins.AddPlugin( Plugin( "Unused" ) ) )
 				.toThrow( "A plugin named \"Unused\" is already added" );
-			const project: ProjectDescriptor = {
+			const project: FProjectDescriptor = {
 				Name: "Game",
 				Modules: [],
 				Plugins: [
@@ -537,7 +537,7 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 		async () => {
 			const order: string[] = [];
 			const manager = new ModuleManager();
-			const project: ProjectDescriptor = {
+			const project: FProjectDescriptor = {
 				Name: "Game",
 				Modules: [
 					Module(
@@ -584,8 +584,8 @@ describe( "plugin dependency chains and the engine module", () => {
 	const log: string[] = [];
 	const Plugin = (
 		name: string,
-		needs: PluginDescriptor["Plugins"] = [],
-	): PluginDescriptor => ( {
+		needs: FPluginDescriptor["Plugins"] = [],
+	): FPluginDescriptor => ( {
 		Name: name, FriendlyName: name, Version: "1.0", EnabledByDefault: false,
 		Modules: [Module( `${ name }Module`, log )], Plugins: needs,
 	} );

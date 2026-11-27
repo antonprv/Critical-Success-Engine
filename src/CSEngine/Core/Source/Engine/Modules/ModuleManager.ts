@@ -133,7 +133,7 @@ export class GameModule extends ModuleInterface {
 	}
 }
 
-export interface ModuleDescriptor {
+export interface FModuleDescriptor {
 	Name: string;
 	Type: EModuleType;
 	LoadingPhase: EModuleLoadingPhase;
@@ -157,14 +157,14 @@ export interface ModuleDescriptor {
 	Load: () => Promise<{ default: new () => ModuleInterface; }>;
 }
 
-export interface ModuleStatus { Name: string; Type: EModuleType;
+export interface FModuleStatus { Name: string; Type: EModuleType;
 	LoadingPhase: EModuleLoadingPhase; IsLoaded: boolean; }
-export interface ModuleLoadOutcome { Module: ModuleInterface | null;
+export interface FModuleLoadOutcome { Module: ModuleInterface | null;
 	Result: EModuleLoadResult; Reason: string; }
-export interface ModuleFailure { Name: string; Result: EModuleLoadResult;
+export interface FModuleFailure { Name: string; Result: EModuleLoadResult;
 	Reason: string; }
 
-export interface ModuleManagerOptions {
+export interface FModuleManagerOptions {
 	Target?: EBuildTarget;
 	/** The thread this manager belongs to (GameLogic when absent). */
 	Thread?: EModuleThread;
@@ -175,7 +175,7 @@ export interface ModuleManagerOptions {
 	Development?: boolean;
 }
 
-export type ModuleManagerEvents = {
+export type FModuleManagerEvents = {
 	"modules-changed": [name: string, reason: EModuleChangeReason];
 };
 
@@ -193,14 +193,14 @@ export class ModuleManager {
 	 * Creates this thread's manager with its options (before anything calls
 	 * Get).
 	 */
-	public static Initialize( options: ModuleManagerOptions ): ModuleManager {
+	public static Initialize( options: FModuleManagerOptions ): ModuleManager {
 		if ( ModuleManager._instance ) {
 			throw new Error( "This thread's ModuleManager already exists." );
 		}
 		return ModuleManager._instance = new ModuleManager( options );
 	}
 
-	public readonly Events = new EventHub<ModuleManagerEvents>();
+	public readonly Events = new EventHub<FModuleManagerEvents>();
 
 	public readonly Target: EBuildTarget;
 
@@ -208,17 +208,17 @@ export class ModuleManager {
 
 	private readonly _development: boolean;
 
-	private readonly _descriptors = new Map<string, ModuleDescriptor>();
+	private readonly _descriptors = new Map<string, FModuleDescriptor>();
 
 	private readonly _loaded = new Map<string, ModuleInterface>();
 
-	private readonly _loading = new Map<string, Promise<ModuleLoadOutcome>>();
+	private readonly _loading = new Map<string, Promise<FModuleLoadOutcome>>();
 
 	private readonly _loadOrder: string[] = [];
 
 	private _primary: string | null = null;
 
-	public constructor( options: ModuleManagerOptions = {} ) {
+	public constructor( options: FModuleManagerOptions = {} ) {
 		this.Target = options.Target ?? EBuildTarget.Game;
 		this.Thread = options.Thread ?? EModuleThread.GameLogic;
 		this._development = options.Development ?? false;
@@ -228,7 +228,7 @@ export class ModuleManager {
 	 * Makes a module known (what IMPLEMENT_MODULE and the descriptors do in
 	 * Unreal).
 	 */
-	public Register( descriptor: ModuleDescriptor ): this {
+	public Register( descriptor: FModuleDescriptor ): this {
 		if ( this._descriptors.has( descriptor.Name ) ) {
 			throw new Error(
 				`A module named "${ descriptor.Name }" is already registered.`,
@@ -255,7 +255,7 @@ export class ModuleManager {
 		return this._loaded.has( name );
 	}
 
-	public QueryModule( name: string ): ModuleStatus | null {
+	public QueryModule( name: string ): FModuleStatus | null {
 		const descriptor = this._descriptors.get( name );
 
 		return descriptor
@@ -268,7 +268,7 @@ export class ModuleManager {
 			: null;
 	}
 
-	public QueryModules(): ModuleStatus[] {
+	public QueryModules(): FModuleStatus[] {
 		return [...this._descriptors.keys()].map(
 			( name ) => this.QueryModule( name )!,
 		);
@@ -313,7 +313,7 @@ export class ModuleManager {
 	}
 
 	public LoadModuleWithFailureReason( name: string ): Promise<
-		ModuleLoadOutcome
+		FModuleLoadOutcome
 	> {
 		return this.LoadInternal( name, [] );
 	}
@@ -323,12 +323,12 @@ export class ModuleManager {
 	 * failed.
 	 */
 	public async LoadModulesForPhase( phase: EModuleLoadingPhase ): Promise<
-		ModuleFailure[]
+		FModuleFailure[]
 	> {
 		if ( phase === EModuleLoadingPhase.None ) {
 			return [];
 		}
-		const failures: ModuleFailure[] = [];
+		const failures: FModuleFailure[] = [];
 
 		for ( const descriptor of this._descriptors.values() ) {
 			if ( descriptor.LoadingPhase !== phase
@@ -356,8 +356,8 @@ export class ModuleManager {
 	 * Startup: every phase in order (what the engine loop does while it
 	 * initialises).
 	 */
-	public async StartupPhases(): Promise<ModuleFailure[]> {
-		const failures: ModuleFailure[] = [];
+	public async StartupPhases(): Promise<FModuleFailure[]> {
+		const failures: FModuleFailure[] = [];
 
 		for ( const phase of LoadingPhases ) {
 			failures.push( ...await this.LoadModulesForPhase( phase ) );
@@ -396,7 +396,7 @@ export class ModuleManager {
 
 	//#region internals
 
-	private IncompatibilityInternal( descriptor: ModuleDescriptor ): string | null {
+	private IncompatibilityInternal( descriptor: FModuleDescriptor ): string | null {
 		const thread = descriptor.Thread ?? EModuleThread.GameLogic;
 
 		if ( thread !== EModuleThread.Any && thread !== this.Thread ) {
@@ -436,7 +436,7 @@ export class ModuleManager {
 
 	// (Promises here, not Tasks: the Vite config loads this file, and loads no
 	// TypeScript packages)
-	private LoadInternal( name: string, stack: string[] ): Promise<ModuleLoadOutcome> {
+	private LoadInternal( name: string, stack: string[] ): Promise<FModuleLoadOutcome> {
 		const loaded = this._loaded.get( name );
 
 		if ( loaded ) {
@@ -470,7 +470,7 @@ export class ModuleManager {
 	}
 
 	private async LoadFreshInternal( name: string, stack: string[] ): Promise<
-		ModuleLoadOutcome
+		FModuleLoadOutcome
 	> {
 		const descriptor = this._descriptors.get( name );
 
@@ -539,7 +539,7 @@ export class ModuleManager {
 const Failed = (
 	Result: EModuleLoadResult,
 	Reason: string,
-): ModuleLoadOutcome => ( { Module: null, Result, Reason } );
+): FModuleLoadOutcome => ( { Module: null, Result, Reason } );
 
 /** @deprecated Use EModuleType. */
 export { EModuleType as ModuleType };
@@ -558,3 +558,21 @@ export { EModuleLoadResult as ModuleLoadResult };
 
 /** @deprecated Use EModuleChangeReason. */
 export { EModuleChangeReason as ModuleChangeReason };
+
+/** @deprecated Use FModuleDescriptor. */
+export type { FModuleDescriptor as ModuleDescriptor };
+
+/** @deprecated Use FModuleStatus. */
+export type { FModuleStatus as ModuleStatus };
+
+/** @deprecated Use FModuleLoadOutcome. */
+export type { FModuleLoadOutcome as ModuleLoadOutcome };
+
+/** @deprecated Use FModuleFailure. */
+export type { FModuleFailure as ModuleFailure };
+
+/** @deprecated Use FModuleManagerOptions. */
+export type { FModuleManagerOptions as ModuleManagerOptions };
+
+/** @deprecated Use FModuleManagerEvents. */
+export type { FModuleManagerEvents as ModuleManagerEvents };

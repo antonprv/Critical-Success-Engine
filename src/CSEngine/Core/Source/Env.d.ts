@@ -61,13 +61,13 @@ declare module "virtual:cse/part/SdfGameLogic" {
 
 // The project the engine is built for (BuildTools/ProjectPlugin.ts).
 declare module "virtual:cse/project" {
-	import type { ModuleDescriptor } from "./Engine/Modules/ModuleManager";
+	import type { FModuleDescriptor } from "./Engine/Modules/ModuleManager";
 	import type { FCseProject } from "./Engine/Projects/ProjectDescriptor";
-	import type { PluginDescriptor } from "./Engine/Modules/Plugins";
+	import type { FPluginDescriptor } from "./Engine/Modules/Plugins";
 	export const Project: FCseProject;
 	export const Graphics: import( "./Engine/Projects/GraphicsPreferences" ).GraphicsPreferences;
 	/** The project's modules; Load fetches each one's code on demand. */
-	export const ProjectModules: ModuleDescriptor[];
+	export const ProjectModules: FModuleDescriptor[];
 	export const UiComponents: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>;
 	export const UiManifest: {
 		FileVersion: number;
@@ -96,7 +96,7 @@ declare module "virtual:cse/project" {
 	 * The engine plugins installed: a .cseplugin in each folder of
 	 * Modules/Engine.
 	 */
-	export const InstalledPlugins: PluginDescriptor[];
+	export const InstalledPlugins: FPluginDescriptor[];
 	/** The engine modules' dependencies, from their <Name>.Build.ts files. */
 	export const EngineModuleRules: Record<string, {
 		PublicDependencies: string[];
@@ -110,6 +110,6 @@ declare module "virtual:cse/project" {
 	 */
 	export const EngineModuleLoaders: Record<
 		string,
-		ModuleDescriptor["Load"]
+		FModuleDescriptor["Load"]
 	>;
 }

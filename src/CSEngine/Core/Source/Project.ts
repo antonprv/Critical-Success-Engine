@@ -14,11 +14,11 @@ import {
 	EModuleLoadingPhase,
 	EModuleThread,
 	EModuleType,
-	type ModuleDescriptor,
+	type FModuleDescriptor,
 } from "./Engine/Modules/ModuleManager";
 import type {
-	PluginDescriptor,
-	ProjectDescriptor,
+	FPluginDescriptor,
+	FProjectDescriptor,
 } from "./Engine/Modules/Plugins";
 
 /**
@@ -26,7 +26,7 @@ import type {
  * (Engine/Engine.Build.ts).
  */
 const EngineDependencies = ( name: string ): Pick<
-	ModuleDescriptor,
+	FModuleDescriptor,
 	"Dependencies" | "PublicDependencies" | "PrivateDependencies"
 > => {
 	const rules = EngineModuleRules[name]!;
@@ -44,8 +44,8 @@ const EngineDependencies = ( name: string ): Pick<
 /** An engine module's descriptor: in every thread, first of all. */
 const EngineModule = (
 	name: string,
-	load: ModuleDescriptor["Load"],
-): ModuleDescriptor => ( {
+	load: FModuleDescriptor["Load"],
+): FModuleDescriptor => ( {
 	Name: name,
 	Type: EModuleType.Runtime,
 	LoadingPhase: EModuleLoadingPhase.EarliestPossible,
@@ -60,7 +60,7 @@ const EngineModule = (
  * project's. A module the build hasn't is not here, nor its code: the build
  * gives no loader for it.
  */
-export const EngineModules: ModuleDescriptor[] = EnabledEngineModules.map(
+export const EngineModules: FModuleDescriptor[] = EnabledEngineModules.map(
 	( name ) => EngineModule( name, EngineModuleLoaders[name]! ),
 );
 
@@ -68,7 +68,7 @@ export const EngineModules: ModuleDescriptor[] = EnabledEngineModules.map(
  * The project being built (CSE_PROJECT; see BuildTools/ProjectPlugin.ts): its
  * primary module is the game.
  */
-export const GameProject: ProjectDescriptor = {
+export const GameProject: FProjectDescriptor = {
 	Name: Project.Name,
 	Modules: ProjectModules,
 	Plugins: Project.Plugins,
@@ -78,7 +78,7 @@ export const GameProject: ProjectDescriptor = {
  * Installed plugins: every Modules/Engine/<Plugin>/<Plugin>.cseplugin (as
  * Unreal finds .uplugin files); the project enables some.
  */
-export const InstalledPlugins: PluginDescriptor[] = Discovered;
+export const InstalledPlugins: FPluginDescriptor[] = Discovered;
 
 /** Whether the project has C# scripts (components written in C#). */
 export const HasCSharpScripts: boolean = CSharpScripts !== null;

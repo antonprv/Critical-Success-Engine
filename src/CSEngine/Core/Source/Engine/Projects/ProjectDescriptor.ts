@@ -7,7 +7,7 @@ import {
 	EModuleThread,
 	EModuleType,
 } from "../Modules/ModuleManager.ts";
-import type { PluginReference } from "../Modules/Plugins.ts";
+import type { FPluginReference } from "../Modules/Plugins.ts";
 
 /**
  * A project's descriptor: <Name>.cseproject at the project's root, as Unreal's
@@ -88,7 +88,7 @@ export interface FCseProject {
 	Kind?: EProjectKind;
 	Genre: EProjectGenre;
 	Modules: FProjectModule[];
-	Plugins: PluginReference[];
+	Plugins: FPluginReference[];
 	/**
 	 * Where the project's UI documents are listed, and the theme the game
 	 * draws them in (none: the engine's, Windows XP).
@@ -140,7 +140,7 @@ export interface FCsePlugin {
 	Category: string;
 	EnabledByDefault: boolean;
 	Modules: FProjectModule[];
-	Plugins: PluginReference[];
+	Plugins: FPluginReference[];
 }
 
 const IsObject = ( value: unknown ): value is Record<string, unknown> => (
@@ -214,7 +214,7 @@ function ReadModule( raw: unknown, kind = "project" ): FProjectModule {
 	};
 }
 
-function ReadPlugin( raw: unknown ): PluginReference {
+function ReadPlugin( raw: unknown ): FPluginReference {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
 		throw new ProjectError( "a plugin reference needs a Name" );
 	}
