@@ -22,7 +22,7 @@ partial struct Tree
 	/// This is typically best reserved for cases where the insertion order is known to be randomized or otherwise conducive to building decent trees.</remarks>
 	public int AddWithoutRefinement( BoundingBox bounds, BufferPool pool )
 	{
-		return Add<InsertShouldNotRotate>( bounds, pool );
+		return AddInternal<InsertShouldNotRotate>( bounds, pool );
 	}
 
 	/// <summary>
@@ -36,10 +36,10 @@ partial struct Tree
 	/// Trees built with repeated insertions of this kind tend to have better quality and fewer pathological cases compared to <see cref="AddWithoutRefinement"/>.</remarks>
 	public int Add( BoundingBox bounds, BufferPool pool )
 	{
-		return Add<InsertShouldRotateBottomUp>( bounds, pool );
+		return AddInternal<InsertShouldRotateBottomUp>( bounds, pool );
 	}
 
-	private int Add<TShouldRotate>( BoundingBox bounds, BufferPool pool ) where TShouldRotate : unmanaged
+	private int AddInternal<TShouldRotate>( BoundingBox bounds, BufferPool pool ) where TShouldRotate : unmanaged
 	{
 		//The rest of the function assumes we have sufficient room. We don't want to deal with invalidated pointers mid-add.
 		if ( Leaves.Length == LeafCount )
