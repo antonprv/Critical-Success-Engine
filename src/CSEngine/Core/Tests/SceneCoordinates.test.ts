@@ -61,13 +61,15 @@ describe( "Versioned scene placement", () => {
 				MeshRenderer, { Mesh: mesh }, { coordinateVersion: 2 },
 			),
 			Comp( StaticBody, { Shape: shape }, { coordinateVersion: 2 } )],
-			{ coordinateVersion: 2, position: [1, 0, 2] },
+			{ coordinateVersion: 2, position: [1, 0, 2], scale: [2, 3, 5] },
 		)] } );
 		const before = JSON.stringify( source );
 		const ready = ToRuntimeScene( source );
 		expect( ready.entities[0] ).toMatchObject( { position: [1, 0, 2],
+			scale: [2, 3, 5],
 			components: [{ coordinateVersion: 2, props: { Mesh: mesh } },
 				{ coordinateVersion: 2, props: { Shape: shape } }] } );
+		expect( ready.entities[0]!.scale ).not.toBe( source.entities[0]!.scale );
 		expect( ToRuntimeScene( ready ) ).toEqual( ready );
 		expect( JSON.stringify( source ) ).toBe( before );
 	} );
@@ -222,6 +224,14 @@ describe( "Versioned scene placement", () => {
 			expect( world.Count ).toBe( count );
 		},
 	);
+
+	it( "returns a copy of authored native gravity", () => {
+		const scene = Scene( { coordinateVersion: 2, gravity: [1, 2, -3] } );
+		const gravity = ReadSceneGravity( scene );
+
+		expect( gravity ).toEqual( scene.gravity );
+		expect( gravity ).not.toBe( scene.gravity );
+	} );
 
 	it(
 		"uses native default gravity in both scene versions and rejects "
