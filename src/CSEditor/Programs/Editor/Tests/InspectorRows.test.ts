@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
@@ -49,25 +51,21 @@ it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (t
 	expect(session.Scene.Entities[0]?.Components[0]?.Props.CollisionRenderer).toBeNull();
 });
 
-it("matches a legacy ramp's pick bounds to the visible box and its collision wireframe", () => {
-	const scene = ReadMapSceneSource(JSON.stringify({
-		version: 1, id: "ramp", name: "Ramp", description: "", coordinateVersion: 2,
-		entities: [{
-			localEntityId: "ramp", name: "Ramp", position: [-6, 3, 1.2],
-			components: [
-				{ type: "MeshRenderer", props: { Mesh: { shape: 1, size: [4, 8, 0.4] } } },
-				{ type: "StaticBody", props: { Shape: { shape: 0, size: [4, 8, 0.4] } } },
-			],
-		}],
-	}));
+it("matches FirstPerson ramp and wall pick bounds to their visible boxes", () => {
+	const path = resolve(import.meta.dirname, "../../../../Templates/FirstPerson/Content/Maps/CharacterTest.csemap");
+	const scene = ReadMapSceneSource(readFileSync(path, "utf8"));
 	if ("Error" in scene) throw new Error(scene.Error);
 	const session = new EditorSession(scene);
-	const shown = session.Marks()[0];
-	expect(shown?.Shape).toMatchObject({ Kind: "Box" });
-	expect(shown?.ModelBounds?.Size).toEqual(shown?.Shape && "Size" in shown.Shape ? shown.Shape.Size : undefined);
-	expect(shown?.Collision).toBeUndefined();
+	for (const name of ["Ramp", "Wall North", "Wall South", "Wall East", "Wall West"]) {
+		const mark = session.Marks().find((entry) => entry.Name === name);
+		expect(mark?.Shape?.Kind).toBe("Box");
+		if (mark?.Shape?.Kind !== "Box") throw new Error(`Missing box for ${name}`);
+		expect(mark.ModelBounds).toEqual({ Center: [0, 0, 0], Size: mark.Shape.Size });
+	}
+	expect(session.Select("Ramp")).toBe(true);
 	expect(session.Edit("StaticBody.ShowCollision", "true")).toContain("set to");
-	expect(session.Marks()[0]?.Collision).toEqual(session.Marks()[0]?.Shape);
+	const ramp = session.Marks().find((entry) => entry.Name === "Ramp");
+	expect(ramp?.Collision).toEqual(ramp?.Shape);
 });
 
 it("projects the current project class instead of the fixture class and uses those rows for edits", () => {

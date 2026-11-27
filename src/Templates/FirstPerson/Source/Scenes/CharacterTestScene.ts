@@ -107,7 +107,8 @@ export const CharacterTestScene: FSceneManifest = {
 			Grey,
 			{ rotationX: ( 20 * FMath.PI ) / 180 },
 		),
-		StaticBox( "Deck", [4, 4, 0.4], [-6, 8.8, 2.55], Grey ),
+		// Overlap the ramp's upper edge without moving the far edge.
+		StaticBox( "Deck", [4, 4.15, 0.4], [-6, 8.725, 2.55], Grey ),
 		// Two hop walls: a 1 m and a 1.5 m block to jump onto.
 		StaticBox( "Hop Block 1m", [3, 3, 1], [6, -4, 0.5], [0.6, 0.45, 0.45] ),
 		StaticBox(

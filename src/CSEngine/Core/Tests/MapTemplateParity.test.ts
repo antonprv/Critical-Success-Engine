@@ -21,6 +21,33 @@ import {
 import type { FSceneManifest } from "../Source/Engine/Core/EntityManifest";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import { Quat } from "../Source/Engine/Math/Quat";
+import { Vec3 } from "../Source/Engine/Math/Vec3";
+
+it( "joins the FirstPerson ramp's collision surface to its deck", () => {
+	const file = resolve(
+		import.meta.dirname, "../../../Templates/FirstPerson",
+		"Content/Maps/CharacterTest.csemap",
+	);
+	const map = ReadMapDocument( readFileSync( file, "utf8" ) );
+	const [ramp, deck] = ["Ramp", "Deck"].map( name => (
+		map.entities.find( entity => entity.name === name )!
+	) );
+	const sizeOf = ( entity: typeof ramp ) => (
+		entity!.components.find( entry => entry.type === "StaticBody" )!
+			.props["Shape"] as { size: [number, number, number]; }
+	).size;
+	const rampSize = sizeOf( ramp );
+	const deckSize = sizeOf( deck );
+	const edge = Quat.FromTuple( ramp!.rotation! )
+		.Rotate( new Vec3( 0, rampSize[1] / 2, rampSize[2] / 2 ) )
+		.Add( Vec3.FromTuple( ramp!.position! ) );
+	const deckStart = deck!.position![1] - deckSize[1] / 2;
+	const deckTop = deck!.position![2] + deckSize[2] / 2;
+
+	expect( edge.Y ).toBeGreaterThanOrEqual( deckStart );
+	expect( edge.Z ).toBeCloseTo( deckTop, 1 );
+} );
 
 const Cases: [string, string, FSceneManifest][] = [
 	["Blank", "BouncingBall", BouncingBallScene],
