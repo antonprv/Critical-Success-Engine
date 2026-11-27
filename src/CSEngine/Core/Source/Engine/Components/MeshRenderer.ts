@@ -39,10 +39,15 @@ export class CMeshRenderer extends Component {
 
 	public Visible = true;
 
+	/** Resolve authored geometry before any component's Awake hook runs. */
+	public ResolveMesh(): FMeshDescriptor | null {
+		return this.Preset || this.Model
+			? ResolveMapMesh( this.Preset, this.Model )
+			: this.Mesh;
+	}
+
 	public override Awake(): void {
-		if ( this.Preset || this.Model ) {
-			this.Mesh = ResolveMapMesh( this.Preset, this.Model );
-		}
+		this.Mesh = this.ResolveMesh();
 		if ( !this.Mesh ) {
 			return;
 		}

@@ -2,10 +2,54 @@ import { expect, it } from "vitest";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { CMaterial } from "../Source/Engine/Components/Material";
 import { ResolveMapMesh } from "../Source/Engine/Components/MapMeshSelection";
+import {
+	CKinematicBody, CStaticBody,
+} from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
+import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { IsMapModelPath } from "../Source/Engine/Projects/MapModelPath";
-import { ERendMesh, ERendOpType } from "../Source/Workers/Common/CommonEnums";
+import {
+	EPhysOpType, ERendMesh, ERendOpType,
+} from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
+
+it( "uses simple collision presets and preserves legacy shapes", () => {
+	const engine = MakeEngine();
+	engine.world.Spawn( Ent( "Preset", [
+		Comp( CStaticBody, { CollisionShape: "Sphere" } ),
+	] ) );
+	engine.world.Spawn( Ent( "Legacy", [
+		Comp( CKinematicBody, { Shape: Shapes.Box( 2, 3, 4 ) } ),
+	] ) );
+	engine.world.FlushLifecycle();
+	const shapes = engine.Commands()
+		.filter( ( command ) => command.operation === EPhysOpType.SpawnBody )
+		.map( ( command ) => command.shape );
+	expect( shapes ).toEqual( [Shapes.Sphere( 0.5 ), Shapes.Box( 2, 3, 4 )] );
+} );
+
+it( "uses the last renderer by default before renderer lifecycle runs", () => {
+	const engine = MakeEngine();
+	const vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1];
+	engine.world.Spawn( Ent( "Hull", [
+		Comp( CKinematicBody, { CollisionMode: "Convex" } ),
+		Comp( MeshRenderer, { Preset: "Sphere" } ),
+		Comp( MeshRenderer, { Mesh: Meshes.Triangles( vertices ) } ),
+	] ) );
+	engine.world.Spawn( Ent( "First renderer", [
+		Comp( CStaticBody, { CollisionMode: "Convex", CollisionRenderer: 0 } ),
+		Comp( MeshRenderer, { Preset: "Sphere" } ),
+		Comp( MeshRenderer, { Preset: "Box" } ),
+	] ) );
+	engine.world.FlushLifecycle();
+
+	const shapes = engine.Commands()
+		.filter( ( command ) => command.operation === EPhysOpType.SpawnBody )
+		.map( ( command ) => command.shape );
+	expect( shapes ).toEqual( [
+		Shapes.ConvexHull( vertices ), Shapes.Sphere( 0.5 ),
+	] );
+} );
 
 it( "spawns the selected mesh and material on the same ECS entity", () => {
 	const { world, ports } = MakeEngine();

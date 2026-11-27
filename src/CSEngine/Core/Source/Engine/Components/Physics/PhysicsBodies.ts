@@ -4,6 +4,7 @@
 import {
 	EPhysBodyType,
 	EPhysObjectKind,
+	ERendMesh,
 } from "../../../Workers/Common/CommonEnums";
 import type {
 	FPhysicsShapeDescriptor,
@@ -15,6 +16,11 @@ import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
 import type { FBodyState } from "../../Services/PhysicsService";
+import type {
+	FMeshDescriptor,
+} from "../../../Workers/Protocol/RenderGameLogicProtocol";
+import { ResolveMapMesh, type EMapMeshPreset } from "../MapMeshSelection";
+import { CMeshRenderer } from "../MeshRenderer";
 
 /**
  * Common plumbing of every body component (Godot Body3D wrapper in the Godot
@@ -74,7 +80,7 @@ export abstract class CPhysicsBody extends Component {
 		this.Engine.Physics.SpawnBody( {
 			entityId: this.Entity.Id,
 			bodyType: this.BodyType,
-			shape: this.Shape,
+			shape: this.ResolveCollisionShapeProtected(),
 			transform: this.Transform.ToFlat(),
 			layer: this.Layer,
 			mask: this.Mask,
@@ -83,6 +89,10 @@ export abstract class CPhysicsBody extends Component {
 				? { renderSlot: this.Transform.Slot } : {} ),
 			...this.GetSpawnExtrasProtected(),
 		} );
+	}
+
+	protected ResolveCollisionShapeProtected(): FPhysicsShapeDescriptor {
+		return this.Shape;
 	}
 
 	public override OnDestroy(): void {
@@ -94,11 +104,62 @@ export abstract class CPhysicsBody extends Component {
 	}
 }
 
+/** Collision settings common to authored static and kinematic bodies. */
+abstract class CAuthoredPhysicsBody extends CPhysicsBody {
+	public CollisionMode: "Simple" | "Convex" = "Simple";
+
+	public CollisionShape: EMapMeshPreset | "" = "";
+
+	/** Zero-based renderer index. Null selects the last attached renderer. */
+	public CollisionRenderer: number | null = null;
+
+	protected override ResolveCollisionShapeProtected(): FPhysicsShapeDescriptor {
+		if ( this.CollisionMode === "Convex" ) {
+			const renderers = this.Entity.GetComponents( CMeshRenderer );
+			const renderer = renderers[
+				this.CollisionRenderer ?? renderers.length - 1
+			];
+			const mesh = renderer?.ResolveMesh();
+
+			if ( !mesh ) {
+				throw new Error( "Convex collision requires a mesh renderer." );
+			}
+			return CollisionForMesh( mesh );
+		}
+		if ( !this.CollisionShape ) {
+			return super.ResolveCollisionShapeProtected();
+		}
+		const mesh = ResolveMapMesh( this.CollisionShape, "" );
+
+		if ( !mesh ) {
+			throw new Error( "Unknown simple collision preset." );
+		}
+		return CollisionForMesh( mesh );
+	}
+}
+
+function CollisionForMesh( mesh: FMeshDescriptor ): FPhysicsShapeDescriptor {
+	switch ( mesh.shape ) {
+		case ERendMesh.Box:
+			return Shapes.Box( ...mesh.size );
+		case ERendMesh.Sphere:
+			return Shapes.Sphere( mesh.diameter / 2 );
+		case ERendMesh.Capsule:
+			return Shapes.Capsule( mesh.radius, mesh.height );
+		case ERendMesh.Cylinder:
+			return Shapes.Cylinder( mesh.diameter / 2, mesh.height );
+		case ERendMesh.Triangles:
+			return Shapes.ConvexHull( mesh.vertices );
+		default:
+			throw new Error( "The selected mesh has no inline collision geometry." );
+	}
+}
+
 /**
  * Immobile level geometry (Godot StaticBody3D wrapper). Any shape, including
  * Shapes.TriangleMesh. Baked into the broadphase - never moves.
  */
-export class CStaticBody extends CPhysicsBody {
+export class CStaticBody extends CAuthoredPhysicsBody {
 	protected readonly BodyType = EPhysBodyType.Static;
 }
 
@@ -238,7 +299,7 @@ export class CRigidBody extends CPhysicsBody {
  * physics step the pose is pushed to the simulation, which derives velocity
  * from the movement since last time.
  */
-export class CKinematicBody extends CPhysicsBody {
+export class CKinematicBody extends CAuthoredPhysicsBody {
 	protected readonly BodyType = EPhysBodyType.Kinematic;
 
 	public override OnPhysicsSync(): void {
