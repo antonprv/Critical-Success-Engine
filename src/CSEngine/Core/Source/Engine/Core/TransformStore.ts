@@ -133,10 +133,10 @@ export class StoredVec3 extends Vec3 {
 		super();
 		this._arrays = arrays;
 		this._at = at;
-		this._legacy = legacy;
+		this.bUsesLegacyAxes = legacy;
 	}
 
-	declare private _legacy: boolean;
+	declare private bUsesLegacyAxes: boolean;
 
 	/**
 	 * Rebind a shared coordinate view after its entity releases a dense slot.
@@ -155,7 +155,7 @@ export class StoredVec3 extends Vec3 {
 		own.Poses[2] = this.Z;
 		this._arrays = own;
 		this._at = 0;
-		this._legacy = false;
+		this.bUsesLegacyAxes = false;
 	}
 }
 
@@ -169,10 +169,10 @@ export class StoredQuat extends Quat {
 		super();
 		this._arrays = arrays;
 		this._at = at;
-		this._legacy = legacy;
+		this.bUsesLegacyAxes = legacy;
 	}
 
-	declare private _legacy: boolean;
+	declare private bUsesLegacyAxes: boolean;
 
 	/**
 	 * Rebind a shared coordinate view after its entity releases a dense slot.
@@ -192,7 +192,7 @@ export class StoredQuat extends Quat {
 		own.Poses[3] = this.W;
 		this._arrays = own;
 		this._at = 0;
-		this._legacy = false;
+		this.bUsesLegacyAxes = false;
 	}
 }
 
@@ -207,18 +207,18 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 	const numbers: PropertyDescriptorMap = {
 		_arrays: { value: Constructing, writable: true },
 		_at: { value: 0, writable: true },
-		_legacy: { value: false, writable: true },
+		bUsesLegacyAxes: { value: false, writable: true },
 	};
-	type Storage = { _arrays: FPoseArrays; _at: number; _legacy: boolean; };
+	type Storage = { _arrays: FPoseArrays; _at: number; bUsesLegacyAxes: boolean; };
 
 	names.forEach( ( name, k ) => {
 		numbers[name] = {
 			get( this: Storage ): number {
-				if ( this._legacy
+				if ( this.bUsesLegacyAxes
 					&& k === 1 ) {
 					return this._arrays.Poses[this._at + 2]!;
 				}
-				if ( this._legacy && k === 2 ) {
+				if ( this.bUsesLegacyAxes && k === 2 ) {
 					const y = this._arrays.Poses[this._at + 1]!;
 
 					return y === 0 ? 0 : -y;
@@ -226,10 +226,10 @@ function DefineNumbers( view: { prototype: object; }, names: string[] ): void {
 				return this._arrays.Poses[this._at + k]!;
 			},
 			set( this: Storage, value: number ) {
-				const component = this._legacy && ( k === 1 || k === 2 )
+				const component = this.bUsesLegacyAxes && ( k === 1 || k === 2 )
 					? 3 - k
 					: k;
-				this._arrays.Poses[this._at + component] = this._legacy
+				this._arrays.Poses[this._at + component] = this.bUsesLegacyAxes
 					&& k === 2
 					&& value !== 0 ? -value : value;
 			},

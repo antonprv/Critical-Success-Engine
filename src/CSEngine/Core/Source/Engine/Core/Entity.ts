@@ -29,11 +29,11 @@ export class Entity {
 
 	public readonly Engine: IEngineContext;
 
-	private _active = true;
+	private bIsActive = true;
 
 	private readonly _components: Component[] = [];
 
-	private _destroyed = false;
+	private bIsDestroyed = false;
 
 	/** transform: in the world's store (EntityWorld.Spawn); else its own. */
 	public constructor(
@@ -56,14 +56,14 @@ export class Entity {
 	 * runs OnEnable / OnDisable on awake components.
 	 */
 	public get Active(): boolean {
-		return this._active;
+		return this.bIsActive;
 	}
 
 	public set Active( active: boolean ) {
-		if ( this._active === active ) {
+		if ( this.bIsActive === active ) {
 			return;
 		}
-		this._active = active;
+		this.bIsActive = active;
 		this.Engine.World.NotifyActiveChanged( this );
 	}
 
@@ -73,7 +73,7 @@ export class Entity {
 	}
 
 	public get IsDestroyed(): boolean {
-		return this._destroyed;
+		return this.bIsDestroyed;
 	}
 
 	public AddComponent<T extends Component>( component: T ): T {
@@ -121,10 +121,10 @@ export class Entity {
 	 * middle of someone's hook.
 	 */
 	public Destroy(): void {
-		if ( this._destroyed ) {
+		if ( this.bIsDestroyed ) {
 			return;
 		}
-		this._destroyed = true;
+		this.bIsDestroyed = true;
 		this.Engine.World.QueueDestroy( this );
 	}
 }

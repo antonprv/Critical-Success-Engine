@@ -31,7 +31,7 @@ export class ChannelHub {
 	// a batch is encoded into these
 	private readonly _batch = new CSSlotWriter( LocalAreas() );
 
-	private _flushScheduled = false;
+	private bFlushScheduled = false;
 
 	private readonly _waiting: [string, unknown][] = [];
 
@@ -102,7 +102,7 @@ export class ChannelHub {
 	 * sends fewer, larger batches instead of a queue that never ends.
 	 */
 	public Flush(): void {
-		if ( this._pending.length === 0 || this._unacknowledged ) {
+		if ( this._pending.length === 0 || this.bUnacknowledged ) {
 			return;
 		}
 		const writer = this._batch.Reset();
@@ -114,12 +114,12 @@ export class ChannelHub {
 		}
 		this._pending.length = 0;
 		this._keyed.clear();
-		this._unacknowledged = true;
+		this.bUnacknowledged = true;
 		this._sendBatch!( writer.ToBatch() );
 	}
 
 	/** A batch sent, its acknowledgement not back yet. */
-	private _unacknowledged = false;
+	private bUnacknowledged = false;
 
 	/** Subscribes to a channel; returns the unsubscribe function. */
 	public On(
@@ -146,7 +146,7 @@ export class ChannelHub {
 
 		// an acknowledgement (a count of -1): the next batch may go
 		if ( count < 0 ) {
-			this._unacknowledged = false;
+			this.bUnacknowledged = false;
 			this.Flush();
 			return;
 		}
@@ -177,10 +177,10 @@ export class ChannelHub {
 		else {
 			this._pending[at]![1] = payload;
 		}
-		if ( !this._flushScheduled ) {
-			this._flushScheduled = true;
+		if ( !this.bFlushScheduled ) {
+			this.bFlushScheduled = true;
 			queueMicrotask( () => {
-				this._flushScheduled = false;
+				this.bFlushScheduled = false;
 				this.Flush();
 			} );
 		}

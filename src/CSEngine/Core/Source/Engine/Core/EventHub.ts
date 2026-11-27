@@ -68,13 +68,13 @@ export class EventHub<E extends EventMap> {
  * Cancel() to stop the action.
  */
 export class CancelableEvent {
-	private _canceled = false;
+	private bIsCanceled = false;
 
 	public get Canceled(): boolean {
-		return this._canceled;
+		return this.bIsCanceled;
 	}
 
 	public Cancel(): void {
-		this._canceled = true;
+		this.bIsCanceled = true;
 	}
 }

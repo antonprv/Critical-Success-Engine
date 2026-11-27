@@ -80,16 +80,16 @@ export class MoverComponent extends CharacterBody {
 
 	private readonly _inputDirection = new Vec3();
 
-	private _jumpInput = false;
+	private bJumpRequested = false;
 
 	private readonly _facing = Quat.Identity();
 
-	private _noclip = false;
+	private bNoclipEnabled = false;
 
 	private _savedLayer: number = ECollisionLayer.Character;
 
 	/** The traits and the mover run in the physics step (a built-in preset). */
-	private _inPhysics = false;
+	private bIsInPhysics = false;
 
 	/** The profile last given to the physics (sent again when it changes). */
 	private _sentProfile = "";
@@ -101,7 +101,7 @@ export class MoverComponent extends CharacterBody {
 	private readonly _physicsVelocity = new Vec3();
 
 	public get IsNoclip(): boolean {
-		return this._noclip;
+		return this.bNoclipEnabled;
 	}
 
 	public get CurrentMode(): EMovementPreset {
@@ -112,7 +112,7 @@ export class MoverComponent extends CharacterBody {
 	 * Whether the movement runs inside the physics step (a built-in preset).
 	 */
 	public get MovesInPhysics(): boolean {
-		return this._inPhysics;
+		return this.bIsInPhysics;
 	}
 
 	public override Awake(): void {
@@ -142,7 +142,7 @@ export class MoverComponent extends CharacterBody {
 
 	public override OnInputUpdate( input: InputService, _dt: number ): void {
 		if ( input.ActionJustPressed( "Noclip" ) ) {
-			this.SetNoclip( !this._noclip );
+			this.SetNoclip( !this.bNoclipEnabled );
 		}
 
 		for ( const [key, preset] of PresetKeys ) {
@@ -153,7 +153,7 @@ export class MoverComponent extends CharacterBody {
 	}
 
 	public override OnPhysicsUpdate( dt: number ): void {
-		if ( this._inPhysics ) {
+		if ( this.bIsInPhysics ) {
 			this.HandleInputInternal();
 			this.SendProfileIfChangedInternal();
 			// a script that set Velocity (a launch pad, a knock-back) since the
@@ -162,8 +162,8 @@ export class MoverComponent extends CharacterBody {
 				this._physicsVelocity,
 			) > 0;
 			this.Engine.Physics.SetCharacterIntent(
-				this.Entity.Id, this._inputDirection, this._jumpInput,
-				this._noclip, this.NoclipSpeed,
+				this.Entity.Id, this._inputDirection, this.bJumpRequested,
+				this.bNoclipEnabled, this.NoclipSpeed,
 				changed ? this.Velocity : undefined,
 			);
 			this._physicsVelocity.CopyFrom( this.Velocity );
@@ -174,13 +174,13 @@ export class MoverComponent extends CharacterBody {
 		// The snapshot (OnPhysicsSync) already refreshed Velocity with the
 		// plane-clipped result of the last move; the motor carries on from
 		// that, not from its own pre-collision value.
-		if ( this.HasMoveResult && !this._noclip ) {
+		if ( this.HasMoveResult && !this.bNoclipEnabled ) {
 			this._motor.Velocity.CopyFrom( this.Velocity );
 		}
 
 		this.HandleInputInternal();
 
-		if ( this._noclip ) {
+		if ( this.bNoclipEnabled ) {
 			this.SimulateNoclipInternal();
 		}
 		else {
@@ -193,7 +193,7 @@ export class MoverComponent extends CharacterBody {
 
 	public override OnPhysicsSync(): void {
 		super.OnPhysicsSync();
-		if ( this._inPhysics ) {
+		if ( this.bIsInPhysics ) {
 			this._physicsVelocity.CopyFrom( this.Velocity );
 		}
 	}
@@ -212,14 +212,14 @@ export class MoverComponent extends CharacterBody {
 		const ground = this.IsOnFloor ? this.GroundEntityId : -1;
 		const hud = this._hud;
 
-		if ( hud.Mode !== this._currentMode || hud.Noclip !== this._noclip ) {
+		if ( hud.Mode !== this._currentMode || hud.Noclip !== this.bNoclipEnabled ) {
 			hud.Mode = this._currentMode;
-			hud.Noclip = this._noclip;
+			hud.Noclip = this.bNoclipEnabled;
 			ui.SetHud(
 				"mover.mode",
 				`Mode: ${
 					EMovementPreset[this._currentMode]
-				}${ this._noclip ? "  (NOCLIP)" : "" }`,
+				}${ this.bNoclipEnabled ? "  (NOCLIP)" : "" }`,
 			);
 		}
 		if ( hud.Speed !== speed || hud.Vertical !== vertical ) {
@@ -260,10 +260,10 @@ export class MoverComponent extends CharacterBody {
 	 * camera direction (pitch included).
 	 */
 	public SetNoclip( enabled: boolean ): void {
-		if ( this._noclip === enabled ) {
+		if ( this.bNoclipEnabled === enabled ) {
 			return;
 		}
-		this._noclip = enabled;
+		this.bNoclipEnabled = enabled;
 
 		if ( enabled ) {
 			this._savedLayer = this.Layer;
@@ -299,11 +299,11 @@ export class MoverComponent extends CharacterBody {
 	private HandleInputInternal(): void {
 		const input = this.Engine.Input;
 		const [ix, iy] = input.GetInputVector();
-		this._jumpInput = input.ActionJustPressedPhysics( "Jump" );
+		this.bJumpRequested = input.ActionJustPressedPhysics( "Jump" );
 
 		const camera = this._camera;
 
-		if ( this._noclip ) {
+		if ( this.bNoclipEnabled ) {
 			if ( camera ) {
 				// Both are unit vectors already: the camera only has yaw and
 				// pitch (no roll, no scale).
@@ -347,7 +347,7 @@ export class MoverComponent extends CharacterBody {
 	private SimulateMovementInternal( dt: number ): void {
 		const ctx = this._context;
 		ctx.WishDirection = this._inputDirection;
-		ctx.JumpRequested = this._jumpInput;
+		ctx.JumpRequested = this.bJumpRequested;
 		ctx.IsOnFloor = this.IsOnFloor;
 		ctx.Gravity = this.Gravity;
 		ctx.Delta = dt;
@@ -408,14 +408,14 @@ export class MoverComponent extends CharacterBody {
 			&& this.BuildTraitsForPreset
 				=== MoverComponent.prototype.BuildTraitsForPreset;
 
-		if ( !inPhysics && !this._inPhysics ) {
+		if ( !inPhysics && !this.bIsInPhysics ) {
 			return;
 		}
 		if ( !inPhysics ) {
 			this.Engine.Physics.SetCharacterMover( this.Entity.Id, null );
 			this._motor.Velocity.CopyFrom( this.Velocity );
 		}
-		this._inPhysics = inPhysics;
+		this.bIsInPhysics = inPhysics;
 		this._sentProfile = "";
 		if ( inPhysics ) {
 			this.MovedByPhysics();
@@ -449,7 +449,7 @@ export class MoverComponent extends CharacterBody {
 			preset: this._currentMode,
 			profile,
 			doom3JumpHeightInches: this.Doom3JumpTraitHeight,
-			layer: this._noclip ? this._savedLayer : this.Layer,
+			layer: this.bNoclipEnabled ? this._savedLayer : this.Layer,
 			mask: this.Mask,
 			options: {
 				maxSlideIterations: this.MaxSlideIterations,
