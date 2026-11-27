@@ -20,11 +20,11 @@ import {
 } from "../Components/Physics/Projectile";
 import { RigidBody } from "../Components/Physics/PhysicsBodies";
 import { TriggerArea } from "../Components/Physics/TriggerAreas";
-import { Quat } from "../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
-import type { UiService } from "../Services/UiService";
+
+export { HudText, Spinner } from "./PresentationScripts";
 
 /** Space = kick this rigid body upwards (the original demo's jumping ball). */
 export class JumpOnSpace extends Component {
@@ -36,30 +36,6 @@ export class JumpOnSpace extends Component {
 				.ApplyLegacyImpulse( new Vec3( 0, this.Impulse, 0 ) );
 		}
 	}
-}
-
-/** Static text lines on the HUD. */
-export class HudText extends Component {
-	public Lines: string[] = [];
-
-	public override OnUIUpdate( ui: UiService ): void {
-		// the keys made once, the lines written when one changed
-		for ( let i = 0; i < this.Lines.length; i++ ) {
-			const line = this.Lines[i]!;
-
-			if ( this._shown[i] !== line ) {
-				this._shown[i] = line;
-				ui.SetHud(
-					this._keys[i] ??= `hint.${ this.Entity.Id }.${ i }`,
-					line,
-				);
-			}
-		}
-	}
-
-	private readonly _shown: string[] = [];
-
-	private readonly _keys: string[] = [];
 }
 
 /**
@@ -219,23 +195,5 @@ export class BulletHit extends Component implements IProjectileHitListener {
 		const direction = this.Entity.RequireComponent( Projectile ).Velocity
 			.Normalized();
 		body.ApplyImpulse( direction.Mul( this.PushStrength ), point );
-	}
-}
-
-/**
- * Spins an entity around Z (script-driven transform, no physics) - the simplest
- * possible Update example.
- */
-export class Spinner extends Component {
-	public RadiansPerSecond = 1;
-
-	// this frame's turn, kept: an Update that makes nothing has nothing for
-	// the garbage collector (whose pauses are the frames that stutter)
-	private readonly _turn = new Quat();
-
-	public override Update( dt: number ): void {
-		this.Transform.Rotation.Premultiply(
-			this._turn.SetAxisAngle( 0, 0, 1, this.RadiansPerSecond * dt ),
-		);
 	}
 }

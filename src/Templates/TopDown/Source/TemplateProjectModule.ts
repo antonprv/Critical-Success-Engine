@@ -7,14 +7,12 @@ import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { PadCounter, VisitPad } from "./Scripts/Pads";
 import { TopDownCameraSetup } from "./Scripts/TopDownCameraSetup";
-import { HudText } from "@cse/core/Engine/Gameplay/Scripts";
 
 export default class TemplateProjectModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = ModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "HudText", HudText );
 		engine.Scenes.RegisterMapComponent( "PadCounter", PadCounter );
 		engine.Scenes.RegisterMapComponent( "TopDownCameraSetup", TopDownCameraSetup );
 		engine.Scenes.RegisterMapComponent( "VisitPad", VisitPad );

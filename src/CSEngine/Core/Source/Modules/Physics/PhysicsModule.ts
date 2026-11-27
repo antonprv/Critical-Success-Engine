@@ -4,6 +4,9 @@
 import type EngineModule from "../../Engine/EngineModule";
 import { KinematicBody, RigidBody, StaticBody } from "../../Engine/Components/Physics/PhysicsBodies";
 import { MoverComponent } from "../../Engine/Components/Mover/MoverComponent";
+import {
+	JumpOnSpace, PlatformMover, Shooter, TriggerZone,
+} from "../../Engine/Gameplay/Scripts";
 import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
@@ -19,7 +22,8 @@ export default class PhysicsModule extends ModuleInterface {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			KinematicBody, RigidBody, StaticBody, MoverComponent,
+			JumpOnSpace, KinematicBody, MoverComponent, PlatformMover,
+			RigidBody, Shooter, StaticBody, TriggerZone,
 		} ) ) {
 			Scenes.RegisterMapComponent( name, component );
 		}

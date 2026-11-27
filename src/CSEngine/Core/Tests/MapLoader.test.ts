@@ -669,7 +669,10 @@ it( "resolves core map components without project registrations", async () => {
 	const engine = new EngineModule();
 
 	engine.StartupModule();
-	const types = ["CameraComponent", "FixedCamera", "Follower", "MeshRenderer", "StrategyCamera"];
+	const types = [
+		"CameraComponent", "FixedCamera", "Follower", "HudText", "Light",
+		"MeshRenderer", "Spinner", "StrategyCamera",
+	];
 	const manifest = engine.Scenes.ResolveMapManifest( {
 		...MapDocument, entities: [{
 			name: "Fixture", localEntityId: "fixture",
@@ -679,7 +682,10 @@ it( "resolves core map components without project registrations", async () => {
 
 	expect( manifest.entities[0]?.components.map( ( entry ) => entry.type.name ) )
 		.toEqual( types );
-	for ( const type of ["RigidBody", "MoverComponent", "SdfBody", "CSharpComponent"] ) {
+	for ( const type of [
+		"RigidBody", "MoverComponent", "SdfBody", "CSharpComponent",
+		"JumpOnSpace", "PlatformMover", "Shooter", "TriggerZone",
+	] ) {
 		expect( () => engine.Scenes.ResolveMapManifest( {
 			...MapDocument, entities: [{
 				name: "Fixture", localEntityId: "fixture",

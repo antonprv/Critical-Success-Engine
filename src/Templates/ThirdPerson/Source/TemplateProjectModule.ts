@@ -7,7 +7,6 @@ import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { CameraDistance } from "./Scripts/CameraDistance";
 import { DistanceHud } from "./Scripts/DistanceHud";
-import { HudText } from "@cse/core/Engine/Gameplay/Scripts";
 
 export default class TemplateProjectModule extends GameModule {
 	public override StartupModule(): void {
@@ -16,7 +15,6 @@ export default class TemplateProjectModule extends GameModule {
 		);
 		engine.Scenes.RegisterMapComponent( "CameraDistance", CameraDistance );
 		engine.Scenes.RegisterMapComponent( "DistanceHud", DistanceHud );
-		engine.Scenes.RegisterMapComponent( "HudText", HudText );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new GameInstaller() );
 	}

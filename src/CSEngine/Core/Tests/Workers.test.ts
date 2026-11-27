@@ -467,6 +467,7 @@ describe( "GameLogicWorker", () => {
 				expect.arrayContaining( [
 					"FixedCamera", "StrategyCamera", "Coin",
 					"CSharpComponent", "RigidBody", "SdfBody", "SdfWorm",
+					"JumpOnSpace", "PlatformMover", "Shooter", "TriggerZone",
 				] ),
 			);
 			expect( instances[0]!.maps.map( ( { id } ) => id ) ).toEqual( [

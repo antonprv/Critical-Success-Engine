@@ -7,7 +7,6 @@ import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
-import { Light } from "@cse/core/Engine/Components/Light";
 import { BallGun } from "./Scripts/BallGun";
 import { Flyover } from "./Scripts/Flyover";
 import { InteropLoad } from "./Scripts/Interop";
@@ -34,7 +33,6 @@ export default class PerfSuiteModule extends GameModule {
 			BallGun,
 			Flyover,
 			InteropLoad,
-			Light,
 			Orbit,
 			SdfCannon,
 			SdfDigger,
