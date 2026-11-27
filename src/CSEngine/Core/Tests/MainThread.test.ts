@@ -41,6 +41,11 @@ const settle = async (): Promise<void> => {
 	await nextTick();
 };
 
+vi.mock( "virtual:cse/project", async ( original ) => ( {
+	...await original<typeof import( "virtual:cse/project" )>(),
+	MapAssets: [],
+} ) );
+
 /** A Worker stand-in that records what is sent to it. */
 class FakeWorker {
 	public static created: FakeWorker[] = [];
@@ -1284,6 +1289,32 @@ describe( "GameWorkers and Orchestrator", () => {
 		return canvas;
 	}
 
+	it( "starts the renderer only on gameplay demand when deferred", async () => {
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const listen = vi.spyOn( FakeWorker.prototype, "addEventListener" );
+		const workers = new CSGameWorkers( Canvas(), true, true );
+		const demand = new MessageEvent( "message", {
+			data: { type: "gameplay-workers-needed", sceneId: "level" },
+		} );
+
+		try {
+			expect( workers.RenderWorker ).toBeNull();
+			for ( const [type, listener] of [...listen.mock.calls] ) {
+				if ( type === "message" ) {
+					listener( demand );
+					listener( demand );
+				}
+			}
+			expect( workers.RenderWorker ).not.toBeNull();
+			expect( FakeWorker.created.filter(
+				( worker ) => worker.url.pathname.endsWith( "RenderWorker.ts" ),
+			) ).toHaveLength( 1 );
+		} finally {
+			workers.Dispose();
+			listen.mockRestore();
+		}
+	} );
+
 	it( "uses project graphics defaults and explicit query overrides for the shared render initialization", async () => {
 		const { Graphics } = await import( "virtual:cse/project" );
 		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
@@ -1338,7 +1369,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			const init = ( worker: Worker ) => (
 				( worker as unknown as FakeWorker ).sent[0]!
 			);
-			const render = init( workers.RenderWorker ),
+			const render = init( workers.RenderWorker! ),
 				physics = init( workers.PhysicsWorker! ),
 				logic = init( workers.GameLogicWorker ),
 				audio = init( workers.AudioWorker! ),
@@ -1502,11 +1533,11 @@ describe( "GameWorkers and Orchestrator", () => {
 
 		expect( workers.SdfWorker ).toBeNull();
 		expect( FakeWorker.created.map( ( w ) => w.url.pathname.split( "/" ).pop() ) ).not.toContain( "SdfWorker.ts" );
-		for ( const worker of [ workers.RenderWorker, workers.PhysicsWorker!, workers.GameLogicWorker ] ) {
+		for ( const worker of [ workers.RenderWorker!, workers.PhysicsWorker!, workers.GameLogicWorker ] ) {
 			expect( init( worker ).message ).not.toHaveProperty( "sdfPort" );
 		}
 		expect( init( workers.GameLogicWorker ).transfer ).toHaveLength( 4 );
-		expect( init( workers.RenderWorker ).transfer ).toHaveLength( 2 );
+		expect( init( workers.RenderWorker! ).transfer ).toHaveLength( 2 );
 		expect( init( workers.PhysicsWorker! ).transfer ).toHaveLength( 1 );
 		workers.Dispose();
 		vi.doUnmock( "virtual:cse/part/SdfWorker" );
@@ -1514,7 +1545,7 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "tell the render worker the backend the page asks for (?gpu=...)", async () => {
 		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		const init = ( workers: { RenderWorker: Worker; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
+		const init = ( workers: { RenderWorker: Worker | null; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 
 		expect( init( new CSGameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: null, gl1Bare: false } );
 		history.replaceState( null, "", "/?gpu=webgl2&gl1ext=none" );

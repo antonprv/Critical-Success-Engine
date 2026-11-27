@@ -5,11 +5,11 @@ import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
 import { DesktopPhysics } from "./DesktopPhysics";
 import { CSFramePause } from "./FramePause";
-import { Graphics } from "virtual:cse/project";
+import { Graphics, MapAssets } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
 import type { FMainToAudioMessage } from "../Protocol/AudioProtocol";
-import type { FMainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
+import type { FGameLogicToMainMessage, FMainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
 import type { FMainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
 	FAntialiasing, FMainToRenderMessage,
@@ -46,7 +46,25 @@ export function Antialias( value: string | null ): FAntialiasing {
  * Physics: its chunks go there without passing through GameLogic.
  */
 export class CSGameWorkers {
-	public readonly RenderWorker: Worker;
+	private _renderWorker: Worker | null = null;
+
+	public get RenderWorker(): Worker | null {
+		return this._renderWorker;
+	}
+
+	public OnRendererStarted: ( ( worker: Worker ) => void ) | undefined;
+
+	private _closeRenderPorts: ( () => void ) | undefined;
+
+	private _startRenderer: ( () => void ) | undefined;
+
+	private readonly _gameplayDemand = (
+		event: MessageEvent<FGameLogicToMainMessage>,
+	): void => {
+		if ( event.data?.type === "gameplay-workers-needed" ) {
+			this._startRenderer?.();
+		}
+	};
 
 	/** The simulation; null in a build without the Physics module. */
 	public readonly PhysicsWorker: Worker | null;
@@ -84,13 +102,13 @@ export class CSGameWorkers {
 	 */
 	public readonly AudioPlayer: AudioPlayer | null;
 
-	public constructor( canvas: HTMLCanvasElement, devMode: boolean ) {
-		// `new URL(..., import.meta.url)` is understood natively by Vite as
-		// "bundle this file as its own worker chunk" - no extra config.
-		this.RenderWorker = new Worker(
-			new URL( "../RenderWorker.ts", import.meta.url ),
-			{ type: "module" },
-		);
+	public constructor(
+		canvas: HTMLCanvasElement, devMode: boolean,
+		deferRenderer = MapAssets.length > 0,
+	) {
+		if ( !deferRenderer ) {
+			this._renderWorker = this.CreateRendererInternal();
+		}
 		// on the desktop with the native library: physics in its own process
 		const desktop = PhysicsPagePart ? DesktopPhysics() : null;
 
@@ -114,7 +132,19 @@ export class CSGameWorkers {
 		this.SdfWorker = SdfWorkerPart?.Spawn() ?? null;
 		this.AudioPlayer = audio?.Player ?? null;
 
-		this.WireWorkersInternal( canvas, devMode );
+		if ( deferRenderer ) {
+			this.GameLogicWorker.addEventListener( "message", this._gameplayDemand );
+		}
+		this.WireWorkersInternal( canvas, devMode, deferRenderer );
+	}
+
+	private CreateRendererInternal(): Worker {
+		// `new URL(..., import.meta.url)` is understood natively by Vite as
+		// "bundle this file as its own worker chunk" - no extra config.
+		return new Worker(
+			new URL( "../RenderWorker.ts", import.meta.url ),
+			{ type: "module" },
+		);
 	}
 
 	/**
@@ -122,7 +152,9 @@ export class CSGameWorkers {
 	 * GameLogic, port2 to the other worker; and the SDF worker's to Render
 	 * and Physics (port1 to the SDF worker).
 	 */
-	private WireWorkersInternal( canvas: HTMLCanvasElement, devMode: boolean ): void {
+	private WireWorkersInternal(
+		canvas: HTMLCanvasElement, devMode: boolean, deferRenderer: boolean,
+	): void {
 		const render = new MessageChannel();
 		const physics = this.PhysicsWorker ? new MessageChannel() : null;
 		const physicsSnapshotMode = new URLSearchParams( location.search )
@@ -140,11 +172,29 @@ export class CSGameWorkers {
 		// (the Sdf module needs Physics: an SDF worker has a physics one)
 		const sdfPhysics = this.SdfWorker ? new MessageChannel() : null;
 
-		this.InitRenderInternal(
-			canvas, devMode, render.port2, sdfRender?.port2,
-			physicsRender?.port2,
-			physicsSnapshotMode === "apply",
-		);
+		const startRenderer = (): void => {
+			this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
+			this._startRenderer = undefined;
+			this._closeRenderPorts = undefined;
+			const worker = this._renderWorker ??= this.CreateRendererInternal();
+
+			this.InitRenderInternal(
+				worker, canvas, devMode, render.port2, sdfRender?.port2,
+				physicsRender?.port2, physicsSnapshotMode === "apply",
+			);
+			this.OnRendererStarted?.( worker );
+		};
+
+		if ( deferRenderer ) {
+			this._startRenderer = startRenderer;
+			this._closeRenderPorts = () => {
+				render.port2.close();
+				sdfRender?.port2.close();
+				physicsRender?.port2.close();
+			};
+		} else {
+			startRenderer();
+		}
 		if ( this.PhysicsWorker ) {
 			this.InitPhysicsInternal(
 				this.PhysicsWorker,
@@ -175,6 +225,7 @@ export class CSGameWorkers {
 	}
 
 	private InitRenderInternal(
+		worker: Worker,
 		canvas: HTMLCanvasElement,
 		devMode: boolean,
 		gameLogicPort: MessagePort,
@@ -222,7 +273,7 @@ export class CSGameWorkers {
 					?? Graphics.Antialias,
 			),
 		};
-		this.RenderWorker.postMessage(
+		worker.postMessage(
 			message,
 			[
 				offscreenCanvas, gameLogicPort, ...sdfPort ? [ sdfPort ] : [],
@@ -327,7 +378,12 @@ export class CSGameWorkers {
 	/** Call once on page teardown (SPA navigation away, hot-reload, etc). */
 	public Dispose(): void {
 		this.FramePause.Dispose();
-		this.RenderWorker.terminate();
+		this.GameLogicWorker.removeEventListener( "message", this._gameplayDemand );
+		this._startRenderer = undefined;
+		this._closeRenderPorts?.();
+		this._closeRenderPorts = undefined;
+		this.OnRendererStarted = undefined;
+		this._renderWorker?.terminate();
 		this.PhysicsWorker?.terminate();
 		this.GameLogicWorker.terminate();
 		this.AudioWorker?.terminate();

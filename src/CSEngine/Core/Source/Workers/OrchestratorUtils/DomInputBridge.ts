@@ -56,7 +56,7 @@ export class CSDomInputBridge {
 				height: this._canvas.clientHeight,
 				devicePixelRatio: window.devicePixelRatio,
 			};
-			this._workers.RenderWorker.postMessage( message );
+			this._workers.RenderWorker?.postMessage( message );
 		} );
 	}
 
