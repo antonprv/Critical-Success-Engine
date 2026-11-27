@@ -13,7 +13,7 @@ import {
 	ReadPhysicsQueryAnswer, ReadSweepHit, type SweepHit,
 } from "./PhysicsQueryAnswers";
 
-interface PendingQuery {
+interface FPendingQuery {
 	type: EPhysQueryType;
 	legacy: boolean;
 	source: TaskCompletionSource<FPhysicsQueryResult>;
@@ -23,7 +23,7 @@ interface PendingQuery {
 export class PhysicsPendingQueries {
 	private _nextQueryId = 1;
 
-	private readonly _queries = new Map<number, PendingQuery>();
+	private readonly _queries = new Map<number, FPendingQuery>();
 
 	/**
 	 * The sweeps awaiting their answers (SweepSphereInto): ids and objects in

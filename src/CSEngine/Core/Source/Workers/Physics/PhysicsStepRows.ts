@@ -13,14 +13,14 @@ import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 type FTuple3 = [number, number, number];
 
 /** The body facts a snapshot row needs. PhysicsWorld still owns the body. */
-export interface PhysicsRowBody {
+export interface FPhysicsRowBody {
 	entityId: number;
 	centroidOffset: FTuple3;
 	renderIndex: number;
 }
 
 /** Character facts a snapshot row needs. */
-export interface PhysicsRowCharacter {
+export interface FPhysicsRowCharacter {
 	position: ArrayLike<number>;
 	isOnFloor: boolean;
 	floorNormal: ArrayLike<number>;
@@ -39,8 +39,8 @@ export class PhysicsStepRows {
 	}
 
 	public PackBodies<
-		TBody extends PhysicsRowBody,
-		TCharacter extends PhysicsRowCharacter,
+		TBody extends FPhysicsRowBody,
+		TCharacter extends FPhysicsRowCharacter,
 	>(
 		flat: ArrayLike<number>,
 		bodiesByBridgeId: ReadonlyMap<number, TBody>,
@@ -95,7 +95,7 @@ export class PhysicsStepRows {
 	 * orientation), so the entity's origin stays where its source shape was.
 	 */
 	private static EntityOriginInternal(
-		entry: PhysicsRowBody,
+		entry: FPhysicsRowBody,
 		pose: Float64Array,
 		base: number,
 	): void {
@@ -122,7 +122,7 @@ export class PhysicsStepRows {
 		pose[base + 3] = pz - ( oz + w * tz + ( x * ty - y * tx ) );
 	}
 
-	public PackCharacters<TCharacter extends PhysicsRowCharacter>(
+	public PackCharacters<TCharacter extends FPhysicsRowCharacter>(
 		characters: ReadonlyMap<number, TCharacter>,
 		legacy: boolean,
 	): {
@@ -151,3 +151,9 @@ export class PhysicsStepRows {
 		return { characters: rows, characterCount };
 	}
 }
+
+/** @deprecated Use FPhysicsRowBody. */
+export type { FPhysicsRowBody as PhysicsRowBody };
+
+/** @deprecated Use FPhysicsRowCharacter. */
+export type { FPhysicsRowCharacter as PhysicsRowCharacter };

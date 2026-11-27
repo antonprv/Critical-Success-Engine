@@ -19,7 +19,7 @@ type SpawnCommand = Extract<
 	{ operation: EPhysOpType.SpawnBody; }
 >;
 
-export interface BodyEntry {
+export interface FBodyEntry {
 	renderIndex: number;
 	entityId: number;
 	/**
@@ -35,9 +35,9 @@ export interface BodyEntry {
 
 /** Owns the native bodies and their entity and handle indexes. */
 export class PhysicsBodies {
-	private readonly _entities = new Map<number, BodyEntry>();
+	private readonly _entities = new Map<number, FBodyEntry>();
 
-	private readonly _bodyIdToEntity = new Map<number, BodyEntry>();
+	private readonly _bodyIdToEntity = new Map<number, FBodyEntry>();
 
 	private readonly _shapes: PhysicsShapeCache;
 
@@ -48,11 +48,11 @@ export class PhysicsBodies {
 		this._shapes = new PhysicsShapeCache( _bridge );
 	}
 
-	public get Entities(): ReadonlyMap<number, BodyEntry> {
+	public get Entities(): ReadonlyMap<number, FBodyEntry> {
 		return this._entities;
 	}
 
-	public get ByHandle(): ReadonlyMap<number, BodyEntry> {
+	public get ByHandle(): ReadonlyMap<number, FBodyEntry> {
 		return this._bodyIdToEntity;
 	}
 
@@ -137,7 +137,7 @@ export class PhysicsBodies {
 		entityId: number,
 		pose: ArrayLike<number>,
 		at: number,
-		characters: PhysicsCharacters<BodyEntry>,
+		characters: PhysicsCharacters<FBodyEntry>,
 		zUp: boolean,
 		legacyGameCoordinates: boolean,
 	): void {
@@ -184,7 +184,7 @@ export class PhysicsBodies {
 	 * Dynamic or kinematic body for an entity, or undefined (statics have no
 	 * body id to poke).
 	 */
-	public GetMovable( entityId: number ): BodyEntry | undefined {
+	public GetMovable( entityId: number ): FBodyEntry | undefined {
 		const body = this._entities.get( entityId );
 
 		return body && body.bodyType !== EPhysBodyType.Static ? body : undefined;
@@ -192,7 +192,7 @@ export class PhysicsBodies {
 
 	public SpawnBody(
 		command: SpawnCommand,
-		characters: PhysicsCharacters<BodyEntry>,
+		characters: PhysicsCharacters<FBodyEntry>,
 		zUp: boolean,
 		legacyGameCoordinates: boolean,
 	): void {
@@ -225,7 +225,7 @@ export class PhysicsBodies {
 			),
 		);
 
-		const entry: BodyEntry = {
+		const entry: FBodyEntry = {
 			renderIndex: -1,
 			entityId: command.entityId,
 			handle,
@@ -322,7 +322,7 @@ export class PhysicsBodies {
 	}
 
 	public RemoveBody(
-		entityId: number, characters: PhysicsCharacters<BodyEntry>,
+		entityId: number, characters: PhysicsCharacters<FBodyEntry>,
 	): void {
 		const body = this._entities.get( entityId );
 
@@ -352,7 +352,7 @@ export class PhysicsBodies {
 	 * body's - the body sits at the shape's centroid - in a scratch array.
 	 */
 	private CentroidPoseInternal(
-		body: BodyEntry,
+		body: FBodyEntry,
 		pose: ArrayLike<number>,
 		at: number,
 	): Float64Array {
@@ -386,7 +386,7 @@ export class PhysicsBodies {
 	 * it).
 	 */
 	public SetPoseAwake(
-		body: BodyEntry,
+		body: FBodyEntry,
 		px: number,
 		py: number,
 		pz: number,
@@ -400,3 +400,6 @@ export class PhysicsBodies {
 	}
 
 }
+
+/** @deprecated Use FBodyEntry. */
+export type { FBodyEntry as BodyEntry };

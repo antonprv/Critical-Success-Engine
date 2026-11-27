@@ -33,7 +33,7 @@ import { CMaterial } from "../Components/Material";
 import type { AudioService } from "../Services/AudioService";
 import { InputService } from "../Services/InputService";
 import type {
-	OverlapEventData,
+	FOverlapEventData,
 	PhysicsService,
 } from "../Services/PhysicsService";
 import { MissingPhysics } from "../Services/MissingPhysics";
@@ -364,7 +364,7 @@ export class GameLogicRuntime {
 	//#region Physics clock
 
 	private OnPhysicsStepInternal(
-		step: number, overlaps: OverlapEventData[], epoch: number,
+		step: number, overlaps: FOverlapEventData[], epoch: number,
 	): void {
 		const begin = this.Perf.Begin();
 

@@ -14,7 +14,7 @@ type ShapeSource = Pick<PhysicsBridgeExports,
 	| "AddCylinderShape" | "AddConvexHullShape" | "AddTriangleMeshShape">;
 
 /** A bridge shape and the facts PhysicsWorld needs to place a body. */
-export interface PhysicsShapeRecord {
+export interface FPhysicsShapeRecord {
 	id: number;
 	/**
 	 * Convex hulls only: CSPhysics re-centres the hull; this is that offset
@@ -34,7 +34,7 @@ export interface PhysicsShapeRecord {
 export class PhysicsShapeCache {
 	private readonly _source: ShapeSource;
 
-	private readonly _entries = new Map<string, PhysicsShapeRecord>();
+	private readonly _entries = new Map<string, FPhysicsShapeRecord>();
 
 	public constructor( source: ShapeSource ) {
 		this._source = source;
@@ -48,7 +48,7 @@ export class PhysicsShapeCache {
 	public Resolve(
 		shape: FPhysicsShapeDescriptor,
 		mass: number,
-	): PhysicsShapeRecord {
+	): FPhysicsShapeRecord {
 		const key = PhysicsShapeCache.KeyInternal( shape );
 
 		if ( key !== null ) {
@@ -59,7 +59,7 @@ export class PhysicsShapeCache {
 			}
 		}
 
-		let entry: PhysicsShapeRecord;
+		let entry: FPhysicsShapeRecord;
 
 		switch ( shape.shape ) {
 			case EPhysShape.Box:
@@ -174,3 +174,6 @@ function HullReach(
 	}
 	return reach;
 }
+
+/** @deprecated Use FPhysicsShapeRecord. */
+export type { FPhysicsShapeRecord as PhysicsShapeRecord };

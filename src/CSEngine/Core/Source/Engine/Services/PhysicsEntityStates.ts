@@ -11,9 +11,9 @@ import { StoredQuat, StoredVec3 } from "../Core/TransformStore";
 import type { Quat } from "../Math/Quat";
 import type { Vec3 } from "../Math/Vec3";
 import { WriteBlenderPose } from "../Math/WorldBasis";
-import type { SpawnBodyArgs } from "./PhysicsBodyCommands";
+import type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
 import type {
-	PhysicsRenderBindings, RenderBindingRecord,
+	PhysicsRenderBindings, FRenderBindingRecord,
 } from "./PhysicsRenderBindings";
 
 /**
@@ -22,7 +22,7 @@ import type {
  * Objects are reused - copy what you keep. GetLegacyBodyState provides the
  * explicitly named version-1 view for code still awaiting migration.
  */
-export interface BodyState {
+export interface FBodyState {
 	readonly Position: Vec3;
 	readonly Rotation: Quat;
 	readonly LinearVelocity: Vec3;
@@ -30,7 +30,7 @@ export interface BodyState {
 }
 
 /** Latest character result in Blender world coordinates. */
-export interface CharacterState {
+export interface FCharacterState {
 	IsOnFloor: boolean;
 	readonly FloorNormal: Vec3;
 	/** Entity id of whatever the character stood on (0 = nothing). */
@@ -39,36 +39,36 @@ export interface CharacterState {
 	readonly Velocity: Vec3;
 }
 
-interface TrackedCharacterState extends CharacterState {
-	readonly Legacy: CharacterState;
+interface FTrackedCharacterState extends FCharacterState {
+	readonly Legacy: FCharacterState;
 }
 
-interface TrackedBodyState extends BodyState {
-	readonly Legacy: BodyState;
-	readonly Binding: RenderBindingRecord | undefined;
+interface FTrackedBodyState extends FBodyState {
+	readonly Legacy: FBodyState;
+	readonly Binding: FRenderBindingRecord | undefined;
 }
 
 /** Holds reusable views of the latest simulation state. */
 export class PhysicsEntityStates {
 	private readonly _kinds = new Map<number, EPhysObjectKind>();
 
-	private readonly _bodies = new Map<number, TrackedBodyState>();
+	private readonly _bodies = new Map<number, FTrackedBodyState>();
 
-	private readonly _characters = new Map<number, TrackedCharacterState>();
+	private readonly _characters = new Map<number, FTrackedCharacterState>();
 
 	public SetKind( entityId: number, kind: EPhysObjectKind ): void {
 		this._kinds.set( entityId, kind );
 	}
 
 	public TrackBody(
-		args: SpawnBodyArgs,
-		binding: RenderBindingRecord | undefined,
+		args: FSpawnBodyArgs,
+		binding: FRenderBindingRecord | undefined,
 	): void {
 		if ( args.bodyType !== EPhysBodyType.Static ) {
 			const arrays = { Poses: new Float64Array( 13 ) };
 
 			WriteBlenderPose( args.transform, 0, arrays.Poses, 0 );
-			const view = ( legacy: boolean ): BodyState => ( {
+			const view = ( legacy: boolean ): FBodyState => ( {
 				Position: new StoredVec3( arrays, 0, legacy ),
 				Rotation: new StoredQuat( arrays, 3, legacy ),
 				LinearVelocity: new StoredVec3( arrays, 7, legacy ),
@@ -94,23 +94,23 @@ export class PhysicsEntityStates {
 	}
 
 	/** Latest body pose and velocities in Blender world coordinates. */
-	public GetBodyState( entityId: number ): BodyState | undefined {
+	public GetBodyState( entityId: number ): FBodyState | undefined {
 		return this._bodies.get( entityId );
 	}
 
 	/** Version-1 coordinate view of the same cached body state. */
-	public GetLegacyBodyState( entityId: number ): BodyState | undefined {
+	public GetLegacyBodyState( entityId: number ): FBodyState | undefined {
 		return this._bodies.get( entityId )?.Legacy;
 	}
 
-	public GetCharacterState( entityId: number ): CharacterState | undefined {
+	public GetCharacterState( entityId: number ): FCharacterState | undefined {
 		return this._characters.get( entityId );
 	}
 
 	/** Version-1 view of the same cached character result. */
 	public GetLegacyCharacterState(
 		entityId: number,
-	): CharacterState | undefined {
+	): FCharacterState | undefined {
 		return this._characters.get( entityId )?.Legacy;
 	}
 
@@ -122,15 +122,15 @@ export class PhysicsEntityStates {
 	 * Registers a character so its per-step results get tracked. Called by
 	 * CharacterBody.
 	 */
-	public RegisterCharacter( entityId: number ): CharacterState {
+	public RegisterCharacter( entityId: number ): FCharacterState {
 		const arrays = { Poses: new Float64Array( [0, 0, 1, 0, 0, 0] ) };
-		const state: CharacterState = {
+		const state: FCharacterState = {
 			IsOnFloor: false,
 			FloorNormal: new StoredVec3( arrays, 0 ),
 			GroundEntityId: 0,
 			Velocity: new StoredVec3( arrays, 3 ),
 		};
-		const legacy: CharacterState = {
+		const legacy: FCharacterState = {
 			get IsOnFloor() {
 				return state.IsOnFloor;
 			},
@@ -220,3 +220,9 @@ export class PhysicsEntityStates {
 		}
 	}
 }
+
+/** @deprecated Use FBodyState. */
+export type { FBodyState as BodyState };
+
+/** @deprecated Use FCharacterState. */
+export type { FCharacterState as CharacterState };

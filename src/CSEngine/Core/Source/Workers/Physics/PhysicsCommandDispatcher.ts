@@ -10,7 +10,7 @@ import type {
 	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { RotateLegacyCommand } from "./PhysicsBasis";
-import type { BodyEntry, PhysicsBodies } from "./PhysicsBodies";
+import type { FBodyEntry, PhysicsBodies } from "./PhysicsBodies";
 import type { PhysicsCharacters } from "./PhysicsCharacters";
 import type { PhysicsQueries } from "./PhysicsQueries";
 
@@ -30,7 +30,7 @@ interface WorldCommands {
 export class PhysicsCommandDispatcher {
 	public constructor(
 		private readonly _bodies: PhysicsBodies,
-		private readonly _characters: PhysicsCharacters<BodyEntry>,
+		private readonly _characters: PhysicsCharacters<FBodyEntry>,
 		private readonly _queries: PhysicsQueries,
 		private readonly _world: WorldCommands,
 	) {

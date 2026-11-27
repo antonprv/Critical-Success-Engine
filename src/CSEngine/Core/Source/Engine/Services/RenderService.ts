@@ -20,7 +20,7 @@ import { SyncTracker } from "../Core/SyncTracker";
 import type { FVec3Tuple } from "../Math/Vec3";
 import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
 import { LegacyRenderMesh } from "./RenderMeshBasis";
-import type { PhysicsRenderBinding } from "./PhysicsService";
+import type { FPhysicsRenderBinding } from "./PhysicsService";
 
 const EmptyBindings = new Float64Array( 0 );
 
@@ -46,7 +46,7 @@ export class RenderService {
 
 	/** Cold deltas only, sent in the next frame, never one message per body. */
 	public QueuePhysicsBinding(
-		entityId: number, binding: Readonly<PhysicsRenderBinding>,
+		entityId: number, binding: Readonly<FPhysicsRenderBinding>,
 		enabled: boolean,
 	): void {
 		const at = this._bindingCount * PhysicsBindingStride;

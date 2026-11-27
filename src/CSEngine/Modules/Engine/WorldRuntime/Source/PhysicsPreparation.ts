@@ -1,6 +1,6 @@
 import type {
 	PhysicsService,
-	SpawnBodyArgs,
+	FSpawnBodyArgs,
 } from "../../../../Core/Source/Engine/Services/PhysicsService.ts";
 import {
 	WithTimeout,
@@ -10,7 +10,7 @@ import {
 } from "../../../../Core/Source/Workers/Common/CommonEnums.ts";
 import type { FWorldInstanceContext, IWorldInstancePreparer } from "./Index.ts";
 
-type StaticBody = SpawnBodyArgs & { bodyType: EPhysBodyType.Static };
+type StaticBody = FSpawnBodyArgs & { bodyType: EPhysBodyType.Static };
 
 type CollisionService = Pick<PhysicsService, "Failed" | "RemoveBody" | "Sync">;
 type BodyResolver = ( context: FWorldInstanceContext ) => readonly StaticBody[];

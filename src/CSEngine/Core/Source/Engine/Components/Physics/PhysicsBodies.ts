@@ -14,7 +14,7 @@ import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
-import type { BodyState } from "../../Services/PhysicsService";
+import type { FBodyState } from "../../Services/PhysicsService";
 
 /**
  * Common plumbing of every body component (Godot Body3D wrapper in the Godot
@@ -89,7 +89,7 @@ export abstract class PhysicsBody extends Component {
 		this.Engine.Physics.RemoveBody( this.Entity.Id );
 	}
 
-	protected get BodyState(): BodyState | undefined {
+	protected get BodyState(): FBodyState | undefined {
 		return this.Engine.Physics.GetBodyState( this.Entity.Id );
 	}
 }

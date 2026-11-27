@@ -4,7 +4,7 @@
 import type { SdfPhysicsChunk } from "@cse/sdf";
 
 /** One SDF "chunks" message and how many of its rebuilds still wait. */
-export interface SdfQueueMessage {
+export interface FSdfQueueMessage {
 	readonly epoch: number;
 	waiting: number;
 }
@@ -23,7 +23,7 @@ export class PhysicsSdfQueue {
 	private readonly _queued = new Map<string, QueuedChunk>();
 
 	/** In arrival order. Taken once none of its chunks still waits. */
-	private readonly _messages: SdfQueueMessage[] = [];
+	private readonly _messages: FSdfQueueMessage[] = [];
 
 	private readonly _taken: number[] = [];
 
@@ -52,7 +52,7 @@ export class PhysicsSdfQueue {
 		}
 	}
 
-	public Open( epoch: number ): SdfQueueMessage {
+	public Open( epoch: number ): FSdfQueueMessage {
 		return { epoch, waiting: 0 };
 	}
 
@@ -67,7 +67,7 @@ export class PhysicsSdfQueue {
 	}
 
 	public Enqueue(
-		message: SdfQueueMessage,
+		message: FSdfQueueMessage,
 		chunk: SdfPhysicsChunk,
 	): void {
 		this._queued.set( chunk.Key, { chunk, message } );
@@ -77,7 +77,7 @@ export class PhysicsSdfQueue {
 	/**
 	 * The message is closed. Leading messages with nothing waiting are taken.
 	 */
-	public Close( message: SdfQueueMessage ): void {
+	public Close( message: FSdfQueueMessage ): void {
 		this._messages.push( message );
 		this.ReleaseInternal();
 	}
@@ -111,5 +111,8 @@ export class PhysicsSdfQueue {
 
 interface QueuedChunk {
 	chunk: SdfPhysicsChunk;
-	message: SdfQueueMessage;
+	message: FSdfQueueMessage;
 }
+
+/** @deprecated Use FSdfQueueMessage. */
+export type { FSdfQueueMessage as SdfQueueMessage };

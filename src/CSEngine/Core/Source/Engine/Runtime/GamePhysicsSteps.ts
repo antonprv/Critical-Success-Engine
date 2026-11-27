@@ -6,7 +6,7 @@ import type { FTimeInfo } from "../Core/EngineContext";
 import type { EntityWorld } from "../Core/EntityWorld";
 import { PhysicsStepClock } from "../Core/PhysicsStepClock";
 import type { InputService } from "../Services/InputService";
-import type { OverlapEventData, PhysicsService } from "../Services/PhysicsService";
+import type { FOverlapEventData, PhysicsService } from "../Services/PhysicsService";
 
 /** Applies a completed physics step to the game world in lifecycle order. */
 export class GamePhysicsSteps {
@@ -39,7 +39,7 @@ export class GamePhysicsSteps {
 
 	public Run(
 		step: number,
-		overlaps: OverlapEventData[],
+		overlaps: FOverlapEventData[],
 		epoch: number,
 	): void {
 		if ( this._isLoading() ) {
@@ -68,7 +68,7 @@ export class GamePhysicsSteps {
 		this._physics.Flush();
 	}
 
-	private DispatchOverlapInternal( event: OverlapEventData ): void {
+	private DispatchOverlapInternal( event: FOverlapEventData ): void {
 		const a = this._world.Get( event.entityA );
 		const b = this._world.Get( event.entityB );
 

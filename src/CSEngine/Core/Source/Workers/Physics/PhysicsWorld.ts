@@ -12,7 +12,7 @@ import type {
 	FPhysicsWorldSettingsDescriptor,
 } from "../Protocol/PhysicsGameLogicProtocol";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
-import { PhysicsBodies, type BodyEntry } from "./PhysicsBodies";
+import { PhysicsBodies, type FBodyEntry } from "./PhysicsBodies";
 import { PhysicsCharacters } from "./PhysicsCharacters";
 import { PhysicsCommandDispatcher } from "./PhysicsCommandDispatcher";
 import { PhysicsQueries } from "./PhysicsQueries";
@@ -21,7 +21,7 @@ import { PhysicsSdfSurface } from "./PhysicsSdfSurface";
 import { PhysicsStepRows } from "./PhysicsStepRows";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
-export interface PhysicsStepOutput {
+export interface FPhysicsStepOutput {
 	step: number;
 	renderVersion: number;
 	bodyCount: number;
@@ -44,7 +44,7 @@ export class PhysicsWorld {
 
 	private readonly _bodies: PhysicsBodies;
 
-	private readonly _characters: PhysicsCharacters<BodyEntry>;
+	private readonly _characters: PhysicsCharacters<FBodyEntry>;
 
 	/**
 	 * The world was recreated (a scene load): called so the SDF worker sends
@@ -194,7 +194,7 @@ export class PhysicsWorld {
 	 * Advances the simulation by one fixed step and packages the results for
 	 * the caller to post.
 	 */
-	public Step( dt: number ): PhysicsStepOutput {
+	public Step( dt: number ): FPhysicsStepOutput {
 		this._characters.MoveCharacters( dt, this._zUp );
 
 		const flat = ReadView( this._bridge.Step( dt ) );
@@ -212,7 +212,7 @@ export class PhysicsWorld {
 			this._legacyGameCoordinates,
 		);
 
-		const result: PhysicsStepOutput = {
+		const result: FPhysicsStepOutput = {
 			step,
 			renderVersion: this._renderVersion,
 			bodyCount,
@@ -256,3 +256,6 @@ export class PhysicsWorld {
 
 	//#endregion
 }
+
+/** @deprecated Use FPhysicsStepOutput. */
+export type { FPhysicsStepOutput as PhysicsStepOutput };

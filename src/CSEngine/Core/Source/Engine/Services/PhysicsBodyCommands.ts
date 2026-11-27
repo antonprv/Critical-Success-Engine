@@ -11,11 +11,11 @@ import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
 import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { Vec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
-import type { PhysicsRenderBinding } from "./PhysicsRenderBindings";
+import type { FPhysicsRenderBinding } from "./PhysicsRenderBindings";
 import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
 
 /** Native Blender pose and shape; capsule/cylinder axis is local Z. */
-export interface SpawnBodyArgs {
+export interface FSpawnBodyArgs {
 	entityId: number;
 	bodyType: EPhysBodyType;
 	shape: FPhysicsShapeDescriptor;
@@ -29,7 +29,7 @@ export interface SpawnBodyArgs {
 }
 
 /** Converts caller-owned Blender data to the legacy worker basis. */
-export function LegacyBodyArgs( args: SpawnBodyArgs ): SpawnBodyArgs {
+export function LegacyBodyArgs( args: FSpawnBodyArgs ): FSpawnBodyArgs {
 	const transform: FlatTransform = [...args.transform];
 
 	WriteLegacyPose( args.transform, 0, transform, 0 );
@@ -38,9 +38,9 @@ export function LegacyBodyArgs( args: SpawnBodyArgs ): SpawnBodyArgs {
 
 /** Builds the wire command after the service assigns the render binding. */
 export function SpawnBodyCommand(
-	args: SpawnBodyArgs,
+	args: FSpawnBodyArgs,
 	kind: EPhysObjectKind,
-	binding: PhysicsRenderBinding | undefined,
+	binding: FPhysicsRenderBinding | undefined,
 ): FPhysicsCommand {
 	return {
 		operation: EPhysOpType.SpawnBody,
@@ -105,3 +105,6 @@ export class PhysicsBodyPoseCommands {
 		this._writer.Pose( operation, entityId, transform );
 	}
 }
+
+/** @deprecated Use FSpawnBodyArgs. */
+export type { FSpawnBodyArgs as SpawnBodyArgs };

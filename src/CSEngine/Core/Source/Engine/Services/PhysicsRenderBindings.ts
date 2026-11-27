@@ -4,7 +4,7 @@
 import { EPhysBodyType } from "../../Workers/Common/CommonEnums";
 
 /** Changes on spawn and teleport, even when an entity or slot is reused. */
-export interface PhysicsRenderBinding {
+export interface FPhysicsRenderBinding {
 	readonly Slot: number;
 	Version: number;
 	/** Zero until a matching pose is consumed by an accepted logic step. */
@@ -15,7 +15,7 @@ export interface PhysicsRenderBinding {
 }
 
 /** Ledger row. Pose fields record the newest snapshot that can confirm it. */
-export interface RenderBindingRecord extends PhysicsRenderBinding {
+export interface FRenderBindingRecord extends FPhysicsRenderBinding {
 	EntityId: number;
 	PoseEpoch: number;
 	PoseVersion: number;
@@ -26,11 +26,11 @@ export interface RenderBindingRecord extends PhysicsRenderBinding {
  * PhysicsService still owns body commands and notifies after a pose enqueue.
  */
 export class PhysicsRenderBindings {
-	private readonly _byEntity = new Map<number, RenderBindingRecord>();
+	private readonly _byEntity = new Map<number, FRenderBindingRecord>();
 
-	private readonly _bySlot: ( RenderBindingRecord | undefined )[] = [];
+	private readonly _bySlot: ( FRenderBindingRecord | undefined )[] = [];
 
-	private readonly _pending = new Set<RenderBindingRecord>();
+	private readonly _pending = new Set<FRenderBindingRecord>();
 
 	// Survives Clear so a respawn cannot reuse a version.
 	private _nextVersion = 1;
@@ -43,14 +43,14 @@ export class PhysicsRenderBindings {
 
 	private readonly _onChange: (
 		entityId: number,
-		binding: Readonly<PhysicsRenderBinding>,
+		binding: Readonly<FPhysicsRenderBinding>,
 		active: boolean,
 	) => void;
 
 	public constructor(
 		onChange: (
 			entityId: number,
-			binding: Readonly<PhysicsRenderBinding>,
+			binding: Readonly<FPhysicsRenderBinding>,
 			active: boolean,
 		) => void,
 	) {
@@ -65,13 +65,13 @@ export class PhysicsRenderBindings {
 		entityId: number,
 		bodyType: EPhysBodyType,
 		renderSlot: number | undefined,
-	): RenderBindingRecord | undefined {
+	): FRenderBindingRecord | undefined {
 		this.Remove( entityId );
 		if ( bodyType !== EPhysBodyType.Dynamic
 			|| renderSlot === undefined || renderSlot < 0 ) {
 			return undefined;
 		}
-		const binding: RenderBindingRecord = {
+		const binding: FRenderBindingRecord = {
 			EntityId: entityId,
 			Slot: renderSlot,
 			Version: this._nextVersion++,
@@ -93,7 +93,7 @@ export class PhysicsRenderBindings {
 	 * Invalidates confirmation on the same object after a teleport.
 	 * The caller notifies after the pose command is queued.
 	 */
-	public Rebind( entityId: number ): RenderBindingRecord | undefined {
+	public Rebind( entityId: number ): FRenderBindingRecord | undefined {
 		const binding = this._byEntity.get( entityId );
 
 		if ( !binding ) {
@@ -111,7 +111,7 @@ export class PhysicsRenderBindings {
 
 	public Get(
 		entityId: number,
-	): RenderBindingRecord | undefined {
+	): FRenderBindingRecord | undefined {
 		return this._byEntity.get( entityId );
 	}
 
@@ -168,7 +168,7 @@ export class PhysicsRenderBindings {
 	}
 
 	/** A confirmed row keeps the first pose that established it. */
-	public NotePose( binding: RenderBindingRecord ): void {
+	public NotePose( binding: FRenderBindingRecord ): void {
 		if ( binding.FirstRawStep < 0 ) {
 			binding.PoseEpoch = this._epoch;
 			binding.PoseVersion = this._renderVersion;
@@ -193,3 +193,9 @@ export class PhysicsRenderBindings {
 		this._renderVersion = 0;
 	}
 }
+
+/** @deprecated Use FPhysicsRenderBinding. */
+export type { FPhysicsRenderBinding as PhysicsRenderBinding };
+
+/** @deprecated Use FRenderBindingRecord. */
+export type { FRenderBindingRecord as RenderBindingRecord };

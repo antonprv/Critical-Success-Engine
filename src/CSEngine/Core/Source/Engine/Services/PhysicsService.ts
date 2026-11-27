@@ -30,16 +30,16 @@ import {
 } from "../Math/WorldBasis";
 import {
 	LegacyBodyArgs, PhysicsBodyPoseCommands, SpawnBodyCommand, WriteBodyImpulse, WriteBodyVelocity,
-	type SpawnBodyArgs,
+	type FSpawnBodyArgs,
 } from "./PhysicsBodyCommands";
 import {
 	PhysicsRenderBindings,
-	type PhysicsRenderBinding,
+	type FPhysicsRenderBinding,
 } from "./PhysicsRenderBindings";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 import {
-	PhysicsEntityStates, type BodyState, type CharacterState,
+	PhysicsEntityStates, type FBodyState, type FCharacterState,
 } from "./PhysicsEntityStates";
 
 import type { SweepHit } from "./PhysicsQueryAnswers";
@@ -47,12 +47,12 @@ import { PhysicsCommandTransport } from "./PhysicsCommandTransport";
 import { PhysicsCharacterCommands } from "./PhysicsCharacterCommands";
 import { PhysicsPendingQueries } from "./PhysicsPendingQueries";
 import { WriteProjectileSweep, WriteSphereSweep } from "./PhysicsSweepCommands";
-import { ReadPhysicsOverlaps, type OverlapEventData } from "./PhysicsOverlapEvents";
-export type { OverlapEventData } from "./PhysicsOverlapEvents";
+import { ReadPhysicsOverlaps, type FOverlapEventData } from "./PhysicsOverlapEvents";
+export type { FOverlapEventData } from "./PhysicsOverlapEvents";
 
 export { SweepHit } from "./PhysicsQueryAnswers";
-export type { BodyState, CharacterState } from "./PhysicsEntityStates";
-export type { SpawnBodyArgs } from "./PhysicsBodyCommands";
+export type { FBodyState, FCharacterState } from "./PhysicsEntityStates";
+export type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
 
 
 /**
@@ -71,7 +71,7 @@ export class PhysicsService {
 	 * Body lifecycle and confirmation, consumed by the runtime's render link.
 	 */
 	public OnRenderBinding: ( (
-		entityId: number, binding: Readonly<PhysicsRenderBinding>,
+		entityId: number, binding: Readonly<FPhysicsRenderBinding>,
 		active: boolean,
 	) => void ) | null = null;
 
@@ -116,7 +116,7 @@ export class PhysicsService {
 	 * service, with that step's overlap transitions.
 	 */
 	public OnStep: ( (
-		step: number, overlaps: OverlapEventData[], epoch: number,
+		step: number, overlaps: FOverlapEventData[], epoch: number,
 	) => void )
 		| null = null;
 
@@ -155,12 +155,12 @@ export class PhysicsService {
 		this._transport.Flush( this.Failed );
 	}
 
-	public SpawnBody( args: SpawnBodyArgs ): void {
+	public SpawnBody( args: FSpawnBodyArgs ): void {
 		this.SpawnLegacyBody( LegacyBodyArgs( args ) );
 	}
 
 	/** Explicit version-1 pose and shape adapter for old scene components. */
-	public SpawnLegacyBody( args: SpawnBodyArgs ): void {
+	public SpawnLegacyBody( args: FSpawnBodyArgs ): void {
 		const kind = args.objectKind ?? EPhysObjectKind.Solid;
 		this._states.SetKind( args.entityId, kind );
 		const binding = this._bindings.Assign(
@@ -214,7 +214,7 @@ export class PhysicsService {
 
 	public GetRenderBinding(
 		entityId: number,
-	): Readonly<PhysicsRenderBinding> | undefined {
+	): Readonly<FPhysicsRenderBinding> | undefined {
 		return this._bindings.Get( entityId );
 	}
 
@@ -460,23 +460,23 @@ export class PhysicsService {
 	//#region State
 
 	/** Latest body pose and velocities in Blender world coordinates. */
-	public GetBodyState( entityId: number ): BodyState | undefined {
+	public GetBodyState( entityId: number ): FBodyState | undefined {
 		return this._states.GetBodyState( entityId );
 	}
 
 	/** Version-1 coordinate view of the same cached body state. */
-	public GetLegacyBodyState( entityId: number ): BodyState | undefined {
+	public GetLegacyBodyState( entityId: number ): FBodyState | undefined {
 		return this._states.GetLegacyBodyState( entityId );
 	}
 
-	public GetCharacterState( entityId: number ): CharacterState | undefined {
+	public GetCharacterState( entityId: number ): FCharacterState | undefined {
 		return this._states.GetCharacterState( entityId );
 	}
 
 	/** Version-1 view of the same cached character result. */
 	public GetLegacyCharacterState(
 		entityId: number,
-	): CharacterState | undefined {
+	): FCharacterState | undefined {
 		return this._states.GetLegacyCharacterState( entityId );
 	}
 
@@ -488,7 +488,7 @@ export class PhysicsService {
 	 * Registers a character so its per-step results get tracked. Called by
 	 * CharacterBody.
 	 */
-	public RegisterCharacter( entityId: number ): CharacterState {
+	public RegisterCharacter( entityId: number ): FCharacterState {
 		return this._states.RegisterCharacter( entityId );
 	}
 
@@ -616,7 +616,22 @@ export class PhysicsService {
 	//#endregion
 }
 
-export type { PhysicsRenderBinding, FVec3Tuple };
+export type { FPhysicsRenderBinding, FVec3Tuple };
 
 /** @deprecated Use FVec3Tuple. */
 export type { FVec3Tuple as Vec3Tuple };
+
+/** @deprecated Use FOverlapEventData. */
+export type { FOverlapEventData as OverlapEventData } from "./PhysicsOverlapEvents";
+
+/** @deprecated Use FBodyState. */
+export type { FBodyState as BodyState } from "./PhysicsEntityStates";
+
+/** @deprecated Use FCharacterState. */
+export type { FCharacterState as CharacterState } from "./PhysicsEntityStates";
+
+/** @deprecated Use FSpawnBodyArgs. */
+export type { FSpawnBodyArgs as SpawnBodyArgs } from "./PhysicsBodyCommands";
+
+/** @deprecated Use FPhysicsRenderBinding. */
+export type { FPhysicsRenderBinding as PhysicsRenderBinding };

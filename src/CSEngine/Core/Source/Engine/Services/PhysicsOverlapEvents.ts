@@ -1,15 +1,15 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-export interface OverlapEventData {
+export interface FOverlapEventData {
 	entityA: number;
 	entityB: number;
 	entered: boolean;
 }
 
 /** Reads complete overlap records from the physics snapshot. */
-export function ReadPhysicsOverlaps( overlaps: Int32Array | null ): OverlapEventData[] {
-	const events: OverlapEventData[] = [];
+export function ReadPhysicsOverlaps( overlaps: Int32Array | null ): FOverlapEventData[] {
+	const events: FOverlapEventData[] = [];
 
 	if ( !overlaps ) {
 		return events;
@@ -23,3 +23,6 @@ export function ReadPhysicsOverlaps( overlaps: Int32Array | null ): OverlapEvent
 	}
 	return events;
 }
+
+/** @deprecated Use FOverlapEventData. */
+export type { FOverlapEventData as OverlapEventData };

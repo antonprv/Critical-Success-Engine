@@ -5,7 +5,7 @@ import { BufferPool } from "../Common/BufferPool";
 import { QUERY_RESULT_STRIDE } from "../Protocol/PhysicsCommandBuffer";
 
 /** Answers copied out of the batch, in a buffer the caller returns. */
-export interface PhysicsAnswerCopy {
+export interface FPhysicsAnswerCopy {
 	count: number;
 	results: Float64Array<ArrayBuffer>;
 }
@@ -55,7 +55,7 @@ export class PhysicsAnswerBuffer {
 	 * The answers so far, copied into a pooled buffer. Null when none
 	 * were asked. The count is cleared after a copy.
 	 */
-	public Take(): PhysicsAnswerCopy | null {
+	public Take(): FPhysicsAnswerCopy | null {
 		const count = this._count;
 
 		if ( count === 0 ) {
@@ -76,3 +76,6 @@ export class PhysicsAnswerBuffer {
 		this._pool.ReturnAll( buffers );
 	}
 }
+
+/** @deprecated Use FPhysicsAnswerCopy. */
+export type { FPhysicsAnswerCopy as PhysicsAnswerCopy };
