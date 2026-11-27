@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type {
 	FCameraPose,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { CSEntity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
@@ -22,7 +22,7 @@ import type { ICameraSource } from "../../Services/RenderService";
  * the mover steers by `GetForwardDirection` / `GetRightDirection`. Public
  * poses/directions use Blender axes: +Y forward, +Z up.
  */
-export class CCameraComponent extends Component implements ICameraSource {
+export class CCameraComponent extends CComponent implements ICameraSource {
 	public TargetName = "Player";
 
 	public MouseSensitivity = 0.1;
@@ -255,7 +255,7 @@ export class CCameraComponent extends Component implements ICameraSource {
  * A camera that never moves: put it at `Transform.Position`, looking at
  * `LookAt`.
  */
-export class CFixedCamera extends Component implements ICameraSource {
+export class CFixedCamera extends CComponent implements ICameraSource {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

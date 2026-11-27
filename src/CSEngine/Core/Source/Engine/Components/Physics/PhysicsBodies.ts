@@ -10,7 +10,7 @@ import {
 import type {
 	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 import type { FComponentManifest } from "../../Core/EntityManifest";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { RoundShapeScale, Shapes } from "../../Core/Shapes";
@@ -32,7 +32,7 @@ import { CMeshRenderer } from "../MeshRenderer";
  * project): collision layer/mask fields and registering/removing the body with
  * the physics world under this entity's id.
  */
-export abstract class CPhysicsBody extends Component {
+export abstract class CPhysicsBody extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

@@ -4,7 +4,7 @@
 import type { FProbeLightingSource } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { FSdfSceneSource } from "../Scenes/SdfSceneCoordinates";
 import type { CSInstaller } from "@cse/di";
-import type { Component, TComponentConstructor } from "./Component";
+import type { CComponent, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
 import type { FQuatTuple } from "../Math/Quat";
 import type { FVec3Tuple } from "../Math/Vec3";
@@ -101,7 +101,7 @@ export interface FSceneManifest {
  * `Comp(RigidBody, { Mass: 2 })` - props are type-checked against the
  * component's own fields.
  */
-export function Comp<T extends Component>(
+export function Comp<T extends CComponent>(
 	type: TComponentConstructor<T>,
 	props?: TComponentProps<T>,
 	options: Pick<FComponentManifest, "coordinateVersion"> = {},

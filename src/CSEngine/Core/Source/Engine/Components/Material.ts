@@ -1,8 +1,8 @@
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import type { FVec3Tuple } from "../Math/Vec3";
 import { CMeshRenderer } from "./MeshRenderer";
 
-export class CMaterial extends Component {
+export class CMaterial extends CComponent {
 	// @Expose
 	public Color: FVec3Tuple = [0.75, 0.78, 0.82];
 

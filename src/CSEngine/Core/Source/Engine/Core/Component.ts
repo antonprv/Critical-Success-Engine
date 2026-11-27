@@ -20,7 +20,7 @@ import type { CSUiService } from "../Services/UiService";
  *   overlap starts or ends; OnDestroy once. `OnPhysicsSync` is for physics body
  *   components (copy the snapshot into Transform); scripts don't override it.
  */
-export abstract class Component {
+export abstract class CComponent {
 	/** Set by the engine before Awake. */
 	public Entity!: CSEntity;
 
@@ -120,8 +120,11 @@ export abstract class Component {
 	public _started = false;
 }
 
+/** Legacy constructor name. Same function as {@link CComponent}. */
+export { CComponent as Component };
+
 export type TComponentConstructor<
-	T extends Component = Component,
+	T extends CComponent = CComponent,
 > = ( new () => T ) & {
 	PrepareMapProps?(
 		props: Readonly<Record<string, unknown>>,

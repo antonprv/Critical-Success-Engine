@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ALL_LAYERS, ESdfOp } from "@cse/sdf";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 
 /**
  * A curve of the SDF world that grows: its head wanders from where the
@@ -12,7 +12,7 @@ import { Component } from "../../Core/Component";
  * swells and thins along its length. A worm, a root, a vine; with Op
  * Subtract, a burrow.
  */
-export class CSdfWorm extends Component {
+export class CSdfWorm extends CComponent {
 	/** Metres a second the head moves. */
 	public Speed = 1.5;
 

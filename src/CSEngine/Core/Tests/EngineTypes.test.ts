@@ -32,7 +32,9 @@ describe(
 						),
 				).toBe( true );
 				expect( at( "@cse/core/Engine/Core/Component.d.ts" ) )
-					.toMatch( /export declare abstract class Component/ );
+					.toMatch( /export declare abstract class CComponent/ );
+				expect( at( "@cse/core/Engine/Core/Component.d.ts" ) )
+					.toMatch( /export \{ CComponent as Component \}/ );
 				expect( at( "@cse/core/Engine/Math/Vec3.d.ts" ) )
 					.toMatch( /export declare class Vec3/ );
 				expect( at( "@cse/ui/Runtime/GameUi.d.ts" ) )

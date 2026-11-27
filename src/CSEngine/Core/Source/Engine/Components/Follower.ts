@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import type { CSEntity } from "../Core/Entity";
 import { Quat } from "../Math/Quat";
 import { Vec3, type FVec3Tuple } from "../Math/Vec3";
@@ -14,7 +14,7 @@ import { LegacyToBlenderVector } from "../Math/WorldBasis";
  * drift apart on screen. Typical use: the little "forward" marker on the player
  * capsule.
  */
-export class CFollower extends Component {
+export class CFollower extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

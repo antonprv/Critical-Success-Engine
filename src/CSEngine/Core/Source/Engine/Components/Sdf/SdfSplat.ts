@@ -6,7 +6,7 @@ import {
 	ESdfOp,
 	ESdfShape,
 } from "@cse/sdf";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 import type { CSEntity } from "../../Core/Entity";
 import { Vec3 } from "../../Math/Vec3";
 import {
@@ -22,7 +22,7 @@ import {
  * Engine.Sdf.SplatNative leaves an edit flattened against the surface. Any
  * number thrown pile up (the oldest fold into the world's base).
  */
-export class CSdfSplat extends Component implements IProjectileHitListener {
+export class CSdfSplat extends CComponent implements IProjectileHitListener {
 	/** Its size (the edit it leaves keeps this volume). */
 	public Radius = 0.25;
 

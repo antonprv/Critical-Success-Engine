@@ -5,14 +5,14 @@
 
 // <<health
 import { FMath } from "@cse/fastmath";
-import { Component } from "../Engine/Core/Component";
+import { CComponent } from "../Engine/Core/Component";
 import type { CSUiService } from "../Engine/Services/UiService";
 
 /**
  * Hit points with a bar on the HUD. Anything that wants to hurt this entity
  * calls `Damage`.
  */
-export class Health extends Component {
+export class Health extends CComponent {
 	public Max = 100;
 
 	public Current = 100;

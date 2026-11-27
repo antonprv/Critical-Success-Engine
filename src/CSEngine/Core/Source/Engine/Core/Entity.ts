@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Component, TComponentConstructor } from "./Component";
+import type { CComponent, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
 import { CSTransform } from "./Transform";
 import type { FVec3Tuple } from "../Math/Vec3";
@@ -35,7 +35,7 @@ export class CSEntity {
 
 	private bIsActive = true;
 
-	private readonly _components: Component[] = [];
+	private readonly _components: CComponent[] = [];
 
 	private bIsDestroyed = false;
 
@@ -72,7 +72,7 @@ export class CSEntity {
 	}
 
 	/** Top-to-bottom iteration order == manifest order. */
-	public get Components(): readonly Component[] {
+	public get Components(): readonly CComponent[] {
 		return this._components;
 	}
 
@@ -80,7 +80,7 @@ export class CSEntity {
 		return this.bIsDestroyed;
 	}
 
-	public AddComponent<T extends Component>( component: T ): T {
+	public AddComponent<T extends CComponent>( component: T ): T {
 		component.Entity = this;
 		this._components.push( component );
 		// Components added after the entity went live (runtime spawn) still get
@@ -89,7 +89,7 @@ export class CSEntity {
 		return component;
 	}
 
-	public GetComponent<T extends Component>(
+	public GetComponent<T extends CComponent>(
 		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T | undefined {
 		for ( const component of this._components ) {
@@ -100,13 +100,13 @@ export class CSEntity {
 		return undefined;
 	}
 
-	public GetComponents<T extends Component>(
+	public GetComponents<T extends CComponent>(
 		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T[] {
 		return this._components.filter( ( c ): c is T => c instanceof type );
 	}
 
-	public RequireComponent<T extends Component>(
+	public RequireComponent<T extends CComponent>(
 		type: TComponentConstructor<T> | ( abstract new () => T ),
 	): T {
 		const found = this.GetComponent( type );

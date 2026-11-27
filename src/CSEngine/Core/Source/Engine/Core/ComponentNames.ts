@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Component, TComponentConstructor } from "./Component.ts";
+import type { CComponent, TComponentConstructor } from "./Component.ts";
 
-type TComponentClass = abstract new ( ...args: never[] ) => Component;
+type TComponentClass = abstract new ( ...args: never[] ) => CComponent;
 
 const DisplayNames = new WeakMap<TComponentClass, string>();
 

@@ -6,7 +6,7 @@ import {
 	LegacyToBlenderRotation,
 	LegacyToBlenderVector,
 } from "../Math/WorldBasis";
-import { Component } from "./Component";
+import { CComponent } from "./Component";
 import type { CSEntity } from "./Entity";
 import {
 	DefaultCoordinateVersion,
@@ -25,7 +25,7 @@ export interface FEntityPoolOptions {
 /**
  * Marks an entity as owned by a pool, so `Despawn` knows to return it there.
  */
-export class CPooledEntity extends Component {
+export class CPooledEntity extends CComponent {
 	public Pool: CSEntityPool | null = null;
 }
 

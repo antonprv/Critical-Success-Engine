@@ -6,7 +6,7 @@ import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
 import type { CSInputService } from "../Services/InputService";
 import type { CSUiService } from "../Services/UiService";
-import { Component } from "./Component";
+import { CComponent } from "./Component";
 import { PrepareComponentCoordinates } from "./ComponentCoordinates";
 import type { IEngineContext } from "./EngineContext";
 import { CSEntity } from "./Entity";
@@ -17,7 +17,7 @@ import {
 import { CSTransform } from "./Transform";
 import { CSTransformStore } from "./TransformStore";
 
-type FEntityHook = ( component: Component ) => void;
+type FEntityHook = ( component: CComponent ) => void;
 
 /** The hooks the world runs every frame (their order: HookFlags'). */
 const Hooks = [
@@ -37,12 +37,12 @@ type FEntityHookName = typeof Hooks[number];
  */
 const HookFlags = new Map<unknown, boolean[]>();
 
-function HasHook( component: Component, hook: number ): boolean {
+function HasHook( component: CComponent, hook: number ): boolean {
 	const type = component.constructor;
 	let flags = HookFlags.get( type );
 
 	if ( !flags ) {
-		const base = Component.prototype as unknown as Record<string, unknown>;
+		const base = CComponent.prototype as unknown as Record<string, unknown>;
 		const own = Object.getPrototypeOf( component ) as
 			Record<string, unknown>;
 
@@ -64,9 +64,9 @@ export class CSEntityWorld {
 
 	private _ordered: CSEntity[] = [];
 
-	private readonly _awakeQueue: Component[] = [];
+	private readonly _awakeQueue: CComponent[] = [];
 
-	private readonly _startQueue: Component[] = [];
+	private readonly _startQueue: CComponent[] = [];
 
 	private readonly _destroyQueue: CSEntity[] = [];
 
@@ -77,7 +77,7 @@ export class CSEntityWorld {
 	 * component order (null: to be gathered again - something started or
 	 * was destroyed). A pass walks only them, not every entity.
 	 */
-	private readonly _hooked: ( Component[] | null )[] =
+	private readonly _hooked: ( CComponent[] | null )[] =
 		Hooks.map( () => null );
 
 	/**
@@ -236,7 +236,7 @@ export class CSEntityWorld {
 		return entity;
 	}
 
-	public NotifyComponentAdded( component: Component ): void {
+	public NotifyComponentAdded( component: CComponent ): void {
 		// its @Inject fields, before anything of it runs
 		const container = this._engine.Container;
 
@@ -362,8 +362,8 @@ export class CSEntityWorld {
 	}
 
 	/** The started components that have a hook of their own. */
-	private HookedInternal( index: number ): Component[] {
-		const hooked: Component[] = [];
+	private HookedInternal( index: number ): CComponent[] {
+		const hooked: CComponent[] = [];
 
 		for ( const entity of this._ordered ) {
 			for ( const component of entity.Components ) {
@@ -471,7 +471,7 @@ export class CSEntityWorld {
 	 * down with it.
 	 */
 	private static RunInternal(
-		component: Component,
+		component: CComponent,
 		hookName: string,
 		hook: FEntityHook,
 	): void {

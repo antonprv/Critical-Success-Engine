@@ -7,7 +7,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { ECollisionLayer } from "../Core/CollisionLayer";
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
 import { CSEntityPool } from "../Core/EntityPool";
 import type { CSEntity } from "../Core/Entity";
@@ -27,7 +27,7 @@ import type { CSInputService } from "../Services/InputService";
 export { CHudText, CSpinner, HudText, Spinner } from "./PresentationScripts";
 
 /** Space = kick this rigid body upwards (the original demo's jumping ball). */
-export class CJumpOnSpace extends Component {
+export class CJumpOnSpace extends CComponent {
 	public Impulse = 6;
 
 	public override OnInputUpdate( input: CSInputService ): void {
@@ -67,7 +67,7 @@ export class CTriggerZone extends CTriggerArea {
  * KinematicBody pushes whatever pose is on the Transform at that moment to the
  * simulation.
  */
-export class CPlatformMover extends Component {
+export class CPlatformMover extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -109,7 +109,7 @@ export class CPlatformMover extends Component {
  * Click to shoot. Bullets come from a pool of `MaxBullets`; when all are in
  * flight, the oldest one is reused.
  */
-export class CShooter extends Component {
+export class CShooter extends CComponent {
 	public CameraName = "Camera";
 
 	public Speed = 40;
@@ -178,7 +178,7 @@ export class CShooter extends Component {
  * Pushes rigid bodies a projectile hits (IProjectileHitListener: called once on
  * the first hit).
  */
-export class CBulletHit extends Component implements IProjectileHitListener {
+export class CBulletHit extends CComponent implements IProjectileHitListener {
 	public PushStrength = 4;
 
 	public OnProjectileHit(

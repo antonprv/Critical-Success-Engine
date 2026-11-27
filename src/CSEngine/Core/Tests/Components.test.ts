@@ -1643,3 +1643,8 @@ describe( "component base class", () => {
 		void vi;
 	} );
 } );
+
+it( "preserves the legacy component constructor", async () => {
+	const api = await import( "../Source/Engine/Core/Component" );
+	expect( api.Component ).toBe( api.CComponent );
+} );

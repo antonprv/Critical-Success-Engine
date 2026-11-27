@@ -7,7 +7,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { ECollisionLayer } from "../Core/CollisionLayer";
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
 import type { CSEntity } from "../Core/Entity";
 import { MeshForShape, Shapes } from "../Core/Shapes";
@@ -35,7 +35,7 @@ import type { CSInputService } from "../Services/InputService";
  * KinematicBody (it moves the Transform, the body then reports that pose to the
  * physics world).
  */
-export class CDoor extends Component {
+export class CDoor extends CComponent {
 	public PlayerName = "Player";
 
 	public TriggerDistance = 4;
@@ -77,7 +77,7 @@ export class CDoor extends Component {
  * Drops a physics crate above this entity every few seconds; once `MaxCrates`
  * exist, the oldest one disappears.
  */
-export class CCrateSpawner extends Component {
+export class CCrateSpawner extends CComponent {
 	public IntervalSeconds = 2;
 
 	public MaxCrates = 10;
@@ -132,7 +132,7 @@ export class CCrateSpawner extends Component {
  * Sends the player back to a spawn point when they get closer than `Radius`
  * (move this entity with PlatformMover for a patrol).
  */
-export class CHazard extends Component {
+export class CHazard extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -240,7 +240,7 @@ export class CLaunchPad extends CTriggerArea {
  * Hold Left Shift to run faster. Works by scaling the mover's profile (the
  * profile is shared by all movement modes).
  */
-export class CSprint extends Component {
+export class CSprint extends CComponent {
 	public Multiplier = 1.6;
 
 	/** The input action that sprints (Shift, the left stick's click). */

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EScriptOverlapEvent } from "@cse/scripting";
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import type { CSEntity } from "../Core/Entity";
 import { Comp, type FComponentManifest } from "../Core/EntityManifest";
 import { Logger } from "../../Logging/Logger";
@@ -15,7 +15,7 @@ import { Logger } from "../../Logging/Logger";
  * components'. It reaches TypeScript through the DataStream
  * (`this.Engine.Stream`), as TypeScript reaches it.
  */
-export class CSharpComponent extends Component {
+export class CSharpComponent extends CComponent {
 	/** The C# class: its name, or its full name when two share one. */
 	public Class = "";
 

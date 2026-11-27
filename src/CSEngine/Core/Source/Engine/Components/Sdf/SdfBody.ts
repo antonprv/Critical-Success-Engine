@@ -6,7 +6,7 @@ import {
 	ESdfOp,
 	ESdfShape,
 } from "@cse/sdf";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
 
 /**
@@ -16,7 +16,7 @@ import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
  * (the floor, with SmoothUnion: a fillet that slides along with it). Give
  * the entity a body of the same size for the physics.
  */
-export class CSdfBody extends Component {
+export class CSdfBody extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

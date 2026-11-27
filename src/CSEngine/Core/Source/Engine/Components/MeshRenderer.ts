@@ -4,7 +4,7 @@
 import type {
 	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import type { FVec3Tuple } from "../Math/Vec3";
 import { NativeRenderMesh } from "../Services/RenderMeshBasis";
 import { CMaterial } from "./Material";
@@ -17,7 +17,7 @@ import { RoundShapeScale, ScaledCapsuleHeight } from "../Core/Shapes";
  * this component spawns it on Awake, removes it on destroy, and the runtime
  * streams the entity's (interpolated) pose to it every frame.
  */
-export class CMeshRenderer extends Component {
+export class CMeshRenderer extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

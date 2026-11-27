@@ -5,7 +5,7 @@
 
 // <<imports
 import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
-import { Component } from "../Engine/Core/Component";
+import { CComponent } from "../Engine/Core/Component";
 import type { CSEntity } from "../Engine/Core/Entity";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
 import { Vec3 } from "../Engine/Math/Vec3";
@@ -16,7 +16,7 @@ import { Vec3 } from "../Engine/Math/Vec3";
  * Pushes any rigid body that hits this entity away from it. Put it next to a
  * StaticBody (or any body).
  */
-export class Bumper extends Component {
+export class Bumper extends CComponent {
 	public Strength = 8;
 
 	public override OnCollisionEnter( other: CSEntity ): void {
@@ -38,7 +38,7 @@ export class Bumper extends Component {
  * Shows the distance to whatever is in front of this entity. Physics queries
  * are asynchronous: they return promises.
  */
-export class RangeFinder extends Component {
+export class RangeFinder extends CComponent {
 	public MaxDistance = 50;
 
 	private _inFlight = false;

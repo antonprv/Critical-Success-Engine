@@ -11,7 +11,7 @@ import type {
 	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Logger } from "../../../Logging/Logger";
-import { Component } from "../../Core/Component";
+import { CComponent } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { CSEntity } from "../../Core/Entity";
 import { Shapes } from "../../Core/Shapes";
@@ -86,7 +86,7 @@ export class CTriggerArea extends CPhysicsBody {
  * Sphere and Capsule; the target is a point, so inflate the shape by its
  * radius.
  */
-export class CSimpleTriggerArea extends Component {
+export class CSimpleTriggerArea extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {

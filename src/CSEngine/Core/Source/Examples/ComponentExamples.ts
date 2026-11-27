@@ -6,7 +6,7 @@
 // <<imports
 import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
-import { Component } from "../Engine/Core/Component";
+import { CComponent } from "../Engine/Core/Component";
 import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { Comp, Ent } from "../Engine/Core/EntityManifest";
 import { Despawn, CSEntityPool } from "../Engine/Core/EntityPool";
@@ -25,7 +25,7 @@ import type { CSUiService } from "../Engine/Services/UiService";
  * Bobs up and down forever. A purely script-driven entity: no physics, just a
  * Transform written every frame.
  */
-export class Hover extends Component {
+export class Hover extends CComponent {
 	public Amplitude = 0.5;
 
 	public Speed = 2;
@@ -48,7 +48,7 @@ export class Hover extends Component {
 /**
  * Removes its entity after `Seconds` - back to its pool if it came from one.
  */
-export class Lifetime extends Component {
+export class Lifetime extends CComponent {
 	public Seconds = 3;
 
 	private _age = 0;
@@ -71,7 +71,7 @@ export class Lifetime extends Component {
  * Gives the rigid body a starting velocity once the body exists - and again
  * each time the entity is reused.
  */
-export class InitialVelocity extends Component {
+export class InitialVelocity extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -104,7 +104,7 @@ export class InitialVelocity extends Component {
  * Click to throw a ball where the camera looks. Balls come from a pool and go
  * back to it after 10 seconds.
  */
-export class BallGun extends Component {
+export class BallGun extends CComponent {
 	public Speed = 15;
 
 	public MaxBalls = 16;
@@ -159,7 +159,7 @@ export class BallGun extends Component {
 
 // <<fps-counter
 /** HUD line with the frame rate. */
-export class FpsCounter extends Component {
+export class FpsCounter extends CComponent {
 	public override OnUIUpdate( ui: CSUiService, dt: number ): void {
 		if ( dt > 0 ) {
 			ui.SetHud( "fps", `FPS: ${ ( 1 / dt ).toFixed( 0 ) }` );
@@ -170,7 +170,7 @@ export class FpsCounter extends Component {
 
 // <<crossings-hud
 /** HUD line with what crossed to C# and back in the last frame. */
-export class CrossingsHud extends Component {
+export class CrossingsHud extends CComponent {
 	private _last = Crossings.Count;
 
 	public override OnUIUpdate( ui: CSUiService ): void {
@@ -184,7 +184,7 @@ export class CrossingsHud extends Component {
 
 // <<follow-name
 /** Finding other entities: by name, and talking to their components. */
-export class Greeter extends Component {
+export class Greeter extends CComponent {
 	public TargetName = "Player";
 
 	public override Start(): void {

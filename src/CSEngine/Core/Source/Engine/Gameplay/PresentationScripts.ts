@@ -1,12 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Component } from "../Core/Component";
+import { CComponent } from "../Core/Component";
 import { Quat } from "../Math/Quat";
 import type { CSUiService } from "../Services/UiService";
 
 /** Static text lines on the HUD. */
-export class CHudText extends Component {
+export class CHudText extends CComponent {
 	public Lines: string[] = [];
 
 	public override OnUIUpdate( ui: CSUiService ): void {
@@ -33,7 +33,7 @@ export class CHudText extends Component {
  * Spins an entity around Z (script-driven transform, no physics) - the simplest
  * possible Update example.
  */
-export class CSpinner extends Component {
+export class CSpinner extends CComponent {
 	public RadiansPerSecond = 1;
 
 	// this frame's turn, kept: an Update that makes nothing has nothing for
