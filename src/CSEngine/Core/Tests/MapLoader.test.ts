@@ -679,4 +679,12 @@ it( "resolves core map components without project registrations", async () => {
 
 	expect( manifest.entities[0]?.components.map( ( entry ) => entry.type.name ) )
 		.toEqual( types );
+	for ( const type of ["RigidBody", "MoverComponent", "SdfBody", "CSharpComponent"] ) {
+		expect( () => engine.Scenes.ResolveMapManifest( {
+			...MapDocument, entities: [{
+				name: "Fixture", localEntityId: "fixture",
+				components: [{ type, props: {} }],
+			}],
+		} ) ).toThrow( `Unknown map component "${ type }"` );
+	}
 } );

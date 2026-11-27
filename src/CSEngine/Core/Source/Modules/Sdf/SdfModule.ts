@@ -1,7 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
+import type EngineModule from "../../Engine/EngineModule";
+import { SdfBody } from "../../Engine/Components/Sdf/SdfBody";
+import { SdfWorm } from "../../Engine/Components/Sdf/SdfWorm";
+import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Sdf module of the engine: the SDF world - its edits, meshes and ray-
@@ -11,6 +14,17 @@ import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
  * class marks it loaded in every thread.
  */
 export default class SdfModule extends ModuleInterface {
+	public override StartupModule(): void {
+		const { Scenes } = ModuleManager.Get()
+			.GetModuleChecked<EngineModule>( "Engine" );
+
+		for ( const [name, component] of Object.entries( {
+			SdfBody, SdfWorm,
+		} ) ) {
+			Scenes.RegisterMapComponent( name, component );
+		}
+	}
+
 	public override SupportsDynamicReloading(): boolean {
 		return false;
 	}

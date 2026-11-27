@@ -7,11 +7,7 @@ import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
-import { CSharpComponent } from "@cse/core/Engine/Components/CSharp";
-import { KinematicBody, RigidBody, StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { Light } from "@cse/core/Engine/Components/Light";
-import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
-import { SdfWorm } from "@cse/core/Engine/Components/Sdf/SdfWorm";
 import { BallGun } from "./Scripts/BallGun";
 import { Flyover } from "./Scripts/Flyover";
 import { InteropLoad } from "./Scripts/Interop";
@@ -36,21 +32,15 @@ export default class PerfSuiteModule extends GameModule {
 
 		for ( const [name, component] of Object.entries( {
 			BallGun,
-			CSharpComponent,
 			Flyover,
 			InteropLoad,
-			KinematicBody,
 			Light,
 			Orbit,
-			RigidBody,
-			SdfBody,
 			SdfCannon,
 			SdfDigger,
-			SdfWorm,
 			Shuttle,
 			Spin,
 			SplatGun,
-			StaticBody,
 			UiLoad,
 		} ) ) {
 			engine.Scenes.RegisterMapComponent( name, component );

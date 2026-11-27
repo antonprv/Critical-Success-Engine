@@ -6,8 +6,6 @@ import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { LandingToast } from "./Scripts/LandingToast";
-import { CSharpComponent } from "@cse/core/Engine/Components/CSharp";
-import { RigidBody, StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { HudText, JumpOnSpace } from "@cse/core/Engine/Gameplay/Scripts";
 
 export default class TemplateProjectModule extends GameModule {
@@ -15,12 +13,9 @@ export default class TemplateProjectModule extends GameModule {
 		const engine = ModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "CSharpComponent", CSharpComponent );
 		engine.Scenes.RegisterMapComponent( "HudText", HudText );
 		engine.Scenes.RegisterMapComponent( "JumpOnSpace", JumpOnSpace );
 		engine.Scenes.RegisterMapComponent( "LandingToast", LandingToast );
-		engine.Scenes.RegisterMapComponent( "RigidBody", RigidBody );
-		engine.Scenes.RegisterMapComponent( "StaticBody", StaticBody );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new GameInstaller() );
 	}

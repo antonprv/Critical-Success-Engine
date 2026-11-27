@@ -464,7 +464,10 @@ describe( "GameLogicWorker", () => {
 				["UIHost", false], ["UIGame", true],
 			] );
 			expect( register.mock.calls.map( ( [type] ) => type ) ).toEqual(
-				expect.arrayContaining( ["FixedCamera", "StrategyCamera", "Coin"] ),
+				expect.arrayContaining( [
+					"FixedCamera", "StrategyCamera", "Coin",
+					"CSharpComponent", "RigidBody", "SdfBody", "SdfWorm",
+				] ),
 			);
 			expect( instances[0]!.maps.map( ( { id } ) => id ) ).toEqual( [
 				"bouncing-ball", "character-test", "coin-hunt",

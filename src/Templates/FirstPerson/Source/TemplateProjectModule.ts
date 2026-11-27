@@ -7,9 +7,6 @@ import { GameModule, ModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { FpsHud } from "./Scripts/FpsHud";
 import { ViewSettings } from "./Scripts/ViewSettings";
-import { CSharpComponent } from "@cse/core/Engine/Components/CSharp";
-import { MoverComponent } from "@cse/core/Engine/Components/Mover/MoverComponent";
-import { KinematicBody, RigidBody, StaticBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { HudText, PlatformMover, Shooter, TriggerZone } from "@cse/core/Engine/Gameplay/Scripts";
 
 export default class TemplateProjectModule extends GameModule {
@@ -17,15 +14,10 @@ export default class TemplateProjectModule extends GameModule {
 		const engine = ModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "CSharpComponent", CSharpComponent );
 		engine.Scenes.RegisterMapComponent( "FpsHud", FpsHud );
 		engine.Scenes.RegisterMapComponent( "HudText", HudText );
-		engine.Scenes.RegisterMapComponent( "KinematicBody", KinematicBody );
-		engine.Scenes.RegisterMapComponent( "MoverComponent", MoverComponent );
 		engine.Scenes.RegisterMapComponent( "PlatformMover", PlatformMover );
-		engine.Scenes.RegisterMapComponent( "RigidBody", RigidBody );
 		engine.Scenes.RegisterMapComponent( "Shooter", Shooter );
-		engine.Scenes.RegisterMapComponent( "StaticBody", StaticBody );
 		engine.Scenes.RegisterMapComponent( "TriggerZone", TriggerZone );
 		engine.Scenes.RegisterMapComponent( "ViewSettings", ViewSettings );
 		// the game's DI entry point (its components' @Inject fields)

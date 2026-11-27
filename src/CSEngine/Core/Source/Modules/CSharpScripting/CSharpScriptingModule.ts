@@ -1,7 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
+import type EngineModule from "../../Engine/EngineModule";
+import { CSharpComponent } from "../../Engine/Components/CSharp";
+import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The CSharpScripting module of the engine: components written in C# (the
@@ -11,6 +13,17 @@ import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
  * loaded in every thread.
  */
 export default class CSharpScriptingModule extends ModuleInterface {
+	public override StartupModule(): void {
+		const { Scenes } = ModuleManager.Get()
+			.GetModuleChecked<EngineModule>( "Engine" );
+
+		for ( const [name, component] of Object.entries( {
+			CSharpComponent,
+		} ) ) {
+			Scenes.RegisterMapComponent( name, component );
+		}
+	}
+
 	public override SupportsDynamicReloading(): boolean {
 		return false;
 	}

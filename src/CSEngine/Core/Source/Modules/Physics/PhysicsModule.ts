@@ -1,7 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
+import type EngineModule from "../../Engine/EngineModule";
+import { KinematicBody, RigidBody, StaticBody } from "../../Engine/Components/Physics/PhysicsBodies";
+import { MoverComponent } from "../../Engine/Components/Mover/MoverComponent";
+import { ModuleInterface, ModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Physics module of the engine: rigid bodies, colliders and character
@@ -11,6 +14,17 @@ import { ModuleInterface } from "../../Engine/Modules/ModuleManager";
  * in every thread.
  */
 export default class PhysicsModule extends ModuleInterface {
+	public override StartupModule(): void {
+		const { Scenes } = ModuleManager.Get()
+			.GetModuleChecked<EngineModule>( "Engine" );
+
+		for ( const [name, component] of Object.entries( {
+			KinematicBody, RigidBody, StaticBody, MoverComponent,
+		} ) ) {
+			Scenes.RegisterMapComponent( name, component );
+		}
+	}
+
 	public override SupportsDynamicReloading(): boolean {
 		return false;
 	}
