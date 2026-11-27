@@ -10,6 +10,7 @@ import { EngineInstaller } from "../Source/Engine/DI/EngineInstaller";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import { ParseMapSettings } from "../Source/Engine/Projects/MapSettings";
 import { Component, ShowAs } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSGameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
@@ -758,4 +759,19 @@ it( "resolves authored display names and previous component keys", () => {
 	const expected = cases.flatMap( ( [, , type] ) => [type, type] );
 
 	expect( resolved ).toEqual( expected );
+} );
+
+it( "rejects a blank component display name", () => {
+	expect( () => ShowAs( "   " ) ).toThrow( TypeError );
+} );
+
+it( "requires a versioned map settings document with a string map ID", () => {
+	expect( ParseMapSettings( '{"FileVersion":1,"LoadFirst":"arena"}' ) )
+		.toEqual( { FileVersion: 1, LoadFirst: "arena" } );
+	for ( const text of [
+		"null", '{"FileVersion":2,"LoadFirst":"arena"}',
+		'{"FileVersion":1,"LoadFirst":42}', '{"FileVersion":1}',
+	] ) {
+		expect( () => ParseMapSettings( text ) ).toThrow( /LoadFirst map ID/ );
+	}
 } );
