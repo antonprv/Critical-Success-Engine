@@ -51,7 +51,7 @@ export class SceneTransformEdits {
 
 	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
 		const edit: PreviewEdit = { Name: this._entity()?.Name ?? "" };
-		for (const axis of ["Position", "Rotation", "Size"] as const) {
+		for (const axis of ["Position", "Rotation", "Size", "Scale"] as const) {
 			const rows = this._rows().filter((row) => row.Editable && row.Declared.startsWith(`Transform.${axis}/`));
 			if (rows.length !== 3 || !rows.some((row) => Object.hasOwn(fields, row.Declared))) continue;
 			const values: [number, number, number] = [0, 0, 0];
@@ -59,11 +59,12 @@ export class SceneTransformEdits {
 				const text = (fields[row.Declared] ?? row.Text).trim();
 				const value = Number(text);
 				if (!text || !Number.isFinite(value)) return `${row.Name} needs a number.`;
-				if (axis === "Size" && value <= 0) return "Size must be greater than zero.";
+				if ((axis === "Size" || axis === "Scale") && value <= 0) return `${axis} must be greater than zero.`;
 				values[index] = value;
 			}
 			if (axis === "Rotation") edit.Rotation = BlenderToLegacyRotation(QuaternionFromDegrees(values));
 			else if (axis === "Position") edit.Position = BlenderToLegacyVector(values);
+			else if (axis === "Scale") edit.Scale = BlenderToLegacyExtents(values);
 			else edit.Size = BlenderToLegacyExtents(values);
 		}
 		return this.ApplyTransformInternal(edit, true);
@@ -90,7 +91,12 @@ export class SceneTransformEdits {
 			before.Size = [...entity.Size];
 			after.Size = [...edit.Size];
 		}
-		if (!after.Position && !after.Rotation && !after.Size) return "Transform unchanged.";
+		if (edit.Scale && edit.Scale.length === 3 && edit.Scale.every((n) => Number.isFinite(n) && n > 0)
+			&& !sameTriple(entity.Scale ?? [1, 1, 1], edit.Scale)) {
+			before.Scale = [...(entity.Scale ?? [1, 1, 1])];
+			after.Scale = [...edit.Scale];
+		}
+		if (!after.Position && !after.Rotation && !after.Size && !after.Scale) return "Transform unchanged.";
 		const step: HistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
 		this._apply(step);
 		this._history.Record(step);
@@ -213,6 +219,17 @@ export class SceneTransformEdits {
 		const next = BlenderToLegacyExtents(size);
 		next[Number(declared.at(-1))] = value;
 		return this.EditPreview({ Name: entity.Name, Size: BlenderToLegacyExtents(next) });
+	}
+
+	/** Writes one scale axis. Values are shown in the authoring basis and stored in viewport axes. */
+	public EditScale(declared: string, text: string): string {
+		const entity = this._entity();
+		const scale = entity?.Scale ?? (entity?.bMapEntity ? [1, 1, 1] as [number, number, number] : undefined);
+		const value = Number(text);
+		if (!entity || !scale || !text.trim() || !Number.isFinite(value) || value <= 0) return "Scale must be greater than zero.";
+		const next = BlenderToLegacyExtents(scale);
+		next[Number(declared.at(-1))] = value;
+		return this.EditPreview({ Name: entity.Name, Scale: BlenderToLegacyExtents(next) });
 	}
 }
 

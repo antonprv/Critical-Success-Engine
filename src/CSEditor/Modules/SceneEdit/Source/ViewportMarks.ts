@@ -6,7 +6,7 @@ import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Componen
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
-import type { FViewportShape, ViewportMark } from "./EditorViewport";
+import { ScaledViewportShape, type FViewportShape, type ViewportMark } from "./EditorViewport";
 import type { TextComponent, TextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
@@ -112,7 +112,16 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 		const gltf = mesh?.shape === ERendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 			? { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } : undefined;
 		const collision = entity.bMapEntity ? CollisionOverlay(entity, renderer?.PreviewBasis ?? 2) : undefined;
-		const pickBounds = !entity.Size && primitive ? BoundsOf(primitive) : undefined;
+		const scale = entity.bMapEntity ? entity.Scale ?? [1, 1, 1] as [number, number, number] : undefined;
+		const shaped = primitive && scale ? ScaledViewportShape(primitive, scale) : primitive;
+		const collisionScaled = collision && scale ? ScaledViewportShape(collision, scale) : collision;
+		const pickBounds = !entity.Size && shaped && shaped.Kind !== "Triangles" ? BoundsOf(shaped) : undefined;
+		const scaledVertices = vertices && scale ? vertices.map((value, index) => value * scale[index % 3]!) : vertices;
+		const vertexBounds = scaledVertices && scaledVertices !== vertices ? (() => {
+			const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+			scaledVertices.forEach((value, index) => { const axis = index % 3; min[axis] = Math.min(min[axis]!, value); max[axis] = Math.max(max[axis]!, value); });
+			return { Center: min.map((value, axis) => (value + max[axis]!) / 2) as [number, number, number], Size: min.map((value, axis) => Math.max(0.01, max[axis]! - value)) as [number, number, number] };
+		})() : bounds;
 		if (entity.bMapEntity && !primitive && !vertices && !gltf && !collision) continue;
 		marks.push({
 			Name: entity.Name,
@@ -121,13 +130,14 @@ export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMar
 			Y: world.Position.Y,
 			Z: world.Position.Z,
 			...(entity.Size ? { Size: entity.Size } : {}),
-			...(primitive ? { Shape: primitive } : {}),
-			...(vertices ? { Triangles: vertices } : {}),
-			...(bounds ? { ModelBounds: bounds } : {}),
+			...(scale ? { Scale: scale } : {}),
+			...(shaped ? { Shape: shaped } : {}),
+			...(scaledVertices ? { Triangles: scaledVertices } : {}),
+			...(vertexBounds ? { ModelBounds: vertexBounds } : {}),
 			...(entity.Color ? { Color: entity.Color } : (vertices || primitive) && componentColor ? { Color: componentColor } : {}),
 			...(gltf ? { Model: gltf } : {}),
 			...(pickBounds ? { ModelBounds: pickBounds } : {}),
-			...(collision ? { Collision: collision } : {}),
+			...(collisionScaled ? { Collision: collisionScaled } : {}),
 			...(entity.Rotation || entity.Parent ? { Rotation: world.Rotation.ToTuple() } : {}),
 			...(entity.Pending?.some((field) => field.Key === "rotation") ? { CanRotate: false } : {}),
 		});

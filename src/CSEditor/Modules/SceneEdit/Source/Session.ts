@@ -219,6 +219,9 @@ export class EditorSession {
 		if (declared.startsWith("Transform.Size/")) {
 			return this._transforms.EditSize(declared, text);
 		}
+		if (declared.startsWith("Transform.Scale/")) {
+			return this._transforms.EditScale(declared, text);
+		}
 		if (declared.startsWith("Transform.Rotation/")) {
 			return this._transforms.EditRotation(row.Name, declared, text);
 		}

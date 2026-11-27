@@ -2,8 +2,8 @@ import {
 	ReadMapDocument, type FMapComponent,
 } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 import {
-	BlenderToLegacyRotation, BlenderToLegacyVector,
-	LegacyToBlenderRotation, LegacyToBlenderVector,
+	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
+	LegacyToBlenderExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
@@ -23,6 +23,21 @@ function ProjectComponent(component: FMapComponent, basis: 1 | 2): TextComponent
 	return { Kind: "comp", Type: component.type, Props: props, PreviewBasis: component.coordinateVersion ?? basis };
 }
 
+function ReadScale(value: unknown, native: boolean): [number, number, number] {
+	if (!Array.isArray(value) || value.length !== 3
+		|| !value.every((item) => typeof item === "number" && Number.isFinite(item) && item > 0)) {
+		return [1, 1, 1];
+	}
+	const scale = value as [number, number, number];
+	return native ? BlenderToLegacyExtents(scale) : scale;
+}
+
+function WriteScale(scale: [number, number, number] | undefined, native: boolean): [number, number, number] | undefined {
+	if (!scale || scale.some((value) => !Number.isFinite(value) || value <= 0)) return undefined;
+	const authored = native ? LegacyToBlenderExtents(scale) : [...scale] as [number, number, number];
+	return authored.every((value) => value === 1) ? undefined : authored;
+}
+
 /** Projects the map into the existing inspector and viewport scene model. */
 export function ReadMapSceneSource(text: string): { Entities: TextEntity[] } | { Error: string } {
 	try {
@@ -37,6 +52,7 @@ export function ReadMapSceneSource(text: string): { Entities: TextEntity[] } | {
 					Name: entity.name,
 					...(entity.position ? { Position: bNativePose ? BlenderToLegacyVector(entity.position) : entity.position } : {}),
 					...(entity.rotation ? { Rotation: bNativePose ? BlenderToLegacyRotation(entity.rotation) : entity.rotation } : {}),
+					Scale: ReadScale(entity.scale, bNativePose),
 					Components: entity.components.map((component) => ProjectComponent(component, basis)),
 				};
 			}),
@@ -88,12 +104,16 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 				throw new Error("Rotation must be a unit quaternion.");
 			}
 			const bNativePose = (previous?.coordinateVersion ?? basis) === 2;
+			const carried = previous ? { ...previous } : {};
+			delete carried.scale;
+			const scale = WriteScale(entity.Scale, bNativePose);
 			return {
-				...previous,
+				...carried,
 				localEntityId,
 				name: entity.Name,
 				position: entity.Position && bNativePose ? LegacyToBlenderVector(entity.Position) : entity.Position,
 				rotation: entity.Rotation && bNativePose ? LegacyToBlenderRotation(entity.Rotation) : entity.Rotation,
+				...(scale ? { scale } : {}),
 				components: entity.Components.map((component, index) => {
 					const before = previous?.components[index];
 					const type = component.Kind === "csharp" ? "CSharpComponent" : component.Type;

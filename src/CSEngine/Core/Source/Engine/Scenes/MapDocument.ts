@@ -37,6 +37,13 @@ function IsVector( value: unknown, length: number ): boolean {
 		&& value.every( Number.isFinite ) );
 }
 
+function IsPositiveScale( value: unknown ): boolean {
+	return value === undefined || ( Array.isArray( value )
+		&& value.length === 3
+		&& value.every( ( item ) => typeof item === "number"
+			&& Number.isFinite( item ) && item > 0 ) );
+}
+
 function IsJsonValue( value: unknown ): boolean {
 	if ( value === null
 		|| typeof value === "string"
@@ -77,6 +84,7 @@ export function ValidateMapDocument( value: unknown ): FMapDocument {
 			|| !IsBasis( entity.coordinateVersion )
 			|| !IsVector( entity.position, 3 )
 			|| !IsVector( entity.rotation, 4 )
+			|| !IsPositiveScale( entity.scale )
 			|| ( entity.tags !== undefined
 				&& ( !Array.isArray( entity.tags )
 					|| !entity.tags.every( IsName ) ) ) ) {

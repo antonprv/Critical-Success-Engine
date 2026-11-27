@@ -63,6 +63,12 @@ export function BuildInspectorRows(
 			rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(size[axis]) });
 		}
 	}
+	if (entity.bMapEntity) {
+		const scale = BlenderToLegacyExtents(entity.Scale ?? [1, 1, 1]);
+		for (const [axis, label] of ["x", "y", "z"].entries()) {
+			rows.push({ Name: `Scale.${label}`, Declared: `Transform.Scale/${axis}`, Editable: true, Text: String(scale[axis]) });
+		}
+	}
 	rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
 	if (entity.Helper === "StaticBox") {
 		rows.push(

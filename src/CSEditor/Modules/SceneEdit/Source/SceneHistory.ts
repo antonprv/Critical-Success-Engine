@@ -142,6 +142,7 @@ export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forw
 			else delete entity.Position;
 		}
 		if (edit.Size) entity.Size = [...edit.Size];
+		if (edit.Scale) entity.Scale = [...edit.Scale];
 		if (step.After.Rotation) {
 			if (edit.Rotation) entity.Rotation = [...edit.Rotation];
 			else delete entity.Rotation;

@@ -237,7 +237,7 @@ const ViewportHost = defineComponent({
 		return () => {
 			const visible = marks();
 			const selected = visible.find((mark) => mark.Name === props.selected);
-			const limitation = selected && (props.tool === "scale" && !selected.Size
+			const limitation = selected && (props.tool === "scale" && selected.Size === undefined && selected.Scale === undefined
 				? "Scale is available for boxes with editable dimensions."
 				: props.tool === "rotate" && selected.CanRotate === false ? "This object’s rotation is fixed in its source." : "");
 			return h("div", { class: "editor-viewport", "data-viewport-host": "true", style: { display: props.active ? undefined : "none" } }, [

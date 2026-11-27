@@ -31,6 +31,8 @@ export interface ViewportMark {
 	CanRotate?: boolean;
 	/** Collision volume drawn as a light burgundy wireframe when requested. */
 	Collision?: FViewportShape;
+	/** Per-axis scale in viewport axes. Present for authored map entities. */
+	Scale?: [number, number, number];
 }
 
 export interface ViewportRenderer {
@@ -57,6 +59,26 @@ export interface ViewportScene {
 }
 
 export type FViewportShape = Exclude<CsShape, { Kind: "Geometry" }>;
+
+/** Multiplies a viewport shape by a per-axis scale. Identity returns the same shape. */
+export function ScaledViewportShape(shape: FViewportShape, scale: readonly [number, number, number]): FViewportShape {
+	if (scale[0] === 1 && scale[1] === 1 && scale[2] === 1) return shape;
+	if (shape.Kind === "Box") {
+		return { Kind: "Box", Size: [shape.Size[0] * scale[0], shape.Size[1] * scale[1], shape.Size[2] * scale[2]] };
+	}
+	if (shape.Kind === "Sphere") {
+		const uniform = Math.cbrt(scale[0] * scale[1] * scale[2]);
+		return { Kind: "Sphere", Diameter: shape.Diameter * uniform };
+	}
+	if (shape.Kind === "Capsule") {
+		return { Kind: "Capsule", Radius: shape.Radius * Math.cbrt(scale[0] * scale[1]), Height: shape.Height * scale[2] };
+	}
+	if (shape.Kind === "Cylinder") {
+		return { Kind: "Cylinder", Diameter: shape.Diameter * Math.cbrt(scale[0] * scale[1]), Height: shape.Height * scale[2] };
+	}
+	const vertices = shape.Vertices.map((value, index) => value * scale[index % 3]!);
+	return { ...shape, Vertices: vertices };
+}
 
 export interface ViewportDeps {
 	Create(canvas: HTMLCanvasElement): Promise<ViewportRenderer>;
@@ -344,17 +366,27 @@ export async function MountEditorViewport(
 			if (id === undefined) continue;
 			const next = edit?.Name === mark.Name ? edit : undefined;
 			const size = next?.Size ?? mark.Size;
+			const factor = next?.Scale && mark.Scale
+				? next.Scale.map((value, axis) => value / mark.Scale![axis]!) as [number, number, number]
+				: undefined;
+			const scaledShape = factor && mark.Shape ? ScaledViewportShape(mark.Shape, factor) : undefined;
 			const original = pose(mark);
 			const changed = moved.has(mark.Name);
 			const position = changed ? turn.Rotate(new Vec3(mark.X, mark.Y, mark.Z).Sub(pivot)).Add(target).ToTuple() : original.slice(0, 3);
 			const rotation = changed ? turn.Mul(Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1])).Normalized().ToTuple() : original.slice(3);
 			const nextPose: CsPose = [position[0]!, position[1]!, position[2]!, rotation[0]!, rotation[1]!, rotation[2]!, rotation[3]!];
-			if (size && sizes.get(mark.Name) !== size.join(",")) {
+			const scaledKey = scaledShape ? JSON.stringify(scaledShape) : undefined;
+			if (scaledShape && scaledKey && sizes.get(mark.Name) !== scaledKey) {
+				scene.Spawn(id, scaledShape, nextPose, colorOf(mark, index));
+				sizes.set(mark.Name, scaledKey);
+			} else if (size && sizes.get(mark.Name) !== size.join(",")) {
 				scene.Spawn(id, { Kind: "Box", Size: size }, nextPose, colorOf(mark, index));
 				sizes.set(mark.Name, size.join(","));
 			} else scene.SetPose(id, nextPose);
 			const collisionId = collisionIds.get(mark.Name);
-			if (collisionId !== undefined) scene.SetPose(collisionId, nextPose);
+			if (collisionId !== undefined && factor && mark.Collision) {
+				scene.Spawn(collisionId, ScaledViewportShape(mark.Collision, factor), nextPose, CollisionColor, "Basic", { Wireframe: true, DoubleSided: true });
+			} else if (collisionId !== undefined) scene.SetPose(collisionId, nextPose);
 		}
 	}
 	const gizmo = controls && Gizmo ? new Gizmo(canvas, controls, showEdit) : undefined;

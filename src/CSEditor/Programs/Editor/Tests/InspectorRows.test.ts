@@ -163,6 +163,34 @@ it("discovers a component inheriting the previous renderer export", () => {
 	expect(session.Catalog.map(({ Name }) => Name)).toEqual(["CMeshRenderer", "CProjectRenderer"]);
 });
 
+it("keeps scale editable on a default map entity", () => {
+	const source = JSON.stringify({
+		version: 1, id: "room", name: "Room", description: "", coordinateVersion: 2,
+		entities: [{
+			localEntityId: "wall", name: "Wall", position: [0, 2, 0],
+			components: [
+				{ type: "MeshRenderer", props: { Mesh: { shape: 1, size: [4, 0.2, 3] } } },
+			],
+		}],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new EditorSession(scene);
+	const untouched = PatchMapSceneSource(source, session.Scene.Entities);
+	expect(untouched).toEqual({ Text: source });
+	expect(session.Rows().filter((row) => row.Declared.startsWith("Transform.Scale/")).map((row) => [row.Text, row.Editable]))
+		.toEqual([["1", true], ["1", true], ["1", true]]);
+	expect(session.Marks()[0]?.Size).toBeUndefined();
+	expect(session.Marks()[0]?.Scale).toEqual([1, 1, 1]);
+	expect(session.Edit("Transform.Scale/1", "2")).toBe("Wall transformed");
+	expect(session.Rows().find((row) => row.Declared === "Transform.Scale/1")?.Text).toBe("2");
+	expect(session.Edit("Transform.Scale/1", "0")).toBe("Scale must be greater than zero.");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	expect(JSON.parse(saved.Text).entities[0].scale).toEqual([1, 2, 1]);
+	expect(session.Marks()[0]?.Shape).toMatchObject({ Kind: "Box", Size: [4, 3, 0.4] });
+});
+
 it("shows exposed fields for a legacy map key after a component rename", () => {
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "legacy", name: "Legacy", description: "",

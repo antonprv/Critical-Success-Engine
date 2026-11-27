@@ -26,6 +26,8 @@ export interface TextEntity {
 	Rotation?: [number, number, number, number];
 	/** Recorded box extent. Missing means the viewport may only show a placeholder. */
 	Size?: [number, number, number];
+	/** Per-axis scale in viewport axes. Map entities use 1, 1, 1 when the file omits it. */
+	Scale?: [number, number, number];
 	Color?: [number, number, number];
 	/** Explicit scene-local id. Absent entities stay on the legacy path. */
 	LocalId?: string;

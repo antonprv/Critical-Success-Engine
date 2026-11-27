@@ -51,6 +51,8 @@ export interface FEntityManifest {
 	position?: FVec3Tuple;
 	/** Quaternion (x, y, z, w). */
 	rotation?: FQuatTuple;
+	/** Per-axis scale. Omitted means 1, 1, 1. */
+	scale?: FVec3Tuple;
 	tags?: string[];
 	/** Attached - and later visited by every lifecycle hook - in this order. */
 	components: FComponentManifest[];

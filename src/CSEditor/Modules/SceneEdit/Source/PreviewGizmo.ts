@@ -11,7 +11,7 @@ type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
 type TransformMode = "move" | "rotate" | "scale";
 export type GizmoMode = TransformMode | "select" | "freeflow";
-export interface PreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; }
+export interface PreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; Scale?: Triple; }
 export interface PreviewControls {
 	Overlay: SVGSVGElement;
 	Select(name: string): void;
@@ -25,6 +25,7 @@ const Colors = ["#f05e63", "#76dc62", "#519dff"];
 const Directions = [new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)];
 const ExtentAxes = [0, 2, 1] as const;
 const Position = (mark: ViewportMark): Vector3 => new Vector3(mark.X, mark.Y, mark.Z);
+const CanScale = (mark: ViewportMark): boolean => mark.Size !== undefined || mark.Scale !== undefined;
 const Orientation = (mark: ViewportMark): Quaternion => new Quaternion(...(mark.Rotation ?? [0, 0, 0, 1]));
 
 function Hull(points: Vector2[]): Vector2[] {
@@ -95,7 +96,7 @@ export class PreviewGizmo {
 		const mode = key === "g" ? "move" : key === "r" ? "rotate" : key === "s" ? "scale" : undefined;
 		if (!this._free && mode) {
 			const mark = this._marks.find((entry) => entry.Name === this._selected);
-			if (!mark || (mode === "scale" && !mark.Size) || (mode === "rotate" && mark.CanRotate === false)) return false;
+			if (!mark || (mode === "scale" && !CanScale(mark)) || (mode === "rotate" && mark.CanRotate === false)) return false;
 			const rect = this._canvas.getBoundingClientRect();
 			const pointer = this._pointer ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 			this._pointer = pointer;
@@ -109,7 +110,7 @@ export class PreviewGizmo {
 		if (key === "escape") this.Cancel();
 		else if (key === "enter") this.End();
 		else if (mode) {
-			if (event.repeat || (mode === "scale" && !free.mark.Size) || (mode === "rotate" && free.mark.CanRotate === false)) return true;
+			if (event.repeat || (mode === "scale" && !CanScale(free.mark)) || (mode === "rotate" && free.mark.CanRotate === false)) return true;
 			free.trackball = mode === "rotate" && free.mode === "rotate" && !free.trackball;
 			free.mode = mode;
 			free.input = "";
@@ -204,12 +205,14 @@ export class PreviewGizmo {
 			const factor = Math.max(0.001, raw ?? round(1 + (current.length() - radius) / Math.max(24, radius), 0.1));
 			const factors = Directions.map((_direction, index) => axis < 0 || (index === axis) !== plane ? factor : 1);
 			const runtimeFactors = new Vector3(factors[0], factors[2], factors[1]);
-			const size = mark.Size!.map((length, index) => {
+			const basis = mark.Size ?? mark.Scale;
+			if (!basis) return;
+			const size = basis.map((length, index) => {
 				if (local || axis < 0) return length * runtimeFactors.getComponent(index);
 				const worldAxis = new Vector3().setComponent(index, 1).applyQuaternion(orientation);
 				return length * worldAxis.multiply(runtimeFactors).length();
 			}) as Triple;
-			free.edit = { Name: mark.Name, Size: size };
+			free.edit = mark.Size ? { Name: mark.Name, Size: size } : { Name: mark.Name, Scale: size };
 		}
 		this._preview(free.edit);
 		this.DrawInternal(free.edit);
@@ -276,7 +279,8 @@ export class PreviewGizmo {
 		if (!drag) return;
 		const delta = this.PointInternal(event).sub(drag.start).dot(drag.tangent) * drag.gain;
 		const extentAxis = ExtentAxes[drag.axis]!;
-		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : drag.mark.Size![extentAxis] * 0.25;
+		const basis = drag.mark.Size ?? drag.mark.Scale;
+		const step = this._mode === "move" ? 1 : this._mode === "rotate" ? Math.PI / 12 : (basis?.[extentAxis] ?? 1) * 0.25;
 		const movement = this._mode === "scale" ? 2 * delta : delta;
 		const amount = this._snap && step > 0 ? Math.sign(movement) * Math.round(Math.abs(movement) / step) * step : movement;
 		if (amount === 0) {
@@ -297,10 +301,12 @@ export class PreviewGizmo {
 			const turn = new Quaternion().setFromAxisAngle(drag.direction, amount);
 			drag.edit = { Name: drag.mark.Name, Rotation: turn.multiply(Orientation(drag.mark)).normalize().toArray() };
 		} else {
-			const size: Triple = [...drag.mark.Size!];
+			const current = drag.mark.Size ?? drag.mark.Scale;
+			if (!current) return;
+			const size: Triple = [...current];
 			const original = size[extentAxis];
 			size[extentAxis] = Number(Math.max(Math.min(0.1, original), original + amount).toFixed(6));
-			drag.edit = { Name: drag.mark.Name, Size: size };
+			drag.edit = drag.mark.Size ? { Name: drag.mark.Name, Size: size } : { Name: drag.mark.Name, Scale: size };
 		}
 		this._preview(drag.edit);
 		this.DrawInternal(drag.edit);
@@ -323,7 +329,7 @@ export class PreviewGizmo {
 
 	private EligibleInternal(mark: ViewportMark): boolean {
 		if (this._mode === "select" || this._mode === "freeflow") return false;
-		if (this._mode === "scale") return mark.Size !== undefined;
+		if (this._mode === "scale") return CanScale(mark);
 		if (this._mode === "rotate") return mark.CanRotate !== false;
 		return true;
 	}
