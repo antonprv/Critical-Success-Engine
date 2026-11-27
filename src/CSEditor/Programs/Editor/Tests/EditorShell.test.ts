@@ -1686,7 +1686,20 @@ describe("editor shell", () => {
 			inspector.Events.Emit("updateMapPreview", path);
 			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
 			expect(preview()).toEqual({ path, image, stats: { entities: 1, components: 3 } });
-		} finally { first.unmount(); }
+			vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+				const selected = new URL(url, "http://localhost").searchParams.get("path");
+				return selected === path
+					? Response.json({ Path: path, Text: text, Entities: [] })
+					: Response.json({ Error: "Map unavailable" }, { status: 404 });
+			}));
+			const browser = first.doc.Controller<Widget>("BrowserList");
+			browser.Events.Emit("inspectMap", path);
+			await flushPromises();
+			expect(preview()).toEqual({ path, image, stats: { entities: 1, components: 3 } });
+			browser.Events.Emit("inspectMap", other);
+			await flushPromises();
+			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
 	it("keeps one verified pose overlay across widgets and cancels polling on dispose", async () => {
