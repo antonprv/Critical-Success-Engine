@@ -17,12 +17,15 @@ import { DesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type EDesignerDragHandle } from "./DesignerDragGeometry";
 export type { EDesignerDragHandle, DragHandle } from "./DesignerDragGeometry";
 import { ClearSkinStyle, ReplaceSkin, WriteSkinStyle } from "./DesignerSkinEdits";
-export const enum DesignerMode {
+export const enum EDesignerMode {
 	Design = "design",
 	Preview = "preview",
 	/** The layout runs as it would in the game: scripts, dialogs and widget logic, without the design overlay. */
 	Simulate = "simulate",
 }
+
+/** @deprecated Use EDesignerMode. */
+export { EDesignerMode as DesignerMode };
 
 export interface FHierarchyEntry {
 	Node: FLayoutNode;
@@ -40,7 +43,7 @@ export interface FDesignerAddOptions {
 export type FDesignerEvents = {
 	change: [];
 	"selection-change": [name: string | null];
-	"mode-change": [mode: DesignerMode];
+	"mode-change": [mode: EDesignerMode];
 };
 
 const NudgeDirections: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -55,7 +58,7 @@ export class DesignerController {
 
 	private _layout!: FUiLayout;
 	private _selected: string | null = null;
-	private _mode = DesignerMode.Design;
+	private _mode = EDesignerMode.Design;
 	private _dirty = false;
 	private readonly _history = new DesignerHistory();
 	private _graphEdits?: DesignerGraph;
@@ -68,7 +71,7 @@ export class DesignerController {
 	public get Layout(): FUiLayout { return this._layout; }
 	public get SelectedName(): string | null { return this._selected; }
 	public get Selected(): FLayoutNode | null { return this._selected === null ? null : this.Find(this._selected)!; }
-	public get Mode(): DesignerMode { return this._mode; }
+	public get Mode(): EDesignerMode { return this._mode; }
 	/** Changed since the last New, Load, Import or Export. */
 	public get Dirty(): boolean { return this._dirty; }
 	public get CanUndo(): boolean { return this._history.CanUndo; }
@@ -477,14 +480,14 @@ export class DesignerController {
 		this.RestoreInternal(this._history.Redo(this._layout));
 	}
 
-	public SetMode(mode: DesignerMode): void {
+	public SetMode(mode: EDesignerMode): void {
 		if (mode === this._mode) return;
 		this._mode = mode;
 		this.Events.Emit("mode-change", mode);
 	}
 
 	public KeyDown(code: string, modifiers: FKeyModifiers = {}): void {
-		if (this._mode !== DesignerMode.Design) return;
+		if (this._mode !== EDesignerMode.Design) return;
 		const selected = this.Selected;
 		if (modifiers.Ctrl) {
 			if (code === "KeyZ") this[modifiers.Shift ? "Redo" : "Undo"]();

@@ -13,18 +13,21 @@ import { CSTables, CSTablesRuntime } from "./Generated/CSTables";
 import { RowId, CSTableError, CSTableSession, type FTableColumn } from "./TableSession";
 
 /** The grid's filters, as the editor's list offers them. */
-export const enum RowFilter {
+export const enum ERowFilter {
 	All = 0,
 	Untranslated = 1,
 	Errors = 2,
 	Changed = 3,
 }
 
-const Filters: Record<RowFilter, ((row: FDataGridRow) => boolean) | null> = {
-	[RowFilter.All]: null,
-	[RowFilter.Untranslated]: (row) => (row.Cells["Value"] ?? "").trim() === "",
-	[RowFilter.Errors]: (row) => row.Error === true || row.Warning === true,
-	[RowFilter.Changed]: (row) => row.Modified === true,
+/** @deprecated Use ERowFilter. */
+export { ERowFilter as RowFilter };
+
+const Filters: Record<ERowFilter, ((row: FDataGridRow) => boolean) | null> = {
+	[ERowFilter.All]: null,
+	[ERowFilter.Untranslated]: (row) => (row.Cells["Value"] ?? "").trim() === "",
+	[ERowFilter.Errors]: (row) => row.Error === true || row.Warning === true,
+	[ERowFilter.Changed]: (row) => row.Modified === true,
 };
 
 export const Themes: { Label: string; Theme: FProgramTheme; }[] = ToolThemes.map((theme) => ({
@@ -84,7 +87,7 @@ export class CSTableEditorForm extends CSProgramForm {
 		this.On("UndoHotkey", "click", () => this.StepInternal(() => this.Session!.Undo()));
 		this.On("RedoHotkey", "click", () => this.StepInternal(() => this.Session!.Redo()));
 		this.On("AccessBox", "change", (_index, value) => this.StepInternal(() => this.Session!.SetAccess(value as ETableAccess)));
-		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as RowFilter]));
+		this.On("FilterBox", "change", (_index, value) => this.Grid.SetRowFilter(Filters[value as ERowFilter]));
 		this.On("SearchBox", "change", (text) => this.Grid.SetFilter(String(text)));
 		this.On("TabsBox", "change", (_index, path) => void this.GuardInternal(() => this.OpenTable(path as string)));
 		this.On("CloseTabButton", "click", () => void this.GuardInternal(() => this.CloseTab()));
@@ -296,9 +299,9 @@ export class CSTableEditorForm extends CSProgramForm {
 		this.Menu.Find("save")!.Label = this.MarkedInternal(e.Save);
 		this.Menu.Find("undo")!.Label = this.MarkedInternal(e.Undo);
 		this.Menu.Find("redo")!.Label = this.MarkedInternal(e.Redo);
-		const filters = this.Widget<CSComboBoxController<RowFilter>>("FilterBox");
+		const filters = this.Widget<CSComboBoxController<ERowFilter>>("FilterBox");
 		const chosen = Math.max(0, filters.SelectedIndex);
-		filters.Options.splice(0, filters.Options.length, ...[e.FilterAll, e.FilterUntranslated, e.FilterErrors, e.FilterChanged].map((label, index) => ({ Value: index as RowFilter, Label: label })));
+		filters.Options.splice(0, filters.Options.length, ...[e.FilterAll, e.FilterUntranslated, e.FilterErrors, e.FilterChanged].map((label, index) => ({ Value: index as ERowFilter, Label: label })));
 		filters.Choose(chosen);
 		if (!this.Session) this.StatusInternal(e.NoProject);
 	}

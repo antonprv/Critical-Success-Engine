@@ -13,7 +13,7 @@ import {
 	type ButtonController, type ComboBoxController, type DataGridController, type LayoutNode, type ListViewController, type MenuController, type StatusBarController, type CSUiDocument, type UiManifest,
 } from "@cse/ui";
 import { CSTablesRuntime } from "../Source/Generated/CSTables";
-import { LoneFile, RowFilter, TableEditorForm, Themes } from "../Source/TableEditorForm";
+import { LoneFile, ERowFilter, TableEditorForm, Themes } from "../Source/TableEditorForm";
 
 const Content = join(__dirname, "../Content/UI");
 const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
@@ -179,7 +179,7 @@ describe("the table editor's window", () => {
 		expect(Menu(doc).Find("file")!.Label).toBe("&File");
 		expect(Menu(doc).Find("theme")!.Items!.map((item) => item.Label)).toEqual(Themes.map((theme) => theme.Label));
 		expect(Menu(doc).Find("language")!.Items!.map((item) => item.Label)).toEqual(["Русский", "English"]);
-		expect(doc.Controller<ComboBoxController<RowFilter>>("FilterBox").Options.map((o) => o.Label)).toEqual(["All rows", "Not translated", "With errors", "Changed"]);
+		expect(doc.Controller<ComboBoxController<ERowFilter>>("FilterBox").Options.map((o) => o.Label)).toEqual(["All rows", "Not translated", "With errors", "Changed"]);
 		for (const name of ["SaveHotkey", "AccessBox", "CloseTabButton", "Grid", "UndoHotkey", "RedoHotkey"]) expect(Enabled(doc, name)).toBe(false);
 		expect(Menu(doc).Find("save")!.Disabled).toBe(true);
 		expect(Menu(doc).Find("undo")!.Disabled).toBe(true);
@@ -304,15 +304,15 @@ describe("the table editor's window", () => {
 			{ Id: "d", Cells: { Name: "d", Value: "d" }, Warning: true },
 			{ Id: "e", Cells: { Name: "e", Value: "e" }, Modified: true },
 		];
-		const visible = (filter: RowFilter) => {
+		const visible = (filter: ERowFilter) => {
 			Fire(doc, "FilterBox", "change", filter, filter);
 			grid.SetRows(rows);
 			return grid.VisibleRows.map((row) => row.Id).filter((id) => id !== "$new");
 		};
-		expect(visible(RowFilter.Untranslated)).toEqual(["a", "b"]);
-		expect(visible(RowFilter.Errors)).toEqual(["c", "d"]);
-		expect(visible(RowFilter.Changed)).toEqual(["e"]);
-		expect(visible(RowFilter.All)).toEqual(["a", "b", "c", "d", "e"]);
+		expect(visible(ERowFilter.Untranslated)).toEqual(["a", "b"]);
+		expect(visible(ERowFilter.Errors)).toEqual(["c", "d"]);
+		expect(visible(ERowFilter.Changed)).toEqual(["e"]);
+		expect(visible(ERowFilter.All)).toEqual(["a", "b", "c", "d", "e"]);
 		Fire(doc, "SearchBox", "change", "e");
 		expect(grid.Filter).toBe("e");
 		unmount();

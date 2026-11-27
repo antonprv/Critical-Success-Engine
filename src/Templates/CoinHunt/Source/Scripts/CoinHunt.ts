@@ -24,11 +24,14 @@ import type { InputService } from "@cse/core/Engine/Services/InputService";
 import { IGameUi } from "@cse/ui/game";
 import { IRound, IStreaks } from "../Contracts/CoinHunt.contract.ts";
 
-export const enum CoinHuntState {
+export const enum ECoinHuntState {
 	Playing = 0,
 	Won,
 	Lost,
 }
+
+/** @deprecated Use ECoinHuntState. */
+export { ECoinHuntState as CoinHuntState };
 
 /** The HUD's UI document, by its Id in the project's UI manifest. */
 const HudId = "CoinHuntHud";
@@ -92,7 +95,7 @@ export class GameRules extends Component implements IRound {
 
 	public TimeLeft = 0;
 
-	public State: CoinHuntState = CoinHuntState.Playing;
+	public State: ECoinHuntState = ECoinHuntState.Playing;
 
 	public override Start(): void {
 		// Start runs after EVERY entity's Awake, so all coins already exist
@@ -134,13 +137,13 @@ export class GameRules extends Component implements IRound {
 	}
 
 	public Collect(): void {
-		if ( this.State !== CoinHuntState.Playing ) {
+		if ( this.State !== ECoinHuntState.Playing ) {
 			return;
 		}
 
 		this.Collected++;
 		if ( this.Collected >= this.Total ) {
-			this.State = CoinHuntState.Won;
+			this.State = ECoinHuntState.Won;
 			const seconds = ( this.TimeLimitSeconds - this.TimeLeft ).toFixed(
 				1,
 			);
@@ -175,19 +178,19 @@ export class GameRules extends Component implements IRound {
 	}
 
 	public override Update( dt: number ): void {
-		if ( this.State !== CoinHuntState.Playing ) {
+		if ( this.State !== ECoinHuntState.Playing ) {
 			return;
 		}
 
 		this.TimeLeft = FMath.Max( 0, this.TimeLeft - dt );
 		if ( this.TimeLeft === 0 ) {
-			this.State = CoinHuntState.Lost;
+			this.State = ECoinHuntState.Lost;
 			this._toasts.Toast( "Time's up! Press R to try again." );
 		}
 	}
 
 	public override OnInputUpdate( input: InputService ): void {
-		if ( this.State !== CoinHuntState.Playing
+		if ( this.State !== ECoinHuntState.Playing
 			&& input.ActionJustPressed( "Restart" ) ) {
 			const scene = this._scenes.CurrentSceneId;
 
@@ -210,7 +213,7 @@ export class GameRules extends Component implements IRound {
 		// the text made only when what it shows changed (to a tenth of a
 		// second): a string a frame is garbage for nothing
 		const coins = this.Collected * 1000 + this.Total;
-		const time = this.State === CoinHuntState.Playing
+		const time = this.State === ECoinHuntState.Playing
 			? FMath.Round( this.TimeLeft * 10 )
 			: -1 - this.State;
 
@@ -225,9 +228,9 @@ export class GameRules extends Component implements IRound {
 			this._shownTime = time;
 			this.SetHudTextInternal(
 				"Time",
-				this.State === CoinHuntState.Playing
+				this.State === ECoinHuntState.Playing
 					? `Time: ${ ( time / 10 ).toFixed( 1 ) }`
-					: this.State === CoinHuntState.Won
+					: this.State === ECoinHuntState.Won
 						? "YOU WIN - R to restart"
 						: "TIME'S UP - R to restart",
 			);

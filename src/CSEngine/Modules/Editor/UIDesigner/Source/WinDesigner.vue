@@ -25,7 +25,7 @@ import { PartInfo, ESkinPart, SkinParts, ESkinState, type Box4, type PartStyle, 
 import { BuildDesignerSkinDownload, ReadDesignerSkin, ReadDesignerSkinSprite } from "./DesignerSkinFiles";
 import { SkinPresets } from "@cse/ui";
 import { EAnchorMode } from "@cse/ui";
-import { DesignerController, DesignerMode } from "./DesignerController";
+import { DesignerController, EDesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
 import { EPropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
@@ -159,7 +159,7 @@ function Save(): void {
 /** The centre shows the canvas or the node graph (with its generated code). */
 const centerView = ref<"canvas" | "nodes" | "code">("canvas");
 const displayRoot = computed(() => DisplayDockTree(
-	dockRoot, centerView.value, designer.Mode === DesignerMode.Design, props.project !== undefined,
+	dockRoot, centerView.value, designer.Mode === EDesignerMode.Design, props.project !== undefined,
 ));
 const showGeneratedCode = ref(false);
 
@@ -179,9 +179,9 @@ const Commands: Record<string, () => void> = {
 	redo: () => designer.Redo(),
 	duplicate: () => designer.Duplicate(),
 	delete: () => designer.Delete(),
-	design: () => designer.SetMode(DesignerMode.Design),
-	preview: () => { ShowCanvas(); designer.SetMode(DesignerMode.Preview); },
-	simulate: () => { ShowCanvas(); designer.SetMode(DesignerMode.Simulate); },
+	design: () => designer.SetMode(EDesignerMode.Design),
+	preview: () => { ShowCanvas(); designer.SetMode(EDesignerMode.Preview); },
+	simulate: () => { ShowCanvas(); designer.SetMode(EDesignerMode.Simulate); },
 };
 
 const menu = UseControl(new CSMenuController({ Items: [
@@ -288,7 +288,7 @@ const { playback, Run, SyncPlayer, HaltPlayback, PausePlayback, Play } = UsePlay
 const status = UseControl(new CSStatusBarController({ Panels: [{ Text: "Ready" }, { Text: "Design", Width: 90 }, { Text: "", Width: 90 }] }));
 watchEffect(() => {
 	status.SetText(0, message.value);
-	status.SetText(1, playback.value === "playing" ? "Play" : playback.value === "paused" ? "Pause" : designer.Mode === DesignerMode.Preview ? "Preview" : designer.Mode === DesignerMode.Simulate ? "Simulate" : "Design");
+	status.SetText(1, playback.value === "playing" ? "Play" : playback.value === "paused" ? "Pause" : designer.Mode === EDesignerMode.Preview ? "Preview" : designer.Mode === EDesignerMode.Simulate ? "Simulate" : "Design");
 	status.SetText(2, designer.Dirty ? "Modified" : "");
 });
 
@@ -361,7 +361,7 @@ function StartPlayback(): void {
 const offMode = designer.Events.On("mode-change", (mode) => {
 	for (const button of toolbar.Buttons) button.Pressed = button.Id === mode;
 	HaltPlayback();
-	UpdatePreview(mode === DesignerMode.Preview);
+	UpdatePreview(mode === EDesignerMode.Preview);
 });
 onUnmounted(() => {
 	offMode();
@@ -817,7 +817,7 @@ const Checked = (event: Event): boolean => (event.target as HTMLInputElement).ch
 				<WinDesignerGraph v-if="centerView === 'nodes'" class="win-designer__stretch" :designer="designer" :widgets="widgets" :show-generated-code="showGeneratedCode" />
 				<section v-show="centerView === 'canvas'" ref="canvas" class="win-designer__canvas win-designer__stretch" @dragover.prevent @drop.prevent="OnDrop" @pointerdown="OnCanvasPointerDown">
 					<header class="win-designer__canvas-toolbar">
-						<div v-if="designer.Mode === DesignerMode.Simulate" class="win-designer__transport">
+						<div v-if="designer.Mode === EDesignerMode.Simulate" class="win-designer__transport">
 							<button type="button" class="win-button" data-transport="stop" :class="{ 'win-designer__transport--on': playback === 'stopped' }" @click="HaltPlayback">Stop</button>
 							<button type="button" class="win-button" data-transport="pause" :class="{ 'win-designer__transport--on': playback === 'paused' }" @click="PausePlayback">Pause</button>
 							<button type="button" class="win-button" data-transport="play" :class="{ 'win-designer__transport--on': playback === 'playing' }" @click="StartPlayback">Play</button>

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, TaskCompletionSource, TaskStatus } from "@cse/task";
+import { Task, TaskCompletionSource, ETaskStatus } from "@cse/task";
 
 /**
  * Round-trip markers over an ordered MessagePort: post `{ token }`, the other
@@ -44,7 +44,7 @@ export function WithTimeout(
 	);
 
 	Task.From( task ).OnCompleted( ( done ) => {
-		if ( done.Status === TaskStatus.Succeeded ) {
+		if ( done.Status === ETaskStatus.Succeeded ) {
 			clearTimeout( timer );
 			source.TrySetResult( true );
 		}

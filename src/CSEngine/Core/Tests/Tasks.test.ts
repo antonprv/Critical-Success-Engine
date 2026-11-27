@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { PlayerLoop, Task, TaskStatus } from "@cse/task";
+import { PlayerLoop, Task, ETaskStatus } from "@cse/task";
 import { CreateRegistry, Harness } from "./Harness";
 import { SyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -14,7 +14,7 @@ describe( "the engine's tasks", () => {
 		const done = tracker.Begin( ( token ) => sent.push( token ) );
 		expect( done.IsCompleted ).toBe( false );
 		tracker.Acknowledge( sent[0]! );
-		expect( done.Status ).toBe( TaskStatus.Succeeded );
+		expect( done.Status ).toBe( ETaskStatus.Succeeded );
 		tracker.Acknowledge( 999 ); // an unknown token: nothing
 	} );
 

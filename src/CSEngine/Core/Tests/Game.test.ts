@@ -22,7 +22,7 @@ import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import {
 	Coin,
-	CoinHuntState,
+	ECoinHuntState,
 	FallRespawn,
 	GameRules,
 } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
@@ -453,7 +453,7 @@ describe( "Coin Hunt scripts", () => {
 		const { rules } = Game( 30 );
 		expect( rules.Total ).toBe( 2 );
 		expect( rules.TimeLeft ).toBe( 30 );
-		expect( rules.State ).toBe( CoinHuntState.Playing );
+		expect( rules.State ).toBe( ECoinHuntState.Playing );
 	} );
 
 	it(
@@ -463,9 +463,9 @@ describe( "Coin Hunt scripts", () => {
 			const { t, rules } = Game();
 			rules.TimeLeft = 45;
 			rules.Collect();
-			expect( rules.State ).toBe( CoinHuntState.Playing );
+			expect( rules.State ).toBe( ECoinHuntState.Playing );
 			rules.Collect();
-			expect( rules.State ).toBe( CoinHuntState.Won );
+			expect( rules.State ).toBe( ECoinHuntState.Won );
 			expect( t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toBe(
 					"All coins collected in 15.0 s! Press R to play again.",
@@ -520,7 +520,7 @@ describe( "Coin Hunt scripts", () => {
 			expect( rules.TimeLeft ).toBeCloseTo( 50 );
 			rules.TimeLeft = 0.5;
 			t.Frame( 1 );
-			expect( rules.State ).toBe( CoinHuntState.Lost );
+			expect( rules.State ).toBe( ECoinHuntState.Lost );
 			expect( t.uiMessages( EUiMsg.Toast ).at( -1 )!["message"] )
 				.toBe( "Time's up! Press R to try again." );
 			t.Frame( 5 );
@@ -537,7 +537,7 @@ describe( "Coin Hunt scripts", () => {
 			expect( t.scenes.Load ).not.toHaveBeenCalled();
 			t.Release( "KeyR" );
 
-			rules.State = CoinHuntState.Lost;
+			rules.State = ECoinHuntState.Lost;
 			t.Press( "KeyR" );
 			t.Frame();
 			expect( t.scenes.Load ).toHaveBeenCalledWith( "test" );
@@ -547,7 +547,7 @@ describe( "Coin Hunt scripts", () => {
 	it( "Restart with no current scene does nothing", () => {
 		const { t, rules } = Game();
 		t.scenes.CurrentSceneId = null;
-		rules.State = CoinHuntState.Won;
+		rules.State = ECoinHuntState.Won;
 		t.Press( "KeyR" );
 		t.Frame();
 		expect( t.scenes.Load ).not.toHaveBeenCalled();
@@ -578,11 +578,11 @@ describe( "Coin Hunt scripts", () => {
 			// nothing changed (the clock still reads 60.0)
 			expect( UiCommands ).toHaveLength( 3 );
 
-			rules.State = CoinHuntState.Won;
+			rules.State = ECoinHuntState.Won;
 			t.Frame();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( hud( "Time", "YOU WIN - R to restart" ) );
-			rules.State = CoinHuntState.Lost;
+			rules.State = ECoinHuntState.Lost;
 			t.Frame();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( hud( "Time", "TIME'S UP - R to restart" ) );

@@ -12,12 +12,15 @@
 //  - it can wait in frames and game time (the engine's PlayerLoop), not timers;
 //  - it can be canceled (CancellationToken).
 
-export const enum TaskStatus {
+export const enum ETaskStatus {
 	Pending = 0,
 	Succeeded = 1,
 	Faulted = 2,
 	Canceled = 3,
 }
+
+/** @deprecated Use ETaskStatus. */
+export { ETaskStatus as TaskStatus };
 
 /** What a canceled task rejects with. */
 export class OperationCanceledError extends Error {
@@ -36,7 +39,7 @@ function IsThenable( value: unknown ): value is PromiseLike<unknown> {
 }
 
 export class Task<T = void> implements Promise<T> {
-	private _status = TaskStatus.Pending;
+	private _status = ETaskStatus.Pending;
 
 	private _value: T | undefined = undefined;
 
@@ -51,12 +54,12 @@ export class Task<T = void> implements Promise<T> {
 		return "Task";
 	}
 
-	public get Status(): TaskStatus {
+	public get Status(): ETaskStatus {
 		return this._status;
 	}
 
 	public get IsCompleted(): boolean {
-		return this._status !== TaskStatus.Pending;
+		return this._status !== ETaskStatus.Pending;
 	}
 
 	/**
@@ -64,10 +67,10 @@ export class Task<T = void> implements Promise<T> {
 	 * still pending.
 	 */
 	public get Result(): T {
-		if ( this._status === TaskStatus.Succeeded ) {
+		if ( this._status === ETaskStatus.Succeeded ) {
 			return this._value as T;
 		}
-		if ( this._status === TaskStatus.Pending ) {
+		if ( this._status === ETaskStatus.Pending ) {
 			throw new Error( "The task has not completed" );
 		}
 		throw this._error;
@@ -83,7 +86,7 @@ export class Task<T = void> implements Promise<T> {
 	 * with the task.
 	 */
 	public OnCompleted( continuation: Continuation<T> ): void {
-		if ( this._status !== TaskStatus.Pending ) {
+		if ( this._status !== ETaskStatus.Pending ) {
 			continuation( this );
 		}
 		else if ( !this._first ) {
@@ -105,7 +108,7 @@ export class Task<T = void> implements Promise<T> {
 		const next = new Task<TResult1 | TResult2>();
 
 		this.OnCompleted( ( task ) => {
-			const handler = task._status === TaskStatus.Succeeded
+			const handler = task._status === ETaskStatus.Succeeded
 				? onFulfilled
 				: onRejected;
 
@@ -116,14 +119,14 @@ export class Task<T = void> implements Promise<T> {
 			try {
 				next.Adopt(
 					( handler as ( value: unknown ) => unknown )(
-						task._status === TaskStatus.Succeeded
+						task._status === ETaskStatus.Succeeded
 							? task._value
 							: task._error,
 					),
 				);
 			}
 			catch ( error ) {
-				next.Settle( TaskStatus.Faulted, undefined, error );
+				next.Settle( ETaskStatus.Faulted, undefined, error );
 			}
 		} );
 		return next;
@@ -155,17 +158,17 @@ export class Task<T = void> implements Promise<T> {
 	 * The engine's sources call this (TaskCompletionSource); returns whether it
 	 * did.
 	 */
-	public Settle( status: TaskStatus, value: unknown, error: unknown ): boolean {
+	public Settle( status: ETaskStatus, value: unknown, error: unknown ): boolean {
 		return this._Settle( status, value, error );
 	}
 
 	/** @deprecated Use Settle. */
 	public _Settle(
-		status: TaskStatus,
+		status: ETaskStatus,
 		value: unknown,
 		error: unknown,
 	): boolean {
-		if ( this._status !== TaskStatus.Pending ) {
+		if ( this._status !== ETaskStatus.Pending ) {
 			return false;
 		}
 		this._status = status;
@@ -192,7 +195,7 @@ export class Task<T = void> implements Promise<T> {
 	/** @deprecated Use Adopt. */
 	public _Adopt( value: unknown ): void {
 		if ( !IsThenable( value ) ) {
-			this.Settle( TaskStatus.Succeeded, value, undefined );
+			this.Settle( ETaskStatus.Succeeded, value, undefined );
 		}
 		else if ( value instanceof Task ) {
 			( value as Task<unknown> ).OnCompleted(
@@ -206,12 +209,12 @@ export class Task<T = void> implements Promise<T> {
 		else {
 			value.then(
 				( result ) => this.Settle(
-					TaskStatus.Succeeded,
+					ETaskStatus.Succeeded,
 					result,
 					undefined,
 				),
 				( error: unknown ) => this.Settle(
-					TaskStatus.Faulted,
+					ETaskStatus.Faulted,
 					undefined,
 					error,
 				),
@@ -223,20 +226,20 @@ export class Task<T = void> implements Promise<T> {
 
 	public static FromResult<T>( value: T ): Task<T> {
 		const task = new Task<T>();
-		task.Settle( TaskStatus.Succeeded, value, undefined );
+		task.Settle( ETaskStatus.Succeeded, value, undefined );
 		return task;
 	}
 
 	public static FromError<T = never>( error: unknown ): Task<T> {
 		const task = new Task<T>();
-		task.Settle( TaskStatus.Faulted, undefined, error );
+		task.Settle( ETaskStatus.Faulted, undefined, error );
 		return task;
 	}
 
 	public static FromCanceled<T = never>(): Task<T> {
 		const task = new Task<T>();
 		task.Settle(
-			TaskStatus.Canceled,
+			ETaskStatus.Canceled,
 			undefined,
 			new OperationCanceledError(),
 		);
@@ -273,16 +276,16 @@ export class Task<T = void> implements Promise<T> {
 		let left = tasks.length;
 
 		if ( left === 0 ) {
-			all.Settle( TaskStatus.Succeeded, values, undefined );
+			all.Settle( ETaskStatus.Succeeded, values, undefined );
 		}
 		tasks.forEach( ( task, index ) => task.OnCompleted( ( done ) => {
-			if ( done._status !== TaskStatus.Succeeded ) {
+			if ( done._status !== ETaskStatus.Succeeded ) {
 				all.Settle( done._status, undefined, done._error );
 				return;
 			}
 			values[index] = done._value as T;
 			if ( --left === 0 ) {
-				all.Settle( TaskStatus.Succeeded, values, undefined );
+				all.Settle( ETaskStatus.Succeeded, values, undefined );
 			}
 		} ) );
 		return all;
@@ -422,20 +425,20 @@ export class TaskCompletionSource<T = void> {
 
 	public TrySetResult( value: T ): boolean {
 		return this.CompleteIfSettledInternal(
-			this.Task.Settle( TaskStatus.Succeeded, value, undefined ),
+			this.Task.Settle( ETaskStatus.Succeeded, value, undefined ),
 		);
 	}
 
 	public TrySetError( error: unknown ): boolean {
 		return this.CompleteIfSettledInternal(
-			this.Task.Settle( TaskStatus.Faulted, undefined, error ),
+			this.Task.Settle( ETaskStatus.Faulted, undefined, error ),
 		);
 	}
 
 	public TrySetCanceled(): boolean {
 		return this.CompleteIfSettledInternal(
 			this.Task.Settle(
-				TaskStatus.Canceled,
+				ETaskStatus.Canceled,
 				undefined,
 				new OperationCanceledError(),
 			),

@@ -21,7 +21,7 @@ import type {
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import {
 	Coin,
-	CoinHuntState,
+	ECoinHuntState,
 	GameRules,
 } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import {
@@ -1159,7 +1159,7 @@ describe( "GameLogicRuntime", () => {
 			expect( coins() ).toHaveLength( 9 );
 			expect( game().Total ).toBe( 9 );
 			expect( game().Collected ).toBe( 0 );
-			expect( game().State ).toBe( CoinHuntState.Playing );
+			expect( game().State ).toBe( ECoinHuntState.Playing );
 		} );
 
 		it(
@@ -1205,7 +1205,7 @@ describe( "GameLogicRuntime", () => {
 					touch( coin.Id );
 				}
 
-				expect( game().State ).toBe( CoinHuntState.Won );
+				expect( game().State ).toBe( ECoinHuntState.Won );
 				expect( game().Collected ).toBe( 9 );
 				expect(
 					harness.UiMessages( EUiMsg.Toast )
@@ -1219,7 +1219,7 @@ describe( "GameLogicRuntime", () => {
 				harness.render.Receive(
 					{ type: ERenderMsg.FrameRequest, frameId: 1 },
 				);
-				expect( game().State ).toBe( CoinHuntState.Won );
+				expect( game().State ).toBe( ECoinHuntState.Won );
 			},
 		);
 
@@ -1232,7 +1232,7 @@ describe( "GameLogicRuntime", () => {
 				harness.render.Receive(
 					{ type: ERenderMsg.FrameRequest, frameId: 1 },
 				);
-				expect( game().State ).toBe( CoinHuntState.Lost );
+				expect( game().State ).toBe( ECoinHuntState.Lost );
 
 				const oldGame = game();
 				harness.runtime.HandleInput( { kind: 0, code: "KeyR" } );
@@ -1242,7 +1242,7 @@ describe( "GameLogicRuntime", () => {
 				await harness.Pump();
 
 				expect( game() ).not.toBe( oldGame );
-				expect( game().State ).toBe( CoinHuntState.Playing );
+				expect( game().State ).toBe( ECoinHuntState.Playing );
 				expect( game().Collected ).toBe( 0 );
 				expect( coins() ).toHaveLength( 9 );
 			},

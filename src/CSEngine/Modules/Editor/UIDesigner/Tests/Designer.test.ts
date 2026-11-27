@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { EAnchorMode as AnchorKind } from "@cse/ui";
-import { DesignerController, DesignerMode } from "../Source/DesignerController";
+import { DesignerController, EDesignerMode } from "../Source/DesignerController";
 import { NewLayout, SerializeLayout, EWidgetType } from "@cse/ui";
 
 const names = (designer: DesignerController) => designer.Hierarchy.map((h) => `${"  ".repeat(h.Depth)}${h.Node.Name}`);
@@ -284,17 +284,17 @@ describe("DesignerController: files, undo, modes", () => {
 	it("Preview / Design mode switch, reported once per change; keys are ignored while previewing", () => {
 		const designer = new DesignerController();
 		designer.Add(EWidgetType.Button);
-		const modes: DesignerMode[] = [];
+		const modes: EDesignerMode[] = [];
 		designer.Events.On("mode-change", (mode) => modes.push(mode));
-		designer.SetMode(DesignerMode.Preview);
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		designer.KeyDown("Delete");
 		expect(designer.Find("Button1")).toBeDefined();
-		designer.SetMode(DesignerMode.Simulate);
+		designer.SetMode(EDesignerMode.Simulate);
 		designer.KeyDown("Delete");
 		expect(designer.Find("Button1")).toBeDefined();
-		designer.SetMode(DesignerMode.Design);
-		expect(modes).toEqual([DesignerMode.Preview, DesignerMode.Simulate, DesignerMode.Design]);
+		designer.SetMode(EDesignerMode.Design);
+		expect(modes).toEqual([EDesignerMode.Preview, EDesignerMode.Simulate, EDesignerMode.Design]);
 	});
 });
 
@@ -307,7 +307,7 @@ describe("DesignerController: edge keys", () => {
 		designer.Select("Root");
 		designer.KeyDown("Escape");
 		expect(designer.SelectedName).toBeNull();
-		expect(designer.Mode).toBe(DesignerMode.Design);
+		expect(designer.Mode).toBe(EDesignerMode.Design);
 	});
 });
 

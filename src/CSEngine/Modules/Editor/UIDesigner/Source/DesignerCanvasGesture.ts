@@ -3,7 +3,7 @@
 
 import { UsePointerTracking } from "@cse/ui";
 import { ref } from "vue";
-import { DesignerMode, type DesignerController, type EDesignerDragHandle } from "./DesignerController";
+import { EDesignerMode, type DesignerController, type EDesignerDragHandle } from "./DesignerController";
 
 export function UseCanvasGesture(designer: DesignerController, scale: () => number) {
 	const track = UsePointerTracking();
@@ -11,7 +11,7 @@ export function UseCanvasGesture(designer: DesignerController, scale: () => numb
 
 	/** Press: select. Drag: move, or resize from a handle. The whole drag is one undo step. */
 	function OnCanvasPointerDown(event: PointerEvent): void {
-		if (designer.Mode !== DesignerMode.Design || event.button !== 0) return;
+		if (designer.Mode !== EDesignerMode.Design || event.button !== 0) return;
 		const target = event.target as Element;
 		// A sash belongs to the split, not to the widget drag.
 		if (target.closest(".win-splitter") !== null) return;

@@ -7,7 +7,7 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import { h, nextTick, reactive } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "@cse/ui";
-import { DesignerMode, type DesignerController } from "../Source/DesignerController";
+import { EDesignerMode, type DesignerController } from "../Source/DesignerController";
 import { CreateNode, DefaultTailwindTheme, EGraphNodeKind, NewLayout, RememberedTheme, SerializeLayout, EWidgetType, EWinKit, EWinTheme, type ToolTheme } from "@cse/ui";
 import { UiScript, CSUiScriptRegistry } from "@cse/ui";
 import WinDesigner from "../Source/WinDesigner.vue";
@@ -484,20 +484,20 @@ describe("WinDesigner: menus, files, keys", () => {
 		await menu(1, "Redo");
 		expect(designer.Find("Button2")).toBeUndefined();
 		await menu(2, "Preview");
-		expect(designer.Mode).toBe(DesignerMode.Preview);
+		expect(designer.Mode).toBe(EDesignerMode.Preview);
 		await menu(2, "Design");
 		expect(wrapper.findAll(".win-designer__toolbar .win-toolbar__button").map((b) => b.text())).toEqual(["Design", "Preview", "Simulate"]);
 		expect(wrapper.get(".win-designer__menu").element.nextElementSibling).toBe(wrapper.get(".win-designer__bar").element);
 		expect(wrapper.get(".win-designer__bar").find(".win-menubar").exists()).toBe(false);
 		await wrapper.get('[data-view="nodes"]').trigger("click");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Preview")!.trigger("click");
-		expect(designer.Mode).toBe(DesignerMode.Preview);
+		expect(designer.Mode).toBe(EDesignerMode.Preview);
 		expect(wrapper.get('[data-view="canvas"]').attributes("aria-pressed")).toBe("true");
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Design")!.trigger("click");
-		expect(designer.Mode).toBe(DesignerMode.Design);
+		expect(designer.Mode).toBe(EDesignerMode.Design);
 		await wrapper.get('[data-view="nodes"]').trigger("click");
 		await menu(2, "Simulate");
-		expect(designer.Mode).toBe(DesignerMode.Simulate);
+		expect(designer.Mode).toBe(EDesignerMode.Simulate);
 		expect(wrapper.get('[data-view="canvas"]').attributes("aria-pressed")).toBe("true");
 		expect(wrapper.find(".win-designer__transport").exists()).toBe(true);
 		await wrapper.findAll(".win-designer__toolbar .win-toolbar__button").find((b) => b.text() === "Simulate")!.trigger("click");
@@ -638,7 +638,7 @@ describe("WinDesigner: preview", () => {
 		layout.Script = "Greeter";
 		layout.Root.Children!.push(CreateNode(EWidgetType.Button, "Button1", 16, 16));
 		const { wrapper, designer } = Mount({ layout });
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.find(".win-layout--design").exists()).toBe(false);
 		await wrapper.get('.win-designer__canvas [data-name="Button1"] button').trigger("keydown", { code: "Enter" });
@@ -652,7 +652,7 @@ describe("WinDesigner: preview", () => {
 		await nextTick();
 		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(["Button1.click", "closed: Cancel"]);
 
-		designer.SetMode(DesignerMode.Design);
+		designer.SetMode(EDesignerMode.Design);
 		await nextTick();
 		expect(wrapper.find(".win-layout--design").exists()).toBe(true);
 		expect(wrapper.get('.win-designer__canvas [data-name="Button1"] button').text()).toBe("Button");
@@ -663,7 +663,7 @@ describe("WinDesigner: preview", () => {
 		const layout = NewLayout("x");
 		layout.Script = "Nobody";
 		const { wrapper, designer } = Mount({ layout, scripts: undefined });
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.findAll(".win-designer__log li").map((l) => l.text())).toEqual(['Script "Nobody" is not registered: previewing without it']);
 		wrapper.unmount();
@@ -795,7 +795,7 @@ describe("WinDesigner: play", () => {
 
 	it("preview mode keeps the canvas weight when side panels are pruned", async () => {
 		const { wrapper, designer } = Mount();
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		const root = (wrapper.vm as unknown as { $: { setupState: { displayRoot: { Props: Record<string, unknown>; Children: { Name: string; }[]; }; }; }; }).$.setupState.displayRoot;
 		expect(root.Children!.map((child) => child.Name)).toEqual(["center", "properties"]);
@@ -1146,7 +1146,7 @@ describe("WinDesigner: dock shell", () => {
 		expect(wrapper.find('[data-dock="properties"]').exists()).toBe(false);
 		expect(wrapper.find('[data-dock="center"]').exists()).toBe(true);
 		await layoutMenu(wrapper, "Floating");
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		const root = (wrapper.vm as unknown as { $: { setupState: { dockRoot: DockItem; }; }; }).$.setupState.dockRoot;
@@ -1157,31 +1157,31 @@ describe("WinDesigner: dock shell", () => {
 			{ Name: "center", Type: "panel", Props: { Title: "Canvas" } },
 			{ Name: "properties", Type: "panel", Props: { Title: "Properties" } },
 		];
-		designer.SetMode(DesignerMode.Design);
+		designer.SetMode(EDesignerMode.Design);
 		await nextTick();
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		expect(wrapper.find('[data-dock="center"]').exists()).toBe(true);
 		root.Children = [{ Name: "palette", Type: "panel", Props: { Title: "Palette" } }];
-		designer.SetMode(DesignerMode.Design);
+		designer.SetMode(EDesignerMode.Design);
 		await nextTick();
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(true);
 		root.Type = "split";
 		root.Props = { Axis: "horizontal" };
 		delete root.Children;
-		designer.SetMode(DesignerMode.Design);
+		designer.SetMode(EDesignerMode.Design);
 		await nextTick();
-		designer.SetMode(DesignerMode.Preview);
+		designer.SetMode(EDesignerMode.Preview);
 		await nextTick();
 		expect(wrapper.find('[data-dock="palette"]').exists()).toBe(false);
 		root.Name = "properties";
 		root.Type = "panel";
 		root.Props = { Title: "Properties" };
 		(wrapper.vm as unknown as { $: { setupState: { centerView: string; }; }; }).$.setupState.centerView = "code";
-		designer.SetMode(DesignerMode.Design);
+		designer.SetMode(EDesignerMode.Design);
 		await nextTick();
 		expect(wrapper.find('[data-dock="properties"]').exists()).toBe(true);
 		wrapper.unmount();

@@ -4,8 +4,16 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	CancellationToken, CancellationTokenSource, OperationCanceledError,
-	PlayerLoop, Task, TaskCompletionSource, TaskStatus,
+	PlayerLoop, Task, TaskCompletionSource, ETaskStatus,
+	TaskStatus as LegacyTaskStatus,
 } from "../Source/Index.ts";
+
+it( "exports the canonical task status with the established alias", () => {
+	expect( ETaskStatus.Succeeded ).toBe( LegacyTaskStatus.Succeeded );
+	expect( ETaskStatus.Pending ).toBe( LegacyTaskStatus.Pending );
+	expect( ETaskStatus.Faulted ).toBe( LegacyTaskStatus.Faulted );
+	expect( ETaskStatus.Canceled ).toBe( LegacyTaskStatus.Canceled );
+} );
 
 describe( "Task: a Promise to everything that expects one", () => {
 	it( "routes canonical completion through the established hooks", () => {
@@ -17,7 +25,7 @@ describe( "Task: a Promise to everything that expects one", () => {
 
 		expect( adopt ).toHaveBeenCalledWith( 42 );
 		expect( settle ).toHaveBeenCalledWith(
-			TaskStatus.Succeeded, 42, undefined,
+			ETaskStatus.Succeeded, 42, undefined,
 		);
 
 		const source = new CancellationTokenSource();
@@ -126,17 +134,17 @@ describe( "Task: what a Promise can't do", () => {
 
 	it( "tells its state, its result and its error without awaiting", () => {
 		const source = new TaskCompletionSource<number>();
-		expect( source.Task.Status ).toBe( TaskStatus.Pending );
+		expect( source.Task.Status ).toBe( ETaskStatus.Pending );
 		expect( source.Task.IsCompleted ).toBe( false );
 		expect( () => source.Task.Result ).toThrow( "not completed" );
 		expect( source.TrySetResult( 4 ) ).toBe( true );
 		expect( source.TrySetResult( 5 ) ).toBe( false ); // once only
 		expect( source.TrySetError( new Error() ) ).toBe( false );
-		expect( source.Task.Status ).toBe( TaskStatus.Succeeded );
+		expect( source.Task.Status ).toBe( ETaskStatus.Succeeded );
 		expect( source.Task.Result ).toBe( 4 );
 
 		const failed = Task.FromError( new Error( "bad" ) );
-		expect( failed.Status ).toBe( TaskStatus.Faulted );
+		expect( failed.Status ).toBe( ETaskStatus.Faulted );
 		expect( ( failed.Error as Error ).message ).toBe( "bad" );
 		expect( () => failed.Result ).toThrow( "bad" );
 		failed.catch( () => {
@@ -192,12 +200,12 @@ describe( "cancellation", () => {
 			expect( late ).toHaveBeenCalled();
 
 			const source = new TaskCompletionSource<number>( token );
-			expect( source.Task.Status ).toBe( TaskStatus.Canceled );
+			expect( source.Task.Status ).toBe( ETaskStatus.Canceled );
 			await expect( source.Task ).rejects
 				.toBeInstanceOf( OperationCanceledError );
 			expect( CancellationToken.None.IsCancellationRequested )
 				.toBe( false );
-			expect( Task.FromCanceled().Status ).toBe( TaskStatus.Canceled );
+			expect( Task.FromCanceled().Status ).toBe( ETaskStatus.Canceled );
 			Task.FromCanceled().catch( () => {
 			} );
 		},
@@ -270,7 +278,7 @@ describe( "the player loop: waiting in frames and game time", () => {
 			expect( loop.Pending ).toBe( 0 );
 			// an already canceled token: canceled at once
 			expect( Task.NextFrame( tokens.Token, loop ).Status )
-				.toBe( TaskStatus.Canceled );
+				.toBe( ETaskStatus.Canceled );
 			Task.NextFrame( tokens.Token, loop ).catch( () => {
 			} );
 		},
