@@ -29,10 +29,10 @@ import { DesignerController, DesignerMode } from "./DesignerController";
 import type { ProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
 import { PropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
-import { UiDocument } from "@cse/ui";
-import { UiScriptRegistry } from "@cse/ui";
+import { CSUiDocument } from "@cse/ui";
+import { CSUiScriptRegistry } from "@cse/ui";
 import { UseDesignerPreview } from "./DesignerPreview";
-import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type WidgetRegistry } from "@cse/ui";
+import { BuiltInWidgets, GroupOf, PaletteOrder, ToolkitGroup, type CSWidgetRegistry } from "@cse/ui";
 import { WinDialogHost } from "@cse/ui";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { WinLayoutView } from "@cse/ui";
@@ -48,10 +48,10 @@ import { UseCanvasGesture } from "./DesignerCanvasGesture";
 import { UseDesignerTheme } from "./DesignerTheme";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: FUiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: FMenuItem[]; embeddedTheme?: FToolTheme; browseProjectOnly?: boolean; }>();
+const props = defineProps<{ layout?: FUiLayout; scripts?: CSUiScriptRegistry; widgets?: CSWidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: FMenuItem[]; embeddedTheme?: FToolTheme; browseProjectOnly?: boolean; }>();
 const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
-const registry = props.scripts ?? new UiScriptRegistry();
+const registry = props.scripts ?? new CSUiScriptRegistry();
 const widgets = props.widgets ?? BuiltInWidgets;
 const designer = UseControl(props.controller ?? new DesignerController(props.layout, widgets));
 defineExpose({ designer });
@@ -317,8 +317,8 @@ async function UseThemeInGame(): Promise<void> {
 //#region preview
 
 /** A fresh view of the layout. Built on each edit: a computed would rebuild twice and the sash would talk to the copy nobody is listening to. */
-function OpenDesign(): UiDocument {
-	const doc = new UiDocument(JSON.parse(SerializeLayout(designer.Layout)) as FUiLayout, { Widgets: widgets });
+function OpenDesign(): CSUiDocument {
+	const doc = new CSUiDocument(JSON.parse(SerializeLayout(designer.Layout)) as FUiLayout, { Widgets: widgets });
 	doc.Events.On("widget-event", (name, event, args) => {
 		if (event !== "weights") return;
 		designer.SetProp(name, "Weights", args[0] as number[]);

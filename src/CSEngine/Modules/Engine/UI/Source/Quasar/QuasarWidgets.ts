@@ -4,7 +4,7 @@
 import { UseControl } from "../Core/UseControl";
 import type { JsonValue } from "../Documents/Json";
 import type { FPropDefinition, PropKind, FWidgetDefinition } from "../Documents/Widgets";
-import { QuasarController } from "./QuasarController";
+import { CSQuasarController } from "./QuasarController";
 import { QuasarComponentTable } from "./QuasarTable.generated";
 import type { FQuasarComponentRow } from "./QuasarTypes";
 import { QuasarView } from "./QuasarView";
@@ -48,7 +48,7 @@ export function QuasarWidget(row: FQuasarComponentRow): FWidgetDefinition {
 		OpenProps: true,
 		Slots: [...row.Slots],
 		...(row.Children ? { Children: row.Children } : {}),
-		CreateController: (node) => UseControl(new QuasarController(row, node.Props, node.Content ?? row.Text ?? "")),
+		CreateController: (node) => UseControl(new CSQuasarController(row, node.Props, node.Content ?? row.Text ?? "")),
 		Component: QuasarView,
 	};
 }

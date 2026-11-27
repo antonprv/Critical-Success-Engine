@@ -3,8 +3,8 @@
 
 import type { CSControlBase } from "../Core/ControlBase";
 import { Actions } from "../Documents/Graph";
-import type { UiDocument } from "../Documents/UiDocument";
-import type { UiManager } from "../Documents/UiManager";
+import type { CSUiDocument } from "../Documents/UiDocument";
+import type { CSUiManager } from "../Documents/UiManager";
 import { UiChannel, type UiChannels, type UiCommand } from "./GameUi";
 import { Task } from "@cse/task";
 import type { JsonValue } from "../Documents/Json";
@@ -52,7 +52,7 @@ export class UiHostBridge {
 	private readonly _subscriptions: (() => void)[] = [];
 	private _disposed = false;
 
-	public constructor(private readonly _manager: UiManager, private readonly _channels: UiChannels) {
+	public constructor(private readonly _manager: CSUiManager, private readonly _channels: UiChannels) {
 		this._subscriptions.push(_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as UiCommand)));
 		this._subscriptions.push(_manager.Events.On("shown", (id, document) => {
 			for (const listen of this._listens) if (listen.id === id) this.AttachInternal(listen, document);
@@ -142,13 +142,13 @@ export class UiHostBridge {
 		}
 	}
 
-	private ShownInternal(id: string): UiDocument {
+	private ShownInternal(id: string): CSUiDocument {
 		const document = this._manager.Get(id);
 		if (!document) throw new Error(`UI document "${id}" is not shown`);
 		return document;
 	}
 
-	private AttachInternal(listen: Listen, document: UiDocument): void {
+	private AttachInternal(listen: Listen, document: CSUiDocument): void {
 		document.On(listen.widget, listen.event, (...args) => {
 			this._channels.Post(UiChannel, { op: "event", ...listen, args: args.map(Portable) });
 		});

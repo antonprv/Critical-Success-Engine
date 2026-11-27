@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType, type VNode } from "vue";
 import type { FLayoutNode } from "../Documents/Layout";
-import type { UiDocument } from "../Documents/UiDocument";
+import type { CSUiDocument } from "../Documents/UiDocument";
 import { PanelShown, SlotNodes, CSSplitController } from "../Controls/SplitController";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { UseControl } from "../Core/UseControl";
@@ -10,7 +10,7 @@ import { UseControl } from "../Core/UseControl";
 type Hideable = { Events?: { On: (event: string, handler: () => void) => () => void; }; };
 
 /** A split stays only while one of its panels is still open. An empty split leaves no gap. */
-function BranchShown(document: UiDocument, node: FLayoutNode): boolean {
+function BranchShown(document: CSUiDocument, node: FLayoutNode): boolean {
 	if (node.Type === "split") return (node.Children ?? []).some((child) => BranchShown(document, child));
 	return PanelShown(document.Find(node.Name)?.Controller ?? null);
 }
@@ -24,7 +24,7 @@ export default defineComponent({
 	props: {
 		node: { type: Object as PropType<FLayoutNode>, required: true },
 		controller: { type: Object as PropType<CSSplitController>, required: true },
-		document: { type: Object as PropType<UiDocument>, required: true },
+		document: { type: Object as PropType<CSUiDocument>, required: true },
 	},
 	setup(props, { slots }) {
 		const c = UseControl(props.controller);

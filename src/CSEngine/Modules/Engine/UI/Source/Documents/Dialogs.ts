@@ -6,7 +6,7 @@ import { EMessageBoxButtons, CSMessageBoxController, EMessageBoxIcon, type EMess
 import { UseControl } from "../Core/UseControl";
 import type { DialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
-import { UiDocument, type FUiDocumentOptions } from "./UiDocument";
+import { CSUiDocument, type FUiDocumentOptions } from "./UiDocument";
 import { TaskCompletionSource, type Task } from "@cse/task";
 
 export { DialogResult, DialogResults } from "./DialogResult";
@@ -14,7 +14,7 @@ export { DialogResult, DialogResults } from "./DialogResult";
 /** One modal on screen: a layout shown with ShowDialog, or a message box. */
 export interface FOpenDialog {
 	Id: number;
-	Document: UiDocument | null;
+	Document: CSUiDocument | null;
 	MessageBox: CSMessageBoxController | null;
 }
 
@@ -28,7 +28,7 @@ export class DialogService {
 
 	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<DialogResult> {
 		const closed = new TaskCompletionSource<DialogResult>();
-		const document = new UiDocument(layout, { ...options, Dialogs: this });
+		const document = new CSUiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });
 		document.Events.On("closed", (result) => {
 			this.RemoveInternal(entry);

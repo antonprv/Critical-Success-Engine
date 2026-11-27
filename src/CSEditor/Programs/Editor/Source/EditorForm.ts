@@ -4,7 +4,7 @@
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
 	ToolThemeIndex, ToolThemes,
-	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type UiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
+	EMessageBoxButtons, EMessageBoxResult, ParseLayout, WinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { JsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
@@ -96,7 +96,7 @@ interface ProjectProp {
  */
 export class EditorForm extends CSProgramForm {
 	private _space = "edit";
-	private _toolDocument: UiDocument | null = null;
+	private _toolDocument: CSUiDocument | null = null;
 	private _toolPluginId = "";
 	private _codePath = "";
 	private _codeOpenRequest = 0;
@@ -829,7 +829,7 @@ export class EditorForm extends CSProgramForm {
 		}
 	}
 
-	private OpenToolDialogInternal(title: string, name: string, type: string, props: Record<string, string | boolean>, width = window.innerWidth, pluginId = ""): UiDocument | null {
+	private OpenToolDialogInternal(title: string, name: string, type: string, props: Record<string, string | boolean>, width = window.innerWidth, pluginId = ""): CSUiDocument | null {
 		if (this._toolDocument && !this._toolDocument.Closed) return null;
 		const layout = BuildToolWindowLayout(title, name, type, props, Math.min(width, window.innerWidth), window.innerHeight);
 

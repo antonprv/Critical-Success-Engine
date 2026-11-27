@@ -3,7 +3,7 @@
 
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
-import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
+import { ProjectWidgets, CSUiManager, CSUiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
 import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 
@@ -63,8 +63,8 @@ export function ProgramLook(): Readonly<FProgramTheme> {
  * native side, then main(args). Returns the Vue app (the tests unmount it).
  */
 export async function StartProgram(mount: Element, page: FProgramPage): Promise<App> {
-	const scripts = new UiScriptRegistry();
-	const manager = new UiManager({ ...(page.Components ? { Widgets: ProjectWidgets(page.Components, page.ComponentsQuasar) } : {}), Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
+	const scripts = new CSUiScriptRegistry();
+	const manager = new CSUiManager({ ...(page.Components ? { Widgets: ProjectWidgets(page.Components, page.ComponentsQuasar) } : {}), Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
 		const text = page.Documents[path];
 		if (text === undefined) throw new Error(`${path} is not among the program's documents`);
 		return text;

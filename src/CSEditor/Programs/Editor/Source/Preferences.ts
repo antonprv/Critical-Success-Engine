@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type UiDocument, type CSWindowController } from "@cse/ui";
+import { DialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type CSUiDocument, type CSWindowController } from "@cse/ui";
 import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
@@ -25,7 +25,7 @@ export interface PreferencesHost {
 
 /** Code behind the two designer documents. No second rendering implementation. */
 export class Preferences {
-	public readonly Document: UiDocument;
+	public readonly Document: CSUiDocument;
 	private _busy = false;
 	private _ready = false;
 	private _dirty = false;
@@ -44,7 +44,7 @@ export class Preferences {
 	private _savedPalette: Record<string, boolean> = {};
 	private readonly _notice;
 
-	public constructor(owner: UiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: PreferencesHost) {
+	public constructor(owner: CSUiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: PreferencesHost) {
 		this._notice = owner.Dialogs!;
 		const layout = ParseLayout(_kind === "Editor" ? editorText : projectText, owner.Widgets);
 		layout.Root.Width = Math.min(_kind === "Project" ? 840 : 680, window.innerWidth - 32);

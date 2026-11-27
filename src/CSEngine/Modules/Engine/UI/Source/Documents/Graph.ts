@@ -11,7 +11,7 @@ import type { CSControlBase } from "../Core/ControlBase";
 import { watch } from "vue";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
 import type { DialogResult } from "./DialogResult";
-import type { UiDocument } from "./UiDocument";
+import type { CSUiDocument } from "./UiDocument";
 
 /** Node scripting: "when this happens, do that", stored in the layout and turned into a UiScript class on demand. */
 
@@ -236,55 +236,55 @@ export const ActionTypes = Object.keys(ActionInfos) as ActionType[];
 type Control = CSControlBase<Record<string, unknown[]>>;
 
 export const Actions = {
-	Show: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(true),
-	Hide: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(false),
-	ToggleVisible: (document: UiDocument, widget: string): void => {
+	Show: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(true),
+	Hide: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(false),
+	ToggleVisible: (document: CSUiDocument, widget: string): void => {
 		const control = document.Controller<Control>(widget);
 		control.SetVisible(!control.Visible);
 	},
-	Enable: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(true),
-	Disable: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(false),
-	EnabledFollowsCheck: (document: UiDocument, widget: string, check: string, invert: boolean): void =>
+	Enable: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(true),
+	Disable: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(false),
+	EnabledFollowsCheck: (document: CSUiDocument, widget: string, check: string, invert: boolean): void =>
 		document.Controller<Control>(widget).SetEnabled(document.Controller<CSCheckBoxController>(check).Checked !== invert),
 	/** The text a widget shows: a text box's value, a window's title, a status bar's first panel, any other label. */
-	SetText: (document: UiDocument, widget: string, text: string): void => {
+	SetText: (document: CSUiDocument, widget: string, text: string): void => {
 		const control = document.Controller<object>(widget);
 		if (control instanceof CSTextBoxController) control.SetValue(text);
 		else if (control instanceof CSStatusBarController) control.SetText(0, text);
 		else if (control instanceof CSWindowController) control.Title = text;
 		else (control as { Label: string; }).Label = text;
 	},
-	Focus: (document: UiDocument, widget: string): void => document.Controller<Control>(widget).Focus(),
-	MessageBox: (document: UiDocument, text: string, title: string): void => {
-		if (!document.Dialogs) throw new Error("This UI has no dialog service: create its UiDocument with { Dialogs }");
+	Focus: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).Focus(),
+	MessageBox: (document: CSUiDocument, text: string, title: string): void => {
+		if (!document.Dialogs) throw new Error("This UI has no dialog service: create its CSUiDocument with { Dialogs }");
 		void document.Dialogs.MessageBox(text, title);
 	},
-	CloseForm: (document: UiDocument, result: DialogResult): void => { document.Close(result); },
+	CloseForm: (document: CSUiDocument, result: DialogResult): void => { document.Close(result); },
 	/** A notification; a type Quasar knows colours it (positive, negative, warning, info, ongoing). */
 	Notify: (text: string, type = ""): void => { void GetQuasarServices().Notify(type ? { message: text, type } : text); },
 	ShowLoading: (text = ""): void => { void GetQuasarServices().ShowLoading(text ? { message: text } : {}); },
 	HideLoading: (): void => { void GetQuasarServices().HideLoading(); },
 	ToggleFullscreen: (): void => { void GetQuasarServices().ToggleFullscreen(); },
-	Navigate: (document: UiDocument, id: string): void => {
+	Navigate: (document: CSUiDocument, id: string): void => {
 		if (!document.Navigator) throw new Error("This UI has no screens to go to: show it with a UiManager");
 		void document.Navigator.Navigate(id);
 	},
-	GoBack: (document: UiDocument): void => {
+	GoBack: (document: CSUiDocument): void => {
 		if (!document.Navigator) throw new Error("This UI has no screens to go back to: show it with a UiManager");
 		void document.Navigator.Back();
 	},
 	/** Text to the clipboard (Quasar's copyToClipboard: the browser's API, else the old way). */
 	CopyToClipboard: (text: string): void => { void import("quasar/src/utils/copy-to-clipboard/copy-to-clipboard.js").then(({ default: copy }) => (copy as (text: string) => Promise<void>)(text)).catch(() => undefined); },
 	/** Text has {Name} put in first; the value is read as the variable's kind. */
-	SetVariable: (document: UiDocument, name: string, value: GraphValue): void =>
+	SetVariable: (document: CSUiDocument, name: string, value: GraphValue): void =>
 		document.SetVariable(name, typeof value === "string" ? Interpolate(value, document.Variables) : value),
-	AddToVariable: (document: UiDocument, name: string, amount: GraphValue): void => {
+	AddToVariable: (document: CSUiDocument, name: string, amount: GraphValue): void => {
 		const by = Number(typeof amount === "string" ? Interpolate(amount, document.Variables) : amount);
 		document.SetVariable(name, Number(document.Variables[name] ?? 0) + (Number.isFinite(by) ? by : 0));
 	},
 };
 
-function Execute(document: UiDocument, node: FGraphNode): void {
+function Execute(document: CSUiDocument, node: FGraphNode): void {
 	const p = node.Params;
 	// Text params show variables: "Score: {Score}".
 	const text = (key: string): string => Interpolate(p[key] as string, document.Variables);
@@ -378,7 +378,7 @@ function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean
 export class GraphRunner {
 	private readonly _subscriptions: (() => void)[] = [];
 
-	public constructor(document: UiDocument, graph: FUiGraph) {
+	public constructor(document: CSUiDocument, graph: FUiGraph) {
 		for (const node of graph.Nodes) {
 			if (node.Kind === GraphNodeKind.Event && node.Type === VariableEvent) {
 				this.WatchVariableInternal(document, graph, node);
@@ -395,7 +395,7 @@ export class GraphRunner {
 	}
 
 	/** Runs the chain now and on every change of the variable, when the test holds (Vue, synchronously: no frame to wait). */
-	private WatchVariableInternal(document: UiDocument, graph: FUiGraph, node: FGraphNode): void {
+	private WatchVariableInternal(document: CSUiDocument, graph: FUiGraph, node: FGraphNode): void {
 		const name = node.Params["Variable"] as string;
 		const compare = (node.Params["Compare"] as Compare | undefined) ?? Compare.Any;
 		const kind = graph.Variables?.find((variable) => variable.Name === name)?.Kind;

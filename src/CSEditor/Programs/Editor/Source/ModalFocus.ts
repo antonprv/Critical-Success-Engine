@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { nextTick } from "vue";
-import type { UiDocument } from "@cse/ui";
+import type { CSUiDocument } from "@cse/ui";
 
 /** Keep keyboard navigation in the active dialog and restore its invoking control. */
-export function FocusModal(dialog: UiDocument, name: string, save?: () => void): void {
+export function FocusModal(dialog: CSUiDocument, name: string, save?: () => void): void {
 	const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 	const events = new AbortController();
 	const top = (): boolean => dialog.Dialogs?.Open.at(-1)?.Document?.Id === dialog.Id;

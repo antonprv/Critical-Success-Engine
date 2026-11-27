@@ -55,7 +55,7 @@ import { IsJson, type JsonValue } from "./Json";
 import { QuasarWidgets } from "../Quasar/QuasarWidgets";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
 import type { FLayoutNode } from "./Layout";
-import type { UiDocument } from "./UiDocument";
+import type { CSUiDocument } from "./UiDocument";
 
 /** The built-in widget types. Custom types are any other string registered in a WidgetRegistry. */
 export const enum WidgetType {
@@ -226,7 +226,7 @@ export class WidgetRegistry {
 const ViewProps = {
 	node: { type: Object as PropType<FLayoutNode>, required: true },
 	controller: { type: Object as PropType<object | null>, default: null },
-	document: { type: Object as PropType<UiDocument>, required: true },
+	document: { type: Object as PropType<CSUiDocument>, required: true },
 } as const;
 
 /** A toolkit component bound to the widget's controller. */

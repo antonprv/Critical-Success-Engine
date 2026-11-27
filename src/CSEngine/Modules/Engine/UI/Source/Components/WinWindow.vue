@@ -8,10 +8,10 @@ import type { CancelableEvent } from "../Core/EventHub";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 import { PreviewShare, ZoneOf, type DockZone } from "../Documents/DockTree";
-import type { UiDocument } from "../Documents/UiDocument";
+import type { CSUiDocument } from "../Documents/UiDocument";
 import { DesktopAreaKey, WindowChromeKey, WindowManagerKey } from "./Keys";
 
-const props = defineProps<{ controller: CSWindowController; manager?: CSWindowManager; document?: UiDocument; dockId?: string; }>();
+const props = defineProps<{ controller: CSWindowController; manager?: CSWindowManager; document?: CSUiDocument; dockId?: string; }>();
 const emit = defineEmits<{
 	move: [x: number, y: number]; resize: [width: number, height: number]; "state-change": [state: EWindowState];
 	closing: [event: CancelableEvent]; close: []; activate: []; deactivate: [];

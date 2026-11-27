@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { LoadQuasarCatalog, ParseDirectiveKey, type JsonValue, type FLayoutNode, type FQuasarCatalog, type FQuasarComponentInfo, type FQuasarPropInfo, type WidgetRegistry } from "@cse/ui";
+import { LoadQuasarCatalog, ParseDirectiveKey, type JsonValue, type FLayoutNode, type FQuasarCatalog, type FQuasarComponentInfo, type FQuasarPropInfo, type CSWidgetRegistry } from "@cse/ui";
 import { computed, ref, shallowRef } from "vue";
 import type { DesignerController } from "./DesignerController";
 
@@ -9,7 +9,7 @@ import type { DesignerController } from "./DesignerController";
  * sets first), an editor by the prop's kind, the text of its default slot, the slot it goes into, its directives, and
  * the events and methods scripts and node graphs can use. A prop left unset is the component's own default.
  */
-const props = defineProps<{ designer: DesignerController; node: FLayoutNode; widgets: WidgetRegistry; }>();
+const props = defineProps<{ designer: DesignerController; node: FLayoutNode; widgets: CSWidgetRegistry; }>();
 
 const catalog = shallowRef<FQuasarCatalog | null>(null);
 void LoadQuasarCatalog().then((loaded) => { catalog.value = loaded; });

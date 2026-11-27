@@ -5,7 +5,7 @@ import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, WinKit, t
 import { AllThemes, WinTheme } from "../Core/Themes";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { CreateNode, NewLayout, ParseLayout, type FUiLayout } from "../Documents/Layout";
-import { UiDocument } from "../Documents/UiDocument";
+import { CSUiDocument } from "../Documents/UiDocument";
 import WinLayoutView from "../Documents/WinLayoutView.vue";
 import { QuasarComponentTable } from "../Quasar/QuasarTable.generated";
 import type { FQuasarComponentRow } from "../Quasar/QuasarTypes";
@@ -23,7 +23,7 @@ const only = query.get("only")?.split(",") ?? null;
 const Samples = import.meta.glob<string>("../../Content/Samples/*.ui.json", { query: "?raw", import: "default", eager: true });
 const sampleName = query.get("sample");
 const sampleText = sampleName ? Samples[`../../Content/Samples/${sampleName}.ui.json`] : undefined;
-const sample = sampleText ? new UiDocument(ParseLayout(sampleText)) : null;
+const sample = sampleText ? new CSUiDocument(ParseLayout(sampleText)) : null;
 const rows = QuasarComponentTable.filter((row) => !only || only.includes(row.Name));
 
 /**
@@ -76,7 +76,7 @@ function Layout(row: FQuasarComponentRow, state: State): FUiLayout {
 
 const cells = computed(() => (sample ? [] : rows).map((row) => ({
 	row,
-	documents: States.map((state) => ({ state, document: new UiDocument(Layout(row, state)) })),
+	documents: States.map((state) => ({ state, document: new CSUiDocument(Layout(row, state)) })),
 })));
 </script>
 

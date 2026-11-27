@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { UiDocument } from "../Documents/UiDocument";
-import type { UiManager } from "../Documents/UiManager";
+import type { CSUiDocument } from "../Documents/UiDocument";
+import type { CSUiManager } from "../Documents/UiManager";
 import { BindingName } from "./BindingNames";
 import { EngineControlsId } from "./EngineScreens";
 import type { UiChannels } from "./GameUi";
@@ -49,7 +49,7 @@ export class ControlsScreen {
 
 	/** arrange: hands over to the touch controls' arranging. */
 	public constructor(
-		private readonly _manager: UiManager,
+		private readonly _manager: CSUiManager,
 		private readonly _channels: UiChannels,
 		private readonly _input: ControlsInput = BrowserInput(),
 		private readonly _arrange: () => void = () => undefined,
@@ -74,7 +74,7 @@ export class ControlsScreen {
 		this.DrawInternal();
 	}
 
-	private WireInternal(screen: UiDocument): void {
+	private WireInternal(screen: CSUiDocument): void {
 		screen.On("Bindings", "selection-change", (indices) => { this._picked = (indices as number[])[0] ?? -1; });
 		screen.On("MainButton", "click", () => this.ListenInternal("KeyboardPrimary"));
 		screen.On("SpareButton", "click", () => this.ListenInternal("KeyboardSecondary"));

@@ -1,11 +1,11 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { onUnmounted } from "vue";
-import { DefaultToolThemeIndex, ToolThemes, WinThemeProvider, WinNativeFrame, RememberedTheme, UiDocument, ParseLayout, WinLayoutView, type CSButtonController, type CSLabelController } from "@cse/ui";
+import { DefaultToolThemeIndex, ToolThemes, WinThemeProvider, WinNativeFrame, RememberedTheme, CSUiDocument, ParseLayout, WinLayoutView, type CSButtonController, type CSLabelController } from "@cse/ui";
 import Layout from "./ProjectError.ui.json?raw";
 const props = defineProps<{ message: string; retry: () => void; choose: () => void; }>();
 const look = RememberedTheme("UIDesigner") ?? ToolThemes[DefaultToolThemeIndex]!;
-const document = new UiDocument(ParseLayout(Layout));
+const document = new CSUiDocument(ParseLayout(Layout));
 document.Controller<CSLabelController>("Details").Label = props.message;
 document.Controller<CSButtonController>("Reload").Events.On("click", props.retry);
 document.Controller<CSButtonController>("Choose").Events.On("click", props.choose);

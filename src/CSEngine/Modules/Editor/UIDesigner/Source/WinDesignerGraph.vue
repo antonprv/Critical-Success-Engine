@@ -1,14 +1,14 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import type { WidgetRegistry } from "@cse/ui";
+import type { CSWidgetRegistry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import { GenerateGraphScript } from "./GraphCodegen";
 import WinNodeEditor from "./WinNodeEditor.vue";
 
 const props = defineProps<{
 	designer: DesignerController;
-	widgets: WidgetRegistry;
+	widgets: CSWidgetRegistry;
 	showGeneratedCode: boolean;
 }>();
 const generatedCode = computed(() => GenerateGraphScript(props.designer.Layout));

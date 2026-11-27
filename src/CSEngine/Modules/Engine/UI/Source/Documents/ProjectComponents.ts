@@ -6,7 +6,7 @@ import { defineComponent, getCurrentInstance, h, ref, Suspense, type Component }
 import { UseControl } from "../Core/UseControl";
 import { EventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
-import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type FPropDefinition, type PropValue, type WidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, KindCheck, PropKind, type FPropDefinition, type PropValue, type CSWidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
 import type { FComponentBundle } from "./ComponentBundle";
 export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
@@ -39,7 +39,7 @@ function Properties(component: ProjectVue): FPropDefinition[] {
 	});
 }
 
-export function RegisterProjectComponent(widgets: WidgetRegistry, path: string, component: ProjectVue, quasar = false): void {
+export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string, component: ProjectVue, quasar = false): void {
 	const ui = component.ui;
 	if (!ui) return;
 	if (typeof ui.name !== "string" || !ui.name.trim() || typeof ui.category !== "string" || !ui.category.trim()) throw new Error(`${path}: ui.name and ui.category are required`);
@@ -66,14 +66,14 @@ export function RegisterProjectComponent(widgets: WidgetRegistry, path: string, 
 }
 
 /** Used by ordinary production imports; project components share the application's Vue runtime. */
-export function ProjectWidgets(components: Record<string, unknown>, quasar = false): WidgetRegistry {
+export function ProjectWidgets(components: Record<string, unknown>, quasar = false): CSWidgetRegistry {
 	const widgets = BuiltInWidgets.Extend();
 	for (const [path, module] of Object.entries(components)) RegisterProjectComponent(widgets, path, (module as { default: ProjectVue; }).default, quasar || (module as { Quasar?: boolean; }).Quasar === true);
 	return widgets;
 }
 
 /** Executes only project-authored modules; Node and arbitrary bare package imports are not available to a renderer. */
-export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ Widgets: WidgetRegistry; Dispose(): void; }> {
+export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ Widgets: CSWidgetRegistry; Dispose(): void; }> {
 	const widgets = BuiltInWidgets.Extend();
 	const cache = new Map<string, { exports: Record<string, unknown>; }>();
 	const needsQuasar = Object.values(bundle.Modules).some((code) => /require\(["']quasar["']\)/.test(code));

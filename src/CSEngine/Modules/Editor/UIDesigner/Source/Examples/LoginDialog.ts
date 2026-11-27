@@ -4,7 +4,7 @@
 import type { CSButtonController } from "@cse/ui";
 import type { CSStatusBarController } from "@cse/ui";
 import type { CSTextBoxController } from "@cse/ui";
-import type { ValidationContext } from "@cse/ui";
+import type { CSValidationContext } from "@cse/ui";
 import { CSUiScript, CSUiScriptRegistry } from "@cse/ui";
 /** Behaviour of LoginDialog.ui.json: widgets are found by the names they were given in the designer. */
 export class LoginDialogScript extends CSUiScript {
@@ -22,7 +22,7 @@ export class LoginDialogScript extends CSUiScript {
 			if (password.Value.length < 4) context.Error("Password", "At least 4 characters");
 		});
 		this.On("OkButton", "validated", (context) => {
-			if ((context as ValidationContext).IsValid) status.SetText(0, `Welcome, ${name.Value.trim()}!`);
+			if ((context as CSValidationContext).IsValid) status.SetText(0, `Welcome, ${name.Value.trim()}!`);
 		});
 		this.On("CancelButton", "click", () => {
 			name.SetValue("");

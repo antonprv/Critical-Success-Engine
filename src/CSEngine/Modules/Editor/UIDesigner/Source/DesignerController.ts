@@ -8,7 +8,7 @@ import type { FKeyModifiers } from "@cse/ui";
 import { AnchorMode, Reanchor } from "@cse/ui";
 import { VariableKind, type FGraphNode, type GraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
 import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
-import { BuiltInWidgets, type WidgetRegistry } from "@cse/ui";
+import { BuiltInWidgets, type CSWidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
 import { PlanClearProp, PlanSetDirective, PlanSetProp, PlanSetSlot } from "./DesignerWidgetProperties";
@@ -61,7 +61,7 @@ export class DesignerController {
 	private _graphEdits?: DesignerGraph;
 
 	/** `widgets`: the widget types this designer offers and understands (built-ins plus your own). */
-	public constructor(layout?: FUiLayout, public readonly Widgets: WidgetRegistry = BuiltInWidgets) {
+	public constructor(layout?: FUiLayout, public readonly Widgets: CSWidgetRegistry = BuiltInWidgets) {
 		this.Load(layout ?? NewLayout("Untitled"));
 	}
 

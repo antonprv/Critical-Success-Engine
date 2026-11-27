@@ -5,22 +5,22 @@ import { markRaw, reactive } from "vue";
 import { EventHub } from "../Core/EventHub";
 import type { DialogResult } from "./DialogResult";
 import type { GraphValue } from "./Graph";
-import { DialogService } from "./Dialogs";
+import { CSDialogService } from "./Dialogs";
 import { ParseLayout, type FUiLayout } from "./Layout";
 import type { UiManifest } from "./UiManifest";
-import { UiDocument, type IUiNavigator } from "./UiDocument";
-import type { UiScriptRegistry } from "./UiScript";
-import type { WidgetRegistry } from "./Widgets";
+import { CSUiDocument, type IUiNavigator } from "./UiDocument";
+import type { CSUiScriptRegistry } from "./UiScript";
+import type { CSWidgetRegistry } from "./Widgets";
 import { Task } from "@cse/task";
 
 export interface FUiManagerOptions {
 	Manifest: UiManifest;
 	/** Reads a document file (a path from the manifest) as text: fetch, a bundler glob, the file system. */
 	Load: (path: string) => Promise<string>;
-	Scripts?: UiScriptRegistry;
-	Widgets?: WidgetRegistry;
+	Scripts?: CSUiScriptRegistry;
+	Widgets?: CSWidgetRegistry;
 	/** Where modal documents go; the manager makes its own when none is given. */
-	Dialogs?: DialogService;
+	Dialogs?: CSDialogService;
 }
 
 /**
@@ -28,9 +28,9 @@ export interface FUiManagerOptions {
  * window, a game's first screen - which appears at once, as an application's window does (not growing in like the
  * windows and dialogs opened from it).
  */
-export interface FShownDocument { Id: string; Document: UiDocument; Main?: boolean; }
+export interface FShownDocument { Id: string; Document: CSUiDocument; Main?: boolean; }
 
-export type UiManagerEvents = { shown: [id: string, document: UiDocument]; hidden: [id: string]; };
+export type UiManagerEvents = { shown: [id: string, document: CSUiDocument]; hidden: [id: string]; };
 
 /**
  * What a game's scripts use to show its UI: documents by their manifest Id, loaded on first use. WinUiHost draws what
@@ -40,12 +40,12 @@ export type UiManagerEvents = { shown: [id: string, document: UiDocument]; hidde
  */
 export class UiManager {
 	public readonly Events = new EventHub<UiManagerEvents>();
-	public readonly Dialogs: DialogService;
+	public readonly Dialogs: CSDialogService;
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
 	public readonly Shown: FShownDocument[] = reactive([]);
 
 	private readonly _layouts = new Map<string, FUiLayout>();
-	private readonly _showing = new Map<string, Task<UiDocument>>();
+	private readonly _showing = new Map<string, Task<CSUiDocument>>();
 	/** Whether any document was shown yet (the first is the main one). */
 	private _shownAny = false;
 	private readonly _variables = new Map<string, Record<string, GraphValue>>();
@@ -53,7 +53,7 @@ export class UiManager {
 	private readonly _history: string[] = reactive([]);
 
 	public constructor(private readonly _options: FUiManagerOptions) {
-		this.Dialogs = _options.Dialogs ?? new DialogService();
+		this.Dialogs = _options.Dialogs ?? new CSDialogService();
 	}
 
 	public get Ids(): string[] {
@@ -64,19 +64,19 @@ export class UiManager {
 		return this.Shown.some((s) => s.Id === id);
 	}
 
-	public Get(id: string): UiDocument | null {
+	public Get(id: string): CSUiDocument | null {
 		return this.Shown.find((s) => s.Id === id)?.Document ?? null;
 	}
 
 	/** Shows a document (loading it the first time); if it is shown already, returns it. */
-	public Show(id: string): Task<UiDocument> {
+	public Show(id: string): Task<CSUiDocument> {
 		const shown = this.Get(id);
 		if (shown) return Task.FromResult(shown);
 		const pending = this._showing.get(id);
 		if (pending) return pending;
 		const showing = Task.From(this.LoadInternal(id)).then((layout) => {
 			// The document itself stays plain (its controllers are reactive already): Get returns the very object Show did.
-			const document = markRaw(new UiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
+			const document = markRaw(new CSUiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
 			// A document that closes itself (a button's DialogResult, its close box) leaves the screen.
 			document.Events.On("closed", () => this.Hide(id));
 			this.Shown.push({ Id: id, Document: document, ...this._shownAny ? {} : { Main: true } });
@@ -128,7 +128,7 @@ export class UiManager {
 	 * Goes to another screen: the current one (the last navigated to) hides, this one shows and is remembered. Moves
 	 * between screens happen one after another, in the order asked (a graph's "go there, then back" does both).
 	 */
-	public Navigate(id: string): Promise<UiDocument> {
+	public Navigate(id: string): Promise<CSUiDocument> {
 		return this.InTurnInternal(async () => {
 			const current = this._history.at(-1);
 			if (current === id) return this.Show(id);

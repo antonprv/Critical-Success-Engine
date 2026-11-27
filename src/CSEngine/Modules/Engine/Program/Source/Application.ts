@@ -3,7 +3,7 @@
 
 import { EventHub } from "@cse/core/events";
 import type { SettingsStorage } from "@cse/core/Engine/Storage/SettingsStorage";
-import { UiScript, type UiDocument, type UiManager, type UiManifest, type UiScriptRegistry } from "@cse/ui";
+import { CSUiScript, type CSUiDocument, type CSUiManager, type UiManifest, type CSUiScriptRegistry } from "@cse/ui";
 import type { IProgramNative } from "./Native";
 
 /**
@@ -31,13 +31,13 @@ export type FApplicationEvents = {
 export interface IProgramHost {
 	/** The program's documents (the manager's manifest: a form's class goes into its entry). */
 	Manifest: UiManifest;
-	Manager: UiManager;
-	Scripts: UiScriptRegistry;
+	Manager: CSUiManager;
+	Scripts: CSUiScriptRegistry;
 	Native: IProgramNative;
 	Settings: SettingsStorage;
 }
 
-/** A form class: a UiScript with no constructor arguments. */
+/** A form class: a CSUiScript with no constructor arguments. */
 export type IFormConstructor = new () => CSProgramForm;
 
 export class CSProgramApplication {
@@ -68,7 +68,7 @@ export class CSProgramApplication {
 	}
 
 	/** Shows the main form: its document, with `form` as the code behind it. When it closes, the program ends. */
-	public async Run(form: IFormConstructor, documentId: string): Promise<UiDocument> {
+	public async Run(form: IFormConstructor, documentId: string): Promise<CSUiDocument> {
 		const document = await this.ShowForm(form, documentId);
 		this._main = documentId;
 		document.Events.On("closed", () => void this.Exit());
@@ -76,7 +76,7 @@ export class CSProgramApplication {
 	}
 
 	/** Shows another form (a tool window, a dialog that isn't modal). */
-	public async ShowForm(form: IFormConstructor, documentId: string): Promise<UiDocument> {
+	public async ShowForm(form: IFormConstructor, documentId: string): Promise<CSUiDocument> {
 		const host = this.Host;
 		const entry = host.Manifest.Documents.find((d) => d.Id === documentId);
 		if (!entry) throw new Error(`The program has no UI document "${documentId}" (its Content/UI/Ui.manifest.json lists: ${host.Manifest.Documents.map((d) => d.Id).join(", ")})`);
@@ -101,7 +101,7 @@ export class CSProgramApplication {
 export const GApplication = new CSProgramApplication();
 
 /** A program's form: the code behind one of its UI documents, with the program's services. */
-export class CSProgramForm extends UiScript {
+export class CSProgramForm extends CSUiScript {
 	protected get Application(): CSProgramApplication { return GApplication; }
 	/** The program's settings (kept between runs). */
 	protected get Settings(): SettingsStorage { return GApplication.Host.Settings; }

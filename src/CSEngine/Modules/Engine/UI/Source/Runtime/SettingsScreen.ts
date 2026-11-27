@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { UiDocument } from "../Documents/UiDocument";
-import type { UiManager } from "../Documents/UiManager";
+import type { CSUiDocument } from "../Documents/UiDocument";
+import type { CSUiManager } from "../Documents/UiManager";
 import { EngineSettingsId } from "./EngineScreens";
 import type { UiChannels } from "./GameUi";
 
@@ -40,7 +40,7 @@ export class SettingsScreen {
 	private _picked = -1;
 	private readonly _off: () => void;
 
-	public constructor(private readonly _manager: UiManager, private readonly _channels: UiChannels, private readonly _openControls: () => void = () => undefined) {
+	public constructor(private readonly _manager: CSUiManager, private readonly _channels: UiChannels, private readonly _openControls: () => void = () => undefined) {
 		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.WireInternal(document); });
 	}
@@ -63,7 +63,7 @@ export class SettingsScreen {
 		this.DrawInternal();
 	}
 
-	private WireInternal(screen: UiDocument): void {
+	private WireInternal(screen: CSUiDocument): void {
 		screen.On("Settings", "selection-change", (indices) => { this._picked = (indices as number[])[0] ?? -1; });
 		screen.On("LessButton", "click", () => this.ChangeInternal(-1));
 		screen.On("MoreButton", "click", () => this.ChangeInternal(1));

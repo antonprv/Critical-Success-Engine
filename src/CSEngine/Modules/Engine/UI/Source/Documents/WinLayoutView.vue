@@ -4,7 +4,7 @@ import { HotkeyOf, IsClickThrough } from "./Layout";
 import { onBeforeUnmount, watchEffect } from "vue";
 import { SkinClass } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
-import type { UiDocument } from "./UiDocument";
+import type { CSUiDocument } from "./UiDocument";
 import WinLayoutNode from "./WinLayoutNode.vue";
 
 /**
@@ -12,7 +12,7 @@ import WinLayoutNode from "./WinLayoutNode.vue";
  * is set (controls don't react, the selected widget is outlined with resize handles).
  */
 /** `width` / `height`: the screen to lay the UI out on, in pixels; without them it fills its host. */
-const props = withDefaults(defineProps<{ document: UiDocument; design?: boolean; selected?: string | null; width?: number | null; height?: number | null; }>(), { design: false, selected: null, width: null, height: null });
+const props = withDefaults(defineProps<{ document: CSUiDocument; design?: boolean; selected?: string | null; width?: number | null; height?: number | null; }>(), { design: false, selected: null, width: null, height: null });
 
 // The layout's skin styles this view only (not, say, the designer around it).
 UseSkinStyle(() => props.document.Layout.Skin ?? null);

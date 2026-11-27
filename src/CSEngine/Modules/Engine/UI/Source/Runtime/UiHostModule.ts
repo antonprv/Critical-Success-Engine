@@ -8,7 +8,7 @@ import { RegisterProjectComponent } from "../Documents/ProjectComponents";
 import WinNativeFrame from "../Components/WinNativeFrame.vue";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { ThemeOfProject } from "../Core/ThemeMemory";
-import { UiManager, type FUiManagerOptions } from "../Documents/UiManager";
+import { CSUiManager, type FUiManagerOptions } from "../Documents/UiManager";
 import WinUiHost from "../Documents/WinUiHost.vue";
 import type { UiChannels } from "./GameUi";
 import { EngineScreens, EngineTouchId, LoadDocument, WithEngineDocuments, type EnginePage } from "./EngineScreens";
@@ -32,7 +32,7 @@ type PageEngine = ModuleInterface & {
 
 /** The UI plugin's page module: draws the project's UI documents over the game and runs the game's commands on them. */
 export default class UiHostModule extends ModuleInterface {
-	public Manager!: UiManager;
+	public Manager!: CSUiManager;
 	private _bridge!: UiHostBridge;
 	private _screens: EngineScreens | null = null;
 	private _settings!: SettingsScreen;
@@ -53,7 +53,7 @@ export default class UiHostModule extends ModuleInterface {
 			RegisterProjectComponent(widgets, path, module.default as Parameters<typeof RegisterProjectComponent>[2], module.Quasar);
 		}));
 		const documents = WithEngineDocuments({ ...engine.ProjectUi, Widgets: widgets, Load: async (path) => { await ready; return engine.ProjectUi.Load(path); } });
-		this.Manager = new UiManager(documents);
+		this.Manager = new CSUiManager(documents);
 		this._bridge = new UiHostBridge(this.Manager, engine.Channels);
 		// The engine's menu and loading screen, drawn as documents (on a page that offers them).
 		// Arrange touch: the controls screen steps aside while the touch controls are arranged, and comes back on Done.

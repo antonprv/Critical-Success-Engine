@@ -1,14 +1,14 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { CreateNode, NewLayout, UiDocument, WinLayoutView, type PropValue, type WidgetRegistry } from "@cse/ui";
+import { CreateNode, NewLayout, CSUiDocument, WinLayoutView, type PropValue, type CSWidgetRegistry } from "@cse/ui";
 const parents: Record<string, { Type: string; Props?: Record<string, PropValue>; Child?: Record<string, PropValue>; Slot?: string; }> = {
 	"q-tab": { Type: "q-tabs", Props: { "model-value": "one" }, Child: { name: "one", label: "Tab" } },
 	"q-step": { Type: "q-stepper", Props: { "model-value": 1 }, Child: { name: 1, title: "Step" } },
 	"q-timeline-entry": { Type: "q-timeline", Child: { title: "Entry", subtitle: "Today" } },
 	"q-uploader-add-trigger": { Type: "q-uploader", Slot: "header" },
 };
-const props = defineProps<{ type: string; widgets: WidgetRegistry; }>();
+const props = defineProps<{ type: string; widgets: CSWidgetRegistry; }>();
 const host = ref<HTMLElement | null>(null);
 const visible = ref(false);
 const width = ref(112);
@@ -29,7 +29,7 @@ const document = computed(() => {
 		holder.Children = [node];
 		layout.Root.Children!.push(holder);
 	} else layout.Root.Children!.push(node);
-	return new UiDocument(layout, { Widgets: props.widgets });
+	return new CSUiDocument(layout, { Widgets: props.widgets });
 });
 watch(document, (_next, previous) => previous?.Dispose());
 onMounted(() => {

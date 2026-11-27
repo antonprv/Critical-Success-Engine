@@ -9,19 +9,19 @@ import type { CSButtonController } from "../Controls/ButtonController";
 import type { CSWindowController } from "../Controls/WindowController";
 import { CancelableEvent, EventHub } from "../Core/EventHub";
 import { DialogResult } from "./DialogResult";
-import type { DialogService } from "./Dialogs";
-import { Coerce, GraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
+import type { CSDialogService } from "./Dialogs";
+import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type VariableKind } from "./Graph";
 import type { FLayoutNode, FUiLayout } from "./Layout";
-import type { UiScript, UiScriptRegistry } from "./UiScript";
-import { BuiltInWidgets, WidgetType, type WidgetRegistry } from "./Widgets";
+import type { CSUiScript, CSUiScriptRegistry } from "./UiScript";
+import { BuiltInWidgets, WidgetType, type CSWidgetRegistry } from "./Widgets";
 
 export interface FUiDocumentOptions {
 	/** Scripts the layout may name. */
-	Scripts?: UiScriptRegistry | undefined;
+	Scripts?: CSUiScriptRegistry | undefined;
 	/** Widget types the layout uses (built-ins by default). */
-	Widgets?: WidgetRegistry;
+	Widgets?: CSWidgetRegistry;
 	/** Where ShowDialog / MessageBox calls of this UI's script put their modals. */
-	Dialogs?: DialogService;
+	Dialogs?: CSDialogService;
 	/** Values of its variables to start with instead of their defaults (what the game set before it showed). */
 	Variables?: Readonly<Record<string, GraphValue>>;
 	/** Where Navigate and Back of its graph and script go (the UiManager that shows it). */
@@ -105,9 +105,9 @@ export class UiDocument {
 	public readonly Id = NextDocumentId++;
 	/** Set when the layout names a script the registry doesn't have. */
 	public readonly MissingScript: string | null = null;
-	public readonly Widgets: WidgetRegistry;
-	public readonly Scripts: UiScriptRegistry | null;
-	public readonly Dialogs: DialogService | null;
+	public readonly Widgets: CSWidgetRegistry;
+	public readonly Scripts: CSUiScriptRegistry | null;
+	public readonly Dialogs: CSDialogService | null;
 	public readonly Navigator: IUiNavigator | null;
 	/**
 	 * The document's variables (its graph declares them): reactive, so the graph, scripts and views follow them at once.
@@ -124,10 +124,10 @@ export class UiDocument {
 	private readonly _validators = new Map<string, Validator[]>();
 	private readonly _errors = reactive(new Map<string, string>());
 	private readonly _validClick = new Map<string, boolean>();
-	private readonly _script: UiScript | null = null;
+	private readonly _script: CSUiScript | null = null;
 	private _shown = false;
 	private _result: DialogResult | null = null;
-	private readonly _graph: GraphRunner | null = null;
+	private readonly _graph: CSGraphRunner | null = null;
 
 	public constructor(public readonly Layout: FUiLayout, options: FUiDocumentOptions = {}) {
 		this.Widgets = options.Widgets ?? BuiltInWidgets;
@@ -145,11 +145,11 @@ export class UiDocument {
 			else this.MissingScript = Layout.Script;
 		}
 		// The node graph runs after the script's own handlers; a button's DialogResult closes the form after both.
-		if (Layout.Graph) this._graph = new GraphRunner(this, Layout.Graph);
+		if (Layout.Graph) this._graph = new CSGraphRunner(this, Layout.Graph);
 		this.WireDialogResultsInternal(Layout.Root);
 	}
 
-	public get Script(): UiScript | null { return this._script; }
+	public get Script(): CSUiScript | null { return this._script; }
 	public get Closed(): boolean { return this._result !== null; }
 	/** How the form was closed; null while it is open. */
 	public get Result(): DialogResult | null { return this._result; }

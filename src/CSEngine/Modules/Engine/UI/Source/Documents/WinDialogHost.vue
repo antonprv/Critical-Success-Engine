@@ -1,11 +1,11 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import WinMessageBox from "../Components/WinMessageBox.vue";
-import type { DialogService } from "./Dialogs";
+import type { CSDialogService } from "./Dialogs";
 import WinLayoutView from "./WinLayoutView.vue";
 
-/** Shows the modals of a DialogService, newest on top, each blocking everything under it. */
-defineProps<{ service: DialogService; }>();
+/** Shows the modals of a CSDialogService, newest on top, each blocking everything under it. */
+defineProps<{ service: CSDialogService; }>();
 </script>
 
 <template>

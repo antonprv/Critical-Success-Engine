@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ref, shallowRef } from "vue";
-import { DialogService, SerializeLayout, UiDocument, type FUiLayout, type UiScriptRegistry, type WidgetRegistry } from "@cse/ui";
+import { CSDialogService, SerializeLayout, CSUiDocument, type FUiLayout, type CSUiScriptRegistry, type CSWidgetRegistry } from "@cse/ui";
 
-export function UseDesignerPreview(layout: () => FUiLayout, registry: UiScriptRegistry, widgets: WidgetRegistry) {
-	const preview = shallowRef<UiDocument | null>(null);
-	const previewDialogs = new DialogService();
+export function UseDesignerPreview(layout: () => FUiLayout, registry: CSUiScriptRegistry, widgets: CSWidgetRegistry) {
+	const preview = shallowRef<CSUiDocument | null>(null);
+	const previewDialogs = new CSDialogService();
 	const log = ref<string[]>([]);
 
 	function DisposePreview(): void {
@@ -20,7 +20,7 @@ export function UseDesignerPreview(layout: () => FUiLayout, registry: UiScriptRe
 			log.value = [];
 			return;
 		}
-		const document = new UiDocument(JSON.parse(SerializeLayout(layout())) as FUiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
+		const document = new CSUiDocument(JSON.parse(SerializeLayout(layout())) as FUiLayout, { Scripts: registry, Widgets: widgets, Dialogs: previewDialogs });
 		log.value = document.MissingScript ? [`Script "${document.MissingScript}" is not registered: previewing without it`] : [];
 		document.Events.On("widget-event", (name, event) => log.value.push(`${name}.${event}`));
 		document.Events.On("closed", (result) => log.value.push(`closed: ${result}`));

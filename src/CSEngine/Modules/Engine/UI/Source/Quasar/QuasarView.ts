@@ -5,8 +5,8 @@ import { camelize, capitalize, defineComponent, getCurrentInstance, h, inject, o
 import { UseKit } from "../Core/KitContext";
 import type { JsonValue } from "../Documents/Json";
 import type { FLayoutNode } from "../Documents/Layout";
-import type { UiDocument } from "../Documents/UiDocument";
-import type { QuasarController } from "./QuasarController";
+import type { CSUiDocument } from "../Documents/UiDocument";
+import type { CSQuasarController } from "./QuasarController";
 import type { FQuasarComponentRow } from "./QuasarTypes";
 import { EnsureQuasar, HasQuasar, LoadedQuasarComponent, LoadedQuasarDirective, LoadQuasarComponent, LoadQuasarDirective, QuasarRules } from "./QuasarRuntime";
 
@@ -64,13 +64,13 @@ export const QuasarView = defineComponent({
 	props: {
 		node: { type: Object as PropType<FLayoutNode>, required: true },
 		controller: { type: Object as PropType<object | null>, default: null },
-		document: { type: Object as PropType<UiDocument>, required: true },
+		document: { type: Object as PropType<CSUiDocument>, required: true },
 	},
 	setup(props, { slots }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const kit = UseKit();
 		// read at every draw: a script or the game may hand the widget's view another controller
-		const Controller = (): QuasarController => props.controller as QuasarController;
+		const Controller = (): CSQuasarController => props.controller as CSQuasarController;
 		const names = (): string[] => Object.keys(props.node.Directives ?? {}).map((key) => ParseDirectiveKey(key).Name);
 		const ready = (row: FQuasarComponentRow): boolean => HasQuasar(app) && LoadedQuasarComponent(row) !== undefined && names().every((name) => LoadedQuasarDirective(name) !== undefined);
 

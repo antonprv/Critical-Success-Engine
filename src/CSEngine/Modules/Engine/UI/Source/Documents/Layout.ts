@@ -6,7 +6,7 @@ import { AnchorModes, type AnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
-import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type WidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, WidgetType, type PropValue, type CSWidgetRegistry } from "./Widgets";
 
 export { GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
 export type { FPropDefinition, PropDefinition, PropValue, FWidgetDefinition, WidgetDefinition } from "./Widgets";
@@ -84,7 +84,7 @@ export function IsClickThrough(layout: FUiLayout): boolean {
 }
 
 /** A node of a registered type with its default size and props. */
-export function CreateNode(type: string, name: string, x: number, y: number, widgets: WidgetRegistry = BuiltInWidgets): FLayoutNode {
+export function CreateNode(type: string, name: string, x: number, y: number, widgets: CSWidgetRegistry = BuiltInWidgets): FLayoutNode {
 	const definition = widgets.Get(type)!;
 	const props: Record<string, PropValue> = {};
 	for (const prop of definition.Props) props[prop.Key] = CloneJson(prop.Default);
@@ -94,7 +94,7 @@ export function CreateNode(type: string, name: string, x: number, y: number, wid
 }
 
 /** A widget a container starts with, named after it ("Tabs1_2"), its own children after it in turn. */
-function FromTemplate(template: FChildTemplate, name: string, widgets: WidgetRegistry): FLayoutNode {
+function FromTemplate(template: FChildTemplate, name: string, widgets: CSWidgetRegistry): FLayoutNode {
 	const node = CreateNode(template.Type, name, 0, 0, widgets);
 	if (template.Props) Object.assign(node.Props, CloneJson(template.Props));
 	if (template.Content !== undefined) node.Content = template.Content;
@@ -182,7 +182,7 @@ class LayoutError extends Error {
 
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-function ParseNode(raw: unknown, names: Set<string>, widgets: WidgetRegistry): FLayoutNode {
+function ParseNode(raw: unknown, names: Set<string>, widgets: CSWidgetRegistry): FLayoutNode {
 	if (!IsObject(raw) || typeof raw["Name"] !== "string") throw new LayoutError("a widget has no name");
 	const name = raw["Name"];
 	const definition = widgets.Get(raw["Type"] as string);
@@ -233,7 +233,7 @@ function ParseNode(raw: unknown, names: Set<string>, widgets: WidgetRegistry): F
 }
 
 /** Reads a layout file; its widget types must be in `widgets`. Throws "Not a UI layout: ..." with the reason when it isn't one. */
-export function ParseLayout(text: string, widgets: WidgetRegistry = BuiltInWidgets): FUiLayout {
+export function ParseLayout(text: string, widgets: CSWidgetRegistry = BuiltInWidgets): FUiLayout {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);

@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { GetQuasarServices, type QuasarServices } from "../Quasar/QuasarServices";
+import { GetQuasarServices, type CSQuasarServices } from "../Quasar/QuasarServices";
 import type { EMessageBoxButtons, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
 import type { DialogResult } from "./DialogResult";
 import { watch } from "vue";
 import { Actions, Coerce, Interpolate, Test, type Compare, type GraphValue, type VariableKind } from "./Graph";
-import type { DialogService } from "./Dialogs";
+import type { CSDialogService } from "./Dialogs";
 import type { FUiLayout } from "./Layout";
-import type { FormClosingEvent, UiDocument, FUiDocumentOptions, ValidationContext, Validator } from "./UiDocument";
+import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidationContext, Validator } from "./UiDocument";
 
 /**
  * The behaviour of a UI made in the designer (UMG: the widget blueprint's graph; WinForms: the form's code-behind).
@@ -22,20 +22,20 @@ import type { FormClosingEvent, UiDocument, FUiDocumentOptions, ValidationContex
  *   OnDestruct / OnDisposed   the UI goes away
  */
 export abstract class UiScript {
-	private _document: UiDocument | null = null;
+	private _document: CSUiDocument | null = null;
 	private readonly _subscriptions: (() => void)[] = [];
 
 	public OnConstruct(): void { /* hook */ }
 	public OnLoad(): void { /* hook */ }
 	public OnShown(): void { /* hook */ }
-	public OnValidating(_context: ValidationContext): void { /* hook */ }
-	public OnValidated(_context: ValidationContext): void { /* hook */ }
-	public OnClosing(_event: FormClosingEvent): void { /* hook */ }
+	public OnValidating(_context: CSValidationContext): void { /* hook */ }
+	public OnValidated(_context: CSValidationContext): void { /* hook */ }
+	public OnClosing(_event: CSFormClosingEvent): void { /* hook */ }
 	public OnClosed(_result: DialogResult): void { /* hook */ }
 	public OnDestruct(): void { /* hook */ }
 	public OnDisposed(): void { /* hook */ }
 
-	protected get Document(): UiDocument { return this._document!; }
+	protected get Document(): CSUiDocument { return this._document!; }
 
 	// These protected helper names are part of the source contract for saved and generated scripts.
 	/** The controller of the widget with this name (throws if there is none). */
@@ -66,7 +66,7 @@ export abstract class UiScript {
 	/** Closes the form with a result (WinForms: setting DialogResult). */
 	protected Close(result: DialogResult): void { this.Document.Close(result); }
 	/** Quasar's services: notifications, dialogs, bottom sheets, loading, full screen, Quasar's own language. */
-	protected get Quasar(): QuasarServices { return GetQuasarServices(); }
+	protected get Quasar(): CSQuasarServices { return GetQuasarServices(); }
 	protected Notify(text: string, type = ""): void { Actions.Notify(text, type); }
 	protected ShowLoading(text = ""): void { Actions.ShowLoading(text); }
 	protected HideLoading(): void { Actions.HideLoading(); }
@@ -106,14 +106,14 @@ export abstract class UiScript {
 		return this.ServiceInternal().MessageBox(text, title, buttons, icon);
 	}
 
-	private ServiceInternal(): DialogService {
+	private ServiceInternal(): CSDialogService {
 		const dialogs = this.Document.Dialogs;
 		if (!dialogs) throw new Error("This UI has no dialog service: create its UiDocument with { Dialogs }");
 		return dialogs;
 	}
 
 	/** Used by UiDocument. */
-	public Attach(document: UiDocument): void {
+	public Attach(document: CSUiDocument): void {
 		this._document = document;
 		this.OnConstruct();
 		this.OnLoad();

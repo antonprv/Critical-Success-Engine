@@ -5,9 +5,9 @@ import { UsePointerTracking } from "@cse/ui";
 import { DialogResult, DialogResults } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import { ActionInfos, ActionTypes, CheckCondition, ChoiceCondition, ChoiceIndex, Compare, Compares, GraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, VariableKind, VariableKinds, type ActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
-import { WidgetType, type WidgetRegistry } from "@cse/ui";
+import { WidgetType, type CSWidgetRegistry } from "@cse/ui";
 /** The node scripting canvas: events and actions as cards, linked output to input. */
-const props = defineProps<{ designer: DesignerController; widgets: WidgetRegistry; }>();
+const props = defineProps<{ designer: DesignerController; widgets: CSWidgetRegistry; }>();
 
 const NodeWidth = 220;
 const PortY = 14;

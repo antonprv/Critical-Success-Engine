@@ -12,8 +12,8 @@ import ToastsText from "../../Content/EngineToasts.ui.json?raw";
 import TouchText from "../../Content/EngineTouch.ui.json?raw";
 import { Actions } from "../Documents/Graph";
 import { ParseLayout, type FUiLayout } from "../Documents/Layout";
-import type { UiDocument } from "../Documents/UiDocument";
-import type { UiManager, FUiManagerOptions } from "../Documents/UiManager";
+import type { CSUiDocument } from "../Documents/UiDocument";
+import type { CSUiManager, FUiManagerOptions } from "../Documents/UiManager";
 import { Task } from "@cse/task";
 import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
 import StatsText from "../../Content/EngineStats.ui.json?raw";
@@ -107,7 +107,7 @@ export class EngineScreens {
 	private _closingMenu = false;
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];
 
-	public constructor(private readonly _manager: UiManager, private readonly _page: EnginePage, private readonly _openSettings: () => void = () => undefined) {
+	public constructor(private readonly _manager: CSUiManager, private readonly _page: EnginePage, private readonly _openSettings: () => void = () => undefined) {
 		_page.UseDocumentScreens();
 		this._stops.push(_manager.Events.On("shown", (id, document) => { if (id === EngineMenuId) this.WireMenuInternal(document); }));
 		// The menu window's close box: the player closed the menu, back to the game (not when the page closed it).
@@ -123,7 +123,7 @@ export class EngineScreens {
 	/** The console's screens follow it: its document while it is up, the stat overlays while any is on. */
 	private WireConsoleInternal(console: EngineConsole): void {
 		// the document wired last: a closed console is disposed, the next ~ shows a new one to wire
-		let wired: UiDocument | null = null;
+		let wired: CSUiDocument | null = null;
 		let timer: ReturnType<typeof setInterval> | null = null;
 		const drawStats = () => this.EnqueueInternal(() => this.DrawStatsInternal(console));
 		const draw = () => {
@@ -231,7 +231,7 @@ export class EngineScreens {
 		shown.Controller<{ SetItems(items: string[]): void; }>("Toasts").SetItems([...toasts]);
 	}
 
-	private WireMenuInternal(screen: UiDocument): void {
+	private WireMenuInternal(screen: CSUiDocument): void {
 		screen.On("PlayButton", "click", () => this._page.Resume());
 		screen.On("SettingsButton", "click", () => this._openSettings());
 		screen.On("Scenes", "selection-change", (indices) => {
