@@ -11,9 +11,9 @@ import type { UiService } from "../Services/UiService";
 
 /** Coordinates readiness and the initial scene load. */
 export class GameStartup {
-	private _bootStarted = false;
+	private bBootStarted = false;
 
-	private _renderReady = false;
+	private bRenderReady = false;
 
 	private _renderReadyResolve: ( () => void ) | null = null;
 
@@ -29,7 +29,7 @@ export class GameStartup {
 	}
 
 	public RenderReady(): void {
-		this._renderReady = true;
+		this.bRenderReady = true;
 		this._renderReadyResolve?.();
 	}
 
@@ -42,10 +42,10 @@ export class GameStartup {
 	 * the first scene.
 	 */
 	public async Boot( startScene: string | null ): Promise<void> {
-		if ( this._bootStarted ) {
+		if ( this.bBootStarted ) {
 			return;
 		}
-		this._bootStarted = true;
+		this.bBootStarted = true;
 
 		const scenes = this._registry.SceneInfos;
 		const first = scenes.find( ( scene ) => scene.id === startScene )
@@ -65,7 +65,7 @@ export class GameStartup {
 		}
 
 		this._ui.LoadProgress( first.id, "Starting renderer…", 0.1 );
-		if ( !this._renderReady ) {
+		if ( !this.bRenderReady ) {
 			const ready = new TaskCompletionSource();
 			this._renderReadyResolve = () => ready.TrySetResult();
 			await ready.Task;

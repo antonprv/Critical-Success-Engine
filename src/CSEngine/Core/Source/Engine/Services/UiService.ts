@@ -23,9 +23,9 @@ export class UiService {
 
 	private readonly _bars = new Map<string, UiBar>();
 
-	private _barsDirty = false;
+	private bBarsDirty = false;
 
-	private _hudDirty = false;
+	private bHudDirty = false;
 
 	private _lastHudSend = 0;
 
@@ -74,13 +74,13 @@ export class UiService {
 	public SetHud( key: string, text: string | null ): void {
 		if ( text === null ) {
 			if ( this._hud.delete( key ) ) {
-				this._hudDirty = true;
+				this.bHudDirty = true;
 			}
 			return;
 		}
 		if ( this._hud.get( key ) !== text ) {
 			this._hud.set( key, text );
-			this._hudDirty = true;
+			this.bHudDirty = true;
 		}
 	}
 
@@ -88,7 +88,7 @@ export class UiService {
 	public SetBar( id: string, label: string, value: number | null ): void {
 		if ( value === null ) {
 			if ( this._bars.delete( id ) ) {
-				this._barsDirty = true;
+				this.bBarsDirty = true;
 			}
 			return;
 		}
@@ -97,16 +97,16 @@ export class UiService {
 
 		if ( !old || old.label !== label || old.value !== clamped ) {
 			this._bars.set( id, { id, label, value: clamped } );
-			this._barsDirty = true;
+			this.bBarsDirty = true;
 		}
 	}
 
 	public ClearHud(): void {
 		if ( this._hud.size > 0 ) {
-			this._hudDirty = true;
+			this.bHudDirty = true;
 		}
 		if ( this._bars.size > 0 ) {
-			this._barsDirty = true;
+			this.bBarsDirty = true;
 		}
 		this._hud.clear();
 		this._bars.clear();
@@ -114,18 +114,18 @@ export class UiService {
 
 	/** Called by the runtime once per frame. */
 	public Flush( nowMs: number ): void {
-		if ( ( !this._hudDirty && !this._barsDirty )
+		if ( ( !this.bHudDirty && !this.bBarsDirty )
 			|| nowMs - this._lastHudSend < UiService.HudIntervalMs ) {
 			return;
 		}
 		this._lastHudSend = nowMs;
 
-		if ( this._hudDirty ) {
-			this._hudDirty = false;
+		if ( this.bHudDirty ) {
+			this.bHudDirty = false;
 			this.PostInternal( { type: EUiMsg.Hud, lines: [...this._hud.values()] } );
 		}
-		if ( this._barsDirty ) {
-			this._barsDirty = false;
+		if ( this.bBarsDirty ) {
+			this.bBarsDirty = false;
 			this.PostInternal( { type: EUiMsg.Bars, bars: [...this._bars.values()] } );
 		}
 	}

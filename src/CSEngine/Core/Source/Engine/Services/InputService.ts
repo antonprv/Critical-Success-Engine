@@ -47,9 +47,9 @@ export class InputService {
 		return this.System.Map;
 	}
 
-	private _capture = false;
+	private bCaptureEnabled = false;
 
-	private _framePaused = false;
+	private bFramePaused = false;
 
 	/** Gamepad buttons and stick directions, 0..1. */
 	private readonly _pad = new Map<string, number>();
@@ -82,14 +82,14 @@ export class InputService {
 	private _wheel = 0;
 
 	public get CapturePlayerInput(): boolean {
-		return this._capture;
+		return this.bCaptureEnabled;
 	}
 
 	public set CapturePlayerInput( value: boolean ) {
-		if ( this._capture === value ) {
+		if ( this.bCaptureEnabled === value ) {
 			return;
 		}
-		this._capture = value;
+		this.bCaptureEnabled = value;
 		if ( !value ) {
 			this.ReleaseAllInternal();
 		}
@@ -97,8 +97,8 @@ export class InputService {
 
 	/** Suspend gameplay input without changing the UI capture setting. */
 	public SetFramePaused( paused: boolean ): void {
-		if ( this._framePaused !== paused ) {
-			this._framePaused = paused;
+		if ( this.bFramePaused !== paused ) {
+			this.bFramePaused = paused;
 			this.ReleaseAllInternal();
 		}
 	}
@@ -118,7 +118,7 @@ export class InputService {
 				this._down.delete( `Mouse${ event.button }` );
 				break;
 			case EInputEvtType.PointerMove:
-				if ( this._capture ) {
+				if ( this.bCaptureEnabled ) {
 					this._lookDx += event.dx;
 					this._lookDy += event.dy;
 					this.MouseAxisInternal( 0, event.dx );
@@ -136,7 +136,7 @@ export class InputService {
 				this._cursor = null;
 				break;
 			case EInputEvtType.Wheel:
-				if ( this._capture ) {
+				if ( this.bCaptureEnabled ) {
 					this._wheel += event.dy;
 					this.MouseAxisInternal( 4, event.dy );
 				}
@@ -195,7 +195,7 @@ export class InputService {
 	}
 
 	private PressInternal( code: string ): void {
-		if ( !this._capture ) {
+		if ( !this.bCaptureEnabled ) {
 			return;
 		}
 		if ( !this._down.has( code ) ) {
@@ -221,15 +221,15 @@ export class InputService {
 	}
 
 	public IsKeyDown( code: string ): boolean {
-		return this._capture && this._down.has( code );
+		return this.bCaptureEnabled && this._down.has( code );
 	}
 
 	public JustPressed( code: string ): boolean {
-		return this._capture && this._justPressedFrame.has( code );
+		return this.bCaptureEnabled && this._justPressedFrame.has( code );
 	}
 
 	public JustPressedPhysics( code: string ): boolean {
-		return this._capture && this._justPressedPhysics.has( code );
+		return this.bCaptureEnabled && this._justPressedPhysics.has( code );
 	}
 
 	//#region actions
@@ -275,7 +275,7 @@ export class InputService {
 	 * half way - with the keys and the gamepad.
 	 */
 	public SetTouch( name: string, value: number ): void {
-		if ( !this._capture || this._framePaused ) {
+		if ( !this.bCaptureEnabled || this.bFramePaused ) {
 			return;
 		}
 		this._touch.set( name, value );
@@ -296,7 +296,7 @@ export class InputService {
 	 * stick's travel for a gamepad.
 	 */
 	public ActionValue( name: string ): number {
-		if ( !this._capture ) {
+		if ( !this.bCaptureEnabled ) {
 			return 0;
 		}
 		// asked for every action every frame: no arrays made on the way
@@ -387,7 +387,7 @@ export class InputService {
 	 * scenes); null when it is outside or the game has no input.
 	 */
 	public get Cursor(): [number, number] | null {
-		return this._capture ? this._cursor : null;
+		return this.bCaptureEnabled ? this._cursor : null;
 	}
 
 	/**

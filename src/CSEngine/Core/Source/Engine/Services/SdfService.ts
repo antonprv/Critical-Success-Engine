@@ -328,7 +328,7 @@ export class SdfService {
 	public Load( source: SdfSceneSource | null ): void {
 		const scene = source === null ? null : ToWorkerSdfScene( source );
 
-		this._world = scene !== null;
+		this.bHasWorld = scene !== null;
 		this._focusAhead = scene?.FocusAhead ?? 0;
 		this._start = scene?.Start ?? [ 0, 0, 0 ];
 		this._client.Load( scene );
@@ -348,7 +348,7 @@ export class SdfService {
 
 	/** Once per frame while the scene loads: meshes around its start. */
 	public TickLoading(): void {
-		if ( this._world ) {
+		if ( this.bHasWorld ) {
 			this._client.Tick( [ ...this._start ] );
 		}
 	}
@@ -363,7 +363,7 @@ export class SdfService {
 		basis: "blender" | "legacy" = "blender",
 	): void {
 		// a scene without an SDF world: nothing to tell its worker
-		if ( !this._world ) {
+		if ( !this.bHasWorld ) {
 			return;
 		}
 		if ( basis === "legacy" ) {
@@ -395,5 +395,5 @@ export class SdfService {
 	private readonly _focus: [ number, number, number ] = [ 0, 0, 0 ];
 
 	/** The scene has an SDF world. */
-	private _world = false;
+	private bHasWorld = false;
 }

@@ -14,7 +14,7 @@ export class PhysicsCommandTransport {
 
 	public constructor(
 		private readonly _port: MessagePort,
-		private readonly _remote: boolean,
+		private readonly bIsRemote: boolean,
 	) {
 	}
 
@@ -41,7 +41,7 @@ export class PhysicsCommandTransport {
 			commands: writer.Data,
 			length: writer.Length,
 			objects: writer.Objects,
-			recycle: !this._remote,
+			recycle: !this.bIsRemote,
 		};
 
 		if ( this._returning.length > 0 ) {
@@ -52,7 +52,7 @@ export class PhysicsCommandTransport {
 			message.answers = this._returningAnswers.splice( 0 );
 			transfer.push( ...message.answers );
 		}
-		if ( this._remote ) {
+		if ( this.bIsRemote ) {
 			// another process: a copy of what was written, the buffer stays
 			message.commands = writer.Data.slice( 0, writer.Length );
 			this._port.postMessage( message, transfer );
@@ -77,7 +77,7 @@ export class PhysicsCommandTransport {
 	}
 
 	public ReturnAnswer( buffer: ArrayBuffer ): void {
-		if ( !this._remote ) {
+		if ( !this.bIsRemote ) {
 			this._returningAnswers.push( buffer );
 		}
 	}
@@ -85,7 +85,7 @@ export class PhysicsCommandTransport {
 	public ReturnSnapshot(
 		bodies: ArrayBuffer, characters: ArrayBuffer,
 	): void {
-		if ( !this._remote ) {
+		if ( !this.bIsRemote ) {
 			this._returning.push( bodies, characters );
 		}
 	}

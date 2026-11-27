@@ -6,14 +6,14 @@ import type { SdfService } from "../Services/SdfService";
 
 /** Coordinates the physics and SDF acknowledgments for a paused frame. */
 export class GameFramePause {
-	private _paused = false;
+	private bIsPaused = false;
 
 	private _awaitPhysicsPause: number | null = null;
 
 	private _lastPhysicsPause: number | null = null;
 
 	public constructor(
-		private readonly _hasPhysics: boolean,
+		private readonly bHasPhysics: boolean,
 		private readonly _input: Pick<InputService, "SetFramePaused">,
 		private readonly _sdf: Pick<SdfService, "SetFramePaused">,
 		private readonly _resetFrameClock: () => void,
@@ -22,7 +22,7 @@ export class GameFramePause {
 	}
 
 	public get Paused(): boolean {
-		return this._paused;
+		return this.bIsPaused;
 	}
 
 	public SetPaused( paused: boolean ): void {
@@ -44,7 +44,7 @@ export class GameFramePause {
 	private TryFinishPauseInternal(): void {
 		const token = this._awaitPhysicsPause;
 
-		if ( token === null || ( this._hasPhysics
+		if ( token === null || ( this.bHasPhysics
 			&& this._lastPhysicsPause !== token ) ) {
 			return;
 		}
@@ -59,11 +59,11 @@ export class GameFramePause {
 		paused: boolean,
 		request?: { Token: number; Ready: () => void; },
 	): void {
-		if ( this._paused === paused && !request ) {
+		if ( this.bIsPaused === paused && !request ) {
 			return;
 		}
-		if ( this._paused !== paused ) {
-			this._paused = paused;
+		if ( this.bIsPaused !== paused ) {
+			this.bIsPaused = paused;
 			this._input.SetFramePaused( paused );
 			this._resetFrameClock();
 		}

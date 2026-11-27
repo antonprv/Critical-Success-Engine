@@ -45,7 +45,7 @@ export class CheatsService {
 
 	public constructor(
 		private readonly _channels?: Channels,
-		private readonly _enabled: boolean = __CSE_CONSOLE__,
+		private readonly bIsEnabled: boolean = __CSE_CONSOLE__,
 	) {
 		_channels?.On(
 			CheatsChannel,
@@ -63,7 +63,7 @@ export class CheatsService {
 	 * it away.
 	 */
 	public Add( name: string, help: string, run: CheatRun ): () => void {
-		if ( !this._enabled ) {
+		if ( !this.bIsEnabled ) {
 			return () => undefined;
 		}
 		const key = name.toLowerCase();
