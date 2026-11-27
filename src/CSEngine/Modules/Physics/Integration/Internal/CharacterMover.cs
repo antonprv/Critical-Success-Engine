@@ -203,7 +203,7 @@ namespace Physics.Internal
 			}
 		}
 
-		private void AddPlaneInternal( Vector3 normal, float depth, Vector3 point, CollidableReference other )
+		private void AddPlane( Vector3 normal, float depth, Vector3 point, CollidableReference other )
 		{
 			// a few contacts of one manifold lie on one plane: keep the deepest
 			for ( int i = 0; i < PlaneCount; i++ )
@@ -308,7 +308,7 @@ namespace Physics.Internal
 				for ( int i = 0; i < manifold.Count; i++ )
 				{
 					manifold.GetContact( i, out Vector3 offset, out Vector3 normal, out float depth, out _ );
-					Mover.AddPlaneInternal( normal, depth, Origin + offset, Found[ pairId ] );
+					Mover.AddPlane( normal, depth, Origin + offset, Found[ pairId ] );
 				}
 			}
 		}

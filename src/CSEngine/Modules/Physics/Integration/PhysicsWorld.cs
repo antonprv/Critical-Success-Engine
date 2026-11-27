@@ -258,7 +258,7 @@ namespace Physics
 		}
 
 		/// <summary>Stores a new collidable's data; a trigger also joins the trigger system.</summary>
-		private CollidableUserData RegisterInternal( CollidableReference collidable, uint layer, uint mask, int ownerId, PhysicsObjectKind kind )
+		private CollidableUserData Register( CollidableReference collidable, uint layer, uint mask, int ownerId, PhysicsObjectKind kind )
 		{
 			CollidableUserData data = new CollidableUserData
 			{
@@ -476,7 +476,7 @@ namespace Physics
 			);
 
 			CSPhysics.BodyHandle handle = _simulation.Bodies.Add( description );
-			RegisterInternal( new CollidableReference( CollidableMobility.Dynamic, handle ), layer, mask, ownerId, kind );
+			Register( new CollidableReference( CollidableMobility.Dynamic, handle ), layer, mask, ownerId, kind );
 			// every fast dynamic body is swept against statics after the solver; a "continuous" one is a bullet: against
 			// moving bodies too (Box3D's isBullet)
 			_simulation.Continuous.SetBullet( handle, continuousDetection );
@@ -510,7 +510,7 @@ namespace Physics
 			);
 
 			CSPhysics.BodyHandle handle = _simulation.Bodies.Add( description );
-			RegisterInternal( new CollidableReference( CollidableMobility.Kinematic, handle ), layer, mask, physicsId, kind );
+			Register( new CollidableReference( CollidableMobility.Kinematic, handle ), layer, mask, physicsId, kind );
 
 			return new BodyHandle( handle.Value );
 		}
@@ -534,7 +534,7 @@ namespace Physics
 			CSPhysics.StaticHandle handle = _simulation.Statics
 				.Add( new StaticDescription( rigidPose, typedIndex ) );
 
-			RegisterInternal( new CollidableReference( handle ), layer, mask, ownerId, kind );
+			Register( new CollidableReference( handle ), layer, mask, ownerId, kind );
 
 			return new StaticHandle( handle.Value );
 		}

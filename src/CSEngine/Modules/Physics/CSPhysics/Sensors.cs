@@ -227,7 +227,7 @@ namespace CSPhysics
 				if ( sensor.Updated )
 				{
 					UpdatedCount++;
-					ReportInternal( sensor, events );
+					Report( sensor, events );
 				}
 			}
 		}
@@ -240,13 +240,13 @@ namespace CSPhysics
 			while ( ( index = Interlocked.Increment( ref _next ) ) < _sensors.Count )
 			{
 				Sensor sensor = _sensors[ index ];
-				GetPoseInternal( sensor.Collidable, out RigidPose pose, out TypedIndex shape );
+				GetPose( sensor.Collidable, out RigidPose pose, out TypedIndex shape );
 				_simulation.Shapes.UpdateBounds( pose, shape, out BoundingBox bounds );
 				sensor.Updated = _invalid || sensor.Hits.Count > 0 || sensor.Collidable.Mobility != CollidableMobility.Static ||
-					AnyVisitorAwake( sensor ) || AnyAwakeInternal( bounds, pool );
+					AnyVisitorAwake( sensor ) || AnyAwake( bounds, pool );
 				if ( sensor.Updated )
 				{
-					FindVisitorsInternal( sensor, pose, shape, bounds, found, pool );
+					FindVisitors( sensor, pose, shape, bounds, found, pool );
 				}
 			}
 		}
@@ -268,14 +268,14 @@ namespace CSPhysics
 		}
 
 		/// <summary>Whether any awake body's bounds overlap <paramref name="bounds"/> (only those can have moved in or out).</summary>
-		private bool AnyAwakeInternal( in BoundingBox bounds, BufferPool pool )
+		private bool AnyAwake( in BoundingBox bounds, BufferPool pool )
 		{
 			Any any = default;
 			_simulation.BroadPhase.ActiveTree.GetOverlaps( bounds, pool, ref any );
 			return any.Found;
 		}
 
-		private void GetPoseInternal( CollidableReference collidable, out RigidPose pose, out TypedIndex shape )
+		private void GetPose( CollidableReference collidable, out RigidPose pose, out TypedIndex shape )
 		{
 			if ( collidable.Mobility == CollidableMobility.Static )
 			{
@@ -289,7 +289,7 @@ namespace CSPhysics
 			shape = body.Collidable.Shape;
 		}
 
-		private void FindVisitorsInternal( Sensor sensor, in RigidPose pose, TypedIndex shape, in BoundingBox bounds,
+		private void FindVisitors( Sensor sensor, in RigidPose pose, TypedIndex shape, in BoundingBox bounds,
 			List<CollidableReference> found, BufferPool pool )
 		{
 			(sensor.Previous, sensor.Current) = (sensor.Current, sensor.Previous);
@@ -328,7 +328,7 @@ namespace CSPhysics
 		}
 
 		/// <summary>Merges the sorted visitor lists of the last update and this one: who left, who came.</summary>
-		private static void ReportInternal( Sensor sensor, List<SensorEvent> events )
+		private static void Report( Sensor sensor, List<SensorEvent> events )
 		{
 			List<Visitor> before = sensor.Previous;
 			List<Visitor> now = sensor.Current;

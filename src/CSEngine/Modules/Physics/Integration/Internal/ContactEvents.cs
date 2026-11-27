@@ -89,7 +89,7 @@ namespace Physics.Internal
 		/// its record is reused without reading either side's data.</param>
 		public void Update( List<ContactPairKey> reported, CollidableView view, List<OverlapEvent> events, bool removals )
 		{
-			int reportedCount = SortedInternal( reported );
+			int reportedCount = Sorted( reported );
 			int capacity = _previousCount + reportedCount;
 			Grow( ref _nextKeys, capacity );
 			Grow( ref _nextPairs, capacity );
@@ -102,19 +102,19 @@ namespace Physics.Internal
 				if ( j == reportedCount || ( i < _previousCount && _previousKeys[ i ] < _reported[ j ] ) )
 				{
 					// Not reported any more: still touching while both sides sleep, else ended.
-					if ( DormantInternal( _previousKeys[ i ], _previousPairs[ i ], view ) )
+					if ( Dormant( _previousKeys[ i ], _previousPairs[ i ], view ) )
 					{
 						Keep( _previousKeys[ i ], _previousPairs[ i ] );
 					}
 					else
 					{
-						ExitInternal( _previousPairs[ i ], events );
+						Exit( _previousPairs[ i ], events );
 					}
 					i++;
 				}
 				else if ( i == _previousCount || _reported[ j ] < _previousKeys[ i ] )
 				{
-					Pair pair = ReadInternal( _reported[ j ], view );
+					Pair pair = Read( _reported[ j ], view );
 					Keep( _reported[ j ], pair );
 					events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, true ) );
 					j++;
@@ -124,11 +124,11 @@ namespace Physics.Internal
 					Pair before = _previousPairs[ i ];
 					if ( removals )
 					{
-						Pair now = ReadInternal( _reported[ j ], view );
+						Pair now = Read( _reported[ j ], view );
 						if ( now.GenerationA != before.GenerationA || now.GenerationB != before.GenerationB )
 						{
 							// The same handles, but other collidables: the old pair ended and the new one began.
-							ExitInternal( before, events );
+							Exit( before, events );
 							events.Add( new OverlapEvent( now.OwnerA, now.OwnerB, true ) );
 						}
 						before = now;
@@ -145,7 +145,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>The reported pairs as sorted, distinct keys in <see cref="_reported"/>; returns how many.</summary>
-		private int SortedInternal( List<ContactPairKey> reported )
+		private int Sorted( List<ContactPairKey> reported )
 		{
 			Grow( ref _reported, reported.Count );
 			for ( int k = 0; k < reported.Count; k++ )
@@ -226,9 +226,9 @@ namespace Physics.Internal
 			_nextCount++;
 		}
 
-		private static void ExitInternal( Pair pair, List<OverlapEvent> events ) => events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, false ) );
+		private static void Exit( Pair pair, List<OverlapEvent> events ) => events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, false ) );
 
-		private static Pair ReadInternal( ulong key, CollidableView view )
+		private static Pair Read( ulong key, CollidableView view )
 		{
 			CollidableUserData a = view.Data( CollidableView.FromPacked( (uint)( key >> 32 ) ) );
 			CollidableUserData b = view.Data( CollidableView.FromPacked( (uint)key ) );
@@ -236,7 +236,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>Both sides are still there, as the same collidables, and neither is awake: the contact holds.</summary>
-		private static bool DormantInternal( ulong key, Pair pair, CollidableView view )
+		private static bool Dormant( ulong key, Pair pair, CollidableView view )
 		{
 			CollidableReference a = CollidableView.FromPacked( (uint)( key >> 32 ) );
 			CollidableReference b = CollidableView.FromPacked( (uint)key );
