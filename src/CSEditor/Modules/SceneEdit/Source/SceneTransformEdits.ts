@@ -8,7 +8,7 @@ import type { PreviewEdit } from "./PreviewGizmo";
 import type { HierarchyPose, HistoryStep, SceneHistory } from "./SceneHistory";
 import type { TextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
-import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type QuatTuple } from "./Orientation";
+import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -187,7 +187,7 @@ export class SceneTransformEdits {
 		const beforePosition = [...entity.Position] as [number, number, number];
 		const beforeRotation = [...entity.Rotation] as [number, number, number, number];
 		const afterPosition: [number, number, number] = [0, 0, 0];
-		const afterRotation: QuatTuple = [...IdentityRotation];
+		const afterRotation: FQuatTuple = [...IdentityRotation];
 		if (sameTriple(beforePosition, afterPosition) && sameQuat(beforeRotation, afterRotation)) return "Transform is already reset.";
 		entity.Position = afterPosition;
 		entity.Rotation = [afterRotation[0], afterRotation[1], afterRotation[2], afterRotation[3]];

@@ -7,7 +7,7 @@ import type {
 } from "../Protocol/PhysicsGameLogicProtocol";
 import type { PhysicsBridgeExports } from "./PhysicsBridgeContract";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 type ShapeSource = Pick<PhysicsBridgeExports,
 	"AddBoxShape" | "AddSphereShape" | "AddCapsuleShape"
@@ -20,7 +20,7 @@ export interface PhysicsShapeRecord {
 	 * Convex hulls only: CSPhysics re-centres the hull; this is that offset
 	 * in the source points' local space.
 	 */
-	centroidOffset: Tuple3;
+	centroidOffset: FTuple3;
 	capsule?: { radius: number; cylinderLength: number; };
 	/** How far the shape reaches from its center. */
 	reach: number;

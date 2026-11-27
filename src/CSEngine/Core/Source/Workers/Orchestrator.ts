@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ChannelHub } from "../Engine/Core/Channels";
-import type { ScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
+import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
 import type { UiStore } from "../Ui/UiStore";
 import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
@@ -70,11 +70,11 @@ export class Orchestrator {
 		this._workers.FramePause.Resume();
 	}
 
-	public CaptureAuthoredPoses(): Promise<ScenePoseSnapshot | null> {
+	public CaptureAuthoredPoses(): Promise<FScenePoseSnapshot | null> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve ) => {
-			const finish = ( snapshot: ScenePoseSnapshot | null ) => {
+			const finish = ( snapshot: FScenePoseSnapshot | null ) => {
 				clearTimeout( timer );
 				port1.close();
 				resolve( snapshot );
@@ -84,7 +84,7 @@ export class Orchestrator {
 				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
 			};
 
-			port1.onmessage = ( event: MessageEvent<ScenePoseSnapshot> ) => {
+			port1.onmessage = ( event: MessageEvent<FScenePoseSnapshot> ) => {
 				finish( event.data );
 			};
 			port1.onmessageerror = () => finish( null );

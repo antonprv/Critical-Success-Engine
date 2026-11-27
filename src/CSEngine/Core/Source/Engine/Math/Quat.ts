@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { Vec3 } from "./Vec3";
 
-export type QuatTuple = [number, number, number, number];
+export type FQuatTuple = [number, number, number, number];
 
 /**
  * Unit quaternion (x, y, z, w), same layout as System.Numerics.Quaternion and
@@ -35,11 +35,11 @@ export class Quat {
 		return new Quat( 0, 0, 0, 1 );
 	}
 
-	public static FromTuple( tuple: Readonly<QuatTuple> ): Quat {
+	public static FromTuple( tuple: Readonly<FQuatTuple> ): Quat {
 		return new Quat( tuple[0], tuple[1], tuple[2], tuple[3] );
 	}
 
-	public ToTuple(): QuatTuple {
+	public ToTuple(): FQuatTuple {
 		return [this.X, this.Y, this.Z, this.W];
 	}
 
@@ -452,3 +452,6 @@ export class Quat {
 		);
 	}
 }
+
+/** @deprecated Use FQuatTuple. */
+export type { FQuatTuple as QuatTuple };

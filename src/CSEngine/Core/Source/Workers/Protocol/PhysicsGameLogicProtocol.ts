@@ -12,10 +12,10 @@ import type {
 import type { FlatTransform } from "./TransformProtocol";
 import type { SdfAppliedState } from "@cse/sdf";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 export type FPhysicsShapeDescriptor =
-	| { shape: EPhysShape.Box; size: Tuple3; } // full extents
+	| { shape: EPhysShape.Box; size: FTuple3; } // full extents
 	| { shape: EPhysShape.Sphere; radius: number; }
 	// straight segment only, not total height
 	| { shape: EPhysShape.Capsule; radius: number; cylinderLength: number; }
@@ -29,7 +29,7 @@ export type FPhysicsShapeDescriptor =
 	 * Static-only BVH triangle mesh, flat triangle soup [x0,y0,z0,...] (length
 	 * % 9 == 0).
 	 */
-	| { shape: EPhysShape.TriangleMesh; vertices: number[]; scale: Tuple3; };
+	| { shape: EPhysShape.TriangleMesh; vertices: number[]; scale: FTuple3; };
 
 /**
  * Mirrors Framework.Physics.CharacterMoveOptions; omitted fields use the same
@@ -75,7 +75,7 @@ export interface FPhysicsWorldSettingsDescriptor {
 	zUp?: boolean;
 	/** Transitional game/renderer ports still exchange Y-up data with a Z-up solver. */
 	legacyGameCoordinates?: boolean;
-	gravity: Tuple3;
+	gravity: FTuple3;
 	velocityIterations?: number;
 	substeps?: number;
 	frictionCoefficient?: number;
@@ -85,8 +85,8 @@ export interface FPhysicsWorldSettingsDescriptor {
 export type FPhysicsQuery =
 	| {
 		type: EPhysQueryType.SweepSphere;
-		origin: Tuple3;
-		direction: Tuple3;
+		origin: FTuple3;
+		direction: FTuple3;
 		maxDistance: number;
 		radius: number;
 		layer: number;
@@ -97,8 +97,8 @@ export type FPhysicsQuery =
 		type: EPhysQueryType.SweepProjectile;
 		// the projectile's own kinematic body (excluded from the sweep)
 		entityId: number;
-		position: Tuple3;
-		velocity: Tuple3;
+		position: FTuple3;
+		velocity: FTuple3;
 		dt: number;
 		radius: number;
 		layer: number;
@@ -108,18 +108,18 @@ export type FPhysicsQuery =
 
 export interface FShapeCastResult {
 	hit: boolean;
-	position: Tuple3;
-	point: Tuple3;
-	normal: Tuple3;
+	position: FTuple3;
+	point: FTuple3;
+	normal: FTuple3;
 	distance: number;
 	hitEntityId: number;
 }
 
 export interface FProjectileSweepResult {
 	hit: boolean;
-	position: Tuple3;
-	point: Tuple3;
-	normal: Tuple3;
+	position: FTuple3;
+	point: FTuple3;
+	normal: FTuple3;
 	hitEntityId: number;
 }
 
@@ -158,24 +158,24 @@ export type FPhysicsCommand =
 	| {
 		operation: PhysOp.SetLinearVelocity;
 		entityId: number;
-		velocity: Tuple3;
+		velocity: FTuple3;
 	}
 	| {
 		operation: PhysOp.SetAngularVelocity;
 		entityId: number;
-		velocity: Tuple3;
+		velocity: FTuple3;
 	}
 	| {
 		operation: PhysOp.ApplyImpulse;
 		entityId: number;
-		impulse: Tuple3;
-		offset: Tuple3;
+		impulse: FTuple3;
+		offset: FTuple3;
 	}
 	| { operation: PhysOp.SetAwake; entityId: number; awake: boolean; }
 	| {
 		operation: PhysOp.MoveCharacter;
 		entityId: number;
-		velocity: Tuple3;
+		velocity: FTuple3;
 		layer: number;
 		mask: number;
 		options?: FCharacterMoveOptionsDescriptor;
@@ -189,12 +189,12 @@ export type FPhysicsCommand =
 	| {
 		operation: PhysOp.CharacterIntent;
 		entityId: number;
-		wish: Tuple3;
+		wish: FTuple3;
 		jump: boolean;
 		noclip: boolean;
 		noclipSpeed: number;
 		/** A script set the velocity: the next step starts from it. */
-		velocity?: Tuple3;
+		velocity?: FTuple3;
 	}
 	| { operation: PhysOp.Query; queryId: number; query: FPhysicsQuery; }
 	| {

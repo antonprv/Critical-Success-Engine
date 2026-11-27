@@ -10,12 +10,12 @@ import { RotateBasis, RotateColliderPose } from "./PhysicsBasis";
 import type { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsStepSnapshots } from "./PhysicsStepSnapshots";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 /** The body facts a snapshot row needs. PhysicsWorld still owns the body. */
 export interface PhysicsRowBody {
 	entityId: number;
-	centroidOffset: Tuple3;
+	centroidOffset: FTuple3;
 	renderIndex: number;
 }
 

@@ -17,7 +17,7 @@ import {
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { SyncTracker } from "../Core/SyncTracker";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FVec3Tuple } from "../Math/Vec3";
 import { WriteBlenderPose, WriteLegacyPose } from "../Math/WorldBasis";
 import { LegacyRenderMesh } from "./RenderMeshBasis";
 import type { PhysicsRenderBinding } from "./PhysicsService";
@@ -113,7 +113,7 @@ export class RenderService {
 		entityId: number,
 		mesh: FMeshDescriptor,
 		transform: FlatTransform,
-		color?: Vec3Tuple,
+		color?: FVec3Tuple,
 		slot?: number,
 	): void {
 		const pose: FlatTransform = [...transform];
@@ -133,7 +133,7 @@ export class RenderService {
 		entityId: number,
 		mesh: FMeshDescriptor,
 		transform: FlatTransform,
-		color?: Vec3Tuple,
+		color?: FVec3Tuple,
 		slot?: number,
 	): void {
 		const pose: FlatTransform = [...transform];
@@ -157,11 +157,11 @@ export class RenderService {
 		this.PostInternal( { operation: ERendOpType.SetVisible, entityId, visible } );
 	}
 
-	public SetColor( entityId: number, color: Vec3Tuple ): void {
+	public SetColor( entityId: number, color: FVec3Tuple ): void {
 		this.PostInternal( { operation: ERendOpType.SetColor, entityId, color } );
 	}
 
-	public SetEnvironment( clearColor: Vec3Tuple, probeLighting?: FProbeLightingSource ): void {
+	public SetEnvironment( clearColor: FVec3Tuple, probeLighting?: FProbeLightingSource ): void {
 		this.PostInternal( { operation: ERendOpType.SetEnvironment, clearColor, ...( probeLighting && { probeLighting } ) } );
 	}
 

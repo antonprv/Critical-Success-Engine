@@ -28,7 +28,7 @@ import {
 	WedgeTriangles,
 } from "@cse/core/Engine/Scenes/SceneHelpers";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
-import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import type { FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { InvertedMandelbrot, ESdfOp, ESdfShape } from "@cse/sdf";
 import { InteropLoad } from "../Scripts/Interop";
 import { SdfDigger } from "../Scripts/SdfDigger";
@@ -44,7 +44,7 @@ import { UiLoad } from "../Scripts/UiLoad";
 import { BallGun } from "../Scripts/BallGun";
 import { Shuttle } from "../Scripts/Shuttle";
 
-const Camera = ( position: Vec3Tuple, lookAt: Vec3Tuple ): FEntityManifest => (
+const Camera = ( position: FVec3Tuple, lookAt: FVec3Tuple ): FEntityManifest => (
 	Ent(
 		"Camera",
 		[Comp( FixedCamera, {
@@ -677,7 +677,7 @@ const FlatWorld = (
  */
 const SdfCube = (
 	name: string,
-	position: Vec3Tuple,
+	position: FVec3Tuple,
 	material: number,
 ): FEntityManifest => Ent( name, [
 	Comp(
@@ -827,7 +827,7 @@ export const SdfLodScene: FSceneManifest = {
 						? {
 							Shape: ESdfShape.RoundBox,
 							Op: ESdfOp.SmoothUnion,
-							Position: [ x, r * 0.6, z ] as Vec3Tuple,
+							Position: [ x, r * 0.6, z ] as FVec3Tuple,
 							Params: [ 1.5, r * 0.6, 1.5, 0.3 ] as [
 								number,
 								number,
@@ -840,7 +840,7 @@ export const SdfLodScene: FSceneManifest = {
 						: {
 							Shape: ESdfShape.Sphere,
 							Op: ESdfOp.SmoothUnion,
-							Position: [ x, -r * 0.55, z ] as Vec3Tuple,
+							Position: [ x, -r * 0.55, z ] as FVec3Tuple,
 							Params: [ r, 0, 0, 0 ] as [
 								number,
 								number,

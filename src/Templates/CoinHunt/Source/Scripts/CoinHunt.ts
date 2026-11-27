@@ -16,7 +16,7 @@ import {
 } from "@cse/core/Engine/Components/Physics/CharacterBody";
 import { TriggerArea } from "@cse/core/Engine/Components/Physics/TriggerAreas";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
-import { Vec3, type Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import {
 	IDataAssets, IDataStream, IScenes, ISettingsSubsystem, IUiSubsystem, IWorld,
 } from "@cse/core/Engine/DI/Contracts";
@@ -288,7 +288,7 @@ export class FallRespawn extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const point = props["SpawnPoint"] as Vec3Tuple | undefined;
+		const point = props["SpawnPoint"] as FVec3Tuple | undefined;
 
 		return {
 			...props,
@@ -307,7 +307,7 @@ export class FallRespawn extends Component {
 		this.KillZ = value;
 	}
 
-	public SpawnPoint: Vec3Tuple = [0, -8, 1.2];
+	public SpawnPoint: FVec3Tuple = [0, -8, 1.2];
 
 	public override OnPhysicsUpdate(): void {
 		if ( this.Transform.Position.Z >= this.KillZ ) {

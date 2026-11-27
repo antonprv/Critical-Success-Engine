@@ -5,7 +5,7 @@ import { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	FPhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 
 /**
  * A sphere sweep's answer (SweepSphereInto), written into the same object every
@@ -89,7 +89,7 @@ export function ReadPhysicsQueryAnswer(
 
 function ReadVector(
 	r: Float64Array, at: number, legacy: boolean,
-): Vec3Tuple {
+): FVec3Tuple {
 	return legacy ? [r[at]!, r[at + 1]!, r[at + 2]!]
 		: [r[at]!, r[at + 2] === 0 ? 0 : -r[at + 2]!, r[at + 1]!];
 }

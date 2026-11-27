@@ -22,7 +22,7 @@ import {
 	KinematicBody,
 } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { Quat } from "@cse/core/Engine/Math/Quat";
-import { Vec3, type Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
 import { Coin, FallRespawn, GameRules } from "../Scripts/CoinHunt";
 import {
@@ -40,7 +40,7 @@ const CoinShape = Shapes.Sphere( 0.6 );
 const LiftShape = Shapes.Box( 4, 4, 0.4 );
 const PlayerShape = Shapes.Capsule( 0.5, 2 );
 
-function CoinAt( index: number, position: Vec3Tuple ): FEntityManifest {
+function CoinAt( index: number, position: FVec3Tuple ): FEntityManifest {
 	return Ent( `Coin ${ index }`, [
 		Comp(
 			MeshRenderer,
@@ -53,7 +53,7 @@ function CoinAt( index: number, position: Vec3Tuple ): FEntityManifest {
 // >>
 
 // <<coin-positions
-const CoinPositions: Vec3Tuple[] = [
+const CoinPositions: FVec3Tuple[] = [
 	// on the floor
 	[-9, -9, 1], [9, -9, 1], [-10, -3, 1], [0, 9, 1], [10, 8, 1],
 	// on the hop blocks (block top + 1 m, because the player's origin is its

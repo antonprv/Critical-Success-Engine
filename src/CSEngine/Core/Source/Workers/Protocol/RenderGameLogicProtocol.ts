@@ -4,7 +4,7 @@
 import type { ERenderMsg, ERendMesh, ERendOpType } from "../Common/CommonEnums";
 import type { FlatTransform, TransformBatchPayload } from "./TransformProtocol";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
@@ -20,7 +20,7 @@ export interface FSurfaceLightmap {
 export type FMeshDescriptor =
 	| { shape: ERendMesh.Sphere; diameter: number; }
 	// full extents, same convention as PhysicsShapeDescriptor
-	| { shape: ERendMesh.Box; size: Tuple3; }
+	| { shape: ERendMesh.Box; size: FTuple3; }
 	// total height incl. caps, like Godot's CapsuleMesh
 	| { shape: ERendMesh.Capsule; radius: number; height: number; }
 	| { shape: ERendMesh.Cylinder; diameter: number; height: number; }
@@ -58,7 +58,7 @@ export type FGameLogicToRenderMessage =
 		mesh: FMeshDescriptor;
 		transform: FlatTransform;
 		basis?: "blender";
-		color?: Tuple3;
+		color?: FTuple3;
 	}
 	| { operation: ERendOpType.RemoveEntity; entityId: number; }
 	| ( {
@@ -89,8 +89,8 @@ export type FGameLogicToRenderMessage =
 	} & TransformBatchPayload )
 	| { operation: ERendOpType.ClearScene; }
 	| { operation: ERendOpType.SetVisible; entityId: number; visible: boolean; }
-	| { operation: ERendOpType.SetColor; entityId: number; color: Tuple3; }
-	| { operation: ERendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: FProbeLightingSource; }
+	| { operation: ERendOpType.SetColor; entityId: number; color: FTuple3; }
+	| { operation: ERendOpType.SetEnvironment; clearColor: FTuple3; probeLighting?: FProbeLightingSource; }
 	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; };
 
 export type FRenderToGameLogicMessage =

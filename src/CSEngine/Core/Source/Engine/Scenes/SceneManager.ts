@@ -12,10 +12,10 @@ import type { SceneRegistry } from "./SceneRegistry";
 import { CSMapLoader } from "./CSMapLoader";
 import { IMapLoader } from "../DI/Contracts";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FVec3Tuple } from "../Math/Vec3";
 import type { FlatTransform } from "../../Workers/Protocol/TransformProtocol";
 
-export interface ScenePoseSnapshot {
+export interface FScenePoseSnapshot {
 	sceneId: string;
 	entities: {
 		sourceIndex: number;
@@ -75,13 +75,13 @@ export class SceneManager {
 	}
 
 	/** Detached Blender poses in loaded manifest order. */
-	public CaptureAuthoredPoses(): ScenePoseSnapshot | null {
+	public CaptureAuthoredPoses(): FScenePoseSnapshot | null {
 		const ids = this._authoredEntityIds;
 
 		if ( this._loading || this._currentId === null || !ids ) {
 			return null;
 		}
-		const snapshot: ScenePoseSnapshot = {
+		const snapshot: FScenePoseSnapshot = {
 			sceneId: this._currentId, entities: [],
 		};
 
@@ -188,7 +188,7 @@ export class SceneManager {
 	private async ResetSubsystemsInternal(
 		sceneId: string,
 		manifest: FSceneManifest,
-		gravity: Vec3Tuple,
+		gravity: FVec3Tuple,
 	): Promise<void> {
 		this._engine.Ui.LoadProgress(
 			sceneId,
@@ -328,3 +328,6 @@ function Yield(): Task {
 	setTimeout( () => source.TrySetResult(), 0 );
 	return source.Task;
 }
+
+/** @deprecated Use FScenePoseSnapshot. */
+export type { FScenePoseSnapshot as ScenePoseSnapshot };

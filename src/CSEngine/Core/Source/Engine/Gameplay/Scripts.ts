@@ -21,7 +21,7 @@ import {
 import { RigidBody } from "../Components/Physics/PhysicsBodies";
 import { TriggerArea } from "../Components/Physics/TriggerAreas";
 import { Quat } from "../Math/Quat";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
 import type { UiService } from "../Services/UiService";
@@ -67,9 +67,9 @@ export class HudText extends Component {
  * the trigger volume.
  */
 export class TriggerZone extends TriggerArea {
-	public IdleColor: Vec3Tuple = [0.2, 0.6, 0.9];
+	public IdleColor: FVec3Tuple = [0.2, 0.6, 0.9];
 
-	public ActiveColor: Vec3Tuple = [0.2, 0.9, 0.35];
+	public ActiveColor: FVec3Tuple = [0.2, 0.9, 0.35];
 
 	protected override OnBodyEntered( body: Entity ): void {
 		this.Entity.GetComponent( MeshRenderer )?.SetColor( this.ActiveColor );
@@ -95,14 +95,14 @@ export class PlatformMover extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const axis = props["Axis"] as Vec3Tuple | undefined;
+		const axis = props["Axis"] as FVec3Tuple | undefined;
 
 		return axis
 			? { ...props, Axis: LegacyToBlenderVector( axis ) }
 			: { ...props };
 	}
 
-	public Axis: Vec3Tuple = [0, 0, 1];
+	public Axis: FVec3Tuple = [0, 0, 1];
 
 	public Distance = 2;
 

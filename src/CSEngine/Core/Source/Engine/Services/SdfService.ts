@@ -20,7 +20,7 @@ import {
 	type SdfAppliedState,
 } from "@cse/sdf";
 import { Task } from "@cse/task";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FVec3Tuple } from "../Math/Vec3";
 import {
 	ReorientSdfParams,
 	ToWorkerEdit,
@@ -74,7 +74,7 @@ export class SdfService {
 	private _focusAhead = 0;
 
 	/** Where the scene's world is meshed first (while it loads). */
-	private _start: Vec3Tuple = [ 0, 0, 0 ];
+	private _start: FVec3Tuple = [ 0, 0, 0 ];
 
 	public constructor( private readonly _port: MessagePort | null ) {
 		this._client = new SdfClient(
@@ -207,7 +207,7 @@ export class SdfService {
 	}
 
 	public AddSegmentNative(
-		a: Vec3Tuple, b: Vec3Tuple, ra: number, rb: number,
+		a: FVec3Tuple, b: FVec3Tuple, ra: number, rb: number,
 		options: Omit<SdfCurveInit, "Points" | "Radii"> = {},
 	): number {
 		return this.Add( SegmentEdit(
@@ -288,8 +288,8 @@ export class SdfService {
 
 	/** Blender world ray and hit vectors; null if nowhere within `tMax`. */
 	public Raycast(
-		origin: Vec3Tuple,
-		dir: Vec3Tuple,
+		origin: FVec3Tuple,
+		dir: FVec3Tuple,
 		tMax = 1000,
 	): Task<SdfHit | null> {
 		return this.RaycastLegacy(
@@ -303,8 +303,8 @@ export class SdfService {
 
 	/** Explicit version-1 descriptor-space query and result. */
 	public RaycastLegacy(
-		origin: Vec3Tuple,
-		dir: Vec3Tuple,
+		origin: FVec3Tuple,
+		dir: FVec3Tuple,
 		tMax = 1000,
 	): Task<SdfHit | null> {
 		return this._port
@@ -313,12 +313,12 @@ export class SdfService {
 	}
 
 	/** The world's distance and material at a Blender world point. */
-	public Distance( point: Vec3Tuple ): Task<SdfDistanceResult | null> {
+	public Distance( point: FVec3Tuple ): Task<SdfDistanceResult | null> {
 		return this.DistanceLegacy( BlenderToLegacyVector( point ) );
 	}
 
 	/** Explicit version-1 descriptor-space distance query. */
-	public DistanceLegacy( point: Vec3Tuple ): Task<SdfDistanceResult | null> {
+	public DistanceLegacy( point: FVec3Tuple ): Task<SdfDistanceResult | null> {
 		return this._port
 			? Task.From( this._client.Distance( point ) )
 			: Task.FromResult<SdfDistanceResult | null>( null );

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
-import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import type { FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { Component } from "@cse/core/Engine/Core/Component";
 
 /**
@@ -13,7 +13,7 @@ export class Orbit extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const center = props["Center"] as Vec3Tuple | undefined;
+		const center = props["Center"] as FVec3Tuple | undefined;
 
 		return center
 			? { ...props, Center: LegacyToBlenderVector( center ) }

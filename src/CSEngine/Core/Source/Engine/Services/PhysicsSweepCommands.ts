@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
-import type { Vec3, Vec3Tuple } from "../Math/Vec3";
+import type { Vec3, FVec3Tuple } from "../Math/Vec3";
 
 /** Encode sphere sweeps in the physics worker's legacy basis without temporary vectors. */
 export function WriteSphereSweep(
@@ -32,6 +32,6 @@ export function WriteProjectileSweep(
 	);
 }
 
-function LegacyVector( vector: Vec3 ): Vec3Tuple {
+function LegacyVector( vector: Vec3 ): FVec3Tuple {
 	return [vector.X, vector.Z, vector.Y === 0 ? 0 : -vector.Y];
 }

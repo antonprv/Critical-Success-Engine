@@ -6,7 +6,7 @@ import { PrepareComponentCoordinates } from "../Core/ComponentCoordinates";
 import {
 	BlenderToLegacyVector, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../Math/WorldBasis";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FVec3Tuple } from "../Math/Vec3";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 
 function SceneVersion( scene: FSceneManifest ): 1 | 2 {
@@ -23,7 +23,7 @@ function SceneVersion( scene: FSceneManifest ): 1 | 2 {
 }
 
 /** Authored world gravity for the native PhysicsService.ResetWorld boundary. */
-export function ReadSceneGravity( scene: FSceneManifest ): Vec3Tuple {
+export function ReadSceneGravity( scene: FSceneManifest ): FVec3Tuple {
 	const version = SceneVersion( scene );
 
 	if ( !scene.gravity ) {
@@ -60,7 +60,7 @@ export function ToRuntimeScene( scene: FSceneManifest ): FSceneManifest {
 				...entity,
 				coordinateVersion: 2 as const,
 				...( entity.position && { position: poseVersion === 2
-					? [...entity.position] as Vec3Tuple
+					? [...entity.position] as FVec3Tuple
 					: LegacyToBlenderVector( entity.position ) } ),
 				...( entity.rotation && { rotation: poseVersion === 2
 					? [...entity.rotation] as [number, number, number, number]

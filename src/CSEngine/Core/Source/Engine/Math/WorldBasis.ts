@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { QuatTuple } from "./Quat";
-import type { Vec3Tuple } from "./Vec3";
+import type { FQuatTuple } from "./Quat";
+import type { FVec3Tuple } from "./Vec3";
 
 /**
  * Write a packed Blender pose to a legacy consumer. Supports in-place
@@ -53,8 +53,8 @@ function WritePoseInBasis(
  * The basis change is a rotation of -90 degrees about X.
  */
 export function BlenderToLegacyVector(
-	[x, y, z]: Readonly<Vec3Tuple>,
-): Vec3Tuple {
+	[x, y, z]: Readonly<FVec3Tuple>,
+): FVec3Tuple {
 	return [x, z, y === 0 ? 0 : -y];
 }
 
@@ -62,8 +62,8 @@ export function BlenderToLegacyVector(
  * Express a Blender-space rotation in the legacy world basis by conjugation.
  */
 export function BlenderToLegacyRotation(
-	[x, y, z, w]: Readonly<QuatTuple>,
-): QuatTuple {
+	[x, y, z, w]: Readonly<FQuatTuple>,
+): FQuatTuple {
 	// Under conjugation by a unit quaternion, the vector part rotates and w
 	// stays fixed.
 	return [...BlenderToLegacyVector( [x, y, z] ), w];
@@ -71,22 +71,22 @@ export function BlenderToLegacyRotation(
 
 /** Express a runtime vector in the Blender authoring basis. */
 export function LegacyToBlenderVector(
-	[x, y, z]: Readonly<Vec3Tuple>,
-): Vec3Tuple {
+	[x, y, z]: Readonly<FVec3Tuple>,
+): FVec3Tuple {
 	return [x, z === 0 ? 0 : -z, y];
 }
 
 /** Express a runtime rotation in the Blender authoring basis. */
 export function LegacyToBlenderRotation(
-	[x, y, z, w]: Readonly<QuatTuple>,
-): QuatTuple {
+	[x, y, z, w]: Readonly<FQuatTuple>,
+): FQuatTuple {
 	return [...LegacyToBlenderVector( [x, y, z] ), w];
 }
 
 /** Extents and per-axis scales reorder without changing signs. */
 export function BlenderToLegacyExtents(
-	[x, y, z]: Readonly<Vec3Tuple>,
-): Vec3Tuple {
+	[x, y, z]: Readonly<FVec3Tuple>,
+): FVec3Tuple {
 	return [x, z, y];
 }
 
@@ -111,8 +111,8 @@ export function BlenderToLegacyPoints( points: readonly number[] ): number[] {
 
 /** Extents and scales from version 1 to Blender, without sign changes. */
 export function LegacyToBlenderExtents(
-	values: Readonly<Vec3Tuple>,
-): Vec3Tuple {
+	values: Readonly<FVec3Tuple>,
+): FVec3Tuple {
 	return BlenderToLegacyExtents( values );
 }
 

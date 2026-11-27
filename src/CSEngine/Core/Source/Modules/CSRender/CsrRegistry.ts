@@ -32,7 +32,7 @@ import { CsrModelCache } from "./CsrModelCache";
 import { CsrPhysicsPoses } from "./CsrPhysicsPoses";
 import { CsrPoolFrame } from "./CsrPoolFrame";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 /** Keep legacy mesh-local geometry while its world pose uses Blender axes. */
 function WriteMeshPose( source: ArrayLike<number>, at: number, target: number[] | Float64Array, to: number ): void {
@@ -70,7 +70,7 @@ type Entry =
 	| { Light: true; }
 	| { Loading: true; Pose: FlatTransform; };
 
-const DefaultColor: Tuple3 = [ 0.75, 0.78, 0.82 ];
+const DefaultColor: FTuple3 = [ 0.75, 0.78, 0.82 ];
 
 /**
  * The engine's entities in a CsScene:
@@ -193,7 +193,7 @@ export class CsrRegistry implements WorkerRegistry {
 		id: number,
 		mesh: FMeshDescriptor,
 		transform: FlatTransform,
-		color?: Tuple3,
+		color?: FTuple3,
 		slot = -1,
 	): void {
 		this.Remove( id );
@@ -256,9 +256,9 @@ export class CsrRegistry implements WorkerRegistry {
 				);
 				return;
 			case ERendMesh.Light: {
-				const at: Tuple3 = [ transform[0], transform[1], transform[2] ];
+				const at: FTuple3 = [ transform[0], transform[1], transform[2] ];
 				const shared = {
-					Color: color ?? [ 1, 1, 1 ] as Tuple3,
+					Color: color ?? [ 1, 1, 1 ] as FTuple3,
 					Intensity: mesh.intensity,
 					Range: mesh.range,
 				};
@@ -349,7 +349,7 @@ export class CsrRegistry implements WorkerRegistry {
 		}
 	}
 
-	public SetColor( id: number, color: Tuple3 ): void {
+	public SetColor( id: number, color: FTuple3 ): void {
 		const entry = this._entries.get( id );
 
 		if ( entry && "Pool" in entry ) {
@@ -601,7 +601,7 @@ export class CsrRegistry implements WorkerRegistry {
 		id: number,
 		shape: Parameters<typeof CsScene.Shaped>[0],
 		pose: FlatTransform,
-		color: Tuple3 | undefined,
+		color: FTuple3 | undefined,
 		slot: number,
 		bind?: ( material: ReturnType<typeof CsScene.Lit> ) => void,
 	): void {

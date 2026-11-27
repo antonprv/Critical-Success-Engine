@@ -23,7 +23,7 @@ import {
 	type FlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { PhysicsWorldSync } from "./PhysicsWorldSync";
-import type { Vec3, Vec3Tuple } from "../Math/Vec3";
+import type { Vec3, FVec3Tuple } from "../Math/Vec3";
 import { StoredVec3 } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
@@ -616,4 +616,7 @@ export class PhysicsService {
 	//#endregion
 }
 
-export type { PhysicsRenderBinding, Vec3Tuple };
+export type { PhysicsRenderBinding, FVec3Tuple };
+
+/** @deprecated Use FVec3Tuple. */
+export type { FVec3Tuple as Vec3Tuple };

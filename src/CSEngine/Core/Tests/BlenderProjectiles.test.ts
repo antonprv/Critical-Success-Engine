@@ -12,12 +12,12 @@ import { Shapes } from "../Source/Engine/Core/Shapes";
 import { SdfService } from "../Source/Engine/Services/SdfService";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import type { Vec3Tuple } from "../Source/Engine/Math/Vec3";
+import type { FVec3Tuple } from "../Source/Engine/Math/Vec3";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { Answer } from "./SentCommands";
 import { MakeEngine } from "./engine";
 
-const axes: readonly { native: Vec3Tuple; wire: Vec3Tuple; }[] = [
+const axes: readonly { native: FVec3Tuple; wire: FVec3Tuple; }[] = [
 	{ native: [1, 0, 0], wire: [1, 0, 0] },
 	{ native: [-1, 0, 0], wire: [-1, 0, 0] },
 	{ native: [0, 1, 0], wire: [0, 0, -1] },
@@ -27,9 +27,9 @@ const axes: readonly { native: Vec3Tuple; wire: Vec3Tuple; }[] = [
 ];
 
 class Recorder extends Component {
-	public Point: Vec3Tuple | null = null;
+	public Point: FVec3Tuple | null = null;
 
-	public Normal: Vec3Tuple | null = null;
+	public Normal: FVec3Tuple | null = null;
 
 	public OnProjectileHit( point: Vec3, normal: Vec3 ): void {
 		this.Point = point.ToTuple();

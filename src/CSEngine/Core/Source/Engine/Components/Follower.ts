@@ -4,7 +4,7 @@
 import { Component } from "../Core/Component";
 import type { Entity } from "../Core/Entity";
 import { Quat } from "../Math/Quat";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 
 /**
@@ -18,7 +18,7 @@ export class Follower extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const offset = props["Offset"] as Vec3Tuple | undefined;
+		const offset = props["Offset"] as FVec3Tuple | undefined;
 
 		return offset
 			? { ...props, Offset: LegacyToBlenderVector( offset ) }
@@ -27,7 +27,7 @@ export class Follower extends Component {
 
 	public TargetName = "Player";
 
-	public Offset: Vec3Tuple = [0, 0, 0];
+	public Offset: FVec3Tuple = [0, 0, 0];
 
 	public FollowRotation = true;
 

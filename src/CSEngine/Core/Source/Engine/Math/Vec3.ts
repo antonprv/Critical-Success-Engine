@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 
-export type Vec3Tuple = [number, number, number];
+export type FVec3Tuple = [number, number, number];
 
 /**
  * Same value as FMath.KINDA_SMALL_NUMBER in the Godot project
@@ -58,11 +58,11 @@ export class Vec3 {
 		return new Vec3( 1, 0, 0 );
 	}
 
-	public static FromTuple( tuple: Readonly<Vec3Tuple> ): Vec3 {
+	public static FromTuple( tuple: Readonly<FVec3Tuple> ): Vec3 {
 		return new Vec3( tuple[0], tuple[1], tuple[2] );
 	}
 
-	public ToTuple(): Vec3Tuple {
+	public ToTuple(): FVec3Tuple {
 		return [this.X, this.Y, this.Z];
 	}
 
@@ -181,3 +181,6 @@ export class Vec3 {
 		}, ${ this.Y.toFixed( 2 ) }, ${ this.Z.toFixed( 2 ) })`;
 	}
 }
+
+/** @deprecated Use FVec3Tuple. */
+export type { FVec3Tuple as Vec3Tuple };

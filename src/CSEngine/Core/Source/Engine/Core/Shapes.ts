@@ -10,7 +10,7 @@ import type {
 	FMeshDescriptor,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 /**
  * Collision shape builders. Native values use Blender XYZ and local Z for
@@ -57,7 +57,7 @@ export const Shapes = {
 	/** Static-only BVH triangle mesh from a flat triangle soup. */
 	TriangleMesh: (
 		vertices: number[],
-		scale: Tuple3 = [1, 1, 1],
+		scale: FTuple3 = [1, 1, 1],
 	): FPhysicsShapeDescriptor => ( {
 		shape: EPhysShape.TriangleMesh,
 		vertices,
@@ -133,7 +133,7 @@ export function MeshForShape( shape: FPhysicsShapeDescriptor ): FMeshDescriptor
  */
 function ConvexHullTriangles( points: number[] ): number[] {
 	const count = FMath.Floor( points.length / 3 );
-	const p = ( i: number ): Tuple3 => (
+	const p = ( i: number ): FTuple3 => (
 		[points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!]
 	);
 

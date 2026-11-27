@@ -8,7 +8,7 @@ import { MeshRenderer } from "../Components/MeshRenderer";
 import { RigidBody, StaticBody } from "../Components/Physics/PhysicsBodies";
 import { LegacyToBlenderPoints } from "../Math/WorldBasis";
 import { Quat } from "../Math/Quat";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import type {
 	FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -18,7 +18,7 @@ import type {
  * a number.
  */
 export function StaticBox(
-	name: string, size: Vec3Tuple, position: Vec3Tuple, color: Vec3Tuple,
+	name: string, size: FVec3Tuple, position: FVec3Tuple, color: FVec3Tuple,
 	options: { rotationX?: number; rotationY?: number; rotation?: [number, number, number, number]; } = {},
 ): FEntityManifest {
 	const shape = Shapes.Box( ...size );
@@ -31,9 +31,9 @@ export function StaticBox(
 
 export function DynamicBox(
 	name: string,
-	size: Vec3Tuple,
-	position: Vec3Tuple,
-	color: Vec3Tuple,
+	size: FVec3Tuple,
+	position: FVec3Tuple,
+	color: FVec3Tuple,
 	mass = 1,
 ): FEntityManifest {
 	const shape = Shapes.Box( ...size );
@@ -48,8 +48,8 @@ export function DynamicBox(
 }
 
 export function DynamicShape(
-	name: string, shape: FPhysicsShapeDescriptor, position: Vec3Tuple,
-	color: Vec3Tuple, mass = 1,
+	name: string, shape: FPhysicsShapeDescriptor, position: FVec3Tuple,
+	color: FVec3Tuple, mass = 1,
 ): FEntityManifest {
 	return Ent( name, [
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
@@ -77,13 +77,13 @@ function Rotation( options: { rotationX?: number; rotationY?: number; } ): {
  * 1.5 tall at the z=0 edge, 0 at z=4. Faces point outward.
  */
 export function WedgeTriangles( coordinateVersion: 1 | 2 = 1 ): number[] {
-	const A: Vec3Tuple = [0, 0, 0],
-		B: Vec3Tuple = [4, 0, 0],
-		C: Vec3Tuple = [4, 0, 4],
-		D: Vec3Tuple = [0, 0, 4];
-	const E: Vec3Tuple = [0, 1.5, 0],
-		F: Vec3Tuple = [4, 1.5, 0];
-	const faces: [Vec3Tuple, Vec3Tuple, Vec3Tuple][] = [
+	const A: FVec3Tuple = [0, 0, 0],
+		B: FVec3Tuple = [4, 0, 0],
+		C: FVec3Tuple = [4, 0, 4],
+		D: FVec3Tuple = [0, 0, 4];
+	const E: FVec3Tuple = [0, 1.5, 0],
+		F: FVec3Tuple = [4, 1.5, 0];
+	const faces: [FVec3Tuple, FVec3Tuple, FVec3Tuple][] = [
 		[A, B, C], [A, C, D],     // bottom
 		[A, F, B], [A, E, F],     // back wall (z = 0)
 		[D, C, F], [D, F, E],     // sloped top

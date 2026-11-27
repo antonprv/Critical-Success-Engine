@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FVec3Tuple } from "../Math/Vec3";
 import { MeshRenderer } from "./MeshRenderer";
 
 /**
@@ -25,7 +25,7 @@ export class Light extends MeshRenderer {
 
 	public Penumbra = 0;
 
-	public override Color: Vec3Tuple = [ 1, 1, 1 ];
+	public override Color: FVec3Tuple = [ 1, 1, 1 ];
 
 	public override Awake(): void {
 		this.Mesh = {

@@ -14,7 +14,7 @@ import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
-import { Vec3, type Vec3Tuple } from "../Engine/Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../Engine/Math/WorldBasis";
 import type { InputService } from "../Engine/Services/InputService";
 import type { UiService } from "../Engine/Services/UiService";
@@ -75,14 +75,14 @@ export class InitialVelocity extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const velocity = props["Velocity"] as Vec3Tuple | undefined;
+		const velocity = props["Velocity"] as FVec3Tuple | undefined;
 
 		return velocity
 			? { ...props, Velocity: LegacyToBlenderVector( velocity ) }
 			: { ...props };
 	}
 
-	public Velocity: Vec3Tuple = [0, 0, 0];
+	public Velocity: FVec3Tuple = [0, 0, 0];
 
 	public override Start(): void {
 		this.LaunchInternal();

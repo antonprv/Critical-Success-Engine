@@ -6,8 +6,8 @@ import type { FSdfSceneSource } from "../Scenes/SdfSceneCoordinates";
 import type { CSInstaller } from "@cse/di";
 import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
-import type { QuatTuple } from "../Math/Quat";
-import type { Vec3Tuple } from "../Math/Vec3";
+import type { FQuatTuple } from "../Math/Quat";
+import type { FVec3Tuple } from "../Math/Vec3";
 
 /**
  * Data fields of a component class (everything that is not a method) - what a
@@ -48,9 +48,9 @@ export interface FEntityManifest {
 	 * Stable within the scene asset. Required when placed through WorldData.
 	 */
 	localEntityId?: string;
-	position?: Vec3Tuple;
+	position?: FVec3Tuple;
 	/** Quaternion (x, y, z, w). */
-	rotation?: QuatTuple;
+	rotation?: FQuatTuple;
 	tags?: string[];
 	/** Attached - and later visited by every lifecycle hook - in this order. */
 	components: FComponentManifest[];
@@ -71,9 +71,9 @@ export interface FSceneManifest {
 	 * axes.
 	 */
 	coordinateVersion?: 1 | 2;
-	gravity?: Vec3Tuple;
+	gravity?: FVec3Tuple;
 	/** Background colour, 0..1 rgb. */
-	clearColor?: Vec3Tuple;
+	clearColor?: FVec3Tuple;
 	probeLighting?: FProbeLightingSource;
 	/**
 	 * "free": the cursor stays visible (Esc opens the menu); "locked" (the

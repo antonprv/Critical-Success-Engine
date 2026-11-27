@@ -10,7 +10,7 @@ import type {
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 /**
  * What the render worker draws with (the CSRender module's CsrWorkerScene),
@@ -70,7 +70,7 @@ export interface WorkerRegistry {
 		entityId: number,
 		mesh: FMeshDescriptor,
 		transform: FlatTransform,
-		color?: Tuple3,
+		color?: FTuple3,
 		/**
 		 * Its pose slot: what frames name it by (none: not posed by frames).
 		 */
@@ -78,7 +78,7 @@ export interface WorkerRegistry {
 	): void;
 	Remove( entityId: number ): void;
 	SetVisible( entityId: number, visible: boolean ): void;
-	SetColor( entityId: number, color: Tuple3 ): void;
+	SetColor( entityId: number, color: FTuple3 ): void;
 	Clear(): void;
 	/** Blender-world poses (TRANSFORM_STRIDE doubles each, by slot), in place. */
 	ApplyTransformBatch( frame: Float64Array, entityCount: number ): void;

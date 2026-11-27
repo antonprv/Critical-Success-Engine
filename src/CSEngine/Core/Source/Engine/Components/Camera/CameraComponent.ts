@@ -10,7 +10,7 @@ import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { Entity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
-import { Vec3, type Vec3Tuple } from "../../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import type { InputService } from "../../Services/InputService";
 import { SweepHit } from "../../Services/PhysicsService";
@@ -259,7 +259,7 @@ export class FixedCamera extends Component implements ICameraSource {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const target = props["LookAt"] as Vec3Tuple | undefined;
+		const target = props["LookAt"] as FVec3Tuple | undefined;
 
 		return target
 			? { ...props, LookAt: LegacyToBlenderVector( target ) }

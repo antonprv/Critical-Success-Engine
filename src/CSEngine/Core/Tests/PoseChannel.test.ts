@@ -7,7 +7,7 @@ import { mount } from "@vue/test-utils";
 import type { DefineComponent } from "vue";
 import { expect, it, vi } from "vitest";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
-import type { ScenePoseSnapshot } from
+import type { FScenePoseSnapshot } from
 	"../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Orchestrator } from "../Source/Workers/Orchestrator";
@@ -53,7 +53,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 				postMessage( message: FMainToGameLogicMessage ): void;
 			};
 		};
-		CaptureAuthoredPoses(): Promise<ScenePoseSnapshot | null>;
+		CaptureAuthoredPoses(): Promise<FScenePoseSnapshot | null>;
 	};
 
 	host._workers = {
@@ -98,7 +98,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			expect( view.emitted( "previewPoses" ) ).toHaveLength( 1 );
 		} );
 		const first = view.emitted( "previewPoses" )![0]![0] as {
-			id: number; snapshot: ScenePoseSnapshot;
+			id: number; snapshot: FScenePoseSnapshot;
 		};
 		const saved = [
 			{ Name: "Lamp" }, { Name: "Box", LocalId: "box" },
@@ -130,7 +130,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			expect( view.emitted( "previewPoses" ) ).toHaveLength( 2 );
 		} );
 		const second = view.emitted( "previewPoses" )![1]![0] as {
-			id: number; snapshot: ScenePoseSnapshot;
+			id: number; snapshot: FScenePoseSnapshot;
 		};
 
 		expect( second.id ).toBe( 5 );

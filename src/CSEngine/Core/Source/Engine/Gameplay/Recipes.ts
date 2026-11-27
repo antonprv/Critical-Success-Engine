@@ -25,7 +25,7 @@ import {
 import { CharacterBody } from "../Components/Physics/CharacterBody";
 import { RigidBody } from "../Components/Physics/PhysicsBodies";
 import { TriggerArea } from "../Components/Physics/TriggerAreas";
-import { Vec3, type Vec3Tuple } from "../Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { InputService } from "../Services/InputService";
 
@@ -136,7 +136,7 @@ export class Hazard extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const point = props["SpawnPoint"] as Vec3Tuple | undefined;
+		const point = props["SpawnPoint"] as FVec3Tuple | undefined;
 
 		return point
 			? { ...props, SpawnPoint: LegacyToBlenderVector( point ) }
@@ -147,7 +147,7 @@ export class Hazard extends Component {
 
 	public Radius = 1.2;
 
-	public SpawnPoint: Vec3Tuple = [0, -8, 1.2];
+	public SpawnPoint: FVec3Tuple = [0, -8, 1.2];
 
 	public override OnPhysicsUpdate(): void {
 		const player = this.Engine.World.FindByName( this.PlayerName );

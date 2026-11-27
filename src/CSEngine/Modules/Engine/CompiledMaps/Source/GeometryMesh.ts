@@ -1,7 +1,7 @@
 import { MeshRenderer } from "../../../../Core/Source/Engine/Components/MeshRenderer";
 import type { FComponentManifest } from "../../../../Core/Source/Engine/Core/EntityManifest";
 import { Meshes } from "../../../../Core/Source/Engine/Core/Shapes";
-import type { Vec3Tuple } from "../../../../Core/Source/Engine/Math/Vec3";
+import type { FVec3Tuple } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { CompiledLevelGeometry } from "./Index.ts";
 import { FindViewSector } from "./SectorBounds.ts";
@@ -9,7 +9,7 @@ import type { FSurfaceLightmap } from "../../../../Core/Source/Workers/Protocol/
 
 /** Expands validated geometry and explicitly preserves its Blender basis. */
 export function CreateCompiledLevelMeshRenderer(
-	geometry: CompiledLevelGeometry, color?: Vec3Tuple,
+	geometry: CompiledLevelGeometry, color?: FVec3Tuple,
 	view?: string | readonly [number, number, number],
 	lightmap?: FSurfaceLightmap,
 ) {
@@ -63,7 +63,7 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 		if ( !pose ) {
 			return undefined;
 		}
-		const point: Vec3Tuple = [
+		const point: FVec3Tuple = [
 			pose.transform[0], pose.transform[1], pose.transform[2],
 		];
 		return FindViewSector(

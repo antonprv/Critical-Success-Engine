@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Quat } from "../../Engine/Math/Quat";
-import { Vec3, type Vec3Tuple } from "../../Engine/Math/Vec3";
+import { Vec3, type FVec3Tuple } from "../../Engine/Math/Vec3";
 import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
@@ -12,7 +12,7 @@ import type { PhysicsCharacters } from "./PhysicsCharacters";
 import type { PhysicsRenderPoseStore } from "./PhysicsRenderPoseStore";
 import { PhysicsShapeCache } from "./PhysicsShapeCache";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 type SpawnCommand = Extract<
 	FPhysicsCommand,
@@ -28,7 +28,7 @@ export interface BodyEntry {
 	 */
 	handle: number;
 	bodyType: EPhysBodyType;
-	centroidOffset: Tuple3;
+	centroidOffset: FTuple3;
 	/** How far its shape reaches from its center. */
 	reach: number;
 }
@@ -260,8 +260,8 @@ export class PhysicsBodies {
 	 */
 	private static CentroidPositionInternal(
 		transform: FlatTransform,
-		offset: Vec3Tuple,
-	): Vec3Tuple {
+		offset: FVec3Tuple,
+	): FVec3Tuple {
 		const [px, py, pz, qx, qy, qz, qw] = transform;
 		const shift = Quat.FromTuple( [qx, qy, qz, qw] )
 			.Rotate( Vec3.FromTuple( offset ) );
@@ -272,7 +272,7 @@ export class PhysicsBodies {
 	private AddBridgeBodyInternal(
 		command: SpawnCommand,
 		shapeId: number,
-		[x, y, z]: Vec3Tuple,
+		[x, y, z]: FVec3Tuple,
 	): number {
 		const [, , , qx, qy, qz, qw] = command.transform;
 		// layer/mask are C# `int`: the JS<->.NET marshaller asserts on anything

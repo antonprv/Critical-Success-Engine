@@ -8,7 +8,7 @@ import type {
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import { ReadView, type PhysicsBridgeExports } from "./PhysicsBridgeContract";
 
-type Tuple3 = [number, number, number];
+type FTuple3 = [number, number, number];
 
 interface CharacterBody {
 	entityId: number;
@@ -36,7 +36,7 @@ interface CharacterEntry<TBody> {
 	 * twice per tick. (The Godot original keeps the position on the node and
 	 * only ever *writes* the body pose, for the same reason.)
 	 */
-	position: Tuple3;
+	position: FTuple3;
 	radius: number;
 	cylinderLength: number;
 	/**
@@ -45,7 +45,7 @@ interface CharacterEntry<TBody> {
 	 */
 	controlled: boolean;
 	pending: {
-		velocity: Tuple3;
+		velocity: FTuple3;
 		layer: number;
 		mask: number;
 		options: Required<FCharacterMoveOptionsDescriptor>;
@@ -54,9 +54,9 @@ interface CharacterEntry<TBody> {
 	// Results of the most recent MoveCharacter, reported every step until the
 	// next one replaces them.
 	isOnFloor: boolean;
-	floorNormal: Tuple3;
+	floorNormal: FTuple3;
 	groundEntityId: number;
-	velocity: Tuple3;
+	velocity: FTuple3;
 }
 
 /** Owns character movement and the results used to pack a physics step. */
@@ -284,7 +284,7 @@ export class PhysicsCharacters<TBody extends CharacterBody> {
 			);
 			this._bridge.SetLinearVelocity(
 				body.handle,
-				...( dt > 0 ? character.velocity : ( [0, 0, 0] as Tuple3 ) ),
+				...( dt > 0 ? character.velocity : ( [0, 0, 0] as FTuple3 ) ),
 			);
 		}
 	}
