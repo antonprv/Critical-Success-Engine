@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // MessagePack (https://msgpack.org), the engine's binary format: what crosses
-// between TypeScript and C# (DataStream), and what settings and UI documents
+// between TypeScript and C# (CSDataStream), and what settings and UI documents
 // can be stored as. The C# codec (DotNet/MessagePack.cs) writes exactly the
 // same bytes: both are checked against Tests/Vectors.json.
 //

@@ -8,7 +8,7 @@
 // type tags, no names: the generated code on each side knows the layout
 // (DotNet/SlotCodec.cs reads and writes the same areas as double[], char[],
 // byte[]). Nothing is encoded or parsed - values are written and read by index.
-// DataStream batches and the C# scripts' phases lie in such areas too.
+// CSDataStream batches and the C# scripts' phases lie in such areas too.
 //   int, float, double: a number; bool: a number (1 or 0);
 //   string: its length (a number) and its units; bytes: length and the bytes;
 //   vec3, quat: 3 and 4 numbers (the generated code makes the Vec3 and Quat);
@@ -23,7 +23,7 @@ export interface FSlotView {
 }
 
 /**
- * A batch on its own (a DataStream batch): areas of exactly what was written,
+ * A batch on its own (a CSDataStream batch): areas of exactly what was written,
  * in buffers of their own - a worker link transfers them, nothing is copied.
  */
 export type FStreamBatch = FSlotView;
@@ -69,7 +69,7 @@ export function LocalAreas(): FSlotAreas {
 }
 
 /** Writes values one after another into the areas. */
-export class SlotWriter {
+export class CSSlotWriter {
 	/** How many numbers, units and bytes were written. */
 	public NumberCount = 0;
 
@@ -146,7 +146,7 @@ export class SlotWriter {
 
 	/**
 	 * A batch embedded: its three lengths, then its areas, each at its own
-	 * cursor (read back with {@link SlotReader.Batch}).
+	 * cursor (read back with {@link CSSlotReader.Batch}).
 	 */
 	public Append( batch: FStreamBatch ): void {
 		this.Number( batch.Numbers.length );
@@ -193,7 +193,7 @@ export class SlotWriter {
 const StringChunk = 8192;
 
 /** Reads values in the order they were written. */
-export class SlotReader {
+export class CSSlotReader {
 	private _number = 0;
 
 	private _char = 0;
@@ -265,7 +265,7 @@ export class SlotReader {
 		return bytes;
 	}
 
-	/** A batch {@link SlotWriter.Append} embedded, copied out. */
+	/** A batch {@link CSSlotWriter.Append} embedded, copied out. */
 	public Batch(): FStreamBatch {
 		const numbers = this.Number();
 		const chars = this.Number();
@@ -309,11 +309,11 @@ const enum ValueKind {
 }
 
 /**
- * Writes a value without a schema (a DataStream message, a component's fields
+ * Writes a value without a schema (a CSDataStream message, a component's fields
  * from a scene manifest): its kind, then the value - plain data (numbers,
  * booleans, strings, bytes, arrays, objects).
  */
-export function WriteValue( writer: SlotWriter, value: unknown ): void {
+export function WriteValue( writer: CSSlotWriter, value: unknown ): void {
 	if ( value === null || value === undefined ) {
 		writer.Number( ValueKind.Null );
 	}
@@ -361,7 +361,7 @@ export function WriteValue( writer: SlotWriter, value: unknown ): void {
 }
 
 /** A value as WriteValue wrote it. */
-export function ReadValue( r: SlotReader ): unknown {
+export function ReadValue( r: CSSlotReader ): unknown {
 	switch ( r.Number() ) {
 		case ValueKind.Number: return r.Number();
 		case ValueKind.Boolean: return r.Bool();
@@ -383,3 +383,9 @@ export type { FStreamBatch as StreamBatch };
 
 /** @deprecated Use FSlotAreas. */
 export type { FSlotAreas as SlotAreas };
+
+/** @deprecated Use CSSlotReader. */
+export { CSSlotReader as SlotReader };
+
+/** @deprecated Use CSSlotWriter. */
+export { CSSlotWriter as SlotWriter };

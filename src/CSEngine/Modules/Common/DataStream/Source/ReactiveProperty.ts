@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DataStream } from "./DataStream.ts";
+import type { CSDataStream } from "./DataStream.ts";
 import type { TagLike } from "./DataTag.ts";
 import {
 	Observable,
@@ -12,7 +12,7 @@ import {
 /**
  * A value that says when it changes (R3's ReactiveProperty): a subscriber gets
  * the current value at once, then every change; setting an equal value
- * (Object.is) is not a change. `PublishTo` puts the changes on a DataStream tag
+ * (Object.is) is not a change. `PublishTo` puts the changes on a CSDataStream tag
  * too, so a HUD, a save system or a C# script can follow it without a
  * reference to its owner.
  */
@@ -55,7 +55,7 @@ export class ReactiveProperty<T> implements Disposable {
 	}
 
 	/** Publishes every change on `tag` of `stream`; returns this. */
-	public PublishTo( stream: DataStream, tag: TagLike<T> ): this {
+	public PublishTo( stream: CSDataStream, tag: TagLike<T> ): this {
 		this._publish = ( value ) => stream.Publish( tag, value );
 		return this;
 	}

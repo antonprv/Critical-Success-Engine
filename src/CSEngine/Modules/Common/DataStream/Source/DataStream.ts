@@ -5,7 +5,7 @@ import { Cross } from "./Crossings.ts";
 import { DataTag, TagOf, type TagLike } from "./DataTag.ts";
 import { Observable, Subscription } from "./Observable.ts";
 import {
-	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
+	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue,
 	type FStreamBatch,
 } from "./SlotCodec.ts";
 
@@ -55,7 +55,7 @@ interface Listeners {
 
 /**
  * Tagged messages: anything publishes on a tag, anything subscribes to a tag,
- * and none of them knows the others (DataStream plan, after R3).
+ * and none of them knows the others (CSDataStream plan, after R3).
  *
  * - `Publish` delivers synchronously to the tag's subscribers, in subscription
  *   order; `Post` queues (a ring buffer) and `Flush` delivers the queue, once a
@@ -67,7 +67,7 @@ interface Listeners {
  *   Flush. Values are plain data (numbers, strings, arrays, objects, bytes);
  *   C# sees them as its own types.
  */
-export class DataStream {
+export class CSDataStream {
 	private readonly _listeners: ( Listeners | undefined )[] = [];
 
 	private _delivering = 0;
@@ -91,7 +91,7 @@ export class DataStream {
 	private readonly _remote = new Set<number>();
 
 	// the entries for the other side, after their count
-	private readonly _out = new SlotWriter( LocalAreas() );
+	private readonly _out = new CSSlotWriter( LocalAreas() );
 
 	private _outCount = 0;
 
@@ -290,7 +290,7 @@ export class DataStream {
 	private ReceiveInternal( batch: FStreamBatch ): void {
 		Cross( BatchBytes( batch ) );
 		try {
-			const reader = new SlotReader( batch );
+			const reader = new CSSlotReader( batch );
 			const count = reader.Number();
 
 			for ( let i = 0; i < count; i++ ) {
@@ -341,3 +341,6 @@ function BatchBytes( batch: FStreamBatch ): number {
 	return batch.Numbers.byteLength + batch.Chars.byteLength
 		+ batch.Bytes.byteLength;
 }
+
+/** @deprecated Use CSDataStream. */
+export { CSDataStream as DataStream };

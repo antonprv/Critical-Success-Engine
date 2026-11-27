@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { DataStream, IStreamLink } from "./DataStream.ts";
+import type { CSDataStream, IStreamLink } from "./DataStream.ts";
 import { BatchBuffers, type FStreamBatch } from "./SlotCodec.ts";
 
 /**
@@ -46,8 +46,8 @@ export function WorkerLink( port: IStreamPort ): IStreamLink {
  * engine that should not know each other); `spy` sees every batch.
  */
 export function LinkStreams(
-	a: DataStream,
-	b: DataStream,
+	a: CSDataStream,
+	b: CSDataStream,
 	spy?: ( batch: FStreamBatch ) => void,
 ): void {
 	// Connect hands over each side's receiver before anything can be sent.
