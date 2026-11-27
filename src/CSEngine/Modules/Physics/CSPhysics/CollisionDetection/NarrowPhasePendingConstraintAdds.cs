@@ -87,7 +87,7 @@ namespace CSPhysics.CollisionDetection
 
 
 			[MethodImpl( MethodImplOptions.AggressiveInlining )]
-			static unsafe void AddToSimulationSpeculative<TBodyHandles, TDescription, TContactImpulses>(
+			static unsafe void AddToSimulationSpeculativeInternal<TBodyHandles, TDescription, TContactImpulses>(
 				ref PendingConstraint<TBodyHandles, TDescription, TContactImpulses> constraint, int batchIndex, Simulation simulation, PairCache pairCache )
 				where TBodyHandles : unmanaged where TDescription : unmanaged, IConstraintDescription<TDescription>
 			{
@@ -151,7 +151,7 @@ namespace CSPhysics.CollisionDetection
 					ref var speculativeBatchIndicesForType = ref speculativeBatchIndices[ narrowPhaseConstraintTypeId ];
 					for ( int i = 0; i < list.Count; ++i )
 					{
-						AddToSimulationSpeculative( ref Unsafe.Add( ref start, i ), (int)speculativeBatchIndicesForType[ i ], simulation, pairCache );
+						AddToSimulationSpeculativeInternal( ref Unsafe.Add( ref start, i ), (int)speculativeBatchIndicesForType[ i ], simulation, pairCache );
 					}
 				}
 			}
@@ -182,7 +182,7 @@ namespace CSPhysics.CollisionDetection
 				//The question is whether it's slower to include another bit of metadata in the target for the non-byte index.
 				//If you're willing to bitpack, we could use 10-12 bits for worker index and 20-22 bits for index. 4096 workers and a million new constraints is likely sufficient...
 				var index = target.ByteIndexInCache / Unsafe.SizeOf<PendingConstraint<TBodyHandles, TDescription, TContactImpulses>>();
-				AddToSimulationSpeculative( ref constraint, cache.speculativeBatchIndices[ typeIndex ][ index ], simulation, pairCache );
+				AddToSimulationSpeculativeInternal( ref constraint, cache.speculativeBatchIndices[ typeIndex ][ index ], simulation, pairCache );
 			}
 
 

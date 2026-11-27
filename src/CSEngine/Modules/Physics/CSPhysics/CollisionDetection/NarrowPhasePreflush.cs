@@ -107,12 +107,12 @@ namespace CSPhysics.CollisionDetection
 		int preflushJobIndex;
 		QuickList<PreflushJob> preflushJobs;
 		Action<int> preflushWorkerLoop;
-		void PreflushWorkerLoop( int workerIndex )
+		void PreflushWorkerLoopInternal( int workerIndex )
 		{
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref preflushJobIndex ) ) < preflushJobs.Count )
 			{
-				ExecutePreflushJob( workerIndex, ref preflushJobs[ jobIndex ] );
+				ExecutePreflushJobInternal( workerIndex, ref preflushJobs[ jobIndex ] );
 			}
 		}
 
@@ -125,7 +125,7 @@ namespace CSPhysics.CollisionDetection
 			}
 		}
 
-		void BuildSortingTargets( ref QuickList<SortConstraintTarget> list, int typeIndex, int workerCount )
+		void BuildSortingTargetsInternal( ref QuickList<SortConstraintTarget> list, int typeIndex, int workerCount )
 		{
 			for ( int i = 0; i < workerCount; ++i )
 			{
@@ -150,7 +150,7 @@ namespace CSPhysics.CollisionDetection
 			}
 		}
 
-		void ExecutePreflushJob( int workerIndex, ref PreflushJob job )
+		void ExecutePreflushJobInternal( int workerIndex, ref PreflushJob job )
 		{
 			switch ( job.Type )
 			{
@@ -162,7 +162,7 @@ namespace CSPhysics.CollisionDetection
 					//The main thread has already allocated lists of appropriate capacities for all types that exist.
 					//We initialize and sort those lists on multiple threads.
 					ref var list = ref sortedConstraints[ job.TypeIndex ];
-					BuildSortingTargets( ref list, job.TypeIndex, job.WorkerCount );
+					BuildSortingTargetsInternal( ref list, job.TypeIndex, job.WorkerCount );
 
 					//Since duplicates are impossible (as that would imply the narrow phase generated two constraints for one pair), the non-threeway sort is used.
 					PendingConstraintComparer comparer;
@@ -347,13 +347,13 @@ namespace CSPhysics.CollisionDetection
 				{
 					preflushJobs.Add( new PreflushJob { Type = PreflushJobType.DeterministicConstraintAdd }, Pool );
 					//var job = new PreflushJob { Type = PreflushJobType.DeterministicConstraintAdd };
-					//ExecutePreflushJob(0, ref job);
+					//ExecutePreflushJobInternal(0, ref job);
 				}
 				else
 				{
 					preflushJobs.Add( new PreflushJob { Type = PreflushJobType.NondeterministicConstraintAdd, WorkerCount = threadCount }, Pool );
 					//var job = new PreflushJob { Type = PreflushJobType.NondeterministicConstraintAdd, WorkerCount = threadCount };
-					//ExecutePreflushJob(0, ref job);
+					//ExecutePreflushJobInternal(0, ref job);
 				}
 				FreshnessChecker.CreateJobs( threadDispatcher, threadCount, ref preflushJobs, Pool, originalPairCacheMappingCount );
 				//start = Stopwatch.GetTimestamp();

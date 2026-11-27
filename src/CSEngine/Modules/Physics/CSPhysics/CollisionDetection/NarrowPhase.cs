@@ -164,7 +164,7 @@ namespace CSPhysics.CollisionDetection
 
 		protected NarrowPhase()
 		{
-			flushWorkerLoop = FlushWorkerLoop;
+			flushWorkerLoop = FlushWorkerLoopInternal;
 		}
 
 		/// <summary>
@@ -196,15 +196,15 @@ namespace CSPhysics.CollisionDetection
 		QuickList<NarrowPhaseFlushJob> flushJobs;
 		IThreadDispatcher threadDispatcher;
 		Action<int> flushWorkerLoop;
-		void FlushWorkerLoop( int workerIndex )
+		void FlushWorkerLoopInternal( int workerIndex )
 		{
 			int jobIndex;
 			while ( ( jobIndex = Interlocked.Increment( ref flushJobIndex ) ) < flushJobs.Count )
 			{
-				ExecuteFlushJob( ref flushJobs[ jobIndex ] );
+				ExecuteFlushJobInternal( ref flushJobs[ jobIndex ] );
 			}
 		}
-		void ExecuteFlushJob( ref NarrowPhaseFlushJob job )
+		void ExecuteFlushJobInternal( ref NarrowPhaseFlushJob job )
 		{
 			switch ( job.Type )
 			{
@@ -261,7 +261,7 @@ namespace CSPhysics.CollisionDetection
 			{
 				for ( int i = 0; i < flushJobs.Count; ++i )
 				{
-					ExecuteFlushJob( ref flushJobs[ i ] );
+					ExecuteFlushJobInternal( ref flushJobs[ i ] );
 				}
 			}
 			else
@@ -363,7 +363,7 @@ namespace CSPhysics.CollisionDetection
 			SweepTaskRegistry = sweepTaskRegistry;
 			PairCache = new PairCache( simulation.BufferPool, initialSetCapacity, minimumMappingSize, minimumPendingSize );
 			FreshnessChecker = new FreshnessChecker( this );
-			preflushWorkerLoop = PreflushWorkerLoop;
+			preflushWorkerLoop = PreflushWorkerLoopInternal;
 		}
 
 		protected override void OnPrepare( IThreadDispatcher threadDispatcher )
