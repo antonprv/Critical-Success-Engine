@@ -11,7 +11,7 @@ import { SceneManager } from "../Source/Engine/Scenes/SceneManager";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
-import { GameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
+import { CSGameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
@@ -338,7 +338,7 @@ it(
 			ui, assetBase: BaseUrl,
 		};
 		const registry = new SceneRegistry();
-		const runtime = new GameLogicRuntime(
+		const runtime = new CSGameLogicRuntime(
 			ports as never, registry, undefined, undefined, undefined,
 			undefined, null, [], Catalog,
 		);

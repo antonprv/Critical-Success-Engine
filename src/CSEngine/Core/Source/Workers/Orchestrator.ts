@@ -6,7 +6,7 @@ import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
 import type { UiStore } from "../Ui/UiStore";
 import type { DevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { DomInputBridge } from "./OrchestratorUtils/DomInputBridge";
-import { GameWorkers } from "./OrchestratorUtils/GameWorkers";
+import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { UiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
 import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
@@ -16,7 +16,7 @@ import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
  * in GameLogicWorker.
  */
 export class Orchestrator {
-	private readonly _workers: GameWorkers;
+	private readonly _workers: CSGameWorkers;
 
 	private readonly _inputBridge: DomInputBridge;
 
@@ -29,7 +29,7 @@ export class Orchestrator {
 		channels?: CSChannelHub,
 		console = false,
 	) {
-		this._workers = new GameWorkers( canvas, devMode );
+		this._workers = new CSGameWorkers( canvas, devMode );
 		this._inputBridge = new DomInputBridge( this._workers, canvas );
 		this._uiBridge = new UiBridge(
 			this._workers,

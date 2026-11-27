@@ -9,7 +9,7 @@ import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import {
-	GameLogicRuntime,
+	CSGameLogicRuntime,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
@@ -384,7 +384,7 @@ describe( "SceneManager - an SDF scene", () => {
 
 	it( "doesn't wait without an SDF worker", async () => {
 		const ports = { render: 0, physics: 0, audio: 0, ui: 0 };
-		const runtime = new GameLogicRuntime(
+		const runtime = new CSGameLogicRuntime(
 			Object.fromEntries( Object.keys( ports ).map(
 				( key ) => [ key, new FakePort() ],
 			) ) as never,

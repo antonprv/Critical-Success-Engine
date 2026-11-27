@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import * as RuntimeApi from "../Source/Engine/Runtime/GameLogicRuntime";
+import * as WorkersApi from "../Source/Workers/OrchestratorUtils/GameWorkers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as GameFramePauseModule from "../Source/Engine/Runtime/GameFramePause";
 import * as GameFrameLoopModule from "../Source/Engine/Runtime/GameFrameLoop";
@@ -1310,4 +1312,9 @@ it( "keeps legacy runtime lifecycle exports on the same constructors", () => {
 		.toBe( GameRenderFramesModule.CSGameRenderFrames );
 	expect( GameStartupModule.GameStartup )
 		.toBe( GameStartupModule.CSGameStartup );
+} );
+
+it( "keeps the runtime and worker legacy constructors", () => {
+	expect( RuntimeApi.GameLogicRuntime ).toBe( RuntimeApi.CSGameLogicRuntime );
+	expect( WorkersApi.GameWorkers ).toBe( WorkersApi.CSGameWorkers );
 } );

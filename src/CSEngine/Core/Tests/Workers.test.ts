@@ -172,7 +172,7 @@ describe( "GameLogicWorker", () => {
 			OnFramePauseReady: ( token: number ) => void;
 		}[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
-			GameLogicRuntime: class {
+			CSGameLogicRuntime: class {
 				public handled: unknown[] = [];
 
 				public readonly Context = {
@@ -614,7 +614,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		} ) );
 		const instances: { scripts: ( () => Promise<unknown> ) | null; }[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
-			GameLogicRuntime: class {
+			CSGameLogicRuntime: class {
 				public scripts: ( () => Promise<unknown> ) | null;
 
 				public constructor( ...args: unknown[] ) {
@@ -648,7 +648,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		} ) );
 		const scripts: unknown[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
-			GameLogicRuntime: class {
+			CSGameLogicRuntime: class {
 				public constructor( ...args: unknown[] ) {
 					scripts.push( args[6] );
 				}
@@ -674,7 +674,7 @@ describe( "GameLogicWorker with C# scripts", () => {
 		vi.doMock( "virtual:cse/part/CSharpGameLogic", () => ( { Part: null } ) );
 		const scripts: unknown[] = [];
 		vi.doMock( "../Source/Engine/Runtime/GameLogicRuntime", () => ( {
-			GameLogicRuntime: class {
+			CSGameLogicRuntime: class {
 				public constructor( ...args: unknown[] ) {
 					scripts.push( args[6] );
 				}

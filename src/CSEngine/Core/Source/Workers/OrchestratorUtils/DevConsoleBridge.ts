@@ -49,7 +49,7 @@ export interface IDesktopProfiler {
 	CollectGarbage?(): Promise<boolean>;
 }
 
-/** The workers the console links (the GameWorkers). */
+/** The workers the console links (the CSGameWorkers). */
 export interface IConsoleWorkers {
 	readonly RenderWorker: IPortTarget;
 	readonly GameLogicWorker: IPortTarget;

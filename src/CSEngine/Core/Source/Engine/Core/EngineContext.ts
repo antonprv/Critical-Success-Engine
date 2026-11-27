@@ -36,7 +36,7 @@ export interface FTimeInfo {
 
 /**
  * Everything a script can reach through `this.Engine`. One instance per
- * GameLogic worker; built by GameLogicRuntime. This is deliberately a flat bag
+ * GameLogic worker; built by CSGameLogicRuntime. This is deliberately a flat bag
  * of services (no globals, no singletons) so tests can assemble their own.
  */
 export interface IEngineContext {

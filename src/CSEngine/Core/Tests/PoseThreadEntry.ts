@@ -9,7 +9,7 @@ import type { FMainToGameLogicMessage } from
 import { Harness } from "./Harness";
 
 /**
- * Real GameLogicRuntime on this worker thread. CaptureAuthoredPoses is
+ * Real CSGameLogicRuntime on this worker thread. CaptureAuthoredPoses is
  * the message the GameLogicWorker shell forwards to HandleMainMessage.
  */
 export async function start( port: MessagePort ): Promise<void> {

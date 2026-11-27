@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-// Shared test harness: runs the real GameLogicRuntime against fake ports,
+// Shared test harness: runs the real CSGameLogicRuntime against fake ports,
 // playing the part of the render, physics, audio and UI workers (answering
 // their sync markers, posting physics snapshots).
 
@@ -16,7 +16,7 @@ import type { CSChannelHub } from "../Source/Engine/Core/Channels";
 import type { Installer } from "@cse/di";
 import type { IEngineContext } from "../Source/Engine/Core/EngineContext";
 import {
-	GameLogicRuntime, type FScriptsLoader,
+	CSGameLogicRuntime, type FScriptsLoader,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
@@ -97,7 +97,7 @@ export class Harness {
 
 	public readonly sdf = new FakePort();
 
-	public readonly runtime: GameLogicRuntime;
+	public readonly runtime: CSGameLogicRuntime;
 
 	private _physicsSeen = 0;
 
@@ -112,7 +112,7 @@ export class Harness {
 		scripts: FScriptsLoader | null = null,
 		installers: readonly Installer<IEngineContext>[] = TemplateInstallers(),
 	) {
-		this.runtime = new GameLogicRuntime(
+		this.runtime = new CSGameLogicRuntime(
 			{
 				render: this.render as never,
 				physics: this.physics as never,

@@ -8,14 +8,14 @@ import type {
 	FMainToGameLogicMessage,
 } from "../Protocol/GameLogicProtocol";
 import type { FMainToRenderMessage } from "../Protocol/RenderProtocol";
-import type { GameWorkers } from "./GameWorkers";
+import type { CSGameWorkers } from "./GameWorkers";
 
 /**
  * Main-thread DOM listeners (resize, keyboard, pointer, the audio-unlock
  * gesture), forwarded to the workers.
  */
 export class DomInputBridge {
-	private readonly _workers: GameWorkers;
+	private readonly _workers: CSGameWorkers;
 
 	private readonly _canvas: HTMLCanvasElement;
 
@@ -27,7 +27,7 @@ export class DomInputBridge {
 	 */
 	private _rect: DOMRect | null = null;
 
-	public constructor( workers: GameWorkers, canvas: HTMLCanvasElement ) {
+	public constructor( workers: CSGameWorkers, canvas: HTMLCanvasElement ) {
 		this._workers = workers;
 		this._canvas = canvas;
 

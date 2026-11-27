@@ -28,7 +28,7 @@ import {
 	DomInputBridge,
 } from "../Source/Workers/OrchestratorUtils/DomInputBridge";
 import type {
-	GameWorkers,
+	CSGameWorkers,
 } from "../Source/Workers/OrchestratorUtils/GameWorkers";
 import { UiBridge } from "../Source/Workers/OrchestratorUtils/UiBridge";
 import { SilenceConsole } from "./helpers";
@@ -550,7 +550,7 @@ describe( "UiBridge", () => {
 		const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
 		const store = new UiStore();
 		const bridge = new UiBridge(
-			{ UiWorker: ui } as unknown as GameWorkers,
+			{ UiWorker: ui } as unknown as CSGameWorkers,
 			canvas,
 			store,
 		);
@@ -650,7 +650,7 @@ describe( "UiBridge", () => {
 			const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
 			const channels = new CSChannelHub();
 			new UiBridge(
-				{ UiWorker: ui } as unknown as GameWorkers,
+				{ UiWorker: ui } as unknown as CSGameWorkers,
 				canvas,
 				new UiStore(),
 				channels,
@@ -815,7 +815,7 @@ describe( "DomInputBridge", () => {
 			GameLogicWorker: new FakeWorker( new URL( "http://x/g.js" ), {} ),
 			AudioPlayer: { Resume: vi.fn() },
 		};
-		new DomInputBridge( workers as unknown as GameWorkers, canvas );
+		new DomInputBridge( workers as unknown as CSGameWorkers, canvas );
 		const inputs = () => workers.GameLogicWorker.sent.map(
 			( s ) => ( s.message as { event: unknown; } ).event,
 		);
@@ -1286,17 +1286,17 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "uses project graphics defaults and explicit query overrides for the shared render initialization", async () => {
 		const { Graphics } = await import( "virtual:cse/project" );
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const before = { ...Graphics };
 
 		try {
 			Object.assign( Graphics, { Antialias: "off", Shadows: false, SdfOcclusion: false } );
-			const workers = new GameWorkers( Canvas(), true );
+			const workers = new CSGameWorkers( Canvas(), true );
 			expect( ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message )
 				.toMatchObject( { antialias: "off", shadows: false, sdfOcclusion: false } );
 			workers.Dispose();
 			history.replaceState( null, "", "/?aa=fxaa&shadows=on&sdfao=on" );
-			const overridden = new GameWorkers( Canvas(), true );
+			const overridden = new CSGameWorkers( Canvas(), true );
 			expect( ( overridden.RenderWorker as unknown as FakeWorker ).sent[0]!.message )
 				.toMatchObject( { antialias: "fxaa", shadows: true, sdfOcclusion: true } );
 			overridden.Dispose();
@@ -1310,9 +1310,9 @@ describe( "GameWorkers and Orchestrator", () => {
 			+ "channels",
 		async () => {
 			const {
-				GameWorkers,
+				CSGameWorkers,
 			} = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-			const workers = new GameWorkers( Canvas(), true );
+			const workers = new CSGameWorkers( Canvas(), true );
 
 			expect(
 				FakeWorker.created.map(
@@ -1440,9 +1440,9 @@ describe( "GameWorkers and Orchestrator", () => {
 	);
 
 	it( "pauses audio only after the game worker acknowledges the pause", async () => {
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const listeners = vi.spyOn( FakeWorker.prototype, "addEventListener" );
-		const workers = new GameWorkers( Canvas(), false );
+		const workers = new CSGameWorkers( Canvas(), false );
 
 		try {
 			const index = listeners.mock.contexts.indexOf( workers.GameLogicWorker );
@@ -1469,8 +1469,8 @@ describe( "GameWorkers and Orchestrator", () => {
 	for ( const mode of ["1", "apply"] ) {
 		it( `opts into direct physics snapshots in mode ${ mode }`, async () => {
 			history.replaceState( {}, "", `/?physicsSnapshots=${ mode }` );
-			const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-			const workers = new GameWorkers( Canvas(), false );
+			const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+			const workers = new CSGameWorkers( Canvas(), false );
 			const render = ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!;
 			const physics = ( workers.PhysicsWorker as unknown as FakeWorker ).sent[0]!;
 			const renderInit = render.message as { physicsPort: MessagePort; };
@@ -1496,8 +1496,8 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "start no SDF worker in a build without the Sdf module: nobody gets an SDF port", async () => {
 		vi.doMock( "virtual:cse/part/SdfWorker", () => ( { Part: null } ) );
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		const workers = new GameWorkers( Canvas(), false );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const workers = new CSGameWorkers( Canvas(), false );
 		const init = ( worker: Worker ) => ( worker as unknown as FakeWorker ).sent[0]!;
 
 		expect( workers.SdfWorker ).toBeNull();
@@ -1513,23 +1513,23 @@ describe( "GameWorkers and Orchestrator", () => {
 	} );
 
 	it( "tell the render worker the backend the page asks for (?gpu=...)", async () => {
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const init = ( workers: { RenderWorker: Worker; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 
-		expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: null, gl1Bare: false } );
+		expect( init( new CSGameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: null, gl1Bare: false } );
 		history.replaceState( null, "", "/?gpu=webgl2&gl1ext=none" );
 		try {
-			expect( init( new GameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: "webgl2", gl1Bare: true } );
+			expect( init( new CSGameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: "webgl2", gl1Bare: true } );
 		} finally {
 			history.replaceState( null, "", "/" );
 		}
 	} );
 
 	it( "passes ?uncapped to the render worker", async () => {
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		history.replaceState( null, "", "/?uncapped" );
 		try {
-			const workers = new GameWorkers( Canvas(), false );
+			const workers = new CSGameWorkers( Canvas(), false );
 			const init = ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 			expect( init ).toMatchObject( { uncapped: true } );
 			expect( init ).not.toHaveProperty( "uncappedPacing" );
@@ -1542,8 +1542,8 @@ describe( "GameWorkers and Orchestrator", () => {
 	it( "start no physics worker in a build without the Physics module", async () => {
 		vi.doMock( "virtual:cse/part/PhysicsPage", () => ( { Part: null } ) );
 		vi.doMock( "virtual:cse/part/SdfWorker", () => ( { Part: null } ) );
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
-		const workers = new GameWorkers( Canvas(), false );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const workers = new CSGameWorkers( Canvas(), false );
 		const logic = ( workers.GameLogicWorker as unknown as FakeWorker ).sent[0]!;
 
 		expect( workers.PhysicsWorker ).toBeNull();
@@ -1557,10 +1557,10 @@ describe( "GameWorkers and Orchestrator", () => {
 
 	it( "start no audio worker in a build without the Audio module: no player, and a click unlocks nothing", async () => {
 		vi.doMock( "virtual:cse/part/AudioPage", () => ( { Part: null } ) );
-		const { GameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
+		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const { DomInputBridge } = await import( "../Source/Workers/OrchestratorUtils/DomInputBridge" );
 		const canvas = Canvas();
-		const workers = new GameWorkers( canvas, false );
+		const workers = new CSGameWorkers( canvas, false );
 		const logic = ( workers.GameLogicWorker as unknown as FakeWorker ).sent[0]!;
 
 		expect( [ workers.AudioWorker, workers.AudioPlayer ] ).toEqual( [ null, null ] );

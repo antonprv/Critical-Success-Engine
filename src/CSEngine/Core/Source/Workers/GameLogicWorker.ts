@@ -9,7 +9,7 @@ import {
 	IndexedDbBackend,
 	SettingsStorage,
 } from "../Engine/Storage/SettingsStorage";
-import { GameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
+import { CSGameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { Logger } from "../Logging/Logger";
@@ -29,7 +29,7 @@ import { WorkerScope } from "./Common/WorkerScope";
 /**
  * Thin shell: starts this thread's modules (the engine, then the project with
  * the game as its primary module), receives the four ports from the main
- * thread, hands them to GameLogicRuntime once the modules are up, and forwards
+ * thread, hands them to CSGameLogicRuntime once the modules are up, and forwards
  * messages.
  */
 
@@ -68,7 +68,7 @@ const started = Task.WhenAll(
 	return modules.GetModuleChecked<EngineModule>( "Engine" );
 } );
 
-let runtime: GameLogicRuntime | null = null;
+let runtime: CSGameLogicRuntime | null = null;
 
 /** The console's link (stat overlays, the profiler). */
 const diagnostics = AttachDiagnostics( "GameLogic" );
@@ -119,7 +119,7 @@ self.addEventListener(
 					);
 				const csharp = CSharpPart;
 
-				runtime = new GameLogicRuntime(
+				runtime = new CSGameLogicRuntime(
 					{
 						render: message.renderPort,
 						...message.baseUrl

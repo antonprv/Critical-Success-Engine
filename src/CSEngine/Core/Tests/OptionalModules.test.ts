@@ -61,7 +61,7 @@ describe( "the game logic without the Physics module", () => {
 	} );
 
 	it( "with the module but no physics worker, the same", async () => {
-		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { CSGameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
 		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
 		const runtime = new Runtime(
 			Object.fromEntries( [ "render", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
@@ -82,7 +82,7 @@ describe( "the game logic without the Physics module", () => {
 describe( "the game logic without the Audio module", () => {
 	it( "has no sounds: a script's sound says the module is missing", async () => {
 		vi.doMock( "virtual:cse/part/AudioGameLogic", () => ( { Part: null } ) );
-		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { CSGameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
 		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
 		const runtime = new Runtime(
 			Object.fromEntries( [ "render", "physics", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
@@ -95,7 +95,7 @@ describe( "the game logic without the Audio module", () => {
 	} );
 
 	it( "with the module but no audio worker, the same", async () => {
-		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { CSGameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
 		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
 		const runtime = new Runtime(
 			Object.fromEntries( [ "render", "physics", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,
@@ -136,7 +136,7 @@ describe( "the game logic without the Sdf module", () => {
 	it( "has no SDF world in a build without the Sdf module: the frame goes on, a script's edit says so", async () => {
 		vi.resetModules();
 		vi.doMock( "virtual:cse/part/SdfGameLogic", () => ( { Part: null } ) );
-		const { GameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
+		const { CSGameLogicRuntime: Runtime } = await import( "../Source/Engine/Runtime/GameLogicRuntime" );
 		const { SceneRegistry: Registry } = await import( "../Source/Engine/Scenes/SceneRegistry" );
 		const runtime = new Runtime(
 			Object.fromEntries( [ "render", "physics", "audio", "ui" ].map( ( key ) => [ key, new FakePort() ] ) ) as never,

@@ -86,7 +86,7 @@ export interface FGameLogicPorts {
  * physics snapshots (sync, overlap callbacks, physics update). Both arrive as
  * messages on one thread, so scripts never run concurrently.
  */
-export class GameLogicRuntime {
+export class CSGameLogicRuntime {
 	public readonly Context: IEngineContext;
 
 	private readonly _ports: FGameLogicPorts;
@@ -377,3 +377,6 @@ export class GameLogicRuntime {
 
 /** @deprecated Use FGameLogicPorts. */
 export type { FGameLogicPorts as GameLogicPorts };
+
+/** @deprecated Use CSGameLogicRuntime. */
+export { CSGameLogicRuntime as GameLogicRuntime };

@@ -45,7 +45,7 @@ export function Antialias( value: string | null ): FAntialiasing {
  * edits and questions). The SDF worker has ports of its own to Render and
  * Physics: its chunks go there without passing through GameLogic.
  */
-export class GameWorkers {
+export class CSGameWorkers {
 	public readonly RenderWorker: Worker;
 
 	/** The simulation; null in a build without the Physics module. */
@@ -335,3 +335,6 @@ export class GameWorkers {
 		this.SdfWorker?.terminate();
 	}
 }
+
+/** @deprecated Use CSGameWorkers. */
+export { CSGameWorkers as GameWorkers };

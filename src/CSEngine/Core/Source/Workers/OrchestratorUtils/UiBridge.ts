@@ -6,7 +6,7 @@ import { CSChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
 import type { IUiActions, UiStore } from "../../Ui/UiStore";
 import type { FMainToUiMessage, FUiToMainMessage } from "../Protocol/UiProtocol";
-import type { GameWorkers } from "./GameWorkers";
+import type { CSGameWorkers } from "./GameWorkers";
 import { EUiMsg } from "../Common/CommonEnums";
 
 /**
@@ -16,7 +16,7 @@ import { EUiMsg } from "../Common/CommonEnums";
  * browser insists on doing that from the main thread.
  */
 export class UiBridge implements IUiActions {
-	private readonly _workers: GameWorkers;
+	private readonly _workers: CSGameWorkers;
 
 	private readonly _canvas: HTMLCanvasElement;
 
@@ -28,7 +28,7 @@ export class UiBridge implements IUiActions {
 	private readonly _channels: CSChannelHub;
 
 	public constructor(
-		workers: GameWorkers,
+		workers: CSGameWorkers,
 		canvas: HTMLCanvasElement,
 		store: UiStore,
 		channels: CSChannelHub = new CSChannelHub(),

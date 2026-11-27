@@ -13,7 +13,7 @@ import {
 	DomInputBridge,
 } from "../Source/Workers/OrchestratorUtils/DomInputBridge";
 import type {
-	GameWorkers,
+	CSGameWorkers,
 } from "../Source/Workers/OrchestratorUtils/GameWorkers";
 import type {
 	FInputEvent,
@@ -34,7 +34,7 @@ it(
 		const canvas = document.createElement( "canvas" );
 
 		new DomInputBridge(
-			workers as unknown as GameWorkers,
+			workers as unknown as CSGameWorkers,
 			canvas,
 		);
 		// key "z" is the character. code is the physical W position.
