@@ -30,19 +30,19 @@ import {
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import type { FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { InvertedMandelbrot, ESdfOp, ESdfShape } from "@cse/sdf";
-import { InteropLoad } from "../Scripts/Interop";
-import { SdfDigger } from "../Scripts/SdfDigger";
-import { SdfCannon } from "../Scripts/SdfCannon";
-import { SplatGun } from "../Scripts/SplatGun";
+import { InteropLoad } from "../../../../../Perf/PerfSuite/Source/Scripts/Interop";
+import { SdfDigger } from "../../../../../Perf/PerfSuite/Source/Scripts/SdfDigger";
+import { SdfCannon } from "../../../../../Perf/PerfSuite/Source/Scripts/SdfCannon";
+import { SplatGun } from "../../../../../Perf/PerfSuite/Source/Scripts/SplatGun";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
 import { SdfWorm } from "@cse/core/Engine/Components/Sdf/SdfWorm";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
-import { Flyover } from "../Scripts/Flyover";
-import { Orbit } from "../Scripts/Orbit";
-import { Spin } from "../Scripts/Spin";
-import { UiLoad } from "../Scripts/UiLoad";
-import { BallGun } from "../Scripts/BallGun";
-import { Shuttle } from "../Scripts/Shuttle";
+import { Flyover } from "../../../../../Perf/PerfSuite/Source/Scripts/Flyover";
+import { Orbit } from "../../../../../Perf/PerfSuite/Source/Scripts/Orbit";
+import { Spin } from "../../../../../Perf/PerfSuite/Source/Scripts/Spin";
+import { UiLoad } from "../../../../../Perf/PerfSuite/Source/Scripts/UiLoad";
+import { BallGun } from "../../../../../Perf/PerfSuite/Source/Scripts/BallGun";
+import { Shuttle } from "../../../../../Perf/PerfSuite/Source/Scripts/Shuttle";
 
 const Camera = ( position: FVec3Tuple, lookAt: FVec3Tuple ): FEntityManifest => (
 	Ent(

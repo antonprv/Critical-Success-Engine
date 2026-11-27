@@ -1,4 +1,4 @@
-// A component written in C#, on the trigger pad next to its TypeScript TriggerZone (Source/Scenes/CharacterTestScene.ts):
+// A component written in C#, on the trigger pad next to its TypeScript TriggerZone (Content/Maps/CharacterTest.csemap):
 // it counts who stepped in and keeps the count on the HUD.
 
 using CSEngine;

@@ -17,8 +17,8 @@ import {
 } from "@cse/core/Engine/Components/Mover/MoverComponent";
 import { HudText } from "@cse/core/Engine/Gameplay/Scripts";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
-import { PadCounter, VisitPad } from "../Scripts/Pads";
-import { TopDownCameraSetup } from "../Scripts/TopDownCameraSetup";
+import { PadCounter, VisitPad } from "../../../../../Templates/TopDown/Source/Scripts/Pads";
+import { TopDownCameraSetup } from "../../../../../Templates/TopDown/Source/Scripts/TopDownCameraSetup";
 import { CSharp } from "@cse/core/Engine/Components/CSharp";
 
 const Wall: [number, number, number] = [0.3, 0.33, 0.38];

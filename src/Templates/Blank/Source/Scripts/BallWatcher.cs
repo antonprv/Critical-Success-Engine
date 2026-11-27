@@ -1,4 +1,4 @@
-// A component written in C#: it sits on the ball next to the TypeScript ones (Source/Scenes/BouncingBallScene.ts puts
+// A component written in C#: it sits on the ball next to the TypeScript ones (Content/Maps/BouncingBall.csemap puts
 // it there with CSharp( "BallWatcher" )). It shows the ball's height on the HUD and tells everyone when the ball
 // lands, on the DataStream tag "Ball.Landed" - Source/Scripts/LandingToast.ts, a TypeScript component, shows it.
 

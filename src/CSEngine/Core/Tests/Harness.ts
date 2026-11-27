@@ -21,7 +21,7 @@ import {
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import {
 	BouncingBallScene,
-} from "../../../Templates/Blank/Source/Scenes/BouncingBallScene";
+} from "./Fixtures/LegacyMaps/BouncingBall";
 import {
 	GameInstaller as BlankInstaller,
 } from "../../../Templates/Blank/Source/GameInstaller";
@@ -39,16 +39,16 @@ import {
 } from "../../../Templates/TopDown/Source/GameInstaller";
 import {
 	CoinHuntScene,
-} from "../../../Templates/CoinHunt/Source/Scenes/CoinHuntScene";
+} from "./Fixtures/LegacyMaps/CoinHunt";
 import {
 	CharacterTestScene,
-} from "../../../Templates/FirstPerson/Source/Scenes/CharacterTestScene";
+} from "./Fixtures/LegacyMaps/CharacterTest";
 import {
 	ThirdPersonScene,
-} from "../../../Templates/ThirdPerson/Source/Scenes/ThirdPersonScene";
+} from "./Fixtures/LegacyMaps/ThirdPerson";
 import {
 	TopDownScene,
-} from "../../../Templates/TopDown/Source/Scenes/TopDownScene";
+} from "./Fixtures/LegacyMaps/TopDown";
 import {
 	EPhysOpType,
 	EPhysState,

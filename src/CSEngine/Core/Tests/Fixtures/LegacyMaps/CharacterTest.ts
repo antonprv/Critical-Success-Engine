@@ -35,8 +35,8 @@ import {
 	StaticBox,
 	WedgeTriangles,
 } from "@cse/core/Engine/Scenes/SceneHelpers";
-import { FpsHud } from "../Scripts/FpsHud";
-import { ViewSettings } from "../Scripts/ViewSettings";
+import { FpsHud } from "../../../../../Templates/FirstPerson/Source/Scripts/FpsHud";
+import { ViewSettings } from "../../../../../Templates/FirstPerson/Source/Scripts/ViewSettings";
 import { CSharp } from "@cse/core/Engine/Components/CSharp";
 
 const Grey: [number, number, number] = [0.45, 0.47, 0.5];

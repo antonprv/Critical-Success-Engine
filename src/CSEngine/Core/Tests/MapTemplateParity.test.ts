@@ -1,23 +1,23 @@
-import { PerfScenes } from "../../../Perf/PerfSuite/Source/Scenes/PerfScenes";
+import { PerfScenes } from "./Fixtures/LegacyMaps/PerfSuite";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import {
 	BouncingBallScene,
-} from "../../../Templates/Blank/Source/Scenes/BouncingBallScene";
+} from "./Fixtures/LegacyMaps/BouncingBall";
 import {
 	CoinHuntScene,
-} from "../../../Templates/CoinHunt/Source/Scenes/CoinHuntScene";
+} from "./Fixtures/LegacyMaps/CoinHunt";
 import {
 	CharacterTestScene,
-} from "../../../Templates/FirstPerson/Source/Scenes/CharacterTestScene";
+} from "./Fixtures/LegacyMaps/CharacterTest";
 import {
 	ThirdPersonScene,
-} from "../../../Templates/ThirdPerson/Source/Scenes/ThirdPersonScene";
+} from "./Fixtures/LegacyMaps/ThirdPerson";
 import {
 	TopDownScene,
-} from "../../../Templates/TopDown/Source/Scenes/TopDownScene";
+} from "./Fixtures/LegacyMaps/TopDown";
 import type { FSceneManifest } from "../Source/Engine/Core/EntityManifest";
 import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -122,5 +122,16 @@ it( "preserves the PerfSuite map catalog and scene data", () => {
 
 		expect( Normalize( registry.ResolveMapManifest( authored ) ) )
 			.toEqual( Normalize( expected ) );
+	}
+} );
+
+it( "ships authored template maps without parallel TypeScript scene sources", () => {
+	for ( const project of [
+		...Cases.map( ( [template] ) => `Templates/${ template }` ),
+		"Perf/PerfSuite",
+	] ) {
+		expect( existsSync( resolve(
+			import.meta.dirname, "../../..", project, "Source/Scenes",
+		) ), project ).toBe( false );
 	}
 } );

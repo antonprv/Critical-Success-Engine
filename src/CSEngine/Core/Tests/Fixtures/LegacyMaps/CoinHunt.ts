@@ -24,7 +24,7 @@ import {
 import { Quat } from "@cse/core/Engine/Math/Quat";
 import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
-import { Coin, FallRespawn, GameRules } from "../Scripts/CoinHunt";
+import { Coin, FallRespawn, GameRules } from "../../../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import {
 	HudText,
 	PlatformMover,

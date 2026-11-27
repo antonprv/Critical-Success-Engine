@@ -17,8 +17,8 @@ import {
 } from "@cse/core/Engine/Components/Mover/MoverComponent";
 import { HudText } from "@cse/core/Engine/Gameplay/Scripts";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
-import { CameraDistance } from "../Scripts/CameraDistance";
-import { DistanceHud } from "../Scripts/DistanceHud";
+import { CameraDistance } from "../../../../../Templates/ThirdPerson/Source/Scripts/CameraDistance";
+import { DistanceHud } from "../../../../../Templates/ThirdPerson/Source/Scripts/DistanceHud";
 import { CSharp } from "@cse/core/Engine/Components/CSharp";
 
 const Grey: [number, number, number] = [0.45, 0.47, 0.5];
