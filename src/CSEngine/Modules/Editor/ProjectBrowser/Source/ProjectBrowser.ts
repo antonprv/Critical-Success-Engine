@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { CSButtonController, CSComboBoxController, CSLabelController, CSListViewController, CSTextBoxController, UiDocument, UiManager } from "@cse/ui";
+import type { CSButtonController, CSComboBoxController, CSLabelController, CSListViewController, CSTextBoxController, CSUiDocument, CSUiManager } from "@cse/ui";
 import type { BuildConfiguration, BuildPlatform, FProjectRow, IProjectsApi, RunMode, FTemplateRow } from "./Api";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
@@ -53,7 +53,7 @@ export class CSProjectBrowser {
 	private _building = false;
 
 	/** theme: the index (in ThemeChoices) of the theme the tools start in. */
-	public constructor(private readonly _manager: UiManager, private readonly _api: IProjectsApi, private readonly _wear: (theme: ThemeChoice) => void, private readonly _theme = 0) {}
+	public constructor(private readonly _manager: CSUiManager, private readonly _api: IProjectsApi, private readonly _wear: (theme: ThemeChoice) => void, private readonly _theme = 0) {}
 
 	public async Start(): Promise<void> {
 		const browser = await this._manager.Show(BrowserId);
@@ -97,7 +97,7 @@ export class CSProjectBrowser {
 		await this.ReadAvailabilityInternal();
 	}
 
-	private UpdateButtonsInternal(browser: UiDocument): void {
+	private UpdateButtonsInternal(browser: CSUiDocument): void {
 		const project = this._projects[this._picked];
 		const present = project?.Exists === true;
 		browser.Controller<CSButtonController>("EditorButton").SetEnabled(present);
@@ -111,7 +111,7 @@ export class CSProjectBrowser {
 	}
 
 	/** The platform, mode and system picked in a section (Run or Build). */
-	private PickedInternal(browser: UiDocument, action: "Run" | "Build"): { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; } {
+	private PickedInternal(browser: CSUiDocument, action: "Run" | "Build"): { Platform: PlatformChoice; Os: OsChoice; Configuration: BuildConfiguration | null; } {
 		const modes = action === "Run" ? ModeChoices : BuildModeChoices;
 		return {
 			Platform: PlatformChoices[browser.Controller<Combo>(`${action}Platform`).SelectedIndex]!,
@@ -125,7 +125,7 @@ export class CSProjectBrowser {
 	 * runs a game in the browser and a program on the desktop; a build mode runs once its build is there - and keeps
 	 * a pick that went grey off the run.
 	 */
-	private ShowChoicesInternal(browser: UiDocument): void {
+	private ShowChoicesInternal(browser: CSUiDocument): void {
 		const project = this._projects[this._picked];
 		const program = project?.Genre === ProgramGenre;
 		for (const action of ["Run", "Build"] as const) {
@@ -254,7 +254,7 @@ export class CSProjectBrowser {
 	}
 
 	/** Lists the templates of a genre; the one already picked stays picked when the genre still has it (else the first). */
-	private ShowTemplatesInternal(dialog: UiDocument, genre: string, keep: string | undefined = this._shown[this._template]?.Name): void {
+	private ShowTemplatesInternal(dialog: CSUiDocument, genre: string, keep: string | undefined = this._shown[this._template]?.Name): void {
 		this._shown = this._templates.filter((t) => genre === AllGenres || t.Genre === genre);
 		const list = dialog.Controller<List>("Templates");
 		list.SetItems(this._shown.map((t) => ({ text: t.Title })));
@@ -264,7 +264,7 @@ export class CSProjectBrowser {
 	}
 
 	/** Says what stands in the way of creating, and enables Create when nothing does. */
-	private async CheckInternal(dialog: UiDocument): Promise<boolean> {
+	private async CheckInternal(dialog: CSUiDocument): Promise<boolean> {
 		const name = dialog.Controller<CSTextBoxController>("Name").Value;
 		const location = dialog.Controller<CSTextBoxController>("Location").Value;
 		const problem = !this._shown[this._template] ? "Pick a template."
@@ -276,14 +276,14 @@ export class CSProjectBrowser {
 		return problem === null;
 	}
 
-	private async BrowseInternal(dialog: UiDocument): Promise<void> {
+	private async BrowseInternal(dialog: CSUiDocument): Promise<void> {
 		const folder = await this._api.PickFolder();
 		if (folder === null) return;
 		dialog.Controller<CSTextBoxController>("Location").SetValue(folder);
 		await this.CheckInternal(dialog);
 	}
 
-	private async CreateInternal(dialog: UiDocument): Promise<void> {
+	private async CreateInternal(dialog: CSUiDocument): Promise<void> {
 		if (!await this.CheckInternal(dialog)) return;
 		const name = dialog.Controller<CSTextBoxController>("Name").Value;
 		try {

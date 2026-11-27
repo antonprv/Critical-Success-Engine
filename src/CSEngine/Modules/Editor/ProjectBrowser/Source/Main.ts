@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createApp, h, reactive } from "vue";
-import { RememberedTheme, RememberTheme, UiManager, WinNativeFrame, WinThemeProvider, WinUiHost } from "@cse/ui";
+import { RememberedTheme, RememberTheme, CSUiManager, WinNativeFrame, WinThemeProvider, WinUiHost } from "@cse/ui";
 import BrowserText from "../Content/ProjectBrowser.ui.json?raw";
 import NewProjectText from "../Content/NewProject.ui.json?raw";
 import { CSMemoryProjectsApi, type IProjectsApi } from "./Api";
@@ -10,9 +10,9 @@ import { BrowserId, NewProjectId, CSProjectBrowser } from "./ProjectBrowser";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
 /** The project browser's page: in the desktop app its API is the app's (preload); in a plain browser, projects in memory. */
-export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = window.cse?.projects ?? new CSMemoryProjectsApi()): { Browser: CSProjectBrowser; Manager: UiManager; } {
+export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = window.cse?.projects ?? new CSMemoryProjectsApi()): { Browser: CSProjectBrowser; Manager: CSUiManager; } {
 	const documents: Record<string, string> = { [BrowserId]: BrowserText, [NewProjectId]: NewProjectText };
-	const manager = new UiManager({
+	const manager = new CSUiManager({
 		Manifest: { FileVersion: 1, Documents: Object.keys(documents).map((id) => ({ Id: id, Path: id, Script: "" })) },
 		Load: async (path) => documents[path]!,
 	});
