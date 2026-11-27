@@ -2,11 +2,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { StatOverlayController } from "../Controls/StatOverlayController";
+import { CSStatOverlayController } from "../Controls/StatOverlayController";
 import { UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller?: StatOverlayController; }>();
-const c = UseControl(props.controller ?? new StatOverlayController());
+const props = defineProps<{ controller?: CSStatOverlayController; }>();
+const c = UseControl(props.controller ?? new CSStatOverlayController());
 defineExpose({ controller: c });
 
 /** stat unitgraph: 2 px a sample, as Unreal; the target time at 85 % of the height, or lower when frames take longer. */

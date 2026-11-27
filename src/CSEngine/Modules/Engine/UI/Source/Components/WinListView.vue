@@ -1,6 +1,6 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts" generic="T">
-import { ListViewController, ESortDirection } from "../Controls/ListViewController";
+import { CSListViewController, ESortDirection } from "../Controls/ListViewController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 export interface ListColumn<Item> {
@@ -10,7 +10,7 @@ export interface ListColumn<Item> {
 	Compare?: (a: Item, b: Item) => number;
 }
 
-const props = defineProps<{ controller: ListViewController<T>; columns: ListColumn<T>[]; fitContent?: boolean; }>();
+const props = defineProps<{ controller: CSListViewController<T>; columns: ListColumn<T>[]; fitContent?: boolean; }>();
 const emit = defineEmits<{ "selection-change": [indices: number[]]; activate: [index: number, item: T]; sort: [column: string, direction: ESortDirection]; }>();
 
 const c = UseControl(props.controller);

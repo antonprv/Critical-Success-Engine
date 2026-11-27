@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts" generic="T">
-import type { RadioGroupController } from "../Controls/RadioGroupController";
+import type { CSRadioGroupController } from "../Controls/RadioGroupController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: RadioGroupController<T>; }>();
+const props = defineProps<{ controller: CSRadioGroupController<T>; }>();
 const emit = defineEmits<{ change: [value: T, previous: T | null]; }>();
 
 const c = UseControl(props.controller);

@@ -1,12 +1,12 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts" generic="T">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from "vue";
-import type { ComboBoxController } from "../Controls/ComboBoxController";
+import type { CSComboBoxController } from "../Controls/ComboBoxController";
 import { PlacePopup, PopupZIndex, type FPopupPlacement } from "../Core/PopupPlacement";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 /** `embedded`: the list stays inside the window and is clipped by it; off, it floats above everything and can leave the window (WinForms). */
-const props = withDefaults(defineProps<{ controller: ComboBoxController<T>; embedded?: boolean; popupClass?: string; maxPopupHeight?: number; }>(), { embedded: true, popupClass: "", maxPopupHeight: Infinity });
+const props = withDefaults(defineProps<{ controller: CSComboBoxController<T>; embedded?: boolean; popupClass?: string; maxPopupHeight?: number; }>(), { embedded: true, popupClass: "", maxPopupHeight: Infinity });
 const emit = defineEmits<{ change: [index: number, value: T]; "open-change": [open: boolean]; }>();
 
 const c = UseControl(props.controller);

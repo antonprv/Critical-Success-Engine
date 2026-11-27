@@ -2,11 +2,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { DevConsoleController } from "../Controls/DevConsoleController";
+import { CSDevConsoleController } from "../Controls/DevConsoleController";
 import { UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller?: DevConsoleController; }>();
-const c = UseControl(props.controller ?? new DevConsoleController());
+const props = defineProps<{ controller?: CSDevConsoleController; }>();
+const c = UseControl(props.controller ?? new CSDevConsoleController());
 defineExpose({ controller: c });
 
 const input = ref<HTMLInputElement | null>(null);

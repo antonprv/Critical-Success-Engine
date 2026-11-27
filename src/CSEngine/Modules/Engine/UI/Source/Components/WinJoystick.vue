@@ -2,10 +2,10 @@
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
 import { ref } from "vue";
-import type { JoystickController } from "../Controls/JoystickController";
+import type { CSJoystickController } from "../Controls/JoystickController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: JoystickController; }>();
+const props = defineProps<{ controller: CSJoystickController; }>();
 const emit = defineEmits<{ move: [x: number, y: number]; release: []; }>();
 
 const c = UseControl(props.controller);

@@ -1,11 +1,11 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { SplitterController } from "../Controls/SplitterController";
+import type { CSSplitterController } from "../Controls/SplitterController";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 /** `horizontal`: a bar between panels stacked top to bottom (it moves up and down). */
-const props = withDefaults(defineProps<{ controller: SplitterController; horizontal?: boolean; }>(), { horizontal: false });
+const props = withDefaults(defineProps<{ controller: CSSplitterController; horizontal?: boolean; }>(), { horizontal: false });
 const emit = defineEmits<{ resize: [size: number]; "drag-start": []; "drag-end": []; }>();
 
 const c = UseControl(props.controller);

@@ -1,12 +1,12 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import { TextBoxController } from "../Controls/TextBoxController";
+import { CSTextBoxController } from "../Controls/TextBoxController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller?: TextBoxController; }>();
+const props = defineProps<{ controller?: CSTextBoxController; }>();
 const emit = defineEmits<{ change: [value: string, previous: string]; select: [start: number, end: number]; }>();
 
-const c = UseControl(props.controller ?? new TextBoxController());
+const c = UseControl(props.controller ?? new CSTextBoxController());
 ForwardEvents(c.Events, emit, ["change", "select"]);
 defineExpose({ controller: c });
 

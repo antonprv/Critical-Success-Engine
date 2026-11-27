@@ -1,13 +1,13 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue";
-import { ButtonController } from "../Controls/ButtonController";
+import { CSButtonController } from "../Controls/ButtonController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller?: ButtonController; label?: string; }>();
+const props = defineProps<{ controller?: CSButtonController; label?: string; }>();
 const emit = defineEmits<{ press: []; release: []; click: []; }>();
 
-const c = UseControl(props.controller ?? new ButtonController({ Label: props.label ?? "" }));
+const c = UseControl(props.controller ?? new CSButtonController({ Label: props.label ?? "" }));
 ForwardEvents(c.Events, emit, ["press", "release", "click"]);
 defineExpose({ controller: c });
 

@@ -2,11 +2,11 @@
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
 import { computed, ref } from "vue";
-import type { ScrollBarController } from "../Controls/ScrollBarController";
+import type { CSScrollBarController } from "../Controls/ScrollBarController";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: ScrollBarController; }>();
+const props = defineProps<{ controller: CSScrollBarController; }>();
 const emit = defineEmits<{ scroll: [value: number]; }>();
 
 const c = UseControl(props.controller);

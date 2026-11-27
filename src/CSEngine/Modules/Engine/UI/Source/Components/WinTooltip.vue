@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { TooltipController } from "../Controls/TooltipController";
+import type { CSTooltipController } from "../Controls/TooltipController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: TooltipController; }>();
+const props = defineProps<{ controller: CSTooltipController; }>();
 const emit = defineEmits<{ show: []; hide: []; }>();
 
 const c = UseControl(props.controller);

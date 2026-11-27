@@ -1,14 +1,14 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, provide, ref } from "vue";
-import type { FArea, WindowController } from "../Controls/WindowController";
-import { WindowManager } from "../Controls/WindowManager";
+import type { FArea, CSWindowController } from "../Controls/WindowController";
+import { CSWindowManager } from "../Controls/WindowManager";
 import { UseControl } from "../Core/UseControl";
 import { DesktopAreaKey, WindowManagerKey } from "./Keys";
 
-const props = defineProps<{ manager?: WindowManager; }>();
+const props = defineProps<{ manager?: CSWindowManager; }>();
 
-const m = UseControl(props.manager ?? new WindowManager());
+const m = UseControl(props.manager ?? new CSWindowManager());
 const area = ref<HTMLElement>();
 
 function Area(): FArea {
@@ -23,7 +23,7 @@ defineExpose({ manager: m, Area });
 const shown = computed(() => m.TaskOrder.filter((window) => window.Visible && !window.Closed));
 
 /** The taskbar's rule: clicking the active window's button minimizes it, any other button brings that window up. */
-function OnTaskClick(window: WindowController): void {
+function OnTaskClick(window: CSWindowController): void {
 	if (window === m.ActiveWindow) window.Minimize();
 	else m.Activate(window);
 }

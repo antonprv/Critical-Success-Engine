@@ -1,11 +1,11 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { MenuController, FMenuItem } from "../Controls/MenuController";
+import type { CSMenuController, FMenuItem } from "../Controls/MenuController";
 import { PlacePopup, PopupZIndex } from "../Core/PopupPlacement";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: MenuController; }>();
+const props = defineProps<{ controller: CSMenuController; }>();
 const emit = defineEmits<{ "open-change": [path: readonly string[]]; invoke: [item: FMenuItem]; "check-change": [item: FMenuItem, checked: boolean]; }>();
 
 const c = UseControl(props.controller);

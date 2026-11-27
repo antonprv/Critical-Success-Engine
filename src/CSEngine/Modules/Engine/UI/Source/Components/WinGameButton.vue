@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { ref } from "vue";
-import type { GameButtonController } from "../Controls/GameButtonController";
+import type { CSGameButtonController } from "../Controls/GameButtonController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: GameButtonController; }>();
+const props = defineProps<{ controller: CSGameButtonController; }>();
 const emit = defineEmits<{ press: []; release: []; click: []; }>();
 
 const c = UseControl(props.controller);

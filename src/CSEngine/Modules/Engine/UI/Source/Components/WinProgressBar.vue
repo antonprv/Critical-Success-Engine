@@ -1,13 +1,13 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed } from "vue";
-import { ProgressBarController, EProgressState } from "../Controls/ProgressBarController";
+import { CSProgressBarController, EProgressState } from "../Controls/ProgressBarController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller?: ProgressBarController; }>();
+const props = defineProps<{ controller?: CSProgressBarController; }>();
 const emit = defineEmits<{ change: [value: number]; complete: []; "state-change": [state: EProgressState]; "marquee-change": [marquee: boolean]; }>();
 
-const c = UseControl(props.controller ?? new ProgressBarController());
+const c = UseControl(props.controller ?? new CSProgressBarController());
 ForwardEvents(c.Events, emit, ["change", "complete", "state-change", "marquee-change"]);
 defineExpose({ controller: c });
 

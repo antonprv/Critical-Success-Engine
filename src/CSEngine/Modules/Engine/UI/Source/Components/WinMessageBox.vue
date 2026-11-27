@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { EMessageBoxButtons, MessageBoxController, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
+import { EMessageBoxButtons, CSMessageBoxController, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: MessageBoxController; }>();
+const props = defineProps<{ controller: CSMessageBoxController; }>();
 const emit = defineEmits<{ close: [result: EMessageBoxResult]; }>();
 
 const c = UseControl(props.controller);
@@ -48,7 +48,7 @@ onMounted(() => buttons.value[c.DefaultButton]!.focus());
 					:class="{ 'win-button--default': index === c.DefaultButton }"
 					@click="c.Choose(result)"
 				>
-					{{ MessageBoxController.Label(result) }}
+					{{ CSMessageBoxController.Label(result) }}
 				</button>
 			</div>
 		</section>

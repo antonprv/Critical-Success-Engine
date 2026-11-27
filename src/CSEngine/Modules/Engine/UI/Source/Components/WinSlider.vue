@@ -2,10 +2,10 @@
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
 import { onUnmounted, ref } from "vue";
-import type { SliderController } from "../Controls/SliderController";
+import type { CSSliderController } from "../Controls/SliderController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: SliderController; }>();
+const props = defineProps<{ controller: CSSliderController; }>();
 const emit = defineEmits<{ change: [value: number]; }>();
 
 const c = UseControl(props.controller);

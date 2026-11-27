@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { TabSelectingEvent, TabsController } from "../Controls/TabsController";
+import type { CSTabSelectingEvent, CSTabsController } from "../Controls/TabsController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: TabsController; }>();
-const emit = defineEmits<{ selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; }>();
+const props = defineProps<{ controller: CSTabsController; }>();
+const emit = defineEmits<{ selecting: [event: CSTabSelectingEvent]; change: [id: string, previous: string | null]; }>();
 
 const c = UseControl(props.controller);
 ForwardEvents(c.Events, emit, ["selecting", "change"]);

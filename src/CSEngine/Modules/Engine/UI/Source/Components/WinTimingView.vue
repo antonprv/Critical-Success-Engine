@@ -2,14 +2,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { ProfilerColors, ProfilerSurfaceOf, TimingViewController } from "../Controls/ProfilerControllers";
+import { ProfilerColors, ProfilerSurfaceOf, CSTimingViewController } from "../Controls/ProfilerControllers";
 import { UseKit } from "../Core/KitContext";
 import { UseControl } from "../Core/UseControl";
 import { UsePanelChrome } from "./UsePanelChrome";
 import { UseWidth } from "./UseWidth";
 
-const props = defineProps<{ controller?: TimingViewController; }>();
-const c = UseControl(props.controller ?? new TimingViewController());
+const props = defineProps<{ controller?: CSTimingViewController; }>();
+const c = UseControl(props.controller ?? new CSTimingViewController());
 defineExpose({ controller: c });
 
 const root = ref<HTMLElement | null>(null);

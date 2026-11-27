@@ -2,14 +2,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { LineChartController, ProfilerSurfaceOf } from "../Controls/ProfilerControllers";
+import { CSLineChartController, ProfilerSurfaceOf } from "../Controls/ProfilerControllers";
 import { UseKit } from "../Core/KitContext";
 import { UseControl } from "../Core/UseControl";
 import { UsePanelChrome } from "./UsePanelChrome";
 import { UseWidth } from "./UseWidth";
 
-const props = defineProps<{ controller?: LineChartController; }>();
-const c = UseControl(props.controller ?? new LineChartController());
+const props = defineProps<{ controller?: CSLineChartController; }>();
+const c = UseControl(props.controller ?? new CSLineChartController());
 defineExpose({ controller: c });
 
 const root = ref<HTMLElement | null>(null);

@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { SpinnerController } from "../Controls/SpinnerController";
+import type { CSSpinnerController } from "../Controls/SpinnerController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: SpinnerController; }>();
+const props = defineProps<{ controller: CSSpinnerController; }>();
 const emit = defineEmits<{ change: [value: number]; }>();
 
 const c = UseControl(props.controller);

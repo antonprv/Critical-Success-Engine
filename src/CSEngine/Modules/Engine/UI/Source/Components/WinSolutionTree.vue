@@ -1,10 +1,10 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from "vue";
-import { SolutionIcon, type FModifiers, type SolutionTreeController, type FVisibleSolutionNode } from "../Controls/SolutionTreeController";
+import { SolutionIcon, type FModifiers, type CSSolutionTreeController, type FVisibleSolutionNode } from "../Controls/SolutionTreeController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: SolutionTreeController; }>();
+const props = defineProps<{ controller: CSSolutionTreeController; }>();
 const emit = defineEmits<{
 	"expand-change": [id: string, expanded: boolean]; "selection-change": [ids: string[]]; activate: [id: string]; rename: [id: string, name: string];
 	delete: [ids: string[]]; copy: [ids: string[]]; cut: [ids: string[]]; paste: [targetId: string]; move: [ids: string[], targetId: string];

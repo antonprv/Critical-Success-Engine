@@ -3,7 +3,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType, type VNode } from "vue";
 import type { FLayoutNode } from "../Documents/Layout";
 import type { UiDocument } from "../Documents/UiDocument";
-import { PanelShown, SlotNodes, SplitController } from "../Controls/SplitController";
+import { PanelShown, SlotNodes, CSSplitController } from "../Controls/SplitController";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { UseControl } from "../Core/UseControl";
 
@@ -23,7 +23,7 @@ export default defineComponent({
 	name: "WinSplit",
 	props: {
 		node: { type: Object as PropType<FLayoutNode>, required: true },
-		controller: { type: Object as PropType<SplitController>, required: true },
+		controller: { type: Object as PropType<CSSplitController>, required: true },
 		document: { type: Object as PropType<UiDocument>, required: true },
 	},
 	setup(props, { slots }) {

@@ -1,9 +1,9 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
-import type { StatusBarController } from "../Controls/StatusBarController";
+import type { CSStatusBarController } from "../Controls/StatusBarController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-const props = defineProps<{ controller: StatusBarController; }>();
+const props = defineProps<{ controller: CSStatusBarController; }>();
 const emit = defineEmits<{ change: [index: number, text: string]; }>();
 
 const c = UseControl(props.controller);

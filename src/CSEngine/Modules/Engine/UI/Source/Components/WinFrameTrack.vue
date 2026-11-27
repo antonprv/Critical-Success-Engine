@@ -2,14 +2,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import "../Styles/Fonts/JetBrainsMono/JetBrainsMono.css";
-import { FrameTrackController, ProfilerColors, ProfilerSurfaceOf } from "../Controls/ProfilerControllers";
+import { CSFrameTrackController, ProfilerColors, ProfilerSurfaceOf } from "../Controls/ProfilerControllers";
 import { UseKit } from "../Core/KitContext";
 import { UseControl } from "../Core/UseControl";
 import { UsePanelChrome } from "./UsePanelChrome";
 import { UseWidth } from "./UseWidth";
 
-const props = defineProps<{ controller?: FrameTrackController; }>();
-const c = UseControl(props.controller ?? new FrameTrackController());
+const props = defineProps<{ controller?: CSFrameTrackController; }>();
+const c = UseControl(props.controller ?? new CSFrameTrackController());
 defineExpose({ controller: c });
 const kit = UseKit();
 const surface = computed(() => ProfilerSurfaceOf(kit.Dark));
