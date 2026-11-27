@@ -1,9 +1,9 @@
 import {
-	ModuleInterface,
+	CSModule,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 import type { SaveSubsystem } from "./Index.ts";
 
-export default class SaveModule extends ModuleInterface {
+export default class SaveModule extends CSModule {
 	private stopAutosave: ReturnType<SaveSubsystem["StartAutosave"]> | undefined;
 	private saveOnExit = false;
 

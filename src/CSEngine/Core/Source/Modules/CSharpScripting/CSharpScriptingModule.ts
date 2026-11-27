@@ -3,7 +3,7 @@
 
 import type EngineModule from "../../Engine/EngineModule";
 import { CSharpComponent } from "../../Engine/Components/CSharp";
-import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleManager";
+import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The CSharpScripting module of the engine: components written in C# (the
@@ -12,7 +12,7 @@ import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleMan
  * behind the build's CSharpScripting flag (ModuleRules.ts). This class marks it
  * loaded in every thread.
  */
-export default class CSharpScriptingModule extends ModuleInterface {
+export default class CSharpScriptingModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );

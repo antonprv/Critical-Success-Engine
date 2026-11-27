@@ -3,11 +3,11 @@
 // used by authored maps and the game's DI installer.
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
-import { GameModule, CSModuleManager } from "@cse/core/modules";
+import { CSGameModule, CSModuleManager } from "@cse/core/modules";
 import { GameInstaller } from "./GameInstaller";
 import { LandingToast } from "./Scripts/LandingToast";
 
-export default class TemplateProjectModule extends GameModule {
+export default class TemplateProjectModule extends CSGameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",

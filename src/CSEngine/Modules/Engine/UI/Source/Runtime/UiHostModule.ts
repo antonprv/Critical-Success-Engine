@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface, CSModuleManager } from "@cse/core/modules";
+import { CSModule, CSModuleManager } from "@cse/core/modules";
 import { createApp, h, type App } from "vue";
 import { BuiltInWidgets } from "../Documents/Widgets";
 import { RegisterProjectComponent } from "../Documents/ProjectComponents";
@@ -24,14 +24,14 @@ import { ConfigureQuasarStorage } from "../Quasar/QuasarServices";
 export const QuasarStorageDatabase = "cse-ui-quasar";
 
 /** What the page's Engine module offers this module: its channels and the project's UI documents. */
-type PageEngine = ModuleInterface & {
+type PageEngine = CSModule & {
 	Channels: UiChannels;
 	ProjectUi: Pick<FUiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
 	PageUi?: EnginePage | null;
 };
 
 /** The UI plugin's page module: draws the project's UI documents over the game and runs the game's commands on them. */
-export default class UiHostModule extends ModuleInterface {
+export default class UiHostModule extends CSModule {
 	public Manager!: CSUiManager;
 	private _bridge!: UiHostBridge;
 	private _screens: EngineScreens | null = null;

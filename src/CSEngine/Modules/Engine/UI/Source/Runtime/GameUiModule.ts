@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ModuleInterface, CSModuleManager } from "@cse/core/modules";
+import { CSModule, CSModuleManager } from "@cse/core/modules";
 import { Contract, CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { GameUi, type UiChannels } from "./GameUi";
 
@@ -9,11 +9,11 @@ export { GameUi, UiChannel } from "./GameUi";
 export { LoadingScreen, type LoadingScreenParts } from "./LoadingScreen";
 
 /** The UI plugin's game-thread module: it gives game scripts their GameUi (through GetGameUi). */
-export default class GameUiModule extends ModuleInterface {
+export default class GameUiModule extends CSModule {
 	public Ui!: GameUi;
 
 	public override StartupModule(): void {
-		this.Ui = new GameUi(CSModuleManager.Get().GetModuleChecked<ModuleInterface & { Channels: UiChannels; }>("Engine").Channels);
+		this.Ui = new GameUi(CSModuleManager.Get().GetModuleChecked<CSModule & { Channels: UiChannels; }>("Engine").Channels);
 	}
 }
 

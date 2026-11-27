@@ -1,6 +1,6 @@
 import {
-	ModuleInterface,
+	CSModule,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class StorageModule extends ModuleInterface {
+export default class StorageModule extends CSModule {
 }

@@ -379,7 +379,7 @@ describe( "GameLogicWorker", () => {
 					CSModuleManager.Get()
 						.GetModuleChecked<
 						{ Channels: unknown; }
-							& import( "../Source/Engine/Modules/ModuleManager" ).ModuleInterface
+							& import( "../Source/Engine/Modules/ModuleManager" ).CSModule
 					>( "Engine" ).Channels,
 				);
 			expect( instances[0]!.handled )

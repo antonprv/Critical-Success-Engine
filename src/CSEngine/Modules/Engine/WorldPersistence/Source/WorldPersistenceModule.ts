@@ -1,6 +1,6 @@
 import {
-	ModuleInterface,
+	CSModule,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class WorldPersistenceModule extends ModuleInterface {
+export default class WorldPersistenceModule extends CSModule {
 }

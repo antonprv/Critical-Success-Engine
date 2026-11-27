@@ -1,3 +1,3 @@
-import { ModuleInterface } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class NavigationModule extends ModuleInterface {}
+export default class NavigationModule extends CSModule {}

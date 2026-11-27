@@ -7,7 +7,7 @@ import { CMoverComponent } from "../../Engine/Components/Mover/MoverComponent";
 import {
 	CJumpOnSpace, CPlatformMover, CShooter, CTriggerZone,
 } from "../../Engine/Gameplay/Scripts";
-import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleManager";
+import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Physics module of the engine: rigid bodies, colliders and character
@@ -16,7 +16,7 @@ import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleMan
  * behind the build's Physics flag (ModuleRules.ts). This class marks it loaded
  * in every thread.
  */
-export default class PhysicsModule extends ModuleInterface {
+export default class PhysicsModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );

@@ -4,7 +4,7 @@
 import type EngineModule from "../../Engine/EngineModule";
 import { CSdfBody } from "../../Engine/Components/Sdf/SdfBody";
 import { CSdfWorm } from "../../Engine/Components/Sdf/SdfWorm";
-import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleManager";
+import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
 /**
  * The Sdf module of the engine: the SDF world - its edits, meshes and ray-
@@ -13,7 +13,7 @@ import { ModuleInterface, CSModuleManager } from "../../Engine/Modules/ModuleMan
  * parts are loaded only behind the build's Sdf flag (ModuleRules.ts). This
  * class marks it loaded in every thread.
  */
-export default class SdfModule extends ModuleInterface {
+export default class SdfModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<EngineModule>( "Engine" );

@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	EBuildTarget, EModuleChangeReason, EModuleLoadingPhase, EModuleLoadResult,
-	EModuleType, GameModule, LoadingPhases, ModuleInterface, CSModuleManager,
+	EModuleType, CSGameModule, LoadingPhases, CSModule, CSModuleManager,
 	type FModuleDescriptor,
 } from "../Source/Engine/Modules/ModuleManager";
 import * as Modules from "../Source/Engine/Modules/ModuleManager";
@@ -44,8 +44,8 @@ function Recording(
 	name: string,
 	log: string[],
 	options: { Reloadable?: boolean; Fails?: boolean; Game?: boolean; } = {},
-): new () => ModuleInterface {
-	const Base = options.Game ? GameModule : ModuleInterface;
+): new () => CSModule {
+	const Base = options.Game ? CSGameModule : CSModule;
 
 	return class extends Base {
 		public override StartupModule(): void {
@@ -374,15 +374,15 @@ describe( "ModuleManager (FModuleManager)", () => {
 			expect( () => manager.Register( Module( "Shooter", log ) ) )
 				.toThrow( "A module named \"Shooter\" is already registered" );
 			expect( manager.PrimaryGameModule ).toBeNull(); // not loaded yet
-			const shooter = await manager.LoadModuleChecked<GameModule>(
+			const shooter = await manager.LoadModuleChecked<CSGameModule>(
 				"Shooter",
 			);
 			expect( manager.PrimaryGameModule ).toBe( shooter );
 			expect(
 				[
 					shooter.IsGameModule(),
-					new ModuleInterface().IsGameModule(),
-					new ModuleInterface().SupportsDynamicReloading(),
+					new CSModule().IsGameModule(),
+					new CSModule().SupportsDynamicReloading(),
 				],
 			).toEqual( [true, false, true] );
 		},
@@ -424,7 +424,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				);
 			expect( manager.QueryModules().every( ( m ) => !m.IsLoaded ) )
 				.toBe( true );
-			const plain = new ModuleInterface();
+			const plain = new CSModule();
 			await expect( plain.PrepareForExit() ).resolves.toBeUndefined();
 			expect( () => {
 				plain.StartupModule(); plain.ShutdownModule();
@@ -741,4 +741,10 @@ describe(
 
 it( "preserves the module manager constructor and singleton", () => {
 	expect( Modules.ModuleManager ).toBe( Modules.CSModuleManager );
+} );
+
+it( "preserves legacy module base constructors", () => {
+	expect( Modules.ModuleInterface ).toBe( Modules.CSModule );
+	expect( Modules.GameModule ).toBe( Modules.CSGameModule );
+	expect( Modules.CSGameModule.prototype ).toBeInstanceOf( Modules.CSModule );
 } );

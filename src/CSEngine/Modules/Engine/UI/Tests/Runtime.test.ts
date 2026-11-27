@@ -3,7 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
-import { EModuleLoadingPhase, ModuleInterface, CSModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
+import { EModuleLoadingPhase, CSModule, CSModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
 import { h, nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
@@ -239,13 +239,13 @@ describe("the UI plugin's modules", () => {
 	it("UIGame gives the game its GameUi; UIHost draws the project's documents over the game, and goes away when unloaded", async () => {
 		const page = CSModuleManager.Get();
 		const engineChannels = new CSChannelHub();
-		class FakeEngine extends ModuleInterface {
+		class FakeEngine extends CSModule {
 			public readonly Channels = engineChannels;
 			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Components: {
 				"Custom.vue": async () => { await new Promise((resolve) => setTimeout(resolve, 8)); return { default: { ui: { name: "Custom", category: "Game" }, render: () => h("span", { "data-project-host": "" }, "Project component") } }; },
 			}, Load: async () => { const layout = JSON.parse(Hud()); layout.Root.Children.push({ ...CreateNode(EWidgetType.Label, "Custom", 0, 60), Type: "project:Custom", Props: {} }); return JSON.stringify(layout); } };
 		}
-		const descriptor = (Name: string, Load: () => Promise<{ default: new () => ModuleInterface; }>) => ({ Name, Type: EModuleType.Runtime, LoadingPhase: EModuleLoadingPhase.Default, Thread: EModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
+		const descriptor = (Name: string, Load: () => Promise<{ default: new () => CSModule; }>) => ({ Name, Type: EModuleType.Runtime, LoadingPhase: EModuleLoadingPhase.Default, Thread: EModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
 		page.Register(descriptor("Engine", async () => ({ default: FakeEngine })))
 			.Register(descriptor("UIHost", () => import("../Source/Runtime/UiHostModule")))
 			.Register(descriptor("UIGame", () => import("../Source/Runtime/GameUiModule")));
@@ -274,7 +274,7 @@ describe("the UI plugin's modules", () => {
 
 	it("on a page that offers its menu and loading screen, UIHost draws them as the engine's documents", async () => {
 		vi.resetModules();
-		const { CSModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
+		const { CSModuleManager: Fresh, CSModule: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
 		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		const { reactive } = await import("vue");
 		const page = {
@@ -328,7 +328,7 @@ describe("the UI plugin's modules", () => {
 
 	it("without the engine's own UI mount, the layer is appended to the page", async () => {
 		vi.resetModules();
-		const { CSModuleManager: Fresh, ModuleInterface: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
+		const { CSModuleManager: Fresh, CSModule: Base, EModuleThread: Thread, EModuleLoadingPhase: Phase, EModuleType: Type } = await import("@cse/core/modules");
 		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
 		class FakeEngine extends Base {
 			public readonly Channels = new Hub();

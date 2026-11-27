@@ -1,3 +1,3 @@
-import { ModuleInterface } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class AIFactsModule extends ModuleInterface {}
+export default class AIFactsModule extends CSModule {}
