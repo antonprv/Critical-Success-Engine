@@ -9,7 +9,7 @@ namespace CSPhysics.Utilities.Collections
 	{
 		//TODO: If the jit ever managed to handle ISpan indexers optimally, we could use a much more natural ISpan-based implementation.
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Swap<T>( ref T a, ref T b )
+		static void SwapInternal<T>( ref T a, ref T b )
 		{
 			var temp = a;
 			a = b;
@@ -107,8 +107,8 @@ namespace CSPhysics.Utilities.Collections
 							( targetBucketIndex == 255 && targetBucketStartIndex < keyCount ) );
 						ref var targetKeySlot = ref Unsafe.Add( ref keys, targetBucketStartIndex );
 						ref var targetValueSlot = ref Unsafe.Add( ref values, targetBucketStartIndex );
-						Swap( ref targetKeySlot, ref localKey );
-						Swap( ref targetValueSlot, ref localValue );
+						SwapInternal( ref targetKeySlot, ref localKey );
+						SwapInternal( ref targetValueSlot, ref localValue );
 						++targetBucketStartIndex;
 					}
 				}
@@ -214,8 +214,8 @@ namespace CSPhysics.Utilities.Collections
 							( targetBucketIndex == bucketCount - 1 && targetBucketStartIndex < keyCount ) );
 						ref var targetKeySlot = ref Unsafe.Add( ref keys, targetBucketStartIndex );
 						ref var targetValueSlot = ref Unsafe.Add( ref values, targetBucketStartIndex );
-						Swap( ref targetKeySlot, ref localKey );
-						Swap( ref targetValueSlot, ref localValue );
+						SwapInternal( ref targetKeySlot, ref localKey );
+						SwapInternal( ref targetValueSlot, ref localValue );
 						++targetBucketStartIndex;
 					}
 				}

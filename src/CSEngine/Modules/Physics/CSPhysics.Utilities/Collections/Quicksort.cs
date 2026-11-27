@@ -221,7 +221,7 @@ namespace CSPhysics.Utilities.Collections
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Swap<TKey, TValue>( ref TKey keys, ref TValue values, int a, int b )
+		static void SwapInternal<TKey, TValue>( ref TKey keys, ref TValue values, int a, int b )
 		{
 			Swap( ref Unsafe.Add( ref keys, a ), ref Unsafe.Add( ref keys, b ) );
 			Swap( ref Unsafe.Add( ref values, a ), ref Unsafe.Add( ref values, b ) );
@@ -331,16 +331,16 @@ namespace CSPhysics.Utilities.Collections
 					//By the claiming above and because we did not yet break out of the loop,
 					//the value associated with i is >= the pivot, and the value associated with j is <= the pivot.
 					//So swap them.
-					Swap( ref keys, ref values, i, j );
+					SwapInternal( ref keys, ref values, i, j );
 					if ( comparer.Compare( ref Unsafe.Add( ref keys, i ), ref pivot ) == 0 )
 					{
 						p++;
-						Swap( ref keys, ref values, p, i );
+						SwapInternal( ref keys, ref values, p, i );
 					}
 					if ( comparer.Compare( ref pivot, ref Unsafe.Add( ref keys, j ) ) == 0 )
 					{
 						q--;
-						Swap( ref keys, ref values, j, q );
+						SwapInternal( ref keys, ref values, j, q );
 					}
 				}
 				//The pivot at r has not been swapped.
@@ -356,11 +356,11 @@ namespace CSPhysics.Utilities.Collections
 				i = i + 1;
 				for ( int k = l; k < p; k++, j-- )
 				{
-					Swap( ref keys, ref values, k, j );
+					SwapInternal( ref keys, ref values, k, j );
 				}
 				for ( int k = r - 1; k > q; k--, i++ )
 				{
-					Swap( ref keys, ref values, i, k );
+					SwapInternal( ref keys, ref values, i, k );
 				}
 				SortWithThreeWayPartitioning( ref keys, ref values, l, j, ref comparer );
 				SortWithThreeWayPartitioning( ref keys, ref values, i, r, ref comparer );
@@ -411,7 +411,7 @@ namespace CSPhysics.Utilities.Collections
 					//By the claiming above and because we did not yet break out of the loop,
 					//the value associated with i is >= the pivot, and the value associated with j is <= the pivot.
 					//So swap them.
-					Swap( ref keys, ref values, i, j );
+					SwapInternal( ref keys, ref values, i, j );
 				}
 				//The pivot has not been reintroduced.
 				//Since the loop has terminated, we know that i has reached the the '>=pivot' side of the partition.
