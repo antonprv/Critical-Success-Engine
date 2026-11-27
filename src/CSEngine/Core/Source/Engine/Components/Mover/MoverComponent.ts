@@ -13,7 +13,7 @@ import { CharacterBody } from "../Physics/CharacterBody";
 import { MovementMotor } from "./MovementMotor";
 import { CreateMovementPreset } from "./MovementPresets";
 import {
-	MovementPreset, MProfile, type IMovementProfile, type IMovementTrait,
+	EMovementPreset, MProfile, type IMovementProfile, type IMovementTrait,
 	type MovementContext,
 } from "./MovementTypes";
 import {
@@ -33,12 +33,12 @@ import {
  * presets.
  */
 /** The keys that pick a movement preset. */
-const PresetKeys: readonly ( readonly [string, MovementPreset] )[] = [
-	["Digit1", MovementPreset.Quake],
-	["Digit2", MovementPreset.Realistic],
-	["Digit3", MovementPreset.Hybrid],
-	["Digit4", MovementPreset.Doom3],
-	["Digit5", MovementPreset.QuakeStrafeDoom2016],
+const PresetKeys: readonly ( readonly [string, EMovementPreset] )[] = [
+	["Digit1", EMovementPreset.Quake],
+	["Digit2", EMovementPreset.Realistic],
+	["Digit3", EMovementPreset.Hybrid],
+	["Digit4", EMovementPreset.Doom3],
+	["Digit5", EMovementPreset.QuakeStrafeDoom2016],
 ];
 
 export class MoverComponent extends CharacterBody {
@@ -46,7 +46,7 @@ export class MoverComponent extends CharacterBody {
 
 	public Profile: IMovementProfile | null = null;
 
-	public InitialMode: MovementPreset = MovementPreset.QuakeStrafeDoom2016;
+	public InitialMode: EMovementPreset = EMovementPreset.QuakeStrafeDoom2016;
 
 	public Doom3JumpTraitHeight = 90;
 
@@ -74,7 +74,7 @@ export class MoverComponent extends CharacterBody {
 		Profile: new MProfile(),
 	};
 
-	private _currentMode = MovementPreset.QuakeStrafeDoom2016;
+	private _currentMode = EMovementPreset.QuakeStrafeDoom2016;
 
 	private _camera: CameraComponent | undefined;
 
@@ -104,7 +104,7 @@ export class MoverComponent extends CharacterBody {
 		return this._noclip;
 	}
 
-	public get CurrentMode(): MovementPreset {
+	public get CurrentMode(): EMovementPreset {
 		return this._currentMode;
 	}
 
@@ -218,7 +218,7 @@ export class MoverComponent extends CharacterBody {
 			ui.SetHud(
 				"mover.mode",
 				`Mode: ${
-					MovementPreset[this._currentMode]
+					EMovementPreset[this._currentMode]
 				}${ this._noclip ? "  (NOCLIP)" : "" }`,
 			);
 		}
@@ -387,7 +387,7 @@ export class MoverComponent extends CharacterBody {
 
 	//#region Presets
 
-	public SetMovementMode( mode: MovementPreset ): void {
+	public SetMovementMode( mode: EMovementPreset ): void {
 		if ( this._currentMode === mode ) {
 			return;
 		}
@@ -395,7 +395,7 @@ export class MoverComponent extends CharacterBody {
 		this._currentMode = mode;
 		this._motor.SetTraits( this.BuildTraitsForPreset( mode ) );
 		this.HandToPhysicsInternal();
-		Logger.LogInfo( `Mode -> ${ MovementPreset[mode] }` );
+		Logger.LogInfo( `Mode -> ${ EMovementPreset[mode] }` );
 	}
 
 	/**
@@ -404,7 +404,7 @@ export class MoverComponent extends CharacterBody {
 	 */
 	private HandToPhysicsInternal(): void {
 		const inPhysics = this.MoveInPhysics
-			&& this._currentMode !== MovementPreset.Custom
+			&& this._currentMode !== EMovementPreset.Custom
 			&& this.BuildTraitsForPreset
 				=== MoverComponent.prototype.BuildTraitsForPreset;
 
@@ -462,14 +462,14 @@ export class MoverComponent extends CharacterBody {
 
 	/** Builds a mode's traits through the established override point. */
 	protected BuildTraitsForPresetProtected(
-		mode: MovementPreset,
+		mode: EMovementPreset,
 	): IMovementTrait[] {
 		return this.BuildTraitsForPreset( mode );
 	}
 
 	/** Override point retained for subclasses and worker eligibility checks. */
-	protected BuildTraitsForPreset( mode: MovementPreset ): IMovementTrait[] {
-		if ( mode === MovementPreset.Custom ) {
+	protected BuildTraitsForPreset( mode: EMovementPreset ): IMovementTrait[] {
+		if ( mode === EMovementPreset.Custom ) {
 			return this.GetCustomTraits();
 		}
 
@@ -481,7 +481,7 @@ export class MoverComponent extends CharacterBody {
 
 		const traits = preset.Build();
 
-		if ( mode === MovementPreset.Doom3 ) {
+		if ( mode === EMovementPreset.Doom3 ) {
 			for ( const trait of traits ) {
 				if ( trait instanceof Doom3JumpTrait ) {
 					trait.MaxJumpHeightInches = this.Doom3JumpTraitHeight;

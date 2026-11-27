@@ -9,7 +9,7 @@ import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
 import {
-	MovementPreset,
+	EMovementPreset,
 	MovementTrait,
 	MProfile,
 	type IMovementTrait,
@@ -32,7 +32,7 @@ export const TunedPlayer: EntityManifest = Ent( "Player", [
 		{ Mesh: MeshForShape( PlayerShape ), Color: [0.9, 0.9, 0.95] },
 	),
 	Comp( MoverComponent, {
-		InitialMode: MovementPreset.Hybrid,
+		InitialMode: EMovementPreset.Hybrid,
 		Profile: Object.assign(
 			new MProfile(),
 			{ MaxSpeed: 9, JumpHeight: 2.4, AirMaxSpeed: 10, CoyoteTime: 0.2 },
@@ -85,7 +85,7 @@ export class WindyMover extends MoverComponent {
 		// top.
 		return [
 			...this.BuildTraitsForPresetProtected(
-				MovementPreset.QuakeStrafeDoom2016,
+				EMovementPreset.QuakeStrafeDoom2016,
 			),
 			new WindTrait(),
 		];

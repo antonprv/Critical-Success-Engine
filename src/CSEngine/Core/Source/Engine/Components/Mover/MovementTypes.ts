@@ -32,7 +32,7 @@ export const Doom3Constants = {
 	InchesToMeters: 0.0254,
 } as const;
 
-export enum MovementPreset {
+export enum EMovementPreset {
 	Custom,
 	Quake,
 	Realistic,
@@ -130,3 +130,6 @@ export abstract class MovementTrait implements IMovementTrait {
 		/* nothing */
 	}
 }
+
+/** @deprecated Use EMovementPreset. */
+export { EMovementPreset as MovementPreset };

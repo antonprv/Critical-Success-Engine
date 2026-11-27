@@ -14,7 +14,7 @@ import {
 	CameraComponent,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import {
-	MovementPreset,
+	EMovementPreset,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import {
 	MoverComponent,
@@ -257,7 +257,7 @@ describe( "guide 05: player and camera", () => {
 				.toMatchObject(
 					{ MaxSpeed: 9, JumpHeight: 2.4, AirMaxSpeed: 10 },
 				);
-			expect( mover.CurrentMode ).toBe( MovementPreset.Hybrid );
+			expect( mover.CurrentMode ).toBe( EMovementPreset.Hybrid );
 			expect( camera )
 				.toMatchObject(
 					{ ThirdPerson: true, ArmLength: 6, FovDegrees: 80 },
@@ -275,7 +275,7 @@ describe( "guide 05: player and camera", () => {
 					[
 						Comp(
 							WindyMover,
-							{ InitialMode: MovementPreset.Custom },
+							{ InitialMode: EMovementPreset.Custom },
 						),
 					],
 					{ position: [0, 5, 0], tags: ["player"] },

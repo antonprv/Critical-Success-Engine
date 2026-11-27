@@ -9,7 +9,7 @@ import { MeshForShape, Shapes } from "../Source/Engine/Core/Shapes";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import {
-	MovementPreset,
+	EMovementPreset,
 	MProfile,
 	type MovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
@@ -241,7 +241,7 @@ describe( "recipes (guide 08)", () => {
 							[
 								Comp(
 									DoubleJumpMover,
-									{ InitialMode: MovementPreset.Custom },
+									{ InitialMode: EMovementPreset.Custom },
 								),
 							],
 							{ position: [0, 5, 0], tags: ["player"] },

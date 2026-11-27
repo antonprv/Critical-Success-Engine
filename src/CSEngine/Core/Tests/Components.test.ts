@@ -12,7 +12,7 @@ import { RendMesh } from "../Source/Workers/Common/CommonEnums";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { Light } from "../Source/Engine/Components/Light";
 import {
-	MovementPreset,
+	EMovementPreset,
 	MProfile,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import {
@@ -668,7 +668,7 @@ describe( "MoverComponent", () => {
 				);
 				expect( handed ).toHaveLength( 1 );
 				expect( handed[0]!.mover ).toMatchObject( {
-					preset: MovementPreset.QuakeStrafeDoom2016,
+					preset: EMovementPreset.QuakeStrafeDoom2016,
 					profile: { MaxSpeed: 7, JumpHeight: 1.8 },
 					doom3JumpHeightInches: 90,
 				} );
@@ -712,7 +712,7 @@ describe( "MoverComponent", () => {
 			const { mover, stand } = Level( t, { MoveInPhysics: true } );
 			stand( [2, 0, 0] );
 			t.Commands();
-			mover.SetMovementMode( MovementPreset.Custom );
+			mover.SetMovementMode( EMovementPreset.Custom );
 			expect( mover.MovesInPhysics ).toBe( false );
 			const sent = t.Commands();
 			expect( find( sent, PhysOpType.SetCharacterMover )[0]!.mover )
@@ -732,14 +732,14 @@ describe( "MoverComponent", () => {
 			expect( mover.Profile )
 				.toMatchObject( { JumpHeight: 1.8, MaxSpeed: 7 } );
 			expect( mover.CurrentMode )
-				.toBe( MovementPreset.QuakeStrafeDoom2016 );
+				.toBe( EMovementPreset.QuakeStrafeDoom2016 );
 
 			const custom = new MProfile();
 			const t2 = MakeEngine();
 			expect(
 				Level(
 					t2,
-					{ Profile: custom, InitialMode: MovementPreset.Hybrid },
+					{ Profile: custom, InitialMode: EMovementPreset.Hybrid },
 				).mover.Profile,
 			).toBe( custom );
 		},
@@ -881,20 +881,20 @@ describe( "MoverComponent", () => {
 			const { mover } = Level( t );
 
 			for ( const [key, mode] of [
-				["Digit1", MovementPreset.Quake],
-				["Digit2", MovementPreset.Realistic],
-				["Digit3", MovementPreset.Hybrid],
-				["Digit4", MovementPreset.Doom3],
-				["Digit5", MovementPreset.QuakeStrafeDoom2016],
+				["Digit1", EMovementPreset.Quake],
+				["Digit2", EMovementPreset.Realistic],
+				["Digit3", EMovementPreset.Hybrid],
+				["Digit4", EMovementPreset.Doom3],
+				["Digit5", EMovementPreset.QuakeStrafeDoom2016],
 			] as const ) {
 				t.Press( key );
 				t.Frame();
 				t.Release( key );
 				expect( mover.CurrentMode ).toBe( mode );
 			}
-			mover.SetMovementMode( MovementPreset.QuakeStrafeDoom2016 );
+			mover.SetMovementMode( EMovementPreset.QuakeStrafeDoom2016 );
 			expect( mover.CurrentMode )
-				.toBe( MovementPreset.QuakeStrafeDoom2016 );
+				.toBe( EMovementPreset.QuakeStrafeDoom2016 );
 		},
 	);
 
@@ -902,9 +902,9 @@ describe( "MoverComponent", () => {
 		const t = MakeEngine();
 		const { mover, stand, lastMove } = Level(
 			t,
-			{ InitialMode: MovementPreset.Doom3, Doom3JumpTraitHeight: 90 },
+			{ InitialMode: EMovementPreset.Doom3, Doom3JumpTraitHeight: 90 },
 		);
-		expect( mover.CurrentMode ).toBe( MovementPreset.Doom3 );
+		expect( mover.CurrentMode ).toBe( EMovementPreset.Doom3 );
 		stand();
 		t.Press( "Space" );
 		stand();
@@ -920,11 +920,11 @@ describe( "MoverComponent", () => {
 			const { mover, stand, lastMove } = Level(
 				t,
 				{
-					InitialMode: MovementPreset.Custom,
+					InitialMode: EMovementPreset.Custom,
 					Doom3JumpTraitHeight: 48,
 				},
 			);
-			expect( mover.CurrentMode ).toBe( MovementPreset.Custom );
+			expect( mover.CurrentMode ).toBe( EMovementPreset.Custom );
 			stand();
 			t.Press( "Space" );
 			stand();
@@ -938,7 +938,7 @@ describe( "MoverComponent", () => {
 		() => {
 			const t = MakeEngine();
 			const { player, mover, lastMove, stand } = Level( t );
-			mover.SetMovementMode( 99 as MovementPreset );
+			mover.SetMovementMode( 99 as EMovementPreset );
 			t.Step(
 				[{ id: player.Id, pos: [0, 5, 0] }],
 				[{ id: player.Id, onFloor: false }],

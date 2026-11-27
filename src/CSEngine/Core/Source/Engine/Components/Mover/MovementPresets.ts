@@ -10,8 +10,8 @@ import {
 	SmoothStopTrait, StrafeAirControlTrait,
 } from "./Traits/Traits";
 import {
-	Doom3Constants, MovementPreset, type IMovementPreset, type IMovementProfile,
-	type IMovementTrait,
+	Doom3Constants, EMovementPreset, type IMovementPreset,
+	type IMovementProfile, type IMovementTrait,
 } from "./MovementTypes";
 
 // Ports of Framework.Components.Mover.Presets.* - the trait list (order
@@ -126,15 +126,15 @@ class RealisticPreset implements IMovementPreset {
  * Port of MovementPresetFactory. `Custom` has no preset object (the mover
  * assembles its own trait list).
  */
-export function CreateMovementPreset( preset: MovementPreset ): IMovementPreset
+export function CreateMovementPreset( preset: EMovementPreset ): IMovementPreset
 	| null {
 	switch ( preset ) {
-		case MovementPreset.Doom3: return new Doom3Preset();
-		case MovementPreset.Hybrid: return new HybridPreset();
-		case MovementPreset.Quake: return new QuakePreset();
-		case MovementPreset.QuakeStrafeDoom2016:
+		case EMovementPreset.Doom3: return new Doom3Preset();
+		case EMovementPreset.Hybrid: return new HybridPreset();
+		case EMovementPreset.Quake: return new QuakePreset();
+		case EMovementPreset.QuakeStrafeDoom2016:
 			return new QuakeStrafeDoom2016Preset();
-		case MovementPreset.Realistic: return new RealisticPreset();
+		case EMovementPreset.Realistic: return new RealisticPreset();
 		default: return null;
 	}
 }

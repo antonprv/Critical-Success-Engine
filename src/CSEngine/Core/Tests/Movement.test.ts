@@ -7,13 +7,22 @@ import {
 } from "../Source/Engine/Components/Mover/MovementPresets";
 import { MovementMotor } from "../Source/Engine/Components/Mover/MovementMotor";
 import {
-	Doom3Constants, MovementPreset, MovementTrait, MProfile,
+	Doom3Constants, EMovementPreset, MovementPreset, MovementTrait, MProfile,
 	type MovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import * as T from "../Source/Engine/Components/Mover/Traits/Traits";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 
 const dt = 1 / 60;
+
+it( "keeps the movement preset alias and wire ordinals", () => {
+	expect( EMovementPreset ).toBe( MovementPreset );
+	expect( [
+		EMovementPreset.Custom, EMovementPreset.Quake,
+		EMovementPreset.Realistic, EMovementPreset.Hybrid, EMovementPreset.Doom3,
+		EMovementPreset.QuakeStrafeDoom2016,
+	] ).toEqual( [0, 1, 2, 3, 4, 5] );
+} );
 
 function Context( over: Partial<MovementContext> = {} ): MovementContext {
 	return {
@@ -596,12 +605,12 @@ describe( "MovementMotor", () => {
 } );
 
 describe( "movement presets", () => {
-	const names = ( preset: MovementPreset ): string[] => CreateMovementPreset(
+	const names = ( preset: EMovementPreset ): string[] => CreateMovementPreset(
 		preset,
 	)!.Build().map( ( t ) => t.constructor.name );
 
 	it( "each preset builds its documented trait list, in order", () => {
-		expect( names( MovementPreset.Doom3 ) )
+		expect( names( EMovementPreset.Doom3 ) )
 			.toEqual(
 				[
 					"Doom3JumpTrait",
@@ -610,7 +619,7 @@ describe( "movement presets", () => {
 					"GravityTrait",
 				],
 			);
-		expect( names( MovementPreset.Hybrid ) )
+		expect( names( EMovementPreset.Hybrid ) )
 			.toEqual(
 				[
 					"GravityTrait",
@@ -619,7 +628,7 @@ describe( "movement presets", () => {
 					"HybridAirControlTrait",
 				],
 			);
-		expect( names( MovementPreset.Quake ) )
+		expect( names( EMovementPreset.Quake ) )
 			.toEqual(
 				[
 					"GravityTrait",
@@ -629,7 +638,7 @@ describe( "movement presets", () => {
 					"NoFrictionTrait",
 				],
 			);
-		expect( names( MovementPreset.QuakeStrafeDoom2016 ) )
+		expect( names( EMovementPreset.QuakeStrafeDoom2016 ) )
 			.toEqual(
 				[
 					"GravityTrait",
@@ -639,7 +648,7 @@ describe( "movement presets", () => {
 					"StrafeAirControlTrait",
 				],
 			);
-		expect( names( MovementPreset.Realistic ) )
+		expect( names( EMovementPreset.Realistic ) )
 			.toEqual(
 				[
 					"GravityTrait",
@@ -653,19 +662,19 @@ describe( "movement presets", () => {
 	} );
 
 	it( "Custom has no preset object", () => {
-		expect( CreateMovementPreset( MovementPreset.Custom ) ).toBeNull();
+		expect( CreateMovementPreset( EMovementPreset.Custom ) ).toBeNull();
 	} );
 
 	it( "each preset's default profile", () => {
-		const profileOf = ( preset: MovementPreset ): MProfile => {
+		const profileOf = ( preset: EMovementPreset ): MProfile => {
 			const profile = new MProfile();
 			CreateMovementPreset( preset )!.SetDefaultProfile( profile );
 			return profile;
 		};
 
-		expect( profileOf( MovementPreset.Doom3 ).MaxSpeed )
+		expect( profileOf( EMovementPreset.Doom3 ).MaxSpeed )
 			.toBeCloseTo( 76 * Doom3Constants.InchesToMeters );
-		expect( profileOf( MovementPreset.Hybrid ) )
+		expect( profileOf( EMovementPreset.Hybrid ) )
 			.toMatchObject(
 				{
 					GroundAcceleration: 14,
@@ -677,7 +686,7 @@ describe( "movement presets", () => {
 					CoyoteTime: 0.15,
 				},
 			);
-		expect( profileOf( MovementPreset.Quake ) )
+		expect( profileOf( EMovementPreset.Quake ) )
 			.toMatchObject(
 				{
 					GroundAcceleration: 25,
@@ -687,7 +696,7 @@ describe( "movement presets", () => {
 					JumpHeight: 1.5,
 				},
 			);
-		expect( profileOf( MovementPreset.QuakeStrafeDoom2016 ) )
+		expect( profileOf( EMovementPreset.QuakeStrafeDoom2016 ) )
 			.toMatchObject(
 				{
 					MaxSpeed: 7,
@@ -696,7 +705,7 @@ describe( "movement presets", () => {
 					JumpHeight: 1.4,
 				},
 			);
-		expect( profileOf( MovementPreset.Realistic ) )
+		expect( profileOf( EMovementPreset.Realistic ) )
 			.toMatchObject(
 				{
 					GroundAcceleration: 20,
@@ -722,11 +731,11 @@ describe( "movement presets", () => {
 			+ "jump, fall back and land",
 		() => {
 			const motor = new MovementMotor(
-				CreateMovementPreset( MovementPreset.QuakeStrafeDoom2016 )!
+				CreateMovementPreset( EMovementPreset.QuakeStrafeDoom2016 )!
 					.Build(),
 			);
 			const profile = new MProfile();
-			CreateMovementPreset( MovementPreset.QuakeStrafeDoom2016 )!
+			CreateMovementPreset( EMovementPreset.QuakeStrafeDoom2016 )!
 				.SetDefaultProfile( profile );
 
 			let onFloor = true;
