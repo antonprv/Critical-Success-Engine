@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EGameLogicMsg, PhysicsMsg } from "../Common/CommonEnums";
+import { EGameLogicMsg, EPhysicsMsg } from "../Common/CommonEnums";
 import type { GameLogicToMainMessage } from "../Protocol/GameLogicProtocol";
 
 const PauseTimeoutMs = 10000;
@@ -79,7 +79,7 @@ export class FramePause {
 				{ type: EGameLogicMsg.AwaitPhysicsPause, token },
 			);
 			this._physics?.postMessage( {
-				type: PhysicsMsg.SetRunning, running: false, pauseToken: token,
+				type: EPhysicsMsg.SetRunning, running: false, pauseToken: token,
 			} );
 		} catch ( error ) {
 			clearTimeout( timer );
@@ -120,7 +120,7 @@ export class FramePause {
 		}
 		try {
 			this._physics?.postMessage(
-				{ type: PhysicsMsg.SetRunning, running: true },
+				{ type: EPhysicsMsg.SetRunning, running: true },
 			);
 		} catch ( cause ) {
 			if ( !failed ) {
@@ -146,7 +146,7 @@ export class FramePause {
 		}
 		try {
 			this._physics?.postMessage(
-				{ type: PhysicsMsg.SetRunning, running: true },
+				{ type: EPhysicsMsg.SetRunning, running: true },
 			);
 		} catch {
 			/* A closed worker cannot be resumed. */

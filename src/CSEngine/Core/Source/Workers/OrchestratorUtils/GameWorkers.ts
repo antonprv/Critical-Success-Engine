@@ -23,10 +23,10 @@ import {
 import {
 	EUiMsg,
 	ERenderMsg,
-	PhysicsMsg,
+	EPhysicsMsg,
 	EGameLogicMsg,
-	AudioMsg,
-	SdfMsg,
+	EAudioMsg,
+	ESdfMsg,
 } from "../Common/CommonEnums";
 
 /**
@@ -238,7 +238,7 @@ export class GameWorkers {
 		renderPort: MessagePort | undefined,
 	): void {
 		const message: MainToPhysicsMessage = {
-			type: PhysicsMsg.Init,
+			type: EPhysicsMsg.Init,
 			...renderPort
 				? { renderPort, renderCopiesBuffers: this._physicsRemote }
 				: {},
@@ -293,7 +293,7 @@ export class GameWorkers {
 
 	private InitAudioInternal( worker: Worker, gameLogicPort: MessagePort ): void {
 		const message: MainToAudioMessage = {
-			type: AudioMsg.Init,
+			type: EAudioMsg.Init,
 			gameLogicPort,
 		};
 		worker.postMessage( message, [gameLogicPort] );
@@ -311,7 +311,7 @@ export class GameWorkers {
 		physicsPort: MessagePort,
 	): void {
 		const message: MainToSdfMessage = {
-			type: SdfMsg.Init,
+			type: ESdfMsg.Init,
 			gameLogicPort,
 			renderPort,
 			physicsPort,

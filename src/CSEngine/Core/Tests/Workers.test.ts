@@ -12,13 +12,13 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	AudioMsg,
+	EAudioMsg,
 	EGameLogicMsg,
-	PhysicsMsg,
+	EPhysicsMsg,
 	PhysState,
 	ERenderMsg,
 	RendOpType,
-	SdfMsg,
+	ESdfMsg,
 	SoundAction,
 	SoundType,
 	EUiMsg,
@@ -709,7 +709,7 @@ describe( "AudioWorker", () => {
 		);
 		await import( "../Source/Workers/AudioWorker" );
 		const gameLogic = new FakePort();
-		fakeSelf.Send( { type: AudioMsg.Init, gameLogicPort: gameLogic } );
+		fakeSelf.Send( { type: EAudioMsg.Init, gameLogicPort: gameLogic } );
 		return gameLogic;
 	}
 
@@ -1028,7 +1028,7 @@ describe( "PhysicsWorker", () => {
 	}
 	const init = ( port: FakePort ): void => fakeSelf.Send(
 		{
-			type: PhysicsMsg.Init,
+			type: EPhysicsMsg.Init,
 			gameLogicPort: port,
 			settings: { gravity: [0, -20, 0] },
 			fixedTimestepMs: 10,
@@ -1046,7 +1046,7 @@ describe( "PhysicsWorker", () => {
 			const port = await Start( () => Promise.resolve( {} ) );
 			const render = new FakePort();
 
-			fakeSelf.Send( { type: PhysicsMsg.Init, gameLogicPort: port, renderPort: render,
+			fakeSelf.Send( { type: EPhysicsMsg.Init, gameLogicPort: port, renderPort: render,
 				...copied ? { renderCopiesBuffers: true } : {},
 				settings: { gravity: [0, -20, 0] }, fixedTimestepMs: 10 } );
 			await flush();
@@ -1071,7 +1071,7 @@ describe( "PhysicsWorker", () => {
 			SilenceConsole();
 			advance( 10 );
 			expect( render.sent.at( -1 ) ).toEqual( { Type: "failed" } );
-			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+			fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 		}
 	} );
 
@@ -1103,7 +1103,7 @@ describe( "PhysicsWorker", () => {
 		const port = await Start( () => Promise.reject( new Error( "missing" ) ) );
 		const render = new FakePort();
 
-		fakeSelf.Send( { type: PhysicsMsg.Init, gameLogicPort: port, renderPort: render,
+		fakeSelf.Send( { type: EPhysicsMsg.Init, gameLogicPort: port, renderPort: render,
 			settings: { gravity: [0, -20, 0] }, fixedTimestepMs: 10 } );
 		await flush();
 		expect( render.sent ).toEqual( [{ Type: "failed" }] );
@@ -1241,17 +1241,17 @@ describe( "PhysicsWorker", () => {
 			);
 			init( port );
 			// no world yet: ticks do nothing
-			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+			fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
 			advance( 50 );
 			expect( steps( port ) ).toHaveLength( 0 );
 
 			finishLoading( {} );
 			await flush();
-			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+			fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 			advance( 100 );
 			expect( steps( port ) ).toHaveLength( 0 );
 
-			fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+			fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
 			advance( 30 );
 			expect( steps( port ).length ).toBeGreaterThan( 0 );
 		},
@@ -1263,17 +1263,17 @@ describe( "PhysicsWorker", () => {
 			finishLoading = resolve;
 		} ) );
 		init( port );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false, pauseToken: 7 } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false, pauseToken: 7 } );
 		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 7 } );
 		finishLoading( {} );
 		await flush();
 		expect( ( port.sent as { state: PhysState; }[] ).some( ( message ) => message.state === PhysState.Ready ) ).toBe( true );
 		advance( 100 );
 		expect( steps( port ) ).toHaveLength( 0 );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
 		advance( 30 );
 		expect( steps( port ).length ).toBeGreaterThan( 0 );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 	} );
 
 	it( "ignores unrelated messages while the physics bridge is loading", async () => {
@@ -1288,7 +1288,7 @@ describe( "PhysicsWorker", () => {
 		await flush();
 		advance( 30 );
 		expect( steps( port ).length ).toBeGreaterThan( 0 );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 	} );
 
 	it( "acknowledges a stop after earlier steps and emits no later steps", async () => {
@@ -1299,14 +1299,14 @@ describe( "PhysicsWorker", () => {
 		const before = steps( port ).length;
 
 		expect( before ).toBeGreaterThan( 0 );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false, pauseToken: 42 } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false, pauseToken: 42 } );
 		expect( port.sent.at( -1 ) ).toEqual( { state: PhysState.Paused, token: 42 } );
 		advance( 100 );
 		expect( steps( port ) ).toHaveLength( before );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: true } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: true } );
 		advance( 20 );
 		expect( steps( port ).length ).toBeGreaterThan( before );
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 	} );
 
 	it( "a step that throws is logged and stops the simulation", async () => {
@@ -1369,7 +1369,7 @@ describe( "PhysicsWorker", () => {
 		const port = await Start( () => Promise.resolve( {} ) );
 		init( port );
 		await flush();
-		fakeSelf.Send( { type: PhysicsMsg.SetRunning, running: false } );
+		fakeSelf.Send( { type: EPhysicsMsg.SetRunning, running: false } );
 		vi.advanceTimersByTime( 15_000 );
 		expect(
 			log.error.mock.calls.some(
@@ -1388,7 +1388,7 @@ describe( "PhysicsWorker", () => {
 			const sdf = new FakePort();
 
 			fakeSelf.Send( {
-				type: PhysicsMsg.Init,
+				type: EPhysicsMsg.Init,
 				gameLogicPort: port,
 				sdfPort: sdf,
 				settings: { gravity: [0, -20, 0] },
@@ -1431,7 +1431,7 @@ describe( "PhysicsWorker", () => {
 			const sdf = new FakePort();
 
 			fakeSelf.Send( {
-				type: PhysicsMsg.Init,
+				type: EPhysicsMsg.Init,
 				gameLogicPort: port,
 				sdfPort: sdf,
 				settings: { gravity: [0, -20, 0] },
@@ -1468,7 +1468,7 @@ describe( "PhysicsWorker", () => {
 			const sdf = new FakePort();
 
 			fakeSelf.Send( {
-				type: PhysicsMsg.Init,
+				type: EPhysicsMsg.Init,
 				gameLogicPort: port,
 				sdfPort: sdf,
 				settings: { gravity: [0, -20, 0] },
@@ -2269,7 +2269,7 @@ describe( "SdfWorker", () => {
 		// the console's diagnostics port first: not an Init, so no host from it
 		fakeSelf.Send( { type: "cse:diagnostics", port: new MessageChannel().port2 } );
 		expect( hosts ).toHaveLength( 0 );
-		fakeSelf.Send( { type: SdfMsg.Init, ...ports, baseUrl: "https://game.test/play/", physicsRemote: remote } );
+		fakeSelf.Send( { type: ESdfMsg.Init, ...ports, baseUrl: "https://game.test/play/", physicsRemote: remote } );
 		return { host: hosts[0]!, ...ports };
 	}
 

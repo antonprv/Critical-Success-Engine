@@ -91,7 +91,7 @@ const stopPhysics = () => { if (physics) { const stopped = physics; physics = nu
 ipcMain.on("cse-physics", (event, data) => {
 	if (!main || event.sender !== main.webContents) return;
 	if (data === null) { stopPhysics(); return; }
-	// the worker's init (PhysicsMsg.Init, 0): a page (re)loaded, a fresh process
+	// the worker's init (EPhysicsMsg.Init, 0): a page (re)loaded, a fresh process
 	if (data.message && data.message.type === 0) {
 		stopPhysics();
 		const stats = argument("--cse-physics-stats") !== null ? ["--stats"] : [];

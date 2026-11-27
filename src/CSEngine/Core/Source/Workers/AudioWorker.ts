@@ -5,7 +5,7 @@ import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { AudioBank } from "./Audio/AudioBank";
 import {
-	AudioMsg,
+	EAudioMsg,
 	SoundAction,
 	SoundType as SoundKind,
 } from "./Common/CommonEnums";
@@ -34,7 +34,7 @@ self.onmessage = ( event: MessageEvent<MainToAudioMessage> ) => {
 	const message = event.data;
 
 	switch ( message.type ) {
-		case AudioMsg.Init:
+		case EAudioMsg.Init:
 			message.gameLogicPort.onmessage = (
 				e: MessageEvent<GameLogicToAudioMessage>,
 			) => {

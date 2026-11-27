@@ -1,10 +1,10 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { AudioMsg, SoundAction, SoundType } from "../Common/CommonEnums";
+import { EAudioMsg, SoundAction, SoundType } from "../Common/CommonEnums";
 
 export type MainToAudioMessage = {
-	type: AudioMsg.Init;
+	type: EAudioMsg.Init;
 	gameLogicPort: MessagePort;
 };
 

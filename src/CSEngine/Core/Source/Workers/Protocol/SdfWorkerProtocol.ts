@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfMsg } from "../Common/CommonEnums";
+import type { ESdfMsg } from "../Common/CommonEnums";
 
 /**
  * main -> SdfWorker: its three ports. GameLogic sends it the game's edits
@@ -9,7 +9,7 @@ import type { SdfMsg } from "../Common/CommonEnums";
  * (the messages themselves: @cse/sdf's SdfProtocol).
  */
 export type MainToSdfMessage = {
-	type: SdfMsg.Init;
+	type: ESdfMsg.Init;
 	gameLogicPort: MessagePort;
 	renderPort: MessagePort;
 	physicsPort: MessagePort;

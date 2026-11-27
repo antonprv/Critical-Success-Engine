@@ -17,9 +17,9 @@ import {
 	EGameLogicMsg,
 	InputEvtType,
 	EMenuMode,
-	PhysicsMsg,
+	EPhysicsMsg,
 	ERenderMsg,
-	SdfMsg,
+	ESdfMsg,
 	SoundAction,
 	SoundType,
 	EUiMsg,
@@ -1358,7 +1358,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( physics.message )
 				.toMatchObject(
 					{
-						type: PhysicsMsg.Init,
+						type: EPhysicsMsg.Init,
 						settings: { gravity: [0, -20, 0] },
 					},
 				);
@@ -1385,7 +1385,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			// the SDF worker: its own ports to GameLogic, Render and Physics
 			const sdfInit = sdf.message as Record<string, unknown>;
 
-			expect( sdfInit["type"] ).toBe( SdfMsg.Init );
+			expect( sdfInit["type"] ).toBe( ESdfMsg.Init );
 			expect( sdf.transfer ).toEqual( [
 				sdfInit["gameLogicPort"],
 				sdfInit["renderPort"],

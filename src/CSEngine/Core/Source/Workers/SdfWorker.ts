@@ -11,7 +11,7 @@ import {
 import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type { MainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
-import { SdfMsg } from "./Common/CommonEnums";
+import { ESdfMsg } from "./Common/CommonEnums";
 
 /**
  * The SDF world's own worker (SdfWorkerHost does the work): GameLogic's
@@ -28,7 +28,7 @@ self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
 
 	// only the page's Init: other messages (the console's diagnostics port) are
 	// not this handler's
-	if ( message.type !== SdfMsg.Init ) {
+	if ( message.type !== ESdfMsg.Init ) {
 		return;
 	}
 	const { gameLogicPort, renderPort, physicsPort, baseUrl } = message;

@@ -203,13 +203,13 @@ export const enum ERenderMsg {
 }
 
 /** main -> PhysicsWorker (PhysicsProtocol.ts). */
-export const enum PhysicsMsg {
+export const enum EPhysicsMsg {
 	Init = 0,
 	SetRunning,
 }
 
 /** main -> SdfWorker (SdfWorkerProtocol.ts). */
-export const enum SdfMsg {
+export const enum ESdfMsg {
 	Init = 0,
 }
 
@@ -224,7 +224,7 @@ export const enum EGameLogicMsg {
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */
-export const enum AudioMsg {
+export const enum EAudioMsg {
 	Init = 0,
 }
 
@@ -248,3 +248,12 @@ export { ERenderMsg as RenderMsg };
 
 /** @deprecated Use EGameLogicMsg. */
 export { EGameLogicMsg as GameLogicMsg };
+
+/** @deprecated Use EPhysicsMsg. */
+export { EPhysicsMsg as PhysicsMsg };
+
+/** @deprecated Use ESdfMsg. */
+export { ESdfMsg as SdfMsg };
+
+/** @deprecated Use EAudioMsg. */
+export { EAudioMsg as AudioMsg };

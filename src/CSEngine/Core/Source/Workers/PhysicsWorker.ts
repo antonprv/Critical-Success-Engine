@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
-import { PhysicsMsg, PhysState } from "./Common/CommonEnums";
+import { EPhysicsMsg, PhysState } from "./Common/CommonEnums";
 import type { PhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { PhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { PhysicsWorld } from "./Physics/PhysicsWorld";
@@ -280,7 +280,7 @@ function HandleGameLogicMessage( message: GameLogicToPhysicsMessage ): void {
 }
 
 function InitializeWorld(
-	message: MainToPhysicsMessage & { type: PhysicsMsg.Init; },
+	message: MainToPhysicsMessage & { type: EPhysicsMsg.Init; },
 ): void {
 	requestedRunning = true;
 	gameLogicPort = message.gameLogicPort;
@@ -392,9 +392,9 @@ self.addEventListener(
 	( event: MessageEvent<MainToPhysicsMessage> ) => {
 		const message = event.data;
 
-		if ( message.type === PhysicsMsg.Init ) {
+		if ( message.type === EPhysicsMsg.Init ) {
 			InitializeWorld( message );
-		} else if ( message.type === PhysicsMsg.SetRunning ) {
+		} else if ( message.type === EPhysicsMsg.SetRunning ) {
 			SetRunning( message.running );
 			if ( !message.running && message.pauseToken !== undefined
 				&& gameLogicPort !== null ) {

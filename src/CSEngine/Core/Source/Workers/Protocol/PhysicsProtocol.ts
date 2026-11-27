@@ -4,11 +4,11 @@
 import type {
 	PhysicsWorldSettingsDescriptor,
 } from "./PhysicsGameLogicProtocol";
-import type { PhysicsMsg } from "../Common/CommonEnums";
+import type { EPhysicsMsg } from "../Common/CommonEnums";
 
 export type MainToPhysicsMessage =
 	| {
-		type: PhysicsMsg.Init;
+		type: EPhysicsMsg.Init;
 		gameLogicPort: MessagePort;
 		/** Optional direct snapshot channel (diagnostic bring-up). */
 		renderPort?: MessagePort;
@@ -19,4 +19,4 @@ export type MainToPhysicsMessage =
 		fixedTimestepMs: number;
 	}
 	/** After Init, a stop token is acknowledged on the game-logic port. */
-	| { type: PhysicsMsg.SetRunning; running: boolean; pauseToken?: number; };
+	| { type: EPhysicsMsg.SetRunning; running: boolean; pauseToken?: number; };

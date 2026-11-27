@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { EGameLogicMsg, PhysicsMsg } from "../Source/Workers/Common/CommonEnums";
+import { EGameLogicMsg, EPhysicsMsg } from "../Source/Workers/Common/CommonEnums";
 import { FramePause } from "../Source/Workers/OrchestratorUtils/FramePause";
 
 class FakeWorker extends EventTarget {
@@ -37,7 +37,7 @@ it(
 			{ type: EGameLogicMsg.AwaitPhysicsPause, token: 1 },
 		] );
 		expect( physics.messages ).toEqual( [
-			{ type: PhysicsMsg.SetRunning, running: false, pauseToken: 1 },
+			{ type: EPhysicsMsg.SetRunning, running: false, pauseToken: 1 },
 		] );
 		const cancelled = expect( first ).rejects.toThrow( "cancelled" );
 
@@ -63,7 +63,7 @@ it(
 			type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 		} );
 		expect( physics.messages.at( -1 ) ).toEqual( {
-			type: PhysicsMsg.SetRunning, running: true,
+			type: EPhysicsMsg.SetRunning, running: true,
 		} );
 		control.Dispose();
 	},
@@ -109,7 +109,7 @@ it(
 				type: EGameLogicMsg.SetFrameUpdatesPaused, paused: false,
 			} );
 			expect( physics.messages.at( -1 ) ).toEqual( {
-				type: PhysicsMsg.SetRunning, running: true,
+				type: EPhysicsMsg.SetRunning, running: true,
 			} );
 			const second = control.Pause();
 			let resolved = false;
@@ -165,7 +165,7 @@ it( "tries to resume physics if sending to logic fails", async () => {
 		} );
 		await expect( control.Pause() ).rejects.toThrow( "logic unavailable" );
 		expect( physics.messages ).toEqual( [ {
-			type: PhysicsMsg.SetRunning, running: true,
+			type: EPhysicsMsg.SetRunning, running: true,
 		} ] );
 		expect( vi.getTimerCount() ).toBe( 0 );
 		control.Dispose();
@@ -190,7 +190,7 @@ it( "attempts physics resume even when logic resume fails", async () => {
 	} );
 	expect( () => control.Resume() ).toThrow( "logic unavailable" );
 	expect( physics.messages.at( -1 ) ).toEqual( {
-		type: PhysicsMsg.SetRunning, running: true,
+		type: EPhysicsMsg.SetRunning, running: true,
 	} );
 	control.Dispose();
 } );
@@ -220,7 +220,7 @@ it( "keeps committed pauses and closed controls idempotent", async () => {
 	expect( removeListener ).toHaveBeenCalledOnce();
 	expect( physics.messages )
 		.toEqual(
-			[{ type: PhysicsMsg.SetRunning, running: false, pauseToken: 1 }],
+			[{ type: EPhysicsMsg.SetRunning, running: false, pauseToken: 1 }],
 		);
 } );
 
@@ -275,7 +275,7 @@ it(
 					);
 				expect( sendPhysics )
 					.toHaveBeenLastCalledWith(
-						{ type: PhysicsMsg.SetRunning, running: true },
+						{ type: EPhysicsMsg.SetRunning, running: true },
 					);
 			}
 		} finally {

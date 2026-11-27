@@ -19,14 +19,21 @@ const scenes = [
 	{ id: "b", name: "B", description: "" },
 ];
 
-it( "exports canonical render and game logic worker enums", () => {
+it( "exports canonical worker message enums and legacy aliases", () => {
 	expect( CommonEnums ).toHaveProperty( "ERenderMsg.Init", 0 );
 	expect( CommonEnums ).toHaveProperty( "ERenderMsg.SyncAck", 6 );
 	expect( CommonEnums ).toHaveProperty( "EGameLogicMsg.Init", 0 );
 	expect( CommonEnums ).toHaveProperty( "EGameLogicMsg.PrepareForExit", 5 );
+	expect( CommonEnums ).toHaveProperty( "EPhysicsMsg.Init", 0 );
+	expect( CommonEnums ).toHaveProperty( "EPhysicsMsg.SetRunning", 1 );
+	expect( CommonEnums ).toHaveProperty( "ESdfMsg.Init", 0 );
+	expect( CommonEnums ).toHaveProperty( "EAudioMsg.Init", 0 );
 	for ( const [api, current, legacy] of [
 		[CommonEnums, "ERenderMsg", "RenderMsg"],
 		[CommonEnums, "EGameLogicMsg", "GameLogicMsg"],
+		[CommonEnums, "EPhysicsMsg", "PhysicsMsg"],
+		[CommonEnums, "ESdfMsg", "SdfMsg"],
+		[CommonEnums, "EAudioMsg", "AudioMsg"],
 	] as const ) {
 		expect( Reflect.get( api, current ) )
 			.toBe( Reflect.get( api, legacy ) );
