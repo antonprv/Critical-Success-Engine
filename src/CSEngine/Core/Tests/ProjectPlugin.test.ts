@@ -190,6 +190,26 @@ describe( "the project's virtual module", () => {
 		}] );
 	} );
 
+	it( "lists the configured startup map first in both catalogs", () => {
+		const directory = MakeProject( "StartupMap" );
+		const project = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );
+
+		for ( const id of ["arena", "menu"] ) {
+			Write( join( directory, `Content/Maps/${ id }.csemap` ), JSON.stringify( {
+				version: 1, id, name: id, description: "", entities: [],
+			} ) );
+		}
+		Write( join( directory, "Content/Maps.json" ), JSON.stringify( {
+			FileVersion: 1, LoadFirst: "menu",
+		} ) );
+
+		for ( const compiled of [false, true] ) {
+			const source = ProjectModuleSource( project, [], "GameLogic", undefined, compiled );
+			const json = source.split( "export const MapAssets = " )[1]!.split( ";\nexport const Graphics" )[0]!;
+			expect( ( JSON.parse( json ) as { id: string; }[] ).map( ( map ) => map.id ) ).toEqual( ["menu", "arena"] );
+		}
+	} );
+
 	it( "exports validated project graphics and preserves defaults for existing projects", () => {
 		const directory = MakeProject( "Graphics" );
 		const project = ResolveProject( directory, { Registry: join( sandbox, "r.json" ), Default: "" } );

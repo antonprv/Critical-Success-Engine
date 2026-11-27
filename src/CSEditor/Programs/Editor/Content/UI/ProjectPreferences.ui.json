@@ -83,10 +83,21 @@
             "Props": { "Title": "Maps", "Frameless": true, "Visible": false },
             "Children": [
               {
+                "Name": "LoadFirstLabel", "Type": "label",
+                "X": 8, "Y": 8, "Width": 80, "Height": 24,
+                "Props": { "Text": "Load first:" }
+              },
+              {
+                "Name": "LoadFirst", "Type": "combobox",
+                "X": 96, "Y": 8, "Width": 544, "Height": 24,
+                "AnchorX": "stretch", "Right": 8,
+                "Props": { "Options": [], "Selected": -1 }
+              },
+              {
                 "Name": "MapFiles",
                 "Type": "listbox",
                 "X": 8,
-                "Y": 8,
+                "Y": 40,
                 "Width": 220,
                 "Height": 522,
                 "AnchorY": "stretch",
@@ -97,7 +108,7 @@
                 "Name": "MapNameLabel",
                 "Type": "label",
                 "X": 244,
-                "Y": 8,
+                "Y": 40,
                 "Width": 180,
                 "Height": 24,
                 "Props": { "Text": "Map name" }
@@ -106,7 +117,7 @@
                 "Name": "MapName",
                 "Type": "textbox",
                 "X": 244,
-                "Y": 32,
+                "Y": 64,
                 "Width": 396,
                 "Height": 24,
                 "AnchorX": "stretch",

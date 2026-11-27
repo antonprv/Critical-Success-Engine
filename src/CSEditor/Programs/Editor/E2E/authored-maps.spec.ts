@@ -10,8 +10,8 @@ test("opens authored maps through the content browser and saves the active map",
 	mkdirSync(root!, { recursive: true });
 	if (readdirSync(root!).length) throw new Error("The map project directory must be empty.");
 	mkdirSync(join(root!, "Content", "Maps"), { recursive: true });
-	const first = "Content/Maps/1-Training.csemap";
-	const second = "Content/Maps/2-Arena.csemap";
+	const first = "Content/Maps/2-Training.csemap";
+	const second = "Content/Maps/1-Arena.csemap";
 	for (const [path, id, entity] of [[first, "training", "TrainingMarker"], [second, "arena", "ArenaMarker"]]) {
 		writeFileSync(join(root!, path!), JSON.stringify({
 			version: 1, id, name: id, description: "", coordinateVersion: 2,
@@ -21,6 +21,7 @@ test("opens authored maps through the content browser and saves the active map",
 			] }],
 		}), { flag: "wx" });
 	}
+	writeFileSync(join(root!, "Content", "Maps.json"), JSON.stringify({ FileVersion: 1, LoadFirst: "training" }));
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto("/");
 	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
@@ -72,4 +73,18 @@ test("opens authored maps through the content browser and saves the active map",
 	expect(JSON.parse(readFileSync(join(root!, second), "utf8")).entities[0].components[0].props.Preset).toBe("Box");
 	expect(JSON.parse(readFileSync(join(root!, first), "utf8")).entities[0].position).toEqual([0, 0, 0]);
 	await page.screenshot({ path: join(evidence!, "editor-authored-map.png") });
+	await page.locator('[data-name="Menu"] .win-menubar__item').filter({ hasText: "Edit" }).click();
+	await page.locator(".win-menu__item").filter({ hasText: "Project Preferences" }).click();
+	const preferences = page.locator('[data-name="PreferencesRoot"]');
+	await preferences.getByText("Maps", { exact: true }).click();
+	const firstMap = preferences.locator('[data-name="LoadFirst"]').getByRole("combobox");
+	await expect(firstMap).toContainText(first);
+	await firstMap.press("Home");
+	await firstMap.press("ArrowDown");
+	await expect(firstMap).toContainText(second);
+	await page.screenshot({ path: join(evidence!, "editor-load-first.png") });
+	await preferences.locator('[data-name="SavePreferences"] button').click();
+	await expect.poll(() => JSON.parse(readFileSync(join(root!, "Content", "Maps.json"), "utf8")).LoadFirst).toBe("arena");
+	await page.reload();
+	await expect(page.getByRole("button", { name: "ArenaMarker", exact: true })).toBeVisible();
 });

@@ -10,6 +10,7 @@ import { FocusModal } from "./ModalFocus";
 import type { PluginPreference } from "./ProjectPlugins";
 import type { InputDraft } from "./InputMapsModel";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { MapSettingsPath, ParseMapSettings, type FMapSettings } from "../../../../CSEngine/Core/Source/Engine/Projects/MapSettings";
 import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
 export interface PreferencesHost {
@@ -32,6 +33,7 @@ export class Preferences {
 	private _loading = false;
 	private readonly _graphics = new PreferenceFile(GraphicsPath, { ...DefaultGraphics }, CheckGraphics);
 	private readonly _inputs = new Map<string, PreferenceFile<FInputManifest>>();
+	private readonly _mapSettings = new PreferenceFile<FMapSettings>(MapSettingsPath, { FileVersion: 1, LoadFirst: "" }, ParseMapSettings);
 	private readonly _maps: PreferenceFile<FMapDocument>[] = [];
 	private _changingMap = false;
 	private _projectTab = "General";
@@ -179,6 +181,7 @@ export class Preferences {
 	private WireProjectInternal(): void {
 		this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(false);
 		this.ShowMapInternal();
+		this.Document.On("LoadFirst", "change", () => this.MarkInternal());
 		this.Document.On("MapFiles", "selection-change", () => this.ShowMapInternal());
 		this.Document.On("MapName", "change", (value) => {
 			const file = this.SelectedMapInternal();
@@ -226,6 +229,15 @@ export class Preferences {
 		}));
 		if (this.Document.Closed) return;
 		this._maps.push(...maps.filter((map) => map !== undefined));
+		const first = this.ComboInternal("LoadFirst");
+		const configured = this._mapSettings.Value.LoadFirst;
+		const options = [{ Value: "", Label: "Automatic" }, ...this._maps.map(({ Value, Path }) => ({ Value: Value.id, Label: Path }))];
+		if (configured && !options.some((option) => option.Value === configured)) {
+			options.push({ Value: configured, Label: `Missing map: ${configured}` });
+		}
+		first.Options.splice(0, first.Options.length, ...options);
+		this._loading = true;
+		first.Choose(options.findIndex((option) => option.Value === configured));
 		const files = this.Document.Controller<CSListViewController<{ text: string }>>("MapFiles");
 		files.SetItems(this._maps.map(({ Path }) => ({ text: Path })));
 		if (this._maps.length) files.Select([0]);
@@ -251,6 +263,7 @@ export class Preferences {
 			const project = await response.json() as { Name?: string; Content?: string[]; InputPaths?: string[]; };
 			if (this.Document.Closed) return;
 			if (!project.Name) throw new Error("Open a project before editing its preferences.");
+			if (project.Content?.includes(MapSettingsPath)) await this._mapSettings.Load();
 			await this.LoadMapsInternal(project.Content ?? []);
 			if (this.Document.Closed) return;
 			if (project.Content?.includes(GraphicsPath)) await this._graphics.Load();
@@ -291,6 +304,14 @@ export class Preferences {
 				this._graphics.Value.Antialias = this.ComboInternal("Antialias").SelectedIndex === 1 ? "off" : "fxaa";
 				this._graphics.Value.Shadows = this.CheckInternal("Shadows").Checked;
 				this._graphics.Value.SdfOcclusion = this.CheckInternal("Occlusion").Checked;
+				const loadFirst = this.ComboInternal("LoadFirst").SelectedOption?.Value ?? "";
+				if (loadFirst !== this._mapSettings.Value.LoadFirst) {
+					if (loadFirst && !this._maps.some((map) => map.Value.id === loadFirst)) throw new Error("Select an available startup map.");
+					const previous = this._mapSettings.Value;
+					this._mapSettings.Value = { ...previous, LoadFirst: loadFirst };
+					try { await this._mapSettings.Save(); }
+					catch (error) { this._mapSettings.Value = previous; throw error; }
+				}
 				if (this._graphics.Dirty) await this._graphics.Save();
 				for (const file of this._inputs.values()) if (file.Dirty) await file.Save();
 				for (const file of this._maps) if (file.Dirty) await file.Save();

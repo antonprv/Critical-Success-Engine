@@ -3,6 +3,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { FMapAsset } from "../Source/Engine/Scenes/CSMapLoader.ts";
 import { ValidateMapDocument } from "../Source/Engine/Scenes/MapDocument.ts";
+import {
+	MapSettingsPath,
+	ParseMapSettings,
+} from "../Source/Engine/Projects/MapSettings.ts";
 import type { ResolvedProject } from "./ProjectResolution.ts";
 
 export interface FProjectMapAsset {
@@ -82,7 +86,33 @@ export function ReadResolvedProjectMaps(
 				|| isAbsolute( path );
 		} );
 
-	return ReadProjectMaps( Directory, bCompiled, roots );
+	const maps = ReadProjectMaps( Directory, bCompiled, roots );
+	const settingsFile = join( Directory, MapSettingsPath );
+
+	if ( !existsSync( settingsFile ) ) {
+		return maps;
+	}
+
+	const settings = ParseMapSettings( readFileSync( settingsFile, "utf8" ) );
+
+	if ( settings.LoadFirst === "" ) {
+		return maps;
+	}
+
+	const index = maps.findIndex(
+		( map ) => map.asset.id === settings.LoadFirst,
+	);
+
+	if ( index < 0 ) {
+		throw new Error(
+			`Startup map "${ settings.LoadFirst }" was not found.`,
+		);
+	}
+	return [
+		maps[index]!,
+		...maps.slice( 0, index ),
+		...maps.slice( index + 1 ),
+	];
 }
 
 function IsGeometryMap( value: unknown ): boolean {

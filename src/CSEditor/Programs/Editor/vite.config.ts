@@ -17,6 +17,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
+import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
+import { ReadMapDocument } from "../../../CSEngine/Core/Source/Engine/Scenes/MapDocument.ts";
 import { IsMapPath } from "../../Modules/SceneEdit/Source/MapSceneSource.ts";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore, WriteProjectText } from "../../Modules/ContentBrowser/Source/ProjectStore.ts";
 import { ProbeBakeMiddleware } from "./Source/ProbeBakeMiddleware.ts";
@@ -72,11 +74,16 @@ const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Com
 
 function ReadDefaultScene(root: string): ReturnType<typeof ReadSceneDocument> {
 	const project = ReadProject(root);
+	const text = ReadProjectText(root, MapSettingsPath);
+	let startup = "";
+	try { if (text !== null) startup = ParseMapSettings(text).LoadFirst; }
+	catch { return { Error: "Invalid project map settings.", Code: "invalid" }; }
 	for (const path of project.Content) {
 		if (!IsMapPath(path)) continue;
 		const map = ReadSceneDocument(root, path);
-		if (!("Error" in map)) return map;
+		if (!("Error" in map) && (!startup || ReadMapDocument(map.Text).id === startup)) return map;
 	}
+	if (startup) return { Error: `Startup map "${startup}" was not found.`, Code: "invalid" };
 	const legacy = project.Source.find((path) => path.startsWith("Source/Scenes/")
 		&& path.endsWith(".ts") && !path.endsWith(".d.ts")) ?? "";
 	return ReadSceneDocument(root, legacy);
