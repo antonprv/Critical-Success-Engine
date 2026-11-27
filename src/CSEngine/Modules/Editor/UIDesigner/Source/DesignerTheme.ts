@@ -5,10 +5,10 @@ import { reactive, ref } from "vue";
 import {
 	AllKits, AllThemes, CheckBoxController, CheckState, ComboBoxController, DefaultTailwindTheme,
 	DefaultToolTheme, KitLabels, RememberedTheme, RememberTheme, TailwindAccents, TailwindNeutrals,
-	ToolThemes, UseControl, type MenuController, type TailwindTheme, type ToolTheme,
+	ToolThemes, UseControl, type MenuController, type FTailwindTheme, type FToolTheme,
 } from "@cse/ui";
 
-export function UseDesignerTheme(menu: MenuController, embedded?: ToolTheme) {
+export function UseDesignerTheme(menu: MenuController, embedded?: FToolTheme) {
 	// The designer's look: the one it was left in last time (each change is remembered), or a project's when one opens.
 	const initial = embedded ?? RememberedTheme("UIDesigner") ?? DefaultToolTheme;
 	let wearing = false;
@@ -23,7 +23,7 @@ export function UseDesignerTheme(menu: MenuController, embedded?: ToolTheme) {
 	const kitValues = AllKits;
 	const kits = UseControl(new ComboBoxController({ Options: AllKits.map((value) => ({ Value: value, Label: KitLabels[value] })), SelectedIndex: kitValues.indexOf(initial.Kit) }));
 	kits.Events.On("change", (_index, value) => { kit.value = value; Remember(); });
-	const tailwind = reactive<TailwindTheme>({ ...DefaultTailwindTheme, ...initial.Tailwind });
+	const tailwind = reactive<FTailwindTheme>({ ...DefaultTailwindTheme, ...initial.Tailwind });
 	function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral"): ComboBoxController<string> {
 		const combo = UseControl(new ComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
 		combo.Events.On("change", (_index, value) => { tailwind[field] = value; Remember(); });
@@ -34,12 +34,12 @@ export function UseDesignerTheme(menu: MenuController, embedded?: ToolTheme) {
 	const dark = UseControl(new CheckBoxController({ Label: "Dark mode", State: tailwind.Dark ? CheckState.Checked : CheckState.Unchecked }));
 	dark.Events.On("change", () => { tailwind.Dark = dark.Checked; Remember(); });
 
-	function Look(): ToolTheme {
+	function Look(): FToolTheme {
 		return { Kit: kit.value, Theme: theme.value, Tailwind: { ...tailwind } };
 	}
 
 	/** Puts on a look (a project's), without remembering it as the designer's own. */
-	function Wear(look: ToolTheme): void {
+	function Wear(look: FToolTheme): void {
 		wearing = true;
 		themes.Choose(AllThemes.findIndex((t) => t.Id === look.Theme));
 		kits.Choose(kitValues.indexOf(look.Kit));

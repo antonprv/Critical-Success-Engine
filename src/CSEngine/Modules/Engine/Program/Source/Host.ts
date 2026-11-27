@@ -3,7 +3,7 @@
 
 import { createApp, h, reactive, type App } from "vue";
 import { IndexedDbBackend, SettingsStorage, type StorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
-import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type TailwindTheme, type UiManifest } from "@cse/ui";
+import { ProjectWidgets, UiManager, UiScriptRegistry, WinNativeFrame, WinKit, WinThemeProvider, WinTheme, WinUiHost, type FTailwindTheme, type UiManifest } from "@cse/ui";
 import { GApplication } from "./Application";
 import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 
@@ -11,7 +11,7 @@ import { CSBrowserNative, NativeOf, type IProgramNative } from "./Native";
 export interface FProgramTheme {
 	Kit: string;
 	Theme: string;
-	Tailwind?: TailwindTheme;
+	Tailwind?: FTailwindTheme;
 }
 
 export interface FProgramPage {

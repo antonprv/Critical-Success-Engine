@@ -12,7 +12,7 @@ import { MenuController, type MenuItem } from "@cse/ui";
 import { SplitterController } from "@cse/ui";
 import { StatusBarController } from "@cse/ui";
 import { ToolbarController } from "@cse/ui";
-import { ToolThemes, WinKit, type ToolTheme } from "@cse/ui";
+import { ToolThemes, WinKit, type FToolTheme } from "@cse/ui";
 import { UseControl } from "@cse/ui";
 import { WinComboBox } from "@cse/ui";
 import { WinMenuBar } from "@cse/ui";
@@ -48,7 +48,7 @@ import { UseCanvasGesture } from "./DesignerCanvasGesture";
 import { UseDesignerTheme } from "./DesignerTheme";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: FUiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: ToolTheme; browseProjectOnly?: boolean; }>();
+const props = defineProps<{ layout?: FUiLayout; scripts?: UiScriptRegistry; widgets?: WidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: MenuItem[]; embeddedTheme?: FToolTheme; browseProjectOnly?: boolean; }>();
 const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
 const registry = props.scripts ?? new UiScriptRegistry();

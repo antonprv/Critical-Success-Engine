@@ -3,13 +3,13 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { WinLayoutView } from "@cse/ui";
 import { WinDialogHost } from "@cse/ui";
-import { ParseLayout, RememberedTheme, DefaultToolTheme, type ToolTheme, type FUiLayout } from "@cse/ui";
+import { ParseLayout, RememberedTheme, DefaultToolTheme, type FToolTheme, type FUiLayout } from "@cse/ui";
 import { WinThemeProvider } from "@cse/ui";
 import { LoadComponentBundle, BuiltInWidgets } from "@cse/ui";
 import { ExampleScripts } from "./Examples/LoginDialog";
 import { BuildPlayerDocument, type FPlayerLaunch } from "./UiPlayer";
 
-const look = ref<ToolTheme>(RememberedTheme("UIDesigner") ?? DefaultToolTheme);
+const look = ref<FToolTheme>(RememberedTheme("UIDesigner") ?? DefaultToolTheme);
 const document = shallowRef<ReturnType<typeof BuildPlayerDocument> | null>(null);
 const dialogs = shallowRef<ReturnType<typeof BuildPlayerDocument>["Dialogs"] | null>(null);
 const width = shallowRef(800);
@@ -24,7 +24,7 @@ async function Apply(payload: FPlayerLaunch): Promise<void> {
 	const request = ++generation;
 	try {
 		const theme = payload.theme;
-		if (theme && typeof theme === "object" && "Kit" in theme && "Theme" in theme) look.value = theme as ToolTheme;
+		if (theme && typeof theme === "object" && "Kit" in theme && "Theme" in theme) look.value = theme as FToolTheme;
 		if (!document.value || payload.run === undefined || activeRun !== payload.run || activeLayout !== payload.layout) {
 			const loaded = payload.components ? await LoadComponentBundle(payload.components) : undefined;
 			if (request !== generation) { loaded?.Dispose(); return; }

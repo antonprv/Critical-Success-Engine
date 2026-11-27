@@ -3,12 +3,12 @@
 
 import type { ICodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
-import type { FComponentBundle, ToolTheme, UiManifestEntry } from "@cse/ui";
+import type { FComponentBundle, FToolTheme, UiManifestEntry } from "@cse/ui";
 import type { DesignerController } from "./DesignerController";
 import type { IPlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
-export interface FDesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: ToolTheme; }
+export interface FDesignerProject { Name: string; File: string; Documents: UiManifestEntry[]; /** Folders under the UI folder (an empty one still appears in the tree). */ Folders?: string[]; /** What the game draws its documents in (none: the engine's). */ Theme?: FToolTheme; }
 
 /** What the designer asks of the desktop app about a project (its main process keeps the files). */
 export interface IDesignerApi extends Partial<IPlayerHostApi> {
@@ -22,7 +22,7 @@ export interface IDesignerApi extends Partial<IPlayerHostApi> {
 	ReadCode(file: string, path: string): Promise<string>;
 	WriteCode(file: string, path: string, text: string): Promise<void>;
 	/** Writes the theme the game draws its documents in into the project (its .cseproject). */
-	SetTheme(file: string, theme: ToolTheme): Promise<void>;
+	SetTheme(file: string, theme: FToolTheme): Promise<void>;
 	/** Creates a real folder under the project's UI folder. The browser designer has no files, so this is optional. */
 	MakeFolder?(file: string, folder: string): Promise<string[]>;
 	/** Moves a document into that folder (`""` puts it back beside the manifest). */
@@ -44,7 +44,7 @@ declare global {
  * add one. Saving writes the layout into the project and, when it has node scripting, the class generated from it.
  */
 export class ProjectSession {
-	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Folders: [] as string[], Current: null as string | null, Theme: null as ToolTheme | null });
+	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Folders: [] as string[], Current: null as string | null, Theme: null as FToolTheme | null });
 
 	private constructor(private readonly _api: IDesignerApi) {}
 
@@ -96,7 +96,7 @@ export class ProjectSession {
 	}
 
 	/** Makes `theme` the one the game draws its documents in; returns what happened. */
-	public async SetTheme(theme: ToolTheme): Promise<string> {
+	public async SetTheme(theme: FToolTheme): Promise<string> {
 		try {
 			await this._api.SetTheme(this.State.File, theme);
 			this.State.Theme = theme;
