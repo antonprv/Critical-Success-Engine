@@ -104,7 +104,7 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 				throw new Error("Rotation must be a unit quaternion.");
 			}
 			const bNativePose = (previous?.coordinateVersion ?? basis) === 2;
-			const carried = previous ? { ...previous } : {};
+			const carried = { ...previous };
 			delete carried.scale;
 			const scale = WriteScale(entity.Scale, bNativePose);
 			return {

@@ -151,18 +151,21 @@ describe("editor viewport", () => {
 
 	it("applies the latest pose to a loaded model and discards a removed load", async () => {
 		const pending: ((value: CsModel) => void)[] = [];
-		const scene: ViewportScene = { PoseCamera: vi.fn(), SetAspect() {}, Spawn() {}, SetPose: vi.fn(), Remove: vi.fn(), Clear() {}, SpawnModel: vi.fn() };
+		const scene: ViewportScene = { PoseCamera: vi.fn(), SetAspect() {}, Spawn() {}, SetPose: vi.fn(), Remove: vi.fn(), Clear() {}, SpawnModel: vi.fn(), SetModelScale: vi.fn() };
 		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)), ModelBounds: () => ({ Center: [0, 5, 0], Size: [2, 10, 2] }) };
 		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
 		const model = { Root: { traverse() {} }, Animations: [] } as unknown as CsModel;
 		const first: ViewportMark = { Name: "Model", X: 1, Y: 2, Z: 3, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
 		const view = await MountEditorViewport(canvas, [first], { Create: async () => renderer, Scene: () => scene }, undefined,
 			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} });
-		view.Sync([{ ...first, X: 8 }]);
+		view.Sync([{ ...first, X: 8, Scale: [2, 3, 4] }]);
 		const initial = vi.mocked(scene.PoseCamera).mock.lastCall![0];
 		pending[0]!(model); await Promise.resolve();
-		expect(scene.SpawnModel).toHaveBeenCalledWith(1, model, [8, 2, 3, 0, 0, 0, 1]);
+		expect(scene.SpawnModel).toHaveBeenCalledWith(1, model, [8, 2, 3, 0, 0, 0, 1], [2, 3, 4]);
 		expect(vi.mocked(scene.PoseCamera).mock.lastCall![0]).not.toEqual(initial);
+		view.Sync([{ ...first, Scale: [3, 4, 5] }]);
+		expect(scene.SetModelScale).toHaveBeenCalledWith(1, [3, 4, 5]);
+		expect(pending).toHaveLength(1);
 		view.Sync([{ ...first, Model: { RootUrl: "Content/", Filename: "b.gltf" } }]);
 		view.Sync([]); pending[1]!(model); await Promise.resolve();
 		expect(scene.SpawnModel).toHaveBeenCalledTimes(1);

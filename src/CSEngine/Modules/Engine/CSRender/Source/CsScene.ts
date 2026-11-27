@@ -807,6 +807,10 @@ export class CsScene {
 		);
 	}
 
+	public SetModelScale( id: number, scale: Tuple3 ): void {
+		this._entities.get( id )?.scale.set( ...scale );
+	}
+
 	public SetVisible( id: number, visible: boolean ): void {
 		const mesh = this._entities.get( id );
 

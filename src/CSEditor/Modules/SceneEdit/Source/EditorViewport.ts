@@ -50,7 +50,8 @@ export interface ViewportScene {
 	SetPose(id: number, pose: CsPose): void;
 	Remove(id: number): void;
 	Clear(): void;
-	SpawnModel?(id: number, model: CsModel, pose: CsPose): void;
+	SpawnModel?(id: number, model: CsModel, pose: CsPose, scale?: [number, number, number]): void;
+	SetModelScale?(id: number, scale: [number, number, number]): void;
 	Animate?(id: number, clip: string, time: number, loop?: boolean): void;
 	LocalBounds?(id: number): { Center: [number, number, number]; Size: [number, number, number]; } | null;
 	EditorBackground?(colors?: readonly [string, string, string]): void;
@@ -308,7 +309,8 @@ export async function MountEditorViewport(
 	const modelLoads = new ViewportModelLoads<CsModel, CsPose>(
 		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
 		(id, model, modelPose) => {
-			scene.SpawnModel?.(id, model, modelPose);
+			const mark = currentMarks.find(({ Name }) => ids.get(Name) === id);
+			scene.SpawnModel?.(id, model, modelPose, mark?.Scale);
 			modelClips.set(id, model.Animations.map(({ name, duration }) => ({ name, duration })));
 			const bounds = renderer.ModelBounds?.(model);
 			if (bounds) modelBounds.set(id, bounds);
@@ -323,14 +325,21 @@ export async function MountEditorViewport(
 	let selected = "";
 	let rig = Frame(marks);
 	let fov = Math.PI / 3;
-	const interactionMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+	const scaledBounds = (mark: ViewportMark) => {
 		const id = ids.get(mark.Name);
 		const bounds = id === undefined ? undefined : modelBounds.get(id);
+		const scale = mark.Scale;
+		if (!bounds || !scale) return bounds;
+		const scaled = ([x, y, z]: [number, number, number]): [number, number, number] =>
+			[x * scale[0], y * scale[1], z * scale[2]];
+		return { Center: scaled(bounds.Center), Size: scaled(bounds.Size) };
+	};
+	const interactionMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+		const bounds = scaledBounds(mark);
 		return bounds ? { ...mark, ModelBounds: bounds } : mark;
 	});
 	const framingMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
-		const id = ids.get(mark.Name);
-		const bounds = (id === undefined ? undefined : modelBounds.get(id)) ?? mark.ModelBounds;
+		const bounds = scaledBounds(mark) ?? mark.ModelBounds;
 		if (!bounds) return mark;
 		const center = Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(Vec3.FromTuple(bounds.Center));
 		return { ...mark, X: mark.X + center.X, Y: mark.Y + center.Y, Z: mark.Z + center.Z, Size: bounds.Size };
@@ -383,6 +392,7 @@ export async function MountEditorViewport(
 				scene.Spawn(id, { Kind: "Box", Size: size }, nextPose, colorOf(mark, index));
 				sizes.set(mark.Name, size.join(","));
 			} else scene.SetPose(id, nextPose);
+			if (mark.Model && modelClips.has(id)) scene.SetModelScale?.(id, next?.Scale ?? mark.Scale ?? [1, 1, 1]);
 			const collisionId = collisionIds.get(mark.Name);
 			if (collisionId !== undefined && factor && mark.Collision) {
 				scene.Spawn(collisionId, ScaledViewportShape(mark.Collision, factor), nextPose, CollisionColor, "Basic", { Wireframe: true, DoubleSided: true });
@@ -422,7 +432,10 @@ export async function MountEditorViewport(
 			} else {
 				scene.SetPose(id, pose(mark));
 			}
-			if (modelUrl && renderer.LoadModel && scene.SpawnModel) modelLoads.Update(id, modelUrl, pose(mark));
+			if (modelUrl && renderer.LoadModel && scene.SpawnModel) {
+				modelLoads.Update(id, modelUrl, pose(mark));
+				if (modelClips.has(id)) scene.SetModelScale?.(id, mark.Scale ?? [1, 1, 1]);
+			}
 			const collisionKey = mark.Collision ? JSON.stringify(mark.Collision) : "";
 			const collisionId = collisionIds.get(mark.Name);
 			if (mark.Collision && collisionKeys.get(mark.Name) !== collisionKey) {
