@@ -396,9 +396,12 @@ it("keeps the configured startup map selected and saves its stable ID", async ()
 	const path = "Content/Maps/Training.csemap";
 	const other = "Content/Maps/Arena.csemap";
 	const settings = "Content/Maps.json";
+	let rejectSave = true;
 	const original = JSON.stringify({ FileVersion: 1, LoadFirst: "training", Extra: true });
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-		if (init?.method === "POST") return Response.json({ Path: settings });
+		if (init?.method === "POST") return rejectSave
+			? Response.json({ Error: "Map settings changed on disk." }, { status: 409 })
+			: Response.json({ Path: settings });
 		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [other, path, settings, GraphicsPath] });
 		if (url === `/cse-text?path=${encodeURIComponent(settings)}`) return new Response(original);
 		if (url === `/cse-text?path=${encodeURIComponent(GraphicsPath)}`) return Response.json(DefaultGraphics);
@@ -406,13 +409,18 @@ it("keeps the configured startup map selected and saves its stable ID", async ()
 		return Response.json({ version: 1, id, name: id, description: "", entities: [] });
 	});
 	vi.stubGlobal("fetch", fetch);
-	const { doc, preferences } = OpenPreferences();
+	const { doc, preferences, dialogs } = OpenPreferences();
 	await flushPromises();
 	const first = doc.Controller<import("@cse/ui").CSComboBoxController<string>>("LoadFirst");
 	expect(first.SelectedOption?.Value).toBe("training");
 	first.Choose(first.Options.findIndex((option) => option.Value === "arena"));
+	expect(await preferences.Save()).toBe(false);
+	expect(dialogs.Open.at(-1)?.MessageBox?.Text).toBe("Map settings changed on disk.");
+	expect(first.SelectedOption?.Value).toBe("arena");
+	rejectSave = false;
 	expect(await preferences.Save()).toBe(true);
-	const post = fetch.mock.calls.find(([, init]) => init?.method === "POST");
+	expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+	const post = fetch.mock.calls.findLast(([, init]) => init?.method === "POST");
 	expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ Path: settings, Expected: original,
 		Text: expect.stringContaining('"LoadFirst": "arena"'),
 	});
