@@ -687,3 +687,23 @@ describe("content browser commands", () => {
 		}
 	});
 });
+
+it("selects a folder on click and navigates only on activation", async () => {
+	const browser = mount(BrowserList, { props: {
+		mode: "content", content: '["Content/Maps/Level.csemap"]', source: "[]", colors: "[]",
+	} });
+	try {
+		const tile = browser.get('.editor-browser__items [data-browser-path="Content/Maps/"]');
+		await tile.trigger("click");
+		expect(tile.attributes("aria-pressed")).toBe("true");
+		expect(browser.find('.editor-browser__items [data-browser-path="Content/Maps/Level.csemap"]').exists()).toBe(false);
+		const folder = browser.get('.editor-browser__node[data-browser-path="Content/Maps/"]');
+		await folder.trigger("click");
+		expect(folder.attributes("aria-current")).toBeUndefined();
+		await folder.trigger("dblclick");
+		expect(folder.attributes("aria-current")).toBe("location");
+		expect(browser.find('.editor-browser__items [data-browser-path="Content/Maps/Level.csemap"]').exists()).toBe(true);
+	} finally {
+		browser.unmount();
+	}
+});

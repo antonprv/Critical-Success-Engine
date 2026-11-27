@@ -27,7 +27,7 @@ test("opens authored maps through the content browser and saves the active map",
 	await expect(page.getByRole("button", { name: "TrainingMarker", exact: true })).toBeVisible();
 
 	const browser = page.locator(".editor-browser");
-	await browser.locator('.editor-browser__items [data-browser-path="Content/Maps/"]').click();
+	await browser.locator('.editor-browser__items [data-browser-path="Content/Maps/"]').dblclick();
 	const map = browser.locator(`.editor-browser__items [data-browser-path="${second}"]`);
 	await map.click();
 	await expect(page.getByRole("region", { name: "Map properties" })).toContainText(second);

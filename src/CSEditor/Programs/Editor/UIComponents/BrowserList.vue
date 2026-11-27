@@ -227,17 +227,18 @@ const BrowserList = defineComponent({
 						nested.length ? h("button", { type: "button", class: "editor-tree__toggle", "aria-label": `${isExpanded ? "Collapse" : "Expand"} ${filename(path)}`, "aria-expanded": isExpanded, onClick: toggle }) : h("span", { class: "editor-tree__spacer" }),
 						h("button", {
 							type: "button", class: "editor-browser__node", "data-browser-path": path, "aria-current": active === path ? "location" : undefined, title: path,
-							"aria-pressed": folder ? active === path : selected.value === path,
+							"aria-pressed": selected.value === path,
 							onClick: () => {
-								if (folder) { browse(path); return; }
-								browse(parent(path));
-								if (selected.value === path && !IsMapPath(path)) emit("open", path);
-								else {
-									selected.value = path;
-									if (IsMapPath(path)) emit("inspectMap", path);
-								}
+								selected.value = path;
+								if (IsMapPath(path)) emit("inspectMap", path);
 							},
-							onDblclick: () => { if (!folder) emit("open", path); },
+							onDblclick: () => folder ? browse(path) : emit("open", path),
+							onKeydown: (event: KeyboardEvent) => {
+								if (event.key !== "Enter") return;
+								event.preventDefault();
+								if (folder) browse(path);
+								else emit("open", path);
+							},
 							onContextmenu: (event: MouseEvent) => {
 								event.preventDefault();
 								event.stopPropagation();
@@ -324,12 +325,8 @@ const BrowserList = defineComponent({
 						class: path === selected.value ? "editor-browser__path editor-browser__path--selected" : "editor-browser__path",
 						draggable: true,
 						onClick: () => {
-							if (path.endsWith("/")) { browse(path); return; }
-							if (selected.value === path && !IsMapPath(path)) emit("open", path);
-							else {
-								selected.value = path;
-								if (IsMapPath(path)) emit("inspectMap", path);
-							}
+							selected.value = path;
+							if (IsMapPath(path)) emit("inspectMap", path);
 						},
 						onContextmenu: (event: MouseEvent) => {
 							event.preventDefault();
