@@ -45,15 +45,15 @@ describe( "Third Person template: the distance HUD", () => {
 			+ "whole metres when they change",
 		() => {
 			const { t, player } = Game();
-			t.frame();
+			t.Frame();
 			expect( UiCommands )
 				.toEqual(
 					[{ op: "show", id: "ThirdPersonHud" }, distance( 0 )],
 				);
 			player!.LegacyTransform.Position.Set( 3, 1, 4 ); // 5 m away
-			t.frame();
+			t.Frame();
 			player!.LegacyTransform.Position.Set( 3, 6, 4 ); // up: not walking
-			t.frame();
+			t.Frame();
 			expect( UiCommands.at( -1 ) ).toEqual( distance( 5 ) );
 			expect( UiCommands ).toHaveLength( 3 );
 		},
@@ -64,7 +64,7 @@ describe( "Third Person template: the distance HUD", () => {
 			+ "drawn has nothing to hide",
 		() => {
 			const { t, hud } = Game( false );
-			t.frame();
+			t.Frame();
 			expect( UiCommands )
 				.toEqual(
 					[{ op: "show", id: "ThirdPersonHud" }, distance( 0 )],
@@ -125,7 +125,7 @@ describe( "Top-Down template: visit every pad", () => {
 			+ "counts the pads, then says they're all done",
 		() => {
 			const { t, pads, player, crate } = Game();
-			t.frame();
+			t.Frame();
 			expect( UiCommands )
 				.toEqual(
 					[
@@ -139,16 +139,16 @@ describe( "Top-Down template: visit every pad", () => {
 				( v ) => visits.push( v ),
 			);
 			pads[0]!.OnTriggerEnter( crate );
-			t.frame();
+			t.Frame();
 			expect( pads[0]!.Visited ).toBe( false );
 			pads[0]!.OnTriggerEnter( player );
 			pads[0]!.OnTriggerEnter( player );
-			t.frame();
+			t.Frame();
 			expect( pads[0]!.Visited ).toBe( true );
 			expect( UiCommands.at( -1 ) )
 				.toEqual( visited( "Visited: 1 / 2" ) );
 			pads[1]!.OnTriggerEnter( player );
-			t.frame();
+			t.Frame();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( visited( "All pads visited!" ) );
 			// each first visit on the DataStream (the C# VisitTimer follows it)
@@ -164,7 +164,7 @@ describe( "Top-Down template: visit every pad", () => {
 			+ "hide",
 		() => {
 			const { t, rules } = Game();
-			t.frame();
+			t.Frame();
 			rules.OnDestroy();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( { op: "hide", id: "TopDownHud" } );

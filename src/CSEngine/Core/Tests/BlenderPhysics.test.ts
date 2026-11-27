@@ -18,7 +18,7 @@ function Fixture() {
 	], { coordinateVersion: 1, position: [2, 3, -4] } ) );
 
 	engine.world.FlushLifecycle();
-	engine.commands();
+	engine.Commands();
 	return { engine, entity, body: entity.GetComponent( RigidBody )! };
 }
 
@@ -34,7 +34,7 @@ describe( "Blender body physics API", () => {
 				[2, 4, 6, 0, 0, 0, 1],
 			);
 			engine.physics.SetPose( entity.Id, [3, 5, 7, 0, 0, 1, 0] );
-			const commands = engine.commands();
+			const commands = engine.Commands();
 
 			expect( commands[0] ).toMatchObject( {
 				operation: PhysOpType.SetKinematicTarget,
@@ -57,7 +57,7 @@ describe( "Blender body physics API", () => {
 			expect( entity.Transform.Position.ToTuple() ).toEqual( [3, 5, 7] );
 			expect( entity.Transform.Rotation.ToTuple() )
 				.toEqual( rotation.ToTuple() );
-			const first = engine.commands()[0]!;
+			const first = engine.Commands()[0]!;
 
 			expect( first ).toMatchObject( {
 				operation: PhysOpType.SetPose,
@@ -74,7 +74,7 @@ describe( "Blender body physics API", () => {
 			body.Teleport( new Vec3( -2, 4, 6 ) );
 			expect( entity.Transform.Rotation.ToTuple() )
 				.toEqual( rotation.ToTuple() );
-			expect( engine.commands()[0] ).toMatchObject( {
+			expect( engine.Commands()[0] ).toMatchObject( {
 				transform: [
 					-2,
 					6,
@@ -97,7 +97,7 @@ describe( "Blender body physics API", () => {
 
 			expect( native.Position.ToTuple() ).toEqual( [2, 4, 3] );
 			expect( legacy.Position.ToTuple() ).toEqual( [2, 3, -4] );
-			engine.step( [{
+			engine.Step( [{
 				id: entity.Id, pos: [5, 6, 7], quat: [0, 1, 0, 0],
 				linear: [8, 9, 10], angular: [11, 12, 13],
 			}] );
@@ -131,7 +131,7 @@ describe( "Blender body physics API", () => {
 					body.SetAngularVelocity( velocity );
 					engine.physics.SetLinearVelocity( entity.Id, velocity );
 					engine.physics.SetAngularVelocity( entity.Id, velocity );
-					const commands = engine.commands();
+					const commands = engine.Commands();
 
 					expect( commands ).toHaveLength( 4 );
 					for ( const command of commands ) {
@@ -161,7 +161,7 @@ describe( "Blender body physics API", () => {
 				entity.Transform.Position.Add( offset ),
 			);
 			body.ApplyImpulse( Vec3.Up() );
-			const commands = engine.commands();
+			const commands = engine.Commands();
 			const command = commands[0]!;
 
 			if ( command.operation
@@ -194,7 +194,7 @@ describe( "Blender body physics API", () => {
 			expect( body.LinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( body.AngularVelocity.ToTuple() ).toEqual( [0, 0, 0] );
 			body.OnEnable();
-			engine.step(
+			engine.Step(
 				[
 					{
 						id: entity.Id,

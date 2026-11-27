@@ -51,9 +51,9 @@ describe( "Blender projectile consumers", () => {
 				const projectile = entity.RequireComponent( Projectile );
 
 				projectile.Velocity.Set( ...axis.native ).MulInPlace( 10 );
-				t.commands();
-				t.step();
-				const query = t.commands()
+				t.Commands();
+				t.Step();
+				const query = t.Commands()
 					.find( c => c.operation === PhysOpType.Query )!;
 
 				expect( entity.Transform.Position.ToTuple() )
@@ -75,7 +75,7 @@ describe( "Blender projectile consumers", () => {
 					.toEqual( [17, 19, 23] );
 				expect( entity.RequireComponent( Recorder ).Normal )
 					.toEqual( axis.native );
-				const pose = t.commands()
+				const pose = t.Commands()
 					.find( c => c.operation === PhysOpType.SetPose )!;
 
 				expect( pose.transform.slice( 0, 3 ) ).toEqual( [7, 13, -11] );
@@ -94,11 +94,11 @@ describe( "Blender projectile consumers", () => {
 			] ) );
 			t.world.FlushLifecycle();
 			shot.RequireComponent( Projectile ).Velocity.Set( ...axis.native );
-			t.commands();
+			t.Commands();
 			shot.RequireComponent( BulletHit ).OnProjectileHit(
 				new Vec3( 17, 19, 23 ), Vec3.Up(), crate,
 			);
-			const impulse = t.commands().find(
+			const impulse = t.Commands().find(
 				c => c.operation === PhysOpType.ApplyImpulse,
 			)!;
 

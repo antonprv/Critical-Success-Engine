@@ -114,7 +114,7 @@ describe( "the templates read their .csedata files", () => {
 			),
 		).GetComponent( CameraComponent )!;
 		t.world.FlushLifecycle();
-		t.frame();
+		t.Frame();
 		expect( [fps.FovDegrees, tps.ArmLength] ).toEqual( [80, 6] );
 		expect(
 			t.engine.Settings.Definitions.find(

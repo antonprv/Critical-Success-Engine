@@ -28,7 +28,7 @@ describe( "Blender spawn boundaries", () => {
 				substeps: 3,
 			};
 			const reset = t.physics.ResetWorld( settings );
-			const commands = t.commands();
+			const commands = t.Commands();
 			expect(
 				commands.find( c => c.operation === PhysOpType.ResetWorld ),
 			)
@@ -71,7 +71,7 @@ describe( "Blender spawn boundaries", () => {
 				layer: 1, mask: 7, mass: 4, renderSlot: 9 };
 			const before = structuredClone( args );
 			t.physics.SpawnBody( args );
-			const command = t.commands()
+			const command = t.Commands()
 				.find( c => c.operation === PhysOpType.SpawnBody )!;
 			expect( command ).toMatchObject( { shape: { size: [2, 5, 3] },
 				transform: [

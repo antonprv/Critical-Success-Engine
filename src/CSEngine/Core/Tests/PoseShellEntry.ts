@@ -120,8 +120,8 @@ export async function start( port: NodeMessagePort ): Promise<void> {
 	let snapshot: unknown = null;
 
 	while ( Date.now() < deadline && !snapshot ) {
-		render.receive( { type: RenderMsg.Ready } );
-		physics.receive( { state: PhysState.Ready } );
+		render.Receive( { type: RenderMsg.Ready } );
+		physics.Receive( { state: PhysState.Ready } );
 		physicsSeen = ackPhysics( physics, physicsSeen );
 		renderSeen = ackRender( render, renderSeen );
 		if ( ui.sent.length > 0 ) {
@@ -170,7 +170,7 @@ class Port {
 		this.sent.push( message );
 	}
 
-	public receive( data: unknown ): void {
+	public Receive( data: unknown ): void {
 		this.onmessage?.( { data } );
 	}
 }
@@ -216,7 +216,7 @@ function ackPhysics( physics: Port, seen: number ): number {
 		}
 		for ( const command of SentCommands( message ) ) {
 			if ( command.operation === PhysOpType.Sync ) {
-				physics.receive( {
+				physics.Receive( {
 					state: PhysState.SyncAck, token: command.token,
 				} );
 			}
@@ -233,7 +233,7 @@ function ackRender( render: Port, seen: number ): number {
 		};
 
 		if ( message.operation === RendOpType.Sync ) {
-			render.receive( {
+			render.Receive( {
 				type: RenderMsg.SyncAck, token: message.token,
 			} );
 		}

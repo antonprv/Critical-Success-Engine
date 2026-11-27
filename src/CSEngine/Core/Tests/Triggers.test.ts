@@ -51,7 +51,7 @@ describe( "TriggerArea", () => {
 			);
 			t.world.FlushLifecycle();
 
-			const spawn = t.commands()
+			const spawn = t.Commands()
 				.find( ( c ) => c.operation === PhysOpType.SpawnBody );
 			expect( spawn )
 				.toMatchObject(
@@ -79,14 +79,14 @@ describe( "TriggerArea", () => {
 			);
 			t.world.FlushLifecycle();
 			expect(
-				t.commands()
+				t.Commands()
 					.find( ( c ) => c.operation === PhysOpType.SpawnBody ),
 			).toMatchObject( { bodyType: PhysBodyType.Kinematic } );
 
 			zone.LegacyTransform.Position.Set( 4, 5, 6 );
-			t.step();
+			t.Step();
 			expect(
-				t.commands()
+				t.Commands()
 					.find( ( c ) => c.operation === PhysOpType.SetPose ),
 			)
 				.toMatchObject(
@@ -99,10 +99,10 @@ describe( "TriggerArea", () => {
 		const t = MakeEngine();
 		t.world.Spawn( Ent( "Zone", [Comp( Zone )] ) );
 		t.world.FlushLifecycle();
-		t.commands();
-		t.step();
+		t.Commands();
+		t.Step();
 		expect(
-			t.commands().some( ( c ) => c.operation === PhysOpType.SetPose ),
+			t.Commands().some( ( c ) => c.operation === PhysOpType.SetPose ),
 		).toBe( false );
 	} );
 

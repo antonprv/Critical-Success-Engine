@@ -113,7 +113,7 @@ describe( "Native entity pool placement", () => {
 				() => Ent( "Body", [Comp( RigidBody ), Comp( Observe )] ),
 			);
 			const actor = pool.Acquire( new Vec3( 2, 3, 5 ) );
-			t.world.FlushLifecycle();t.commands();
+			t.world.FlushLifecycle();t.Commands();
 			actor.Transform.PushPhysicsPose(
 				new Vec3( 20, 30, 50 ),
 				Quat.Identity(),
@@ -134,7 +134,7 @@ describe( "Native entity pool placement", () => {
 			expect( Array.from( pose.slice( 0, 3 ) ) ).toEqual( [7, 11, 13] );
 			expect( observed ).toEqual( [[7, 11, 13]] );
 			expect(
-				t.commands().find( c => c.operation === PhysOpType.SpawnBody ),
+				t.Commands().find( c => c.operation === PhysOpType.SpawnBody ),
 			)
 				.toMatchObject(
 					{ mass: 4, transform: [7, 13, -11, 0, 0, 0, 1] },

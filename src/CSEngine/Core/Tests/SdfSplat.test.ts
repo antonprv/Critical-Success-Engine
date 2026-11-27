@@ -99,14 +99,14 @@ describe( "SdfSplat", () => {
 		} );
 
 		// at rest: round, upright
-		t.frame();
+		t.Frame();
 		expect( sdf.Dynamic.Edits[0]!.Params[1] ).toBeCloseTo( 0.3, 6 );
 		expect( sdf.Dynamic.Edits[0]!.Rotation ).toEqual( [ 0, 0, 0, 1 ] );
 
 		// flying along native +Y (legacy -Z) at 10 m/s: longer that way, thinner across
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
 		entity.LegacyTransform.Position.Set( 0, 1, -2 );
-		t.frame();
+		t.Frame();
 
 		const [ across, along ] = sdf.Dynamic.Edits[0]!.Params;
 
@@ -121,7 +121,7 @@ describe( "SdfSplat", () => {
 		const { t, sdf, entity } = Thrown();
 
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
-		t.step();
+		t.Step();
 		physicsSweep( t )
 			.forEach( ( query ) => t.physics.HandleMessage( Answer( {
 				queryId: query.queryId,
@@ -178,7 +178,7 @@ describe( "SdfSplat", () => {
 } );
 
 function physicsSweep( t: ReturnType<typeof MakeEngine> ) {
-	return t.commands().filter(
+	return t.Commands().filter(
 		( c ): c is Extract<
 			PhysicsCommand,
 			{ operation: PhysOpType.Query; }
@@ -194,7 +194,7 @@ describe( "SdfSplat carving", () => {
 
 		entity.GetComponent( SdfSplat )!.Carve = true;
 		entity.GetComponent( Projectile )!.Velocity.Set( 0, 10, 0 );
-		t.step();
+		t.Step();
 		physicsSweep( t )
 			.forEach( ( query ) => t.physics.HandleMessage( Answer( {
 				queryId: query.queryId,

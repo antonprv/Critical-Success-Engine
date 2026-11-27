@@ -58,7 +58,7 @@ describe(
 						.GetComponent( CameraComponent ),
 				).toBe( view );
 				expect( t.engine.Render.MainCamera ).toBe( view );
-				t.frame();
+				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
 				const pose = view.GetPose( 1 ).transform;
 				const back = view.GetForwardDirection().Mul( -10 );
@@ -85,19 +85,19 @@ describe(
 						PitchFar: -70,
 					},
 				);
-				t.frame();
+				t.Frame();
 				const middlePitch = view.Pitch;
 				// towards the screen: closer
 				send( { kind: InputEvtType.Wheel, dy: -100 } );
-				t.frame();
+				t.Frame();
 				expect( view.Zoom ).toBeLessThan( 16 );
 				expect( view.Pitch ).toBeGreaterThan( middlePitch );
 				for ( let i = 0; i < 40; i++ ) {
-					send( { kind: InputEvtType.Wheel, dy: -100 } ); t.frame();
+					send( { kind: InputEvtType.Wheel, dy: -100 } ); t.Frame();
 				}
 				expect( [view.Zoom, view.Pitch] ).toEqual( [6, -35] );
 				for ( let i = 0; i < 60; i++ ) {
-					send( { kind: InputEvtType.Wheel, dy: 100 } ); t.frame();
+					send( { kind: InputEvtType.Wheel, dy: 100 } ); t.Frame();
 				}
 				expect( [view.Zoom, view.Pitch] ).toEqual( [30, -70] );
 			},
@@ -111,16 +111,16 @@ describe(
 				const { t, view, send } = Rig(
 					{ Zoom: 10, PanPerPixel: 0.01 },
 				);
-				t.frame();
+				t.Frame();
 				const [yaw, pitch] = [view.Yaw, view.Pitch];
 				// without the button: nothing
 				send( { kind: InputEvtType.PointerMove, dx: 50, dy: 0 } );
-				t.frame();
+				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
 				send( { kind: InputEvtType.PointerDown, button: 1 } );
 				// drag right and down: the world follows the hand
 				send( { kind: InputEvtType.PointerMove, dx: 100, dy: 50 } );
-				t.frame();
+				t.Frame();
 				const moved = view.Focus;
 				// the view goes left
 				expect( near( moved.X, 4 - 100 * 0.01 * 10 ) ).toBe( true );
@@ -131,7 +131,7 @@ describe(
 				expect( view.Following ).toBe( false );
 				t.world.FindByName( "Player" )!.LegacyTransform.Position
 					.Set( 0, 1, 0 );
-				t.frame();
+				t.Frame();
 				// it stays where the player put it
 				expect( view.Focus.X ).toBe( moved.X );
 				// drawing between ticks doesn't pull it back to the player
@@ -148,18 +148,18 @@ describe(
 			+ "player)",
 			() => {
 				const { t, view, send } = Rig( { RotateSpeed: 90 } );
-				t.frame();
+				t.Frame();
 				const yaw = view.Yaw;
 				send( { kind: InputEvtType.KeyDown, code: "KeyQ" } );
 				for ( let i = 0; i < 10; i++ ) {
-					t.frame();
+					t.Frame();
 				}
 				send( { kind: InputEvtType.KeyUp, code: "KeyQ" } );
 				expect( view.Yaw ).toBeGreaterThan( yaw );
 				const turned = view.Yaw;
 				send( { kind: InputEvtType.KeyDown, code: "KeyE" } );
 				for ( let i = 0; i < 10; i++ ) {
-					t.frame();
+					t.Frame();
 				}
 				send( { kind: InputEvtType.KeyUp, code: "KeyE" } );
 				expect( view.Yaw ).toBeLessThan( turned );
@@ -172,19 +172,19 @@ describe(
 			const { t, view, send } = Rig( { PanPerPixel: 0.01 } );
 			send( { kind: InputEvtType.PointerDown, button: 1 } );
 			send( { kind: InputEvtType.PointerMove, dx: 100, dy: 0 } );
-			t.frame();
+			t.Frame();
 			send( { kind: InputEvtType.PointerUp, button: 1 } );
 			send( { kind: InputEvtType.KeyDown, code: "Home" } );
-			t.frame();
+			t.Frame();
 			expect( [view.Following, xyz( view.Focus )] )
 				.toEqual( [true, [4, -2, 1]] );
 			send( { kind: InputEvtType.KeyUp, code: "Home" } );
 			send( { kind: InputEvtType.PointerDown, button: 1 } );
 			send( { kind: InputEvtType.PointerMove, dx: 100, dy: 0 } );
-			t.frame();
+			t.Frame();
 			send( { kind: InputEvtType.PointerUp, button: 1 } );
 			send( { kind: InputEvtType.KeyDown, code: "KeyW" } );
-			t.frame();
+			t.Frame();
 			expect( view.Following ).toBe( true );
 		} );
 
@@ -193,7 +193,7 @@ describe(
 			+ "view that way; off by default, and not with no cursor",
 			() => {
 				const { t, view, send } = Rig( { Zoom: 10, EdgeSpeed: 1 } );
-				t.frame();
+				t.Frame();
 				send(
 					{
 						kind: InputEvtType.PointerMove,
@@ -203,7 +203,7 @@ describe(
 						y: 0.5,
 					},
 				);
-				t.frame();
+				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] ); // off
 				// the player switches it on in the settings
 				t.engine.Settings.Set( "EdgeScroll", true );
@@ -213,7 +213,7 @@ describe(
 						( d ) => d.Key === "EdgeScroll" && d.Kind === "Toggle",
 					),
 				).toBe( true );
-				t.frame();
+				t.Frame();
 				// right edge: right
 				expect( view.Focus.X ).toBeGreaterThan( 4 );
 				expect( view.Following ).toBe( false );
@@ -227,7 +227,7 @@ describe(
 						y: 0.001,
 					},
 				);
-				t.frame();
+				t.Frame();
 				// top edge: forward
 				expect( [view.Focus.X, view.Focus.Y > -2] )
 					.toEqual( [x, true] );
@@ -241,7 +241,7 @@ describe(
 						y: 0.999,
 					},
 				);
-				t.frame();
+				t.Frame();
 				// bottom left: left and back
 				expect( [view.Focus.X < x, view.Focus.Y < y] )
 					.toEqual( [true, true] );
@@ -255,11 +255,11 @@ describe(
 					},
 				);
 				const still = xyz( view.Focus );
-				t.frame();
+				t.Frame();
 				// the middle: nothing
 				expect( xyz( view.Focus ) ).toEqual( still );
 				send( { kind: InputEvtType.PointerLeave } );
-				t.frame();
+				t.Frame();
 				expect( xyz( view.Focus ) ).toEqual( still );
 			},
 		);
@@ -274,7 +274,7 @@ describe(
 				),
 			).GetComponent( StrategyCamera )!;
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 			expect( xyz( view.Focus ) ).toEqual( [1, -3, 2] );
 			expect( view.GetPose( 0 ).fov ).toBeGreaterThan( 0 );
 		} );
@@ -293,25 +293,25 @@ describe( "StrategyCamera with a gamepad", () => {
 			+ "zooms in and out",
 		() => {
 			const { t, view, send } = Rig( { Zoom: 10, PadPanSpeed: 1 } );
-			t.frame();
+			t.Frame();
 			send( pad( [], [0, 0, 1, 0] ) ); // right stick right
-			t.frame();
+			t.Frame();
 			expect( view.Focus.X ).toBeGreaterThan( 4 );
 			expect( view.Following ).toBe( false );
 			send( pad( [], [0, 0, 0, -1] ) ); // right stick up: forward
 			const y = view.Focus.Y;
-			t.frame();
+			t.Frame();
 			expect( view.Focus.Y ).toBeGreaterThan( y );
 			const buttons = Array( 17 ).fill( 0 );
 			buttons[12] = 1; // d-pad up: zoom in
 			send( pad( buttons, [0, 0, 0, 0] ) );
-			t.frame();
+			t.Frame();
 			expect( view.Zoom ).toBeLessThan( 10 );
 			buttons[12] = 0;
 			buttons[13] = 1; // d-pad down: zoom out
 			send( pad( buttons, [0, 0, 0, 0] ) );
 			const zoom = view.Zoom;
-			t.frame();
+			t.Frame();
 			expect( view.Zoom ).toBeGreaterThan( zoom );
 		},
 	);
@@ -339,12 +339,12 @@ describe( "CameraComponent with a gamepad", () => {
 					axes: [0, 0, 1, -1],
 				},
 			);
-			t.frame();
+			t.Frame();
 			expect( camera.Yaw ).toBeLessThan( 0 ); // right turns right
 			expect( camera.Pitch ).toBeGreaterThan( 0 ); // up looks up
 			const [yaw, pitch] = [camera.Yaw, camera.Pitch];
 			camera.LookEnabled = false;
-			t.frame();
+			t.Frame();
 			expect( [camera.Yaw, camera.Pitch] ).toEqual( [yaw, pitch] );
 		},
 	);

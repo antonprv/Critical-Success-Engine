@@ -41,7 +41,7 @@ class Probe extends Component {
 	}
 }
 
-const operations = ( t: TestEngine ) => t.commands()
+const operations = ( t: TestEngine ) => t.Commands()
 	.map( ( c ) => c.operation );
 
 describe( "entity activation", () => {
@@ -107,7 +107,7 @@ describe( "entity activation", () => {
 			}
 			t.world.Spawn( Ent( "E", [Comp( Off ), Comp( After )] ) );
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 			expect( seen ).toEqual( ["off"] );
 		},
 	);
@@ -184,14 +184,14 @@ describe( "entity activation", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.commands();
+			t.Commands();
 
 			ball.Active = false;
 			expect( operations( t ) ).toEqual( [PhysOpType.RemoveBody] );
 
 			ball.LegacyTransform.Teleport( new Vec3( 7, 8, 9 ) );
 			ball.Active = true;
-			const spawn = t.commands()
+			const spawn = t.Commands()
 				.find( ( c ) => c.operation === PhysOpType.SpawnBody ) as {
 				transform: number[];
 			};
@@ -219,11 +219,11 @@ describe( "a character switched off and on", () => {
 			t.world.FlushLifecycle();
 			hero.Active = false;
 			hero.Active = true;
-			t.commands();
+			t.Commands();
 
 			const body = hero.RequireComponent( CharacterBody );
 			body.MoveAndSlide( 1 / 60 );
-			t.step(
+			t.Step(
 				[{ id: hero.Id, pos: [0, 1, 0] }],
 				[{ id: hero.Id, onFloor: true, velocity: [1, 0, 0] }],
 			);
@@ -386,7 +386,7 @@ describe( "projectiles from a pool", () => {
 			return bullet;
 		};
 		const answer = async ( hit: boolean ) => {
-			const query = t.commands()
+			const query = t.Commands()
 				.filter( ( c ) => c.operation === PhysOpType.Query )
 				.at( -1 ) as { queryId: number; };
 			t.physics.HandleMessage(
@@ -413,7 +413,7 @@ describe( "projectiles from a pool", () => {
 		async () => {
 			const { t, pool, shoot, answer } = Gun();
 			const bullet = shoot();
-			t.step();
+			t.Step();
 			await answer( true );
 			expect( bullet.IsDestroyed ).toBe( false );
 			expect( bullet.Active ).toBe( false );
@@ -429,7 +429,7 @@ describe( "projectiles from a pool", () => {
 			const bullet = shoot();
 
 			for ( let i = 0; i < 4; i++ ) {
-				t.step();
+				t.Step();
 			}
 			expect( bullet.Active ).toBe( false );
 
@@ -437,11 +437,11 @@ describe( "projectiles from a pool", () => {
 			expect( again ).toBe( bullet );
 			expect( again.RequireComponent( Projectile ).Velocity.ToTuple() )
 				.toEqual( [0, 50, 0] );
-			t.commands();
-			t.step();
+			t.Commands();
+			t.Step();
 			// not stuck "resolved" or "in flight"
 			expect(
-				t.commands().some( ( c ) => c.operation === PhysOpType.Query ),
+				t.Commands().some( ( c ) => c.operation === PhysOpType.Query ),
 			).toBe( true );
 			expect( pool.ActiveCount ).toBe( 1 );
 		},
@@ -452,7 +452,7 @@ describe( "projectiles from a pool", () => {
 		async () => {
 			const { t, pool, shoot, answer } = Gun();
 			const bullet = shoot();
-			t.step();                     // a sweep goes out
+			t.Step();                     // a sweep goes out
 			pool.Release( bullet );
 			shoot();                      // same entity, new life
 			await answer( true );           // the old answer arrives now
@@ -482,7 +482,7 @@ describe( "sample shooters use pools", () => {
 		t.input.CapturePlayerInput = true;
 		const click = (): void => {
 			t.input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
-			t.frame();
+			t.Frame();
 			t.input.Handle( { kind: InputEvtType.PointerUp, button: 0 } );
 			t.world.FlushLifecycle();
 		};
@@ -530,14 +530,14 @@ describe( "sample shooters use pools", () => {
 			click();
 			const ball = named( "Thrown Ball" )[0]!;
 			ball.RequireComponent( Lifetime ).Seconds = 0.5;
-			t.frame( 1 );
+			t.Frame( 1 );
 			expect( ball.Active ).toBe( false );
 
-			t.commands();
+			t.Commands();
 			click();
 			expect( named( "Thrown Ball" ) ).toEqual( [ball] );
 			expect( ball.Active ).toBe( true );
-			const sent = t.commands().map( ( c ) => c.operation );
+			const sent = t.Commands().map( ( c ) => c.operation );
 			// body back, then the throw
 			expect( sent )
 				.toEqual(
@@ -552,10 +552,10 @@ describe( "sample shooters use pools", () => {
 			Ent( "Puff", [Comp( Lifetime, { Seconds: 1 } )] ),
 		);
 		t.world.FlushLifecycle();
-		t.frame( 0.8 );
+		t.Frame( 0.8 );
 		entity.Active = false;
 		entity.Active = true;
-		t.frame( 0.8 );
+		t.Frame( 0.8 );
 		expect( entity.IsDestroyed ).toBe( false );
 	} );
 } );

@@ -241,7 +241,7 @@ describe( "Follower", () => {
 				Ent( "Marker", [Comp( Follower, { Offset: [0, 0, -1] } )] ),
 			);
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 
 			// Forward (-Z) of a player turned 90 degrees about Y is -X.
 			expect( f.LegacyTransform.Position.X ).toBeCloseTo( 9 );
@@ -269,7 +269,7 @@ describe( "Follower", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 			// no target yet: untouched
 			expect( f.LegacyTransform.Position.ToTuple() ).toEqual( [5, 5, 5] );
 
@@ -286,7 +286,7 @@ describe( "Follower", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 			expect( f.LegacyTransform.Position.ToTuple() ).toEqual( [1, 0, 0] );
 			expect( f.LegacyTransform.Rotation.ToTuple() )
 				.toEqual( [0, 0, 0, 1] );
@@ -315,7 +315,7 @@ describe( "physics body components", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			expect( find( t.commands(), PhysOpType.SpawnBody )[0] )
+			expect( find( t.Commands(), PhysOpType.SpawnBody )[0] )
 				.toMatchObject(
 					{
 						entityId: e.Id,
@@ -330,7 +330,7 @@ describe( "physics body components", () => {
 
 			e.Destroy();
 			t.world.FlushDestroyed();
-			expect( find( t.commands(), PhysOpType.RemoveBody )[0] )
+			expect( find( t.Commands(), PhysOpType.RemoveBody )[0] )
 				.toMatchObject( { entityId: e.Id } );
 		},
 	);
@@ -357,7 +357,7 @@ describe( "physics body components", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			expect( find( t.commands(), PhysOpType.SpawnBody )[0] )
+			expect( find( t.Commands(), PhysOpType.SpawnBody )[0] )
 				.toMatchObject(
 					{
 						bodyType: PhysBodyType.Dynamic,
@@ -372,7 +372,7 @@ describe( "physics body components", () => {
 			// spawn state, no step yet
 			expect( body.LegacyLinearVelocity.ToTuple() ).toEqual( [0, 0, 0] );
 
-			t.step(
+			t.Step(
 				[
 					{
 						id: e.Id,
@@ -425,7 +425,7 @@ describe( "physics body components", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.commands();
+			t.Commands();
 			const body = e.GetComponent( RigidBody )!;
 
 			body.SetLegacyLinearVelocity( new Vec3( 1, 2, 3 ) );
@@ -438,7 +438,7 @@ describe( "physics body components", () => {
 				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
 			);
 
-			const sent = t.commands();
+			const sent = t.Commands();
 			expect( find( sent, PhysOpType.SetLinearVelocity )[0] )
 				.toMatchObject( { velocity: [1, 2, 3] } );
 			expect( find( sent, PhysOpType.SetAngularVelocity )[0] )
@@ -467,12 +467,12 @@ describe( "physics body components", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			expect( find( t.commands(), PhysOpType.SpawnBody )[0] )
+			expect( find( t.Commands(), PhysOpType.SpawnBody )[0] )
 				.toMatchObject( { bodyType: PhysBodyType.Kinematic } );
 
 			e.LegacyTransform.Position.Y = 2;
-			t.step();
-			expect( find( t.commands(), PhysOpType.SetKinematicTarget )[0] )
+			t.Step();
+			expect( find( t.Commands(), PhysOpType.SetKinematicTarget )[0] )
 				.toMatchObject(
 					{ entityId: e.Id, transform: [0, 2, 0, 0, 0, 0, 1] },
 				);
@@ -508,7 +508,7 @@ describe( "CharacterBody", () => {
 			t.world.FlushLifecycle();
 			const body = e.GetComponent( CharacterBody )!;
 
-			const spawn = find( t.commands(), PhysOpType.SpawnBody )[0]!;
+			const spawn = find( t.Commands(), PhysOpType.SpawnBody )[0]!;
 			expect( spawn )
 				.toMatchObject(
 					{
@@ -522,7 +522,7 @@ describe( "CharacterBody", () => {
 
 			// Before any move: snapshots move the body but the floor/velocity
 			// results are ignored.
-			t.step(
+			t.Step(
 				[{ id: e.Id, pos: [0, 1, 0] }],
 				[{ id: e.Id, onFloor: true, ground: 5, velocity: [1, 1, 1] }],
 			);
@@ -530,7 +530,7 @@ describe( "CharacterBody", () => {
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 
 			body.MoveAndSlide( 1 / 60 );
-			const move = find( t.commands(), PhysOpType.MoveCharacter )[0]!;
+			const move = find( t.Commands(), PhysOpType.MoveCharacter )[0]!;
 			expect( move.options )
 				.toEqual(
 					{
@@ -541,7 +541,7 @@ describe( "CharacterBody", () => {
 					},
 				);
 
-			t.step(
+			t.Step(
 				[{ id: e.Id, pos: [0, 1, 0] }],
 				[
 					{
@@ -572,7 +572,7 @@ describe( "CharacterBody", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.commands();
+			t.Commands();
 			const body = e.GetComponent( CharacterBody )!;
 
 			body.Velocity.Set( 0, -30, 0 );
@@ -580,7 +580,7 @@ describe( "CharacterBody", () => {
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( e.Transform.Position.ToTuple() ).toEqual( [5, 6, 7] );
 			expect(
-				find( t.commands(), PhysOpType.SetPose )[0]!.transform
+				find( t.Commands(), PhysOpType.SetPose )[0]!.transform
 					.slice( 0, 3 ),
 			).toEqual( [5, 7, -6] );
 
@@ -589,7 +589,7 @@ describe( "CharacterBody", () => {
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( e.Transform.Position.ToTuple() ).toEqual( [7, -13, 11] );
 			expect(
-				find( t.commands(), PhysOpType.SetPose )[0]!.transform
+				find( t.Commands(), PhysOpType.SetPose )[0]!.transform
 					.slice( 0, 3 ),
 			).toEqual( [7, 11, 13] );
 
@@ -644,11 +644,11 @@ describe( "MoverComponent", () => {
 		const stand = (
 			velocity: [number, number, number] = [0, 0, 0],
 			ground = 0,
-		): void => t.step(
+		): void => t.Step(
 			[{ id: player.Id, pos: player.LegacyTransform.Position.ToTuple() }],
 			[{ id: player.Id, onFloor: true, velocity, ground }],
 		);
-		const lastMove = () => find( t.commands(), PhysOpType.MoveCharacter )
+		const lastMove = () => find( t.Commands(), PhysOpType.MoveCharacter )
 			.at( -1 )!;
 
 		return { player, mover, stand, lastMove };
@@ -663,7 +663,7 @@ describe( "MoverComponent", () => {
 				const { mover, stand } = Level( t, { MoveInPhysics: true } );
 				expect( mover.MovesInPhysics ).toBe( true );
 				const handed = find(
-					t.commands(),
+					t.Commands(),
 					PhysOpType.SetCharacterMover,
 				);
 				expect( handed ).toHaveLength( 1 );
@@ -673,9 +673,9 @@ describe( "MoverComponent", () => {
 					doom3JumpHeightInches: 90,
 				} );
 
-				t.press( "KeyW" );
+				t.Press( "KeyW" );
 				stand();
-				const sent = t.commands();
+				const sent = t.Commands();
 				expect( find( sent, PhysOpType.SetCharacterMover ) )
 					.toHaveLength( 0 );
 				const intent = find( sent, PhysOpType.CharacterIntent )[0]!;
@@ -687,7 +687,7 @@ describe( "MoverComponent", () => {
 				// a sprint changes the profile: sent again
 				mover.Profile!.MaxSpeed = 14;
 				stand();
-				expect( find( t.commands(), PhysOpType.SetCharacterMover )[0]!
+				expect( find( t.Commands(), PhysOpType.SetCharacterMover )[0]!
 					.mover?.profile.MaxSpeed ).toBe( 14 );
 			},
 		);
@@ -698,12 +698,12 @@ describe( "MoverComponent", () => {
 			stand();
 			mover.SetNoclip( true );
 			stand();
-			expect( find( t.commands(), PhysOpType.CharacterIntent ).at( -1 )!
+			expect( find( t.Commands(), PhysOpType.CharacterIntent ).at( -1 )!
 				.noclip ).toBe( true );
 			// the noclip's layer (None) is not the one handed to the physics
 			mover.Profile!.AirControl = 1;
 			stand();
-			expect( find( t.commands(), PhysOpType.SetCharacterMover )[0]!
+			expect( find( t.Commands(), PhysOpType.SetCharacterMover )[0]!
 				.mover?.layer ).toBe( CollisionLayer.Character );
 		} );
 
@@ -711,14 +711,14 @@ describe( "MoverComponent", () => {
 			const t = MakeEngine();
 			const { mover, stand } = Level( t, { MoveInPhysics: true } );
 			stand( [2, 0, 0] );
-			t.commands();
+			t.Commands();
 			mover.SetMovementMode( MovementPreset.Custom );
 			expect( mover.MovesInPhysics ).toBe( false );
-			const sent = t.commands();
+			const sent = t.Commands();
 			expect( find( sent, PhysOpType.SetCharacterMover )[0]!.mover )
 				.toBeNull();
 			stand( [2, 0, 0] );
-			expect( find( t.commands(), PhysOpType.MoveCharacter ) )
+			expect( find( t.Commands(), PhysOpType.MoveCharacter ) )
 				.toHaveLength( 1 );
 		} );
 	} );
@@ -758,7 +758,7 @@ describe( "MoverComponent", () => {
 				["KeyD", 0, 1],
 				["KeyA", 0, -1],
 			] as const ) {
-				t.press( key );
+				t.Press( key );
 				stand();
 				stand();
 				stand();
@@ -768,7 +768,7 @@ describe( "MoverComponent", () => {
 				const nativeSign = axis === 2 ? -sign : sign;
 				expect( Math.sign( mover.Velocity.ToTuple()[nativeAxis]! ) )
 					.toBe( nativeSign );
-				t.release( key );
+				t.Release( key );
 				for ( let i = 0; i < 60; i++ ) {
 					stand();
 				} // friction brings it to a halt before the next key
@@ -779,7 +779,7 @@ describe( "MoverComponent", () => {
 	it( "without a camera it steers along the world axes", () => {
 		const t = MakeEngine();
 		const { stand, lastMove } = Level( t, {}, false );
-		t.press( "KeyW" );
+		t.Press( "KeyW" );
 		stand();
 		stand();
 		expect( lastMove().velocity[2] ).toBeLessThan( 0 );
@@ -801,7 +801,7 @@ describe( "MoverComponent", () => {
 			];
 
 			for ( const [key, wish] of cases ) {
-				t.press( key );
+				t.Press( key );
 				for ( let i = 0; i < 30; i++ ) {
 					stand();
 				}
@@ -825,7 +825,7 @@ describe( "MoverComponent", () => {
 				expect( faced.Normalized().Dot( wish ) )
 					.toBeGreaterThan( 0.9 );
 
-				t.release( key );
+				t.Release( key );
 				for ( let i = 0; i < 60; i++ ) {
 					stand();
 				}
@@ -856,14 +856,14 @@ describe( "MoverComponent", () => {
 			const t = MakeEngine();
 			const { player, stand, lastMove } = Level( t );
 			stand();
-			t.press( "Space" );
+			t.Press( "Space" );
 			stand();
 			expect( lastMove().velocity[1] ).toBeGreaterThan( 5 );
 
-			t.release( "Space" );
+			t.Release( "Space" );
 			// The simulation reports the player in the air, still rising at 2
 			// m/s: gravity takes some of that away.
-			t.step(
+			t.Step(
 				[{ id: player.Id, pos: [0, 3, 0] }],
 				[{ id: player.Id, onFloor: false, velocity: [0, 2, 0] }],
 			);
@@ -887,9 +887,9 @@ describe( "MoverComponent", () => {
 				["Digit4", MovementPreset.Doom3],
 				["Digit5", MovementPreset.QuakeStrafeDoom2016],
 			] as const ) {
-				t.press( key );
-				t.frame();
-				t.release( key );
+				t.Press( key );
+				t.Frame();
+				t.Release( key );
 				expect( mover.CurrentMode ).toBe( mode );
 			}
 			mover.SetMovementMode( MovementPreset.QuakeStrafeDoom2016 );
@@ -906,7 +906,7 @@ describe( "MoverComponent", () => {
 		);
 		expect( mover.CurrentMode ).toBe( MovementPreset.Doom3 );
 		stand();
-		t.press( "Space" );
+		t.Press( "Space" );
 		stand();
 		expect( lastMove().velocity[1] )
 			.toBeCloseTo( Math.sqrt( 2 * 90 * 0.0254 * 20 ), 4 );
@@ -926,7 +926,7 @@ describe( "MoverComponent", () => {
 			);
 			expect( mover.CurrentMode ).toBe( MovementPreset.Custom );
 			stand();
-			t.press( "Space" );
+			t.Press( "Space" );
 			stand();
 			expect( lastMove().velocity[1] )
 				.toBeCloseTo( Math.sqrt( 2 * 48 * 0.0254 * 20 ), 4 );
@@ -939,7 +939,7 @@ describe( "MoverComponent", () => {
 			const t = MakeEngine();
 			const { player, mover, lastMove, stand } = Level( t );
 			mover.SetMovementMode( 99 as MovementPreset );
-			t.step(
+			t.Step(
 				[{ id: player.Id, pos: [0, 5, 0] }],
 				[{ id: player.Id, onFloor: false }],
 			);
@@ -951,7 +951,7 @@ describe( "MoverComponent", () => {
 	it( "turns the visual towards the direction of travel", () => {
 		const t = MakeEngine();
 		const { player, stand } = Level( t );
-		t.press( "KeyD" );
+		t.Press( "KeyD" );
 		for ( let i = 0; i < 90; i++ ) {
 			stand();
 		}
@@ -960,7 +960,7 @@ describe( "MoverComponent", () => {
 		);
 		expect( facing.X ).toBeGreaterThan( 0.95 );
 
-		t.release( "KeyD" );
+		t.Release( "KeyD" );
 		const before = player.LegacyTransform.Rotation.ToTuple();
 
 		for ( let i = 0; i < 20; i++ ) {
@@ -978,9 +978,9 @@ describe( "MoverComponent", () => {
 				const t = MakeEngine();
 				const { mover, stand, lastMove } = Level( t );
 				stand();
-				t.press( "KeyN" );
-				t.frame();
-				t.release( "KeyN" );
+				t.Press( "KeyN" );
+				t.Frame();
+				t.Release( "KeyN" );
 				expect( mover.IsNoclip ).toBe( true );
 				expect( mover.Layer ).toBe( CollisionLayer.None );
 
@@ -991,8 +991,8 @@ describe( "MoverComponent", () => {
 						{ layer: CollisionLayer.None, velocity: [0, 0, 0] },
 					);
 
-				t.press( "KeyN" );
-				t.frame();
+				t.Press( "KeyN" );
+				t.Frame();
 				expect( mover.IsNoclip ).toBe( false );
 				expect( mover.Layer ).toBe( CollisionLayer.Character );
 				expect( mover.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
@@ -1006,7 +1006,7 @@ describe( "MoverComponent", () => {
 				.GetComponent( CameraComponent )!.Pitch = 45;
 			mover.SetNoclip( true );
 
-			t.press( "KeyW" );
+			t.Press( "KeyW" );
 			stand();
 			const velocity = lastMove().velocity;
 			// looking up 45 degrees: climbing
@@ -1014,7 +1014,7 @@ describe( "MoverComponent", () => {
 			expect( Math.hypot( ...velocity ) )
 				.toBeCloseTo( mover.NoclipSpeed );
 
-			t.release( "KeyW" );
+			t.Release( "KeyW" );
 			stand();
 			expect( lastMove().velocity ).toEqual( [0, 0, 0] );
 		} );
@@ -1023,7 +1023,7 @@ describe( "MoverComponent", () => {
 			const t = MakeEngine();
 			const { mover, stand, lastMove } = Level( t, {}, false );
 			mover.SetNoclip( true );
-			t.press( "KeyD" );
+			t.Press( "KeyD" );
 			stand();
 			expect( lastMove().velocity[0] ).toBeCloseTo( mover.NoclipSpeed );
 		} );
@@ -1036,7 +1036,7 @@ describe( "MoverComponent", () => {
 			const { stand } = Level( t );
 			stand( [3, 0, 4], floor.Id );
 			stand( [3, 0, 4], floor.Id );
-			t.frame();
+			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 
 			const lines = ( t.uiMessages( UiMsg.Hud )
@@ -1057,19 +1057,19 @@ describe( "MoverComponent", () => {
 				const { player, mover, stand } = Level( t );
 				stand( [0, 0, 0], 12345 ); // ground id nobody knows
 				stand( [0, 0, 0], 12345 );
-				t.frame();
+				t.Frame();
 				t.engine.Ui.Flush( 1000 );
 				expect(
 					( t.uiMessages( UiMsg.Hud )
 						.at( -1 ) as { lines: string[]; } ).lines,
 				).toContain( "Floor: yes" );
 
-				t.step(
+				t.Step(
 					[{ id: player.Id, pos: [0, 4, 0] }],
 					[{ id: player.Id, onFloor: false }],
 				);
 				mover.SetNoclip( true );
-				t.frame();
+				t.Frame();
 				t.engine.Ui.Flush( 2000 );
 				const lines = ( t.uiMessages( UiMsg.Hud )
 					.at( -1 ) as { lines: string[]; } ).lines;
@@ -1082,7 +1082,7 @@ describe( "MoverComponent", () => {
 		it( "ShowHud = false keeps the HUD empty", () => {
 			const t = MakeEngine();
 			Level( t, { ShowHud: false } );
-			t.frame();
+			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 			expect( t.uiMessages( UiMsg.Hud ) ).toEqual( [] );
 		} );
@@ -1121,7 +1121,7 @@ describe( "CameraComponent", () => {
 		};
 	}
 	const look = ( t: TestEngine, dx: number, dy: number ): void => {
-		t.input.Handle( { kind: InputEvtType.PointerMove, dx, dy } ); t.frame();
+		t.input.Handle( { kind: InputEvtType.PointerMove, dx, dy } ); t.Frame();
 	};
 
 	it(
@@ -1162,12 +1162,12 @@ describe( "CameraComponent", () => {
 
 	it( "V toggles first/third person", () => {
 		const { t, component } = Rig();
-		t.press( "KeyV" );
-		t.frame();
+		t.Press( "KeyV" );
+		t.Frame();
 		expect( component.ThirdPerson ).toBe( true );
-		t.release( "KeyV" );
-		t.press( "KeyV" );
-		t.frame();
+		t.Release( "KeyV" );
+		t.Press( "KeyV" );
+		t.Frame();
 		expect( component.ThirdPerson ).toBe( false );
 	} );
 
@@ -1208,8 +1208,8 @@ describe( "CameraComponent", () => {
 				const { t, component } = Rig(
 					{ ThirdPerson: true, ArmLength: 4, ArmMargin: 0.05 },
 				);
-				t.frame();
-				const query = find( t.commands(), PhysOpType.Query )[0]!;
+				t.Frame();
+				const query = find( t.Commands(), PhysOpType.Query )[0]!;
 				expect( query.query )
 					.toMatchObject(
 						{
@@ -1220,8 +1220,8 @@ describe( "CameraComponent", () => {
 						},
 					);
 
-				t.frame(); // still waiting: no second question
-				expect( find( t.commands(), PhysOpType.Query ) )
+				t.Frame(); // still waiting: no second question
+				expect( find( t.Commands(), PhysOpType.Query ) )
 					.toHaveLength( 0 );
 
 				t.physics.HandleMessage(
@@ -1246,8 +1246,8 @@ describe( "CameraComponent", () => {
 
 		it( "with nothing behind it, the full arm length is used", async () => {
 			const { t, component } = Rig( { ThirdPerson: true, ArmLength: 4 } );
-			t.frame();
-			const query = find( t.commands(), PhysOpType.Query )[0]!;
+			t.Frame();
+			const query = find( t.Commands(), PhysOpType.Query )[0]!;
 			t.physics.HandleMessage(
 				Answer( {
 					queryId: query.queryId,
@@ -1271,8 +1271,8 @@ describe( "CameraComponent", () => {
 				const { t, component } = Rig(
 					{ ThirdPerson: true, ArmMargin: 0.05 },
 				);
-				t.frame();
-				const query = find( t.commands(), PhysOpType.Query )[0]!;
+				t.Frame();
+				const query = find( t.Commands(), PhysOpType.Query )[0]!;
 				t.physics.HandleMessage(
 					Answer( {
 						queryId: query.queryId,
@@ -1296,7 +1296,7 @@ describe( "CameraComponent", () => {
 			() => {
 				const { t, component } = Rig( { ThirdPerson: true } );
 				component.ThirdPerson = false;
-				t.frame();
+				t.Frame();
 				expect( component.GetPose( 0 ).transform.slice( 0, 3 ) )
 					.toEqual( [0, 0, 2.6] );
 			},
@@ -1444,7 +1444,7 @@ describe( "Projectile", () => {
 				}
 			>,
 		): Promise<void> => {
-			const query = find( t.commands(), PhysOpType.Query )[0]!;
+			const query = find( t.Commands(), PhysOpType.Query )[0]!;
 			t.physics.HandleMessage(
 				Answer( {
 					queryId: query.queryId,
@@ -1476,7 +1476,7 @@ describe( "Projectile", () => {
 			+ "the world",
 		() => {
 			const { t } = Shot();
-			const spawn = find( t.commands(), PhysOpType.SpawnBody )[0]!;
+			const spawn = find( t.Commands(), PhysOpType.SpawnBody )[0]!;
 			expect( spawn )
 				.toMatchObject(
 					{
@@ -1495,11 +1495,11 @@ describe( "Projectile", () => {
 			+ "ended",
 		async () => {
 			const { t, bullet, answer } = Shot();
-			t.step();
+			t.Step();
 			await answer( { hit: false, position: [0, 0, -0.8] } );
 
 			expect( bullet.LegacyTransform.Position.Z ).toBeCloseTo( -0.8 );
-			expect( find( t.commands(), PhysOpType.SetPose )[0]!.transform[2] )
+			expect( find( t.Commands(), PhysOpType.SetPose )[0]!.transform[2] )
 				.toBeCloseTo( -0.8 );
 		},
 	);
@@ -1509,17 +1509,17 @@ describe( "Projectile", () => {
 			+ "the next one",
 		async () => {
 			const { t, answer } = Shot();
-			t.step();
-			t.step();
-			t.step();
-			const first = find( t.commands(), PhysOpType.Query );
+			t.Step();
+			t.Step();
+			t.Step();
+			const first = find( t.Commands(), PhysOpType.Query );
 			expect( first ).toHaveLength( 1 );
 			expect( first[0]!.query )
 				.toMatchObject(
 					{ type: PhysQueryType.SweepProjectile, dt: 1 / 60 },
 				);
 
-			t.step();
+			t.Step();
 			t.physics.HandleMessage(
 				Answer( {
 					queryId: first[0]!.queryId,
@@ -1533,8 +1533,8 @@ describe( "Projectile", () => {
 				} ),
 			);
 			await settle();
-			t.step();
-			const next = find( t.commands(), PhysOpType.Query );
+			t.Step();
+			const next = find( t.Commands(), PhysOpType.Query );
 			expect( next ).toHaveLength( 1 );
 			// the three steps that went by while waiting + this one
 			expect( ( next[0]!.query as { dt: number; } ).dt )
@@ -1548,7 +1548,7 @@ describe( "Projectile", () => {
 			+ "point/normal/entity, and destroys itself",
 		async () => {
 			const { t, wall, bullet, recorder, answer } = Shot();
-			t.step();
+			t.Step();
 			await answer(
 				{
 					hit: true,
@@ -1571,7 +1571,7 @@ describe( "Projectile", () => {
 				);
 			expect( bullet.IsDestroyed ).toBe( true );
 
-			t.step();
+			t.Step();
 			t.world.FlushDestroyed();
 			expect( recorder.hits ).toHaveLength( 1 );
 		},
@@ -1584,7 +1584,7 @@ describe( "Projectile", () => {
 			const { t, bullet, recorder, answer } = Shot(
 				{ DestroyOnHit: false },
 			);
-			t.step();
+			t.Step();
 			// an entity that no longer exists
 			await answer( { hit: true, hitEntityId: 99999 } );
 
@@ -1592,29 +1592,29 @@ describe( "Projectile", () => {
 			expect( recorder.hits[0]!.entity ).toBeUndefined();
 			expect( bullet.IsDestroyed ).toBe( false );
 
-			t.step();
-			expect( find( t.commands(), PhysOpType.Query ) ).toHaveLength( 0 );
+			t.Step();
+			expect( find( t.Commands(), PhysOpType.Query ) ).toHaveLength( 0 );
 		},
 	);
 
 	it( "falls under gravity when asked to", () => {
 		const { t, projectile } = Shot( { ApplyGravity: true, Gravity: -10 } );
-		t.step();
+		t.Step();
 		expect( projectile.Velocity.Z ).toBeCloseTo( -10 / 60 );
 	} );
 
 	it( "expires after MaxLifetimeSeconds", () => {
 		const { t, bullet } = Shot( { MaxLifetimeSeconds: 0.05 } );
-		t.step();
-		t.step();
-		t.step();
-		t.step();
+		t.Step();
+		t.Step();
+		t.Step();
+		t.Step();
 		expect( bullet.IsDestroyed ).toBe( true );
 	} );
 
 	it( "ignores an answer that arrives after it was destroyed", async () => {
 		const { t, bullet, recorder, answer } = Shot();
-		t.step();
+		t.Step();
 		bullet.Destroy();
 		t.world.FlushDestroyed();
 		await answer( { hit: true, position: [0, 0, -2], hitEntityId: 1 } );

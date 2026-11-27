@@ -45,7 +45,7 @@ describe( "SdfBody", () => {
 		entity.LegacyTransform.Rotation.CopyFrom(
 			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
 		);
-		t.frame();
+		t.Frame();
 		expect( sdf.Dynamic.Edits[0]!.Position ).toEqual( [ 3, 0.5, 2 ] );
 		expect( sdf.Dynamic.Edits[0]!.Rotation[1] )
 			.toBeCloseTo( Math.SQRT1_2, 6 );
@@ -77,7 +77,7 @@ describe( "SdfWorm", () => {
 
 		t.world.FlushLifecycle();
 		for ( let i = 0; i < 300; i++ ) {
-			t.frame( 0.05 );
+			t.Frame( 0.05 );
 		}
 
 		const worm = entity.GetComponent( SdfWorm )!;
@@ -111,7 +111,7 @@ describe( "SdfWorm", () => {
 
 		t.world.FlushLifecycle();
 		for ( let i = 0; i < 100; i++ ) {
-			t.frame( 0.05 );
+			t.Frame( 0.05 );
 		}
 		expect( entity.GetComponent( SdfWorm )!.Length ).toBeLessThan( 1.1 );
 		expect( sdf.Edits.Count ).toBeLessThanOrEqual( 3 );

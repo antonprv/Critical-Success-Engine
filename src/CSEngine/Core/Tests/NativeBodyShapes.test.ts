@@ -83,7 +83,7 @@ describe( "Native body component shapes", () => {
 				const t = MakeEngine();
 				const entities = ready.entities.map( e => t.world.Spawn( e ) );
 				t.world.FlushLifecycle();
-				const sent = t.commands()
+				const sent = t.Commands()
 					.filter( c => c.operation === PhysOpType.SpawnBody );
 				expect( sent.map( c => c.shape ) ).toEqual( oldShapes );
 				for ( const command of sent ) {
@@ -101,7 +101,7 @@ describe( "Native body component shapes", () => {
 					e.Active = true;
 				} );
 				expect(
-					t.commands()
+					t.Commands()
 						.filter( c => c.operation === PhysOpType.SpawnBody )
 						.map( c => c.shape ),
 				).toEqual( oldShapes );
@@ -127,7 +127,7 @@ describe( "Native body component shapes", () => {
 			expect( entity.RequireComponent( Generated ).Shape )
 				.toEqual( Shapes.Box( 2, 3, 5 ) );
 			expect(
-				t.commands().find( c => c.operation === PhysOpType.SpawnBody ),
+				t.Commands().find( c => c.operation === PhysOpType.SpawnBody ),
 			)
 				.toMatchObject( { shape: Shapes.Box( 2, 5, 3 ) } );
 		},
@@ -164,12 +164,12 @@ describe( "Native body component shapes", () => {
 			const platform = t.world.Spawn(
 				Ent( "Platform", [Comp( KinematicBody )] ),
 			);
-			t.world.FlushLifecycle();t.commands();
+			t.world.FlushLifecycle();t.Commands();
 			trigger.Transform.Teleport( new Vec3( 2, 3, 5 ) );
 			platform.Transform.Teleport( new Vec3( 7, 11, 13 ) );
 			trigger.RequireComponent( TriggerArea ).OnPhysicsUpdate();
 			platform.RequireComponent( KinematicBody ).OnPhysicsUpdate();
-			const commands = t.commands();
+			const commands = t.Commands();
 			expect( commands.find( c => c.operation === PhysOpType.SetPose ) )
 				.toMatchObject( { transform: [2, 5, -3, 0, 0, 0, 1] } );
 			expect(

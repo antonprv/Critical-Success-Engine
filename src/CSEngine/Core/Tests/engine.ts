@@ -152,7 +152,7 @@ export function MakeEngine() {
 		 * Flushes queued physics commands and returns every command sent since
 		 * the previous call.
 		 */
-		commands(): PhysicsCommand[] {
+		Commands(): PhysicsCommand[] {
 			physics.Flush();
 			const batches = ports.physics.sent.slice( physicsSeen );
 			physicsSeen = ports.physics.sent.length;
@@ -163,7 +163,7 @@ export function MakeEngine() {
 		 * Feeds a physics step to the services, then runs the same hooks the
 		 * runtime runs for a step.
 		 */
-		step(
+		Step(
 			bodies: BodySnapshot[] = [],
 			characters: CharacterSnapshot[] = [],
 			overlaps: number[] | null = null,
@@ -180,7 +180,7 @@ export function MakeEngine() {
 		},
 
 		/** One rendered frame's hooks. */
-		frame( dt = 1 / 60 ): void {
+		Frame( dt = 1 / 60 ): void {
 			time.Delta = dt;
 			world.FlushLifecycle();
 			world.RunInputUpdate( input, dt );
@@ -198,10 +198,10 @@ export function MakeEngine() {
 			unknown
 		>[],
 
-		press( code: string ): void {
+		Press( code: string ): void {
 			input.Handle( { kind: InputEvtType.KeyDown, code } );
 		},
-		release( code: string ): void {
+		Release( code: string ): void {
 			input.Handle( { kind: InputEvtType.KeyUp, code } );
 		},
 	};

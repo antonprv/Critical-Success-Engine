@@ -64,7 +64,7 @@ describe( "Native PerfSuite motion", () => {
 					);
 				t.world.FlushLifecycle();
 				expect(
-					t.commands()
+					t.Commands()
 						.find(
 							c => c.operation === PhysOpType.SetLinearVelocity,
 						),
@@ -150,7 +150,7 @@ describe( "Native PerfSuite motion", () => {
 					5,
 				),
 			);t.world.FlushLifecycle();
-			expect( t.commands().map( c => c.operation ) )
+			expect( t.Commands().map( c => c.operation ) )
 				.toEqual(
 					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
 				);
@@ -165,7 +165,7 @@ describe( "Native PerfSuite motion", () => {
 			);
 			expect( again ).toBe( first );
 			expect(
-				t.commands()
+				t.Commands()
 					.find( c => c.operation === PhysOpType.SetLinearVelocity ),
 			).toMatchObject( { velocity: [-7, 13, -11] } );
 			again.RequireComponent( Launch ).Update( .05 );

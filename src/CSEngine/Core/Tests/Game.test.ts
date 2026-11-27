@@ -140,12 +140,12 @@ describe( "native component spawn fields", () => {
 			),
 		] ) );
 		t.world.FlushLifecycle();
-		expect( find( t.commands(), PhysOpType.SetLinearVelocity )[0] )
+		expect( find( t.Commands(), PhysOpType.SetLinearVelocity )[0] )
 			.toMatchObject( { velocity: [2, 5, -3] } );
 		ball.Active = false;
 		ball.RequireComponent( InitialVelocity ).Velocity = [7, 11, 13];
 		ball.Active = true;
-		expect( find( t.commands(), PhysOpType.SetLinearVelocity ).at( -1 ) )
+		expect( find( t.Commands(), PhysOpType.SetLinearVelocity ).at( -1 ) )
 			.toMatchObject( { velocity: [7, 13, -11] } );
 	} );
 } );
@@ -164,13 +164,13 @@ describe( "sample scripts", () => {
 		);
 		t.world.FlushLifecycle();
 		t.input.CapturePlayerInput = true;
-		t.commands();
+		t.Commands();
 
-		t.frame();
-		expect( find( t.commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
-		t.press( "Space" );
-		t.frame();
-		expect( find( t.commands(), PhysOpType.ApplyImpulse )[0] )
+		t.Frame();
+		expect( find( t.Commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
+		t.Press( "Space" );
+		t.Frame();
+		expect( find( t.Commands(), PhysOpType.ApplyImpulse )[0] )
 			.toMatchObject( { impulse: [0, 9, 0] } );
 	} );
 
@@ -182,7 +182,7 @@ describe( "sample scripts", () => {
 				Ent( "Hints", [Comp( HudText, { Lines: ["one", "two"] } )] ),
 			);
 			t.world.FlushLifecycle();
-			t.frame();
+			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 			expect(
 				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
@@ -191,10 +191,10 @@ describe( "sample scripts", () => {
 			const writes = vi.spyOn( t.engine.Ui, "SetHud" );
 
 			try {
-				t.frame();
+				t.Frame();
 				expect( writes ).not.toHaveBeenCalled();
 				hint.RequireComponent( HudText ).Lines[1] = "updated";
-				t.frame();
+				t.Frame();
 				expect( writes ).toHaveBeenCalledExactlyOnceWith(
 					`hint.${ hint.Id }.1`, "updated",
 				);
@@ -280,14 +280,14 @@ describe( "sample scripts", () => {
 			t.world.FlushLifecycle();
 
 			for ( let i = 0; i < 60; i++ ) {
-				t.step();
+				t.Step();
 			} // one second = a quarter period: the top of the swing
 			expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 7, 1 );
 			expect( e.LegacyTransform.Position.X ).toBe( 1 );
 			expect( e.LegacyTransform.IsPhysicsDriven ).toBe( false );
 			expect( e.LegacyTransform.Interpolates ).toBe( false );
 			for ( let i = 0; i < 120; i++ ) {
-				t.step();
+				t.Step();
 			}
 			expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 3, 1 );
 		},
@@ -299,7 +299,7 @@ describe( "sample scripts", () => {
 			Ent( "Coin", [Comp( Spinner, { RadiansPerSecond: Math.PI } )] ),
 		);
 		t.world.FlushLifecycle();
-		t.frame( 0.5 );
+		t.Frame( 0.5 );
 		// a quarter... half a turn per second: 90 degrees in 0.5 s
 		expect( e.Transform.Rotation.Rotate( Vec3.Forward() ).X )
 			.toBeCloseTo( -1 );
@@ -325,7 +325,7 @@ describe( "sample scripts", () => {
 				t.input.CapturePlayerInput = true;
 				// InputEvtType.PointerDown
 				t.input.Handle( { kind: 3, button: 0 } );
-				t.frame();
+				t.Frame();
 				t.world.FlushLifecycle();
 
 				const bullet = t.world.FindByName( "Bullet" )!;
@@ -344,9 +344,9 @@ describe( "sample scripts", () => {
 			t.world.Spawn( Ent( "Player", [Comp( Shooter )] ) );
 			t.world.FlushLifecycle();
 			t.input.CapturePlayerInput = true;
-			t.frame();
+			t.Frame();
 			t.input.Handle( { kind: 3, button: 0 } );
-			t.frame(); // clicked, but there is no camera to aim with
+			t.Frame(); // clicked, but there is no camera to aim with
 			expect( t.world.FindByName( "Bullet" ) ).toBeUndefined();
 		} );
 
@@ -373,7 +373,7 @@ describe( "sample scripts", () => {
 				);
 				t.world.FlushLifecycle();
 				bullet.GetComponent( Projectile )!.Velocity.Set( 0, 20, 0 );
-				t.commands();
+				t.Commands();
 
 				const hit = bullet.GetComponent( BulletHit )!;
 				hit.OnProjectileHit(
@@ -386,7 +386,7 @@ describe( "sample scripts", () => {
 					new Vec3( 0, -1, 0 ),
 					undefined,
 				);
-				expect( find( t.commands(), PhysOpType.ApplyImpulse ) )
+				expect( find( t.Commands(), PhysOpType.ApplyImpulse ) )
 					.toEqual( [] );
 
 				hit.OnProjectileHit(
@@ -394,7 +394,7 @@ describe( "sample scripts", () => {
 					new Vec3( 0, -1, 0 ),
 					crate,
 				);
-				expect( find( t.commands(), PhysOpType.ApplyImpulse )[0] )
+				expect( find( t.Commands(), PhysOpType.ApplyImpulse )[0] )
 					.toMatchObject(
 						{ entityId: crate.Id, impulse: [0, 0, -10] },
 					);
@@ -516,14 +516,14 @@ describe( "Coin Hunt scripts", () => {
 		"the clock runs down only while playing and ends the game at zero",
 		() => {
 			const { t, rules } = Game();
-			t.frame( 10 );
+			t.Frame( 10 );
 			expect( rules.TimeLeft ).toBeCloseTo( 50 );
 			rules.TimeLeft = 0.5;
-			t.frame( 1 );
+			t.Frame( 1 );
 			expect( rules.State ).toBe( CoinHuntState.Lost );
 			expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
 				.toBe( "Time's up! Press R to try again." );
-			t.frame( 5 );
+			t.Frame( 5 );
 			expect( rules.TimeLeft ).toBe( 0 );
 		},
 	);
@@ -532,14 +532,14 @@ describe( "Coin Hunt scripts", () => {
 		"Restart (R) restarts the scene, but only after the game is over",
 		() => {
 			const { t, rules } = Game();
-			t.press( "KeyR" );
-			t.frame();
+			t.Press( "KeyR" );
+			t.Frame();
 			expect( t.scenes.Load ).not.toHaveBeenCalled();
-			t.release( "KeyR" );
+			t.Release( "KeyR" );
 
 			rules.State = CoinHuntState.Lost;
-			t.press( "KeyR" );
-			t.frame();
+			t.Press( "KeyR" );
+			t.Frame();
 			expect( t.scenes.Load ).toHaveBeenCalledWith( "test" );
 		},
 	);
@@ -548,8 +548,8 @@ describe( "Coin Hunt scripts", () => {
 		const { t, rules } = Game();
 		t.scenes.CurrentSceneId = null;
 		rules.State = CoinHuntState.Won;
-		t.press( "KeyR" );
-		t.frame();
+		t.Press( "KeyR" );
+		t.Frame();
 		expect( t.scenes.Load ).not.toHaveBeenCalled();
 	} );
 
@@ -559,7 +559,7 @@ describe( "Coin Hunt scripts", () => {
 		() => {
 			UiCommands.length = 0;
 			const { t, rules } = Game();
-			t.frame();
+			t.Frame();
 			const hud = ( widget: string, text: string ) => ( {
 				op: "set-text",
 				id: "CoinHuntHud",
@@ -574,16 +574,16 @@ describe( "Coin Hunt scripts", () => {
 						hud( "Time", "Time: 60.0" ),
 					],
 				);
-			t.frame();
+			t.Frame();
 			// nothing changed (the clock still reads 60.0)
 			expect( UiCommands ).toHaveLength( 3 );
 
 			rules.State = CoinHuntState.Won;
-			t.frame();
+			t.Frame();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( hud( "Time", "YOU WIN - R to restart" ) );
 			rules.State = CoinHuntState.Lost;
-			t.frame();
+			t.Frame();
 			expect( UiCommands.at( -1 ) )
 				.toEqual( hud( "Time", "TIME'S UP - R to restart" ) );
 			rules.OnDestroy();
@@ -637,15 +637,15 @@ describe( "Coin Hunt scripts", () => {
 			body.Velocity.Set( 0, -40, 0 );
 
 			// the simulation reports the player far below the arena
-			t.step( [{ id: player.Id, pos: [3, -20, 3] }] );
+			t.Step( [{ id: player.Id, pos: [3, -20, 3] }] );
 			expect( player.LegacyTransform.Position.ToTuple() )
 				.toEqual( [0, 1.2, 8] );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 
-			t.commands();
+			t.Commands();
 			// standing on the arena: nothing happens
-			t.step( [{ id: player.Id, pos: [0, 1.2, 8] }] );
-			expect( find( t.commands(), PhysOpType.SetPose ) ).toEqual( [] );
+			t.Step( [{ id: player.Id, pos: [0, 1.2, 8] }] );
+			expect( find( t.Commands(), PhysOpType.SetPose ) ).toEqual( [] );
 		},
 	);
 } );
@@ -669,7 +669,7 @@ describe( "recipes", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.step();
+			t.Step();
 			// no player yet
 			expect( door.LegacyTransform.Position.Y ).toBe( 2 );
 
@@ -681,17 +681,17 @@ describe( "recipes", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.step();
+			t.Step();
 			expect( door.LegacyTransform.Position.Y ).toBe( 2 );
 
 			player.LegacyTransform.Position.Set( 0, 3, 1 );
 			for ( let i = 0; i < 4; i++ ) {
-				t.step();
+				t.Step();
 			}
 			expect( door.LegacyTransform.Position.Y ).toBeCloseTo( 5 );
 			player.LegacyTransform.Position.Set( 0, 3, 30 );
 			for ( let i = 0; i < 4; i++ ) {
-				t.step();
+				t.Step();
 			}
 			expect( door.LegacyTransform.Position.Y ).toBeCloseTo( 2 );
 		},
@@ -719,10 +719,10 @@ describe( "recipes", () => {
 				( e ) => e.Name === "Crate" && !e.IsDestroyed,
 			);
 
-			t.frame( 0.5 );
+			t.Frame( 0.5 );
 			expect( crates() ).toHaveLength( 0 );
 			for ( let i = 0; i < 4; i++ ) {
-				t.frame( 1 );
+				t.Frame( 1 );
 			}
 			t.world.FlushLifecycle();
 			expect( crates() ).toHaveLength( 2 );
@@ -739,7 +739,7 @@ describe( "recipes", () => {
 				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
-		t.step(); // no player: fine
+		t.Step(); // no player: fine
 		const player = t.world.Spawn(
 			Ent(
 				"Player",
@@ -749,10 +749,10 @@ describe( "recipes", () => {
 		);
 		t.world.FlushLifecycle();
 
-		t.step( [{ id: player.Id, pos: [10, 0, 0] }] );
+		t.Step( [{ id: player.Id, pos: [10, 0, 0] }] );
 		expect( player.LegacyTransform.Position.X ).toBe( 10 );
 		// the simulation moves the player next to the spikes
-		t.step( [{ id: player.Id, pos: [1, 0, 0] }] );
+		t.Step( [{ id: player.Id, pos: [1, 0, 0] }] );
 		expect( player.LegacyTransform.Position.ToTuple() )
 			.toEqual( [0, 1.2, 8] );
 		expect( t.uiMessages( UiMsg.Toast ).at( -1 )!["message"] )
@@ -779,7 +779,7 @@ describe( "recipes", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			expect( () => t.step() ).not.toThrow();
+			expect( () => t.Step() ).not.toThrow();
 		},
 	);
 
@@ -812,13 +812,13 @@ describe( "recipes", () => {
 		t.input.CapturePlayerInput = true;
 		const mover = player.GetComponent( MoverComponent )!;
 
-		t.frame();
+		t.Frame();
 		expect( mover.Profile!.MaxSpeed ).toBe( 7 );
-		t.press( "ShiftLeft" );
-		t.frame();
+		t.Press( "ShiftLeft" );
+		t.Frame();
 		expect( mover.Profile!.MaxSpeed ).toBe( 14 );
-		t.release( "ShiftLeft" );
-		t.frame();
+		t.Release( "ShiftLeft" );
+		t.Frame();
 		expect( mover.Profile!.MaxSpeed ).toBe( 7 );
 	} );
 
@@ -875,7 +875,7 @@ describe( "guide examples", () => {
 		);
 		t.world.FlushLifecycle();
 		t.time.Elapsed = Math.PI / 2;
-		t.frame();
+		t.Frame();
 		expect( e.LegacyTransform.Position.Y ).toBeCloseTo( 4 );
 	} );
 
@@ -885,9 +885,9 @@ describe( "guide examples", () => {
 			Ent( "Puff", [Comp( Lifetime, { Seconds: 1 } )] ),
 		);
 		t.world.FlushLifecycle();
-		t.frame( 0.6 );
+		t.Frame( 0.6 );
 		expect( e.IsDestroyed ).toBe( false );
-		t.frame( 0.6 );
+		t.Frame( 0.6 );
 		expect( e.IsDestroyed ).toBe( true );
 	} );
 
@@ -906,7 +906,7 @@ describe( "guide examples", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			expect( t.commands().map( ( c ) => c.operation ) )
+			expect( t.Commands().map( ( c ) => c.operation ) )
 				.toEqual(
 					[PhysOpType.SpawnBody, PhysOpType.SetLinearVelocity],
 				);
@@ -922,7 +922,7 @@ describe( "guide examples", () => {
 			t.world.FlushLifecycle();
 			t.input.CapturePlayerInput = true;
 			t.input.Handle( { kind: 3, button: 0 } );
-			t.frame();
+			t.Frame();
 			// no camera
 			expect( t.world.FindByName( "Thrown Ball" ) ).toBeUndefined();
 
@@ -936,7 +936,7 @@ describe( "guide examples", () => {
 			t.world.FlushLifecycle();
 			t.input.Handle( { kind: 4, button: 0 } );
 			t.input.Handle( { kind: 3, button: 0 } );
-			t.frame();
+			t.Frame();
 			t.world.FlushLifecycle();
 			expect( t.world.FindByName( "Thrown Ball" ) ).toBeDefined();
 		},
@@ -948,10 +948,10 @@ describe( "guide examples", () => {
 			const t = MakeEngine();
 			t.world.Spawn( Ent( "Fps", [Comp( FpsCounter )] ) );
 			t.world.FlushLifecycle();
-			t.frame( 0 );
+			t.Frame( 0 );
 			t.engine.Ui.Flush( 1000 );
 			expect( t.uiMessages( UiMsg.Hud ) ).toEqual( [] );
-			t.frame( 0.02 );
+			t.Frame( 0.02 );
 			t.engine.Ui.Flush( 2000 );
 			expect(
 				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,
@@ -966,7 +966,7 @@ describe( "guide examples", () => {
 		t.world.FlushLifecycle();
 		Cross( 10 );
 		Cross( 10 );
-		t.frame( 0.02 );
+		t.Frame( 0.02 );
 		t.engine.Ui.Flush( 1000 );
 		expect(
 			( t.uiMessages( UiMsg.Hud ).at( -1 ) as { lines: string[]; } )
@@ -1003,7 +1003,7 @@ describe( "guide examples", () => {
 		health.Damage( 20 );
 		health.Damage( 50 );
 		expect( health.Current ).toBe( 0 );
-		t.frame();
+		t.Frame();
 		t.engine.Ui.Flush( 1000 );
 		expect( t.uiMessages( UiMsg.Bars )[0] )
 			.toEqual(
@@ -1032,12 +1032,12 @@ describe( "guide examples", () => {
 		);
 		const wall = t.world.Spawn( Ent( "Wall", [] ) );
 		t.world.FlushLifecycle();
-		t.commands();
+		t.Commands();
 
 		bumper.GetComponent( Bumper )!.OnCollisionEnter( wall );
-		expect( find( t.commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
+		expect( find( t.Commands(), PhysOpType.ApplyImpulse ) ).toEqual( [] );
 		bumper.GetComponent( Bumper )!.OnCollisionEnter( ball );
-		const impulse = find( t.commands(), PhysOpType.ApplyImpulse )[0]!;
+		const impulse = find( t.Commands(), PhysOpType.ApplyImpulse )[0]!;
 		expect( impulse.entityId ).toBe( ball.Id );
 		expect( impulse.impulse[0] ).toBeGreaterThan( 3.5 );
 		expect( impulse.impulse[1] ).toBeGreaterThan( 0 );
@@ -1055,9 +1055,9 @@ describe( "guide examples", () => {
 				),
 			);
 			t.world.FlushLifecycle();
-			t.step();
-			t.step();
-			const queries = find( t.commands(), PhysOpType.Query );
+			t.Step();
+			t.Step();
+			const queries = find( t.Commands(), PhysOpType.Query );
 			expect( queries ).toHaveLength( 1 );
 			expect( queries[0]!.query )
 				.toMatchObject(
@@ -1079,7 +1079,7 @@ describe( "guide examples", () => {
 				} ),
 			);
 			await settle();
-			t.frame();
+			t.Frame();
 			t.engine.Ui.Flush( 1000 );
 			expect(
 				( t.uiMessages( UiMsg.Hud )[0] as { lines: string[]; } ).lines,

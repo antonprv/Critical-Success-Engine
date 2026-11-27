@@ -59,10 +59,10 @@ describe( "a camera looking straight up or down", () => {
 		t.input.CapturePlayerInput = true;
 		t.world.FindByName( "Camera" )!
 			.GetComponent( CameraComponent )!.Pitch = 90;
-		const lastMove = () => t.commands()
+		const lastMove = () => t.Commands()
 			.filter( ( c ) => c.operation === PhysOpType.MoveCharacter )
 			.at( -1 ) as { velocity: number[]; } | undefined;
-		const stand = (): void => t.step(
+		const stand = (): void => t.Step(
 			[{ id: player.Id, pos: [0, 1.2, 0] }],
 			[{ id: player.Id, onFloor: true }],
 		);
@@ -75,15 +75,15 @@ describe( "a camera looking straight up or down", () => {
 			+ "put (no NaN); strafing still works",
 		() => {
 			const { t, lastMove, stand } = Rig();
-			t.press( "KeyW" );
+			t.Press( "KeyW" );
 			stand();
 			stand();
 			const velocity = lastMove()!.velocity;
 			expect( velocity.every( Number.isFinite ) ).toBe( true );
 			expect( Math.hypot( velocity[0]!, velocity[2]! ) ).toBeCloseTo( 0 );
 
-			t.release( "KeyW" );
-			t.press( "KeyD" );
+			t.Release( "KeyW" );
+			t.Press( "KeyD" );
 			stand();
 			stand();
 			expect( lastMove()!.velocity[0] ).toBeGreaterThan( 0 );
@@ -93,7 +93,7 @@ describe( "a camera looking straight up or down", () => {
 	it( "noclip: W flies straight up", () => {
 		const { t, player, lastMove, stand } = Rig();
 		player.GetComponent( MoverComponent )!.SetNoclip( true );
-		t.press( "KeyW" );
+		t.Press( "KeyW" );
 		stand();
 		expect( lastMove()!.velocity[1] )
 			.toBeCloseTo( player.GetComponent( MoverComponent )!.NoclipSpeed );

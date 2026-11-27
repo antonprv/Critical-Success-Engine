@@ -46,7 +46,7 @@ describe(
 			t.input.CapturePlayerInput = true;
 			const shoot = (): void => {
 				t.input.Handle( { kind: InputEvtType.PointerDown, button: 0 } );
-				t.frame();
+				t.Frame();
 				t.input.Handle( { kind: InputEvtType.PointerUp, button: 0 } );
 				t.world.FlushLifecycle();
 			};
@@ -59,15 +59,15 @@ describe(
 			+ "only when it changes",
 			() => {
 				const { t, shoot } = Game();
-				t.frame();
+				t.Frame();
 				expect( UiCommands )
 					.toEqual(
 						[{ op: "show", id: "FirstPersonHud" }, shots( 0 )],
 					);
-				t.frame();
+				t.Frame();
 				expect( UiCommands ).toHaveLength( 2 );
 				shoot();
-				t.frame();
+				t.Frame();
 				expect( UiCommands.at( -1 ) ).toEqual( shots( 1 ) );
 			},
 		);
@@ -78,7 +78,7 @@ describe(
 			+ "HUD, and a HUD never drawn has nothing to hide",
 			() => {
 				const { t, hud } = Game( false );
-				t.frame();
+				t.Frame();
 				expect( UiCommands )
 					.toEqual(
 						[{ op: "show", id: "FirstPersonHud" }, shots( 0 )],

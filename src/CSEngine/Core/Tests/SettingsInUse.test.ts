@@ -44,13 +44,13 @@ describe( "the general settings in the engine's camera", () => {
 			t.input.Handle(
 				{ kind: InputEvtType.PointerMove, dx: 10, dy: -10 },
 			);
-			t.frame();
+			t.Frame();
 			expect( [camera.Yaw, camera.Pitch] ).toEqual( [-2, 2] );
 			t.engine.Settings.Set( "InvertLook", true );
 			t.input.Handle(
 				{ kind: InputEvtType.PointerMove, dx: 0, dy: -10 },
 			);
-			t.frame();
+			t.Frame();
 			expect( camera.Pitch ).toBe( 0 ); // the same push, the other way
 		},
 	);
@@ -61,7 +61,7 @@ describe( "the general settings in the engine's camera", () => {
 		t.input.Handle(
 			{ kind: InputEvtType.Gamepad, buttons: [], axes: [0, 0, 1, 0] },
 		);
-		t.frame();
+		t.Frame();
 		expect( camera.Yaw ).toBeCloseTo( -100 * 2 * t.time.Delta );
 	} );
 } );
@@ -73,10 +73,10 @@ describe( "each template's own settings", () => {
 			Ent( "Camera", [Comp( CameraComponent ), Comp( ViewSettings )] ),
 		).GetComponent( CameraComponent )!;
 		t.world.FlushLifecycle();
-		t.frame();
+		t.Frame();
 		expect( camera.FovDegrees ).toBe( 70 );
 		t.engine.Settings.Set( "FieldOfView", 90 );
-		t.frame();
+		t.Frame();
 		expect( camera.FovDegrees ).toBe( 90 );
 		expect(
 			t.engine.Settings.Definitions.find(
@@ -87,7 +87,7 @@ describe( "each template's own settings", () => {
 		// no camera on its entity: nothing to set, and no error
 		lonely.world.Spawn( Ent( "Rig", [Comp( ViewSettings )] ) );
 		lonely.world.FlushLifecycle();
-		expect( () => lonely.frame() ).not.toThrow();
+		expect( () => lonely.Frame() ).not.toThrow();
 	} );
 
 	it(
@@ -105,13 +105,13 @@ describe( "each template's own settings", () => {
 			).GetComponent( CameraComponent )!;
 			t.world.FlushLifecycle();
 			t.engine.Settings.Set( "CameraDistance", 7 );
-			t.frame();
+			t.Frame();
 			expect( camera.ArmLength ).toBe( 7 );
 			const lonely = MakeEngine();
 			// no camera on its entity: nothing to set, and no error
 			lonely.world.Spawn( Ent( "Rig", [Comp( CameraDistance )] ) );
 			lonely.world.FlushLifecycle();
-			expect( () => lonely.frame() ).not.toThrow();
+			expect( () => lonely.Frame() ).not.toThrow();
 		},
 	);
 
