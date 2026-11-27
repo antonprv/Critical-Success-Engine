@@ -1,93 +1,93 @@
-import type { ScenePlacement, WorldCatalog, WorldEntityAddress } from "../../WorldData/Source/Index.ts";
+import type { FScenePlacement, IWorldCatalog, FWorldEntityAddress } from "../../WorldData/Source/Index.ts";
 
-export interface WorldInstanceAddress {
+export interface FWorldInstanceAddress {
 	readonly locationId: string;
 	readonly instanceId: string;
 }
 
-export interface WorldInstanceContext extends WorldInstanceAddress {
+export interface FWorldInstanceContext extends FWorldInstanceAddress {
 	/** Basis of placement.position and placement.rotation. */
 	readonly coordinateVersion?: 1 | 2;
-	readonly placement: Readonly<ScenePlacement>;
+	readonly placement: Readonly<FScenePlacement>;
 	readonly generation: number;
 	readonly signal: AbortSignal;
 }
 
-export interface ActiveWorldInstance<T> {
+export interface IActiveWorldInstance<T> {
 	readonly value: T;
 	/** Release only this generation's resources. Must support retry on failure. */
 	release(): void | Promise<void>;
 }
 
 /** Activation owns cleanup of partial allocations if it rejects. */
-export type WorldInstanceActivator<T> =
-	(context: WorldInstanceContext) => ActiveWorldInstance<T> | Promise<ActiveWorldInstance<T>>;
+export type TWorldInstanceActivator<T> =
+	(context: FWorldInstanceContext) => IActiveWorldInstance<T> | Promise<IActiveWorldInstance<T>>;
 
-export interface PreparedWorldResources {
+export interface IPreparedWorldResources {
 	/** Release only this generation's resources. Failed releases may be retried. */
 	release(): void | Promise<void>;
 }
 
 /** On rejection, the preparer owns cleanup of any partial allocations. */
-export type WorldInstancePreparer =
-	(context: WorldInstanceContext) => PreparedWorldResources | Promise<PreparedWorldResources>;
+export type IWorldInstancePreparer =
+	(context: FWorldInstanceContext) => IPreparedWorldResources | Promise<IPreparedWorldResources>;
 
 interface InstanceState<T> {
 	readonly controller: AbortController;
-	readonly activation: Promise<ActiveWorldInstance<T>>;
-	active?: ActiveWorldInstance<T>;
-	readonly resources: PreparedWorldResources[];
+	readonly activation: Promise<IActiveWorldInstance<T>>;
+	active?: IActiveWorldInstance<T>;
+	readonly resources: IPreparedWorldResources[];
 	retiring: boolean;
 	retirement?: Promise<void>;
 }
 
 /** Owns live instances; authored addresses stay available in the catalog. */
 export class WorldRuntime<T> {
-	public readonly catalog: WorldCatalog;
-	private readonly _activate: WorldInstanceActivator<T>;
-	private readonly _preparers: readonly WorldInstancePreparer[];
+	public readonly catalog: IWorldCatalog;
+	private readonly _activate: TWorldInstanceActivator<T>;
+	private readonly _preparers: readonly IWorldInstancePreparer[];
 	private readonly _instances = new Map<string, InstanceState<T>>();
 	private _generation = 0;
 
 	public constructor(
-		catalog: WorldCatalog,
-		activate: WorldInstanceActivator<T>,
-		prepare?: WorldInstancePreparer | readonly WorldInstancePreparer[],
+		catalog: IWorldCatalog,
+		activate: TWorldInstanceActivator<T>,
+		prepare?: IWorldInstancePreparer | readonly IWorldInstancePreparer[],
 	) {
 		this.catalog = catalog;
 		this._activate = activate;
 		this._preparers = typeof prepare === "function" ? [prepare] : [...(prepare ?? [])];
 	}
 
-	public FindEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
+	public FindEntity( address: FWorldEntityAddress ): Readonly<FScenePlacement> | undefined {
 		return this.findEntity(address);
 	}
 
-	public GetActive( address: WorldInstanceAddress ): T | undefined {
+	public GetActive( address: FWorldInstanceAddress ): T | undefined {
 		return this.getActive(address);
 	}
 
-	public Load( address: WorldInstanceAddress ): Promise<T> {
+	public Load( address: FWorldInstanceAddress ): Promise<T> {
 		return this.load(address);
 	}
 
-	public Unload( address: WorldInstanceAddress ): Promise<void> {
+	public Unload( address: FWorldInstanceAddress ): Promise<void> {
 		return this.unload(address);
 	}
 
 	/** @deprecated Use FindEntity. */
-	public findEntity( address: WorldEntityAddress ): Readonly<ScenePlacement> | undefined {
+	public findEntity( address: FWorldEntityAddress ): Readonly<FScenePlacement> | undefined {
 		return this.catalog.findEntity(address);
 	}
 
 	/** @deprecated Use GetActive. */
-	public getActive( address: WorldInstanceAddress ): T | undefined {
+	public getActive( address: FWorldInstanceAddress ): T | undefined {
 		const state = this._instances.get(this.KeyInternal(address));
 		return state?.retiring ? undefined : state?.active?.value;
 	}
 
 	/** @deprecated Use Load. */
-	public async load( address: WorldInstanceAddress ): Promise<T> {
+	public async load( address: FWorldInstanceAddress ): Promise<T> {
 		const { locationId, instanceId } = address;
 		const key = this.KeyInternal(address);
 		const existing = this._instances.get(key);
@@ -103,7 +103,7 @@ export class WorldRuntime<T> {
 	}
 
 	/** @deprecated Use Unload. */
-	public unload( address: WorldInstanceAddress ): Promise<void> {
+	public unload( address: FWorldInstanceAddress ): Promise<void> {
 		const key = this.KeyInternal(address);
 		const state = this._instances.get(key);
 		if (!state) {
@@ -135,7 +135,7 @@ export class WorldRuntime<T> {
 			throw new Error(`Unknown world instance "${locationId}/${instanceId}"`);
 		}
 		const controller = new AbortController();
-		const context: WorldInstanceContext = Object.freeze({
+		const context: FWorldInstanceContext = Object.freeze({
 			locationId, instanceId, placement, coordinateVersion: this.catalog.coordinateVersion ?? 1,
 			generation: ++this._generation,
 			signal: controller.signal,
@@ -173,9 +173,27 @@ export class WorldRuntime<T> {
 		return state;
 	}
 
-	private KeyInternal( { locationId, instanceId }: WorldInstanceAddress ): string {
+	private KeyInternal( { locationId, instanceId }: FWorldInstanceAddress ): string {
 		return JSON.stringify([locationId, instanceId]);
 	}
 }
 
 export { WorldRuntime as CSWorldRuntime };
+
+/** @deprecated Use FWorldInstanceAddress. */
+export type { FWorldInstanceAddress as WorldInstanceAddress };
+
+/** @deprecated Use FWorldInstanceContext. */
+export type { FWorldInstanceContext as WorldInstanceContext };
+
+/** @deprecated Use IActiveWorldInstance. */
+export type { IActiveWorldInstance as ActiveWorldInstance };
+
+/** @deprecated Use TWorldInstanceActivator. */
+export type { TWorldInstanceActivator as WorldInstanceActivator };
+
+/** @deprecated Use IPreparedWorldResources. */
+export type { IPreparedWorldResources as PreparedWorldResources };
+
+/** @deprecated Use IWorldInstancePreparer. */
+export type { IWorldInstancePreparer as WorldInstancePreparer };

@@ -8,18 +8,18 @@ import {
 import {
 	PhysBodyType,
 } from "../../../../Core/Source/Workers/Common/CommonEnums.ts";
-import type { WorldInstanceContext, WorldInstancePreparer } from "./Index.ts";
+import type { FWorldInstanceContext, IWorldInstancePreparer } from "./Index.ts";
 
 type StaticBody = SpawnBodyArgs & { bodyType: PhysBodyType.Static };
 
 type CollisionService = Pick<PhysicsService, "Failed" | "RemoveBody" | "Sync">;
-type BodyResolver = ( context: WorldInstanceContext ) => readonly StaticBody[];
+type BodyResolver = ( context: FWorldInstanceContext ) => readonly StaticBody[];
 
 /** Prepare version-1 world-space collision for existing resolvers. */
 export function CreateWorldCollisionPreparer(
 	physics: CollisionService & Pick<PhysicsService, "SpawnLegacyBody">,
 	resolveBodies: BodyResolver,
-): WorldInstancePreparer {
+): IWorldInstancePreparer {
 	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnLegacyBody( body ) );
 }
 
@@ -27,13 +27,13 @@ export function CreateWorldCollisionPreparer(
 export function CreateNativeWorldCollisionPreparer(
 	physics: CollisionService & Pick<PhysicsService, "SpawnBody">,
 	resolveBodies: BodyResolver,
-): WorldInstancePreparer {
+): IWorldInstancePreparer {
 	return CollisionPreparer( physics, resolveBodies, body => physics.SpawnBody( body ) );
 }
 
 function CollisionPreparer(
 	physics: CollisionService, resolveBodies: BodyResolver, spawn: ( body: StaticBody ) => void,
-): WorldInstancePreparer {
+): IWorldInstancePreparer {
 	const sync = async () => {
 		if ( !await WithTimeout( physics.Sync(), 10_000 ) ) {
 			throw new Error(

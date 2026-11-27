@@ -1,42 +1,42 @@
 /** An address used by saves and tools independently of the loaded entities. */
-export interface WorldEntityAddress {
+export interface FWorldEntityAddress {
 	locationId: string;
 	instanceId: string;
 	localEntityId: string;
 }
 
-export interface ScenePlacement {
+export interface FScenePlacement {
 	id: string;
 	sceneId: string;
 	position: readonly [number, number, number];
 	rotation: readonly [number, number, number, number];
 }
 
-export interface TransitionAnchorSource {
+export interface FTransitionAnchorSource {
 	readonly id: string;
 	readonly position: readonly [number, number, number];
 	readonly radius: number;
 }
 
-export interface LevelSource {
+export interface FLevelSource {
 	/** Version 1 uses legacy Y-up coordinates. Version 2 uses Blender Z-up coordinates. */
 	version: 1 | 2;
 	id: string;
-	instances: readonly ScenePlacement[];
-	anchors?: readonly TransitionAnchorSource[];
+	instances: readonly FScenePlacement[];
+	anchors?: readonly FTransitionAnchorSource[];
 }
 
-export interface WorldSource extends LevelSource {
+export interface FWorldSource extends FLevelSource {
 	levelIds: readonly string[];
 }
 
 export {
 	BuildSceneIndex,
 	CreateWorldCatalog,
-	type SceneIdentitySource,
-	type SceneIndexEntry,
-	type WorldCatalog,
-	type WorldCatalogInput,
+	type FSceneIdentitySource,
+	type FSceneIndexEntry,
+	type IWorldCatalog,
+	type FWorldCatalogInput,
 } from "./WorldCatalog.ts";
 
 function RecordAt( value: unknown, path: string ): Record<string, unknown> {
@@ -80,7 +80,7 @@ function Unique<T>( items: readonly T[], key: (item: T) => string, path: string 
 	return items;
 }
 
-function ParsePlacement( value: unknown, path: string ): ScenePlacement {
+function ParsePlacement( value: unknown, path: string ): FScenePlacement {
 	const record = RecordAt(value, path);
 	for (const key of Object.keys(record)) {
 		if (!["id", "sceneId", "position", "rotation"].includes(key)) {
@@ -119,7 +119,7 @@ function ReadSource( text: string, path: string, fields: readonly string[] ): Re
 	return source;
 }
 
-function ParseAnchor( value: unknown, path: string ): TransitionAnchorSource {
+function ParseAnchor( value: unknown, path: string ): FTransitionAnchorSource {
 	const record = RecordAt(value, path);
 	for (const key of Object.keys(record)) {
 		if (!["id", "position", "radius"].includes(key)) {
@@ -134,7 +134,7 @@ function ParseAnchor( value: unknown, path: string ): TransitionAnchorSource {
 	return { id: IdAt(record["id"], `${path}.id`), position: [x!, y!, z!], radius };
 }
 
-function ReadLocation( source: Record<string, unknown>, path: string ): LevelSource {
+function ReadLocation( source: Record<string, unknown>, path: string ): FLevelSource {
 	const itemsPath = `${path}.instances`;
 	const anchorsPath = `${path}.anchors`;
 	const anchors = "anchors" in source ? Unique(
@@ -144,7 +144,7 @@ function ReadLocation( source: Record<string, unknown>, path: string ): LevelSou
 		(item) => item.id, anchorsPath,
 	) : undefined;
 	return {
-		version: source["version"] as LevelSource["version"],
+		version: source["version"] as FLevelSource["version"],
 		id: IdAt(source["id"], `${path}.id`),
 		...(anchors && { anchors }),
 		instances: Unique(
@@ -160,12 +160,12 @@ function ReadLocation( source: Record<string, unknown>, path: string ): LevelSou
 const LocationFields = ["version", "id", "instances", "anchors"];
 
 /** Decode an authoring level without invoking scene code or converting its coordinates. */
-export function ReadLevelSource( text: string, path = ".cselevel" ): LevelSource {
+export function ReadLevelSource( text: string, path = ".cselevel" ): FLevelSource {
 	return ReadLocation(ReadSource(text, path, LocationFields), path);
 }
 
 /** Decode an authoring world and its referenced locations. */
-export function ReadWorldSource( text: string, path = ".cseworld" ): WorldSource {
+export function ReadWorldSource( text: string, path = ".cseworld" ): FWorldSource {
 	const source = ReadSource(text, path, [...LocationFields, "levelIds"]);
 	const levelsPath = `${path}.levelIds`;
 	return {
@@ -179,3 +179,18 @@ export function ReadWorldSource( text: string, path = ".cseworld" ): WorldSource
 		),
 	};
 }
+
+/** @deprecated Use FWorldEntityAddress. */
+export type { FWorldEntityAddress as WorldEntityAddress };
+
+/** @deprecated Use FScenePlacement. */
+export type { FScenePlacement as ScenePlacement };
+
+/** @deprecated Use FTransitionAnchorSource. */
+export type { FTransitionAnchorSource as TransitionAnchorSource };
+
+/** @deprecated Use FLevelSource. */
+export type { FLevelSource as LevelSource };
+
+/** @deprecated Use FWorldSource. */
+export type { FWorldSource as WorldSource };

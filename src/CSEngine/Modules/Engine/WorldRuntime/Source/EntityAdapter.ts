@@ -16,25 +16,25 @@ import {
 } from "../../../../Core/Source/Engine/Scenes/SceneCoordinates.ts";
 import {
 	BuildSceneIndex,
-	type WorldEntityAddress,
+	type FWorldEntityAddress,
 } from "../../WorldData/Source/Index.ts";
-import type { WorldInstanceActivator, WorldInstanceContext } from "./Index.ts";
+import type { TWorldInstanceActivator, FWorldInstanceContext } from "./Index.ts";
 
-export interface WorldEntityInstance {
+export interface FWorldEntityInstance {
 	find( localEntityId: string ): Entity | undefined;
 }
 
 /** Reads saved scene-local positions in the Blender basis. */
-export type WorldEntityPositionReader = (
-	address: Readonly<WorldEntityAddress>,
+export type IWorldEntityPositionReader = (
+	address: Readonly<FWorldEntityAddress>,
 ) => readonly [number, number, number] | undefined;
 
 /** Resolve instance poses in the Blender basis for ECS and collision. */
 export function CreateWorldEntityPlacement(
 	{ locationId, instanceId, placement, coordinateVersion }:
-	Pick<WorldInstanceContext, "locationId" | "instanceId" | "placement"
+	Pick<FWorldInstanceContext, "locationId" | "instanceId" | "placement"
 			| "coordinateVersion">,
-	readPosition?: WorldEntityPositionReader,
+	readPosition?: IWorldEntityPositionReader,
 ) {
 	const origin = Vec3.FromTuple(
 		coordinateVersion === 2 ? placement.position
@@ -74,8 +74,8 @@ export function CreateWorldEntityPlacement(
 export function CreateWorldEntityActivator(
 	world: EntityWorld,
 	resolveScene: ( sceneId: string ) => SceneManifest | undefined,
-	readPosition?: WorldEntityPositionReader,
-): WorldInstanceActivator<WorldEntityInstance> {
+	readPosition?: IWorldEntityPositionReader,
+): TWorldInstanceActivator<FWorldEntityInstance> {
 	return ( context ) => {
 		const { placement, signal } = context;
 		const source = resolveScene( placement.sceneId );
@@ -121,3 +121,9 @@ export function CreateWorldEntityActivator(
 		};
 	};
 }
+
+/** @deprecated Use FWorldEntityInstance. */
+export type { FWorldEntityInstance as WorldEntityInstance };
+
+/** @deprecated Use IWorldEntityPositionReader. */
+export type { IWorldEntityPositionReader as WorldEntityPositionReader };
