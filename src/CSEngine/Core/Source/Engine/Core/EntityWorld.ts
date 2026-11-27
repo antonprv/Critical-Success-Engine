@@ -17,7 +17,7 @@ import {
 import { Transform } from "./Transform";
 import { TransformStore } from "./TransformStore";
 
-type Hook = ( component: Component ) => void;
+type FEntityHook = ( component: Component ) => void;
 
 /** The hooks the world runs every frame (their order: HookFlags'). */
 const Hooks = [
@@ -28,7 +28,7 @@ const Hooks = [
 	"OnPhysicsUpdate",
 ] as const;
 
-type HookName = typeof Hooks[number];
+type FEntityHookName = typeof Hooks[number];
 
 /**
  * Which of the per-frame hooks a class of component has of its own (not
@@ -340,7 +340,7 @@ export class EntityWorld {
 
 	//#region Hook drivers
 
-	private ForEachComponentInternal( hook: Hook, name: HookName ): void {
+	private ForEachComponentInternal( hook: FEntityHook, name: FEntityHookName ): void {
 		const index = Hooks.indexOf( name );
 		// gathered before the pass: what it spawns waits for the next one
 		const components = this._hooked[index] ??= this.HookedInternal( index );
@@ -468,7 +468,7 @@ export class EntityWorld {
 	private static RunInternal(
 		component: Component,
 		hookName: string,
-		hook: Hook,
+		hook: FEntityHook,
 	): void {
 		try {
 			hook( component );

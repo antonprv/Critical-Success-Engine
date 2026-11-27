@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EventHub, type EventMap } from "./EventHub";
+import { EventHub, type FEventMap } from "./EventHub";
 
 export interface FControlOptions {
 	Enabled?: boolean;
@@ -19,7 +19,7 @@ export type FControlEvents = {
  * State and events every control shares. Controllers hold all of a control's state as plain fields and flags, so
  * code can read and change it directly; the Vue components only draw it and forward DOM input.
  */
-export abstract class ControlBase<E extends EventMap = FControlEvents> {
+export abstract class ControlBase<E extends FEventMap = FControlEvents> {
 	public readonly Events = new EventHub<E & FControlEvents>();
 
 	private _enabled: boolean;

@@ -2,22 +2,22 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Event name -> argument list. */
-export type EventMap = Record<string, unknown[]>;
+export type FEventMap = Record<string, unknown[]>;
 
-type AnyHandler = ( ...args: unknown[] ) => void;
+type FEventHandler = ( ...args: unknown[] ) => void;
 
 /**
  * Typed publish/subscribe. Every toolkit controller exposes one as `Events`.
  */
-export class EventHub<E extends EventMap> {
-	private readonly _handlers = new Map<keyof E, AnyHandler[]>();
+export class EventHub<E extends FEventMap> {
+	private readonly _handlers = new Map<keyof E, FEventHandler[]>();
 
 	/** Subscribes and returns the function that unsubscribes. */
 	public On<K extends keyof E>(
 		event: K,
 		handler: ( ...args: E[K] ) => void,
 	): () => void {
-		const stored = handler as unknown as AnyHandler;
+		const stored = handler as unknown as FEventHandler;
 		const list = this._handlers.get( event ) ?? [];
 		list.push( stored );
 		this._handlers.set( event, list );
@@ -78,3 +78,6 @@ export class CancelableEvent {
 		this.bIsCanceled = true;
 	}
 }
+
+/** @deprecated Use FEventMap. */
+export type { FEventMap as EventMap };
