@@ -53,7 +53,7 @@ namespace CSPhysics.Trees
 				//Note that we create per-thread refinement candidates. That's because candidates are found during the multithreaded refit and mark phase, and 
 				//we don't want to spend the time doing sync work. The candidates are then pruned down to a target single target set for the refine pass.
 				pool.Take( threadDispatcher.ThreadCount, out RefinementCandidates );
-				Tree.GetRefitAndMarkTuning( out MaximumSubtrees, out var estimatedRefinementCandidateCount, out RefinementLeafCountThreshold );
+				Tree.GetRefitAndMarkTuningInternal( out MaximumSubtrees, out var estimatedRefinementCandidateCount, out RefinementLeafCountThreshold );
 				//Note that the number of refit nodes is not necessarily bound by MaximumSubtrees. It is just a heuristic estimate. Resizing has to be supported.
 				RefitNodes = new QuickList<int>( MaximumSubtrees, pool );
 				//Note that we haven't rigorously guaranteed a refinement count maximum, so it's possible that the workers will need to resize the per-thread refinement candidate lists.
@@ -65,7 +65,7 @@ namespace CSPhysics.Trees
 				int multithreadingLeafCountThreshold = Tree.LeafCount / ( threadDispatcher.ThreadCount * 2 );
 				if ( multithreadingLeafCountThreshold < RefinementLeafCountThreshold )
 					multithreadingLeafCountThreshold = RefinementLeafCountThreshold;
-				CollectNodesForMultithreadedRefit( 0, multithreadingLeafCountThreshold, ref RefitNodes, RefinementLeafCountThreshold, ref RefinementCandidates[ 0 ],
+				CollectNodesForMultithreadedRefitInternal( 0, multithreadingLeafCountThreshold, ref RefitNodes, RefinementLeafCountThreshold, ref RefinementCandidates[ 0 ],
 					pool, threadDispatcher.WorkerPools[ 0 ] );
 
 				RefitNodeIndex = -1;
@@ -87,7 +87,7 @@ namespace CSPhysics.Trees
 				{
 					refinementCandidatesCount += RefinementCandidates[ i ].Count;
 				}
-				Tree.GetRefineTuning( frameIndex, refinementCandidatesCount, refineAggressivenessScale, RefitCostChange,
+				Tree.GetRefineTuningInternal( frameIndex, refinementCandidatesCount, refineAggressivenessScale, RefitCostChange,
 					out var targetRefinementCount, out var period, out var offset );
 				RefinementTargets = new QuickList<int>( targetRefinementCount, pool );
 
@@ -159,7 +159,7 @@ namespace CSPhysics.Trees
 				CleanUpForRefitAndRefine( pool );
 			}
 
-			void CollectNodesForMultithreadedRefit( int nodeIndex,
+			void CollectNodesForMultithreadedRefitInternal( int nodeIndex,
 				int multithreadingLeafCountThreshold, ref QuickList<int> refitAndMarkTargets,
 				int refinementLeafCountThreshold, ref QuickList<int> refinementCandidates, BufferPool pool, BufferPool threadPool )
 			{
@@ -182,7 +182,7 @@ namespace CSPhysics.Trees
 							{
 								//It's possible that a wavefront node is this high in the tree, so it has to be captured here because the postpass won't find it.
 								refinementCandidates.Add( child.Index, threadPool );
-								//Encoding the child index tells the thread to use RefitAndMeasure instead of RefitAndMark since this was a wavefront node.
+								//Encoding the child index tells the thread to use RefitAndMeasureInternal instead of RefitAndMarkInternal since this was a wavefront node.
 								refitAndMarkTargets.Add( Encode( child.Index ), pool );
 							}
 							else
@@ -192,7 +192,7 @@ namespace CSPhysics.Trees
 						}
 						else
 						{
-							CollectNodesForMultithreadedRefit( child.Index, multithreadingLeafCountThreshold, ref refitAndMarkTargets, refinementLeafCountThreshold, ref refinementCandidates, pool, threadPool );
+							CollectNodesForMultithreadedRefitInternal( child.Index, multithreadingLeafCountThreshold, ref refitAndMarkTargets, refinementLeafCountThreshold, ref refinementCandidates, pool, threadPool );
 						}
 					}
 				}
@@ -204,7 +204,7 @@ namespace CSPhysics.Trees
 				bool shouldUseMark;
 				if ( nodeIndex < 0 )
 				{
-					//Node was already marked as a wavefront. Should proceed with a RefitAndMeasure instead of RefitAndMark.
+					//Node was already marked as a wavefront. Should proceed with a RefitAndMeasureInternal instead of RefitAndMarkInternal.
 					nodeIndex = Encode( nodeIndex );
 					shouldUseMark = false;
 				}
@@ -220,12 +220,12 @@ namespace CSPhysics.Trees
 				ref var childInParent = ref Unsafe.Add( ref parent.A, metanode.IndexInParent );
 				if ( shouldUseMark )
 				{
-					var costChange = Tree.RefitAndMark( ref childInParent, RefinementLeafCountThreshold, ref RefinementCandidates[ workerIndex ], threadPool );
+					var costChange = Tree.RefitAndMarkInternal( ref childInParent, RefinementLeafCountThreshold, ref RefinementCandidates[ workerIndex ], threadPool );
 					metanode.LocalCostChange = costChange;
 				}
 				else
 				{
-					var costChange = Tree.RefitAndMeasure( ref childInParent );
+					var costChange = Tree.RefitAndMeasureInternal( ref childInParent );
 					metanode.LocalCostChange = costChange;
 				}
 
@@ -356,7 +356,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		void CheckForRefinementOverlaps( int nodeIndex, ref QuickList<int> refinementTargets )
+		void CheckForRefinementOverlapsInternal( int nodeIndex, ref QuickList<int> refinementTargets )
 		{
 			ref var node = ref Nodes[ nodeIndex ];
 			ref var children = ref node.A;
@@ -371,7 +371,7 @@ namespace CSPhysics.Trees
 							Console.WriteLine( "Found a refinement target in the children of a refinement target." );
 					}
 
-					CheckForRefinementOverlaps( child.Index, ref refinementTargets );
+					CheckForRefinementOverlapsInternal( child.Index, ref refinementTargets );
 				}
 
 			}

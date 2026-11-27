@@ -6,7 +6,7 @@ namespace CSPhysics.Trees;
 
 partial struct Tree
 {
-	void SwapNodes( int indexA, int indexB )
+	void SwapNodesInternal( int indexA, int indexB )
 	{
 		ref var a = ref Nodes[ indexA ];
 		ref var b = ref Nodes[ indexB ];
@@ -90,7 +90,7 @@ partial struct Tree
 		return leftNodeCount;
 	}
 
-	void CacheOptimize( int nodeIndex, ref int nextIndex )
+	void CacheOptimizeInternal( int nodeIndex, ref int nextIndex )
 	{
 		ref var node = ref Nodes[ nodeIndex ];
 		ref var children = ref node.A;
@@ -102,10 +102,10 @@ partial struct Tree
 				Debug.Assert( nextIndex >= 0 && nextIndex < NodeCount,
 					"Swap target should be within the node set. If it's not, the initial node was probably not in global optimum position." );
 				if ( child.Index != nextIndex )
-					SwapNodes( child.Index, nextIndex );
+					SwapNodesInternal( child.Index, nextIndex );
 				Debug.Assert( child.Index != nextIndex );
 				++nextIndex;
-				CacheOptimize( child.Index, ref nextIndex );
+				CacheOptimizeInternal( child.Index, ref nextIndex );
 			}
 		}
 	}
@@ -125,13 +125,13 @@ partial struct Tree
 		}
 		var targetIndex = nodeIndex + 1;
 
-		CacheOptimize( nodeIndex, ref targetIndex );
+		CacheOptimizeInternal( nodeIndex, ref targetIndex );
 	}
 
 	private void CacheOptimizedLimitedSubtreeInternal( int sourceNodeIndex, int targetNodeIndex, int nodeOptimizationCount )
 	{
 		if ( sourceNodeIndex != targetNodeIndex )
-			SwapNodes( targetNodeIndex, sourceNodeIndex );
+			SwapNodesInternal( targetNodeIndex, sourceNodeIndex );
 		--nodeOptimizationCount;
 		if ( nodeOptimizationCount == 0 )
 			return;
@@ -177,7 +177,7 @@ partial struct Tree
 			return 0;
 		var targetNodeIndex = ComputeCacheOptimalLocation( startingNodeIndex );
 		if ( startingNodeIndex != targetNodeIndex )
-			SwapNodes( targetNodeIndex, startingNodeIndex );
+			SwapNodesInternal( targetNodeIndex, startingNodeIndex );
 
 		ref var startNode = ref Nodes[ targetNodeIndex ];
 		//Note minus 2: visiting the parent of the last node is sufficient to put the last node into position.
@@ -191,9 +191,9 @@ partial struct Tree
 
 			var targetLocationB = parentIndex + node.A.LeafCount;
 			if ( node.A.Index >= 0 && node.A.Index != targetLocationA )
-				SwapNodes( node.A.Index, targetLocationA );
+				SwapNodesInternal( node.A.Index, targetLocationA );
 			if ( node.B.Index >= 0 && node.B.Index != targetLocationB )
-				SwapNodes( node.B.Index, targetLocationB );
+				SwapNodesInternal( node.B.Index, targetLocationB );
 		}
 		return nodeCount;
 	}

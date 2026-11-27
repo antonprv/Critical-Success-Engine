@@ -10,7 +10,7 @@ namespace CSPhysics.Trees
 {
 	partial struct Tree
 	{
-		float RefitAndMeasure( ref NodeChild child )
+		float RefitAndMeasureInternal( ref NodeChild child )
 		{
 			ref var node = ref Nodes[ child.Index ];
 
@@ -22,12 +22,12 @@ namespace CSPhysics.Trees
 			ref var a = ref node.A;
 			if ( a.Index >= 0 )
 			{
-				childChange += RefitAndMeasure( ref a );
+				childChange += RefitAndMeasureInternal( ref a );
 			}
 			ref var b = ref node.B;
 			if ( b.Index >= 0 )
 			{
-				childChange += RefitAndMeasure( ref b );
+				childChange += RefitAndMeasureInternal( ref b );
 			}
 			BoundingBox.CreateMerged( a.Min, a.Max, b.Min, b.Max, out child.Min, out child.Max );
 
@@ -36,7 +36,7 @@ namespace CSPhysics.Trees
 
 		}
 
-		float RefitAndMark( ref NodeChild child, int leafCountThreshold, ref QuickList<int> refinementCandidates, BufferPool pool )
+		float RefitAndMarkInternal( ref NodeChild child, int leafCountThreshold, ref QuickList<int> refinementCandidates, BufferPool pool )
 		{
 			Debug.Assert( leafCountThreshold > 1 );
 
@@ -54,11 +54,11 @@ namespace CSPhysics.Trees
 				if ( a.LeafCount <= leafCountThreshold )
 				{
 					refinementCandidates.Add( a.Index, pool );
-					childChange += RefitAndMeasure( ref a );
+					childChange += RefitAndMeasureInternal( ref a );
 				}
 				else
 				{
-					childChange += RefitAndMark( ref a, leafCountThreshold, ref refinementCandidates, pool );
+					childChange += RefitAndMarkInternal( ref a, leafCountThreshold, ref refinementCandidates, pool );
 				}
 			}
 			ref var b = ref node.B;
@@ -67,11 +67,11 @@ namespace CSPhysics.Trees
 				if ( b.LeafCount <= leafCountThreshold )
 				{
 					refinementCandidates.Add( b.Index, pool );
-					childChange += RefitAndMeasure( ref b );
+					childChange += RefitAndMeasureInternal( ref b );
 				}
 				else
 				{
-					childChange += RefitAndMark( ref b, leafCountThreshold, ref refinementCandidates, pool );
+					childChange += RefitAndMarkInternal( ref b, leafCountThreshold, ref refinementCandidates, pool );
 				}
 			}
 
@@ -86,7 +86,7 @@ namespace CSPhysics.Trees
 
 		}
 
-		float RefitAndMark( int leafCountThreshold, ref QuickList<int> refinementCandidates, BufferPool pool )
+		float RefitAndMarkInternal( int leafCountThreshold, ref QuickList<int> refinementCandidates, BufferPool pool )
 		{
 			Debug.Assert( LeafCount > 2, "There's no reason to refit a tree with 2 or less elements. Nothing would happen." );
 
@@ -105,11 +105,11 @@ namespace CSPhysics.Trees
 						//The wavefront of internal nodes is defined by the transition from more than threshold to less than threshold.
 						//Since we don't traverse into these children, there is no need to check the parent's leaf count.
 						refinementCandidates.Add( child.Index, pool );
-						childChange += RefitAndMeasure( ref child );
+						childChange += RefitAndMeasureInternal( ref child );
 					}
 					else
 					{
-						childChange += RefitAndMark( ref child, leafCountThreshold, ref refinementCandidates, pool );
+						childChange += RefitAndMarkInternal( ref child, leafCountThreshold, ref refinementCandidates, pool );
 					}
 				}
 				BoundingBox.CreateMerged( child.Min, child.Max, merged.Min, merged.Max, out merged.Min, out merged.Max );
@@ -130,7 +130,7 @@ namespace CSPhysics.Trees
 		}
 
 
-		void ValidateRefineFlags( int index )
+		void ValidateRefineFlagsInternal( int index )
 		{
 			ref var metanode = ref Metanodes[ index ];
 			if ( metanode.RefineFlag != 0 )
@@ -142,12 +142,12 @@ namespace CSPhysics.Trees
 				ref var child = ref Unsafe.Add( ref children, i );
 				if ( child.Index >= 0 )
 				{
-					ValidateRefineFlags( child.Index );
+					ValidateRefineFlagsInternal( child.Index );
 				}
 			}
 		}
 
-		readonly void GetRefitAndMarkTuning( out int maximumSubtrees, out int estimatedRefinementCandidateCount, out int refinementLeafCountThreshold )
+		readonly void GetRefitAndMarkTuningInternal( out int maximumSubtrees, out int estimatedRefinementCandidateCount, out int refinementLeafCountThreshold )
 		{
 			maximumSubtrees = (int)( FMath.FastSqrt( LeafCount ) * 3 );
 			estimatedRefinementCandidateCount = ( LeafCount * 2 ) / maximumSubtrees;
@@ -155,7 +155,7 @@ namespace CSPhysics.Trees
 			refinementLeafCountThreshold = FMath.Min( LeafCount, maximumSubtrees );
 		}
 
-		readonly void GetRefineTuning( int frameIndex, int refinementCandidatesCount, float refineAggressivenessScale, float costChange,
+		readonly void GetRefineTuningInternal( int frameIndex, int refinementCandidatesCount, float refineAggressivenessScale, float costChange,
 			out int targetRefinementCount, out int refinementPeriod, out int refinementOffset )
 		{
 			if ( float.IsNaN( costChange ) || float.IsInfinity( costChange ) )
@@ -180,14 +180,14 @@ namespace CSPhysics.Trees
 			//Don't proceed if the tree has no refitting or refinement required. This also guarantees that any nodes that do exist have two children.
 			if ( LeafCount <= 2 )
 				return;
-			GetRefitAndMarkTuning( out int maximumSubtrees, out int estimatedRefinementCandidateCount, out int leafCountThreshold );
+			GetRefitAndMarkTuningInternal( out int maximumSubtrees, out int estimatedRefinementCandidateCount, out int leafCountThreshold );
 			var refinementCandidates = new QuickList<int>( estimatedRefinementCandidateCount, pool );
 
 			//Collect the refinement candidates.
-			var costChange = RefitAndMark( leafCountThreshold, ref refinementCandidates, pool );
+			var costChange = RefitAndMarkInternal( leafCountThreshold, ref refinementCandidates, pool );
 
 
-			GetRefineTuning( frameIndex, refinementCandidates.Count, refineAggressivenessScale, costChange, out int targetRefinementCount, out int period, out int offset );
+			GetRefineTuningInternal( frameIndex, refinementCandidates.Count, refineAggressivenessScale, costChange, out int targetRefinementCount, out int period, out int offset );
 
 
 			var refinementTargets = new QuickList<int>( targetRefinementCount, pool );
