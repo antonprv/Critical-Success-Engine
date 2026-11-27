@@ -5,7 +5,7 @@ import { SetPageConsole } from "../../Engine/Core/PageUi";
 import {
 	DevConsole,
 	EConsoleMode,
-	type TraceCapture,
+	type FTraceCapture,
 } from "../../Engine/Diagnostics/Console/DevConsole";
 import {
 	EncodeTrace,
@@ -276,7 +276,7 @@ export class DevConsoleBridge {
 		this.Console.Toggle();
 	}
 
-	private async SaveInternal( capture: TraceCapture, name: string ): Promise<string> {
+	private async SaveInternal( capture: FTraceCapture, name: string ): Promise<string> {
 		const resources = this._page.Resources?.().filter(
 			( resource ) => resource.Start + ( resource.Ms
 				?? 0 ) <= capture.Ended,

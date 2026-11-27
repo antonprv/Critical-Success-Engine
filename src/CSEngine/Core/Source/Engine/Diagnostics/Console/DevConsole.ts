@@ -2,18 +2,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ConsoleColors, ConsoleStats, type StatPanel,
+	ConsoleColors, ConsoleStats, type FStatPanel,
 } from "./ConsoleStats";
 import { RegisterConsoleCommands } from "./ConsoleCommands";
-import { ConsoleTrace, type ConsoleTraceHost } from "./ConsoleTrace";
+import { ConsoleTrace, type IConsoleTraceHost } from "./ConsoleTrace";
 import {
-	ConsoleManager, type ConsoleCompletion, type ConsoleOutput,
+	ConsoleManager, type FConsoleCompletion, type IConsoleOutput,
 } from "./ConsoleManager";
 
 export {
-	ConsoleColors, FormatBytes, type StatPanel, type StatRow,
+	ConsoleColors, FormatBytes, type FStatPanel, type FStatRow,
 } from "./ConsoleStats";
-export { FrameIntervals, type TraceCapture } from "./ConsoleTrace";
+export { FrameIntervals, type FTraceCapture } from "./ConsoleTrace";
 
 /**
  * Unreal's console states: closed; one input line at the bottom; the log over
@@ -28,7 +28,7 @@ export const enum EConsoleMode {
 /** The log keeps this many lines (BaseInput.ini's MaxScrollbackSize). */
 export const MaxScrollback = 1024;
 
-export interface DevConsoleHost extends ConsoleTraceHost {
+export interface IDevConsoleHost extends IConsoleTraceHost {
 	/**
 	 * obj gc: a full collection where the host can ask for one (the desktop's
 	 * DevTools link).
@@ -58,11 +58,11 @@ export class DevConsole {
 
 	private readonly _recording: ConsoleTrace;
 
-	private readonly _output: ConsoleOutput = {
+	private readonly _output: IConsoleOutput = {
 		Log: ( line ) => this.Log( line ),
 	};
 
-	public constructor( private readonly _host: DevConsoleHost ) {
+	public constructor( private readonly _host: IDevConsoleHost ) {
 		this._stats = new ConsoleStats( _host, this.Manager );
 		this._recording = new ConsoleTrace( _host, () => this.ChangedInternal() );
 		RegisterConsoleCommands(
@@ -127,7 +127,7 @@ export class DevConsole {
 		this.ChangedInternal();
 	}
 
-	public Complete( input: string ): ConsoleCompletion[] {
+	public Complete( input: string ): FConsoleCompletion[] {
 		return this.Manager.Complete( input );
 	}
 
@@ -141,7 +141,7 @@ export class DevConsole {
 		this.ChangedInternal();
 	}
 
-	public Panels(): StatPanel[] {
+	public Panels(): FStatPanel[] {
 		return this._stats.Panels();
 	}
 
@@ -156,7 +156,7 @@ export class DevConsole {
 		}
 	}
 
-	private StatInternal( args: string[], output: ConsoleOutput ): void {
+	private StatInternal( args: string[], output: IConsoleOutput ): void {
 		const name = ( args[0] ?? "" ).toLowerCase();
 
 		if ( name === "startfile" ) {
@@ -173,3 +173,6 @@ export class DevConsole {
 
 /** @deprecated Use EConsoleMode. */
 export { EConsoleMode as ConsoleMode };
+
+/** @deprecated Use IDevConsoleHost. */
+export type { IDevConsoleHost as DevConsoleHost };

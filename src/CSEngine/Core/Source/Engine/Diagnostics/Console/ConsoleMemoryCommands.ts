@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ConsoleManager, ConsoleOutput } from "./ConsoleManager";
+import type { ConsoleManager, IConsoleOutput } from "./ConsoleManager";
 import { FormatBytes } from "./ConsoleStats";
-import type { DevConsoleHost } from "./DevConsole";
+import type { IDevConsoleHost } from "./DevConsole";
 
-type MemoryCommandHost = Pick<DevConsoleHost, "Hub" | "CollectGarbage">;
+type IMemoryCommandHost = Pick<IDevConsoleHost, "Hub" | "CollectGarbage">;
 
 export function RegisterMemoryCommands(
-	manager: ConsoleManager, host: MemoryCommandHost,
+	manager: ConsoleManager, host: IMemoryCommandHost,
 ): void {
 	manager.AddCommand( {
 		Name: "MemReport",
@@ -37,7 +37,7 @@ export function RegisterMemoryCommands(
 }
 
 async function MemReport(
-	host: MemoryCommandHost, output: ConsoleOutput,
+	host: IMemoryCommandHost, output: IConsoleOutput,
 ): Promise<void> {
 	output.Log( "MemReport: begin" );
 	for ( const { Thread, Gauges } of await host.Hub.Memory() ) {
@@ -53,7 +53,7 @@ async function MemReport(
 }
 
 async function CollectGarbage(
-	host: MemoryCommandHost, output: ConsoleOutput,
+	host: IMemoryCommandHost, output: IConsoleOutput,
 ): Promise<void> {
 	const collected = await host.CollectGarbage?.() ?? false;
 

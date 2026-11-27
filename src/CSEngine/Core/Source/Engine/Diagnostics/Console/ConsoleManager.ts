@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** What a command writes back: lines of the console's log. */
-export interface ConsoleOutput {
+export interface IConsoleOutput {
 	Log( line: string ): void;
 }
 
@@ -10,7 +10,7 @@ export interface ConsoleOutput {
  * A command: `stat fps`, `trace.start` - its arguments are the words after its
  * name.
  */
-export interface ConsoleCommand {
+export interface FConsoleCommand {
 	Name: string;
 	Help: string;
 	/**
@@ -19,14 +19,14 @@ export interface ConsoleCommand {
 	 * `stat fps`.
 	 */
 	Arguments?: readonly { Name: string; Help: string; }[];
-	Execute( args: string[], output: ConsoleOutput ): void;
+	Execute( args: string[], output: IConsoleOutput ): void;
 }
 
 /**
  * A console variable: `t.MaxFPS` shows it, `t.MaxFPS 120` sets it, `t.MaxFPS ?`
  * explains it.
  */
-export interface ConsoleVariable {
+export interface FConsoleVariable {
 	Name: string;
 	Help: string;
 	Value: string;
@@ -41,7 +41,7 @@ export interface ConsoleVariable {
 }
 
 /** One line of the completion list under the input line. */
-export interface ConsoleCompletion {
+export interface FConsoleCompletion {
 	/** What the input line becomes when it is picked. */
 	Command: string;
 	Help: string;
@@ -54,9 +54,9 @@ export interface ConsoleCompletion {
  * several commands go in one line separated by `|`. Names ignore case.
  */
 export class ConsoleManager {
-	private readonly _commands = new Map<string, ConsoleCommand>();
+	private readonly _commands = new Map<string, FConsoleCommand>();
 
-	private readonly _variables = new Map<string, ConsoleVariable>();
+	private readonly _variables = new Map<string, FConsoleVariable>();
 
 	private readonly _history: string[] = [];
 
@@ -71,7 +71,7 @@ export class ConsoleManager {
 		return this._history;
 	}
 
-	public AddCommand( command: ConsoleCommand ): void {
+	public AddCommand( command: FConsoleCommand ): void {
 		this._commands.set( command.Name.toLowerCase(), command );
 	}
 
@@ -85,15 +85,15 @@ export class ConsoleManager {
 	 * Value.
 	 */
 	public AddVariable(
-		variable: Omit<ConsoleVariable, "SetBy">,
-	): ConsoleVariable {
+		variable: Omit<FConsoleVariable, "SetBy">,
+	): FConsoleVariable {
 		const added = { ...variable, SetBy: "Constructor" };
 
 		this._variables.set( variable.Name.toLowerCase(), added );
 		return added;
 	}
 
-	public Variable( name: string ): ConsoleVariable | undefined {
+	public Variable( name: string ): FConsoleVariable | undefined {
 		return this._variables.get( name.toLowerCase() );
 	}
 
@@ -125,7 +125,7 @@ export class ConsoleManager {
 	 * Runs a line as the console does: echoes it, runs each `|` part, logs what
 	 * they say.
 	 */
-	public Execute( line: string, output: ConsoleOutput ): void {
+	public Execute( line: string, output: IConsoleOutput ): void {
 		const trimmed = line.trim();
 
 		if ( trimmed === "" ) {
@@ -146,7 +146,7 @@ export class ConsoleManager {
 	 * stat` finds `stat fps`), commands that start with it first; with nothing
 	 * typed, the history, newest first.
 	 */
-	public Complete( input: string ): ConsoleCompletion[] {
+	public Complete( input: string ): FConsoleCompletion[] {
 		const typed = input.trim().toLowerCase();
 
 		if ( typed === "" ) {
@@ -155,7 +155,7 @@ export class ConsoleManager {
 			} ) );
 		}
 		const words = typed.split( /\s+/u );
-		const found: ConsoleCompletion[] = [];
+		const found: FConsoleCompletion[] = [];
 		const match = ( text: string ) => words.every(
 			( word ) => text.toLowerCase().includes( word ),
 		);
@@ -185,7 +185,7 @@ export class ConsoleManager {
 				} );
 			}
 		}
-		const starts = ( completion: ConsoleCompletion ) => (
+		const starts = ( completion: FConsoleCompletion ) => (
 			completion.Command.toLowerCase().startsWith( typed ) ? 0 : 1
 		);
 
@@ -206,7 +206,7 @@ export class ConsoleManager {
 		return lines.sort( ( a, b ) => a.localeCompare( b ) );
 	}
 
-	private ExecuteOneInternal( part: string, output: ConsoleOutput ): void {
+	private ExecuteOneInternal( part: string, output: IConsoleOutput ): void {
 		const [head = "", ...args] = part.split( /\s+/u );
 		const help = head.endsWith( "?" );
 		const name = ( help ? head.slice( 0, -1 ) : head ).toLowerCase();
@@ -265,3 +265,15 @@ export class ConsoleManager {
 		}
 	}
 }
+
+/** @deprecated Use IConsoleOutput. */
+export type { IConsoleOutput as ConsoleOutput };
+
+/** @deprecated Use FConsoleCommand. */
+export type { FConsoleCommand as ConsoleCommand };
+
+/** @deprecated Use FConsoleVariable. */
+export type { FConsoleVariable as ConsoleVariable };
+
+/** @deprecated Use FConsoleCompletion. */
+export type { FConsoleCompletion as ConsoleCompletion };

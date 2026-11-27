@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
 	ConsoleColors, EConsoleMode, DevConsole, FormatBytes, FrameIntervals,
 	MaxScrollback,
-	type DevConsoleHost, type TraceCapture,
+	type IDevConsoleHost, type FTraceCapture,
 } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import type {
 	DiagnosticsHub,
@@ -56,7 +56,7 @@ function FakeHub( traces: ThreadTrace[] = [] ) {
 }
 
 function Make(
-	host: Partial<DevConsoleHost> = {},
+	host: Partial<IDevConsoleHost> = {},
 	traces: ThreadTrace[] = [],
 ) {
 	const hub = FakeHub( traces );
@@ -319,7 +319,7 @@ describe( "DevConsole", () => {
 
 	it( "records a trace and saves it, with bookmarks", async () => {
 		const save = vi.fn(
-			( capture: TraceCapture, name: string ) => Promise.resolve(
+			( capture: FTraceCapture, name: string ) => Promise.resolve(
 				`Saved/${ name }`,
 			),
 		);

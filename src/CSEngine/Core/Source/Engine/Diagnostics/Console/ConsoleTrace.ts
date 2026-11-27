@@ -4,10 +4,10 @@
 import type { DiagnosticsHub } from "../DiagnosticsHub";
 import { FpsBuckets, SummarizeFrames } from "../FrameStats";
 import { ETraceKind, TraceStride, type ThreadTrace } from "../Trace";
-import type { ConsoleOutput } from "./ConsoleManager";
+import type { IConsoleOutput } from "./ConsoleManager";
 
 /** What a finished recording becomes (CseTrace writes it to a file). */
-export interface TraceCapture {
+export interface FTraceCapture {
 	/** Epoch milliseconds. */
 	Started: number;
 	Ended: number;
@@ -15,10 +15,10 @@ export interface TraceCapture {
 	Bookmarks: { At: number; Name: string; }[];
 }
 
-export interface ConsoleTraceHost {
+export interface IConsoleTraceHost {
 	Hub: DiagnosticsHub;
 	/** Saves a recording; says where it went. */
-	SaveTrace( capture: TraceCapture, name: string ): Promise<string>;
+	SaveTrace( capture: FTraceCapture, name: string ): Promise<string>;
 	/**
 	 * A recording started (the host starts what it records itself: DevTools'
 	 * collections).
@@ -50,12 +50,12 @@ export function FrameIntervals( threads: readonly ThreadTrace[] ): number[] {
 export class ConsoleTrace {
 	private _trace: {
 		Started: number;
-		Bookmarks: TraceCapture["Bookmarks"];
+		Bookmarks: FTraceCapture["Bookmarks"];
 		Purpose: "trace" | "fpschart";
 	} | null = null;
 
 	public constructor(
-		private readonly _host: ConsoleTraceHost,
+		private readonly _host: IConsoleTraceHost,
 		private readonly _changed: () => void,
 	) {
 	}
@@ -65,7 +65,7 @@ export class ConsoleTrace {
 	}
 
 	public Start(
-		output: ConsoleOutput,
+		output: IConsoleOutput,
 		purpose: "trace" | "fpschart",
 	): void {
 		if ( this._trace ) {
@@ -86,7 +86,7 @@ export class ConsoleTrace {
 	}
 
 	public async Stop(
-		output: ConsoleOutput,
+		output: IConsoleOutput,
 		purpose: "trace" | "fpschart" = "trace",
 	): Promise<void> {
 		const trace = this._trace;
@@ -102,7 +102,7 @@ export class ConsoleTrace {
 		this._trace = null;
 		this._changed();
 		const threads = await this._host.Hub.StopTrace();
-		const capture: TraceCapture = {
+		const capture: FTraceCapture = {
 			Started: trace.Started, Ended: this.ClockInternal(), Threads: threads,
 			Bookmarks: trace.Bookmarks,
 		};
@@ -137,7 +137,7 @@ export class ConsoleTrace {
 	 * Unreal's stopfpschart dump: the frame rate, its lows, the time in each
 	 * band, the hitches.
 	 */
-	private DumpFpsChartInternal( capture: TraceCapture, output: ConsoleOutput ): void {
+	private DumpFpsChartInternal( capture: FTraceCapture, output: IConsoleOutput ): void {
 		const intervals = FrameIntervals( capture.Threads );
 		const summary = SummarizeFrames( intervals );
 
@@ -173,7 +173,7 @@ export class ConsoleTrace {
 		return this._host.Clock?.() ?? Date.now();
 	}
 
-	public Status( output: ConsoleOutput ): void {
+	public Status( output: IConsoleOutput ): void {
 		if ( !this._trace ) {
 			output.Log( "Trace is not recording." );
 			return;
@@ -184,7 +184,7 @@ export class ConsoleTrace {
 		output.Log( `Trace recording for ${ seconds } s.` );
 	}
 
-	public Bookmark( args: string[], output: ConsoleOutput ): void {
+	public Bookmark( args: string[], output: IConsoleOutput ): void {
 		if ( !this._trace ) {
 			output.Log( "Trace is not recording." );
 			return;
@@ -194,3 +194,9 @@ export class ConsoleTrace {
 		);
 	}
 }
+
+/** @deprecated Use FTraceCapture. */
+export type { FTraceCapture as TraceCapture };
+
+/** @deprecated Use IConsoleTraceHost. */
+export type { IConsoleTraceHost as ConsoleTraceHost };

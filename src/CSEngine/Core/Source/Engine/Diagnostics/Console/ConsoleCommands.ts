@@ -1,17 +1,17 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ConsoleManager, ConsoleOutput } from "./ConsoleManager";
+import type { ConsoleManager, IConsoleOutput } from "./ConsoleManager";
 import { Stats } from "./ConsoleStats";
 import type { ConsoleTrace } from "./ConsoleTrace";
 import { RegisterMemoryCommands } from "./ConsoleMemoryCommands";
-import type { DevConsoleHost } from "./DevConsole";
+import type { IDevConsoleHost } from "./DevConsole";
 
 export function RegisterConsoleCommands(
 	manager: ConsoleManager,
-	host: DevConsoleHost,
+	host: IDevConsoleHost,
 	recording: ConsoleTrace,
-	stat: ( args: string[], output: ConsoleOutput ) => void,
+	stat: ( args: string[], output: IConsoleOutput ) => void,
 ): void {
 	manager.AddCommand( {
 		Name: "stat",

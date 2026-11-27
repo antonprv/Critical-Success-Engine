@@ -3,7 +3,7 @@
 
 import type { ThreadStats } from "../DiagnosticsHub";
 import type { ConsoleManager } from "./ConsoleManager";
-import type { ConsoleTraceHost } from "./ConsoleTrace";
+import type { IConsoleTraceHost } from "./ConsoleTrace";
 
 /**
  * Unreal's console colors (BaseInput.ini, Console.cpp) and the stat colors that
@@ -33,7 +33,7 @@ export const ConsoleColors = {
  * One line of a stat overlay: a title on the left (may be empty), its values on
  * the right.
  */
-export interface StatRow {
+export interface FStatRow {
 	Title: string;
 	TitleColor: string;
 	Cells: { Text: string; Color: string; }[];
@@ -43,9 +43,9 @@ export interface StatRow {
  * A stat overlay (stat fps, stat unit...): rows, and stat unitgraph's lines of
  * frame times.
  */
-export interface StatPanel {
+export interface FStatPanel {
 	Name: string;
-	Rows: StatRow[];
+	Rows: FStatRow[];
 	Graph?: { Name: string; Color: string; Values: number[]; }[];
 }
 
@@ -103,7 +103,7 @@ export class ConsoleStats {
 	private readonly _hitches: { At: number; Ms: number; }[] = [];
 
 	public constructor(
-		private readonly _host: Pick<ConsoleTraceHost, "Hub" | "Clock">,
+		private readonly _host: Pick<IConsoleTraceHost, "Hub" | "Clock">,
 		private readonly _manager: Pick<ConsoleManager, "Variable">,
 	) {
 	}
@@ -117,9 +117,9 @@ export class ConsoleStats {
 	 * The overlays of the stats shown, from the threads' newest summaries;
 	 * feeds the graph and hitches.
 	 */
-	public Panels(): StatPanel[] {
+	public Panels(): FStatPanel[] {
 		const stats = this._host.Hub.Stats;
-		const panels: StatPanel[] = [];
+		const panels: FStatPanel[] = [];
 		const raw = this._shown.has( "raw" );
 		const value = ( thread: string, channel: string ) => {
 			const summary = stats.get( thread )?.Summary[channel];
@@ -245,10 +245,10 @@ export class ConsoleStats {
 	private UnitPanelInternal(
 		value: ( thread: string, channel: string ) => number | null,
 		max: ( thread: string, channel: string ) => number | null,
-	): StatPanel {
+	): FStatPanel {
 		const withMax = this._shown.has( "unitmax" );
 		const graph = this._shown.has( "unitgraph" );
-		const rows: StatRow[] = [];
+		const rows: FStatRow[] = [];
 		const cell = (
 			ms: number | null,
 			format: ( v: number ) => string,
@@ -357,8 +357,8 @@ export class ConsoleStats {
 	private ThreadPanelInternal(
 		name: string,
 		stats: ThreadStats | undefined,
-	): StatPanel {
-		const rows: StatRow[] = [{
+	): FStatPanel {
+		const rows: FStatRow[] = [{
 			Title: "",
 			TitleColor: ConsoleColors.White,
 			Cells: [
@@ -398,8 +398,8 @@ export class ConsoleStats {
 		return { Name: name, Rows: rows };
 	}
 
-	private MemoryPanelInternal( stats: ReadonlyMap<string, ThreadStats> ): StatPanel {
-		const rows: StatRow[] = [];
+	private MemoryPanelInternal( stats: ReadonlyMap<string, ThreadStats> ): FStatPanel {
+		const rows: FStatRow[] = [];
 
 		for ( const [thread, { Gauges }] of stats ) {
 			for ( const [gauge, bytes] of Object.entries( Gauges ) ) {
@@ -444,3 +444,9 @@ export class ConsoleStats {
 		return true;
 	}
 }
+
+/** @deprecated Use FStatRow. */
+export type { FStatRow as StatRow };
+
+/** @deprecated Use FStatPanel. */
+export type { FStatPanel as StatPanel };

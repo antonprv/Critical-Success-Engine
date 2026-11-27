@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import WinDevConsole from "../Source/Components/WinDevConsole.vue";
 import WinStatOverlay from "../Source/Components/WinStatOverlay.vue";
 import { DevConsoleController, MaxCompletionLines, type DevConsoleCompletion, type DevConsoleMode } from "../Source/Controls/DevConsoleController";
-import { StatOverlayController, type StatPanel } from "../Source/Controls/StatOverlayController";
+import { StatOverlayController, type FStatPanel } from "../Source/Controls/StatOverlayController";
 import { CSUiManager } from "../Source/Documents/UiManager";
 import { EngineConsoleId, EngineScreens, EngineStatsId, StatsEveryMs, WithEngineDocuments, type EngineConsole } from "../Source/Runtime/EngineScreens";
 import { UseControl } from "../Source/Core/UseControl";
@@ -211,7 +211,7 @@ describe("WinDevConsole", () => {
 	});
 });
 
-const Panels = (): StatPanel[] => [
+const Panels = (): FStatPanel[] => [
 	{ Name: "fps", Rows: [{ Title: "", TitleColor: "white", Cells: [{ Text: "600.00 FPS", Color: "green" }] }] },
 	{
 		Name: "unit",
