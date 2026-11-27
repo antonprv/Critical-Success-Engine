@@ -3,7 +3,9 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { UiController, UiPhase } from "../Source/Workers/Ui/UiController";
+import { UiController, EUiPhase } from "../Source/Workers/Ui/UiController";
+import * as ControllerApi from "../Source/Workers/Ui/UiController";
+import * as ProgressApi from "../Source/Ui/components/XpProgressVariant";
 import type {
 	UiToGameLogicMessage,
 	UiToMainMessage,
@@ -15,6 +17,23 @@ const scenes = [
 	{ id: "a", name: "A", description: "" },
 	{ id: "b", name: "B", description: "" },
 ];
+
+it( "exports canonical UI enums for the existing values", () => {
+	expect( ControllerApi ).toHaveProperty( "EUiPhase.Booting", 0 );
+	expect( [
+		EUiPhase.Booting, EUiPhase.Loading, EUiPhase.AwaitingLock,
+		EUiPhase.Playing, EUiPhase.Menu,
+	] ).toEqual( [0, 1, 2, 3, 4] );
+	expect( ProgressApi ).toHaveProperty( "EXpProgressVariant.Boot", "boot" );
+	expect( ProgressApi ).toHaveProperty( "EXpProgressVariant.Luna", "luna" );
+	for ( const [api, current, legacy] of [
+		[ControllerApi, "EUiPhase", "UiPhase"],
+		[ProgressApi, "EXpProgressVariant", "XpProgressVariant"],
+	] as const ) {
+		expect( Reflect.get( api, current ) )
+			.toBe( Reflect.get( api, legacy ) );
+	}
+} );
 
 describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	let toMain: UiToMainMessage[];
@@ -219,7 +238,7 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 			ui.OnGameLogicMessage( { type: UiMsg.LoadFinished, sceneId: "a" } );
 
 			expect( ui.State.loading.visible ).toBe( false );
-			expect( ui.Phase ).toBe( UiPhase.Playing );
+			expect( ui.Phase ).toBe( EUiPhase.Playing );
 			// already locked: nothing to ask for
 			expect( of( toMain, UiMsg.RequestPointerLock ) ).toHaveLength( 0 );
 
@@ -296,7 +315,7 @@ describe(
 					.toEqual( [true, MenuMode.Start] );
 				ui.OnMainMessage( { type: UiMsg.Resume } );
 				expect( [ui.Phase, ui.State.menu.visible] )
-					.toEqual( [UiPhase.Playing, false] );
+					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
 					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
 			},
@@ -319,7 +338,7 @@ describe(
 				expect( capture() )
 					.toEqual( { type: UiMsg.SetCapture, enabled: false } );
 				ui.OnMainMessage( { type: UiMsg.Resume } );
-				expect( ui.Phase ).toBe( UiPhase.Playing );
+				expect( ui.Phase ).toBe( EUiPhase.Playing );
 			},
 		);
 
@@ -338,7 +357,7 @@ describe(
 					{ type: UiMsg.LoadFinished, sceneId: "b", cursor: "free" },
 				);
 				expect( [ui.Phase, ui.State.menu.visible] )
-					.toEqual( [UiPhase.Playing, false] );
+					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
 					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
 			},
@@ -361,7 +380,7 @@ describe(
 				expect( of( toMain, UiMsg.ExitPointerLock ) ).toHaveLength( 1 );
 				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
 				expect( [ui.Phase, ui.State.menu.visible] )
-					.toEqual( [UiPhase.Playing, false] );
+					.toEqual( [EUiPhase.Playing, false] );
 				expect( capture() )
 					.toEqual( { type: UiMsg.SetCapture, enabled: true } );
 				expect( ui.State.cursor ).toBe( "free" );
@@ -418,7 +437,7 @@ describe(
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
 					.toEqual( [true, MenuMode.Start] );
 				ui.OnMainMessage( { type: UiMsg.Resume } );
-				expect( ui.Phase ).toBe( UiPhase.Playing );
+				expect( ui.Phase ).toBe( EUiPhase.Playing );
 				ui.OnMainMessage( { type: UiMsg.Pause } );
 				expect( [ui.State.menu.visible, ui.State.menu.mode] )
 					.toEqual( [true, MenuMode.Paused] );
@@ -437,12 +456,12 @@ describe(
 					{ type: UiMsg.LoadFinished, sceneId: "a" },
 				);
 				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: true } );
-				expect( ui.Phase ).toBe( UiPhase.Playing );
+				expect( ui.Phase ).toBe( EUiPhase.Playing );
 				ui.OnMainMessage( { type: UiMsg.SetTouch, enabled: true } );
 				expect( of( toMain, UiMsg.ExitPointerLock ) ).toHaveLength( 1 );
 				ui.OnMainMessage( { type: UiMsg.PointerLock, locked: false } );
 				expect( [ui.Phase, ui.State.menu.visible] )
-					.toEqual( [UiPhase.Playing, false] );
+					.toEqual( [EUiPhase.Playing, false] );
 				ui.OnMainMessage( { type: UiMsg.SetTouch, enabled: false } );
 				// a locked scene without touch: the page's pause means nothing
 				ui.OnMainMessage( { type: UiMsg.Pause } );

@@ -2,15 +2,15 @@
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
 import { computed } from "vue";
-import { XpProgressVariant } from "./XpProgressVariant";
+import { EXpProgressVariant } from "./XpProgressVariant";
 
 const props = withDefaults(defineProps<{
 	/** 0..1 - clamped. */
 	value: number;
-	variant?: XpProgressVariant;
+	variant?: EXpProgressVariant;
 	/** Accessible name of the bar. */
 	label: string;
-}>(), { variant: XpProgressVariant.Luna });
+}>(), { variant: EXpProgressVariant.Luna });
 
 const percent = computed(() => FMath.Round(FMath.Min(1, FMath.Max(0, props.value)) * 100));
 </script>

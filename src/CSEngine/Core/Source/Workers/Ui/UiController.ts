@@ -12,7 +12,7 @@ import {
 } from "../Protocol/UiProtocol";
 import { MenuMode, UiMsg } from "../Common/CommonEnums";
 
-export const enum UiPhase {
+export const enum EUiPhase {
 	/** Waiting for the first scene to finish loading. */
 	Booting = 0,
 	/** A scene is being (un)loaded; the loading overlay is up. */
@@ -42,7 +42,7 @@ export class UiController {
 
 	private readonly _state: UiState = CreateInitialUiState();
 
-	private _phase: UiPhase = UiPhase.Booting;
+	private _phase: EUiPhase = EUiPhase.Booting;
 
 	private _touch = false;
 
@@ -69,7 +69,7 @@ export class UiController {
 		);
 	}
 
-	public get Phase(): UiPhase {
+	public get Phase(): EUiPhase {
 		return this._phase;
 	}
 
@@ -95,8 +95,8 @@ export class UiController {
 				break;
 
 			case UiMsg.LoadProgress:
-				if ( this._phase !== UiPhase.Booting ) {
-					this._phase = UiPhase.Loading;
+				if ( this._phase !== EUiPhase.Booting ) {
+					this._phase = EUiPhase.Loading;
 				}
 				this._state.loading = {
 					visible: true,
@@ -162,9 +162,9 @@ export class UiController {
 			// A script reloaded the scene (e.g. "press R to restart") and the
 			// pointer never left the game: there is nothing to request, and no
 			// lock-change event will come - go straight back to playing.
-			this._phase = UiPhase.Playing;
+			this._phase = EUiPhase.Playing;
 		} else {
-			this._phase = UiPhase.AwaitingLock;
+			this._phase = EUiPhase.AwaitingLock;
 			this._toMain( { type: UiMsg.RequestPointerLock } );
 		}
 	}
@@ -203,8 +203,8 @@ export class UiController {
 			case UiMsg.PointerLockFailed:
 				// Nothing to do while a scene is loading; the next
 				// load-finished asks again.
-				if ( this._phase === UiPhase.AwaitingLock
-					|| this._phase === UiPhase.Playing ) {
+				if ( this._phase === EUiPhase.AwaitingLock
+					|| this._phase === EUiPhase.Playing ) {
 					this.ShowMenuInternal(
 						this._hasPlayed ? MenuMode.Paused : MenuMode.Start,
 					);
@@ -212,11 +212,11 @@ export class UiController {
 				break;
 
 			case UiMsg.SelectScene:
-				if ( this._phase === UiPhase.Loading
-					|| this._phase === UiPhase.Booting ) {
+				if ( this._phase === EUiPhase.Loading
+					|| this._phase === EUiPhase.Booting ) {
 					return;
 				}
-				this._phase = UiPhase.Loading;
+				this._phase = EUiPhase.Loading;
 				this._toGameLogic( { type: UiMsg.SetCapture, enabled: false } );
 				this._state.menu = { ...this._state.menu, visible: false };
 				this._state.loading = {
@@ -237,7 +237,7 @@ export class UiController {
 				// already asked the browser for the lock inside the click
 				// handler (that is the user gesture the browser demands); if
 				// refused, "pointer-lock-failed" comes.
-				if ( this.Free && this._phase === UiPhase.Menu ) {
+				if ( this.Free && this._phase === EUiPhase.Menu ) {
 					this.PlayWithFreeCursorInternal();
 				}
 				break;
@@ -254,7 +254,7 @@ export class UiController {
 			case UiMsg.Pause:
 				// Esc in a free-cursor scene: there is no pointer lock for the
 				// browser to release, so the page says so.
-				if ( this.Free && this._phase === UiPhase.Playing ) {
+				if ( this.Free && this._phase === EUiPhase.Playing ) {
 					this._toGameLogic(
 						{ type: UiMsg.SetCapture, enabled: false },
 					);
@@ -266,7 +266,7 @@ export class UiController {
 
 	private OnLockAcquiredInternal(): void {
 		this._locked = true;
-		this._phase = UiPhase.Playing;
+		this._phase = EUiPhase.Playing;
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
 		this.PushStateInternal( { menu: this._state.menu } );
@@ -281,7 +281,7 @@ export class UiController {
 		// pause
 		}
 		this._toGameLogic( { type: UiMsg.SetCapture, enabled: false } );
-		if ( this._phase === UiPhase.Playing ) {
+		if ( this._phase === EUiPhase.Playing ) {
 			this.ShowMenuInternal( MenuMode.Paused );
 		}
 	}
@@ -297,7 +297,7 @@ export class UiController {
 	}
 
 	private PlayWithFreeCursorInternal(): void {
-		this._phase = UiPhase.Playing;
+		this._phase = EUiPhase.Playing;
 		this._hasPlayed = true;
 		this._state.menu = { ...this._state.menu, visible: false };
 		this.PushStateInternal( { menu: this._state.menu } );
@@ -305,7 +305,7 @@ export class UiController {
 	}
 
 	private ShowMenuInternal( mode: MenuMode ): void {
-		this._phase = UiPhase.Menu;
+		this._phase = EUiPhase.Menu;
 		this._state.menu = { ...this._state.menu, visible: true, mode };
 		this.PushStateInternal( { menu: this._state.menu } );
 	}
@@ -314,3 +314,6 @@ export class UiController {
 		this._toMain( { type: UiMsg.State, patch } );
 	}
 }
+
+/** @deprecated Use EUiPhase. */
+export { EUiPhase as UiPhase };

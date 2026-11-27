@@ -3,7 +3,7 @@
 import type { UiLoadingState } from "../../Workers/Protocol/UiProtocol";
 import { EngineName, GameTitle } from "../Branding";
 import XpProgress from "./XpProgress.vue";
-import { XpProgressVariant } from "./XpProgressVariant";
+import { EXpProgressVariant } from "./XpProgressVariant";
 
 defineProps<{ loading: UiLoadingState }>();
 </script>
@@ -14,7 +14,7 @@ defineProps<{ loading: UiLoadingState }>();
 			<!-- The XP start-up screen: black, the name in white, the progress capsule under it, the maker bottom right. -->
 			<div class="boot">
 				<h1 class="boot__title">{{ GameTitle }}</h1>
-				<XpProgress class="boot__bar" :variant="XpProgressVariant.Boot" :value="loading.fraction" label="Loading" />
+				<XpProgress class="boot__bar" :variant="EXpProgressVariant.Boot" :value="loading.fraction" label="Loading" />
 				<p class="boot__label">{{ loading.label }}</p>
 			</div>
 
