@@ -7,7 +7,7 @@ import { ChannelHub } from "@cse/core/Engine/Core/Channels";
 import { nextTick } from "vue";
 import { describe, expect, it } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
-import { UiManager } from "../Source/Documents/UiManager";
+import { CSUiManager } from "../Source/Documents/UiManager";
 import { WithEngineDocuments } from "../Source/Runtime/EngineScreens";
 import { EngineSettingsId, SettingsScreen } from "../Source/Runtime/SettingsScreen";
 
@@ -23,15 +23,15 @@ function Make() {
 	const page = new ChannelHub();
 	const fromPage: { op: string; [key: string]: unknown; }[] = [];
 	page.Connect((_c, payload) => fromPage.push(payload as never));
-	const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+	const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 	const screen = new SettingsScreen(manager, page);
 	const game = (values: Record<string, unknown>) => page.Deliver("settings", { op: "definitions", definitions, values });
 	return { manager, screen, fromPage, game };
 }
 
-const rows = (manager: UiManager) => manager.Get(EngineSettingsId)!.Controller<{ Items: { text: string; }[]; }>("Settings").Items.map((i) => i.text);
-const pick = (manager: UiManager, index: number) => manager.Get(EngineSettingsId)!.Controller<ListViewController<unknown>>("Settings").Select([index]);
-const press = (manager: UiManager, name: string) => manager.Get(EngineSettingsId)!.Controller<ButtonController>(name).PerformClick();
+const rows = (manager: CSUiManager) => manager.Get(EngineSettingsId)!.Controller<{ Items: { text: string; }[]; }>("Settings").Items.map((i) => i.text);
+const pick = (manager: CSUiManager, index: number) => manager.Get(EngineSettingsId)!.Controller<ListViewController<unknown>>("Settings").Select([index]);
+const press = (manager: CSUiManager, name: string) => manager.Get(EngineSettingsId)!.Controller<ButtonController>(name).PerformClick();
 
 describe("SettingsScreen: the game's settings on the page", () => {
 
@@ -94,7 +94,7 @@ describe("SettingsScreen: loose settings and odd input", () => {
 
 	it("a number with no step or range moves by 1; a choice with no options stays; a missing value shows the default; other messages are ignored", async () => {
 		const page = new ChannelHub();
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const screen = new SettingsScreen(manager, page);
 		page.Deliver("settings", { op: "something-else" });
 		page.Deliver("settings", { op: "definitions", values: {}, definitions: [
@@ -115,14 +115,14 @@ describe("SettingsScreen: loose settings and odd input", () => {
 describe("SettingsScreen: the way to the controls", () => {
 	it("its Controls button opens the controls screen", async () => {
 		const page = new ChannelHub();
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		let opened = 0;
 		const screen = new SettingsScreen(manager, page, () => opened++);
 		screen.Open();
 		await settle();
 		press(manager, "ControlsButton");
 		expect(opened).toBe(1);
-		const bare = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const bare = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		new SettingsScreen(bare, page).Open(); // made without one: the button does nothing
 		await settle();
 		expect(() => bare.Get(EngineSettingsId)!.Controller<ButtonController>("ControlsButton").PerformClick()).not.toThrow();

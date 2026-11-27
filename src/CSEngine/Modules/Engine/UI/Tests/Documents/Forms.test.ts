@@ -11,8 +11,8 @@ import type { TextBoxController } from "../../Source/Controls/TextBoxController"
 import type { WindowController } from "../../Source/Controls/WindowController";
 import { DialogResult, DialogService } from "../../Source/Documents/Dialogs";
 import { CreateNode, NewLayout, WidgetType, type LayoutNode, type UiLayout } from "../../Source/Documents/Layout";
-import { UiDocument, ValidationContext } from "../../Source/Documents/UiDocument";
-import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
+import { CSUiDocument, ValidationContext } from "../../Source/Documents/UiDocument";
+import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 import WinDialogHost from "../../Source/Documents/WinDialogHost.vue";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 import { Task } from "@cse/task";
@@ -67,7 +67,7 @@ class SignUpScript extends UiScript {
 }
 
 function Open() {
-	const document = new UiDocument(SignUp("SignUp"), { Scripts: new UiScriptRegistry().Register("SignUp", SignUpScript) });
+	const document = new CSUiDocument(SignUp("SignUp"), { Scripts: new CSUiScriptRegistry().Register("SignUp", SignUpScript) });
 	return { document, script: document.Script as SignUpScript };
 }
 
@@ -97,7 +97,7 @@ describe("form lifecycle (WinForms: Load, Shown, FormClosing, FormClosed, Dispos
 		expect([document.Closed, document.Result]).toEqual([true, DialogResult.OK]);
 		expect(script.Log.slice(1)).toEqual(["closing OK", "closing OK", "closed OK"]);
 		expect(closed).toHaveBeenCalledWith(DialogResult.OK);
-		expect(new UiDocument(SignUp()).Close()).toBe(true); // no script: closes with Cancel
+		expect(new CSUiDocument(SignUp()).Close()).toBe(true); // no script: closes with Cancel
 	});
 
 	it("the close box of a top-level window closes the form with Cancel, unless OnClosing cancels it", () => {
@@ -179,7 +179,7 @@ describe("validation (WinForms: Validating / Validated, ValidateChildren, ErrorP
 	});
 
 	it("validators can be removed; a document without a script validates nothing and is valid", () => {
-		const document = new UiDocument(SignUp());
+		const document = new CSUiDocument(SignUp());
 		const off = document.Validate("Name", (context) => context.Error("Name", "nope"));
 		expect(document.ValidateChildren().IsValid).toBe(false);
 		off();
@@ -220,7 +220,7 @@ describe("dialog keys (WinForms: AcceptButton, CancelButton)", () => {
 		const layout = SignUp();
 		layout.Root.Children![0]!.Props["AcceptButton"] = "";
 		layout.Root.Children![0]!.Props["CancelButton"] = "Nobody";
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		expect(document.DialogKey("Form", "Enter")).toBe(false);
 		expect(document.DialogKey("Form", "Escape")).toBe(true);
 		expect(document.Result).toBe(DialogResult.Cancel);
@@ -255,7 +255,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		}
 		const layout = NewLayout("Main");
 		layout.Script = "Asker";
-		const main = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Asker", Asker), Dialogs: dialogs });
+		const main = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Asker", Asker), Dialogs: dialogs });
 		const asking = (main.Script as Asker).Ask();
 		await nextTick();
 		expect(host.get("[role=alertdialog]").text()).toContain("Save changes?");
@@ -275,7 +275,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		class Lonely extends UiScript { public Try(): Promise<unknown> { return this.MessageBox("x"); } }
 		const layout = NewLayout("x");
 		layout.Script = "Lonely";
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Lonely", Lonely) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Lonely", Lonely) });
 		expect(() => (document.Script as Lonely).Try()).toThrow("This UI has no dialog service: create its UiDocument with { Dialogs }");
 	});
 });
@@ -283,7 +283,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 
 describe("form edges", () => {
 	it("a widget with several errors shows the first one", () => {
-		const document = new UiDocument(SignUp());
+		const document = new CSUiDocument(SignUp());
 		document.Validate("Name", (context) => { context.Error("Name", "first"); context.Error("Name", "second"); });
 		expect(document.ValidateChildren().ErrorsFor("Name")).toEqual(["first", "second"]);
 		expect(document.ErrorOf("Name")).toBe("first");
@@ -292,7 +292,7 @@ describe("form edges", () => {
 	it("a script that overrides nothing goes through the whole lifecycle", () => {
 		class Plain extends UiScript {}
 		const layout = SignUp("Plain");
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Plain", Plain) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Plain", Plain) });
 		document.NotifyShown();
 		expect(document.ValidateChildren().IsValid).toBe(true);
 		expect(document.Close(DialogResult.OK)).toBe(true);

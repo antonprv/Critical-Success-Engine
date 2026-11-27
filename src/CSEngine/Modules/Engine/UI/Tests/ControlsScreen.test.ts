@@ -8,7 +8,7 @@ import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
 import type { LabelController } from "../Source/Controls/LabelController";
-import { UiManager } from "../Source/Documents/UiManager";
+import { CSUiManager } from "../Source/Documents/UiManager";
 import { BindingName } from "../Source/Runtime/BindingNames";
 import { ControlsScreen, EngineControlsId } from "../Source/Runtime/ControlsScreen";
 import { WithEngineDocuments } from "../Source/Runtime/EngineScreens";
@@ -35,18 +35,18 @@ function Make() {
 	const page = new ChannelHub();
 	const fromPage: { op: string; [key: string]: unknown; }[] = [];
 	page.Connect((_c, payload) => fromPage.push(payload as never));
-	const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+	const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 	const pad = Pad();
 	const screen = new ControlsScreen(manager, page, { Target: window, Gamepads: pad.gamepads as never, Frame: pad.frame });
 	const game = (message: unknown) => page.Deliver("input", message);
 	return { manager, screen, fromPage, game, pad };
 }
 
-const doc = (manager: UiManager) => manager.Get(EngineControlsId)!;
-const rows = (manager: UiManager) => doc(manager).Controller<{ Items: { text: string; }[]; }>("Bindings").Items.map((i) => i.text);
-const pick = (manager: UiManager, index: number) => doc(manager).Controller<ListViewController<unknown>>("Bindings").Select([index]);
-const press = (manager: UiManager, name: string) => doc(manager).Controller<ButtonController>(name).PerformClick();
-const hint = (manager: UiManager) => doc(manager).Controller<LabelController>("Hint").Label;
+const doc = (manager: CSUiManager) => manager.Get(EngineControlsId)!;
+const rows = (manager: CSUiManager) => doc(manager).Controller<{ Items: { text: string; }[]; }>("Bindings").Items.map((i) => i.text);
+const pick = (manager: CSUiManager, index: number) => doc(manager).Controller<ListViewController<unknown>>("Bindings").Select([index]);
+const press = (manager: CSUiManager, name: string) => doc(manager).Controller<ButtonController>(name).PerformClick();
+const hint = (manager: CSUiManager) => doc(manager).Controller<LabelController>("Hint").Label;
 const key = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code, cancelable: true }));
 
 describe("binding names a player reads", () => {
@@ -126,14 +126,14 @@ describe("ControlsScreen: rebinding on the page", () => {
 
 	it("Arrange touch hands over to the touch controls' arranging (made without it: nothing)", async () => {
 		const page = new ChannelHub();
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const arrange = vi.fn();
 		const screen = new ControlsScreen(manager, page, undefined, arrange);
 		screen.Open();
 		await settle();
 		press(manager, "ArrangeButton");
 		expect(arrange).toHaveBeenCalledTimes(1);
-		const bare = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const bare = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		new ControlsScreen(bare, page).Open();
 		await settle();
 		expect(() => bare.Get(EngineControlsId)!.Controller<ButtonController>("ArrangeButton").PerformClick()).not.toThrow();
@@ -158,7 +158,7 @@ describe("ControlsScreen: rebinding on the page", () => {
 
 	it("without a gamepad API, the gamepad slot waits for nothing but Esc", async () => {
 		const page = new ChannelHub();
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const frames: (() => void)[] = [];
 		const screen = new ControlsScreen(manager, page, { Target: window, Gamepads: () => [], Frame: (callback) => { frames.push(callback); } });
 		screen.Open();
@@ -181,7 +181,7 @@ describe("ControlsScreen: in the browser, and before it is open", () => {
 		const page = new ChannelHub();
 		const fromPage: { op: string; [key: string]: unknown; }[] = [];
 		page.Connect((_c, payload) => fromPage.push(payload as never));
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const screen = new ControlsScreen(manager, page);
 		page.Deliver("input", { op: "error", message: "early" }); // before the screen is open: nothing to show it on
 		page.Deliver("input", snapshot());

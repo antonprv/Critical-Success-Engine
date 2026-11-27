@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { CreateNode, NewLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 enableAutoUnmount(afterEach);
@@ -34,7 +34,7 @@ describe("WinLayoutView", () => {
 		const window = { ...CreateNode(WidgetType.Window, "Page", 0, 0), AnchorX: "stretch", AnchorY: "stretch", Right: 0, Bottom: 0 } as ReturnType<typeof CreateNode>;
 		window.Props["Frameless"] = true;
 		layout.Root.Children!.push(window);
-		const wrapper = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
+		const wrapper = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 		const page = wrapper.get('[data-name="Page"]');
 		expect(page.find(".win-window").classes()).toContain("win-window--frameless");
 		expect(page.find(".win-window__titlebar").exists()).toBe(false);
@@ -43,7 +43,7 @@ describe("WinLayoutView", () => {
 	});
 
 	it("draws every widget type at its rectangle, with containers holding their children", () => {
-		const document = new UiDocument(EveryWidget());
+		const document = new CSUiDocument(EveryWidget());
 		const wrapper = mount(WinLayoutView, { props: { document } });
 		const node = (name: string) => wrapper.get(`[data-name="${name}"]`);
 
@@ -75,7 +75,7 @@ describe("WinLayoutView", () => {
 	});
 
 	it("is live: the widgets are the document's controllers, so scripts and the view stay in sync", async () => {
-		const document = new UiDocument(EveryWidget());
+		const document = new CSUiDocument(EveryWidget());
 		const wrapper = mount(WinLayoutView, { props: { document } });
 		document.Controller<ButtonController>("buttonX").Label = "Changed by a script";
 		await nextTick();
@@ -83,7 +83,7 @@ describe("WinLayoutView", () => {
 	});
 
 	it("design mode marks the view, outlines the selected widget and gives it resize handles", () => {
-		const document = new UiDocument(EveryWidget());
+		const document = new CSUiDocument(EveryWidget());
 		const wrapper = mount(WinLayoutView, { props: { document, design: true, selected: "buttonX" } });
 		expect(wrapper.get(".win-layout").classes()).toContain("win-layout--design");
 		const selected = wrapper.get('[data-name="buttonX"]');
@@ -102,8 +102,8 @@ describe("WinLayoutView with a new document", () => {
 		const first = EveryWidget();
 		const second = EveryWidget();
 		second.Root.Children!.find((n) => n.Name === "buttonX")!.Props["Text"] = "Edited";
-		const a = new UiDocument(first);
-		const b = new UiDocument(second);
+		const a = new CSUiDocument(first);
+		const b = new CSUiDocument(second);
 		expect(b.Id).not.toBe(a.Id);
 		const wrapper = mount(WinLayoutView, { props: { document: a } });
 		await wrapper.setProps({ document: b } as never);
@@ -116,12 +116,12 @@ describe("WinLayoutView size and anchors", () => {
 		const { AnchorMode } = await import("../../Source/Documents/Anchors");
 		const layout = NewLayout("A");
 		layout.Root.Children!.push({ ...CreateNode(WidgetType.Button, "Ok", 16, 8), AnchorX: AnchorMode.End, AnchorY: AnchorMode.End });
-		const sized = mount(WinLayoutView, { props: { document: new UiDocument(layout), width: 640, height: 480 } });
+		const sized = mount(WinLayoutView, { props: { document: new CSUiDocument(layout), width: 640, height: 480 } });
 		const view = sized.get(".win-layout").element as HTMLElement;
 		expect([view.style.width, view.style.height]).toEqual(["640px", "480px"]);
 		const ok = sized.get('[data-name="Ok"]').element as HTMLElement;
 		expect([ok.style.right, ok.style.bottom, ok.style.left]).toEqual(["16px", "8px", ""]);
-		const filling = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
+		const filling = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 		expect((filling.get(".win-layout").element as HTMLElement).style.width).toBe("100%");
 	});
 });
@@ -133,7 +133,7 @@ describe("hidden widgets", () => {
 			CreateNode(WidgetType.Button, "Go", 0, 0),
 			{ ...CreateNode(WidgetType.Window, "Settings", 0, 0), Props: { ...CreateNode(WidgetType.Window, "x", 0, 0).Props, Visible: false } },
 		);
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const view = mount(WinLayoutView, { props: { document } });
 		expect(view.find('[data-name="Settings"] .win-window').exists()).toBe(false);
 		const go = document.Controller<ButtonController>("Go");

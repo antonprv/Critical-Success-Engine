@@ -6,7 +6,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ComboBoxController } from "../../Source/Controls/ComboBoxController";
 import { CreateNode, IsEmbeddedInWindow, NewLayout, ParseLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 function Form(embedInWindow?: false) {
@@ -46,7 +46,7 @@ describe("Embed in window bounds: a flag every widget has, on by default", () =>
 	});
 
 	it("the combo box widget floats its list out of the layout only when its node says so", async () => {
-		const document_ = new UiDocument(Form(false));
+		const document_ = new CSUiDocument(Form(false));
 		mount(WinLayoutView, { props: { document: document_ }, attachTo: document.body });
 		for (const name of ["Theme", "Genre"]) document_.Controller<ComboBoxController<string>>(name).Toggle();
 		await flushPromises();

@@ -194,17 +194,17 @@ describe("skins in layouts and the designer", () => {
 		const { mount } = await import("@vue/test-utils");
 		const { nextTick } = await import("vue");
 		const { NewLayout } = await import("../Source/Documents/Layout");
-		const { UiDocument } = await import("../Source/Documents/UiDocument");
+		const { CSUiDocument } = await import("../Source/Documents/UiDocument");
 		const WinLayoutView = (await import("../Source/Documents/WinLayoutView.vue")).default;
 		const WinThemeProvider = (await import("../Source/Components/WinThemeProvider.vue")).default;
 		const { WinTheme } = await import("../Source/Core/Themes");
 
 		const layout = NewLayout("Skinned");
 		layout.Skin = { Id: "mine", Name: "Mine", TextColor: "#fff", Parts: {} };
-		const view = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
+		const view = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 		expect(view.get(".win-layout").classes()).toEqual(expect.arrayContaining(["win-skin", "win-skin--mine"]));
 		expect([...document.head.querySelectorAll("style[data-win-skin]")].some((s) => s.textContent!.includes(".win-skin.win-skin--mine.win-skin--mine"))).toBe(true);
-		const plain = mount(WinLayoutView, { props: { document: new UiDocument(NewLayout("Plain")) } });
+		const plain = mount(WinLayoutView, { props: { document: new CSUiDocument(NewLayout("Plain")) } });
 		expect(plain.get(".win-layout").classes()).not.toContain("win-skin");
 
 		const provider = mount(WinThemeProvider, { props: { theme: WinTheme.XpBlue, skin: layout.Skin } });

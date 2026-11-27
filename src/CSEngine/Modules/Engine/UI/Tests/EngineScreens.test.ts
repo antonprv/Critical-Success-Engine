@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../Source/Controls/ButtonController";
 import type { LabelController } from "../Source/Controls/LabelController";
 import type { WindowController } from "../Source/Controls/WindowController";
-import { UiManager } from "../Source/Documents/UiManager";
+import { CSUiManager } from "../Source/Documents/UiManager";
 import { EngineDocuments, LoadDocument, EngineHintsId, EngineLoadingId, EngineMenuId, EngineScreens, EngineToastsId, WithEngineDocuments } from "../Source/Runtime/EngineScreens";
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0)); await nextTick(); };
@@ -33,7 +33,7 @@ function Page() {
 
 function Make(project: { Id: string; Path: string; Script: string; }[] = [], projectLoad = async (_path: string) => "") {
 	const page = Page();
-	const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: project }, Load: projectLoad }));
+	const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: project }, Load: projectLoad }));
 	const screens = new EngineScreens(manager, page);
 	return { page, manager, screens };
 }
@@ -130,7 +130,7 @@ describe("EngineScreens: the engine's menu and loading screen as UI documents", 
 
 	it("the menu's Settings button opens the settings", async () => {
 		const page = Page();
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const open = vi.fn();
 		new EngineScreens(manager, page, open);
 		page.State.loading.visible = false;
@@ -139,7 +139,7 @@ describe("EngineScreens: the engine's menu and loading screen as UI documents", 
 		manager.Get(EngineMenuId)!.Controller<ButtonController>("SettingsButton").PerformClick();
 		expect(open).toHaveBeenCalledTimes(1);
 		const bare = Page(); // made without a way to open the settings: the button does nothing
-		const bareManager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const bareManager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		new EngineScreens(bareManager, bare);
 		bare.State.loading.visible = false;
 		bare.State.menu.visible = true;

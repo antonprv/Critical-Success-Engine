@@ -9,9 +9,9 @@ import { HidePortalTheme, ShowPortalTheme } from "../../Source/Core/KitContext";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { ActionType, Actions, GraphNodeKind, VariableKind } from "../../Source/Documents/Graph";
 import { CreateNode, NewLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
-import { UiManager } from "../../Source/Documents/UiManager";
+import { CSUiManager } from "../../Source/Documents/UiManager";
 import { UiScript } from "../../Source/Documents/UiScript";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import type { QuasarController } from "../../Source/Quasar/QuasarController";
 import { ConfigureQuasarStorage, GetQuasarServices, MemoryStore, QuasarServices, WebStorageOver } from "../../Source/Quasar/QuasarServices";
 import { GameUi, UiChannel } from "../../Source/Runtime/GameUi";
@@ -192,7 +192,7 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 			Links: [{ From: "e", To: "n" }, { From: "n", To: "l" }, { From: "l", To: "h" }, { From: "h", To: "f" }],
 			Variables: [{ Name: "Count", Kind: VariableKind.Number, Default: 3 }],
 		};
-		const graph = new UiDocument(layout);
+		const graph = new CSUiDocument(layout);
 		graph.Controller<ButtonController>("Go").PerformClick();
 		expect(notify).toHaveBeenLastCalledWith({ message: "Graph 3", type: "info" });
 		expect(fullscreen).toHaveBeenCalledTimes(2);
@@ -207,7 +207,7 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 			}
 		}
 		const script = new Script();
-		script.Attach(new UiDocument(NewLayout("Empty")));
+		script.Attach(new CSUiDocument(NewLayout("Empty")));
 		expect(script.Run()).toBe(services);
 		expect(notify).toHaveBeenLastCalledWith("From a script");
 	});
@@ -219,7 +219,7 @@ describe("Quasar's services from node graphs, scripts and the game", () => {
 		page.Connect((channel, payload) => game.Deliver(channel, structuredClone(payload)));
 		const layout = NewLayout("Form");
 		layout.Root.Children!.push({ ...CreateNode("q-select", "Pick", 0, 0) }, CreateNode(WidgetType.ListBox, "List", 0, 100), CreateNode(WidgetType.Label, "Plain", 0, 200));
-		const manager = new UiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Form", Path: "Form.ui.json", Script: "" }] }, Load: async () => SerializeLayout(layout) });
+		const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Form", Path: "Form.ui.json", Script: "" }] }, Load: async () => SerializeLayout(layout) });
 		const bridge = new UiHostBridge(manager, page);
 		const ui = new GameUi(game);
 		const services = GetQuasarServices();

@@ -9,7 +9,7 @@ import { CompileProjectComponents } from "../../../../Core/BuildTools/ProjectCom
 import { LoadComponentBundle, ProjectComponentController, ProjectWidgets } from "../Source/Documents/ProjectComponents";
 import { BuiltInWidgets } from "../Source/Documents/Widgets";
 import { CreateNode, NewLayout } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
 
 const Source = `<script setup>
@@ -102,7 +102,7 @@ describe("project-local Vue components", () => {
 			const loaded = await LoadComponentBundle(bundle);
 			expect(loaded.Widgets.Get("project:Counter")).toMatchObject({ Label: "Project counter", Group: "Gameplay", Size: [200, 64], Props: [{Key:"value",Label:"Value",Kind:"number",Default:7}] });
 			const layout = NewLayout("Custom"); layout.Root.Children!.push(CreateNode("project:Counter", "Counter", 0, 0, loaded.Widgets));
-			const document = new UiDocument(layout, { Widgets: loaded.Widgets });
+			const document = new CSUiDocument(layout, { Widgets: loaded.Widgets });
 			const control = document.Controller<ProjectComponentController>("Counter");
 			let increment: unknown; control.Events.On("increment", (value) => { increment = value; });
 			const wrapper = mount(WinLayoutView, { props: { document } }); await flushPromises();

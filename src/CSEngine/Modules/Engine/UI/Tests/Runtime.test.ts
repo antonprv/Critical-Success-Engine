@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
 import type { ButtonController } from "../Source/Controls/ButtonController";
 import { CreateNode, NewLayout, SerializeLayout, WidgetType } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
-import { UiManager } from "../Source/Documents/UiManager";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
+import { CSUiManager } from "../Source/Documents/UiManager";
 import { ActionType, Actions, GraphNodeKind, VariableEvent, VariableKind } from "../Source/Documents/Graph";
 import { GameUi, UiChannel } from "../Source/Runtime/GameUi";
 import { UiHostBridge } from "../Source/Runtime/UiHostBridge";
@@ -43,7 +43,7 @@ describe("labels are live widgets", () => {
 	it("a label has a controller: scripts change its text and visibility", () => {
 		const layout = NewLayout("x");
 		layout.Root.Children!.push(CreateNode(WidgetType.Label, "Title", 0, 0));
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const label = document.Controller<LabelController>("Title");
 		expect(label.Label).toBe("Label");
 		Actions.SetText(document, "Title", "Hello");
@@ -126,7 +126,7 @@ describe("GameUi (the game thread's side of the UI plugin)", () => {
 describe("UiHostBridge (the page's side): commands from the game reach the UI documents", () => {
 	function Make() {
 		const { game, page } = Wire();
-		const manager = new UiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Load: async () => Hud() });
+		const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Load: async () => Hud() });
 		const bridge = new UiHostBridge(manager, page);
 		return { ui: new GameUi(game), manager, bridge };
 	}
@@ -356,7 +356,7 @@ describe("values, lists and loading screens", () => {
 
 	function Make() {
 		const { game, page } = Wire();
-		const manager = new UiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Loading", Path: "Loading.ui.json", Script: "" }] }, Load: async () => Loading() });
+		const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Loading", Path: "Loading.ui.json", Script: "" }] }, Load: async () => Loading() });
 		new UiHostBridge(manager, page);
 		return { ui: new GameUi(game), manager };
 	}
@@ -465,7 +465,7 @@ describe("variables: a component's parameters reach the document's graph", () =>
 
 	it("the page keeps them for the document: set before it shows, while it shows, and again after it was hidden", async () => {
 		const { game, page } = Wire();
-		const manager = new UiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Load: async () => CoinsHud() });
+		const manager = new CSUiManager({ Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Load: async () => CoinsHud() });
 		new UiHostBridge(manager, page);
 		const ui = new GameUi(game);
 		ui.SetVariable("Hud", "Coins", 3); // not shown yet
@@ -495,7 +495,7 @@ describe("labels: wrapping, colour, alignment", () => {
 			{ ...CreateNode(WidgetType.Label, "Hint", 0, 0), Props: { Text: "A long hint", Wrap: true, Color: "#ffffff", Align: "center" } },
 			CreateNode(WidgetType.Label, "Plain", 0, 30),
 		);
-		const view = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
+		const view = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 		const hint = view.get('[data-name="Hint"] .win-layout__label').element as HTMLElement;
 		expect([hint.style.whiteSpace, hint.style.color, hint.style.textAlign]).toEqual(["normal", "rgb(255, 255, 255)", "center"]);
 		const plain = view.get('[data-name="Plain"] .win-layout__label').element as HTMLElement;

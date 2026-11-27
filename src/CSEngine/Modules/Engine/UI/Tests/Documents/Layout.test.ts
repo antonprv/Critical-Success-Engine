@@ -16,8 +16,8 @@ import { TextBoxController } from "../../Source/Controls/TextBoxController";
 import { WindowController } from "../../Source/Controls/WindowController";
 import { CreateNode, NewLayout, ParentType, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { BuiltInWidgets } from "../../Source/Documents/Widgets";
-import { UiDocument } from "../../Source/Documents/UiDocument";
-import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
+import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 
 describe("widget definitions", () => {
 	it("cover containers and every toolkit control, each with a palette label, a default size and typed props", () => {
@@ -110,7 +110,7 @@ function SampleLayout(): UiLayout {
 
 describe("UiDocument", () => {
 	it("creates a controller for every interactive widget, by name, configured from its props", () => {
-		const document = new UiDocument(SampleLayout());
+		const document = new CSUiDocument(SampleLayout());
 		expect(document.Controller<WindowController>("LoginWindow")).toBeInstanceOf(WindowController);
 		expect(document.Controller<WindowController>("LoginWindow").Title).toBe("Log in");
 		expect(document.Controller<TextBoxController>("UserName").Placeholder).toBe("User");
@@ -129,13 +129,13 @@ describe("UiDocument", () => {
 	});
 
 	it("Controller throws a helpful error for missing or non-interactive widgets", () => {
-		const document = new UiDocument(SampleLayout());
+		const document = new CSUiDocument(SampleLayout());
 		expect(() => document.Controller("Nobody")).toThrow('No widget named "Nobody"');
 		expect(() => document.Controller("Logo")).toThrow('"Logo" (image) has no controller');
 	});
 
 	it("On subscribes to a widget's event by name; every widget event is also reported as widget-event", () => {
-		const document = new UiDocument(SampleLayout());
+		const document = new CSUiDocument(SampleLayout());
 		const click = vi.fn();
 		const all: unknown[][] = [];
 		const off = document.On("OkButton", "click", click);
@@ -151,7 +151,7 @@ describe("UiDocument", () => {
 	});
 
 	it("Dispose stops the event reports", () => {
-		const document = new UiDocument(SampleLayout());
+		const document = new CSUiDocument(SampleLayout());
 		const all = vi.fn();
 		document.Events.On("widget-event", all);
 		document.Dispose();
@@ -175,10 +175,10 @@ class LoginScript extends UiScript {
 
 describe("UI scripts", () => {
 	it("the layout names its script; the document runs it after creating the widgets, and the script drives them", () => {
-		const registry = new UiScriptRegistry().Register("Login", LoginScript);
+		const registry = new CSUiScriptRegistry().Register("Login", LoginScript);
 		const layout = SampleLayout();
 		layout.Script = "Login";
-		const document = new UiDocument(layout, { Scripts: registry });
+		const document = new CSUiDocument(layout, { Scripts: registry });
 		expect(LoginScript.Constructed).toBe(1);
 		const ok = document.Controller<ButtonController>("OkButton");
 		expect(ok.Enabled).toBe(false);
@@ -195,24 +195,24 @@ describe("UI scripts", () => {
 	});
 
 	it("no script name, or a name nobody registered: the document still works, without a script", () => {
-		const registry = new UiScriptRegistry();
+		const registry = new CSUiScriptRegistry();
 		const layout = SampleLayout();
-		expect(new UiDocument(layout, { Scripts: registry }).Script).toBeNull();
+		expect(new CSUiDocument(layout, { Scripts: registry }).Script).toBeNull();
 		layout.Script = "Missing";
-		const document = new UiDocument(layout, { Scripts: registry });
+		const document = new CSUiDocument(layout, { Scripts: registry });
 		expect(document.Script).toBeNull();
 		expect(document.MissingScript).toBe("Missing");
-		expect(new UiDocument(layout).Script).toBeNull();
+		expect(new CSUiDocument(layout).Script).toBeNull();
 	});
 
 	it("the registry lists its scripts, refuses duplicates, and the base hooks do nothing", () => {
 		class Empty extends UiScript {}
-		const registry = new UiScriptRegistry().Register("A", Empty).Register("B", LoginScript);
+		const registry = new CSUiScriptRegistry().Register("A", Empty).Register("B", LoginScript);
 		expect(registry.Names).toEqual(["A", "B"]);
 		expect(() => registry.Register("A", Empty)).toThrow('A UI script named "A" is already registered');
 		const layout = NewLayout("x");
 		layout.Script = "A";
-		const document = new UiDocument(layout, { Scripts: registry });
+		const document = new CSUiDocument(layout, { Scripts: registry });
 		expect(document.Script).toBeInstanceOf(Empty);
 		expect(() => document.Dispose()).not.toThrow();
 	});
@@ -239,7 +239,7 @@ describe("layout parsing edges", () => {
 			{ ...CreateNode(WidgetType.RadioGroup, "Radio", 0, 0), Props: { Options: ["A"], Selected: "Z", Enabled: true } },
 			{ ...CreateNode(WidgetType.TextBox, "Text", 0, 0), Props: { ...CreateNode(WidgetType.TextBox, "t", 0, 0).Props, MaxLength: 3 } },
 		);
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		expect(document.Controller<CheckBoxController>("Box").State).toBe(CheckState.Unchecked);
 		expect(document.Controller<RadioGroupController<string>>("Radio").Value).toBeNull();
 		expect(document.Controller<TextBoxController>("Text").MaxLength).toBe(3);

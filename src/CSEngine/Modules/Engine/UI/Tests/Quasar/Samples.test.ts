@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { ParseLayout, type LayoutNode } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 import type { QuasarController } from "../../Source/Quasar/QuasarController";
 import { GetQuasarServices } from "../../Source/Quasar/QuasarServices";
@@ -15,7 +15,7 @@ import { GetQuasarServices } from "../../Source/Quasar/QuasarServices";
 // The sample apps of S6-08 (Content/Samples): made of palette widgets alone - no CSS, no classes, no styles.
 
 const folder = join(__dirname, "../../Content/Samples");
-const Sample = (name: string): UiDocument => new UiDocument(ParseLayout(readFileSync(join(folder, `${name}.ui.json`), "utf8")));
+const Sample = (name: string): CSUiDocument => new CSUiDocument(ParseLayout(readFileSync(join(folder, `${name}.ui.json`), "utf8")));
 const Nodes = (node: LayoutNode): LayoutNode[] => [node, ...(node.Children ?? []).flatMap(Nodes)];
 
 describe("the sample apps", () => {
@@ -32,7 +32,7 @@ describe("the sample apps", () => {
 			for (const node of Nodes(layout.Root)) {
 				expect(Object.keys(node.Props).some((key) => key === "class" || key === "style" || key.endsWith("-class") || key.endsWith("-style")), `${file}: ${node.Name}`).toBe(false);
 			}
-			const view = mount(WinLayoutView, { props: { document: new UiDocument(layout) } });
+			const view = mount(WinLayoutView, { props: { document: new CSUiDocument(layout) } });
 			await flushPromises();
 			await vi.waitFor(() => expect(view.find(".win-quasar--loading").exists()).toBe(false), { timeout: 15000 });
 			view.unmount();

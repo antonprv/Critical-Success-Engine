@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { LabelController } from "../Source/Controls/LabelController";
 import { ParseLayout } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
 import { EngineDocuments, WithEngineDocuments } from "../Source/Runtime/EngineScreens";
 
 const Templates = resolve(__dirname, "../../../../../Templates");
@@ -38,7 +38,7 @@ describe("every template has the engine's screens as its own UI documents", () =
 describe("templates use document variables", () => {
 	it("First Person's HUD writes its Shots variable (FpsHud sets it) into the label through its node graph", () => {
 		const layout = ParseLayout(readFileSync(join(Templates, "FirstPerson", "Content", "UI", "FirstPersonHud.ui.json"), "utf8"));
-		const hud = new UiDocument(layout, { Variables: { Shots: 3 } });
+		const hud = new CSUiDocument(layout, { Variables: { Shots: 3 } });
 		expect(hud.Controller<LabelController>("Shots").Label).toBe("Shots: 3");
 		hud.SetVariable("Shots", 4);
 		expect(hud.Controller<LabelController>("Shots").Label).toBe("Shots: 4");

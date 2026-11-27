@@ -9,8 +9,8 @@ import { EventHub } from "../../Source/Core/EventHub";
 import { UseControl } from "../../Source/Core/UseControl";
 import { MenuController } from "../../Source/Controls/MenuController";
 import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type LayoutNode } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
-import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
+import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 import { BuiltInWidgets, PropKind, WidgetRegistry } from "../../Source/Documents/Widgets";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
@@ -86,7 +86,7 @@ describe("a custom widget goes through the whole pipeline", () => {
 		const panel = CreateNode("my-panel", "Box", 0, 0, registry);
 		panel.Children!.push(CreateNode("rating", "Stars", 8, 8, registry));
 		layout.Root.Children!.push(panel);
-		const document = new UiDocument(layout, { Widgets: registry, Scripts: new UiScriptRegistry().Register("Shop", Shop) });
+		const document = new CSUiDocument(layout, { Widgets: registry, Scripts: new CSUiScriptRegistry().Register("Shop", Shop) });
 		const events: string[] = [];
 		document.Events.On("widget-event", (name, event) => events.push(`${name}.${event}`));
 
@@ -103,7 +103,7 @@ describe("a custom widget goes through the whole pipeline", () => {
 	it("a menu bar is a widget whose items the form fills in", async () => {
 		const layout = NewLayout("Menu");
 		layout.Root.Children!.push(CreateNode(WidgetType.MenuBar, "Menu", 0, 0));
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const wrapper = mount(WinLayoutView, { props: { document } });
 		const menu = document.Find("Menu")!.Controller as MenuController;
 		menu.Items.push({ Id: "file", Label: "&File", Items: [{ Id: "open", Label: "Open" }] });

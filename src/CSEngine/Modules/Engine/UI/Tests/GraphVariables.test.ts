@@ -9,8 +9,8 @@ import type { SliderController } from "../Source/Controls/SliderController";
 import type { TextBoxController } from "../Source/Controls/TextBoxController";
 import { ActionType, Compare, GraphNodeKind, Interpolate, ParseGraph, VariableEvent, VariableKind, type GraphNode, type UiGraph } from "../Source/Documents/Graph";
 import { CreateNode, NewLayout, type UiLayout } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
-import { UiScript, UiScriptRegistry } from "../Source/Documents/UiScript";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
+import { UiScript, CSUiScriptRegistry } from "../Source/Documents/UiScript";
 import { WidgetType } from "../Source/Documents/Widgets";
 
 /** A HUD: a score label, a warning label, a "god mode" check box, a volume slider, a name box. */
@@ -30,11 +30,11 @@ function Hud(graph: UiGraph): UiLayout {
 const When = (Id: string, Variable: string, compare = Compare.Any, Value = ""): GraphNode =>
 	({ Id, Kind: GraphNodeKind.Event, Type: VariableEvent, X: 0, Y: 0, Params: { Variable, Compare: compare, Value } });
 const Do = (Id: string, Type: ActionType, Params: Record<string, string | boolean>): GraphNode => ({ Id, Kind: GraphNodeKind.Action, Type, X: 0, Y: 0, Params });
-const Label = (document: UiDocument, name: string) => document.Controller<LabelController>(name).Label;
+const Label = (document: CSUiDocument, name: string) => document.Controller<LabelController>(name).Label;
 
 describe("graph variables: values of the document the graph can read, test and change", () => {
 	it("start at their defaults; text params put a variable's value in place of {Name} (unknown names stay)", () => {
-		const document = new UiDocument(Hud({
+		const document = new CSUiDocument(Hud({
 			Variables: [{ Name: "Score", Kind: VariableKind.Number, Default: 0 }, { Name: "Player", Kind: VariableKind.Text, Default: "Ann" }],
 			Nodes: [When("e", "Score"), Do("a", ActionType.SetText, { Widget: "Score", Text: "{Player}: {Score} {Lives}" })],
 			Links: [{ From: "e", To: "a" }],
@@ -55,7 +55,7 @@ describe("graph variables: values of the document the graph can read, test and c
 			graph.Nodes.push(When(`e${i}`, "Health", compare, "50"), Do(`a${i}`, ActionType.AddToVariable, { Variable: `Runs${i}`, Amount: "1" }));
 			graph.Links.push({ From: `e${i}`, To: `a${i}` });
 		});
-		const document = new UiDocument(Hud(graph));
+		const document = new CSUiDocument(Hud(graph));
 		const Ran = (): Compare[] => {
 			const ran = tests.filter((_, i) => document.Variables[`Runs${i}`] === 1);
 			tests.forEach((_, i) => { document.Variables[`Runs${i}`] = 0; });
@@ -71,7 +71,7 @@ describe("graph variables: values of the document the graph can read, test and c
 	});
 
 	it("Set variable and Add to variable: values are read as the variable's kind; text and booleans compare as such", () => {
-		const document = new UiDocument(Hud({
+		const document = new CSUiDocument(Hud({
 			Variables: [
 				{ Name: "Score", Kind: VariableKind.Number, Default: 1 },
 				{ Name: "Best", Kind: VariableKind.Number, Default: 0 },
@@ -103,7 +103,7 @@ describe("graph variables: values of the document the graph can read, test and c
 	});
 
 	it("a variable can follow a widget's value: a check box's checked, a slider's or a text box's value", () => {
-		const document = new UiDocument(Hud({
+		const document = new CSUiDocument(Hud({
 			Variables: [
 				{ Name: "GodMode", Kind: VariableKind.Boolean, Default: false, Widget: "God" },
 				{ Name: "Volume", Kind: VariableKind.Number, Default: 0, Widget: "Volume" },
@@ -127,9 +127,9 @@ describe("graph variables: values of the document the graph can read, test and c
 	});
 
 	it("initial values (the game's, set before the document showed) win over the defaults", () => {
-		const document = new UiDocument(Hud({ Variables: [{ Name: "Score", Kind: VariableKind.Number, Default: 0 }], Nodes: [], Links: [] }), { Variables: { Score: 40 } });
+		const document = new CSUiDocument(Hud({ Variables: [{ Name: "Score", Kind: VariableKind.Number, Default: 0 }], Nodes: [], Links: [] }), { Variables: { Score: 40 } });
 		expect(document.Variables["Score"]).toBe(40);
-		expect(new UiDocument(NewLayout("Plain")).Variables).toEqual({});
+		expect(new CSUiDocument(NewLayout("Plain")).Variables).toEqual({});
 	});
 
 	it("scripts have the same: Variable, SetVariable, AddToVariable, OnVariable (now and on change), Format", () => {
@@ -144,7 +144,7 @@ describe("graph variables: values of the document the graph can read, test and c
 		}
 		const layout = Hud({ Variables: [{ Name: "Score", Kind: VariableKind.Number, Default: 1 }], Nodes: [], Links: [] });
 		layout.Script = "Script";
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Script", Script) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Script", Script) });
 		expect(log).toEqual([1, 5, 7, 7, "=7"]);
 		document.Dispose();
 		document.SetVariable("Score", 9);
@@ -154,7 +154,7 @@ describe("graph variables: values of the document the graph can read, test and c
 
 describe("graph variables: the edges", () => {
 	it("an event on a variable nobody set waits for it; Add to an unset variable starts from 0; a bad amount adds nothing", () => {
-		const document = new UiDocument(Hud({
+		const document = new CSUiDocument(Hud({
 			Nodes: [When("e", "Later"), Do("a", ActionType.AddToVariable, { Variable: "Count", Amount: "{Step}" })],
 			Links: [{ From: "e", To: "a" }],
 		}), { Variables: { Step: 2 } }); // an initial value of an undeclared variable is kept too
@@ -172,7 +172,7 @@ describe("graph variables: the edges", () => {
 			Nodes: [], Links: [],
 		});
 		layout.Root.Children!.push(CreateNode(WidgetType.ComboBox, "Mode", 0, 150), CreateNode(WidgetType.StatusBar, "Status", 0, 180));
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		expect(document.Variables).toEqual({ Choice: 0, Bar: "" });
 	});
 
@@ -189,7 +189,7 @@ describe("graph variables: the edges", () => {
 		}
 		const layout = Hud({ Nodes: [], Links: [] });
 		layout.Script = "Script";
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Script", Script) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Script", Script) });
 		expect(log).toEqual([50, 500, "50!", true, true, false]); // the slider starts at 50: the variable follows it, not its default
 		expect([document.KindOf("Volume"), document.KindOf("Free")]).toEqual([VariableKind.Number, undefined]);
 	});
@@ -201,7 +201,7 @@ describe("graph variables: the edges", () => {
 		}
 		const layout = NewLayout("Plain");
 		layout.Script = "Script";
-		const document = new UiDocument(layout, { Scripts: new UiScriptRegistry().Register("Script", Script) });
+		const document = new CSUiDocument(layout, { Scripts: new CSUiScriptRegistry().Register("Script", Script) });
 		expect(log).toEqual([]);
 		document.SetVariable("Later", true);
 		expect(log).toEqual([true]);

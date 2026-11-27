@@ -9,7 +9,7 @@ import WinWindow from "../Source/Components/WinWindow.vue";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
 import { AnchorMode } from "../Source/Documents/Anchors";
-import { UiDocument } from "../Source/Documents/UiDocument";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
 import { DragWeights, PanelShown, SlotNodes, SplitController, SplitWeights } from "../Source/Controls/SplitController";
 import type { WindowController } from "../Source/Controls/WindowController";
 
@@ -55,7 +55,7 @@ describe("a split in a document", () => {
 		const box = CreateNode(WidgetType.GroupBox, "Box", 0, 0);
 		split.Children = [left, right, box];
 		layout.Root.Children = [split];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const weights: unknown[] = [];
 		document.Events.On("widget-event", (_name, event, args) => { if (event === "weights") weights.push(args[0]); });
 		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 } });
@@ -97,7 +97,7 @@ describe("a split in a document", () => {
 		const split = CreateNode(WidgetType.Split, "Empty", 0, 0);
 		delete split.Children;
 		layout.Root.Children = [split];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		expect(document.Controller<SplitController>("Empty").Weights).toEqual([]);
 		const view = mount(WinLayoutView, { props: { document, width: 100, height: 100 } });
 		await nextTick();
@@ -113,7 +113,7 @@ describe("a split in a document", () => {
 		const bottom = CreateNode(WidgetType.Label, "Bottom", 0, 0);
 		split.Children = [top, bottom];
 		layout.Root.Children = [split];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const view = mount(WinLayoutView, { props: { document, width: 200, height: 400 }, attachTo: globalThis.document.body });
 		await nextTick();
 		expect(view.get(".win-split").classes()).toContain("win-split--vertical");
@@ -138,7 +138,7 @@ describe("a split in a document", () => {
 		const keep = CreateNode(WidgetType.Label, "Keep", 0, 0);
 		outer.Children = [inner, keep];
 		layout.Root.Children = [outer];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const view = mount(WinLayoutView, { props: { document, width: 300, height: 120 } });
 		await nextTick();
 		expect(view.findAll(".win-split__pane")).toHaveLength(1);
@@ -160,7 +160,7 @@ describe("a split in a document", () => {
 		inner.Children = [winA, winB];
 		outer.Children = [inner, keep];
 		layout.Root.Children = [outer];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const view = mount(WinLayoutView, { props: { document, width: 400, height: 200 }, attachTo: globalThis.document.body });
 		await nextTick();
 		expect(view.findAll(".win-split__pane")).toHaveLength(4);
@@ -182,7 +182,7 @@ describe("a split in a document", () => {
 		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
 		row.Children = [a, b];
 		layout.Root.Children = [row];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const revision = document.Structure.Revision;
 		expect(document.MoveDock("DockA", "DockB", "right")).toBe(true);
 		expect(document.Structure.Revision).toBe(revision + 1);
@@ -192,7 +192,7 @@ describe("a split in a document", () => {
 		vert.Props["Axis"] = "vertical";
 		delete vert.Children;
 		vertLayout.Root.Children = [vert];
-		const vertical = new UiDocument(vertLayout);
+		const vertical = new CSUiDocument(vertLayout);
 		(vertical as unknown as { _widgets: Map<string, { Controller: unknown; }>; })._widgets.get("Vert")!.Controller = null;
 		expect(vertical.Structure.Revision).toBe(0);
 		vertical.Reindex();
@@ -210,7 +210,7 @@ describe("a split in a document", () => {
 		vert.Props["Axis"] = "vertical";
 		vert.Children = [CreateNode(WidgetType.Label, "Top", 0, 0)];
 		layout.Root.Children = [horiz, vert];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		document.Reindex();
 		expect(document.Controller<SplitController>("Horiz").Axis).toBe("horizontal");
 		expect(document.Controller<SplitController>("Vert").Axis).toBe("vertical");
@@ -225,7 +225,7 @@ describe("a split in a document", () => {
 		const b = CreateNode(WidgetType.Window, "DockB", 0, 0);
 		row.Children = [a, b];
 		layout.Root.Children = [row];
-		const ui = new UiDocument(layout);
+		const ui = new CSUiDocument(layout);
 		const paneA = globalThis.document.createElement("div");
 		paneA.className = "win-split__pane";
 		const paneB = globalThis.document.createElement("div");

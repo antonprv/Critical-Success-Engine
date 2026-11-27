@@ -13,7 +13,7 @@ import type { WindowController } from "../../Source/Controls/WindowController";
 import { DialogService } from "../../Source/Documents/Dialogs";
 import { ActionType, Chain, CheckCondition, ChoiceCondition, GraphNodeKind, GroupMembers, GroupOutputs, ParseGraph, type UiGraph } from "../../Source/Documents/Graph";
 import { CreateNode, NewLayout, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 
 /** A main screen with a button that opens a settings window, a check box that disables a text box, and a status bar. */
 function Screen(graph: UiGraph): UiLayout {
@@ -48,7 +48,7 @@ const Example: UiGraph = {
 
 describe("node graphs run in the document", () => {
 	it("a click opens a hidden window and writes the status bar (an action chain)", () => {
-		const document = new UiDocument(Screen(Example));
+		const document = new CSUiDocument(Screen(Example));
 		const settings = document.Controller<WindowController>("Settings");
 		expect(settings.Visible).toBe(false); // the window's Visible prop
 		document.Controller<ButtonController>("OpenSettings").PerformClick();
@@ -57,7 +57,7 @@ describe("node graphs run in the document", () => {
 	});
 
 	it("checking the box disables the text box, unchecking enables it again", () => {
-		const document = new UiDocument(Screen(Example));
+		const document = new CSUiDocument(Screen(Example));
 		const offline = document.Controller<CheckBoxController>("Offline");
 		const server = document.Controller<TextBoxController>("Server");
 		offline.Toggle();
@@ -83,7 +83,7 @@ describe("node graphs run in the document", () => {
 			],
 			Links: ["hide", "toggle", "follow", "text1", "text2", "text3", "focus", "box", "close"].map((to, i, all) => ({ From: i === 0 ? "e" : all[i - 1]!, To: to })),
 		};
-		const document = new UiDocument(Screen(graph), { Dialogs: dialogs });
+		const document = new CSUiDocument(Screen(graph), { Dialogs: dialogs });
 		document.Controller<CheckBoxController>("Offline").Toggle(); // checked: the status bar (inverted) is disabled after the click
 		document.Controller<ButtonController>("OpenSettings").PerformClick();
 		expect(document.Controller<ButtonController>("OpenSettings").Visible).toBe(false);
@@ -100,14 +100,14 @@ describe("node graphs run in the document", () => {
 	it("links to missing nodes, loops and disposing are handled", () => {
 		// An event on a widget that was deleted from the layout is skipped, not fatal.
 		const graph: UiGraph = { Nodes: [Event("e", "OpenSettings", "click"), Action("a", ActionType.Show, { Widget: "Settings" }), Event("gone", "Deleted", "click")], Links: [{ From: "e", To: "a" }, { From: "a", To: "a" }, { From: "e", To: "ghost" }] };
-		const document = new UiDocument(Screen(graph));
+		const document = new CSUiDocument(Screen(graph));
 		const show = vi.spyOn(document.Controller<WindowController>("Settings"), "SetVisible");
 		document.Controller<ButtonController>("OpenSettings").PerformClick();
 		expect(show).toHaveBeenCalledTimes(1); // a loop runs each action once per event
 		document.Dispose();
 		document.Controller<ButtonController>("OpenSettings").PerformClick();
 		expect(show).toHaveBeenCalledTimes(1);
-		expect(new UiDocument(NewLayout("no graph")).Layout.Graph).toBeUndefined();
+		expect(new CSUiDocument(NewLayout("no graph")).Layout.Graph).toBeUndefined();
 	});
 });
 
@@ -130,7 +130,7 @@ describe("graphs in layout files", () => {
 describe("graph edges", () => {
 	it("a message box action without a dialog service says what is missing; params that aren't an object read as none", () => {
 		const graph: UiGraph = { Nodes: [Event("e", "OpenSettings", "click"), Action("m", ActionType.MessageBox, { Text: "x", Title: "" })], Links: [{ From: "e", To: "m" }] };
-		const document = new UiDocument(Screen(graph));
+		const document = new CSUiDocument(Screen(graph));
 		expect(() => document.Controller<ButtonController>("OpenSettings").PerformClick()).toThrow(/no dialog service/);
 		expect(ParseGraph({ Nodes: [{ Id: "a", Kind: "event", Type: "click", X: 0, Y: 0, Params: "x" }], Links: [] }).Nodes[0]!.Params).toEqual({});
 	});
@@ -187,7 +187,7 @@ describe("conditions for the chosen option of combo boxes and radio buttons", ()
 	});
 
 	it("a combo box runs the branch of the option that became active", () => {
-		const document = new UiDocument(Choices(Branches("Mode")));
+		const document = new CSUiDocument(Choices(Branches("Mode")));
 		const mode = document.Controller<ComboBoxController<string>>("Mode");
 		const out = document.Controller<TextBoxController>("Out");
 		mode.Choose(2);
@@ -199,7 +199,7 @@ describe("conditions for the chosen option of combo boxes and radio buttons", ()
 	});
 
 	it("radio buttons do the same, by the option's place in the list", () => {
-		const document = new UiDocument(Choices(Branches("Size")));
+		const document = new CSUiDocument(Choices(Branches("Size")));
 		const size = document.Controller<RadioGroupController<string>>("Size");
 		const out = document.Controller<TextBoxController>("Out");
 		size.Select("L");
@@ -212,7 +212,7 @@ describe("conditions for the chosen option of combo boxes and radio buttons", ()
 
 	it("a condition on an option the widget no longer has never runs", () => {
 		const graph: UiGraph = { Nodes: [Event("e", "Mode", "change", { When: ChoiceCondition(7) }), Action("a", ActionType.SetText, { Widget: "Out", Text: "x" })], Links: [{ From: "e", To: "a" }] };
-		const document = new UiDocument(Choices(graph));
+		const document = new CSUiDocument(Choices(graph));
 		document.Controller<ComboBoxController<string>>("Mode").Choose(1);
 		expect(document.Controller<TextBoxController>("Out").Value).toBe("");
 	});

@@ -5,7 +5,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { CreateNode, IsClickThrough, NewLayout, ParseLayout, SerializeLayout, WidgetType } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 
 function Menu() {
@@ -39,7 +39,7 @@ describe("click pass-through: what is set in the document decides who gets the m
 
 	it("the view marks the document and the widgets, so the layer over the game knows who takes the mouse", () => {
 		const layout = Menu();
-		const view = (l = layout) => mount(WinLayoutView, { props: { document: new UiDocument(l) } });
+		const view = (l = layout) => mount(WinLayoutView, { props: { document: new CSUiDocument(l) } });
 		const passing = view();
 		expect(passing.get(".win-layout").classes()).toContain("win-layout--click-through");
 		expect(passing.get('[data-name="Crosshair"]').classes()).toContain("win-layout__node--click-through");

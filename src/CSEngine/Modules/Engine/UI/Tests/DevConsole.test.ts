@@ -9,7 +9,7 @@ import WinDevConsole from "../Source/Components/WinDevConsole.vue";
 import WinStatOverlay from "../Source/Components/WinStatOverlay.vue";
 import { DevConsoleController, MaxCompletionLines, type DevConsoleCompletion, type DevConsoleMode } from "../Source/Controls/DevConsoleController";
 import { StatOverlayController, type StatPanel } from "../Source/Controls/StatOverlayController";
-import { UiManager } from "../Source/Documents/UiManager";
+import { CSUiManager } from "../Source/Documents/UiManager";
 import { EngineConsoleId, EngineScreens, EngineStatsId, StatsEveryMs, WithEngineDocuments, type EngineConsole } from "../Source/Runtime/EngineScreens";
 import { UseControl } from "../Source/Core/UseControl";
 
@@ -275,7 +275,7 @@ describe("EngineScreens: the developer console", () => {
 			UseDocumentScreens: vi.fn(), Pause: vi.fn(), SetTouchMode: vi.fn(),
 			OnConsole: (listener: (console: EngineConsole) => void) => { give = listener; },
 		};
-		const manager = new UiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
+		const manager = new CSUiManager(WithEngineDocuments({ Manifest: { FileVersion: 1, Documents: [] }, Load: async () => "" }));
 		const screens = new EngineScreens(manager, page);
 		return { manager, screens, Give: (console: EngineConsole) => give!(console) };
 	}

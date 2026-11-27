@@ -9,8 +9,8 @@ import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { DialogResult } from "../../Source/Documents/DialogResult";
 import { CreateNode, NewLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest } from "../../Source/Documents/UiManifest";
-import { UiManager } from "../../Source/Documents/UiManager";
-import { UiScript, UiScriptRegistry } from "../../Source/Documents/UiScript";
+import { CSUiManager } from "../../Source/Documents/UiManager";
+import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 import WinUiHost from "../../Source/Documents/WinUiHost.vue";
 
 function Menu(name: string, button = "Resume"): UiLayout {
@@ -61,7 +61,7 @@ describe("UI manifests (Ui.manifest.json)", () => {
 describe("UiManager: scripts show UI documents by their manifest id", () => {
 	it("the first document shown is the main form: it appears at once, the windows opened after it grow in", async () => {
 		const { load } = Files();
-		const ui = new UiManager({ Manifest, Load: load });
+		const ui = new CSUiManager({ Manifest, Load: load });
 		const host = mount(WinUiHost, { props: { manager: ui } });
 		await ui.Show("PauseMenu");
 		await ui.Show("Hud");
@@ -78,7 +78,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 
 	it("Show loads a document once and shows it; showing again returns it; Hide removes it", async () => {
 		const { load } = Files();
-		const ui = new UiManager({ Manifest, Load: load });
+		const ui = new CSUiManager({ Manifest, Load: load });
 		expect(ui.Ids).toEqual(["PauseMenu", "Hud", "Broken"]);
 		const events: string[] = [];
 		ui.Events.On("shown", (id) => events.push(`shown ${id}`));
@@ -97,7 +97,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 	});
 
 	it("Toggle flips a document; HideAll hides everything; a document that closes itself (DialogResult) hides", async () => {
-		const ui = new UiManager({ Manifest, Load: Files().load });
+		const ui = new CSUiManager({ Manifest, Load: Files().load });
 		expect(await ui.Toggle("PauseMenu")).toBe(true);
 		expect(await ui.Toggle("PauseMenu")).toBe(false);
 		await ui.Show("PauseMenu");
@@ -114,7 +114,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 			public static Built = 0;
 			public override OnConstruct(): void { HudScript.Built++; }
 		}
-		const ui = new UiManager({ Manifest, Load: Files().load, Scripts: new UiScriptRegistry().Register("HudScript", HudScript) });
+		const ui = new CSUiManager({ Manifest, Load: Files().load, Scripts: new CSUiScriptRegistry().Register("HudScript", HudScript) });
 		const hud = await ui.Show("Hud");
 		expect(hud.Script).toBeInstanceOf(HudScript);
 		const result = ui.ShowDialog("PauseMenu");
@@ -124,7 +124,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 	});
 
 	it("unknown ids and broken files say which document and file", async () => {
-		const ui = new UiManager({ Manifest, Load: Files().load });
+		const ui = new CSUiManager({ Manifest, Load: Files().load });
 		await expect(ui.Show("Nope")).rejects.toThrow('No UI document "Nope" in the manifest');
 		await expect(ui.Show("Broken")).rejects.toThrow('UI document "Broken" (Broken.ui.json): Not a UI layout: not JSON');
 		await expect(ui.Show("Broken")).rejects.toThrow(); // a failed load is not cached as shown
@@ -134,7 +134,7 @@ describe("UiManager: scripts show UI documents by their manifest id", () => {
 
 describe("WinUiHost", () => {
 	it("draws the shown documents as layers, newest on top, with their dialogs above", async () => {
-		const ui = new UiManager({ Manifest, Load: Files().load });
+		const ui = new CSUiManager({ Manifest, Load: Files().load });
 		const host = mount(WinUiHost, { props: { manager: ui }, attachTo: document.body });
 		await ui.Show("Hud");
 		await ui.Show("PauseMenu");
@@ -147,7 +147,7 @@ describe("WinUiHost", () => {
 		host.unmount();
 	});
 	it("a layer leaving (its fade-out still playing) is inert and hidden from assistive technology: no clicks, no reading", async () => {
-		const ui = new UiManager({ Manifest, Load: Files().load });
+		const ui = new CSUiManager({ Manifest, Load: Files().load });
 		const host = mount(WinUiHost, { props: { manager: ui }, attachTo: document.body, global: { stubs: { transition: false, "transition-group": false } } });
 		await ui.Show("Hud");
 		await nextTick();
@@ -164,7 +164,7 @@ describe("UiManager: more", () => {
 	it("Show on a shown document returns it at once; a project's own widget registry is used; a manifest that isn't an object lists nothing", async () => {
 		const { BuiltInWidgets } = await import("../../Source/Documents/Widgets");
 		const widgets = BuiltInWidgets.Extend();
-		const ui = new UiManager({ Manifest, Load: Files().load, Widgets: widgets });
+		const ui = new CSUiManager({ Manifest, Load: Files().load, Widgets: widgets });
 		const hud = await ui.Show("Hud");
 		expect(await ui.Show("Hud")).toBe(hud);
 		expect(hud.Widgets).toBe(widgets);

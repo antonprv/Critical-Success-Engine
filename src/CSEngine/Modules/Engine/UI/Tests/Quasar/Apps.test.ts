@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { ButtonController } from "../../Source/Controls/ButtonController";
 import { ActionType, Actions, GraphNodeKind, VariableKind } from "../../Source/Documents/Graph";
 import { CodeFromLabel, CreateNode, EnglishKey, HotkeyOf, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, WidgetType, type UiLayout } from "../../Source/Documents/Layout";
-import { UiDocument } from "../../Source/Documents/UiDocument";
-import { UiManager } from "../../Source/Documents/UiManager";
+import { CSUiDocument } from "../../Source/Documents/UiDocument";
+import { CSUiManager } from "../../Source/Documents/UiManager";
 import { UiScript } from "../../Source/Documents/UiScript";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
 import type { QuasarController } from "../../Source/Quasar/QuasarController";
@@ -23,7 +23,7 @@ describe("data binding", () => {
 			{ ...CreateNode("q-badge", "Count", 0, 350), Bindings: { label: "NotSetYet" } },
 		);
 		layout.Graph = { Nodes: [], Links: [], Variables: [{ Name: "Search", Kind: VariableKind.Text, Default: "be" }] };
-		const document = new UiDocument(layout, { Variables: { Hint: "Find" } });
+		const document = new CSUiDocument(layout, { Variables: { Hint: "Find" } });
 		const query = document.Controller<QuasarController>("Query");
 		const data = document.Controller<QuasarController>("Data");
 		expect(query.Value).toBe("be");
@@ -91,7 +91,7 @@ describe("keyboard shortcuts", () => {
 		expect(parsed.Hotkeys).toEqual({ "Ctrl+S": "Save" });
 		expect(ParseLayout(JSON.stringify({ ...JSON.parse(SerializeLayout(layout)), Hotkeys: { "Bad+": "Save" } })).Hotkeys).toBeUndefined();
 
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		const saves = vi.fn(), opens = vi.fn();
 		document.On("Save", "click", saves);
 		document.On("Open", "click", opens);
@@ -112,18 +112,18 @@ describe("keyboard shortcuts", () => {
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
 		expect(saves).toHaveBeenCalledOnce();
 		design.unmount();
-		expect(new UiDocument(NewLayout("None")).PressHotkey("Ctrl+S")).toBe(false);
+		expect(new CSUiDocument(NewLayout("None")).PressHotkey("Ctrl+S")).toBe(false);
 	});
 });
 
 describe("an app's screens", () => {
-	function Screens(): UiManager {
+	function Screens(): CSUiManager {
 		const screen = (name: string): UiLayout => {
 			const layout = NewLayout(name);
 			layout.Root.Children!.push(CreateNode(WidgetType.Button, "Next", 0, 0));
 			return layout;
 		};
-		return new UiManager({ Manifest: { FileVersion: 1, Documents: ["Home", "Settings", "About"].map((Id) => ({ Id, Path: `${Id}.ui.json`, Script: "" })) }, Load: async (path) => SerializeLayout(screen(path)) });
+		return new CSUiManager({ Manifest: { FileVersion: 1, Documents: ["Home", "Settings", "About"].map((Id) => ({ Id, Path: `${Id}.ui.json`, Script: "" })) }, Load: async (path) => SerializeLayout(screen(path)) });
 	}
 
 	it("go forward and back, one shown at a time", async () => {
@@ -175,7 +175,7 @@ describe("an app's screens", () => {
 		await flushPromises();
 		expect(manager.History).toEqual(["Home"]);
 
-		const alone = new UiDocument(NewLayout("Alone"));
+		const alone = new CSUiDocument(NewLayout("Alone"));
 		expect(() => Actions.Navigate(alone, "Home")).toThrow("This UI has no screens to go to: show it with a UiManager");
 		expect(() => Actions.GoBack(alone)).toThrow("This UI has no screens to go back to: show it with a UiManager");
 
@@ -197,7 +197,7 @@ describe("an app's screens", () => {
 		const action = (Id: string, Type: ActionType, Params: Record<string, string>) => ({ Id, Kind: GraphNodeKind.Action, Type, X: 0, Y: 0, Params });
 		layout.Graph = { Nodes: [{ Id: "e", Kind: GraphNodeKind.Event, Type: "click", X: 0, Y: 0, Params: { Widget: "Go" } }, action("n", ActionType.Navigate, { Document: "About" }), action("c", ActionType.CopyToClipboard, { Text: "x" }), action("b", ActionType.GoBack, {})], Links: [{ From: "e", To: "n" }, { From: "n", To: "c" }, { From: "c", To: "b" }] };
 		await manager.Navigate("Home");
-		const menu = new UiDocument(layout, { Navigator: manager });
+		const menu = new CSUiDocument(layout, { Navigator: manager });
 		menu.Controller<ButtonController>("Go").PerformClick();
 		await flushPromises();
 		expect(manager.History).toEqual(["Home"]); // went to About, and back

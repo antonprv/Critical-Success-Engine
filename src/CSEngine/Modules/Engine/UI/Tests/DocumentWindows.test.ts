@@ -9,13 +9,13 @@ import type { WindowController } from "../Source/Controls/WindowController";
 import { DialogResult } from "../Source/Documents/DialogResult";
 import { ActionType, ChoiceCondition, GraphNodeKind, type GraphNode } from "../Source/Documents/Graph";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
 
 /** A form: the main window (the first top-level one) and a second, nested-in-the-form one. */
-function Form(): UiDocument {
+function Form(): CSUiDocument {
 	const layout = NewLayout( "Form" );
 	layout.Root.Children!.push( CreateNode( WidgetType.Window, "Main", 0, 0 ), CreateNode( WidgetType.Window, "Options", 0, 0 ) );
-	return new UiDocument( layout );
+	return new CSUiDocument( layout );
 }
 
 describe( "windows of a UI document", () => {
@@ -24,7 +24,7 @@ describe( "windows of a UI document", () => {
 		const node = CreateNode( WidgetType.Window, "Main", 0, 0 );
 		node.Props["MenuButton"] = false;
 		layout.Root.Children!.push( node );
-		expect( new UiDocument( layout ).Controller<WindowController>( "Main" ).MenuButton ).toBe( false );
+		expect( new CSUiDocument( layout ).Controller<WindowController>( "Main" ).MenuButton ).toBe( false );
 	} );
 
 	it( "closing the main window closes the document with Cancel; a canceled close keeps both open", () => {
@@ -59,7 +59,7 @@ describe( "windows of a UI document", () => {
 
 describe( "node graphs and window results", () => {
 	/** A form whose graph sets the label's text when `event` fires on `widget` with condition `when`. */
-	function Wired( widget: string, event: string, when: string | undefined ): UiDocument {
+	function Wired( widget: string, event: string, when: string | undefined ): CSUiDocument {
 		const layout = NewLayout( "Form" );
 		layout.Root.Children!.push(
 			CreateNode( WidgetType.Window, "Main", 0, 0 ),
@@ -73,10 +73,10 @@ describe( "node graphs and window results", () => {
 		}
 		const action: GraphNode = { Id: "a", Kind: GraphNodeKind.Action, Type: ActionType.SetText, X: 0, Y: 0, Params: { Widget: "Status", Text: "ran" } };
 		layout.Graph = { Nodes: [ trigger, action ], Links: [ { From: "e", To: "a" } ] };
-		return new UiDocument( layout );
+		return new CSUiDocument( layout );
 	}
 
-	const ran = ( document: UiDocument ): boolean => document.Controller<LabelController>( "Status" ).Label === "ran";
+	const ran = ( document: CSUiDocument ): boolean => document.Controller<LabelController>( "Status" ).Label === "ran";
 
 	it( "a window's dialog-result node runs for the result it names", () => {
 		const document = Wired( "Options", "dialog-result", DialogResult.OK );

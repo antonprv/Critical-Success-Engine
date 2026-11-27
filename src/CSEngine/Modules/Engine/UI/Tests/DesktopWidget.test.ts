@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import WinLayoutView from "../Source/Documents/WinLayoutView.vue";
 import { CreateNode, NewLayout, WidgetType } from "../Source/Documents/Layout";
-import { UiDocument } from "../Source/Documents/UiDocument";
+import { CSUiDocument } from "../Source/Documents/UiDocument";
 import type { WindowController } from "../Source/Controls/WindowController";
 
 describe("a desktop in a UI document", () => {
@@ -16,7 +16,7 @@ describe("a desktop in a UI document", () => {
 		const window = CreateNode(WidgetType.Window, "Panel", 24, 36);
 		desktop.Children = [window];
 		layout.Root.Children = [desktop];
-		const document = new UiDocument(layout);
+		const document = new CSUiDocument(layout);
 		expect(document.Controller<WindowController>("Panel")).toMatchObject({ X: 24, Y: 36 });
 		const view = mount(WinLayoutView, { props: { document } });
 		expect(view.get('[data-name="Panel"]').classes()).toContain("win-layout__node--floating");
