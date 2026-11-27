@@ -8,13 +8,13 @@ import { FramePause } from "./FramePause";
 import { Graphics } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { AudioPlayer } from "../../Audio/AudioPlayer";
-import type { MainToAudioMessage } from "../Protocol/AudioProtocol";
+import type { FMainToAudioMessage } from "../Protocol/AudioProtocol";
 import type { MainToGameLogicMessage } from "../Protocol/GameLogicProtocol";
 import type { FMainToPhysicsMessage } from "../Protocol/PhysicsProtocol";
 import type {
 	Antialiasing, FMainToRenderMessage,
 } from "../Protocol/RenderProtocol";
-import type { MainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
+import type { FMainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
 import type { FMainToUiMessage } from "../Protocol/UiProtocol";
 import {
 	DefaultGravity,
@@ -292,7 +292,7 @@ export class GameWorkers {
 	}
 
 	private InitAudioInternal( worker: Worker, gameLogicPort: MessagePort ): void {
-		const message: MainToAudioMessage = {
+		const message: FMainToAudioMessage = {
 			type: EAudioMsg.Init,
 			gameLogicPort,
 		};
@@ -310,7 +310,7 @@ export class GameWorkers {
 		renderPort: MessagePort,
 		physicsPort: MessagePort,
 	): void {
-		const message: MainToSdfMessage = {
+		const message: FMainToSdfMessage = {
 			type: ESdfMsg.Init,
 			gameLogicPort,
 			renderPort,

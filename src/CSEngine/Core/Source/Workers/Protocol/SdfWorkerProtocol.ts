@@ -8,7 +8,7 @@ import type { ESdfMsg } from "../Common/CommonEnums";
  * and questions; it sends chunks straight to the render and physics workers
  * (the messages themselves: @cse/sdf's SdfProtocol).
  */
-export type MainToSdfMessage = {
+export type FMainToSdfMessage = {
 	type: ESdfMsg.Init;
 	gameLogicPort: MessagePort;
 	renderPort: MessagePort;
@@ -22,3 +22,6 @@ export type MainToSdfMessage = {
 	/** Where the game's files are: a scene's baked SDF base by URL. */
 	baseUrl: string;
 };
+
+/** @deprecated Use FMainToSdfMessage. */
+export type { FMainToSdfMessage as MainToSdfMessage };

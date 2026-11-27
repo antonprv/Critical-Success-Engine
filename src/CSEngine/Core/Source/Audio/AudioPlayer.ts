@@ -3,7 +3,7 @@
 
 import { Logger } from "../Logging/Logger";
 import { ESoundAction, ESoundType } from "../Workers/Common/CommonEnums";
-import type { AudioToMainMessage } from "../Workers/Protocol/AudioProtocol";
+import type { FAudioToMainMessage } from "../Workers/Protocol/AudioProtocol";
 
 /**
  * The game's single AudioContext. AudioWorker resolves sounds; here they are
@@ -23,7 +23,7 @@ export class AudioPlayer {
 
 	public constructor( audioWorker: Worker ) {
 		this._context = new AudioContext();
-		audioWorker.onmessage = ( event: MessageEvent<AudioToMainMessage> ) => (
+		audioWorker.onmessage = ( event: MessageEvent<FAudioToMainMessage> ) => (
 			this.OnMessageInternal( event.data )
 		);
 	}
@@ -58,7 +58,7 @@ export class AudioPlayer {
 		) );
 	}
 
-	private OnMessageInternal( message: AudioToMainMessage ): void {
+	private OnMessageInternal( message: FAudioToMainMessage ): void {
 		if ( this._paused || message.action !== ESoundAction.PlaySound ) {
 			return;
 		}

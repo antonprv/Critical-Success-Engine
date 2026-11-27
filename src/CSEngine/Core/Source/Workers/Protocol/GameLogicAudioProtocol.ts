@@ -3,8 +3,11 @@
 
 import type { ESoundAction } from "../Common/CommonEnums";
 
-export type GameLogicToAudioMessage = {
+export type FGameLogicToAudioMessage = {
 	action: ESoundAction.PlaySound;
 	soundId: string;
 	position?: [number, number, number];
 };
+
+/** @deprecated Use FGameLogicToAudioMessage. */
+export type { FGameLogicToAudioMessage as GameLogicToAudioMessage };

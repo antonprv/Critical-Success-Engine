@@ -10,7 +10,7 @@ import {
 } from "@cse/sdf";
 import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
-import type { MainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
+import type { FMainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
 import { ESdfMsg } from "./Common/CommonEnums";
 
 /**
@@ -23,7 +23,7 @@ Logger.SetupAutoFlush();
 // the console's link (memory, the profiler)
 AttachDiagnostics( "Sdf" );
 
-self.onmessage = ( event: MessageEvent<MainToSdfMessage> ) => {
+self.onmessage = ( event: MessageEvent<FMainToSdfMessage> ) => {
 	const message = event.data;
 
 	// only the page's Init: other messages (the console's diagnostics port) are

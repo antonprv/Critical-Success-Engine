@@ -10,11 +10,11 @@ import {
 	ESoundType as SoundKind,
 } from "./Common/CommonEnums";
 import type {
-	AudioToMainMessage,
-	MainToAudioMessage,
+	FAudioToMainMessage,
+	FMainToAudioMessage,
 } from "./Protocol/AudioProtocol";
 import type {
-	GameLogicToAudioMessage,
+	FGameLogicToAudioMessage,
 } from "./Protocol/GameLogicAudioProtocol";
 import { WorkerScope } from "./Common/WorkerScope";
 
@@ -30,13 +30,13 @@ Logger.SetupAutoFlush();
 // the console's link (memory, the profiler)
 AttachDiagnostics( "Audio" );
 
-self.onmessage = ( event: MessageEvent<MainToAudioMessage> ) => {
+self.onmessage = ( event: MessageEvent<FMainToAudioMessage> ) => {
 	const message = event.data;
 
 	switch ( message.type ) {
 		case EAudioMsg.Init:
 			message.gameLogicPort.onmessage = (
-				e: MessageEvent<GameLogicToAudioMessage>,
+				e: MessageEvent<FGameLogicToAudioMessage>,
 			) => {
 				if ( e.data.action === ESoundAction.PlaySound ) {
 					void PlaySound( e.data.soundId, e.data.position );
@@ -56,7 +56,7 @@ async function PlaySound(
 		return;
 	}
 
-	const message: AudioToMainMessage = {
+	const message: FAudioToMainMessage = {
 		action: ESoundAction.PlaySound,
 		soundId,
 		position,

@@ -3,7 +3,7 @@
 
 import { Logger } from "../../Logging/Logger";
 import { ESoundType as SoundKind } from "../Common/CommonEnums";
-import type { ResolvedSound } from "../Protocol/AudioProtocol";
+import type { FResolvedSound } from "../Protocol/AudioProtocol";
 import { WorkerScope } from "../Common/WorkerScope";
 
 /**
@@ -33,7 +33,7 @@ export class AudioBank {
 	 * Resolves a sound id to something AudioPlayer can play, decoding/caching
 	 * along the way.
 	 */
-	public async Resolve( soundId: string ): Promise<ResolvedSound | null> {
+	public async Resolve( soundId: string ): Promise<FResolvedSound | null> {
 		const cachedPcm = this._pcmCache.get( soundId );
 
 		if ( cachedPcm ) {
