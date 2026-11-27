@@ -15,7 +15,7 @@ import { ResolveMapMesh, type EMapMeshPreset } from "./MapMeshSelection";
  * this component spawns it on Awake, removes it on destroy, and the runtime
  * streams the entity's (interpolated) pose to it every frame.
  */
-export class MeshRenderer extends Component {
+export class CMeshRenderer extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -98,3 +98,6 @@ export class MeshRenderer extends Component {
 		this.Engine.World.RemoveRenderable( this.Entity.Id );
 	}
 }
+
+/** @deprecated Use CMeshRenderer. */
+export { CMeshRenderer as MeshRenderer };

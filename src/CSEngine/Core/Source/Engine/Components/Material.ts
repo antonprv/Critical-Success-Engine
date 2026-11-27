@@ -1,6 +1,6 @@
 import { Component } from "../Core/Component";
 import type { FVec3Tuple } from "../Math/Vec3";
-import { MeshRenderer } from "./MeshRenderer";
+import { CMeshRenderer } from "./MeshRenderer";
 
 export class CMaterial extends Component {
 	// @Expose
@@ -8,6 +8,6 @@ export class CMaterial extends Component {
 
 	public SetColor( color: FVec3Tuple ): void {
 		this.Color = color;
-		this.Entity.GetComponent( MeshRenderer )?.SetColor( color );
+		this.Entity.GetComponent( CMeshRenderer )?.SetColor( color );
 	}
 }

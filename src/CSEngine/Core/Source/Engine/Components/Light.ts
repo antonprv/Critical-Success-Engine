@@ -3,7 +3,7 @@
 
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type { FVec3Tuple } from "../Math/Vec3";
-import { MeshRenderer } from "./MeshRenderer";
+import { CMeshRenderer } from "./MeshRenderer";
 
 /**
  * A point or spot light where its entity is, moving with it (a spot shines
@@ -11,7 +11,7 @@ import { MeshRenderer } from "./MeshRenderer";
  * hidden as the entity is. Many of them are drawn with Forward+ (clustered
  * lights, CSRender's Auto lighting); few, with Forward.
  */
-export class Light extends MeshRenderer {
+export class Light extends CMeshRenderer {
 	public Kind: "Point" | "Spot" = "Point";
 
 	/** Candela (three.js's units). */

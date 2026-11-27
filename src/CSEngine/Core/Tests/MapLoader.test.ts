@@ -682,7 +682,9 @@ it( "resolves core map components without project registrations", async () => {
 	} );
 
 	expect( manifest.entities[0]?.components.map( ( entry ) => entry.type.name ) )
-		.toEqual( types );
+		.toEqual( types.map( ( type ) => (
+			type === "MeshRenderer" ? "CMeshRenderer" : type
+		) ) );
 	for ( const type of [
 		"RigidBody", "MoverComponent", "SdfBody", "CSharpComponent",
 		"JumpOnSpace", "PlatformMover", "Shooter", "TriggerZone",
@@ -709,7 +711,7 @@ it( "loads legacy CMesh map records as MeshRenderer with a box preset", async ()
 	} ) );
 	const [entry] = engine.Scenes.ResolveMapManifest( map ).entities[0]!.components;
 	expect( entry ).toMatchObject( {
-		type: expect.objectContaining( { name: "MeshRenderer" } ),
+		type: expect.objectContaining( { name: "CMeshRenderer" } ),
 		props: { Preset: "Box" },
 		coordinateVersion: 2,
 	} );

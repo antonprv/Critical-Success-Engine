@@ -89,3 +89,12 @@ it("shows declared component names and writes authored TypeScript display keys",
 	reopenedSession.SetTypes(types);
 	expect(reopenedSession.Rows().some((row) => row.Declared === "Tasker.Power")).toBe(true);
 });
+
+it("discovers a component inheriting the previous renderer export", () => {
+	const session = new EditorSession();
+	session.SetTypes([
+		...TypeBodies("export class CMeshRenderer extends Component {}\nexport { CMeshRenderer as MeshRenderer };", "ts"),
+		...TypeBodies("export class CProjectRenderer extends MeshRenderer {}", "ts"),
+	]);
+	expect(session.Catalog.map(({ Name }) => Name)).toEqual(["CMeshRenderer", "CProjectRenderer"]);
+});

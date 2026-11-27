@@ -14,11 +14,16 @@ export interface ComponentKind {
 export function ComponentCatalog(typescript: string, csharp: string): ComponentKind[] {
 	const collect = (text: string, language: ComponentKind["Language"], declaration: RegExp): ComponentKind[] => {
 		const classes = [...text.matchAll(declaration)];
+		const aliases = language === "ts" ? [...text.matchAll(/\bexport\s*\{([^{}]*)\}/g)].flatMap(([, names]) =>
+			[...names!.matchAll(/(?:^|,)\s*(\w+)\s+as\s+(\w+)\s*(?=,|$)/g)]) : [];
 		const known = new Set(language === "csharp" ? ["Component", "CScriptComponent"] : ["Component"]);
 		for (let previous = 0; previous !== known.size;) {
 			previous = known.size;
 			for (const entry of classes) {
 				if (known.has(entry[3]!)) known.add(entry[2]!);
+			}
+			for (const [, source, alias] of aliases) {
+				if (known.has(source!)) known.add(alias!);
 			}
 		}
 		return classes.filter((entry) => !entry[1] && known.has(entry[3]!))
