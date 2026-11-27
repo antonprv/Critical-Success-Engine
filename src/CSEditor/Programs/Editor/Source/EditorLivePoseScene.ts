@@ -2,11 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
-import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
-import { ReadMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
+import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
-function ReadSceneId(text: string): string | null {
-	try { return ReadMapDocument(text).id; }
+function ReadScene(text: string): FMapDocument | null {
+	try { return ReadMapDocument(text); }
 	catch { return null; }
 }
 
@@ -16,15 +15,11 @@ export class EditorLivePoseScene {
 
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
-		const id = ReadSceneId(text);
-		const read = ReadMapSceneSource(text);
-		if (!id || "Error" in read) return;
+		const map = ReadScene(text);
+		if (!map) return;
 		this._scene = {
-			Id: id,
-			Order: read.Entities.map((entity) => ({
-				Name: entity.Name,
-				...(entity.LocalId ? { LocalId: entity.LocalId } : {}),
-			})),
+			Id: map.id,
+			Order: map.entities.map(({ name, localEntityId }) => ({ Name: name, LocalId: localEntityId })),
 		};
 	}
 
@@ -32,7 +27,7 @@ export class EditorLivePoseScene {
 	public Match(snapshot: unknown, text: string | undefined): ReturnType<typeof MatchLivePoses> | undefined {
 		if (snapshot === null) return undefined;
 		this.Remember(text);
-		const currentId = text === undefined ? null : ReadSceneId(text);
+		const currentId = text === undefined ? null : ReadScene(text)?.id;
 		const parsed = ReadLiveSnapshot(snapshot);
 		const scene = this._scene;
 		return parsed && scene && currentId === scene.Id
