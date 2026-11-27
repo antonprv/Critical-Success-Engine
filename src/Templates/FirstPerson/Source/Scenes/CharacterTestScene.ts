@@ -15,7 +15,7 @@ import {
 	RigidBody,
 	StaticBody,
 } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
-import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -125,7 +125,7 @@ export const CharacterTestScene: SceneManifest = {
 			),
 			Comp(
 				StaticBody,
-				{ Shape: WedgeShape, Layer: CollisionLayer.World },
+				{ Shape: WedgeShape, Layer: ECollisionLayer.World },
 			),
 		], { position: [-10, -7, 0] } ),
 		//#endregion
@@ -145,7 +145,7 @@ export const CharacterTestScene: SceneManifest = {
 			),
 			Comp(
 				KinematicBody,
-				{ Shape: PlatformShape, Layer: CollisionLayer.World },
+				{ Shape: PlatformShape, Layer: ECollisionLayer.World },
 			),
 		], { position: [5, 6, 1.6] } ),
 
@@ -163,7 +163,7 @@ export const CharacterTestScene: SceneManifest = {
 			),
 			Comp(
 				KinematicBody,
-				{ Shape: PlatformShape, Layer: CollisionLayer.World },
+				{ Shape: PlatformShape, Layer: ECollisionLayer.World },
 			),
 		], { position: [0, 8, 0.2] } ),
 		//#endregion
@@ -187,7 +187,7 @@ export const CharacterTestScene: SceneManifest = {
 				{
 					Shape: Shapes.Sphere( 0.6 ),
 					Mass: 6,
-					Layer: CollisionLayer.Prop,
+					Layer: ECollisionLayer.Prop,
 				},
 			),
 		], { position: [2, -3, 4] } ),

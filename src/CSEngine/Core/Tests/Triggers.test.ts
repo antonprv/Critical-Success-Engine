@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Source/Engine/Core/CollisionLayer";
 import type { Entity } from "../Source/Engine/Core/Entity";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Shapes } from "../Source/Engine/Core/Shapes";
@@ -58,8 +58,8 @@ describe( "TriggerArea", () => {
 					{
 						bodyType: PhysBodyType.Static,
 						objectKind: PhysObjectKind.Trigger,
-						layer: CollisionLayer.Trigger,
-						mask: CollisionLayer.All,
+						layer: ECollisionLayer.Trigger,
+						mask: ECollisionLayer.All,
 					},
 				);
 		},

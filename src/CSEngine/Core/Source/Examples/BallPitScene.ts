@@ -6,7 +6,7 @@
 
 // <<imports
 import { FMath } from "@cse/fastmath";
-import { CollisionLayer } from "../Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -41,7 +41,7 @@ function Ball( index: number ): EntityManifest {
 			),
 			Comp(
 				RigidBody,
-				{ Shape: BallShape, Mass: 1, Layer: CollisionLayer.Prop },
+				{ Shape: BallShape, Mass: 1, Layer: ECollisionLayer.Prop },
 			),
 		],
 		{

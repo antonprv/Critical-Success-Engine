@@ -5,7 +5,7 @@ import {
 	PhysBodyType,
 	PhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
@@ -63,8 +63,8 @@ export class CharacterBody extends PhysicsBody {
 
 	public constructor() {
 		super();
-		this.Layer = CollisionLayer.Character;
-		this.Mask = CollisionLayer.All;
+		this.Layer = ECollisionLayer.Character;
+		this.Mask = ECollisionLayer.All;
 	}
 
 	/** World gravity in Blender coordinates. */

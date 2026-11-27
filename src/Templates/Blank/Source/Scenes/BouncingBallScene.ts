@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -46,7 +46,7 @@ export const BouncingBallScene: SceneManifest = {
 			),
 			Comp(
 				RigidBody,
-				{ Shape: BallShape, Mass: 1, Layer: CollisionLayer.Prop },
+				{ Shape: BallShape, Mass: 1, Layer: ECollisionLayer.Prop },
 			),
 			Comp( JumpOnSpace, { Impulse: 6 } ),
 			// written in C#: Source/Scripts/BallWatcher.cs

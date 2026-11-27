@@ -4,7 +4,7 @@
 // The perf harness's scenes (src/CSEngine/Core/Perf/Scenarios.mjs): one kind of
 // load each.
 
-import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -257,7 +257,7 @@ export const PhysicsScene = Scene(
 				KinematicBody,
 				{
 					Shape: Shapes.Box( 21, 4, 0.8 ),
-					Layer: CollisionLayer.World,
+					Layer: ECollisionLayer.World,
 				},
 			),
 			Comp( Spin, { Speed: 1.2 } ),
@@ -317,7 +317,7 @@ export const PhysicsStressScene = Scene(
 				MeshRenderer,
 				{ Mesh: MeshForShape( Wedge ), Color: [ 0.5, 0.6, 0.45 ] },
 			),
-			Comp( StaticBody, { Shape: Wedge, Layer: CollisionLayer.World } ),
+			Comp( StaticBody, { Shape: Wedge, Layer: ECollisionLayer.World } ),
 		], { position: [ x, 0, -12 ] } ) ),
 		Ent( "Paddle", [
 			Comp(
@@ -331,7 +331,7 @@ export const PhysicsStressScene = Scene(
 				KinematicBody,
 				{
 					Shape: Shapes.Box( 12, 1.5, 0.5 ),
-					Layer: CollisionLayer.World,
+					Layer: ECollisionLayer.World,
 				},
 			),
 			Comp( Spin, { Speed: 6.5 } ),
@@ -346,7 +346,7 @@ export const PhysicsStressScene = Scene(
 			),
 			Comp(
 				KinematicBody,
-				{ Shape: Shapes.Box( 2, 1.5, 2 ), Layer: CollisionLayer.World },
+				{ Shape: Shapes.Box( 2, 1.5, 2 ), Layer: ECollisionLayer.World },
 			),
 			Comp( Shuttle, { Speed: 18, Reach: 9 } ),
 		], { position: [ 0, 0.75, 3 ] } ),
@@ -554,7 +554,7 @@ export const SdfGrassScene: SceneManifest = {
 					KinematicBody,
 					{
 						Shape: Shapes.Box( 18, 1.2, 0.6 ),
-						Layer: CollisionLayer.World,
+						Layer: ECollisionLayer.World,
 					},
 				),
 				Comp( Spin, { Speed: 0.8 } ),
@@ -682,7 +682,7 @@ const SdfCube = (
 ): EntityManifest => Ent( name, [
 	Comp(
 		RigidBody,
-		{ Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: CollisionLayer.Prop },
+		{ Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: ECollisionLayer.Prop },
 	),
 	Comp( SdfBody, {
 		Shape: SdfShape.RoundBox,

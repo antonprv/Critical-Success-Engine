@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CollisionLayer } from "../Core/CollisionLayer";
+import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Comp, Ent, type EntityManifest } from "../Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
@@ -25,7 +25,7 @@ export function StaticBox(
 
 	return Ent( name, [
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
-		Comp( StaticBody, { Shape: shape, Layer: CollisionLayer.World } ),
+		Comp( StaticBody, { Shape: shape, Layer: ECollisionLayer.World } ),
 	], { position, ...( options.rotation ? { rotation: options.rotation } : Rotation( options ) ) } );
 }
 
@@ -42,7 +42,7 @@ export function DynamicBox(
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
 		Comp(
 			RigidBody,
-			{ Shape: shape, Mass: mass, Layer: CollisionLayer.Prop },
+			{ Shape: shape, Mass: mass, Layer: ECollisionLayer.Prop },
 		),
 	], { position } );
 }
@@ -55,7 +55,7 @@ export function DynamicShape(
 		Comp( MeshRenderer, { Mesh: MeshForShape( shape ), Color: color } ),
 		Comp(
 			RigidBody,
-			{ Shape: shape, Mass: mass, Layer: CollisionLayer.Prop },
+			{ Shape: shape, Mass: mass, Layer: ECollisionLayer.Prop },
 		),
 	], { position } );
 }

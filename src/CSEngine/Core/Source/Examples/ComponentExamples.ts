@@ -7,7 +7,7 @@
 import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
 import { Component } from "../Engine/Core/Component";
-import { CollisionLayer } from "../Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { Comp, Ent } from "../Engine/Core/EntityManifest";
 import { Despawn, EntityPool } from "../Engine/Core/EntityPool";
 import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
@@ -148,7 +148,7 @@ export class BallGun extends Component {
 			),
 			Comp(
 				RigidBody,
-				{ Shape: shape, Mass: 1, Layer: CollisionLayer.Prop },
+				{ Shape: shape, Mass: 1, Layer: ECollisionLayer.Prop },
 			),
 			Comp( InitialVelocity ),
 			Comp( Lifetime, { Seconds: 10 } ),

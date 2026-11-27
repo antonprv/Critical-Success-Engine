@@ -6,7 +6,7 @@
 // is what "scripting like in Godot" looks like in this engine.
 
 import { FMath } from "@cse/fastmath";
-import { CollisionLayer } from "../Core/CollisionLayer";
+import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Component } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
 import { EntityPool } from "../Core/EntityPool";
@@ -190,7 +190,7 @@ export class Shooter extends Component {
 					ApplyGravity: true,
 					Gravity: -4,
 					MaxLifetimeSeconds: 4,
-					Mask: CollisionLayer.World | CollisionLayer.Prop,
+					Mask: ECollisionLayer.World | ECollisionLayer.Prop,
 				},
 			),
 			Comp( BulletHit ),

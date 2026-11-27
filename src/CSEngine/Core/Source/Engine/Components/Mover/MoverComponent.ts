@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { Logger } from "../../../Logging/Logger";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
 import type { InputService } from "../../Services/InputService";
@@ -86,7 +86,7 @@ export class MoverComponent extends CharacterBody {
 
 	private _noclip = false;
 
-	private _savedLayer: number = CollisionLayer.Character;
+	private _savedLayer: number = ECollisionLayer.Character;
 
 	/** The traits and the mover run in the physics step (a built-in preset). */
 	private _inPhysics = false;
@@ -267,7 +267,7 @@ export class MoverComponent extends CharacterBody {
 
 		if ( enabled ) {
 			this._savedLayer = this.Layer;
-			this.Layer = CollisionLayer.None;
+			this.Layer = ECollisionLayer.None;
 			// Kill vertical momentum so the player doesn't float away.
 			this.Velocity.Z = 0;
 		} else {

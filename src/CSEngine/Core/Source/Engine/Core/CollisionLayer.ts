@@ -5,7 +5,7 @@
  * Collision layer bits (same values as the Godot project). Two bodies interact
  * when each one's layer is in the other's mask.
  */
-export enum CollisionLayer {
+export enum ECollisionLayer {
 	None = 0,
 	World = 1 << 0,
 	Character = 1 << 1,
@@ -19,3 +19,6 @@ export enum CollisionLayer {
 	 */
 	All = -1,
 }
+
+/** @deprecated Use ECollisionLayer. */
+export { ECollisionLayer as CollisionLayer };

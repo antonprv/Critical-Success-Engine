@@ -12,7 +12,7 @@ import type {
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Logger } from "../../../Logging/Logger";
 import { Component } from "../../Core/Component";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { Entity } from "../../Core/Entity";
 import { Shapes } from "../../Core/Shapes";
 import { Clamp } from "../../Math/MathUtils";
@@ -39,8 +39,8 @@ export class TriggerArea extends PhysicsBody {
 
 	public constructor() {
 		super();
-		this.Layer = CollisionLayer.Trigger;
-		this.Mask = CollisionLayer.All;
+		this.Layer = ECollisionLayer.Trigger;
+		this.Mask = ECollisionLayer.All;
 	}
 
 	/** Entities currently inside. */

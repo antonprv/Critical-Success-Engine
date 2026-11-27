@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Source/Engine/Core/CollisionLayer";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { MeshForShape, Shapes } from "../Source/Engine/Core/Shapes";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -65,7 +65,7 @@ describe( "recipes (guide 08)", () => {
 						),
 						Comp(
 							KinematicBody,
-							{ Shape: DoorShape, Layer: CollisionLayer.World },
+							{ Shape: DoorShape, Layer: ECollisionLayer.World },
 						),
 					], { position: [0, 2, 0] } ),
 					Ent(

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -80,7 +80,7 @@ export class SdfCannon extends Component {
 				{
 					Shape: Shapes.Sphere( 0.25 ),
 					Mass: 4,
-					Layer: CollisionLayer.Prop,
+					Layer: ECollisionLayer.Prop,
 					ContinuousDetection: true,
 				},
 			),

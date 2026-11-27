@@ -31,7 +31,7 @@ import {
 	type IProjectileHitListener,
 } from "../Source/Engine/Components/Physics/Projectile";
 import { Component } from "../Source/Engine/Core/Component";
-import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Source/Engine/Core/CollisionLayer";
 import type { Entity } from "../Source/Engine/Core/Entity";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
@@ -307,8 +307,8 @@ describe( "physics body components", () => {
 							StaticBody,
 							{
 								Shape: Shapes.Box( 1, 1, 1 ),
-								Layer: CollisionLayer.World,
-								Mask: CollisionLayer.Prop,
+								Layer: ECollisionLayer.World,
+								Mask: ECollisionLayer.Prop,
 							},
 						),
 					],
@@ -321,8 +321,8 @@ describe( "physics body components", () => {
 						entityId: e.Id,
 						bodyType: PhysBodyType.Static,
 						objectKind: PhysObjectKind.Solid,
-						layer: CollisionLayer.World,
-						mask: CollisionLayer.Prop,
+						layer: ECollisionLayer.World,
+						mask: ECollisionLayer.Prop,
 					},
 				);
 			expect( t.physics.GetLegacyBodyState( e.Id ) ).toBeUndefined();
@@ -514,7 +514,7 @@ describe( "CharacterBody", () => {
 					{
 						bodyType: PhysBodyType.Kinematic,
 						objectKind: PhysObjectKind.Character,
-						layer: CollisionLayer.Character,
+						layer: ECollisionLayer.Character,
 					},
 				);
 			expect( spawn.shape ).toEqual( Shapes.Capsule( 0.4, 1.8 ) );
@@ -704,7 +704,7 @@ describe( "MoverComponent", () => {
 			mover.Profile!.AirControl = 1;
 			stand();
 			expect( find( t.Commands(), PhysOpType.SetCharacterMover )[0]!
-				.mover?.layer ).toBe( CollisionLayer.Character );
+				.mover?.layer ).toBe( ECollisionLayer.Character );
 		} );
 
 		it( "a Custom mode takes it back to the traits here", () => {
@@ -982,19 +982,19 @@ describe( "MoverComponent", () => {
 				t.Frame();
 				t.Release( "KeyN" );
 				expect( mover.IsNoclip ).toBe( true );
-				expect( mover.Layer ).toBe( CollisionLayer.None );
+				expect( mover.Layer ).toBe( ECollisionLayer.None );
 
 				mover.SetNoclip( true ); // already on: nothing changes
 				stand();
 				expect( find( [lastMove()], PhysOpType.MoveCharacter )[0] )
 					.toMatchObject(
-						{ layer: CollisionLayer.None, velocity: [0, 0, 0] },
+						{ layer: ECollisionLayer.None, velocity: [0, 0, 0] },
 					);
 
 				t.Press( "KeyN" );
 				t.Frame();
 				expect( mover.IsNoclip ).toBe( false );
-				expect( mover.Layer ).toBe( CollisionLayer.Character );
+				expect( mover.Layer ).toBe( ECollisionLayer.Character );
 				expect( mover.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 			},
 		);
@@ -1215,8 +1215,8 @@ describe( "CameraComponent", () => {
 						{
 							type: PhysQueryType.SweepSphere,
 							maxDistance: 4,
-							layer: CollisionLayer.Character,
-							mask: CollisionLayer.World,
+							layer: ECollisionLayer.Character,
+							mask: ECollisionLayer.World,
 						},
 					);
 
@@ -1482,8 +1482,8 @@ describe( "Projectile", () => {
 					{
 						bodyType: PhysBodyType.Kinematic,
 						objectKind: PhysObjectKind.Projectile,
-						layer: CollisionLayer.Projectile,
-						mask: CollisionLayer.World,
+						layer: ECollisionLayer.Projectile,
+						mask: ECollisionLayer.World,
 					},
 				);
 			expect( spawn.shape ).toEqual( Shapes.Sphere( 0.1 ) );

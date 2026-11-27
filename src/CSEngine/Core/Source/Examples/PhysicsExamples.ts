@@ -4,7 +4,7 @@
 // Code of guide 04 (docs/en/guides/04-physics.md).
 
 // <<imports
-import { CollisionLayer } from "../Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { Component } from "../Engine/Core/Component";
 import type { Entity } from "../Engine/Core/Entity";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
@@ -54,7 +54,7 @@ export class RangeFinder extends Component {
 		void this.Engine.Physics
 			.SweepSphere(
 				this.Transform.Position, forward, this.MaxDistance, 0.05,
-				CollisionLayer.All, CollisionLayer.World | CollisionLayer.Prop,
+				ECollisionLayer.All, ECollisionLayer.World | ECollisionLayer.Prop,
 				this.Entity.Id,
 			)
 			.then( ( result ) => {

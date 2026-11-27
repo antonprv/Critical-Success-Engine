@@ -7,7 +7,7 @@
 import { Answer } from "./SentCommands";
 import { describe, expect, it } from "vitest";
 
-import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "../Source/Engine/Core/CollisionLayer";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import {
@@ -162,7 +162,7 @@ describe( "guide 04: physics", () => {
 							RigidBody,
 							{
 								Shape: Shapes.Sphere( 0.5 ),
-								Layer: CollisionLayer.Prop,
+								Layer: ECollisionLayer.Prop,
 							},
 						),
 					],

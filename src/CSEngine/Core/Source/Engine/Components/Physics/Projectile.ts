@@ -6,7 +6,7 @@ import {
 	PhysObjectKind,
 } from "../../../Workers/Common/CommonEnums";
 import type { Entity } from "../../Core/Entity";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Despawn } from "../../Core/EntityPool";
 import { Vec3 } from "../../Math/Vec3";
@@ -76,8 +76,8 @@ export class Projectile extends PhysicsBody {
 
 	public constructor() {
 		super();
-		this.Layer = CollisionLayer.Projectile;
-		this.Mask = CollisionLayer.World;
+		this.Layer = ECollisionLayer.Projectile;
+		this.Mask = ECollisionLayer.World;
 	}
 
 	public override Awake(): void {

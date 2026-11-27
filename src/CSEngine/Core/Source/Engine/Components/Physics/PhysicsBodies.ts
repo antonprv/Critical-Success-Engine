@@ -9,7 +9,7 @@ import type {
 	PhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
 import { Component } from "../../Core/Component";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
@@ -34,9 +34,9 @@ export abstract class PhysicsBody extends Component {
 
 	public Shape: PhysicsShapeDescriptor = Shapes.Box( 1, 1, 1 );
 
-	public Layer: number = CollisionLayer.World;
+	public Layer: number = ECollisionLayer.World;
 
-	public Mask: number = CollisionLayer.All;
+	public Mask: number = ECollisionLayer.All;
 
 	protected abstract readonly BodyType: PhysBodyType;
 

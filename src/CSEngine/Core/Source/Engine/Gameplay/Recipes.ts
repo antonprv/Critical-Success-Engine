@@ -6,7 +6,7 @@
 // scripts.
 
 import { FMath } from "@cse/fastmath";
-import { CollisionLayer } from "../Core/CollisionLayer";
+import { ECollisionLayer } from "../Core/CollisionLayer";
 import { Component } from "../Core/Component";
 import { Comp, Ent } from "../Core/EntityManifest";
 import type { Entity } from "../Core/Entity";
@@ -117,7 +117,7 @@ export class CrateSpawner extends Component {
 				),
 				Comp(
 					RigidBody,
-					{ Shape: shape, Mass: 1, Layer: CollisionLayer.Prop },
+					{ Shape: shape, Mass: 1, Layer: ECollisionLayer.Prop },
 				),
 			],
 			{

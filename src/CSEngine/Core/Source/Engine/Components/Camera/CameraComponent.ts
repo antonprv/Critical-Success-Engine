@@ -6,7 +6,7 @@ import type {
 	CameraPose,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
 import { Component } from "../../Core/Component";
-import { CollisionLayer } from "../../Core/CollisionLayer";
+import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { Entity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
 import { Quat } from "../../Math/Quat";
@@ -159,8 +159,8 @@ export class CameraComponent extends Component implements ICameraSource {
 			back,
 			this.ArmLength,
 			this.ArmRadius,
-			CollisionLayer.Character,
-			CollisionLayer.World,
+			ECollisionLayer.Character,
+			ECollisionLayer.World,
 			this._target.Id,
 		);
 	}

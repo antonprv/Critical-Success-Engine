@@ -4,7 +4,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Component } from "../Source/Engine/Core/Component";
-import { CollisionLayer } from "../Source/Engine/Core/CollisionLayer";
+import {
+	CollisionLayer, ECollisionLayer,
+} from "../Source/Engine/Core/CollisionLayer";
+import * as Layers from "../Source/Engine/Core/CollisionLayer";
 import type { EngineContext } from "../Source/Engine/Core/EngineContext";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { EntityWorld } from "../Source/Engine/Core/EntityWorld";
@@ -69,24 +72,30 @@ class Probe extends Component {
 	}
 }
 
-describe( "CollisionLayer", () => {
+describe( "ECollisionLayer", () => {
+	it( "exports the same signed masks under the canonical name", () => {
+		expect( Layers ).toHaveProperty( "ECollisionLayer", CollisionLayer );
+		expect( ECollisionLayer ).toBe( CollisionLayer );
+	} );
+
 	it(
 		"has distinct bits and an all-bits value that survives the int32 "
 			+ "bridge",
 		() => {
-			expect( CollisionLayer.None ).toBe( 0 );
+			expect( ECollisionLayer.None ).toBe( 0 );
 			const bits = [
-				CollisionLayer.World,
-				CollisionLayer.Character,
-				CollisionLayer.Projectile,
-				CollisionLayer.Trigger,
-				CollisionLayer.Prop,
-				CollisionLayer.Debris,
+				ECollisionLayer.World,
+				ECollisionLayer.Character,
+				ECollisionLayer.Projectile,
+				ECollisionLayer.Trigger,
+				ECollisionLayer.Prop,
+				ECollisionLayer.Debris,
 			];
 			expect( new Set( bits ).size ).toBe( bits.length );
-			expect( CollisionLayer.All | 0 ).toBe( -1 );
+			expect( bits ).toEqual( [1, 2, 4, 8, 16, 32] );
+			expect( ECollisionLayer.All | 0 ).toBe( -1 );
 			expect(
-				bits.every( ( bit ) => ( bit & CollisionLayer.All ) === bit ),
+				bits.every( ( bit ) => ( bit & ECollisionLayer.All ) === bit ),
 			)
 				.toBe( true );
 		},

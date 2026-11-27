@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { CollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
+import { ECollisionLayer } from "@cse/core/Engine/Core/CollisionLayer";
 import {
 	Comp,
 	Ent,
@@ -141,7 +141,7 @@ export const CoinHuntScene: SceneManifest = {
 			),
 			Comp(
 				KinematicBody,
-				{ Shape: LiftShape, Layer: CollisionLayer.World },
+				{ Shape: LiftShape, Layer: ECollisionLayer.World },
 			),
 		], { position: [2, 9, 1.6] } ),
 		//#endregion
