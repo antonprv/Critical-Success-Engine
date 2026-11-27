@@ -12,9 +12,9 @@ import {
 	IsGlobal,
 	IsSmooth,
 	PackEdit,
-	SdfEditFlags,
-	SdfOp,
-	SdfPhysicsMode,
+	ESdfEditFlags,
+	ESdfOp,
+	ESdfPhysicsMode,
 	UnpackEdit,
 	type SdfEdit,
 	type SdfEditInit,
@@ -110,15 +110,15 @@ export class EditList {
 	/** Adds an edit at the end of the list. */
 	public Add( init: SdfEditInit ): SdfEdit {
 		const edit: SdfEdit = {
-			Op: SdfOp.Union,
+			Op: ESdfOp.Union,
 			Position: [ 0, 0, 0 ],
 			Rotation: [ 0, 0, 0, 1 ],
 			Scale: 1,
 			Params: [ 0.5, 0.5, 0.5, 0 ],
 			SmoothK: 0,
 			MaterialId: 0,
-			Flags: SdfEditFlags.None,
-			PhysicsMode: SdfPhysicsMode.StaticWorld,
+			Flags: ESdfEditFlags.None,
+			PhysicsMode: ESdfPhysicsMode.StaticWorld,
 			Group: 0,
 			Layer: 1,
 			Mask: ALL_LAYERS,
@@ -382,7 +382,7 @@ export class EditList {
 	 */
 	public Serialize(): ArrayBuffer {
 		const edits = this.Edits.filter(
-			( edit ) => ( edit.Flags & SdfEditFlags.Preview ) === 0,
+			( edit ) => ( edit.Flags & ESdfEditFlags.Preview ) === 0,
 		);
 		const buffer = new ArrayBuffer(
 			16 + edits.length * ( EDIT_BYTES + 4 ),
@@ -523,5 +523,5 @@ function OwnArrays( edit: SdfEdit ): void {
 }
 
 function IsLive( edit: SdfEdit ): boolean {
-	return ( edit.Flags & SdfEditFlags.Muted ) === 0;
+	return ( edit.Flags & ESdfEditFlags.Muted ) === 0;
 }

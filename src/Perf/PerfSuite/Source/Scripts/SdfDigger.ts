@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { SdfDynamicFlags, SdfOp, SdfShape } from "@cse/sdf";
+import { ESdfDynamicFlags, ESdfOp, ESdfShape } from "@cse/sdf";
 
 /**
  * Keeps the SDF world busy: `Holes` dynamic edits circling through it (moved
@@ -41,14 +41,14 @@ export class SdfDigger extends Component {
 			const blob = i % 2 === 1;
 
 			this._holes.push( this.Engine.Sdf.AddDynamicNative( {
-				Shape: SdfShape.Sphere,
-				Op: blob ? SdfOp.SmoothUnion : SdfOp.SmoothSubtract,
+				Shape: ESdfShape.Sphere,
+				Op: blob ? ESdfOp.SmoothUnion : ESdfOp.SmoothSubtract,
 				Params: [ blob ? 0.8 : 1.5, 0, 0, 0 ],
 				SmoothK: 0.4,
 				MaterialId: blob ? 6 : 2,
 				Flags: this.Physics
-					? SdfDynamicFlags.Physics
-					: SdfDynamicFlags.None,
+					? ESdfDynamicFlags.Physics
+					: ESdfDynamicFlags.None,
 			} ) );
 		}
 	}
@@ -91,8 +91,8 @@ export class SdfDigger extends Component {
 		);
 
 		this.Engine.Sdf.AddNative( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			// 1 / g and 1 / g^2, g the plastic number
 			Position: [ spot( 0.7548776662 ), -spot( 0.5698402910 ), 0 ],
 			Params: [ 0.9, 0, 0, 0 ],

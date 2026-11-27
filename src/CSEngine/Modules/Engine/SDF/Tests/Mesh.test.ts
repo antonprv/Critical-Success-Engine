@@ -11,8 +11,8 @@ import {
 	MAX_CHUNK_CELLS,
 	SdfField,
 	SdfMeshChunks,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	type SdfMeshData,
 } from "../Source/Index";
 
@@ -258,16 +258,16 @@ describe( "Meshing the empty space and the edits faster", () => {
 
 		for ( let i = 0; i < 60; i++ ) {
 			list.Add( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.SmoothSubtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.SmoothSubtract,
 				Position: [ Random() * 8 - 4, 0, Random() * 8 - 4 ],
 				Params: [ 0.2 + Random() * 0.4, 0, 0, 0 ],
 				SmoothK: 0.2,
 			} );
 		}
 		list.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 0.5, 0.3, 0.5 ],
 			Params: [ 0.6, 0, 0, 0 ],
 			SmoothK: 0.3,
@@ -410,8 +410,8 @@ describe( "SdfMeshChunks", () => {
 		chunks.Budget = 2;
 
 		const hole = list.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 1, 0.3, 1 ],
 			Params: [ 0.5, 0, 0, 0 ],
 		} );
@@ -425,7 +425,7 @@ describe( "SdfMeshChunks", () => {
 		// far from every chunk: nothing to remesh
 		chunks.Budget = 100;
 		chunks.Update();
-		list.Add( { Shape: SdfShape.Sphere, Position: [ 50, 0, 0 ] } );
+		list.Add( { Shape: ESdfShape.Sphere, Position: [ 50, 0, 0 ] } );
 		expect( chunks.Update().Built ).toEqual( [] );
 	} );
 
@@ -438,7 +438,7 @@ describe( "SdfMeshChunks", () => {
 		// behind the ones not meshed yet, however far they are
 		list.Add(
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 1, 1, 1 ],
 				Params: [ 0.2, 0, 0, 0 ],
 			},
@@ -491,7 +491,7 @@ describe( "SdfMeshChunks", () => {
 				chunks.CenterOn( 1, 1, 1 );
 				chunks.Next( 100 );
 				list.Add(
-					{ Shape: SdfShape.Sphere, Params: [ 100, 0, 0, 0 ] },
+					{ Shape: ESdfShape.Sphere, Params: [ 100, 0, 0, 0 ] },
 				);
 				chunks.Collect();
 				expect( chunks.Next( budget )[0]!.Key ).toBe( "0,0,0" );
@@ -519,7 +519,7 @@ describe( "SdfMeshChunks", () => {
 
 		chunks.Update();
 		chunks.Dispose();
-		list.Add( { Shape: SdfShape.Sphere } );
+		list.Add( { Shape: ESdfShape.Sphere } );
 		expect( chunks.Update().Built ).toEqual( [] );
 
 		const plain = new SdfMeshChunks(
@@ -748,7 +748,7 @@ describe( "Levels of detail", () => {
 			// an edit out there remeshes the coarse chunk
 			field.Edits.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ 5.2, 0.3, 0.2 ],
 					Params: [ 0.4, 0, 0, 0 ],
 				},

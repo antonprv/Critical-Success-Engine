@@ -9,7 +9,7 @@ import {
 	GrassField,
 	GroundPlane,
 	SdfField,
-	SdfShape,
+	ESdfShape,
 	SurfaceAt,
 } from "../Source/Index";
 import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
@@ -20,7 +20,7 @@ function Ground(): DenseSdfGrid {
 	const list = new EditList();
 
 	list.Add( {
-		Shape: SdfShape.Box,
+		Shape: ESdfShape.Box,
 		Position: [ 2, 0.4, 2 ],
 		Params: [ 0.8, 0.6, 0.8, 0 ],
 		MaterialId: 7,

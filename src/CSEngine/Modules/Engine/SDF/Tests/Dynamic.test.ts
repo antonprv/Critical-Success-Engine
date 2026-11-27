@@ -9,16 +9,16 @@ import {
 	IsEmptyAabb,
 	MAX_DYNAMIC_EDITS,
 	SdfDynamicEdits,
-	SdfEditFlags,
+	ESdfEditFlags,
 	SdfField,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	type SdfDynamicInit,
 } from "../Source/Index";
 
 const Hole: SdfDynamicInit = {
-	Shape: SdfShape.Sphere,
-	Op: SdfOp.SmoothSubtract,
+	Shape: ESdfShape.Sphere,
+	Op: ESdfOp.SmoothSubtract,
 	Position: [ 0, 0, 0 ],
 	Params: [ 1, 0, 0, 0 ],
 	SmoothK: 0.3,
@@ -28,13 +28,13 @@ const Hole: SdfDynamicInit = {
 describe( "SdfDynamicEdits", () => {
 	it( "adds, changes and removes edits, keeping their order", () => {
 		const dynamic = new SdfDynamicEdits();
-		const a = dynamic.Add( { Shape: SdfShape.Box } );
+		const a = dynamic.Add( { Shape: ESdfShape.Box } );
 		const b = dynamic.Add( Hole );
-		const c = dynamic.Add( { Shape: SdfShape.Torus, MaterialId: 4 } );
+		const c = dynamic.Add( { Shape: ESdfShape.Torus, MaterialId: 4 } );
 
 		// the defaults of an edit list's edit
 		expect( a ).toMatchObject( {
-			Op: SdfOp.Union,
+			Op: ESdfOp.Union,
 			Position: [ 0, 0, 0 ],
 			Rotation: [ 0, 0, 0, 1 ],
 			Scale: 1,
@@ -66,7 +66,7 @@ describe( "SdfDynamicEdits", () => {
 		dynamic.Remove( a.Id );
 		expect( dynamic.Edits ).toEqual( [ b, c ] );
 		// packed in their new places
-		expect( dynamic.Data[DYNAMIC_EDIT_FLOATS + 13] ).toBe( SdfShape.Torus );
+		expect( dynamic.Data[DYNAMIC_EDIT_FLOATS + 13] ).toBe( ESdfShape.Torus );
 		expect( dynamic.Data[DYNAMIC_EDIT_FLOATS + 15] ).toBe( 4 );
 		expect( dynamic.Packed() ).toHaveLength( 2 * DYNAMIC_EDIT_FLOATS );
 	} );
@@ -113,7 +113,7 @@ describe( "SdfDynamicEdits", () => {
 			Scale: 1.5,
 			Params: [ 0.8, 0.2, 0.1, 0.05 ],
 		} );
-		sender.Add( { Shape: SdfShape.Capsule, Op: SdfOp.Union } );
+		sender.Add( { Shape: ESdfShape.Capsule, Op: ESdfOp.Union } );
 
 		const receiver = new SdfDynamicEdits();
 
@@ -143,16 +143,16 @@ describe( "SdfDynamicEdits", () => {
 		const edits: SdfDynamicInit[] = [
 			{ ...Hole, Position: [ 0.5, 0, 0 ] },
 			{
-				Shape: SdfShape.RoundBox,
-				Op: SdfOp.SmoothUnion,
+				Shape: ESdfShape.RoundBox,
+				Op: ESdfOp.SmoothUnion,
 				Position: [ -1, 0.5, 0.3 ],
 				Rotation: [ 0, 0.3827, 0, 0.9239 ],
 				Params: [ 0.5, 0.4, 0.3, 0.1 ],
 				SmoothK: 0.2,
 			},
 			{
-				Shape: SdfShape.Cylinder,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Cylinder,
+				Op: ESdfOp.Subtract,
 				Position: [ -1, 0.5, 0.3 ],
 				Scale: 0.5,
 				Params: [ 2, 0.3, 0, 0 ],
@@ -161,7 +161,7 @@ describe( "SdfDynamicEdits", () => {
 
 		for ( const edit of edits ) {
 			dynamic.Add( edit );
-			list.Add( { ...edit, Flags: SdfEditFlags.None } );
+			list.Add( { ...edit, Flags: ESdfEditFlags.None } );
 		}
 
 		const field = new SdfField( list, ground );
@@ -188,9 +188,9 @@ describe( "SdfDynamicEdits", () => {
 		expect( [ ...SdfDynamicEdits.Reach( hole, 0.2 )! ] )
 			.toEqual( [ 0.5, -1.5, -1.5, 3.5, 1.5, 1.5 ] );
 		expect( dynamic.Carves ).toBe( true );
-		dynamic.Add( { Shape: SdfShape.Sphere, Position: [ -2, 0, 0 ] } );
+		dynamic.Add( { Shape: ESdfShape.Sphere, Position: [ -2, 0, 0 ] } );
 		// an intersection changes everything: no box
-		dynamic.Add( { Shape: SdfShape.Sphere, Op: SdfOp.Intersect } );
+		dynamic.Add( { Shape: ESdfShape.Sphere, Op: ESdfOp.Intersect } );
 		expect( SdfDynamicEdits.Reach( dynamic.Edits[2]! ) ).toBeNull();
 		expect( [ ...dynamic.Bounds() ] )
 			.toEqual( [ -2.5, -1.3, -1.3, 3.3, 1.3, 1.3 ] );

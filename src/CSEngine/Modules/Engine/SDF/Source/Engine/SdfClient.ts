@@ -4,7 +4,7 @@
 import { EditList } from "../Edits/EditList";
 import {
 	SdfDynamicEdits,
-	SdfDynamicFlags,
+	ESdfDynamicFlags,
 	MAX_DYNAMIC_EDITS,
 	type SdfDynamicEdit,
 	type SdfDynamicInit,
@@ -296,7 +296,7 @@ export class SdfClient {
 		return {
 			Version: dynamic.Version,
 			Ids: new Uint32Array( dynamic.Edits.filter(
-				( edit ) => ( edit.Flags & SdfDynamicFlags.Physics ) !== 0,
+				( edit ) => ( edit.Flags & ESdfDynamicFlags.Physics ) !== 0,
 			).map( ( edit ) => edit.Id ) ),
 			Data: dynamic.PackedPhysics(),
 		};

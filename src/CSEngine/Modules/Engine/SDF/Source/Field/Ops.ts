@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { SdfOp } from "../Edits/SdfEdit";
+import { ESdfOp } from "../Edits/SdfEdit";
 
 /**
  * Polynomial smooth minimum: equals min(a, b) when they differ by more than
@@ -32,23 +32,23 @@ export function SmoothMax( a: number, b: number, k: number ): number {
  * first subtraction leaves nothing.
  */
 export function ApplyOp(
-	op: SdfOp,
+	op: ESdfOp,
 	scene: number,
 	edit: number,
 	k: number,
 ): number {
 	switch ( op ) {
-		case SdfOp.Union:
+		case ESdfOp.Union:
 			return FMath.Min( scene, edit );
-		case SdfOp.Subtract:
+		case ESdfOp.Subtract:
 			return FMath.Max( scene, -edit );
-		case SdfOp.Intersect:
+		case ESdfOp.Intersect:
 			return FMath.Max( scene, edit );
-		case SdfOp.SmoothUnion:
+		case ESdfOp.SmoothUnion:
 			return SmoothMin( scene, edit, k );
-		case SdfOp.SmoothSubtract:
+		case ESdfOp.SmoothSubtract:
 			return SmoothMax( scene, -edit, k );
-		case SdfOp.SmoothIntersect:
+		case ESdfOp.SmoothIntersect:
 			return SmoothMax( scene, edit, k );
 	}
 }

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
-import { CreateAabb, EditList, SdfField, SdfShape, SdfVolume } from "../Source/Index";
+import { CreateAabb, EditList, SdfField, ESdfShape, SdfVolume } from "../Source/Index";
 import { CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
 
 /** A 3D texture's slices marked to be sent alone. */
@@ -15,7 +15,7 @@ interface Layers {
 /** A ball in bricks of 0.1, the map's window round it; bounded by a box, or not. */
 function Ball( bounded: boolean ): SdfVolume {
 	const list = new EditList();
-	const ball = list.Add( { Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ] } );
+	const ball = list.Add( { Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ] } );
 	const volume = new SdfVolume( new SdfField( list ), {
 		Spacing: 0.1,
 		MapSize: 8,

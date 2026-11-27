@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { RotationFromY } from "./SdfSplat";
-import { ALL_LAYERS, SdfOp, SdfShape, type SdfEditInit } from "./SdfEdit";
+import { ALL_LAYERS, ESdfOp, ESdfShape, type SdfEditInit } from "./SdfEdit";
 
 type Point = readonly [ number, number, number ];
 
@@ -20,7 +20,7 @@ export interface SdfCurveInit {
 	/** Pieces between two points. Default 6. */
 	Segments?: number;
 	/** Default SmoothUnion: the tube melts into what it meets. */
-	Op?: SdfOp;
+	Op?: ESdfOp;
 	/** The blend with what it meets. Default a quarter of the first radius. */
 	SmoothK?: number;
 	MaterialId?: number;
@@ -83,8 +83,8 @@ export function SegmentEdit(
 		: [ 0, 1, 0 ];
 
 	return {
-		Shape: SdfShape.RoundCone,
-		Op: curve.Op ?? SdfOp.SmoothUnion,
+		Shape: ESdfShape.RoundCone,
+		Op: curve.Op ?? ESdfOp.SmoothUnion,
 		Position: [
 			( a[0] + b[0] ) / 2,
 			( a[1] + b[1] ) / 2,

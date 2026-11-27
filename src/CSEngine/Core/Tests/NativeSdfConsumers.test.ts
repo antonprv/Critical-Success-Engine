@@ -10,7 +10,7 @@ import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import { Quat } from "../Source/Engine/Math/Quat";
 import { BlenderToLegacyVector } from "../Source/Engine/Math/WorldBasis";
-import { SdfOp } from "@cse/sdf";
+import { ESdfOp } from "@cse/sdf";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { MakeEngine } from "./engine";
 
@@ -41,7 +41,7 @@ describe( "Native procedural SDF consumers", () => {
 										Radius:.3,
 										Pulse:0,
 										MaxLength:1,
-										Op:SdfOp.SmoothSubtract,
+										Op:ESdfOp.SmoothSubtract,
 										MaterialId:7,
 										Layer:4,
 										Mask:5,
@@ -76,7 +76,7 @@ describe( "Native procedural SDF consumers", () => {
 					.toEqual( [expect.closeTo( .3,5 ),expect.closeTo( .3,5 )] );
 				expect( edit )
 					.toMatchObject(
-						{Op:SdfOp.SmoothSubtract,MaterialId:7,Layer:4,Mask:5},
+						{Op:ESdfOp.SmoothSubtract,MaterialId:7,Layer:4,Mask:5},
 					);
 				worm.Update( 10 );expect( worm.Length ).toBe( 1 );
 				expect( worm.Pieces ).toBe( 1 );
@@ -164,7 +164,7 @@ describe( "Native procedural SDF consumers", () => {
 				.toMatchObject(
 					{
 
-						Op:SdfOp.SmoothSubtract,
+						Op:ESdfOp.SmoothSubtract,
 						MaterialId:7,
 						Layer:4,
 						Mask:5,

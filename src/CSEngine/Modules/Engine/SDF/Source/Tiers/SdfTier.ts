@@ -5,7 +5,7 @@
  * How a device shows the SDF world (sdf-design.md 22.1). The edit list is the
  * same everywhere; only its representation differs.
  */
-export const enum SdfTier {
+export const enum ESdfTier {
 	/** WebGPU: bricks from compute shaders, cone marching. */
 	Gpu = "A",
 	/** WebGL2: ray marching a 3D atlas the CPU (or fragment passes) fill. */
@@ -26,7 +26,7 @@ export interface SdfCapabilities {
 
 export interface TierChoiceOptions {
 	/** The tiers this build can draw, best first. Default B, then C. */
-	Available?: readonly SdfTier[];
+	Available?: readonly ESdfTier[];
 	/**
 	 * Milliseconds of a short ray-marching benchmark at 25% resolution
 	 * (sdf-design.md 22.5); over the budget, the device gets the mesh tier.
@@ -35,11 +35,11 @@ export interface TierChoiceOptions {
 	/** The benchmark's budget. Default 4 ms. */
 	BudgetMs?: number;
 	/** The player's choice in the settings, if it is possible here. */
-	Forced?: SdfTier;
+	Forced?: ESdfTier;
 }
 
 export interface TierChoice {
-	Tier: SdfTier;
+	Tier: ESdfTier;
 	/** Why, for the debug screen and the logs. */
 	Reason: string;
 }
@@ -49,13 +49,13 @@ export interface TierChoice {
 export const MIN_ATLAS_SIZE = 256;
 
 /** Whether a device can draw a tier at all. */
-export function Supports( caps: SdfCapabilities, tier: SdfTier ): boolean {
+export function Supports( caps: SdfCapabilities, tier: ESdfTier ): boolean {
 	switch ( tier ) {
-		case SdfTier.Gpu:
+		case ESdfTier.Gpu:
 			return caps.WebGpu;
-		case SdfTier.Gl:
+		case ESdfTier.Gl:
 			return caps.WebGl2 && caps.Max3dTextureSize >= MIN_ATLAS_SIZE;
-		case SdfTier.Mesh:
+		case ESdfTier.Mesh:
 			return true;
 	}
 }
@@ -69,7 +69,7 @@ export function ChooseTier(
 	caps: SdfCapabilities,
 	options: TierChoiceOptions = {},
 ): TierChoice {
-	const available = options.Available ?? [ SdfTier.Gl, SdfTier.Mesh ];
+	const available = options.Available ?? [ ESdfTier.Gl, ESdfTier.Mesh ];
 
 	if ( options.Forced !== undefined
 		&& available.includes( options.Forced )
@@ -81,7 +81,7 @@ export function ChooseTier(
 		&& options.BenchmarkMs > ( options.BudgetMs ?? 4 );
 
 	for ( const tier of available ) {
-		if ( tier === SdfTier.Mesh ) {
+		if ( tier === ESdfTier.Mesh ) {
 			break;
 		}
 		if ( !Supports( caps, tier ) ) {
@@ -89,13 +89,13 @@ export function ChooseTier(
 		}
 		if ( slow ) {
 			return {
-				Tier: SdfTier.Mesh,
+				Tier: ESdfTier.Mesh,
 				Reason: `ray marching took ${ options.BenchmarkMs } ms`,
 			};
 		}
 		return { Tier: tier, Reason: "supported" };
 	}
-	return { Tier: SdfTier.Mesh, Reason: "no ray-marching tier here" };
+	return { Tier: ESdfTier.Mesh, Reason: "no ray-marching tier here" };
 }
 
 /** Reads the capabilities from a WebGL context (and whether WebGPU exists). */
@@ -114,3 +114,6 @@ export function DetectCapabilities(
 		ColorBufferFloat: gl?.getExtension( "EXT_color_buffer_float" ) != null,
 	};
 }
+
+/** @deprecated Use ESdfTier. */
+export { ESdfTier as SdfTier };

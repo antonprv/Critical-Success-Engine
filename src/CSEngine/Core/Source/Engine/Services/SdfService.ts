@@ -221,7 +221,7 @@ export class SdfService {
 	 * frame (a hole following a tunnel gun, a pulsing crater). It is never
 	 * written anywhere - no edit list, no save - the renderer draws it on
 	 * top of the world, so moving it costs the GPU a little and nothing
-	 * else. With SdfDynamicFlags.Physics the physics feels it too: the SDF
+	 * else. With ESdfDynamicFlags.Physics the physics feels it too: the SDF
 	 * worker remeshes the chunks it reaches for the physics alone, a few
 	 * times a second. Raycasts and distances don't see it. At most
 	 * MAX_DYNAMIC_EDITS at once.

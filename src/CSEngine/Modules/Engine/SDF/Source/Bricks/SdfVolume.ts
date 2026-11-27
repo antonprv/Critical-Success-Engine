@@ -9,7 +9,7 @@ import { BrickAtlas } from "./BrickAtlas";
 import {
 	BRICK_CELLS,
 	BRICK_VOLUME,
-	BrickClass,
+	EBrickClass,
 	BuildBrick,
 	DecodeDistance,
 	RANGE_SPACINGS,
@@ -498,8 +498,8 @@ export class SdfVolume {
 		// can be within range of the surface
 		const reach = 4.5 * h * FMath.SQRT3 + range;
 		const center = Distance( x + 3.5 * h, y + 3.5 * h, z + 3.5 * h );
-		const kind = center > reach ? BrickClass.Empty
-			: center < -reach ? BrickClass.Solid
+		const kind = center > reach ? EBrickClass.Empty
+			: center < -reach ? EBrickClass.Solid
 				: BuildBrick(
 					Distance,
 					x,
@@ -512,12 +512,12 @@ export class SdfVolume {
 				);
 		const old = map.Get( cx, cy, cz );
 
-		if ( kind !== BrickClass.Surface ) {
+		if ( kind !== EBrickClass.Surface ) {
 			map.Set(
 				cx,
 				cy,
 				cz,
-				kind === BrickClass.Empty ? CELL_EMPTY : CELL_SOLID,
+				kind === EBrickClass.Empty ? CELL_EMPTY : CELL_SOLID,
 			);
 			this.RetireCellInternal( old );
 			return false;

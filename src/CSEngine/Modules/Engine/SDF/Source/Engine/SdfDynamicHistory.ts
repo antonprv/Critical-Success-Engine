@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	DYNAMIC_EDIT_FLOATS, MAX_DYNAMIC_EDITS, SdfDynamicFlags,
+	DYNAMIC_EDIT_FLOATS, MAX_DYNAMIC_EDITS, ESdfDynamicFlags,
 	type SdfDynamicEdits,
 } from "../Edits/SdfDynamicEdits";
 import type { SdfAppliedState } from "./SdfProtocol";
@@ -109,7 +109,7 @@ export function PackAppliedDynamic(
 				a++;
 			}
 		} else {
-			if ( ( edit!.Flags & SdfDynamicFlags.Physics ) === 0
+			if ( ( edit!.Flags & ESdfDynamicFlags.Physics ) === 0
 				&& visualBudget > 0 ) {
 				packed.set( authored.Data.subarray(
 					a * DYNAMIC_EDIT_FLOATS, ( a + 1 ) * DYNAMIC_EDIT_FLOATS,

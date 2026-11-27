@@ -14,7 +14,7 @@ import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import { Vec3 } from "@cse/core/Engine/Math/Vec3";
-import { SdfOp, SdfShape } from "@cse/sdf";
+import { ESdfOp, ESdfShape } from "@cse/sdf";
 
 /**
  * Fires balls of the SDF world (rigid bodies drawn as SDF spheres, on a
@@ -85,9 +85,9 @@ export class SdfCannon extends Component {
 				},
 			),
 			Comp( SdfBody, {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Params: [ 0.25, 0, 0, 0 ],
-				Op: SdfOp.Union,
+				Op: ESdfOp.Union,
 				SmoothK: 0,
 				MaterialId: 6,
 				Layer: 2,

@@ -3,8 +3,8 @@
 
 import {
 	LayerIndex,
-	SdfEditFlags,
-	SdfShape,
+	ESdfEditFlags,
+	ESdfShape,
 	type SdfEdit,
 } from "../Edits/SdfEdit";
 import type { SdfBaseLayer } from "./BaseLayers";
@@ -73,7 +73,7 @@ export class SdfProgram {
 		private readonly _base: SdfBaseLayer | null,
 	) {
 		const live = edits.filter(
-			( edit ) => ( edit.Flags & SdfEditFlags.Muted ) === 0,
+			( edit ) => ( edit.Flags & ESdfEditFlags.Muted ) === 0,
 		);
 
 		this._count = live.length;
@@ -208,13 +208,13 @@ function EditAt(
 	let d: number;
 
 	switch ( data[at + EProgramSlot.Shape]! ) {
-		case SdfShape.Sphere:
+		case ESdfShape.Sphere:
 			d = Math.sqrt( lx * lx + ly * ly + lz * lz ) - p0;
 			break;
-		case SdfShape.Box:
+		case ESdfShape.Box:
 			d = RoundBox( lx, ly, lz, p0, p1, data[at + EProgramSlot.P2]!, 0 );
 			break;
-		case SdfShape.RoundBox:
+		case ESdfShape.RoundBox:
 			d = RoundBox(
 				lx,
 				ly,
@@ -225,20 +225,20 @@ function EditAt(
 				data[at + EProgramSlot.P3]!,
 			);
 			break;
-		case SdfShape.Capsule: {
+		case ESdfShape.Capsule: {
 			const along = ly < -p0 ? -p0 : ly > p0 ? p0 : ly;
 			const dy = ly - along;
 
 			d = Math.sqrt( lx * lx + dy * dy + lz * lz ) - p1;
 			break;
 		}
-		case SdfShape.Torus: {
+		case ESdfShape.Torus: {
 			const ring = Math.sqrt( lx * lx + lz * lz ) - p0;
 
 			d = Math.sqrt( ring * ring + ly * ly ) - p1;
 			break;
 		}
-		case SdfShape.Cylinder: {
+		case ESdfShape.Cylinder: {
 			const dr = Math.sqrt( lx * lx + lz * lz ) - p1;
 			const dy = Math.abs( ly ) - p0;
 			const ox = dr > 0 ? dr : 0;
@@ -248,7 +248,7 @@ function EditAt(
 			d = ( inside < 0 ? inside : 0 ) + Math.sqrt( ox * ox + oy * oy );
 			break;
 		}
-		case SdfShape.RoundCone:
+		case ESdfShape.RoundCone:
 			d = RoundCone( lx, ly, lz, p0, p1, data[at + EProgramSlot.P2]! );
 			break;
 		default: {

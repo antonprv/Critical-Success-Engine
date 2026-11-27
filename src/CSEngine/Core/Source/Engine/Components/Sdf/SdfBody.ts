@@ -3,8 +3,8 @@
 
 import {
 	ALL_LAYERS,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
 import { ReorientSdfParams } from "../../Scenes/SdfSceneCoordinates";
@@ -25,21 +25,21 @@ export class SdfBody extends Component {
 		return params ? {
 			...props,
 			Params: ReorientSdfParams(
-				( props["Shape"] as SdfShape | undefined ) ?? SdfShape.RoundBox,
+				( props["Shape"] as ESdfShape | undefined ) ?? ESdfShape.RoundBox,
 				params,
 			),
 		} : { ...props };
 	}
 
-	public Shape = SdfShape.RoundBox;
+	public Shape = ESdfShape.RoundBox;
 
 	/**
 	 * Native local XYZ extents/radii for boxes and ellipsoids. Axial shapes
-	 * use local Z; their scalar Params retain SdfShape's parameter order.
+	 * use local Z; their scalar Params retain ESdfShape's parameter order.
 	 */
 	public Params: [ number, number, number, number ] = [ 0.5, 0.5, 0.5, 0.08 ];
 
-	public Op = SdfOp.SmoothUnion;
+	public Op = ESdfOp.SmoothUnion;
 
 	/** The blend with what it meets. */
 	public SmoothK = 0.3;

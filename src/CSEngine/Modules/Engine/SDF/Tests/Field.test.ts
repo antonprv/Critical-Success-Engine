@@ -8,10 +8,10 @@ import {
 	EditList,
 	GroundPlane,
 	NoiseTerrain,
-	SdfEditFlags,
+	ESdfEditFlags,
 	SdfField,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	ShapeDistance,
 	ShapeRadius,
 	SmoothMax,
@@ -26,41 +26,41 @@ describe( "shapes", () => {
 	it( "measure the closed-form distances", () => {
 		const unit: Params = [ 1, 1, 1, 0 ];
 
-		expect( ShapeDistance( SdfShape.Sphere, unit, 2, 0, 0 ) ).toBe( 1 );
-		expect( ShapeDistance( SdfShape.Box, unit, 0, 3, 0 ) ).toBe( 2 );
-		expect( ShapeDistance( SdfShape.Box, unit, 0, 0.5, 0 ) ).toBe( -0.5 );
-		expect( ShapeDistance( SdfShape.Box, unit, 2, 2, 1 ) )
+		expect( ShapeDistance( ESdfShape.Sphere, unit, 2, 0, 0 ) ).toBe( 1 );
+		expect( ShapeDistance( ESdfShape.Box, unit, 0, 3, 0 ) ).toBe( 2 );
+		expect( ShapeDistance( ESdfShape.Box, unit, 0, 0.5, 0 ) ).toBe( -0.5 );
+		expect( ShapeDistance( ESdfShape.Box, unit, 2, 2, 1 ) )
 			.toBeCloseTo( Math.SQRT2, 12 );
-		expect( ShapeDistance( SdfShape.RoundBox, [ 1, 1, 1, 0.5 ], 2, 2, 2 ) )
+		expect( ShapeDistance( ESdfShape.RoundBox, [ 1, 1, 1, 0.5 ], 2, 2, 2 ) )
 			.toBeCloseTo( Math.sqrt( 3 * 1.5 * 1.5 ) - 0.5, 12 );
-		expect( ShapeDistance( SdfShape.Capsule, [ 1, 0.5, 0, 0 ], 0, 3, 0 ) )
+		expect( ShapeDistance( ESdfShape.Capsule, [ 1, 0.5, 0, 0 ], 0, 3, 0 ) )
 			.toBe( 1.5 );
-		expect( ShapeDistance( SdfShape.Capsule, [ 1, 0.5, 0, 0 ], 2, 0.3, 0 ) )
+		expect( ShapeDistance( ESdfShape.Capsule, [ 1, 0.5, 0, 0 ], 2, 0.3, 0 ) )
 			.toBe( 1.5 );
-		expect( ShapeDistance( SdfShape.Torus, [ 2, 0.5, 0, 0 ], 2, 0, 0 ) )
+		expect( ShapeDistance( ESdfShape.Torus, [ 2, 0.5, 0, 0 ], 2, 0, 0 ) )
 			.toBe( -0.5 );
-		expect( ShapeDistance( SdfShape.Torus, [ 2, 0.5, 0, 0 ], 0, 0, 0 ) )
+		expect( ShapeDistance( ESdfShape.Torus, [ 2, 0.5, 0, 0 ], 0, 0, 0 ) )
 			.toBe( 1.5 );
-		expect( ShapeDistance( SdfShape.Cylinder, [ 1, 1, 0, 0 ], 0, 0, 0 ) )
+		expect( ShapeDistance( ESdfShape.Cylinder, [ 1, 1, 0, 0 ], 0, 0, 0 ) )
 			.toBe( -1 );
-		expect( ShapeDistance( SdfShape.Cylinder, [ 1, 1, 0, 0 ], 4, 5, 0 ) )
+		expect( ShapeDistance( ESdfShape.Cylinder, [ 1, 1, 0, 0 ], 4, 5, 0 ) )
 			.toBe( 5 );
-		expect( ShapeDistance( SdfShape.Ellipsoid, [ 2, 1, 1, 0 ], 3, 0, 0 ) )
+		expect( ShapeDistance( ESdfShape.Ellipsoid, [ 2, 1, 1, 0 ], 3, 0, 0 ) )
 			.toBeCloseTo( 1, 12 );
-		expect( ShapeDistance( SdfShape.Ellipsoid, [ 2, 1, 3, 0 ], 0, 0, 0 ) )
+		expect( ShapeDistance( ESdfShape.Ellipsoid, [ 2, 1, 3, 0 ], 0, 0, 0 ) )
 			.toBe( -1 );
 	} );
 
 	it( "are held by their radius", () => {
 		const p: Params = [ 1, 2, 3, 0.5 ];
 		const shapes = [
-			SdfShape.Sphere,
-			SdfShape.Box,
-			SdfShape.RoundBox,
-			SdfShape.Capsule,
-			SdfShape.Torus,
-			SdfShape.Cylinder,
-			SdfShape.Ellipsoid,
+			ESdfShape.Sphere,
+			ESdfShape.Box,
+			ESdfShape.RoundBox,
+			ESdfShape.Capsule,
+			ESdfShape.Torus,
+			ESdfShape.Cylinder,
+			ESdfShape.Ellipsoid,
 		];
 
 		for ( const shape of shapes ) {
@@ -92,15 +92,15 @@ describe( "shapes", () => {
 
 describe( "operations", () => {
 	it( "combine distances", () => {
-		expect( ApplyOp( SdfOp.Union, 1, 2, 0 ) ).toBe( 1 );
-		expect( ApplyOp( SdfOp.Subtract, 1, -2, 0 ) ).toBe( 2 );
-		expect( ApplyOp( SdfOp.Intersect, 1, 2, 0 ) ).toBe( 2 );
-		expect( ApplyOp( SdfOp.SmoothUnion, 1, 1, 1 ) ).toBe( 0.75 );
-		expect( ApplyOp( SdfOp.SmoothSubtract, 1, -1, 1 ) ).toBe( 1.25 );
-		expect( ApplyOp( SdfOp.SmoothIntersect, 1, 1, 1 ) ).toBe( 1.25 );
+		expect( ApplyOp( ESdfOp.Union, 1, 2, 0 ) ).toBe( 1 );
+		expect( ApplyOp( ESdfOp.Subtract, 1, -2, 0 ) ).toBe( 2 );
+		expect( ApplyOp( ESdfOp.Intersect, 1, 2, 0 ) ).toBe( 2 );
+		expect( ApplyOp( ESdfOp.SmoothUnion, 1, 1, 1 ) ).toBe( 0.75 );
+		expect( ApplyOp( ESdfOp.SmoothSubtract, 1, -1, 1 ) ).toBe( 1.25 );
+		expect( ApplyOp( ESdfOp.SmoothIntersect, 1, 1, 1 ) ).toBe( 1.25 );
 		// a first union over nothing is the edit, a first subtraction nothing
-		expect( ApplyOp( SdfOp.Union, Infinity, 2, 0 ) ).toBe( 2 );
-		expect( ApplyOp( SdfOp.Subtract, Infinity, 2, 0 ) ).toBe( Infinity );
+		expect( ApplyOp( ESdfOp.Union, Infinity, 2, 0 ) ).toBe( 2 );
+		expect( ApplyOp( ESdfOp.Subtract, Infinity, 2, 0 ) ).toBe( Infinity );
 	} );
 
 	it( "blend only within k, also with infinities", () => {
@@ -162,7 +162,7 @@ describe( "SdfField", () => {
 	function World(): { list: EditList; field: SdfField; ball: SdfEdit; } {
 		const list = new EditList();
 		const ball = list.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Params: [ 1, 0, 0, 0 ],
 			MaterialId: 1,
 		} );
@@ -186,8 +186,8 @@ describe( "SdfField", () => {
 		expect( field.MaterialAt( 0, -5, 0 ) ).toBe( 7 );
 
 		const hole = list.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 1, 0, 0 ],
 			Params: [ 0.5, 0, 0, 0 ],
 			MaterialId: 9,
@@ -200,8 +200,8 @@ describe( "SdfField", () => {
 
 		// an intersection's surface is its own where it cuts deeper
 		const clip = list.Add( {
-			Shape: SdfShape.Box,
-			Op: SdfOp.Intersect,
+			Shape: ESdfShape.Box,
+			Op: ESdfOp.Intersect,
 			Params: [ 0.8, 5, 5, 0 ],
 			MaterialId: 4,
 		} );
@@ -209,7 +209,7 @@ describe( "SdfField", () => {
 		expect( field.MaterialAt( -0.85, 0, 0 ) ).toBe( 4 );
 		expect( field.MaterialAt( 0, 0.95, 0 ) ).toBe( 1 );
 		list.Remove( clip.Id );
-		list.Update( hole.Id, { Flags: SdfEditFlags.Muted } );
+		list.Update( hole.Id, { Flags: ESdfEditFlags.Muted } );
 		expect( field.Distance( 1, 0, 0 ) ).toBe( 0 );
 		expect( field.Distance( 0, 0, 0 ) ).toBe( -1 );
 		expect( list.Get( ball.Id ) ).toBe( ball );
@@ -219,7 +219,7 @@ describe( "SdfField", () => {
 		const half = Math.SQRT1_2;
 		const box: SdfEdit = {
 			...World().ball,
-			Shape: SdfShape.Box,
+			Shape: ESdfShape.Box,
 			Position: [ 10, 0, 0 ],
 			// 90 degrees around Z: the long X side stands along Y
 			Rotation: [ 0, 0, half, half ],

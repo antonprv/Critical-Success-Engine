@@ -18,11 +18,11 @@ import {
 	ShapeDistance,
 	ShapeRadius,
 	SdfDynamicEdits,
-	SdfDynamicFlags,
+	ESdfDynamicFlags,
 	SdfField,
 	SdfMeshChunks,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	Smin,
 	SplatEdit,
 	UnpackMaterial,
@@ -34,14 +34,14 @@ function Pair( second: Partial<SdfEditInit> ): SdfField {
 	const list = new EditList();
 
 	list.Add( {
-		Shape: SdfShape.Sphere,
+		Shape: ESdfShape.Sphere,
 		Position: [ -0.8, 0, 0 ],
 		Params: [ 1, 0, 0, 0 ],
 		MaterialId: 1,
 	} );
 	list.Add( {
-		Shape: SdfShape.Sphere,
-		Op: SdfOp.SmoothUnion,
+		Shape: ESdfShape.Sphere,
+		Op: ESdfOp.SmoothUnion,
 		Position: [ 0.8, 0, 0 ],
 		Params: [ 1, 0, 0, 0 ],
 		SmoothK: 0.6,
@@ -94,10 +94,10 @@ describe( "layers and masks", () => {
 		const list = new EditList();
 
 		list.Add(
-			{ Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ], MaterialId: 1 },
+			{ Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ], MaterialId: 1 },
 		);
 		list.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 3, 0, 0 ],
 			Params: [ 1, 0, 0, 0 ],
 			MaterialId: 2,
@@ -106,8 +106,8 @@ describe( "layers and masks", () => {
 		} );
 		// a slab through both, cutting layer 2 alone, its walls of material 5
 		list.Add( {
-			Shape: SdfShape.Box,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Box,
+			Op: ESdfOp.Subtract,
 			Position: [ 1.5, 0, 0 ],
 			Params: [ 3, 0.2, 3, 0 ],
 			MaterialId: 5,
@@ -129,9 +129,9 @@ describe( "layers and masks", () => {
 		state.Reset();
 		state.SetBase( 5, 0, 0, 0, 0 );
 		// layer 1 holds a surface close by
-		state.Apply( SdfOp.Union, 1, 1 << 1, -2, 0, 3 );
+		state.Apply( ESdfOp.Union, 1, 1 << 1, -2, 0, 3 );
 		// a union on layer 1 merging with layer 0 only, farther than layer 1's
-		state.Apply( SdfOp.Union, 1, 1 << 0, 3, 0, 4 );
+		state.Apply( ESdfOp.Union, 1, 1 << 0, 3, 0, 4 );
 		expect( state.D[1] ).toBe( -2 );
 		expect( state.A[1] ).toBe( 3 );
 		expect( state.Result() ).toBe( -2 );
@@ -147,12 +147,12 @@ describe( "layers and masks", () => {
 		() => {
 			const list = new EditList();
 			const ops = [
-				SdfOp.Union,
-				SdfOp.SmoothUnion,
-				SdfOp.Subtract,
-				SdfOp.SmoothSubtract,
-				SdfOp.Intersect,
-				SdfOp.SmoothIntersect,
+				ESdfOp.Union,
+				ESdfOp.SmoothUnion,
+				ESdfOp.Subtract,
+				ESdfOp.SmoothSubtract,
+				ESdfOp.Intersect,
+				ESdfOp.SmoothIntersect,
 			];
 			let seed = 7;
 			const random = (): number => {
@@ -164,7 +164,7 @@ describe( "layers and masks", () => {
 				const op = ops[Math.floor( random() * ( i < 30 ? 4 : 6 ) )]!;
 
 				list.Add( {
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Op: op,
 					Position: [
 						random() * 6 - 3,
@@ -236,8 +236,8 @@ describe( "splats", () => {
 		} );
 		const [ wide, thick, deep ] = edit.Params!;
 
-		expect( edit.Op ).toBe( SdfOp.SmoothUnion );
-		expect( edit.Shape ).toBe( SdfShape.Ellipsoid );
+		expect( edit.Op ).toBe( ESdfOp.SmoothUnion );
+		expect( edit.Shape ).toBe( ESdfShape.Ellipsoid );
 		expect( wide! * thick! * deep! ).toBeCloseTo( 0.4 ** 3, 9 );
 		expect( thick! / wide! ).toBeCloseTo( 0.5, 9 );
 		// a little sunk into the wall
@@ -300,11 +300,11 @@ describe( "dynamic edits the physics feels", () => {
 
 		expect( dynamic.HasPhysics ).toBe( false );
 		expect( dynamic.PackedPhysics() ).toHaveLength( 0 );
-		dynamic.Add( { Shape: SdfShape.Sphere, Position: [ 1, 0, 0 ] } );
+		dynamic.Add( { Shape: ESdfShape.Sphere, Position: [ 1, 0, 0 ] } );
 		dynamic.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 2, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 		expect( dynamic.HasPhysics ).toBe( true );
 		expect( dynamic.Layered ).toBe( false );
@@ -317,7 +317,7 @@ describe( "dynamic edits the physics feels", () => {
 		expect( dynamic.AsEdits() ).toHaveLength( 2 );
 		expect( dynamic.AsEdits( true ).map( ( edit ) => edit.Position[0] ) )
 			.toEqual( [ 2 ] );
-		dynamic.Add( { Shape: SdfShape.Sphere, Layer: 2, Mask: 2 } );
+		dynamic.Add( { Shape: ESdfShape.Sphere, Layer: 2, Mask: 2 } );
 		expect( dynamic.Layered ).toBe( true );
 	} );
 } );
@@ -383,7 +383,7 @@ describe( "round cones and curves", () => {
 					[ 0, 0, 0.05 ],
 				] as Array<[ number, number, number ]> ) {
 					const exact = ShapeDistance(
-						SdfShape.RoundCone,
+						ESdfShape.RoundCone,
 						[ half, r1, r2, 0 ],
 						x,
 						y,
@@ -401,7 +401,7 @@ describe( "round cones and curves", () => {
 					}
 				}
 			}
-			expect( ShapeRadius( SdfShape.RoundCone, [ 1, 0.3, 0.6, 0 ] ) )
+			expect( ShapeRadius( ESdfShape.RoundCone, [ 1, 0.3, 0.6, 0 ] ) )
 				.toBe( 1.6 );
 
 			// the compiled field agrees
@@ -409,7 +409,7 @@ describe( "round cones and curves", () => {
 
 			list.Add(
 				{
-					Shape: SdfShape.RoundCone,
+					Shape: ESdfShape.RoundCone,
 					Params: [ 1, 0.3, 0.6, 0 ],
 					Rotation: RotationFromY( 1, 0, 0 ),
 				},
@@ -433,12 +433,12 @@ describe( "round cones and curves", () => {
 		} );
 
 		expect( edits ).toHaveLength( 8 );
-		expect( edits.every( ( edit ) => edit.Shape === SdfShape.RoundCone ) )
+		expect( edits.every( ( edit ) => edit.Shape === ESdfShape.RoundCone ) )
 			.toBe( true );
 		expect( edits[0] )
 			.toMatchObject(
 				{
-					Op: SdfOp.SmoothUnion,
+					Op: ESdfOp.SmoothUnion,
 					MaterialId: 3,
 					Layer: 1,
 					Mask: ALL_LAYERS,
@@ -499,7 +499,7 @@ describe( "round cones and curves", () => {
 			},
 		);
 
-		expect( edit.Op ).toBe( SdfOp.SmoothSubtract );
+		expect( edit.Op ).toBe( ESdfOp.SmoothSubtract );
 		// deeper along the normal than wide, mostly inside the wall
 		expect( edit.Params![1] ).toBeGreaterThan( edit.Params![0]! );
 		expect( edit.Position![2] ).toBeLessThan( -5.6 );

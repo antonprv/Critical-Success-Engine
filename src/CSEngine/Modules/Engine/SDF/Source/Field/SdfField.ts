@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { EditList } from "../Edits/EditList";
 import {
 	LayerIndex,
-	SdfEditFlags,
+	ESdfEditFlags,
 	type SdfEdit,
 } from "../Edits/SdfEdit";
 import type { SdfBaseLayer } from "./BaseLayers";
@@ -81,7 +81,7 @@ export class SdfField {
 			);
 		}
 		for ( const edit of edits ) {
-			if ( ( edit.Flags & SdfEditFlags.Muted ) !== 0 ) {
+			if ( ( edit.Flags & ESdfEditFlags.Muted ) !== 0 ) {
 				continue;
 			}
 			state.Apply(

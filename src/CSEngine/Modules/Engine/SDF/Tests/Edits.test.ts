@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import * as SdfApi from "../Source/Index";
 import {
 	CreateAabb,
 	EDIT_LIST_MAGIC,
@@ -11,22 +12,44 @@ import {
 	IsGlobal,
 	IsSmooth,
 	PackEdit,
-	SdfEditFlags,
-	SdfOp,
-	SdfPhysicsMode,
-	SdfShape,
+	ESdfEditFlags,
+	ESdfOp,
+	ESdfPhysicsMode,
+	ESdfShape,
 	UnpackEdit,
 	type SdfEdit,
 } from "../Source/Index";
+
+it( "exports canonical SDF edit enums", () => {
+	expect( SdfApi ).toHaveProperty( "ESdfShape.RoundCone", 7 );
+	expect( SdfApi ).toHaveProperty( "ESdfOp.SmoothIntersect", 5 );
+	expect( SdfApi ).toHaveProperty( "ESdfPhysicsMode.Sensor", 3 );
+	expect( SdfApi ).toHaveProperty( "ESdfEditFlags.Keep", 4 );
+	expect( SdfApi ).toHaveProperty( "ESdfDynamicFlags.Physics", 1 );
+	expect( SdfApi ).toHaveProperty( "EBrickClass.Surface", 2 );
+	expect( SdfApi ).toHaveProperty( "ESdfTier.Mesh", "C" );
+	for ( const [api, current, legacy] of [
+		[SdfApi, "ESdfShape", "SdfShape"],
+		[SdfApi, "ESdfOp", "SdfOp"],
+		[SdfApi, "ESdfPhysicsMode", "SdfPhysicsMode"],
+		[SdfApi, "ESdfEditFlags", "SdfEditFlags"],
+		[SdfApi, "ESdfDynamicFlags", "SdfDynamicFlags"],
+		[SdfApi, "EBrickClass", "BrickClass"],
+		[SdfApi, "ESdfTier", "SdfTier"],
+	] as const ) {
+		expect( Reflect.get( api, current ) )
+			.toBe( Reflect.get( api, legacy ) );
+	}
+} );
 
 function Sphere(
 	list: EditList,
 	x: number,
 	radius = 1,
-	op = SdfOp.Union,
+	op = ESdfOp.Union,
 ): SdfEdit {
 	return list.Add( {
-		Shape: SdfShape.Sphere,
+		Shape: ESdfShape.Sphere,
 		Op: op,
 		Position: [ x, 0, 0 ],
 		Params: [ radius, 0, 0, 0 ],
@@ -40,16 +63,16 @@ describe( "packed edits", () => {
 		const words = new Uint32Array( buffer );
 		const edit: SdfEdit = {
 			Id: 7,
-			Shape: SdfShape.Torus,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Torus,
+			Op: ESdfOp.SmoothSubtract,
 			Position: [ 1.5, -2, 3 ],
 			Rotation: [ 0, 0.5, 0, 0.75 ],
 			Scale: 2,
 			Params: [ 1, 0.25, 0, 0 ],
 			SmoothK: 0.5,
 			MaterialId: 0xfffe,
-			Flags: SdfEditFlags.Preview | SdfEditFlags.Muted,
-			PhysicsMode: SdfPhysicsMode.Sensor,
+			Flags: ESdfEditFlags.Preview | ESdfEditFlags.Muted,
+			PhysicsMode: ESdfPhysicsMode.Sensor,
 			Group: 3,
 			Order: 42,
 			// a layer and a mask of a few: a word with the group
@@ -62,14 +85,14 @@ describe( "packed edits", () => {
 	} );
 
 	it( "classify operations", () => {
-		expect( IsCarving( SdfOp.Subtract ) ).toBe( true );
-		expect( IsCarving( SdfOp.SmoothSubtract ) ).toBe( true );
-		expect( IsCarving( SdfOp.Union ) ).toBe( false );
-		expect( IsGlobal( SdfOp.Intersect ) ).toBe( true );
-		expect( IsGlobal( SdfOp.SmoothIntersect ) ).toBe( true );
-		expect( IsGlobal( SdfOp.SmoothUnion ) ).toBe( false );
-		expect( IsSmooth( SdfOp.SmoothUnion ) ).toBe( true );
-		expect( IsSmooth( SdfOp.Subtract ) ).toBe( false );
+		expect( IsCarving( ESdfOp.Subtract ) ).toBe( true );
+		expect( IsCarving( ESdfOp.SmoothSubtract ) ).toBe( true );
+		expect( IsCarving( ESdfOp.Union ) ).toBe( false );
+		expect( IsGlobal( ESdfOp.Intersect ) ).toBe( true );
+		expect( IsGlobal( ESdfOp.SmoothIntersect ) ).toBe( true );
+		expect( IsGlobal( ESdfOp.SmoothUnion ) ).toBe( false );
+		expect( IsSmooth( ESdfOp.SmoothUnion ) ).toBe( true );
+		expect( IsSmooth( ESdfOp.Subtract ) ).toBe( false );
 	} );
 } );
 
@@ -77,12 +100,12 @@ describe( "EditList", () => {
 	it( "adds edits in order with defaults and own copies", () => {
 		const list = new EditList();
 		const position: [ number, number, number ] = [ 1, 2, 3 ];
-		const a = list.Add( { Shape: SdfShape.Box, Position: position } );
+		const a = list.Add( { Shape: ESdfShape.Box, Position: position } );
 		const b = Sphere( list, 4 );
 
 		position[0] = 99;
 		expect( a.Position ).toEqual( [ 1, 2, 3 ] );
-		expect( a.Op ).toBe( SdfOp.Union );
+		expect( a.Op ).toBe( ESdfOp.Union );
 		expect( a.Rotation ).toEqual( [ 0, 0, 0, 1 ] );
 		expect( a.Id ).not.toBe( b.Id );
 		expect( list.Edits ).toEqual( [ a, b ] );
@@ -121,14 +144,14 @@ describe( "EditList", () => {
 		const list = new EditList();
 		const plain = Sphere( list, 0, 1 );
 		const smooth = list.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothUnion,
 			Params: [ 1, 0, 0, 0 ],
 			Scale: 2,
 			SmoothK: 0.5,
 		} );
 		const clip = list.Add(
-			{ Shape: SdfShape.Sphere, Op: SdfOp.Intersect },
+			{ Shape: ESdfShape.Sphere, Op: ESdfOp.Intersect },
 		);
 
 		expect( [ ...list.Reach( plain ) ] ).toEqual( [ -1, -1, -1, 1, 1, 1 ] );
@@ -146,12 +169,12 @@ describe( "EditList", () => {
 
 			const muted = Sphere( list, 0.5 );
 			const clip = list.Add( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Intersect,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Intersect,
 				Position: [ 50, 0, 0 ],
 			} );
 
-			list.Update( muted.Id, { Flags: SdfEditFlags.Muted } );
+			list.Update( muted.Id, { Flags: ESdfEditFlags.Muted } );
 
 			const found = list.Candidates(
 				CreateAabb( -0.5, -0.5, -0.5, 0.5, 0.5, 0.5 ),
@@ -171,10 +194,10 @@ describe( "EditList", () => {
 		list.Update( a.Id, { Position: [ 20, 0, 0 ] } );
 		expect( list.Candidates( box ) ).toEqual( [ a ] );
 		// global and back
-		list.Update( a.Id, { Op: SdfOp.Intersect } );
+		list.Update( a.Id, { Op: ESdfOp.Intersect } );
 		expect( list.Candidates( CreateAabb( 90, 90, 90, 91, 91, 91 ) ) )
 			.toEqual( [ a ] );
-		list.Update( a.Id, { Op: SdfOp.Union } );
+		list.Update( a.Id, { Op: ESdfOp.Union } );
 		expect( list.Candidates( CreateAabb( 90, 90, 90, 91, 91, 91 ) ) )
 			.toEqual( [] );
 	} );
@@ -184,10 +207,10 @@ describe( "EditList", () => {
 		const hit = Sphere( list, 5 );
 
 		// off the ray
-		list.Add( { Shape: SdfShape.Sphere, Position: [ 0, 5, 0 ] } );
+		list.Add( { Shape: ESdfShape.Sphere, Position: [ 0, 5, 0 ] } );
 
 		const clip = list.Add(
-			{ Shape: SdfShape.Sphere, Op: SdfOp.SmoothIntersect },
+			{ Shape: ESdfShape.Sphere, Op: ESdfOp.SmoothIntersect },
 		);
 
 		expect( list.CandidatesOnRay( [ 0, 0, 0 ], [ 1, 0, 0 ], 10 ) )
@@ -228,7 +251,7 @@ describe( "EditList", () => {
 		expect( target.Edits ).toEqual( source.Edits );
 
 		// ids continue after the adopted ones
-		expect( target.Add( { Shape: SdfShape.Box } ).Id ).toBe( b.Id + 1 );
+		expect( target.Add( { Shape: ESdfShape.Box } ).Id ).toBe( b.Id + 1 );
 		expect( new Uint32Array( source.TakeDelta() )[0] ).toBe( 0 );
 	} );
 
@@ -237,14 +260,14 @@ describe( "EditList", () => {
 		const kept = Sphere( list, 1 );
 		const preview = Sphere( list, 2 );
 
-		list.Update( preview.Id, { Flags: SdfEditFlags.Preview } );
+		list.Update( preview.Id, { Flags: ESdfEditFlags.Preview } );
 
 		const loaded = EditList.Deserialize( list.Serialize() );
 
 		expect( loaded.Edits ).toEqual( [ kept ] );
 		expect( loaded.Version ).toBe( 0 );
 		// the next id skips the dropped preview
-		expect( loaded.Add( { Shape: SdfShape.Box } ).Id )
+		expect( loaded.Add( { Shape: ESdfShape.Box } ).Id )
 			.toBe( preview.Id + 1 );
 	} );
 

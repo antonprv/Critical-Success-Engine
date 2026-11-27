@@ -9,7 +9,7 @@
  */
 
 /** The shapes an edit can have. Sizes are in the edit's local units. */
-export const enum SdfShape {
+export const enum ESdfShape {
 	/** P0: radius. */
 	Sphere = 0,
 	/** P0..P2: half extents. */
@@ -36,7 +36,7 @@ export const enum SdfShape {
  * How an edit meets what is before it. The smooth ones blend over
  * `SmoothK` world units.
  */
-export const enum SdfOp {
+export const enum ESdfOp {
 	Union = 0,
 	Subtract = 1,
 	Intersect = 2,
@@ -46,7 +46,7 @@ export const enum SdfOp {
 }
 
 /** What the physics makes of an edit (sdf-design.md 9.2). */
-export const enum SdfPhysicsMode {
+export const enum ESdfPhysicsMode {
 	/** Part of the static collision mesh. */
 	StaticWorld = 0,
 	/** A body of its own: kept out of the static mesh. */
@@ -58,7 +58,7 @@ export const enum SdfPhysicsMode {
 }
 
 /** Edit flags (bit set). */
-export const enum SdfEditFlags {
+export const enum ESdfEditFlags {
 	None = 0,
 	/** An editor preview: drawn, never saved. */
 	Preview = 1,
@@ -75,8 +75,8 @@ export const enum SdfEditFlags {
 export interface SdfEdit {
 	/** Stable id: what deltas, undo and the BVH address. */
 	readonly Id: number;
-	Shape: SdfShape;
-	Op: SdfOp;
+	Shape: ESdfShape;
+	Op: ESdfOp;
 	/** World position. */
 	Position: [ number, number, number ];
 	/** Rotation quaternion (x, y, z, w), unit length. */
@@ -84,13 +84,13 @@ export interface SdfEdit {
 	/** Uniform scale (non-uniform scale breaks the distance, sdf-design.md
 	/** 4.1). */
 	Scale: number;
-	/** Shape sizes, see SdfShape. */
+	/** Shape sizes, see ESdfShape. */
 	Params: [ number, number, number, number ];
 	/** Blend radius of the smooth operations, world units. */
 	SmoothK: number;
 	MaterialId: number;
-	Flags: SdfEditFlags;
-	PhysicsMode: SdfPhysicsMode;
+	Flags: ESdfEditFlags;
+	PhysicsMode: ESdfPhysicsMode;
 	/** Edits moved and combined as one (0: none; 16 bits). */
 	Group: number;
 	/**
@@ -111,7 +111,7 @@ export interface SdfEdit {
 
 /** What a new edit is made of; the rest has defaults. */
 export type SdfEditInit = Partial<Omit<SdfEdit, "Id" | "Order">> & {
-	Shape: SdfShape;
+	Shape: ESdfShape;
 };
 
 /** One packed edit: 16 four-byte words, 64 bytes (sdf-design.md 4.1). */
@@ -186,10 +186,10 @@ export function UnpackEdit(
 			floats[at + 10]!,
 			floats[at + 11]!,
 		],
-		Op: ( kind & 0xf ) as SdfOp,
-		Shape: ( ( kind >>> 4 ) & 0x3f ) as SdfShape,
-		PhysicsMode: ( ( kind >>> 10 ) & 0x3 ) as SdfPhysicsMode,
-		Flags: ( ( kind >>> 12 ) & 0xf ) as SdfEditFlags,
+		Op: ( kind & 0xf ) as ESdfOp,
+		Shape: ( ( kind >>> 4 ) & 0x3f ) as ESdfShape,
+		PhysicsMode: ( ( kind >>> 10 ) & 0x3 ) as ESdfPhysicsMode,
+		Flags: ( ( kind >>> 12 ) & 0xf ) as ESdfEditFlags,
 		MaterialId: kind >>> 16,
 		SmoothK: floats[at + 13]!,
 		Group: words[at + 14]! & 0xffff,
@@ -200,8 +200,8 @@ export function UnpackEdit(
 }
 
 /** Whether an edit only removes or clips (it never adds material). */
-export function IsCarving( op: SdfOp ): boolean {
-	return op === SdfOp.Subtract || op === SdfOp.SmoothSubtract;
+export function IsCarving( op: ESdfOp ): boolean {
+	return op === ESdfOp.Subtract || op === ESdfOp.SmoothSubtract;
 }
 
 /**
@@ -209,8 +209,8 @@ export function IsCarving( op: SdfOp ): boolean {
  * intersection empties all that lies outside it, so it can't be culled by
  * its bounds.
  */
-export function IsGlobal( op: SdfOp ): boolean {
-	return op === SdfOp.Intersect || op === SdfOp.SmoothIntersect;
+export function IsGlobal( op: ESdfOp ): boolean {
+	return op === ESdfOp.Intersect || op === ESdfOp.SmoothIntersect;
 }
 
 /** Every layer: the default mask (an edit merges with everything). */
@@ -222,6 +222,18 @@ export function LayerIndex( layer: number ): number {
 }
 
 /** Whether an operation blends (its reach grows by SmoothK). */
-export function IsSmooth( op: SdfOp ): boolean {
-	return op >= SdfOp.SmoothUnion;
+export function IsSmooth( op: ESdfOp ): boolean {
+	return op >= ESdfOp.SmoothUnion;
 }
+
+/** @deprecated Use ESdfShape. */
+export { ESdfShape as SdfShape };
+
+/** @deprecated Use ESdfOp. */
+export { ESdfOp as SdfOp };
+
+/** @deprecated Use ESdfPhysicsMode. */
+export { ESdfPhysicsMode as SdfPhysicsMode };
+
+/** @deprecated Use ESdfEditFlags. */
+export { ESdfEditFlags as SdfEditFlags };

@@ -5,29 +5,29 @@ import { describe, expect, it } from "vitest";
 import {
 	EditList,
 	NoiseTerrain,
-	SdfEditFlags,
+	ESdfEditFlags,
 	SdfField,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 } from "../Source/Index";
 
 const Shapes = [
-	SdfShape.Sphere,
-	SdfShape.Box,
-	SdfShape.RoundBox,
-	SdfShape.Capsule,
-	SdfShape.Torus,
-	SdfShape.Cylinder,
-	SdfShape.Ellipsoid,
+	ESdfShape.Sphere,
+	ESdfShape.Box,
+	ESdfShape.RoundBox,
+	ESdfShape.Capsule,
+	ESdfShape.Torus,
+	ESdfShape.Cylinder,
+	ESdfShape.Ellipsoid,
 ];
 
 const Ops = [
-	SdfOp.Union,
-	SdfOp.Subtract,
-	SdfOp.Intersect,
-	SdfOp.SmoothUnion,
-	SdfOp.SmoothSubtract,
-	SdfOp.SmoothIntersect,
+	ESdfOp.Union,
+	ESdfOp.Subtract,
+	ESdfOp.Intersect,
+	ESdfOp.SmoothUnion,
+	ESdfOp.SmoothSubtract,
+	ESdfOp.SmoothIntersect,
 ];
 
 describe( "SdfProgram", () => {
@@ -62,10 +62,10 @@ describe( "SdfProgram", () => {
 
 		// a muted edit is left out of both
 		const muted = list.Add(
-			{ Shape: SdfShape.Sphere, Params: [ 5, 0, 0, 0 ] },
+			{ Shape: ESdfShape.Sphere, Params: [ 5, 0, 0, 0 ] },
 		);
 
-		list.Update( muted.Id, { Flags: SdfEditFlags.Muted } );
+		list.Update( muted.Id, { Flags: ESdfEditFlags.Muted } );
 
 		const program = field.Compile();
 
@@ -88,7 +88,7 @@ describe( "SdfProgram", () => {
 		expect( field.Compile().Distance( 0, 0, 0 ) ).toBe( Infinity );
 		list.Add(
 			{
-				Shape: SdfShape.Ellipsoid,
+				Shape: ESdfShape.Ellipsoid,
 				Params: [ 2, 1, 3, 0 ],
 				MaterialId: 4,
 			},

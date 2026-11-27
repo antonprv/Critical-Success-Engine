@@ -5,7 +5,7 @@ import { BAKED_MAGIC, SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { EditList } from "../Edits/EditList";
 import {
-	SdfEditFlags,
+	ESdfEditFlags,
 	type SdfEdit,
 	type SdfEditInit,
 } from "../Edits/SdfEdit";
@@ -106,7 +106,7 @@ export function FoldExcess( edits: EditList, max: number ): number {
 
 	while ( edits.Count > max ) {
 		const oldest = edits.Edits.find( ( edit ) => (
-			edit.Flags & ( SdfEditFlags.Keep | SdfEditFlags.Preview ) ) === 0 );
+			edit.Flags & ( ESdfEditFlags.Keep | ESdfEditFlags.Preview ) ) === 0 );
 
 		if ( !oldest ) {
 			break;

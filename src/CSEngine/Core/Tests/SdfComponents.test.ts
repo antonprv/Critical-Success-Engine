@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SdfOp, SdfShape } from "@cse/sdf";
+import { ESdfOp, ESdfShape } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { SdfBody } from "../Source/Engine/Components/Sdf/SdfBody";
 import { SdfWorm } from "../Source/Engine/Components/Sdf/SdfWorm";
@@ -31,8 +31,8 @@ describe( "SdfBody", () => {
 		t.world.FlushLifecycle();
 		expect( sdf.Dynamic.Count ).toBe( 1 );
 		expect( sdf.Dynamic.Edits[0] ).toMatchObject( {
-			Shape: SdfShape.RoundBox,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.RoundBox,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 1, 0.5, 2 ],
 			Params: [ 0.5, 0.5, 0.5, 0.08 ],
 			MaterialId: 4,
@@ -89,7 +89,7 @@ describe( "SdfWorm", () => {
 		expect( edits.length ).toBeGreaterThan( 0 );
 		expect(
 			edits.every(
-				( edit ) => edit.Shape === SdfShape.RoundCone
+				( edit ) => edit.Shape === ESdfShape.RoundCone
 					&& edit.MaterialId === 3,
 			),
 		).toBe( true );

@@ -8,8 +8,8 @@ import {
 	CreateAabb,
 	FormulaPresets,
 	InvertedMandelbrot,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	type Aabb,
 	type SdfBaseDescriptor,
 	type SdfDynamicInit,
@@ -73,14 +73,14 @@ export const Presets: Record<string, Preset> = {
 		Ground: 0,
 		Edits: [
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0, 1.6, 0 ],
 				Params: [ 2, 0, 0, 0 ],
 				MaterialId: 1,
 			},
 			{
-				Shape: SdfShape.RoundBox,
-				Op: SdfOp.SmoothUnion,
+				Shape: ESdfShape.RoundBox,
+				Op: ESdfOp.SmoothUnion,
 				Position: [ 2.4, 0.8, 1.2 ],
 				Rotation: [ 0, 0.38, 0, 0.92 ],
 				Params: [ 1.2, 0.8, 1.2, 0.25 ],
@@ -90,8 +90,8 @@ export const Presets: Record<string, Preset> = {
 			// a layer of its own merging only with itself: a hard seam
 			// where it meets the ground (the others melt into it)
 			{
-				Shape: SdfShape.Torus,
-				Op: SdfOp.SmoothUnion,
+				Shape: ESdfShape.Torus,
+				Op: ESdfOp.SmoothUnion,
 				Position: [ -3.2, 0.5, 1.5 ],
 				Params: [ 1.3, 0.45, 0, 0 ],
 				SmoothK: 0.5,
@@ -100,8 +100,8 @@ export const Presets: Record<string, Preset> = {
 				Mask: 2,
 			},
 			{
-				Shape: SdfShape.Capsule,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Capsule,
+				Op: ESdfOp.Subtract,
 				Position: [ 0, 1.4, 0 ],
 				Rotation: [ 0.7071, 0, 0, 0.7071 ],
 				Params: [ 3, 0.7, 0, 0 ],
@@ -118,8 +118,8 @@ export const Presets: Record<string, Preset> = {
 		],
 		Tilted: true,
 		Hole: {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothSubtract,
 			Position: [ 0, 0, 3 ],
 			Params: [ 0.9, 0, 0, 0 ],
 			SmoothK: 0.3,
@@ -138,7 +138,7 @@ export const Presets: Record<string, Preset> = {
 		Ground: null,
 		Edits: [
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Params: [ 1, 0, 0, 0 ],
 				MaterialId: 1,
 			},
@@ -161,7 +161,7 @@ export const Presets: Record<string, Preset> = {
 		Ground: 0,
 		Edits: [
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0, 3.2, 0 ],
 				Params: [ 0.6, 0, 0, 0 ],
 				MaterialId: 1,
@@ -172,8 +172,8 @@ export const Presets: Record<string, Preset> = {
 		Cubes: [ [ 0, 0.75, 0, 1.5 ], [ 3, 1.5, 0, 1 ] ],
 		Tilted: false,
 		Hole: {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothSubtract,
 			Position: [ -3, 0.3, 0 ],
 			Params: [ 1, 0, 0, 0 ],
 			SmoothK: 0.2,
@@ -194,16 +194,16 @@ Presets["grass"] = {
 	Edits: [
 		// a mound the grass grows over, a rock (another material: none on it)
 		{
-			Shape: SdfShape.Ellipsoid,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Ellipsoid,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 2.5, -0.6, -1.5 ],
 			Params: [ 2, 1, 1.5, 0 ],
 			SmoothK: 0.6,
 			MaterialId: 0,
 		},
 		{
-			Shape: SdfShape.RoundBox,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.RoundBox,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ -2.5, 0.3, 2 ],
 			Rotation: [ 0, 0.38, 0, 0.92 ],
 			Params: [ 0.6, 0.5, 0.6, 0.2 ],
@@ -216,8 +216,8 @@ Presets["grass"] = {
 	Cubes: [],
 	Tilted: false,
 	Hole: {
-		Shape: SdfShape.Sphere,
-		Op: SdfOp.SmoothSubtract,
+		Shape: ESdfShape.Sphere,
+		Op: ESdfOp.SmoothSubtract,
 		Position: [ -4, 0.2, -3 ],
 		Params: [ 0.8, 0, 0, 0 ],
 		SmoothK: 0.2,
@@ -237,8 +237,8 @@ Presets["splats"] = {
 	Ground: 0,
 	Edits: [
 		{
-			Shape: SdfShape.RoundBox,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.RoundBox,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 4, 1.5, 0 ],
 			Params: [ 0.4, 1.8, 3, 0.1 ],
 			SmoothK: 0.3,
@@ -270,16 +270,16 @@ Presets["lod"] = {
 
 		return i % 9 === 0
 			? {
-				Shape: SdfShape.RoundBox,
-				Op: SdfOp.SmoothUnion,
+				Shape: ESdfShape.RoundBox,
+				Op: ESdfOp.SmoothUnion,
 				Position: [ x, r * 0.6, z ],
 				Params: [ 1.5, r * 0.6, 1.5, 0.3 ],
 				SmoothK: 0.5,
 				MaterialId: 7,
 			}
 			: {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.SmoothUnion,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.SmoothUnion,
 				Position: [ x, -r * 0.55, z ],
 				Params: [ r, 0, 0, 0 ],
 				SmoothK: 1.5,
@@ -362,8 +362,8 @@ Presets["stress"] = {
 		const radius = 6 * ( 0.5 + ( i % 3 ) * 0.25 );
 
 		return {
-			Shape: SdfShape.Sphere,
-			Op: blob ? SdfOp.SmoothUnion : SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Sphere,
+			Op: blob ? ESdfOp.SmoothUnion : ESdfOp.SmoothSubtract,
 			Position: [
 				Math.cos( angle ) * radius,
 				0.3,

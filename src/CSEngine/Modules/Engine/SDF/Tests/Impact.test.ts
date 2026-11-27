@@ -5,13 +5,13 @@ import { CsScene } from "@cse/render";
 import { describe, expect, it, vi } from "vitest";
 import {
 	CreateAabb, EditList, GroundPlane, SdfClient, SdfField, SdfMeshChunks,
-	SdfShape, SdfWorkerHost, type SdfChunk, type SdfToRender,
+	ESdfShape, SdfWorkerHost, type SdfChunk, type SdfToRender,
 	type ToSdfWorker,
 } from "../Source/Index";
 import { CsSdfRenderReceiver } from "../Source/Csr/CsSdfRenderReceiver";
 import { FakeWorker } from "./FakeWorker";
 
-const Sphere = { Shape: SdfShape.Sphere };
+const Sphere = { Shape: ESdfShape.Sphere };
 const Empty: SdfChunk = {
 	Key: "empty", Coord: [ 0, 0, 0 ], Version: 2,
 	Mesh: {

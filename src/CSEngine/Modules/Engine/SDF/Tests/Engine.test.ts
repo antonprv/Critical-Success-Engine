@@ -8,11 +8,11 @@ import {
 	SdfBakedLayer,
 	SdfClient,
 	SdfSparseLayer,
-	SdfDynamicFlags,
-	SdfEditFlags,
+	ESdfDynamicFlags,
+	ESdfEditFlags,
 	SdfField,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfWorkerHost,
 	CreateAabb,
 	GroundPlane,
@@ -33,7 +33,7 @@ import { FakeWorker } from "./FakeWorker";
 const Bake: SdfBakeSource = {
 	Edits: [
 		{
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 0, 1, 0 ],
 			Params: [ 1, 0, 0, 0 ],
 		},
@@ -147,14 +147,14 @@ describe( "SdfClient", () => {
 		client.Load( Scene );
 
 		const kept = client.Add(
-			{ Shape: SdfShape.Sphere, Flags: SdfEditFlags.Keep },
+			{ Shape: ESdfShape.Sphere, Flags: ESdfEditFlags.Keep },
 		);
 
 		for ( let i = 0; i < 5; i++ ) {
 			client.Add(
 				{
-					Shape: SdfShape.Sphere,
-					Op: SdfOp.Subtract,
+					Shape: ESdfShape.Sphere,
+					Op: ESdfOp.Subtract,
 					Position: [ i, 0, 0 ],
 				},
 			);
@@ -182,7 +182,7 @@ describe( "SdfClient", () => {
 			{ Position: [ 0, 1, 0 ], Radius: 0.3, MaterialId: 2 },
 		);
 
-		expect( splat.Shape ).toBe( SdfShape.Ellipsoid );
+		expect( splat.Shape ).toBe( ESdfShape.Ellipsoid );
 		expect( client.Edits.Count ).toBe( 1 );
 		expect( client.Edits.Get( splat.Id )!.MaterialId ).toBe( 2 );
 	} );
@@ -195,8 +195,8 @@ describe( "SdfClient", () => {
 		expect( client.TakeDynamic() ).toBeNull();
 
 		const hole = client.AddDynamic( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothSubtract,
 			Params: [ 1, 0, 0, 0 ],
 		} );
 
@@ -218,7 +218,7 @@ describe( "SdfClient", () => {
 		expect( client.TakeDynamic() ).toBeNull();
 		expect( client.RemoveDynamic( hole.Id ) ).toBe( true );
 		expect( client.TakeDynamic() ).toHaveLength( 0 );
-		client.AddDynamic( { Shape: SdfShape.Box } );
+		client.AddDynamic( { Shape: ESdfShape.Box } );
 		// a new scene drops them
 		client.Load( null );
 		expect( client.Dynamic.Count ).toBe( 0 );
@@ -234,12 +234,12 @@ describe( "SdfClient", () => {
 			) );
 
 			client.Load( null );
-			client.AddDynamic( { Shape: SdfShape.Box } );
+			client.AddDynamic( { Shape: ESdfShape.Box } );
 			const removed = client.AddDynamic( {
-				Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+				Shape: ESdfShape.Sphere, Flags: ESdfDynamicFlags.Physics,
 			} );
 			const kept = client.AddDynamic( {
-				Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+				Shape: ESdfShape.Sphere, Flags: ESdfDynamicFlags.Physics,
 				Position: [ 4, 1, 2 ],
 			} );
 
@@ -255,7 +255,7 @@ describe( "SdfClient", () => {
 			expect( tick.DynamicState!.Data ).toBe( tick.Dynamic );
 			expect( tick.Dynamic![0] ).toBe( 4 );
 			expect( client.Dynamic.Data.byteLength ).toBeGreaterThan( 0 );
-			client.UpdateDynamic( kept.Id, { Flags: SdfDynamicFlags.None } );
+			client.UpdateDynamic( kept.Id, { Flags: ESdfDynamicFlags.None } );
 			client.Tick( [ 0, 0, 0 ] );
 			const empty = posted.at( -1 ) as typeof tick;
 
@@ -332,7 +332,7 @@ describe( "SdfWorkerHost", () => {
 		wired.client.SetPaused( false );
 		worker.Manual = true;
 		wired.client.Add( {
-			Shape: SdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
+			Shape: ESdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
 		} );
 		wired.client.Tick( [1, 1, 1] );
 		await vi.waitFor(
@@ -378,7 +378,7 @@ describe( "SdfWorkerHost", () => {
 		expect( Keys( wired.render ).size ).toBe( 27 );
 		expect( Keys( wired.physics ) ).toEqual( Keys( wired.render ) );
 		wired.client.Add( {
-			Shape: SdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
+			Shape: ESdfShape.Sphere, Position: [1, 1, 1], Params: [0.5, 0, 0, 0],
 		} );
 		wired.client.Tick( [1, 1, 1] );
 		const version = wired.host.World!.Edits.Version;
@@ -498,13 +498,13 @@ describe( "SdfWorkerHost", () => {
 			expect( first.Volume.First ).toBeUndefined();
 
 			// an edit changes it: sent again; a dynamic edit never does
-			wired.client.AddDynamic( { Shape: SdfShape.Sphere } );
+			wired.client.AddDynamic( { Shape: ESdfShape.Sphere } );
 			wired.client.Tick( [ 0, 0, 0 ] );
 			await Settle();
 			expect( volumes() ).toHaveLength( 1 );
 			wired.client.Add( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Subtract,
 				Position: [ 0, 0, 0 ],
 				Params: [ 1.5, 0, 0, 0 ],
 			} );
@@ -534,7 +534,7 @@ describe( "SdfWorkerHost", () => {
 			worker.Manual = true;
 			wired.render.length = 0;
 			wired.client.Add(
-				{ Shape: SdfShape.Sphere, Position: [ 1, 1, 1 ] },
+				{ Shape: ESdfShape.Sphere, Position: [ 1, 1, 1 ] },
 			);
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -553,7 +553,7 @@ describe( "SdfWorkerHost", () => {
 			// revision.
 			worker.Manual = false;
 			wired.client.Add( {
-				Shape: SdfShape.Sphere, Position: [ 1000, 1000, 1000 ],
+				Shape: ESdfShape.Sphere, Position: [ 1000, 1000, 1000 ],
 			} );
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -592,10 +592,10 @@ describe( "SdfWorkerHost", () => {
 			await Mesh( wired );
 			wired.physics.length = 0;
 			wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Intersect,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Intersect,
 				Params: [ 50, 0, 0, 0 ],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -757,8 +757,8 @@ describe( "SdfWorkerHost", () => {
 			await Settle();
 			for ( let i = 0; i < 4; i++ ) {
 				wired.client.Add( {
-					Shape: SdfShape.Sphere,
-					Op: SdfOp.Subtract,
+					Shape: ESdfShape.Sphere,
+					Op: ESdfOp.Subtract,
 					Position: [ -2 + i, 0, 2 ],
 					Params: [ 0.4, 0, 0, 0 ],
 				} );
@@ -848,7 +848,7 @@ describe( "SdfWorkerHost", () => {
 
 			// one the renderer alone draws: nothing for the physics
 			wired.client.AddDynamic(
-				{ Shape: SdfShape.Sphere, Position: [ 3, 1, 3 ] },
+				{ Shape: ESdfShape.Sphere, Position: [ 3, 1, 3 ] },
 			);
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -859,11 +859,11 @@ describe( "SdfWorkerHost", () => {
 			// a hole through the ball the physics feels: its chunks meshed with
 			// it, sent to the physics, never to the renderer
 			const hole = wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Subtract,
 				Position: [ 0, 1, 0 ],
 				Params: [ 0.7, 0, 0, 0 ],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 
 			wired.client.Tick( [ 1, 1, 1 ] );
@@ -894,7 +894,7 @@ describe( "SdfWorkerHost", () => {
 			// physics keeps its holed mesh (meshed again with the hole)
 			wired.physics.length = 0;
 			wired.client.Add( {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0.2, 1.8, 0 ],
 				Params: [ 0.3, 0, 0, 0 ],
 			} );
@@ -971,10 +971,10 @@ describe( "SdfWorkerHost", () => {
 			await Mesh( wired );
 
 			const blob = wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 1, 1, 1 ],
 				Params: [ 0.4, 0, 0, 0 ],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 
 			// Complete the first dynamic batch without acknowledging it.
@@ -1068,10 +1068,10 @@ describe( "SdfWorkerHost", () => {
 			} );
 			wired.physics.length = 0;
 			const blob = wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0, 1, 0 ],
 				Params: [ 0.7, 0, 0, 0 ],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 			wired.client.Tick( [ 1, 1, 1 ] );
 			const version = wired.client.Dynamic.Version;
@@ -1118,8 +1118,8 @@ describe( "SdfWorkerHost", () => {
 			const clock = vi.spyOn( performance, "now" )
 				.mockReturnValue( start );
 			const blob = wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere, Position: [ 10000, 1, 10000 ],
-				Flags: SdfDynamicFlags.Physics,
+				Shape: ESdfShape.Sphere, Position: [ 10000, 1, 10000 ],
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 
 			wired.client.Tick( [ 1, 1, 1 ] );
@@ -1169,10 +1169,10 @@ describe( "SdfWorkerHost", () => {
 			const clock = vi.spyOn( performance, "now" )
 				.mockReturnValue( start );
 			const blob = wired.client.AddDynamic( {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0, 1, 0 ],
 				Params: [ 0.7, 0, 0, 0 ],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 
 			wired.physics.length = 0;
@@ -1296,11 +1296,11 @@ describe( "SdfWorkerHost", () => {
 		// a moving edit out over the coarse chunks: nothing for the physics
 		wired.physics.length = 0;
 		wired.client.AddDynamic( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 5, 0, 5 ],
 			Params: [ 0.5, 0, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 		wired.client.Tick( [ 1, 1, 1 ] );
 		await Settle();
@@ -1324,7 +1324,7 @@ describe( "SdfWorkerHost", () => {
 
 		const after = wired.render.length;
 
-		wired.client.Add( { Shape: SdfShape.Sphere, Position: [ 1, 1, 1 ] } );
+		wired.client.Add( { Shape: ESdfShape.Sphere, Position: [ 1, 1, 1 ] } );
 		for ( let i = 0; i < 5; i++ ) {
 			wired.client.Tick( [ 1, 1, 1 ] );
 			await Settle();
@@ -1358,7 +1358,7 @@ describe( "SdfWorkerHost", () => {
 		async () => {
 			const editor = new EditList();
 
-			editor.Add( { Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ] } );
+			editor.Add( { Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ] } );
 
 			const file = SdfBakedLayer.Bake(
 				new SdfField( editor, new GroundPlane( -0.5 ) ),
@@ -1376,7 +1376,7 @@ describe( "SdfWorkerHost", () => {
 			);
 
 			wired.client.Load( { ...Scene, Base: { Url: "level.sdf" } } );
-			wired.client.Add( { Shape: SdfShape.Box, Position: [ 0, 2, 0 ] } );
+			wired.client.Add( { Shape: ESdfShape.Box, Position: [ 0, 2, 0 ] } );
 			wired.client.Tick( [ 0, 0, 0 ] );
 			await Settle();
 			expect( wired.fetch ).toHaveBeenCalledWith( "level.sdf" );
@@ -1402,7 +1402,7 @@ describe( "SdfWorkerHost", () => {
 
 			const editor = new EditList();
 
-			editor.Add( { Shape: SdfShape.Sphere } );
+			editor.Add( { Shape: ESdfShape.Sphere } );
 
 			const file = SdfBakedLayer.Bake(
 				new SdfField( editor ),

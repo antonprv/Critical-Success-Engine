@@ -7,7 +7,7 @@ import { Mesh, type Scene } from "three/webgpu";
 import { CsScene, GenerateGlsl, GenerateWgsl } from "@cse/render";
 import { CsSdfProxies, CsSdfRaymarchLayer, CsSdfRenderReceiver, SdfLighting, SdfNodes } from "../Source/Csr/Index";
 import { SdfDynamicEdits, ReorientDynamicPoses } from "../Source/Edits/SdfDynamicEdits";
-import { SdfShape } from "../Source/Edits/SdfEdit";
+import { ESdfShape } from "../Source/Edits/SdfEdit";
 
 /** A volume of 2 x 2 x 2 texels over (-1..1)^3, far from any surface. */
 const Volume = () => ( {
@@ -30,7 +30,7 @@ describe( "tier B on CSRender", () => {
 		expect( Array.from( nodes.WorldBounds( Float64Array.of( 2, 4, 6, 4, 7, 10 ) )! ) )
 			.toEqual( [2, -10, 4, 4, -6, 7] );
 		const edits = new SdfDynamicEdits();
-		edits.Add( { Shape: SdfShape.Sphere, Position: [3, 5, 8] } );
+		edits.Add( { Shape: ESdfShape.Sphere, Position: [3, 5, 8] } );
 		const packed = edits.Packed();
 		ReorientDynamicPoses( packed, "blender" );
 		nodes.SetDynamic( packed );

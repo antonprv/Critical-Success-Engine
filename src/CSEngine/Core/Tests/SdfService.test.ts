@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SdfOp, SdfShape, SdfDynamicFlags, type ToSdfWorker } from "@cse/sdf";
+import { ESdfOp, ESdfShape, ESdfDynamicFlags, type ToSdfWorker } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
 import type {
@@ -26,7 +26,7 @@ describe( "SdfService", () => {
 	it( "adds and updates asymmetric edits in native axes", () => {
 		const sdf = new SdfService( null );
 		const id = sdf.AddNative( {
-			Shape: SdfShape.Box, Position: [2, -5, 3],
+			Shape: ESdfShape.Box, Position: [2, -5, 3],
 			Rotation: [.5, -.5, .5, .5], Params: [1, 2, 3, .25],
 		} );
 
@@ -40,11 +40,11 @@ describe( "SdfService", () => {
 		expect( read.Rotation ).toEqual( [.5, -.5, .5, .5] );
 		read.Params[1] = 90;
 		read.Position[0] = 90;
-		expect( sdf.UpdateNative( id, { Shape: SdfShape.RoundCone } ) )
+		expect( sdf.UpdateNative( id, { Shape: ESdfShape.RoundCone } ) )
 			.toBe( true );
 		expect( sdf.Edits.Get( id )!.Params ).toEqual( [1, 2, 3, .25] );
 		expect( sdf.UpdateNative( id, {
-			Shape: SdfShape.Ellipsoid, Params: [4, 5, 6, 0], Order: 8,
+			Shape: ESdfShape.Ellipsoid, Params: [4, 5, 6, 0], Order: 8,
 		} ) ).toBe( true );
 		expect( sdf.Edits.Get( id ) ).toMatchObject( {
 			Position: [2, 3, 5], Params: [4, 6, 5, 0], Order: 8,
@@ -59,20 +59,20 @@ describe( "SdfService", () => {
 		() => {
 			const sdf = new SdfService( null );
 			const id = sdf.AddDynamicNative( {
-				Shape: SdfShape.Box, Position: [2, -3, 4], Params: [1, 2, 3, 0],
-				Flags: SdfDynamicFlags.Physics,
+				Shape: ESdfShape.Box, Position: [2, -3, 4], Params: [1, 2, 3, 0],
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 			const snapshot = sdf.GetDynamicNative( id )!;
 
 			snapshot.Params[1] = 99;
 			expect( sdf.Dynamic.Get( id )!.Params ).toEqual( [1, 3, 2, 0] );
 			expect(
-				sdf.UpdateDynamicNative( id, { Shape: SdfShape.RoundCone } ),
+				sdf.UpdateDynamicNative( id, { Shape: ESdfShape.RoundCone } ),
 			)
 				.toBe( true );
 			expect( sdf.GetDynamicNative( id ) ).toMatchObject( {
 				Position: [2, -3, 4], Params: [1, 2, 3, 0],
-				Flags: SdfDynamicFlags.Physics,
+				Flags: ESdfDynamicFlags.Physics,
 			} );
 			sdf.RemoveDynamic( id );
 			expect( sdf.GetDynamicNative( id ) ).toBeUndefined();
@@ -95,8 +95,8 @@ describe( "SdfService", () => {
 		const sdf = new SdfService( null );
 
 		sdf.Load( { Base: { Url: "level.sdf" }, MaxEdits: 1 } );
-		const id = sdf.AddNative( { Shape: SdfShape.Sphere } );
-		const next = sdf.AddNative( { Shape: SdfShape.Box } );
+		const id = sdf.AddNative( { Shape: ESdfShape.Sphere } );
+		const next = sdf.AddNative( { Shape: ESdfShape.Box } );
 
 		expect( sdf.GetNative( id ) ).toBeUndefined();
 		expect( sdf.UpdateNative( id, { MaterialId: 4 } ) ).toBe( false );
@@ -120,11 +120,11 @@ describe( "SdfService", () => {
 				Ground: 0.25,
 				Edits: [
 					{
-						Shape: SdfShape.Box, Position: [1, -2, 3],
+						Shape: ESdfShape.Box, Position: [1, -2, 3],
 						Rotation: [0.5, -0.5, 0.5, 0.5], Params: [4, 5, 6, 0],
 						MaterialId: 2,
 					},
-					{ Shape: SdfShape.RoundCone, Params: [1, 2, 3, 0] },
+					{ Shape: ESdfShape.RoundCone, Params: [1, 2, 3, 0] },
 				],
 			} },
 		};
@@ -143,12 +143,12 @@ describe( "SdfService", () => {
 					Ground: 0.25,
 					Edits: [
 						{
-							Shape: SdfShape.Box, Position: [1, 3, 2],
+							Shape: ESdfShape.Box, Position: [1, 3, 2],
 							Rotation: [0.5, 0.5, 0.5, 0.5],
 							Params: [4, 6, 5, 0],
 							MaterialId: 2,
 						},
-						{ Shape: SdfShape.RoundCone, Params: [1, 2, 3, 0] },
+						{ Shape: ESdfShape.RoundCone, Params: [1, 2, 3, 0] },
 					],
 				} },
 			},
@@ -222,8 +222,8 @@ describe( "SdfService", () => {
 
 		sdf.Load( null );
 		const body = sdf.AddDynamic( {
-			Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Shape: ESdfShape.Sphere, Position: [ 20, 0, 0 ],
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 		const data = sdf.Dynamic.PackedPhysics();
 
@@ -246,12 +246,12 @@ describe( "SdfService", () => {
 		sdf.Load( { Base: { Url: "level.sdf" }, MaxEdits: 1 } );
 		expect( port.sent[0] ).toMatchObject( { Type: "load", Epoch: 1 } );
 
-		const hole = sdf.Add( { Shape: SdfShape.Sphere, Op: SdfOp.Subtract } );
+		const hole = sdf.Add( { Shape: ESdfShape.Sphere, Op: ESdfOp.Subtract } );
 
 		// at once: the id, and the edit to change
 		expect( sdf.Edits.Get( hole.Id ) ).toBe( hole );
 		expect( sdf.Update( hole.Id, { Position: [ 1, 2, 3 ] } ) ).toBe( true );
-		sdf.Add( { Shape: SdfShape.Box } );
+		sdf.Add( { Shape: ESdfShape.Box } );
 		// one recent edit kept: the older folded
 		expect( sdf.Edits.Count ).toBe( 1 );
 		expect( sdf.Remove( hole.Id ) ).toBe( false );
@@ -406,8 +406,8 @@ describe( "SdfService", () => {
 		expect( sdf.TakeDynamic() ).toBeNull();
 
 		const hole = sdf.AddDynamic( {
-			Shape: SdfShape.Box,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Box,
+			Op: ESdfOp.SmoothSubtract,
 			Params: [1, 2, 3, 0],
 		} );
 
@@ -432,7 +432,7 @@ describe( "SdfService", () => {
 
 		const splat = sdf.Splat( { Position: [ 0, 1, 0 ], Radius: 0.3 } );
 
-		expect( splat.Shape ).toBe( SdfShape.Ellipsoid );
+		expect( splat.Shape ).toBe( ESdfShape.Ellipsoid );
 		expect( sdf.Edits.Get( splat.Id ) ).toBe( splat );
 	} );
 
@@ -440,7 +440,7 @@ describe( "SdfService", () => {
 		const sdf = new SdfService( null );
 
 		sdf.Load( null );
-		sdf.Add( { Shape: SdfShape.Sphere } );
+		sdf.Add( { Shape: ESdfShape.Sphere } );
 		sdf.Tick( [ 0, 0, 0, 0, 0, 0, 1 ] );
 		expect( sdf.Raycast( [0, 0, 2], [0, 0, -1] ).IsCompleted ).toBe( true );
 		expect( await sdf.Raycast( [ 0, 0, 0 ], [ 1, 0, 0 ], 5 ) ).toBeNull();

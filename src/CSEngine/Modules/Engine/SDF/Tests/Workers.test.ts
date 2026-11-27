@@ -13,13 +13,13 @@ import {
 	MeshWorkerHost,
 	SdfBakedLayer,
 	SdfDynamicEdits,
-	SdfDynamicFlags,
-	SdfEditFlags,
+	ESdfDynamicFlags,
+	ESdfEditFlags,
 	SdfField,
 	SdfMeshChunks,
 	SdfMeshWorkers,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfSparseLayer,
 	SdfWorld,
 	type MeshChunksUpdate,
@@ -32,7 +32,7 @@ function NewWorld( maxEdits = 32 ): SdfWorld {
 
 	editor.Add(
 		{
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 0, 1, 0 ],
 			Params: [ 1.2, 0, 0, 0 ],
 		},
@@ -102,7 +102,7 @@ describe( "SdfMeshWorkers", () => {
 		const grid = new DenseSdfGrid( world.Field, bounds, 16 );
 
 		pool.SetVolume( bounds, 16, grid );
-		world.Edits.Add( { Shape: SdfShape.Sphere } );
+		world.Edits.Add( { Shape: ESdfShape.Sphere } );
 		grid.Refresh();
 		pool.Update();
 		for ( const worker of workers.slice( 0, 3 ) ) {
@@ -134,14 +134,14 @@ describe( "SdfMeshWorkers", () => {
 		pool.SetVolume( bounds, 16, grid );
 		expect( pool.TakeVolume() ).toBeNull();
 		pool.Update(); // the only slot is already occupied by a mesh
-		world.Edits.Add( { Shape: SdfShape.Sphere } );
+		world.Edits.Add( { Shape: ESdfShape.Sphere } );
 		pool.Update();
 		expect( worker.Volumes ).toHaveLength( 0 );
 		worker.Flush();
 		pool.Update();
 		expect( worker.Volumes ).toHaveLength( 1 );
 		expect( worker.Held ).toHaveLength( 0 );
-		world.Edits.Add( { Shape: SdfShape.Sphere, Position: [ 1, 0, 0 ] } );
+		world.Edits.Add( { Shape: ESdfShape.Sphere, Position: [ 1, 0, 0 ] } );
 		pool.Update();
 		expect( worker.Volumes ).toHaveLength( 1 );
 		worker.FlushVolume();
@@ -191,7 +191,7 @@ describe( "SdfMeshWorkers", () => {
 				const fold = vi.spyOn( baked ? SdfBakedLayer.prototype
 					: SdfSparseLayer.prototype, "Fold" );
 
-				world.Add( { Shape: SdfShape.Sphere, Position: [ 0, 0.5, 0 ],
+				world.Add( { Shape: ESdfShape.Sphere, Position: [ 0, 0.5, 0 ],
 					Params: [ 0.75, 0, 0, 0 ], MaterialId: 4 } );
 				expect( fold ).toHaveBeenCalledTimes( 1 );
 				const parallel = await Drain( pool );
@@ -221,7 +221,7 @@ describe( "SdfMeshWorkers", () => {
 				// An unchanged baked packet still removes a fold outside its
 				// bounds.
 				world.Add(
-					{ Shape: SdfShape.Sphere, Position: [ 100, 100, 100 ] },
+					{ Shape: ESdfShape.Sphere, Position: [ 100, 100, 100 ] },
 				);
 				await Drain( pool );
 				fold.mockRestore();
@@ -286,8 +286,8 @@ describe( "SdfMeshWorkers", () => {
 
 		world.Add(
 			{
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Subtract,
 				Position: [ 1, 0, 0 ],
 				Params: [ 0.5, 0, 0, 0 ],
 			},
@@ -303,17 +303,17 @@ describe( "SdfMeshWorkers", () => {
 		// two more: the first two get folded into the base, here and there
 		world.Add(
 			{
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Subtract,
 				Position: [ -1, 0, 0 ],
 				Params: [ 0.5, 0, 0, 0 ],
 			},
 		);
 		world.Add( {
-			Shape: SdfShape.Box,
+			Shape: ESdfShape.Box,
 			Position: [ 0, 2.5, 0 ],
 			Params: [ 0.4, 0.4, 0.4, 0 ],
-			Flags: SdfEditFlags.Keep,
+			Flags: ESdfEditFlags.Keep,
 		} );
 		expect( world.Edits.Count ).toBe( 1 );
 
@@ -351,7 +351,7 @@ describe( "SdfMeshWorkers", () => {
 			// an edit there before the mesh came back: queued, not sent yet
 			world.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ 1, 0.5, 1 ],
 					Params: [ 0.3, 0, 0, 0 ],
 				},
@@ -487,7 +487,7 @@ describe( "MeshWorkerHost", () => {
 
 		for ( const radius of [ 1, 30 ] ) {
 			edits.Add(
-				{ Shape: SdfShape.Sphere, Params: [ radius, 0, 0, 0 ] },
+				{ Shape: ESdfShape.Sphere, Params: [ radius, 0, 0, 0 ] },
 			);
 			host.Handle( { Type: "delta", Delta: edits.TakeDelta() } );
 			grid.Refresh();
@@ -540,7 +540,7 @@ describe( "MeshWorkerHost", () => {
 
 		source.Add(
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 1, 1, 1 ],
 				Params: [ 0.8, 0, 0, 0 ],
 			},
@@ -562,11 +562,11 @@ describe( "MeshWorkerHost", () => {
 		const dynamic = new SdfDynamicEdits();
 
 		dynamic.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 1, 1, 1.6 ],
 			Params: [ 0.5, 0, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 
 		const physics = host.Handle( {

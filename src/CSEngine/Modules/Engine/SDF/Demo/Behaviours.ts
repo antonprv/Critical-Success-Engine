@@ -6,8 +6,8 @@
 // splats at a wall (in flight dynamic edits, where they land edits).
 
 import {
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SplatEdit,
 	RotationFromY,
 	type SdfDynamicEdits,
@@ -101,8 +101,8 @@ export class SplatThrower {
 		};
 
 		splat.Id = this._dynamic.Add( {
-			Shape: SdfShape.Ellipsoid,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Ellipsoid,
+			Op: ESdfOp.SmoothUnion,
 			Position: splat.Position,
 			Params: [ this._radius, this._radius, this._radius, 0 ],
 			SmoothK: this._radius * 0.6,

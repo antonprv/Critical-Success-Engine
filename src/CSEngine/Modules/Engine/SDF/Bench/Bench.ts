@@ -58,8 +58,8 @@ import {
 	Overlaps,
 	SdfField,
 	SdfBakedLayer,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfVolume,
 	SdfWorld,
 	SplatEdit,
@@ -70,7 +70,7 @@ import {
 describe( "baked edit folding", () => {
 	const edits = new EditList();
 
-	edits.Add( { Shape: SdfShape.Box, Position: [ 0, 1.6, -6 ],
+	edits.Add( { Shape: ESdfShape.Box, Position: [ 0, 1.6, -6 ],
 		Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
 	const saved = SdfBakedLayer.Bake(
 		new SdfField( edits, new GroundPlane( 0 ) ),
@@ -104,36 +104,36 @@ function Showcase(): { field: SdfField; hole: SdfEdit; } {
 
 	edits.Add(
 		{
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 0, 1.6, 0 ],
 			Params: [ 2, 0, 0, 0 ],
 		},
 	);
 	edits.Add( {
-		Shape: SdfShape.RoundBox,
-		Op: SdfOp.SmoothUnion,
+		Shape: ESdfShape.RoundBox,
+		Op: ESdfOp.SmoothUnion,
 		Position: [ 2.4, 0.8, 1.2 ],
 		Params: [ 1.2, 0.8, 1.2, 0.25 ],
 		SmoothK: 0.8,
 	} );
 	edits.Add( {
-		Shape: SdfShape.Torus,
-		Op: SdfOp.SmoothUnion,
+		Shape: ESdfShape.Torus,
+		Op: ESdfOp.SmoothUnion,
 		Position: [ -3.2, 0.5, 1.5 ],
 		Params: [ 1.3, 0.45, 0, 0 ],
 		SmoothK: 0.5,
 	} );
 	edits.Add( {
-		Shape: SdfShape.Capsule,
-		Op: SdfOp.Subtract,
+		Shape: ESdfShape.Capsule,
+		Op: ESdfOp.Subtract,
 		Position: [ 0, 1.4, 0 ],
 		Rotation: [ 0.7071, 0, 0, 0.7071 ],
 		Params: [ 3, 0.7, 0, 0 ],
 	} );
 
 	const hole = edits.Add( {
-		Shape: SdfShape.Sphere,
-		Op: SdfOp.SmoothSubtract,
+		Shape: ESdfShape.Sphere,
+		Op: ESdfOp.SmoothSubtract,
 		Position: [ 0, 0, 3 ],
 		Params: [ 0.9, 0, 0, 0 ],
 		SmoothK: 0.3,
@@ -241,8 +241,8 @@ describe( "mesh tier, a dug world", () => {
 
 	for ( let i = 0; i < 300; i++ ) {
 		edits.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothSubtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothSubtract,
 			Position: [ Random() * 20 - 10, 0, Random() * 20 - 10 ],
 			Params: [ 0.3 + Random() * 0.6, 0, 0, 0 ],
 			SmoothK: 0.2,
@@ -363,7 +363,7 @@ describe( "gameplay queries", () => {
 
 	for ( let i = 0; i < 1000; i++ ) {
 		many.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [
 				( i % 10 ) * 4,
 				( ( i / 10 ) % 10 | 0 ) * 4,

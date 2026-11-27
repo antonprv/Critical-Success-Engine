@@ -9,10 +9,10 @@ import {
 	EditList,
 	GroundPlane,
 	SdfBakedLayer,
-	SdfEditFlags,
+	ESdfEditFlags,
 	SdfField,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfWorld,
 	SplatEdit,
 	type SdfEditInit,
@@ -23,7 +23,7 @@ function EditorWorld(): SdfField {
 	const edits = new EditList();
 
 	edits.Add( {
-		Shape: SdfShape.Sphere,
+		Shape: ESdfShape.Sphere,
 		Position: [ 0, 1, 0 ],
 		Params: [ 1.2, 0, 0, 0 ],
 		MaterialId: 3,
@@ -82,9 +82,9 @@ describe( "SdfBakedLayer", () => {
 				expect( replica.Serialize() ).toEqual( layer.Serialize() );
 				expect( stream.Take() ).toBeNull();
 			};
-			const fold = ( radius: number, op = SdfOp.Union ) => {
+			const fold = ( radius: number, op = ESdfOp.Union ) => {
 				const edit = edits.Add(
-					{ Shape: SdfShape.Sphere, Position: [ 0, 1, 0 ],
+					{ Shape: ESdfShape.Sphere, Position: [ 0, 1, 0 ],
 						Params: [ radius, 0, 0, 0 ], Op: op, MaterialId: 7,
 						Layer: 1 },
 				);
@@ -96,11 +96,11 @@ describe( "SdfBakedLayer", () => {
 			expect( stream.Take() ).toBeNull();
 			fold( 1.2 );
 			apply(); // grows a previously empty base
-			fold( 2.5, SdfOp.Subtract );
+			fold( 2.5, ESdfOp.Subtract );
 			expect( layer.BrickCount ).toBe( 0 );
 			apply(); // keeps the bytes of freed bricks
 			fold( 1.8 );
-			fold( 3, SdfOp.Subtract );
+			fold( 3, ESdfOp.Subtract );
 			fold( 0.6 );
 			apply(); // several folds reuse and free slots before one packet
 			const packet = second.Take()!;
@@ -132,7 +132,7 @@ describe( "SdfBakedLayer", () => {
 		( carve, expected ) => {
 			const edits = new EditList();
 
-			edits.Add( { Shape: SdfShape.Box, Position: [ 0, 1.6, -6 ],
+			edits.Add( { Shape: ESdfShape.Box, Position: [ 0, 1.6, -6 ],
 				Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
 			const base = SdfBakedLayer.Bake(
 				new SdfField( edits, new GroundPlane( 0 ) ),
@@ -229,8 +229,8 @@ describe( "SdfBakedLayer", () => {
 		const field = EditorWorld();
 		const layer = Bake( field );
 		const hole: SdfEditInit = {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 0, 1, 1.2 ],
 			Params: [ 0.6, 0, 0, 0 ],
 			MaterialId: 5,
@@ -267,7 +267,7 @@ describe( "SdfBakedLayer", () => {
 
 		edits.Add(
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 0, 1, 0 ],
 				Params: [ 1.2, 0, 0, 0 ],
 			},
@@ -276,8 +276,8 @@ describe( "SdfBakedLayer", () => {
 		const field = new SdfField( edits );
 		const layer = Bake( field );
 		const carve = edits.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 0, 1, 0 ],
 			Params: [ 2.5, 0, 0, 0 ],
 		} );
@@ -287,7 +287,7 @@ describe( "SdfBakedLayer", () => {
 		expect( layer.BrickCount ).toBe( 0 );
 
 		const ball = edits.Add(
-			{ Shape: SdfShape.Sphere, Position: [ 0, 1, 0 ] },
+			{ Shape: ESdfShape.Sphere, Position: [ 0, 1, 0 ] },
 		);
 
 		layer.Fold( ball, edits.Reach( ball ) );
@@ -300,7 +300,7 @@ describe( "SdfBakedLayer", () => {
 		const layer = Bake( field );
 		// a second ball, then carved away: its bricks go free
 		const ball = field.Edits.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 2.5, 2.5, 2.5 ],
 			Params: [ 0.8, 0, 0, 0 ],
 		} );
@@ -309,8 +309,8 @@ describe( "SdfBakedLayer", () => {
 
 		const before = layer.BrickCount;
 		const carve = field.Edits.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ 2.5, 2.5, 2.5 ],
 			Params: [ 2, 0, 0, 0 ],
 		} );
@@ -343,10 +343,10 @@ describe( "SdfBakedLayer", () => {
 } );
 
 describe( "SdfWorld", () => {
-	function Dig( world: SdfWorld, i: number, flags = SdfEditFlags.None ) {
+	function Dig( world: SdfWorld, i: number, flags = ESdfEditFlags.None ) {
 		return world.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.Subtract,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.Subtract,
 			Position: [ -3 + i * 0.5, 0, 0 ],
 			Params: [ 0.4, 0, 0, 0 ],
 			Flags: flags,
@@ -355,7 +355,7 @@ describe( "SdfWorld", () => {
 
 	it( "keeps only the last edits and folds the rest into the base", () => {
 		const world = new SdfWorld( Bake(), { MaxEdits: 3 } );
-		const kept = Dig( world, 0, SdfEditFlags.Keep );
+		const kept = Dig( world, 0, ESdfEditFlags.Keep );
 
 		for ( let i = 1; i < 8; i++ ) {
 			Dig( world, i );
@@ -371,8 +371,8 @@ describe( "SdfWorld", () => {
 	it( "keeps more than MaxEdits when they are all kept", () => {
 		const world = new SdfWorld( Bake(), { MaxEdits: 1 } );
 
-		Dig( world, 0, SdfEditFlags.Keep );
-		Dig( world, 1, SdfEditFlags.Keep );
+		Dig( world, 0, ESdfEditFlags.Keep );
+		Dig( world, 1, ESdfEditFlags.Keep );
 		expect( world.Edits.Count ).toBe( 2 );
 	} );
 
@@ -403,7 +403,7 @@ describe( "SdfWorld", () => {
 
 	it( "folds without a base to merge into, and not twice", () => {
 		const list = new EditList();
-		const edit = list.Add( { Shape: SdfShape.Sphere } );
+		const edit = list.Add( { Shape: ESdfShape.Sphere } );
 
 		expect( list.Fold( edit.Id ) ).toBe( true );
 		expect( list.Fold( edit.Id ) ).toBe( false );

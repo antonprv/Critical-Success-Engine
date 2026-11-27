@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { SdfShape } from "../Edits/SdfEdit";
+import { ESdfShape } from "../Edits/SdfEdit";
 
 /**
  * Signed distances of the edit shapes at a point in the shape's own frame
@@ -10,36 +10,36 @@ import { SdfShape } from "../Edits/SdfEdit";
  * well-known closed forms (Inigo Quilez's catalogue of distance functions).
  */
 export function ShapeDistance(
-	shape: SdfShape,
+	shape: ESdfShape,
 	p: Readonly<[ number, number, number, number ]>,
 	x: number,
 	y: number,
 	z: number,
 ): number {
 	switch ( shape ) {
-		case SdfShape.Sphere:
+		case ESdfShape.Sphere:
 			return FMath.Length3( x, y, z ) - p[0];
-		case SdfShape.Box:
+		case ESdfShape.Box:
 			return RoundBox( x, y, z, p[0], p[1], p[2], 0 );
-		case SdfShape.RoundBox:
+		case ESdfShape.RoundBox:
 			return RoundBox( x, y, z, p[0], p[1], p[2], p[3] );
-		case SdfShape.Capsule: {
+		case ESdfShape.Capsule: {
 			const along = FMath.Clamp( y, -p[0], p[0] );
 
 			return FMath.Length3( x, y - along, z ) - p[1];
 		}
-		case SdfShape.Torus:
+		case ESdfShape.Torus:
 			return FMath.Length2( FMath.Length2( x, z ) - p[0], y ) - p[1];
-		case SdfShape.Cylinder: {
+		case ESdfShape.Cylinder: {
 			const dr = FMath.Length2( x, z ) - p[1];
 			const dy = FMath.Abs( y ) - p[0];
 
 			return FMath.Min( FMath.Max( dr, dy ), 0 )
 				+ FMath.Length2( FMath.Max( dr, 0 ), FMath.Max( dy, 0 ) );
 		}
-		case SdfShape.Ellipsoid:
+		case ESdfShape.Ellipsoid:
 			return Ellipsoid( x, y, z, p[0], p[1], p[2] );
-		case SdfShape.RoundCone:
+		case ESdfShape.RoundCone:
 			return RoundCone( x, y, z, p[0], p[1], p[2] );
 	}
 }
@@ -138,24 +138,24 @@ function Ellipsoid(
  * in local units: the edit's reach, before scale and smoothing.
  */
 export function ShapeRadius(
-	shape: SdfShape,
+	shape: ESdfShape,
 	p: Readonly<[ number, number, number, number ]>,
 ): number {
 	switch ( shape ) {
-		case SdfShape.Sphere:
+		case ESdfShape.Sphere:
 			return p[0];
-		case SdfShape.Box:
-		case SdfShape.RoundBox:
+		case ESdfShape.Box:
+		case ESdfShape.RoundBox:
 			return FMath.Length3( p[0], p[1], p[2] );
-		case SdfShape.Capsule:
+		case ESdfShape.Capsule:
 			return p[0] + p[1];
-		case SdfShape.Torus:
+		case ESdfShape.Torus:
 			return p[0] + p[1];
-		case SdfShape.Cylinder:
+		case ESdfShape.Cylinder:
 			return FMath.Length2( p[0], p[1] );
-		case SdfShape.Ellipsoid:
+		case ESdfShape.Ellipsoid:
 			return FMath.Max( p[0], FMath.Max( p[1], p[2] ) );
-		case SdfShape.RoundCone:
+		case ESdfShape.RoundCone:
 			return p[0] + FMath.Max( p[1], p[2] );
 	}
 }

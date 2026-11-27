@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	DYNAMIC_EDIT_FLOATS, SdfClient, SdfDynamicFlags, SdfShape,
+	DYNAMIC_EDIT_FLOATS, SdfClient, ESdfDynamicFlags, ESdfShape,
 	type SdfAppliedState,
 } from "../Source/Index";
 
@@ -14,7 +14,7 @@ function Sample( epoch: number, ids: number[], x: number ): SdfAppliedState {
 		data[i * DYNAMIC_EDIT_FLOATS] = x + i;
 		data[i * DYNAMIC_EDIT_FLOATS + 3] = 1;
 		data[i * DYNAMIC_EDIT_FLOATS + 7] = 1;
-		data[i * DYNAMIC_EDIT_FLOATS + 18] = SdfDynamicFlags.Physics;
+		data[i * DYNAMIC_EDIT_FLOATS + 18] = ESdfDynamicFlags.Physics;
 	}
 	return {
 		Epoch: epoch,
@@ -29,8 +29,8 @@ function Client() {
 
 	client.Load( null );
 	const body = client.AddDynamic( {
-		Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
-		Flags: SdfDynamicFlags.Physics,
+		Shape: ESdfShape.Sphere, Position: [ 20, 0, 0 ],
+		Flags: ESdfDynamicFlags.Physics,
 	} );
 
 	client.RecordPhysicsState( 0, 5, null );
@@ -49,7 +49,7 @@ describe( "applied dynamic rendering", () => {
 			const { client, body } = Client();
 
 			client.AddDynamic(
-				{ Shape: SdfShape.Box, Position: [ 30, 0, 0 ] },
+				{ Shape: ESdfShape.Box, Position: [ 30, 0, 0 ] },
 			);
 			client.RecordPhysicsState(
 				10,
@@ -97,10 +97,10 @@ describe( "applied dynamic rendering", () => {
 
 			client.Load( null );
 			client.AddDynamic(
-				{ Shape: SdfShape.Box, Position: [ 30, 0, 0 ] },
+				{ Shape: ESdfShape.Box, Position: [ 30, 0, 0 ] },
 			);
 			const body = client.AddDynamic( {
-				Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+				Shape: ESdfShape.Sphere, Flags: ESdfDynamicFlags.Physics,
 				Position: [ 20, 0, 0 ],
 			} );
 
@@ -110,7 +110,7 @@ describe( "applied dynamic rendering", () => {
 				5,
 				Sample( client.Epoch, [ body.Id ], 1 ),
 			);
-			client.UpdateDynamic( body.Id, { Flags: SdfDynamicFlags.None } );
+			client.UpdateDynamic( body.Id, { Flags: ESdfDynamicFlags.None } );
 			expect( Positions( client.TakeDynamicAt( 5, 10 )! ) )
 				.toEqual( [ 30, 1 ] );
 			client.RecordPhysicsState( 11, 5, Sample( client.Epoch, [], 0 ) );
@@ -124,14 +124,14 @@ describe( "applied dynamic rendering", () => {
 
 		client.Load( null );
 		const ids = Array.from( { length: 16 }, () => client.AddDynamic( {
-			Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics,
+			Shape: ESdfShape.Sphere, Flags: ESdfDynamicFlags.Physics,
 		} ).Id );
 
 		client.RecordPhysicsState( 1, 5, Sample( client.Epoch, ids, 1 ) );
 		ids.forEach( id => client.RemoveDynamic( id ) );
 		for ( let i = 0; i < 16; i++ ) {
 			client.AddDynamic(
-				{ Shape: SdfShape.Box, Position: [ 100 + i, 0, 0 ] },
+				{ Shape: ESdfShape.Box, Position: [ 100 + i, 0, 0 ] },
 			);
 		}
 		expect( Positions( client.TakeDynamicAt( 5, 1 )! ) ).toEqual(
@@ -173,7 +173,7 @@ describe( "applied dynamic rendering", () => {
 		expect( Positions( client.TakeDynamicAt( 6, 0 )! ) ).toEqual( [ 2 ] );
 		client.Load( null );
 		client.AddDynamic(
-			{ Shape: SdfShape.Sphere, Flags: SdfDynamicFlags.Physics },
+			{ Shape: ESdfShape.Sphere, Flags: ESdfDynamicFlags.Physics },
 		);
 		client.RecordPhysicsState(
 			20,
@@ -203,8 +203,8 @@ describe( "applied dynamic rendering", () => {
 
 		client.Load( null );
 		client.AddDynamic( {
-			Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Shape: ESdfShape.Sphere, Position: [ 20, 0, 0 ],
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 		expect( Positions( client.TakeDynamicAt( 0, null )! ) )
 			.toEqual( [ 20 ] );

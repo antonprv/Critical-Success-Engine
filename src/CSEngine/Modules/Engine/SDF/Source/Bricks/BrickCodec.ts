@@ -25,7 +25,7 @@ export const BRICK_VOLUME = BRICK_STORED * BRICK_STORED * BRICK_STORED;
 export const RANGE_SPACINGS = 2.5;
 
 /** What a brick turned out to hold. */
-export const enum BrickClass {
+export const enum EBrickClass {
 	/** Every sample is far outside: no brick needed. */
 	Empty = 0,
 	/** Every sample is far inside: no brick needed. */
@@ -75,7 +75,7 @@ export function BuildBrick(
 	out: Uint8Array,
 	sampled: ( ( index: number ) => void ) | null = null,
 	unit = spacing,
-): BrickClass {
+): EBrickClass {
 	let below = false;
 	let above = false;
 	let i = 0;
@@ -99,7 +99,10 @@ export function BuildBrick(
 			}
 		}
 	}
-	return !below ? BrickClass.Empty
-		: !above ? BrickClass.Solid
-			: BrickClass.Surface;
+	return !below ? EBrickClass.Empty
+		: !above ? EBrickClass.Solid
+			: EBrickClass.Surface;
 }
+
+/** @deprecated Use EBrickClass. */
+export { EBrickClass as BrickClass };

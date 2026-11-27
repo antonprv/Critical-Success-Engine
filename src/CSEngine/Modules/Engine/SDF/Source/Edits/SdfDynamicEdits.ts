@@ -11,9 +11,9 @@ import {
 	IsCarving,
 	IsGlobal,
 	IsSmooth,
-	SdfEditFlags,
-	SdfOp,
-	SdfPhysicsMode,
+	ESdfEditFlags,
+	ESdfOp,
+	ESdfPhysicsMode,
 	type SdfEdit,
 	type SdfEditInit,
 } from "./SdfEdit";
@@ -51,7 +51,7 @@ export function ReorientDynamicPoses(
 }
 
 /** What a dynamic edit does besides being drawn (bit set). */
-export const enum SdfDynamicFlags {
+export const enum ESdfDynamicFlags {
 	None = 0,
 	/**
 	 * The physics feels it too: the SDF worker remeshes the chunks it
@@ -66,7 +66,7 @@ export type SdfDynamicEdit = Omit<
 	SdfEdit,
 	"Flags" | "PhysicsMode" | "Group" | "Order"
 > & {
-	Flags: SdfDynamicFlags;
+	Flags: ESdfDynamicFlags;
 };
 
 /** What a new dynamic edit is made of; the rest has defaults. */
@@ -74,7 +74,7 @@ export type SdfDynamicInit = Omit<
 	SdfEditInit,
 	"Flags" | "PhysicsMode" | "Group"
 > & {
-	Flags?: SdfDynamicFlags;
+	Flags?: ESdfDynamicFlags;
 };
 
 /**
@@ -128,7 +128,7 @@ export class SdfDynamicEdits {
 		}
 
 		const edit: SdfDynamicEdit = {
-			Op: SdfOp.Union,
+			Op: ESdfOp.Union,
 			Position: [ 0, 0, 0 ],
 			Rotation: [ 0, 0, 0, 1 ],
 			Scale: 1,
@@ -137,7 +137,7 @@ export class SdfDynamicEdits {
 			MaterialId: 0,
 			Layer: 1,
 			Mask: ALL_LAYERS,
-			Flags: SdfDynamicFlags.None,
+			Flags: ESdfDynamicFlags.None,
 			...init,
 			Id: this._nextId++,
 		};
@@ -201,7 +201,7 @@ export class SdfDynamicEdits {
 	/** Whether any edit is felt by the physics. */
 	public get HasPhysics(): boolean {
 		return this._edits.some(
-			( edit ) => ( edit.Flags & SdfDynamicFlags.Physics ) !== 0,
+			( edit ) => ( edit.Flags & ESdfDynamicFlags.Physics ) !== 0,
 		);
 	}
 
@@ -221,7 +221,7 @@ export class SdfDynamicEdits {
 		const physics = this._edits
 			.map( ( edit, index ) => ( { edit, index } ) )
 			.filter(
-				( { edit } ) => ( edit.Flags & SdfDynamicFlags.Physics ) !== 0,
+				( { edit } ) => ( edit.Flags & ESdfDynamicFlags.Physics ) !== 0,
 			);
 		const packed = new Float32Array( physics.length * DYNAMIC_EDIT_FLOATS );
 
@@ -270,7 +270,7 @@ export class SdfDynamicEdits {
 					packed[at + 10]!,
 					packed[at + 11]!,
 				],
-				Op: packed[at + 12]! as SdfOp,
+				Op: packed[at + 12]! as ESdfOp,
 				Shape: packed[at + 13]!,
 				SmoothK: packed[at + 14]!,
 				MaterialId: packed[at + 15]!,
@@ -291,11 +291,11 @@ export class SdfDynamicEdits {
 	public AsEdits( physics = false ): SdfEdit[] {
 		return this._edits
 			.filter( ( edit ) => !physics
-				|| ( edit.Flags & SdfDynamicFlags.Physics ) !== 0 )
+				|| ( edit.Flags & ESdfDynamicFlags.Physics ) !== 0 )
 			.map( ( edit, index ) => ( {
 				...edit,
-				Flags: SdfEditFlags.None,
-				PhysicsMode: SdfPhysicsMode.StaticWorld,
+				Flags: ESdfEditFlags.None,
+				PhysicsMode: ESdfPhysicsMode.StaticWorld,
 				Group: 0,
 				Order: 1e9 + index,
 			} ) );
@@ -395,3 +395,6 @@ export class SdfDynamicEdits {
 		this.TouchInternal();
 	}
 }
+
+/** @deprecated Use ESdfDynamicFlags. */
+export { ESdfDynamicFlags as SdfDynamicFlags };

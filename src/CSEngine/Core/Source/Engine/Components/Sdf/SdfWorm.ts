@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ALL_LAYERS, SdfOp } from "@cse/sdf";
+import { ALL_LAYERS, ESdfOp } from "@cse/sdf";
 import { Component } from "../../Core/Component";
 
 /**
@@ -36,7 +36,7 @@ export class SdfWorm extends Component {
 	/** It stops growing past this length (metres; 0: never). */
 	public MaxLength = 0;
 
-	public Op = SdfOp.SmoothUnion;
+	public Op = ESdfOp.SmoothUnion;
 
 	public SmoothK = 0.15;
 

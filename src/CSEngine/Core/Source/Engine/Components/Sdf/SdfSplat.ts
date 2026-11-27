@@ -3,8 +3,8 @@
 
 import {
 	ALL_LAYERS,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 } from "@cse/sdf";
 import { Component } from "../../Core/Component";
 import type { Entity } from "../../Core/Entity";
@@ -61,8 +61,8 @@ export class SdfSplat extends Component implements IProjectileHitListener {
 			return;
 		}
 		this._blob = this.Engine.Sdf.AddDynamicNative( {
-			Shape: SdfShape.Ellipsoid,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Ellipsoid,
+			Op: ESdfOp.SmoothUnion,
 			Position: this.Transform.Position.ToTuple(),
 			Params: [ this.Radius, this.Radius, this.Radius, 0 ],
 			SmoothK: this.Radius * 0.6,

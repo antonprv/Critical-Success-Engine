@@ -84,7 +84,7 @@ function Placeholder( format: typeof RedFormat | typeof RGBAFormat ): Data3DText
 	return texture;
 }
 
-/** Shapes (SdfShape numbering): a shape's distance at x, its parameters p. */
+/** Shapes (ESdfShape numbering): a shape's distance at x, its parameters p. */
 export const Shape = Fn( ( [ shape, p, x ]: N[] ) => {
 	const d = float( 0 ).toVar();
 

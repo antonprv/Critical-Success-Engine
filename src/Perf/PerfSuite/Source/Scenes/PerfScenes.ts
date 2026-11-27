@@ -29,7 +29,7 @@ import {
 } from "@cse/core/Engine/Scenes/SceneHelpers";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
 import type { Vec3Tuple } from "@cse/core/Engine/Math/Vec3";
-import { InvertedMandelbrot, SdfOp, SdfShape } from "@cse/sdf";
+import { InvertedMandelbrot, ESdfOp, ESdfShape } from "@cse/sdf";
 import { InteropLoad } from "../Scripts/Interop";
 import { SdfDigger } from "../Scripts/SdfDigger";
 import { SdfCannon } from "../Scripts/SdfCannon";
@@ -413,22 +413,22 @@ const SdfWorld: NonNullable<SceneManifest["sdf"]> = {
 			Spacing: 0.12,
 			Edits: [
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ 0, 1.5, 0 ],
 					Params: [ 2.5, 0, 0, 0 ],
 					MaterialId: 1,
 				},
 				{
-					Shape: SdfShape.RoundBox,
-					Op: SdfOp.SmoothUnion,
+					Shape: ESdfShape.RoundBox,
+					Op: ESdfOp.SmoothUnion,
 					Position: [ 5, 1, -3 ],
 					Params: [ 2, 1.2, 2, 0.4 ],
 					SmoothK: 1,
 					MaterialId: 3,
 				},
 				{
-					Shape: SdfShape.Torus,
-					Op: SdfOp.SmoothUnion,
+					Shape: ESdfShape.Torus,
+					Op: ESdfOp.SmoothUnion,
 					Position: [ -6, 0.6, 2 ],
 					Params: [ 2, 0.6, 0, 0 ],
 					SmoothK: 0.6,
@@ -598,8 +598,8 @@ export const SdfGrassScene: SceneManifest = {
 				Spacing: 0.12,
 				Edits: [
 					{
-						Shape: SdfShape.RoundBox,
-						Op: SdfOp.SmoothUnion,
+						Shape: ESdfShape.RoundBox,
+						Op: ESdfOp.SmoothUnion,
 						// inside the meshed area (Radius chunks around the
 						// focus): a ball flung to its edge stays on chunks
 						Position: [ 0, -1.2, 0 ],
@@ -643,7 +643,7 @@ export const SdfSplatsScene: SceneManifest = {
 				Spacing: 0.12,
 				Edits: [
 					{
-						Shape: SdfShape.RoundBox,
+						Shape: ESdfShape.RoundBox,
 						Position: [ 0, 2, -6 ],
 						Params: [ 5, 2.2, 0.4, 0.15 ],
 						MaterialId: 3,
@@ -685,7 +685,7 @@ const SdfCube = (
 		{ Shape: Shapes.Box( 1, 1, 1 ), Mass: 1.5, Layer: ECollisionLayer.Prop },
 	),
 	Comp( SdfBody, {
-		Shape: SdfShape.RoundBox,
+		Shape: ESdfShape.RoundBox,
 		Params: [ 0.5, 0.5, 0.5, 0.08 ],
 		SmoothK: 0.35,
 		MaterialId: material,
@@ -749,7 +749,7 @@ export const SdfBreachScene: SceneManifest = {
 				Spacing: 0.12,
 				Edits: [
 					{
-						Shape: SdfShape.RoundBox,
+						Shape: ESdfShape.RoundBox,
 						Position: [ 0, 2, -6 ],
 						Params: [ 4, 2.2, 0.4, 0.1 ],
 						MaterialId: 3,
@@ -825,8 +825,8 @@ export const SdfLodScene: SceneManifest = {
 
 					return i % 9 === 0
 						? {
-							Shape: SdfShape.RoundBox,
-							Op: SdfOp.SmoothUnion,
+							Shape: ESdfShape.RoundBox,
+							Op: ESdfOp.SmoothUnion,
 							Position: [ x, r * 0.6, z ] as Vec3Tuple,
 							Params: [ 1.5, r * 0.6, 1.5, 0.3 ] as [
 								number,
@@ -838,8 +838,8 @@ export const SdfLodScene: SceneManifest = {
 							MaterialId: 7,
 						}
 						: {
-							Shape: SdfShape.Sphere,
-							Op: SdfOp.SmoothUnion,
+							Shape: ESdfShape.Sphere,
+							Op: ESdfOp.SmoothUnion,
 							Position: [ x, -r * 0.55, z ] as Vec3Tuple,
 							Params: [ r, 0, 0, 0 ] as [
 								number,

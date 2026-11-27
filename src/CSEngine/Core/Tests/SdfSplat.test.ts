@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Answer } from "./SentCommands";
-import { SdfOp, SdfShape } from "@cse/sdf";
+import { ESdfOp, ESdfShape } from "@cse/sdf";
 import { describe, expect, it } from "vitest";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
@@ -90,8 +90,8 @@ describe( "SdfSplat", () => {
 		// one dynamic edit, on its layer, merging with what its mask has
 		expect( sdf.Dynamic.Count ).toBe( 1 );
 		expect( blob ).toMatchObject( {
-			Shape: SdfShape.Ellipsoid,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Ellipsoid,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 0, 1, 0 ],
 			MaterialId: 2,
 			Layer: 2,
@@ -139,13 +139,13 @@ describe( "SdfSplat", () => {
 		// an edit flattened against the wall, on its layer
 		expect( sdf.Edits.Count ).toBe( 1 );
 		expect( sdf.Edits.Edits[0] ).toMatchObject( {
-			Shape: SdfShape.Ellipsoid,
+			Shape: ESdfShape.Ellipsoid,
 			MaterialId: 2,
 			Layer: 2,
 			Mask: 2,
 		} );
 		// a carving one would have left a crater
-		expect( sdf.Edits.Edits[0]!.Op ).toBe( SdfOp.SmoothUnion );
+		expect( sdf.Edits.Edits[0]!.Op ).toBe( ESdfOp.SmoothUnion );
 		// the projectile gone, and its blob with it
 		expect( entity.IsDestroyed ).toBe( true );
 		expect( sdf.Dynamic.Count ).toBe( 0 );
@@ -207,6 +207,6 @@ describe( "SdfSplat carving", () => {
 				} as never,
 			} ) ) );
 		await settle();
-		expect( sdf.Edits.Edits[0]!.Op ).toBe( SdfOp.SmoothSubtract );
+		expect( sdf.Edits.Edits[0]!.Op ).toBe( ESdfOp.SmoothSubtract );
 	} );
 } );

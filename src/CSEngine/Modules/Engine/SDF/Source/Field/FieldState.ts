@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SdfOp } from "../Edits/SdfEdit";
+import { ESdfOp } from "../Edits/SdfEdit";
 
 /** Layers an edit or a base can be on (a bit each in Layer and Mask). */
 export const LAYER_COUNT = 8;
@@ -73,16 +73,16 @@ export class FieldState {
 	 * index), its mask (a bit set), blend radius and material.
 	 */
 	public Apply(
-		op: SdfOp,
+		op: ESdfOp,
 		layer: number,
 		mask: number,
 		e: number,
 		k: number,
 		material: number,
 	): void {
-		if ( op === SdfOp.Union || op === SdfOp.SmoothUnion ) {
+		if ( op === ESdfOp.Union || op === ESdfOp.SmoothUnion ) {
 			this.UnionInternal(
-				op === SdfOp.SmoothUnion && k > 0,
+				op === ESdfOp.SmoothUnion && k > 0,
 				layer,
 				mask,
 				e,
@@ -92,9 +92,9 @@ export class FieldState {
 			return;
 		}
 
-		const carve = op === SdfOp.Subtract || op === SdfOp.SmoothSubtract;
-		const smooth = ( op === SdfOp.SmoothSubtract
-			|| op === SdfOp.SmoothIntersect ) && k > 0;
+		const carve = op === ESdfOp.Subtract || op === ESdfOp.SmoothSubtract;
+		const smooth = ( op === ESdfOp.SmoothSubtract
+			|| op === ESdfOp.SmoothIntersect ) && k > 0;
 		// what the layer is cut with: the shape's inside, or its outside
 		const cut = carve ? -e : e;
 		let bits = mask & this.Used;
@@ -129,12 +129,12 @@ export class FieldState {
 	 * outside them), so it may be skipped.
 	 */
 	public Reaches(
-		op: SdfOp,
+		op: ESdfOp,
 		layer: number,
 		mask: number,
 		least: number,
 	): boolean {
-		if ( op === SdfOp.Intersect || op === SdfOp.SmoothIntersect ) {
+		if ( op === ESdfOp.Intersect || op === ESdfOp.SmoothIntersect ) {
 			return true;
 		}
 
@@ -147,7 +147,7 @@ export class FieldState {
 			bits &= bits - 1;
 			near = this.D[m]! < near ? this.D[m]! : near;
 		}
-		if ( op === SdfOp.Union || op === SdfOp.SmoothUnion ) {
+		if ( op === ESdfOp.Union || op === ESdfOp.SmoothUnion ) {
 			if ( near === Infinity ) {
 				// alone on its layer: kept where it is nearer than the layer
 				return ( this.Used & ( 1 << layer ) ) === 0

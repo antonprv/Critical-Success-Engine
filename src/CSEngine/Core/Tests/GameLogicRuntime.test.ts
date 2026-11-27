@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
-import { SdfDynamicFlags, SdfShape, type SdfAppliedState } from "@cse/sdf";
+import { ESdfDynamicFlags, ESdfShape, type SdfAppliedState } from "@cse/sdf";
 
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
@@ -607,8 +607,8 @@ describe( "GameLogicRuntime", () => {
 			Epoch: number;
 		} ).Epoch;
 		const body = sdf.AddDynamic( {
-			Shape: SdfShape.Sphere, Position: [ 20, 0, 0 ],
-			Flags: SdfDynamicFlags.Physics,
+			Shape: ESdfShape.Sphere, Position: [ 20, 0, 0 ],
+			Flags: ESdfDynamicFlags.Physics,
 		} );
 		const data = sdf.Dynamic.PackedPhysics();
 		const sample = (): SdfAppliedState => ( {

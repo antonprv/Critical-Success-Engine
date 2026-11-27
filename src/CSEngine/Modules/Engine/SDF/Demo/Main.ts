@@ -24,8 +24,8 @@ import {
 	SdfDynamicEdits,
 	SdfField,
 	SdfMeshWorkers,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfSparseLayer,
 	SdfVolume,
 	type Aabb,
@@ -507,8 +507,8 @@ async function Start(): Promise<void> {
 		if ( hit ) {
 			world.Add(
 				{
-					Shape: SdfShape.Sphere,
-					Op: SdfOp.SmoothSubtract,
+					Shape: ESdfShape.Sphere,
+					Op: ESdfOp.SmoothSubtract,
 					Position: hit.Position,
 					Params: [ 0.7, 0, 0, 0 ],
 					SmoothK: 0.15,

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ChooseTier,
 	DetectCapabilities,
-	SdfTier,
+	ESdfTier,
 	Supports,
 	type SdfCapabilities,
 } from "../Source/Index";
@@ -26,45 +26,45 @@ const OldPhone: SdfCapabilities = {
 
 describe( "SDF tiers", () => {
 	it( "know what a device supports", () => {
-		expect( Supports( Desktop, SdfTier.Gpu ) ).toBe( true );
-		expect( Supports( OldPhone, SdfTier.Gpu ) ).toBe( false );
-		expect( Supports( { ...Desktop, Max3dTextureSize: 128 }, SdfTier.Gl ) )
+		expect( Supports( Desktop, ESdfTier.Gpu ) ).toBe( true );
+		expect( Supports( OldPhone, ESdfTier.Gpu ) ).toBe( false );
+		expect( Supports( { ...Desktop, Max3dTextureSize: 128 }, ESdfTier.Gl ) )
 			.toBe( false );
-		expect( Supports( OldPhone, SdfTier.Mesh ) ).toBe( true );
+		expect( Supports( OldPhone, ESdfTier.Mesh ) ).toBe( true );
 	} );
 
 	it( "pick the best available tier, or the mesh one", () => {
-		expect( ChooseTier( Desktop ).Tier ).toBe( SdfTier.Gl );
+		expect( ChooseTier( Desktop ).Tier ).toBe( ESdfTier.Gl );
 		expect( ChooseTier( Desktop, {
-			Available: [ SdfTier.Gpu, SdfTier.Gl, SdfTier.Mesh ],
-		} ).Tier ).toBe( SdfTier.Gpu );
+			Available: [ ESdfTier.Gpu, ESdfTier.Gl, ESdfTier.Mesh ],
+		} ).Tier ).toBe( ESdfTier.Gpu );
 		expect( ChooseTier( { ...Desktop, WebGpu: false }, {
-			Available: [ SdfTier.Gpu, SdfTier.Gl ],
-		} ).Tier ).toBe( SdfTier.Gl );
+			Available: [ ESdfTier.Gpu, ESdfTier.Gl ],
+		} ).Tier ).toBe( ESdfTier.Gl );
 		expect( ChooseTier( OldPhone ) ).toEqual( {
-			Tier: SdfTier.Mesh,
+			Tier: ESdfTier.Mesh,
 			Reason: "no ray-marching tier here",
 		} );
 	} );
 
 	it( "fall back to meshes when ray marching is too slow", () => {
 		expect( ChooseTier( Desktop, { BenchmarkMs: 9 } ) ).toEqual( {
-			Tier: SdfTier.Mesh,
+			Tier: ESdfTier.Mesh,
 			Reason: "ray marching took 9 ms",
 		} );
 		expect( ChooseTier( Desktop, { BenchmarkMs: 9, BudgetMs: 10 } ).Tier )
-			.toBe( SdfTier.Gl );
+			.toBe( ESdfTier.Gl );
 	} );
 
 	it( "honour the player's choice when the device can do it", () => {
-		expect( ChooseTier( Desktop, { Forced: SdfTier.Mesh } ) ).toEqual( {
-			Tier: SdfTier.Mesh,
+		expect( ChooseTier( Desktop, { Forced: ESdfTier.Mesh } ) ).toEqual( {
+			Tier: ESdfTier.Mesh,
 			Reason: "chosen in the settings",
 		} );
-		expect( ChooseTier( OldPhone, { Forced: SdfTier.Gl } ).Tier )
-			.toBe( SdfTier.Mesh );
-		expect( ChooseTier( Desktop, { Forced: SdfTier.Gpu } ).Tier )
-			.toBe( SdfTier.Gl );
+		expect( ChooseTier( OldPhone, { Forced: ESdfTier.Gl } ).Tier )
+			.toBe( ESdfTier.Mesh );
+		expect( ChooseTier( Desktop, { Forced: ESdfTier.Gpu } ).Tier )
+			.toBe( ESdfTier.Gl );
 	} );
 
 	it( "read a WebGL context", () => {

@@ -7,7 +7,7 @@ import {
 	BRICK_STORED,
 	BRICK_VOLUME,
 	BrickAtlas,
-	BrickClass,
+	EBrickClass,
 	BrickIndex,
 	BrickMap,
 	BuildBrick,
@@ -27,9 +27,9 @@ import {
 	MapTexelSolid,
 	RANGE_SPACINGS,
 	SdfField,
-	SdfOp,
+	ESdfOp,
 	SdfProgram,
-	SdfShape,
+	ESdfShape,
 	SdfVolume,
 	type Aabb,
 } from "../Source/Index";
@@ -65,7 +65,7 @@ it( "partitions z storage while retaining exact candidate programs", () => {
 	for ( const z of [ -7, 7, 0 ] ) {
 		for ( let i = 0; i < 3; i++ ) {
 			edits.Add( {
-				Shape: SdfShape.Sphere, Position: [ i * 0.5, 0, z ],
+				Shape: ESdfShape.Sphere, Position: [ i * 0.5, 0, z ],
 				Params: [ 1, 0, 0, 0 ], MaterialId: i + 1,
 			} );
 		}
@@ -161,12 +161,12 @@ describe( "brick codec", () => {
 		const out = new Uint8Array( BRICK_VOLUME );
 
 		expect( BuildBrick( () => 5, 0, 0, 0, 0.1, out ) )
-			.toBe( BrickClass.Empty );
+			.toBe( EBrickClass.Empty );
 		expect( out.every( ( byte ) => byte === 255 ) ).toBe( true );
 		expect( BuildBrick( () => -5, 0, 0, 0, 0.1, out ) )
-			.toBe( BrickClass.Solid );
+			.toBe( EBrickClass.Solid );
 		expect( BuildBrick( ( _x, y ) => y - 0.4, 0, 0, 0, 0.1, out ) )
-			.toBe( BrickClass.Surface );
+			.toBe( EBrickClass.Surface );
 		// node (0, 4, 0) sits on the plane
 		expect( out[BrickIndex( 0, 4, 0 )] ).toBe( 128 );
 	} );
@@ -276,7 +276,7 @@ describe( "SdfVolume", () => {
 	) {
 		const list = new EditList();
 		const ball = list.Add(
-			{ Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ] },
+			{ Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ] },
 		);
 		const field = new SdfField( list );
 		const volume = new SdfVolume( field, {
@@ -425,13 +425,13 @@ describe( "SdfVolume", () => {
 		const list = new EditList();
 
 		list.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Params: [ 1, 0, 0, 0 ],
 			MaterialId: 3,
 		} );
 		// a second ball the bounds leave out
 		list.Add( {
-			Shape: SdfShape.Sphere,
+			Shape: ESdfShape.Sphere,
 			Position: [ 0, 2.4, 0 ],
 			Params: [ 0.3, 0, 0, 0 ],
 		} );
@@ -480,7 +480,7 @@ describe( "SdfVolume", () => {
 	it( "lays its map out as texels: slots, solid, empty space", () => {
 		const list = new EditList();
 
-		list.Add( { Shape: SdfShape.Sphere, Params: [ 2.5, 0, 0, 0 ] } );
+		list.Add( { Shape: ESdfShape.Sphere, Params: [ 2.5, 0, 0, 0 ] } );
 
 		const volume = new SdfVolume( new SdfField( list ), {
 			Spacing: 0.1,
@@ -563,7 +563,7 @@ describe( "SdfVolume", () => {
 		field.Base = new GroundPlane( -0.5 );
 		volume.Update();
 		volume.Dispose();
-		list.Add( { Shape: SdfShape.Sphere, Position: [ 2, 2, 2 ] } );
+		list.Add( { Shape: ESdfShape.Sphere, Position: [ 2, 2, 2 ] } );
 		expect( volume.Update().Generated ).toBe( 0 );
 	} );
 } );
@@ -597,10 +597,10 @@ describe( "DenseSdfGrid", () => {
 				[ -2.6, 0, 0 ],
 			] ) {
 				edits.Add( {
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ x!, y!, z! ],
 					Params: [ 0.7, 0, 0, 0 ],
-					Op: SdfOp.SmoothUnion,
+					Op: ESdfOp.SmoothUnion,
 					SmoothK: 0.2,
 					MaterialId: edits.Count + 1,
 					Layer: edits.Count % 3,
@@ -682,7 +682,7 @@ describe( "DenseSdfGrid", () => {
 				1,
 			);
 			const init = {
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Params: [ 0.5, 0, 0, 0 ] as [ number, number, number, number ],
 			};
 			const edit = repeated.Add( init );
@@ -710,7 +710,7 @@ describe( "DenseSdfGrid", () => {
 			const grid = new DenseSdfGrid( field, bounds, 24, 1 );
 			const a = edits.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Params: [ 0.5, 0, 0, 0 ],
 					MaterialId: 1,
 				},
@@ -718,7 +718,7 @@ describe( "DenseSdfGrid", () => {
 
 			edits.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ 0.25, 0.5, 0 ],
 					Params: [ 0.6, 0, 0, 0 ],
 					MaterialId: 2,
@@ -753,14 +753,14 @@ describe( "DenseSdfGrid", () => {
 			const compile = vi.spyOn( field, "Compile" );
 			const a = edits.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ -2, 0, 0 ],
 					Params: [ 0.25, 0, 0, 0 ],
 				},
 			);
 			const b = edits.Add(
 				{
-					Shape: SdfShape.Sphere,
+					Shape: ESdfShape.Sphere,
 					Position: [ 2, 0, 0 ],
 					Params: [ 0.25, 0, 0, 0 ],
 				},
@@ -820,7 +820,7 @@ describe( "DenseSdfGrid", () => {
 
 		list.Add(
 			{
-				Shape: SdfShape.Sphere,
+				Shape: ESdfShape.Sphere,
 				Position: [ 20, 0, 0 ],
 				Params: [ 0.5, 0, 0, 0 ],
 			},

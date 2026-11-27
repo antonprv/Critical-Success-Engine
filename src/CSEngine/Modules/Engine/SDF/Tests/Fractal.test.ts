@@ -19,8 +19,8 @@ import {
 	SdfBakedLayer,
 	SdfField,
 	SdfMeshChunks,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	SdfSparseLayer,
 	SdfVolume,
 	SdfWorld,
@@ -268,8 +268,8 @@ describe( "SdfSparseLayer", () => {
 
 		// a ball on the ground, folded at once (no recent edits kept)
 		world.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 0.3, 0.5, 0.2 ],
 			Params: [ 0.6, 0, 0, 0 ],
 			SmoothK: 0.1,
@@ -281,8 +281,8 @@ describe( "SdfSparseLayer", () => {
 		const truth = new SdfField( new EditList(), new GroundPlane( 0 ) );
 
 		truth.Edits.Add( {
-			Shape: SdfShape.Sphere,
-			Op: SdfOp.SmoothUnion,
+			Shape: ESdfShape.Sphere,
+			Op: ESdfOp.SmoothUnion,
 			Position: [ 0.3, 0.5, 0.2 ],
 			Params: [ 0.6, 0, 0, 0 ],
 			SmoothK: 0.1,
@@ -312,7 +312,7 @@ describe( "SdfSparseLayer", () => {
 		deep.Fold(
 			{
 				...edits.Add( {
-					Shape: SdfShape.Box,
+					Shape: ESdfShape.Box,
 					Position: [ 0, 3, 0 ],
 					Params: [ 3, 3, 3, 0 ],
 				} ),
@@ -325,8 +325,8 @@ describe( "SdfSparseLayer", () => {
 		// and deep inside a cavity a fold carved out of the solid: air
 		deep.Fold(
 			edits.Add( {
-				Shape: SdfShape.Box,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Box,
+				Op: ESdfOp.Subtract,
 				Position: [ 0, -6, 0 ],
 				Params: [ 3, 3, 3, 0 ],
 			} ),
@@ -342,8 +342,8 @@ describe( "SdfSparseLayer", () => {
 
 		layer.Fold(
 			edits.Add( {
-				Shape: SdfShape.Sphere,
-				Op: SdfOp.Subtract,
+				Shape: ESdfShape.Sphere,
+				Op: ESdfOp.Subtract,
 				Position: [ 28, 0, 0 ],
 				Params: [ 2, 0, 0, 0 ],
 			} ),
@@ -352,7 +352,7 @@ describe( "SdfSparseLayer", () => {
 		// and a big one: cells with no brick
 		layer.Fold(
 			edits.Add( {
-				Shape: SdfShape.Box,
+				Shape: ESdfShape.Box,
 				Position: [ 0, 0, 0 ],
 				Params: [ 2.5, 2.5, 2.5, 0 ],
 			} ),

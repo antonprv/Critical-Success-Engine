@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { SdfShape } from "@cse/sdf";
+import { ESdfShape } from "@cse/sdf";
 import { SdfBody } from "../Source/Engine/Components/Sdf/SdfBody";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
@@ -13,14 +13,14 @@ import { MakeEngine } from "./engine";
 
 describe( "Native SdfBody", () => {
 	for ( const shape of [
-		SdfShape.Sphere,
-		SdfShape.Box,
-		SdfShape.RoundBox,
-		SdfShape.Capsule,
-		SdfShape.Torus,
-		SdfShape.Cylinder,
-		SdfShape.Ellipsoid,
-		SdfShape.RoundCone,
+		ESdfShape.Sphere,
+		ESdfShape.Box,
+		ESdfShape.RoundBox,
+		ESdfShape.Capsule,
+		ESdfShape.Torus,
+		ESdfShape.Cylinder,
+		ESdfShape.Ellipsoid,
+		ESdfShape.RoundCone,
 	] ) {
 		for ( const coordinateVersion of [1,2] as const ) {
 			it(
@@ -56,9 +56,9 @@ describe( "Native SdfBody", () => {
 					expect( ToRuntimeScene( ready ) ).toEqual( ready );
 					const e=t.world.Spawn( ready.entities[0]! ),
 						body=e.RequireComponent( SdfBody );
-					const axes=shape===SdfShape.Box
-        ||shape===SdfShape.RoundBox
-        ||shape===SdfShape.Ellipsoid;
+					const axes=shape===ESdfShape.Box
+        ||shape===ESdfShape.RoundBox
+        ||shape===ESdfShape.Ellipsoid;
 					expect( body.Params )
 						.toEqual(
 							coordinateVersion===1&&axes?[2,5,3,.2]:[2,3,5,.2],

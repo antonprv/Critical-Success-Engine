@@ -4,8 +4,8 @@
 import { FMath } from "@cse/fastmath";
 import {
 	ALL_LAYERS,
-	SdfOp,
-	SdfShape,
+	ESdfOp,
+	ESdfShape,
 	type SdfEditInit,
 } from "./SdfEdit";
 
@@ -60,8 +60,8 @@ export function SplatEdit( splat: SdfSplatInit ): SdfEditInit {
 	const [ nx, ny, nz ] = splat.Normal ?? [ 0, 1, 0 ];
 
 	return {
-		Shape: SdfShape.Ellipsoid,
-		Op: SdfOp.SmoothUnion,
+		Shape: ESdfShape.Ellipsoid,
+		Op: ESdfOp.SmoothUnion,
 		// half sunk: it presses into what it hit
 		Position: [
 			splat.Position[0] - nx * thick * 0.3,
@@ -88,8 +88,8 @@ function CraterEdit( splat: SdfSplatInit ): SdfEditInit {
 	const [ nx, ny, nz ] = splat.Normal ?? [ 0, 1, 0 ];
 
 	return {
-		Shape: SdfShape.Ellipsoid,
-		Op: SdfOp.SmoothSubtract,
+		Shape: ESdfShape.Ellipsoid,
+		Op: ESdfOp.SmoothSubtract,
 		Position: [
 			splat.Position[0] - nx * deep * 0.5,
 			splat.Position[1] - ny * deep * 0.5,

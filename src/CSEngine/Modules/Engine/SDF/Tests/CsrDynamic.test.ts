@@ -9,7 +9,7 @@ import { CsSdfMeshLayer, CsSdfProxies, MaskOf, SdfLighting, SdfNodes } from "../
 import { CsSdfRenderReceiver } from "../Source/Csr/CsSdfRenderReceiver";
 import { ReorientDynamicPoses, SdfDynamicEdits } from "../Source/Edits/SdfDynamicEdits";
 import { ReorientVolume } from "../Source/Engine/SdfVolumeData";
-import { SdfOp, SdfShape } from "../Source/Edits/SdfEdit";
+import { ESdfOp, ESdfShape } from "../Source/Edits/SdfEdit";
 
 /** A volume of 2 x 2 x 2 texels, all far from any surface (as a byte of 255 says). */
 const Volume = () => ( {
@@ -24,8 +24,8 @@ const Volume = () => ( {
 function Edits(): Float32Array {
 	const edits = new SdfDynamicEdits();
 
-	edits.Add( { Op: SdfOp.Union, Shape: SdfShape.Sphere, Params: [ 0.5, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
-	edits.Add( { Op: SdfOp.Subtract, Shape: SdfShape.Box, Params: [ 0.5, 0.5, 0.5, 0 ], Position: [ 3, 0, 0 ], MaterialId: 2 } );
+	edits.Add( { Op: ESdfOp.Union, Shape: ESdfShape.Sphere, Params: [ 0.5, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
+	edits.Add( { Op: ESdfOp.Subtract, Shape: ESdfShape.Box, Params: [ 0.5, 0.5, 0.5, 0 ], Position: [ 3, 0, 0 ], MaterialId: 2 } );
 	return edits.Packed();
 }
 
@@ -168,7 +168,7 @@ describe( "the SDF world's shading state", () => {
 		const nodes = new SdfNodes();
 		const edits = new SdfDynamicEdits();
 
-		edits.Add( { Op: SdfOp.SmoothUnion, Shape: SdfShape.Sphere, Params: [ 0.5, 0, 0, 0 ], Position: [ 0, 0, 0 ], SmoothK: 0.2, Mask: 1 } );
+		edits.Add( { Op: ESdfOp.SmoothUnion, Shape: ESdfShape.Sphere, Params: [ 0.5, 0, 0, 0 ], Position: [ 0, 0, 0 ], SmoothK: 0.2, Mask: 1 } );
 		nodes.SetDynamic( edits.Packed() );
 		expect( nodes.Layered.value ).toBe( 1 );
 	} );
@@ -237,7 +237,7 @@ describe( "the hulls of the dynamic edits", () => {
 		// an intersection changes everything: no hull, but in every mask
 		const global = new SdfDynamicEdits();
 
-		global.Add( { Op: SdfOp.Intersect, Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
+		global.Add( { Op: ESdfOp.Intersect, Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
 		nodes.SetDynamic( global.Packed() );
 		proxies.Update();
 		expect( proxies.Count ).toBe( 0 );
@@ -289,7 +289,7 @@ describe( "the chunks a dynamic edit reaches", () => {
 		// an intersection reaches every chunk
 		const global = new SdfDynamicEdits();
 
-		global.Add( { Op: SdfOp.Intersect, Shape: SdfShape.Sphere, Params: [ 1, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
+		global.Add( { Op: ESdfOp.Intersect, Shape: ESdfShape.Sphere, Params: [ 1, 0, 0, 0 ], Position: [ 0, 0, 0 ] } );
 		nodes.SetDynamic( global.Packed() );
 		layer.AssignCuts();
 		expect( layer.MeshOf( "far" )!.material ).toBe( layer.CutMaterial );
