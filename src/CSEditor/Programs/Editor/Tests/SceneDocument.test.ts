@@ -1,12 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit/Source/SceneStore";
+import { ReadMapPreview, SaveMapPreview } from "../../../Modules/SceneEdit/Source/MapPreviewStore";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 import { BuildInspectorRows } from "../../../Modules/SceneEdit/Source/InspectorRows";
@@ -15,6 +16,28 @@ import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scene document storage", () => {
+	it("keeps a saved preview after an invalid replacement and rejects a redirected Saved directory", () => {
+		const root = mkdtempSync(join(tmpdir(), "cse-preview-"));
+		const unrelated = mkdtempSync(join(tmpdir(), "cse-preview-other-"));
+		const map = JSON.stringify({ version: 1, id: "training", name: "Training", description: "", entities: [] });
+		const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfoAAAAASUVORK5CYII=";
+		try {
+			expect(ReadMapPreview(root, map)).toBeUndefined();
+			expect(SaveMapPreview(root, map, png)).toBe(true);
+			expect(ReadMapPreview(root, map)).toBe(png);
+			expect(SaveMapPreview(root, map, "data:image/png;base64,bad")).toBe(false);
+			expect(ReadMapPreview(root, map)).toBe(png);
+			expect(ReadMapPreview(unrelated, map)).toBeUndefined();
+			symlinkSync(join(root, "Saved"), join(unrelated, "Saved"), "junction");
+			expect(ReadMapPreview(unrelated, map)).toBeUndefined();
+			expect(SaveMapPreview(unrelated, map, png)).toBe(false);
+			expect(readdirSync(join(root, "Saved/MapPreviews"))).toHaveLength(1);
+		} finally {
+			rmSync(unrelated, { recursive: true, force: true });
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	it("renders a map mesh at the runtime origin when the position is omitted", () => {
 		const scene = ReadMapSceneSource(JSON.stringify({
 			version: 1, id: "origin", name: "Origin", description: "",

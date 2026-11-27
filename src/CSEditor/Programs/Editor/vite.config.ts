@@ -17,6 +17,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
+import { MapPreviewLimit, ReadMapPreview, SaveMapPreview } from "../../Modules/SceneEdit/Source/MapPreviewStore.ts";
 import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
 import { IsMapModelPath } from "../../../CSEngine/Core/Source/Engine/Projects/MapModelPath.ts";
 import { ReadMapDocument } from "../../../CSEngine/Core/Source/Engine/Scenes/MapDocument.ts";
@@ -211,12 +212,43 @@ function ProjectFiles() {
 					return;
 				}
 				if (request.method !== "GET") { response.statusCode = 405; response.end(); return; }
-				const requested = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
+				const query = new URL(request.url ?? "", "http://127.0.0.1").searchParams;
+				const requested = query.get("path") ?? "";
 				const result = requested
 					? ReadSceneDocument(ProjectRoot, requested)
 					: ReadDefaultScene(ProjectRoot);
 				response.statusCode = "Error" in result ? 422 : 200;
-				response.end(JSON.stringify(result));
+				if ("Text" in result && query.has("preview")) {
+					response.setHeader("cache-control", "no-store");
+					response.end(JSON.stringify({ ...result, Preview: ReadMapPreview(ProjectRoot, result.Text) }));
+				} else response.end(JSON.stringify(result));
+			});
+			server.middlewares.use("/cse-map-preview", (request, response) => {
+				if (request.method !== "POST") { response.statusCode = 405; response.end(); return; }
+				if (request.headers["content-type"] !== "application/octet-stream") {
+					response.statusCode = 415; response.end(); return;
+				}
+				const path = new URL(request.url ?? "", "http://127.0.0.1").searchParams.get("path") ?? "";
+				const map = ReadSceneDocument(ProjectRoot, path);
+				if ("Error" in map) { response.statusCode = 422; response.end(); return; }
+				const chunks: Buffer[] = [];
+				let size = 0;
+				const limit = Math.ceil(MapPreviewLimit / 3) * 4 + "data:image/png;base64,".length;
+				request.on("data", (chunk: Buffer) => {
+					size += chunk.length;
+					if (size <= limit) chunks.push(chunk);
+					else if (!response.writableEnded) {
+						chunks.length = 0;
+						response.statusCode = 413;
+						response.end();
+					}
+				});
+				request.on("end", () => {
+					if (response.writableEnded) return;
+					const saved = SaveMapPreview(ProjectRoot, map.Text, Buffer.concat(chunks).toString("utf8"));
+					response.statusCode = saved ? 204 : 422;
+					response.end();
+				});
 			});
 			server.middlewares.use("/cse-types.json", async (_request, response) => {
 				response.setHeader("content-type", "application/json");

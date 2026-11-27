@@ -1675,7 +1675,14 @@ describe("editor shell", () => {
 			expect(preview()).toMatchObject({ path, error: "The active viewport could not capture a preview." });
 			inspector.Events.Emit("updateMapPreview", path);
 			const image = "data:image/png;base64,new";
+			const write = vi.fn(async () => new Response(null, { status: 204 }));
+			vi.stubGlobal("fetch", write);
 			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
+			inspector.Events.Emit("updateMapPreview", path);
+			inspector.Events.Emit("captureFirstMapPreview", path);
+			await flushPromises();
+			expect(write).toHaveBeenCalledTimes(1);
+			expect(write).toHaveBeenCalledWith(`/cse-map-preview?path=${encodeURIComponent(path)}`, expect.objectContaining({ method: "POST", body: image }));
 			expect(preview()).toEqual({ path, image, stats: { entities: 0, components: 0 } });
 			inspector.Events.Emit("updateMapPreview", "Content/Missing.csemap");
 			expect(preview()).toMatchObject({ path, image });
@@ -1685,11 +1692,17 @@ describe("editor shell", () => {
 			inspector.Events.Emit("sceneCommand", "preset:Static Box");
 			inspector.Events.Emit("updateMapPreview", path);
 			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
+			await flushPromises();
 			expect(preview()).toEqual({ path, image, stats: { entities: 1, components: 3 } });
+			write.mockResolvedValueOnce(new Response(null, { status: 422 }));
+			inspector.Events.Emit("updateMapPreview", path);
+			capture(Number(viewport.Properties["mapCaptureRequest"]), "data:image/png;base64,failed");
+			await flushPromises();
+			expect(preview()).toMatchObject({ path, image, error: "The map preview could not be saved." });
 			vi.stubGlobal("fetch", vi.fn(async (url: string) => {
 				const selected = new URL(url, "http://localhost").searchParams.get("path");
 				return selected === path
-					? Response.json({ Path: path, Text: text, Entities: [] })
+					? Response.json({ Path: path, Text: text, Entities: [], Preview: image })
 					: Response.json({ Error: "Map unavailable" }, { status: 404 });
 			}));
 			const browser = first.doc.Controller<Widget>("BrowserList");
@@ -1705,6 +1718,60 @@ describe("editor shell", () => {
 			expect(inspector.Properties["mapPreview"]).toBe("");
 			inspector.Events.Emit("updateMapPreview", other);
 			expect(preview()).toEqual({ path: other, error: "Open this map in the Scene viewport before updating its preview." });
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
+	it("opens a map from the empty preview and ignores superseded captures and saves", async () => {
+		const first = await Open(new KeepingBackend({}));
+		const path = "Content/First.csemap";
+		const other = "Content/Other.csemap";
+		const file = { Path: path, Text: "{}", Entities: [] };
+		const project = "C:/Moon/Moon.cseproject";
+		type Widget = { Properties: Record<string, unknown>; Events: { Emit(name: string, value: unknown): void } };
+		const pane = first.doc.Controller<Widget>("InspectorPane");
+		const browser = first.doc.Controller<Widget>("BrowserList");
+		const viewport = first.doc.Controller<Widget>("ViewportHost");
+		const peek = () => pane.Properties["mapPreview"];
+		const capture = (target: string) => pane.Events.Emit("captureFirstMapPreview", target);
+		const captureResult = () => viewport.Events.Emit("mapCapture", {
+			request: viewport.Properties["mapCaptureRequest"], image: "data:image/png;base64,image",
+		});
+		let finish!: (response: Response) => void;
+		const waiting = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+		vi.stubGlobal("fetch", waiting);
+		try {
+			first.form.ShowProject("Moon", [path, other], [], project);
+			capture("Content/Missing.csemap");
+			capture("Source/legacy.ts");
+			expect(waiting).not.toHaveBeenCalled();
+
+			capture(path);
+			const staleOpen = finish;
+			browser.Events.Emit("inspectMap", other);
+			staleOpen(Response.json(file));
+			finish(Response.json({ ...file, Path: other }));
+			await flushPromises();
+			expect(peek()).toContain(other);
+			expect(viewport.Properties["mapCaptureRequest"]).toBeFalsy();
+
+			capture(path);
+			finish(Response.json(file));
+			await flushPromises();
+			expect(viewport.Properties["mapCaptureRequest"]).toBeGreaterThan(0);
+			captureResult();
+			const staleSave = finish;
+			browser.Events.Emit("inspectMap", other);
+			finish(Response.json({ ...file, Path: other }));
+			staleSave(new Response(null, { status: 204 }));
+			await flushPromises();
+			expect(peek()).toContain(other);
+
+			capture(path);
+			captureResult();
+			first.form.ShowProject("Replacement", [path], [], "C:/Other/Other.cseproject");
+			finish(new Response(null, { status: 204 }));
+			await flushPromises();
+			expect(peek()).toBe("");
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 

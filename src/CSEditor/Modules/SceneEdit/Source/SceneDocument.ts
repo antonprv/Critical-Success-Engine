@@ -3,7 +3,7 @@
 
 import type { TextEntity } from "./SceneText";
 
-export interface SceneFile { Path: string; Text: string; Entities: TextEntity[]; }
+export interface SceneFile { Path: string; Text: string; Entities: TextEntity[]; Preview?: string; }
 
 /** The active scene's disk identity, source version and last saved editor state. */
 export class SceneDocument {
@@ -46,11 +46,22 @@ function State(value: unknown): string {
 	});
 }
 
-export async function OpenSceneDocument(path = ""): Promise<SceneFile | { Error: string; }> {
+export async function OpenSceneDocument(path = "", includePreview = false): Promise<SceneFile | { Error: string; }> {
 	try {
-		const response = await fetch(`/cse-scene.json?path=${encodeURIComponent(path)}`);
+		const response = await fetch(`/cse-scene.json?path=${encodeURIComponent(path)}${includePreview ? "&preview" : ""}`);
 		const result = await response.json() as Partial<SceneFile> & { Error?: string; };
 		if (!response.ok || typeof result.Path !== "string" || typeof result.Text !== "string" || !Array.isArray(result.Entities)) return { Error: result.Error ?? "The scene could not be opened." };
 		return result as SceneFile;
 	} catch { return { Error: "The scene could not be opened." }; }
+}
+
+export async function WriteMapPreview(path: string, image: string): Promise<boolean> {
+	try {
+		const response = await fetch(`/cse-map-preview?path=${encodeURIComponent(path)}`, {
+			method: "POST", headers: { "content-type": "application/octet-stream" }, body: image,
+		});
+		return response.status === 204;
+	} catch {
+		return false;
+	}
 }

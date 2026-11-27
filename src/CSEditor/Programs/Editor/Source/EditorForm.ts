@@ -37,7 +37,7 @@ import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
-import { OpenSceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, WriteMapPreview, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { EditorLivePoseScene } from "./EditorLivePoseScene";
 
@@ -117,6 +117,7 @@ export class EditorForm extends CSProgramForm {
 	private _content = SampleContent;
 	private _mapInspectionRequest = 0;
 	private _pendingMapCapture: { request: number; path: string } | undefined;
+	private _savingMapPreview = false;
 	private readonly _mapPreviews = new Map<string, string>();
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
@@ -287,14 +288,10 @@ export class EditorForm extends CSProgramForm {
 		for (const widget of ["BrowserList", "InspectorPane"]) {
 			this.On(widget, "updateMapPreview", (path) => this.UpdateMapPreviewInternal(String(path)));
 		}
+		this.On("InspectorPane", "captureFirstMapPreview", (path) => this.CaptureFirstMapPreviewInternal(String(path)));
 		this.On("ViewportHost", "mapCapture", (payload) => {
 			const { request, image } = payload as { request: number; image: string };
-			const pending = this._pendingMapCapture;
-			if (!pending || pending.request !== request || request !== this._mapInspectionRequest) return;
-			this._pendingMapCapture = undefined;
-			const captured = image.startsWith("data:image/png;base64,");
-			if (captured) this._mapPreviews.set(pending.path, image);
-			this.ShowMapStatsInternal(pending.path, this._session.Scene.Entities, captured ? undefined : "The active viewport could not capture a preview.");
+			void this.SaveMapCaptureInternal(request, image);
 		});
 		this.On("BrowserList", "rename", (payload) => this.RenameBrowserEntry(String(payload)));
 		this.On("BrowserList", "create", (payload) => this.CreateBrowserItem(String(payload)));
@@ -1078,10 +1075,41 @@ export class EditorForm extends CSProgramForm {
 		const request = ++this._mapInspectionRequest;
 		const pane = this.Widget<ProjectProp>("InspectorPane");
 		pane.SetProp("mapPreview", JSON.stringify({ path, loading: true }));
-		const file = await OpenSceneDocument(path);
+		const file = await OpenSceneDocument(path, true);
 		if (request !== this._mapInspectionRequest || !this._content.includes(path)) return;
 		if ("Error" in file) pane.SetProp("mapPreview", JSON.stringify({ path, error: file.Error }));
-		else this.ShowMapStatsInternal(path, path === this._sceneDocuments.Current?.Path ? this._session.Scene.Entities : file.Entities);
+		else {
+			if (file.Preview) this._mapPreviews.set(path, file.Preview);
+			else this._mapPreviews.delete(path);
+			this.ShowMapStatsInternal(path, path === this._sceneDocuments.Current?.Path ? this._session.Scene.Entities : file.Entities);
+		}
+	}
+
+	private async SaveMapCaptureInternal(request: number, image: string): Promise<void> {
+		const pending = this._pendingMapCapture;
+		if (!pending || pending.request !== request || request !== this._mapInspectionRequest) return;
+		this._pendingMapCapture = undefined;
+		if (!image.startsWith("data:image/png;base64,")) {
+			this.ShowMapStatsInternal(pending.path, this._session.Scene.Entities, "The active viewport could not capture a preview.");
+			return;
+		}
+		const project = this._browserMutationRevision;
+		this._savingMapPreview = true;
+		const saved = await WriteMapPreview(pending.path, image);
+		this._savingMapPreview = false;
+		if (project !== this._browserMutationRevision) return;
+		if (saved) this._mapPreviews.set(pending.path, image);
+		if (request === this._mapInspectionRequest) {
+			this.ShowMapStatsInternal(pending.path, this._session.Scene.Entities, saved ? undefined : "The map preview could not be saved.");
+		}
+	}
+
+	private CaptureFirstMapPreviewInternal(path: string): void {
+		if (!IsMapPath(path) || !this._content.includes(path) || this._savingMapPreview) return;
+		if (this._sceneDocuments.Current?.Path === path) {
+			this.ShowWorkspace("edit");
+			this.UpdateMapPreviewInternal(path);
+		} else void this.OpenScene(path, this._mapInspectionRequest);
 	}
 
 	private ShowMapStatsInternal(path: string, entities: readonly { Components: readonly unknown[] }[], error?: string): void {
@@ -1092,7 +1120,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private UpdateMapPreviewInternal(path: string): void {
-		if (!IsMapPath(path) || !this._content.includes(path)) return;
+		if (!IsMapPath(path) || !this._content.includes(path) || this._savingMapPreview) return;
 		const request = ++this._mapInspectionRequest;
 		this._pendingMapCapture = undefined;
 		if (this._sceneDocuments.Current?.Path !== path || this._space !== "edit") {
@@ -1412,11 +1440,15 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	/** Opens an exact source document. An unsuccessful open leaves the active scene intact. */
-	public async OpenScene(path = ""): Promise<void> {
+	public async OpenScene(path = "", captureForInspection?: number): Promise<void> {
 		if (this._sceneDocuments.Current?.Changed(this._session.Scene.Entities) && !window.confirm("This scene has unsaved changes. Discard them and open another scene?")) return;
 		await this._sceneDocuments.Open(path, () => this.StatusInternal("Opening scene..."), (result) => {
+			if (captureForInspection !== undefined && captureForInspection !== this._mapInspectionRequest) return;
 			if ("Error" in result) this.StatusInternal(result.Error);
-			else this.LoadSceneFile(result);
+			else {
+				this.LoadSceneFile(result);
+				if (captureForInspection !== undefined) this.UpdateMapPreviewInternal(path);
+			}
 		});
 	}
 

@@ -21,7 +21,7 @@ const InspectorPane = defineComponent({
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
 	},
-	emits: ["sceneCommand", "edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview"],
+	emits: ["sceneCommand", "edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -137,7 +137,12 @@ const InspectorPane = defineComponent({
 						type: "button", class: "win-button", disabled: preview.loading,
 						onClick: () => emit("updateMapPreview", preview.path),
 					}, "Update preview"),
-					preview.image && h("img", { src: preview.image, alt: "Scene preview", style: { width: "100%" } }),
+					preview.image
+						? h("img", { src: preview.image, alt: "Scene preview", style: { width: "100%", aspectRatio: "1", objectFit: "contain" } })
+						: !preview.loading && preview.stats && h("button", {
+							type: "button", class: "win-button", style: { width: "100%", aspectRatio: "1" },
+							onClick: () => emit("captureFirstMapPreview", preview.path),
+						}, "Capture first preview"),
 					(preview.loading || preview.error) && h("p", { role: "status" }, preview.error ?? "Loading map properties..."),
 				]);
 			}
