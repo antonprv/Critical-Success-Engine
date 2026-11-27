@@ -30,9 +30,9 @@ namespace CSEngine.Browser
 		public static string Start( string assemblyName )
 		{
 			_host = new ScriptHost();
-			_host.Bridge.SendSlot = depth => CallTypeScriptSlot( depth, _host.Bridge.Slots.Outgoing( depth ).Version );
-			_host.Bridge.SendFast = CallTypeScriptFast;
-			_host.Bridge.TakeTypeScriptError = TakeTypeScriptError;
+			_host.Bridge.SendSlot = depth => CallTypeScriptSlotInternal( depth, _host.Bridge.Slots.Outgoing( depth ).Version );
+			_host.Bridge.SendFast = CallTypeScriptFastInternal;
+			_host.Bridge.TakeTypeScriptError = TakeTypeScriptErrorInternal;
 			Assembly assembly = Assembly.Load( assemblyName );
 			_coordinateVersion = 1;
 			foreach ( AssemblyMetadataAttribute item in assembly.GetCustomAttributes<AssemblyMetadataAttribute>() )
@@ -81,7 +81,7 @@ namespace CSEngine.Browser
 
 		/// <summary>C# calling TypeScript, written in an outgoing slot of this version: 1, or 0 when it threw.</summary>
 		[JSImport( "CallSlot", "cse-bridge" )]
-		private static partial int CallTypeScriptSlot( int depth, int version );
+		private static partial int CallTypeScriptSlotInternal( int depth, int version );
 
 		// A hook run without commands (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
 
@@ -127,10 +127,10 @@ namespace CSEngine.Browser
 
 		/// <summary>C# calling TypeScript with its numbers in an outgoing fast slot: 1, or 0 (then TakeError).</summary>
 		[JSImport( "CallFast", "cse-bridge" )]
-		private static partial int CallTypeScriptFast( int depth );
+		private static partial int CallTypeScriptFastInternal( int depth );
 
 		[JSImport( "TakeError", "cse-bridge" )]
-		private static partial string TakeTypeScriptError();
+		private static partial string TakeTypeScriptErrorInternal();
 
 		private static ScriptHost Host => _host ?? throw new InvalidOperationException( "ScriptExports.Start was not called" );
 	}
