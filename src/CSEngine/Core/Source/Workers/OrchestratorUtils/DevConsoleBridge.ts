@@ -4,7 +4,7 @@
 import { SetPageConsole } from "../../Engine/Core/PageUi";
 import {
 	DevConsole,
-	ConsoleMode,
+	EConsoleMode,
 	type TraceCapture,
 } from "../../Engine/Diagnostics/Console/DevConsole";
 import {
@@ -178,8 +178,8 @@ export class DevConsoleBridge {
 
 		this.Console.OnChange( () => {
 			// keys held when the console opens would stay pressed in the game
-			if ( mode === ConsoleMode.Closed
-				&& this.Console.Mode !== ConsoleMode.Closed ) {
+			if ( mode === EConsoleMode.Closed
+				&& this.Console.Mode !== EConsoleMode.Closed ) {
 				releaseKeys();
 			}
 			mode = this.Console.Mode;

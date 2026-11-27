@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	Trace, TraceKind, TraceRecorder, TraceStride,
+	Trace, ETraceKind, TraceRecorder, TraceStride,
 } from "../Source/Engine/Diagnostics/Trace";
 import { PerfSamples } from "../Source/Engine/Diagnostics/PerfProbe";
 
@@ -48,13 +48,13 @@ describe( "TraceRecorder", () => {
 			["Draw", "Present", "Frame", "Draws", "Loaded"],
 		);
 		expect( Rows( trace.Events, trace.Names ) ).toEqual( [
-			[TraceKind.Span, "Draw", 1001, 2],
-			[TraceKind.Wait, "Present", 1003, 1.5],
-			[TraceKind.Frame, "Frame", 1000, 5],
-			[TraceKind.Counter, "Draws", 1005, 12],
-			[TraceKind.Mark, "Loaded", 1007, 0],
-			[TraceKind.Counter, "Draws", 1006, 13],
-			[TraceKind.Span, "Draw", 1008, 1],
+			[ETraceKind.Span, "Draw", 1001, 2],
+			[ETraceKind.Wait, "Present", 1003, 1.5],
+			[ETraceKind.Frame, "Frame", 1000, 5],
+			[ETraceKind.Counter, "Draws", 1005, 12],
+			[ETraceKind.Mark, "Loaded", 1007, 0],
+			[ETraceKind.Counter, "Draws", 1006, 13],
+			[ETraceKind.Span, "Draw", 1008, 1],
 		] );
 		expect( recorder.Recording ).toBe( false );
 		expect( recorder.Now() ).toBe( 7 );
@@ -101,9 +101,9 @@ describe( "TraceRecorder", () => {
 		const trace = recorder.Stop();
 
 		expect( Rows( trace.Events, trace.Names ) ).toEqual( [
-			[TraceKind.Wait, "gpu", 11, 5],
-			[TraceKind.Wait, "late", 18, 1],
-			[TraceKind.Wait, "state", 17, 3],
+			[ETraceKind.Wait, "gpu", 11, 5],
+			[ETraceKind.Wait, "late", 18, 1],
+			[ETraceKind.Wait, "state", 17, 3],
 		] );
 		expect( clock ).toHaveBeenCalledTimes( 3 );
 		recorder.Start();
@@ -142,8 +142,8 @@ describe( "TraceRecorder", () => {
 		const rows = Rows( trace.Events, trace.Names );
 
 		expect( rows.map( ( row ) => [row[0], row[1], row[3]] ) ).toEqual( [
-			[TraceKind.Span, "render", 2],
-			[TraceKind.Counter, "draws", 9],
+			[ETraceKind.Span, "render", 2],
+			[ETraceKind.Counter, "draws", 9],
 		] );
 		expect( rows[0]![2] ).toBe( performance.timeOrigin );
 	} );

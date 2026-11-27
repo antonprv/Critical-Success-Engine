@@ -10,7 +10,7 @@ import {
 	LinkPageUi,
 	SetPageConsole,
 } from "../Source/Engine/Core/PageUi";
-import { ConsoleMode } from "../Source/Engine/Diagnostics/Console/DevConsole";
+import { EConsoleMode } from "../Source/Engine/Diagnostics/Console/DevConsole";
 import { DecodeTrace } from "../Source/Engine/Diagnostics/CseTrace";
 import { DiagnosticsInit } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
 import {
@@ -166,10 +166,10 @@ describe( "DevConsoleBridge", () => {
 
 			expect( event.preventDefault ).toHaveBeenCalled();
 			expect( event.stopPropagation ).toHaveBeenCalled();
-			expect( bridge.Console.Mode ).toBe( ConsoleMode.Typing );
+			expect( bridge.Console.Mode ).toBe( EConsoleMode.Typing );
 			expect( release ).toHaveBeenCalledTimes( 1 );
 			page.Key( "Backquote" );
-			expect( bridge.Console.Mode ).toBe( ConsoleMode.Open );
+			expect( bridge.Console.Mode ).toBe( EConsoleMode.Open );
 			expect( release ).toHaveBeenCalledTimes( 1 );
 			for ( const extra of [
 				{ repeat: true },
@@ -181,7 +181,7 @@ describe( "DevConsoleBridge", () => {
 				page.Key( "Backquote", extra );
 			}
 			expect( page.Key( "KeyW" ).preventDefault ).not.toHaveBeenCalled();
-			expect( bridge.Console.Mode ).toBe( ConsoleMode.Open );
+			expect( bridge.Console.Mode ).toBe( EConsoleMode.Open );
 		},
 	);
 

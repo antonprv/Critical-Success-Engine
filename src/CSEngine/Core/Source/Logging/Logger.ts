@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { LogType } from "./LogType";
+import { ELogType } from "./LogType";
 import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
@@ -28,22 +28,22 @@ export class Logger {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.WriteInternal( LogType.Debug, message );
+		Logger.WriteInternal( ELogType.Debug, message );
 	}
 
 	public static LogInfo( message: string ): void {
-		Logger.WriteInternal( LogType.Info, message );
+		Logger.WriteInternal( ELogType.Info, message );
 	}
 
 	public static LogWarning( message: string ): void {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.WriteInternal( LogType.Warning, message );
+		Logger.WriteInternal( ELogType.Warning, message );
 	}
 
 	public static LogError( message: string ): void {
-		Logger.WriteInternal( LogType.Error, message );
+		Logger.WriteInternal( ELogType.Error, message );
 		// the profiler's recording keeps every error (with its stack)
 		Trace.Error( message );
 	}
@@ -57,7 +57,7 @@ export class Logger {
 			?? error.message ) : String( error );
 		const text = context ? `${ context }\n${ detail }` : detail;
 
-		Logger.WriteInternal( LogType.Error, text );
+		Logger.WriteInternal( ELogType.Error, text );
 		Trace.Error( text );
 	}
 
@@ -73,7 +73,7 @@ export class Logger {
 			return;
 		}
 		Logger.WriteInternal(
-			LogType.Debug,
+			ELogType.Debug,
 			`Set ${ propertyName } to ${ String( value ) }`,
 		);
 	}
@@ -117,27 +117,27 @@ export class Logger {
 
 	// #region Private API
 
-	private static WriteInternal( logType: LogType, message: string ): void {
+	private static WriteInternal( logType: ELogType, message: string ): void {
 		const formatted = `[${ Logger.GetCallSiteInternal() }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `
-				+ `[${ LogType[logType] }] ${ formatted }`;
+				+ `[${ ELogType[logType] }] ${ formatted }`;
 
 		if ( Logger.ToSidecar ) {
 			Logger._buffer.push( line );
 		}
 
 		switch ( logType ) {
-			case LogType.Debug:
+			case ELogType.Debug:
 				console.debug( formatted );
 				break;
-			case LogType.Info:
+			case ELogType.Info:
 				console.log( formatted );
 				break;
-			case LogType.Warning:
+			case ELogType.Warning:
 				console.warn( formatted );
 				break;
-			case LogType.Error:
+			case ELogType.Error:
 				console.error( formatted );
 				break;
 		}

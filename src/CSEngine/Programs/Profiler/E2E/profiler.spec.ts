@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EncodeTrace, type CseTraceFile } from "../../../Core/Source/Engine/Diagnostics/CseTrace.ts";
-import { TraceKind, TraceStride, type ThreadTrace } from "../../../Core/Source/Engine/Diagnostics/Trace.ts";
+import { ETraceKind, TraceStride, type ThreadTrace } from "../../../Core/Source/Engine/Diagnostics/Trace.ts";
 import { Out } from "./global-setup.ts";
 
 const shots = process.env["PROFILER_SHOTS"] ?? join(tmpdir(), "cse-profiler-shots");
@@ -14,7 +14,7 @@ let sandbox = "";
 let app: ElectronApplication;
 
 /** A thread's trace from [kind, name, start (ms), value] rows, on a clock that starts at 1000. */
-function Thread(thread: string, rows: [TraceKind, string, number, number][]): ThreadTrace {
+function Thread(thread: string, rows: [ETraceKind, string, number, number][]): ThreadTrace {
 	const names: string[] = [];
 	const events = new Float64Array(rows.length * TraceStride);
 	rows.forEach(([kind, name, start, value], i) => {
@@ -26,20 +26,20 @@ function Thread(thread: string, rows: [TraceKind, string, number, number][]): Th
 
 /** Three seconds of a game at about 500 fps: two hitches (one with a collection in it), a stall, a growing heap, an error. */
 function Recording(): CseTraceFile {
-	const render: [TraceKind, string, number, number][] = [];
-	const logic: [TraceKind, string, number, number][] = [];
+	const render: [ETraceKind, string, number, number][] = [];
+	const logic: [ETraceKind, string, number, number][] = [];
 	let at = 0;
 	for (let frame = 0; frame < 1500; frame++) {
 		const ms = frame === 400 ? 32 : frame === 1100 ? 14 : 1.8 + (frame % 7) * 0.05;
-		render.push([TraceKind.Frame, "Frame", at, ms], [TraceKind.Span, "render", at, ms * 0.6], [TraceKind.Span, "shadows", at + 0.1, ms * 0.2]);
-		logic.push([TraceKind.Span, "logic", at, ms * 0.4], [TraceKind.Span, "csharp", at + 0.05, ms * 0.15]);
-		if (frame % 50 === 0) logic.push([TraceKind.Counter, "Memory.JsHeapUsed", at, (20 + frame / 50) * 1024 * 1024]);
+		render.push([ETraceKind.Frame, "Frame", at, ms], [ETraceKind.Span, "render", at, ms * 0.6], [ETraceKind.Span, "shadows", at + 0.1, ms * 0.2]);
+		logic.push([ETraceKind.Span, "logic", at, ms * 0.4], [ETraceKind.Span, "csharp", at + 0.05, ms * 0.15]);
+		if (frame % 50 === 0) logic.push([ETraceKind.Counter, "Memory.JsHeapUsed", at, (20 + frame / 50) * 1024 * 1024]);
 		at += ms;
 	}
-	logic.push([TraceKind.Wait, "Physics", 1100 * 1.9, 8], [TraceKind.Error, "[GameLogic] boom\n    at Tick (http://127.0.0.1/assets/1a2b.js:1:200)", 900, 0]);
+	logic.push([ETraceKind.Wait, "Physics", 1100 * 1.9, 8], [ETraceKind.Error, "[GameLogic] boom\n    at Tick (http://127.0.0.1/assets/1a2b.js:1:200)", 900, 0]);
 	return {
 		Format: 1, Kind: "csetrace", Title: "Coin Hunt (e2e)", Started: 1000, Ended: 1000 + at,
-		Threads: [Thread("GameLogic", logic), Thread("Render", render), Thread("Physics", [[TraceKind.Span, "physics", 10, 1.2], [TraceKind.Span, "physics", 30, 1.1]])],
+		Threads: [Thread("GameLogic", logic), Thread("Render", render), Thread("Physics", [[ETraceKind.Span, "physics", 10, 1.2], [ETraceKind.Span, "physics", 30, 1.1]])],
 		Bookmarks: [{ At: 1000 + 1500, Name: "boss" }],
 		Host: { Gc: [{ Thread: "Render", Start: 1000 + 400 * 1.95 + 2, Ms: 6.5, Kind: "Major", HeapBefore: 60e6, HeapAfter: 31e6 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:120", Bytes: 512_000, Count: 900 }], Clock: { TraceUs: 0, EpochMs: 1000 }, Cpu: [{ Thread: "Render", Profile: { startTime: 0, endTime: 3000000, nodes: [{ id: 1, callFrame: { functionName: "Loop", url: "RenderWorker.js", lineNumber: 10, columnNumber: 2 }, children: [2] }, { id: 2, callFrame: { functionName: "Draw", url: "RenderWorker.js", lineNumber: 20, columnNumber: 4 } }], samples: [2, 2], timeDeltas: [0, 3000000] } }] },
 	};
@@ -61,7 +61,7 @@ const widget = (page: Page, name: string) => doc(page).locator(`[data-name="${na
 test("managed timers resolve their source after symbols load and remain selectable", async () => {
 	const method = "C# Physics.Wasm.PhysicsBridge:Step (double)";
 	const recording = Recording();
-	recording.Threads.push(Thread("Managed", [[TraceKind.Span, method, 10, 20]]));
+	recording.Threads.push(Thread("Managed", [[ETraceKind.Span, method, 10, 20]]));
 	const fixture = join(sandbox, "Managed.csetrace");
 	writeFileSync(fixture, EncodeTrace(recording, false));
 	const symbols = join(sandbox, "Symbols");

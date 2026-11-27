@@ -3,7 +3,7 @@
 
 import type { DiagnosticsHub } from "../DiagnosticsHub";
 import { FpsBuckets, SummarizeFrames } from "../FrameStats";
-import { TraceKind, TraceStride, type ThreadTrace } from "../Trace";
+import { ETraceKind, TraceStride, type ThreadTrace } from "../Trace";
 import type { ConsoleOutput } from "./ConsoleManager";
 
 /** What a finished recording becomes (CseTrace writes it to a file). */
@@ -40,7 +40,7 @@ export function FrameIntervals( threads: readonly ThreadTrace[] ): number[] {
 		return intervals;
 	}
 	for ( let i = 0; i < render.Events.length; i += TraceStride ) {
-		if ( render.Events[i] === TraceKind.Frame ) {
+		if ( render.Events[i] === ETraceKind.Frame ) {
 			intervals.push( render.Events[i + 3]! );
 		}
 	}

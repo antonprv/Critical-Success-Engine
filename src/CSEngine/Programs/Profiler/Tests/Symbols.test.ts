@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { EncodeTrace } from "@cse/core/Engine/Diagnostics/CseTrace";
-import { TraceKind } from "@cse/core/Engine/Diagnostics/Trace";
+import { ETraceKind } from "@cse/core/Engine/Diagnostics/Trace";
 import { ErrorTrace, TestMap } from "./Fixtures";
 import { CollectedRows, CpuRows, ErrorRows, OpenTrace, SummaryText, TimerRows } from "../Source/ProfilerModel";
 import { HumanName, SymbolTable } from "../Source/Symbols";
@@ -66,7 +66,7 @@ describe("a build's symbols", () => {
 		const resolved = ErrorRows(report, new SymbolTable(new Map([["1a2b.js.map", TestMap()]])))[0]!.Cells["Where"]!;
 		expect(resolved.split("  <  ")).toEqual(["Tick (Source/Modules/CSRender/CsrWorkerScene.ts:42:5)", "(anonymous) (Source/App.ts:7:1)", "at c (http://127.0.0.1/assets/other.js:5:5)", "at native code"]);
 		expect(SummaryText(report)).toContain("1 errors");
-		const quiet = OpenTrace(EncodeTrace({ ...ErrorTrace(), Threads: [{ Thread: "Main", Names: ["no stack"], Events: Float64Array.of(TraceKind.Error, 0, 1001, 0), Truncated: false }] }, false));
+		const quiet = OpenTrace(EncodeTrace({ ...ErrorTrace(), Threads: [{ Thread: "Main", Names: ["no stack"], Events: Float64Array.of(ETraceKind.Error, 0, 1001, 0), Truncated: false }] }, false));
 		expect(ErrorRows(quiet)[0]!.Cells["Where"]).toBe("-");
 	});
 

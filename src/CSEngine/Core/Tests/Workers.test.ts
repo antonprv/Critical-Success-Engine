@@ -1488,7 +1488,7 @@ describe( "PhysicsWorker", () => {
 describe( "RenderWorker", () => {
 	it( "correlates requests, replies and selected state while tracing", async () => {
 		const { scene } = await Start();
-		const { Trace, TraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
+		const { Trace, ETraceKind } = await import( "../Source/Engine/Diagnostics/Trace" );
 		const port = await Init();
 
 		Trace.Start();
@@ -1504,11 +1504,11 @@ describe( "RenderWorker", () => {
 		for ( let at = 0; at < trace.Events.length; at += 4 ) {
 			rows.push( [trace.Events[at], trace.Names[trace.Events[at + 1]!], trace.Events[at + 3]] );
 		}
-		expect( rows ).toContainEqual( [TraceKind.Counter, "frame.request", 1] );
-		expect( rows ).toContainEqual( [TraceKind.Counter, "frame.request", 3] );
-		expect( rows ).toContainEqual( [TraceKind.Counter, "frame.received", 1] );
-		expect( rows ).toContainEqual( [TraceKind.Counter, "frame.selected", 1] );
-		expect( rows.some( ( row ) => row[0] === TraceKind.Wait && row[1] === "frame.responses" ) ).toBe( true );
+		expect( rows ).toContainEqual( [ETraceKind.Counter, "frame.request", 1] );
+		expect( rows ).toContainEqual( [ETraceKind.Counter, "frame.request", 3] );
+		expect( rows ).toContainEqual( [ETraceKind.Counter, "frame.received", 1] );
+		expect( rows ).toContainEqual( [ETraceKind.Counter, "frame.selected", 1] );
+		expect( rows.some( ( row ) => row[0] === ETraceKind.Wait && row[1] === "frame.responses" ) ).toBe( true );
 	} );
 
 	/** The render worker on a CSRender part that hands out these fakes. */

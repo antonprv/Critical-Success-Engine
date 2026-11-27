@@ -6,7 +6,7 @@ import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { TraceKind } from "../Source/Engine/Diagnostics/Trace";
+import { ETraceKind } from "../Source/Engine/Diagnostics/Trace";
 import {
 	EncodeTrace,
 	type CseTraceFile,
@@ -35,7 +35,7 @@ it(
 				{
 					Thread: "Main",
 					Names: ["Frame"],
-					Events: new Float64Array( [TraceKind.Frame, 0, 1000, 1] ),
+					Events: new Float64Array( [ETraceKind.Frame, 0, 1000, 1] ),
 					Truncated: false,
 				},
 			], Bookmarks: [],

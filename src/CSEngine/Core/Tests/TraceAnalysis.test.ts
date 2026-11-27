@@ -10,7 +10,7 @@ import {
 	type CounterSeries,
 } from "../Source/Engine/Diagnostics/TraceAnalysis";
 import {
-	TraceKind,
+	ETraceKind,
 	TraceStride,
 	type ThreadTrace,
 } from "../Source/Engine/Diagnostics/Trace";
@@ -18,7 +18,7 @@ import {
 /** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
 function Thread(
 	thread: string,
-	rows: [TraceKind, string, number, number][],
+	rows: [ETraceKind, string, number, number][],
 	truncated = false,
 ): ThreadTrace {
 	const names: string[] = [];
@@ -199,11 +199,11 @@ describe( "TraceAnalysis", () => {
 		"reads a recording: tracks, frames, timers, counters, collections, "
 			+ "drops and their causes",
 		() => {
-			const frames: [TraceKind, string, number, number][] = Array.from(
+			const frames: [ETraceKind, string, number, number][] = Array.from(
 				{ length: 200 },
 				( _, i ) => (
 					[
-						TraceKind.Frame,
+						ETraceKind.Frame,
 						"Frame",
 						i * 2,
 						i === 50 ? 30 : i === 120 ? 12 : 2,
@@ -213,23 +213,23 @@ describe( "TraceAnalysis", () => {
 			const report = Analyze( File(
 				[
 					Thread( "GameLogic", [
-						[TraceKind.Span, "logic", 0, 1],
-						[TraceKind.Span, "csharp", 0.2, 0.5],
-						[TraceKind.Span, "logic", 2, 3],
-						[TraceKind.Mark, "Loaded", 0, 0],
-						[TraceKind.Counter, "Memory.JsHeapUsed", 0, 10],
-						[TraceKind.Wait, "Physics", 100, 20],
+						[ETraceKind.Span, "logic", 0, 1],
+						[ETraceKind.Span, "csharp", 0.2, 0.5],
+						[ETraceKind.Span, "logic", 2, 3],
+						[ETraceKind.Mark, "Loaded", 0, 0],
+						[ETraceKind.Counter, "Memory.JsHeapUsed", 0, 10],
+						[ETraceKind.Wait, "Physics", 100, 20],
 					] ),
 					Thread(
 						"Render",
 						[
 							...frames,
-							[TraceKind.Span, "render", 100, 25],
-							[TraceKind.Wait, "Gpu", 1, 0.5],
+							[ETraceKind.Span, "render", 100, 25],
+							[ETraceKind.Wait, "Gpu", 1, 0.5],
 						],
 						true,
 					),
-					Thread( "Ui", [[TraceKind.Frame, "Frame", 0, 5]] ),
+					Thread( "Ui", [[ETraceKind.Frame, "Frame", 0, 5]] ),
 				],
 				{
 					Gc: [
@@ -333,9 +333,9 @@ describe( "TraceAnalysis", () => {
 						[
 							Thread(
 								"Main",
-								[[TraceKind.Frame, "Frame", 0, 4]],
+								[[ETraceKind.Frame, "Frame", 0, 4]],
 							),
-							Thread( "Ui", [[TraceKind.Frame, "Frame", 0, 9]] ),
+							Thread( "Ui", [[ETraceKind.Frame, "Frame", 0, 9]] ),
 						],
 					),
 				).Frames[0]!.Ms,
@@ -391,9 +391,9 @@ describe( "TraceAnalysis", () => {
 		const report = Analyze( File( [
 			Thread(
 				"Render",
-				[[TraceKind.Error, "late\n    at b (x.js:1:2)", 9, 0]],
+				[[ETraceKind.Error, "late\n    at b (x.js:1:2)", 9, 0]],
 			),
-			Thread( "GameLogic", [[TraceKind.Error, "early", 3, 0]] ),
+			Thread( "GameLogic", [[ETraceKind.Error, "early", 3, 0]] ),
 		] ) );
 
 		expect( report.Errors ).toEqual( [

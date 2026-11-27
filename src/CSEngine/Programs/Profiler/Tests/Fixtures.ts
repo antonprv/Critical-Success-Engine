@@ -3,7 +3,7 @@
 
 import { SourceMapGenerator } from "source-map-js";
 import type { CseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
-import { TraceKind, TraceStride } from "@cse/core/Engine/Diagnostics/Trace";
+import { ETraceKind, TraceStride } from "@cse/core/Engine/Diagnostics/Trace";
 
 /** A Test build's map of its obfuscated chunk 1a2b.js: column 200 of line 1 is CsrWorkerScene.Tick. */
 export function TestMap(): string {
@@ -16,6 +16,6 @@ export function TestMap(): string {
 export function ErrorTrace(): CseTraceFile {
 	const names = ["[Render] frame\nError: boom\n    at a (http://127.0.0.1/assets/1a2b.js:1:200)\n    at http://127.0.0.1/assets/1a2b.js?v=1:1:301\n    at c (http://127.0.0.1/assets/other.js:5:5)\n    at native code"];
 	const events = new Float64Array(TraceStride);
-	events.set([TraceKind.Error, 0, 1010, 0]);
+	events.set([ETraceKind.Error, 0, 1010, 0]);
 	return { Format: 1, Kind: "csetrace", Title: "Game", Started: 1000, Ended: 1100, Threads: [{ Thread: "Render", Names: names, Events: events, Truncated: false }], Bookmarks: [], Host: null };
 }

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DecodeTrace } from "../Source/Engine/Diagnostics/CseTrace";
-import { TraceKind, TraceStride } from "../Source/Engine/Diagnostics/Trace";
+import { ETraceKind, TraceStride } from "../Source/Engine/Diagnostics/Trace";
 import { expect, test, UiLayer } from "./support/game";
 
 // A Test build (the "console" variant): the developer console, Unreal's, on the
@@ -154,7 +154,7 @@ test.describe( "the developer console in a Test build", () => {
 			let frames = 0;
 
 			for ( let i = 0; i < render.Events.length; i += TraceStride ) {
-				frames += render.Events[i] === TraceKind.Frame ? 1 : 0;
+				frames += render.Events[i] === ETraceKind.Frame ? 1 : 0;
 			}
 			expect( frames ).toBeGreaterThan( 20 );
 

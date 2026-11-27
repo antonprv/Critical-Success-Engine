@@ -19,7 +19,7 @@ export { FrameIntervals, type TraceCapture } from "./ConsoleTrace";
  * Unreal's console states: closed; one input line at the bottom; the log over
  * most of the screen.
  */
-export const enum ConsoleMode {
+export const enum EConsoleMode {
 	Closed = "closed",
 	Typing = "typing",
 	Open = "open",
@@ -48,7 +48,7 @@ export interface DevConsoleHost extends ConsoleTraceHost {
 export class DevConsole {
 	public readonly Manager = new ConsoleManager();
 
-	private _mode = ConsoleMode.Closed;
+	private _mode = EConsoleMode.Closed;
 
 	private readonly _lines: { Text: string; Color: string; }[] = [];
 
@@ -72,7 +72,7 @@ export class DevConsole {
 		this.Manager.LoadHistory( _host.LoadHistory?.() ?? [] );
 	}
 
-	public get Mode(): ConsoleMode {
+	public get Mode(): EConsoleMode {
 		return this._mode;
 	}
 
@@ -99,15 +99,15 @@ export class DevConsole {
 	 * closed.
 	 */
 	public Toggle(): void {
-		this.SetModeInternal( this._mode === ConsoleMode.Closed
-			? ConsoleMode.Typing
-			: this._mode === ConsoleMode.Typing
-				? ConsoleMode.Open
-				: ConsoleMode.Closed );
+		this.SetModeInternal( this._mode === EConsoleMode.Closed
+			? EConsoleMode.Typing
+			: this._mode === EConsoleMode.Typing
+				? EConsoleMode.Open
+				: EConsoleMode.Closed );
 	}
 
 	public Close(): void {
-		this.SetModeInternal( ConsoleMode.Closed );
+		this.SetModeInternal( EConsoleMode.Closed );
 	}
 
 	/**
@@ -121,7 +121,7 @@ export class DevConsole {
 		}
 		this.Manager.Execute( line, this._output );
 		this._host.SaveHistory?.( this.Manager.History );
-		if ( this._mode === ConsoleMode.Typing ) {
+		if ( this._mode === EConsoleMode.Typing ) {
 			this.Close();
 		}
 		this.ChangedInternal();
@@ -145,7 +145,7 @@ export class DevConsole {
 		return this._stats.Panels();
 	}
 
-	private SetModeInternal( mode: ConsoleMode ): void {
+	private SetModeInternal( mode: EConsoleMode ): void {
 		this._mode = mode;
 		this.ChangedInternal();
 	}
@@ -170,3 +170,6 @@ export class DevConsole {
 		}
 	}
 }
+
+/** @deprecated Use EConsoleMode. */
+export { EConsoleMode as ConsoleMode };

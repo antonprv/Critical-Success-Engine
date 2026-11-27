@@ -10,7 +10,7 @@ import type {
 import { CpuTree, type CpuTreeNode } from "./CpuSamples";
 export type { CpuTreeNode } from "./CpuSamples";
 import { SummarizeFrames, type FrameSummary } from "./FrameStats";
-import { TraceKind, TraceStride } from "./Trace";
+import { ETraceKind, TraceStride } from "./Trace";
 
 /** A span on a thread's track, in milliseconds from the recording's start. */
 export interface TimelineSpan {
@@ -368,8 +368,8 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 			const start = events[i + 2]! - origin;
 			const value = events[i + 3]!;
 
-			switch ( events[i] as TraceKind ) {
-				case TraceKind.Span: {
+			switch ( events[i] as ETraceKind ) {
+				case ETraceKind.Span: {
 					spans.push( { Name: name, Start: start, Ms: value } );
 					const key = `${ trace.Thread }\u0000${ name }`;
 					const row = timers.get( key )
@@ -390,7 +390,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 					timers.set( key, row );
 					break;
 				}
-				case TraceKind.Wait:
+				case ETraceKind.Wait:
 					waits.push(
 						{ Name: name, Start: start, Ms: value, Depth: 0 },
 					);
@@ -403,10 +403,10 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 						},
 					);
 					break;
-				case TraceKind.Frame:
+				case ETraceKind.Frame:
 					own.push( { Index: own.length, Start: start, Ms: value } );
 					break;
-				case TraceKind.Counter: {
+				case ETraceKind.Counter: {
 					const counter = series.get( name )
 						?? {
 							Thread: trace.Thread,
@@ -420,7 +420,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 					series.set( name, counter );
 					break;
 				}
-				case TraceKind.Error:
+				case ETraceKind.Error:
 					errors.push(
 						{
 							Thread: trace.Thread,
@@ -429,7 +429,7 @@ export function Analyze( file: CseTraceFile ): TraceReport {
 						},
 					);
 					break;
-				case TraceKind.Mark:
+				case ETraceKind.Mark:
 					break;
 			}
 		}

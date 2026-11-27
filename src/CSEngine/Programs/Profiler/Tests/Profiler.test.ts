@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EncodeTrace, type CseTraceFile } from "@cse/core/Engine/Diagnostics/CseTrace";
-import { TraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
+import { ETraceKind, TraceStride, type ThreadTrace } from "@cse/core/Engine/Diagnostics/Trace";
 import { Application, ProgramLook, StartProgram, type ProgramNative } from "@cse/program";
 import type {
 	DataGridController, FrameTrackController, LabelController, LineChartController, MenuController, StatusBarController, TimingViewController, CSUiDocument, UiManifest, WindowController,
@@ -23,7 +23,7 @@ const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf
 const Documents = Object.fromEntries(Manifest.Documents.map((d) => [d.Path, readFileSync(join(Content, d.Path), "utf8")]));
 
 /** A thread's trace from [kind, name, start (ms after 1000), value] rows. */
-function Thread(thread: string, rows: [TraceKind, string, number, number][]): ThreadTrace {
+function Thread(thread: string, rows: [ETraceKind, string, number, number][]): ThreadTrace {
 	const names: string[] = [];
 	const events = new Float64Array(rows.length * TraceStride);
 	rows.forEach(([kind, name, start, value], i) => {
@@ -35,12 +35,12 @@ function Thread(thread: string, rows: [TraceKind, string, number, number][]): Th
 
 /** A recording: 200 frames (two slow), the logic's work and a wait, the heap growing on, a collection. */
 function Trace(truncated = false): CseTraceFile {
-	const frames: [TraceKind, string, number, number][] = Array.from({ length: 200 }, (_, i) => [TraceKind.Frame, "Frame", i * 2, i === 50 ? 30 : i === 120 ? 12 : 2]);
-	const heap: [TraceKind, string, number, number][] = Array.from({ length: 8 }, (_, i) => [TraceKind.Counter, "Memory.JsHeapUsed", i * 50, (10 + i) * 1024 * 1024]);
-	const render = Thread("Render", [...frames, [TraceKind.Span, "render", 100, 25]]);
+	const frames: [ETraceKind, string, number, number][] = Array.from({ length: 200 }, (_, i) => [ETraceKind.Frame, "Frame", i * 2, i === 50 ? 30 : i === 120 ? 12 : 2]);
+	const heap: [ETraceKind, string, number, number][] = Array.from({ length: 8 }, (_, i) => [ETraceKind.Counter, "Memory.JsHeapUsed", i * 50, (10 + i) * 1024 * 1024]);
+	const render = Thread("Render", [...frames, [ETraceKind.Span, "render", 100, 25]]);
 	return {
 		Format: 1, Kind: "csetrace", Title: "Coin Hunt", Started: 1000, Ended: 1400,
-		Threads: [Thread("GameLogic", [[TraceKind.Span, "logic", 0, 1], [TraceKind.Span, "csharp", 0.1, 0.4], [TraceKind.Wait, "Physics", 100, 20], ...heap]), { ...render, Truncated: truncated }],
+		Threads: [Thread("GameLogic", [[ETraceKind.Span, "logic", 0, 1], [ETraceKind.Span, "csharp", 0.1, 0.4], [ETraceKind.Wait, "Physics", 100, 20], ...heap]), { ...render, Truncated: truncated }],
 		Bookmarks: [{ At: 1300, Name: "Boss" }],
 		Host: { Gc: [{ Thread: "Render", Start: 1105, Ms: 9, Kind: "Major", HeapBefore: 9 * 1024 * 1024, HeapAfter: 4 * 1024 * 1024 }], Collected: [{ Thread: "Render", Site: "Tick RenderWorker:10", Bytes: 2048, Count: 4 }] },
 	};
@@ -125,7 +125,7 @@ describe("the profiler's model", () => {
 		expect(Megabytes(1024 * 1024)).toBe("1.00");
 		const short = OpenTrace(EncodeTrace({ ...Trace(), Host: { Gc: [{ Thread: "Main", Start: 1001, Ms: 1, Kind: "Minor", HeapBefore: 0, HeapAfter: 0 }], Collected: [] } }, false));
 		expect(GcRows(short)[0]!.Warning).toBeUndefined();
-		const counts = OpenTrace(EncodeTrace({ ...Trace(), Threads: [Thread("Render", Array.from({ length: 8 }, (_, i) => [TraceKind.Counter, "Gpu.textures", i * 50, i + 1]))] }, false));
+		const counts = OpenTrace(EncodeTrace({ ...Trace(), Threads: [Thread("Render", Array.from({ length: 8 }, (_, i) => [ETraceKind.Counter, "Gpu.textures", i * 50, i + 1]))] }, false));
 		expect(LeakRows(counts)[0]!.Cells).toMatchObject({ From: "1", To: "7", PerSecond: expect.stringMatching(/^\d+\.\d\d$/u) });
 	});
 });
@@ -137,7 +137,7 @@ describe("the profiler's window: errors", () => {
 
 	it("lists the errors, and reads their stacks through a build's symbols", async () => {
 		const trace = ErrorTrace();
-		trace.Threads.push({ Thread: "Physics", Names: ["C# Physics:Step (double)"], Events: Float64Array.of(TraceKind.Span, 0, 1010, 2), Truncated: false });
+		trace.Threads.push({ Thread: "Physics", Names: ["C# Physics:Step (double)"], Events: Float64Array.of(ETraceKind.Span, 0, 1010, 2), Truncated: false });
 		const map = JSON.parse(SourceMap());
 		map.sources.push("Source/Physics.cs");
 		map.x_cseManaged = [{ Name: "Physics:Step", Parameters: 1, Source: map.sources.length - 1, Line: 12, Column: 3 }];

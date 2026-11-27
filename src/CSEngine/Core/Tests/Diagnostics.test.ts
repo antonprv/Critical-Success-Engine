@@ -7,11 +7,34 @@ import {
 } from "../Source/Engine/Diagnostics/DiagnosticsAgent";
 import { DiagnosticsHub } from "../Source/Engine/Diagnostics/DiagnosticsHub";
 import { PerfSamples } from "../Source/Engine/Diagnostics/PerfProbe";
+import * as ConsoleApi from "../Source/Engine/Diagnostics/Console/DevConsole";
+import * as TraceApi from "../Source/Engine/Diagnostics/Trace";
+import * as LogApi from "../Source/Logging/LogType";
 import {
 	Trace,
-	TraceKind,
+	ETraceKind,
 	TraceStride,
 } from "../Source/Engine/Diagnostics/Trace";
+
+it( "exports canonical diagnostics enums with stable values", () => {
+	expect( TraceApi ).toHaveProperty( "ETraceKind", {
+		Span: 0, Wait: 1, Frame: 2, Counter: 3, Mark: 4, Error: 5,
+		0: "Span", 1: "Wait", 2: "Frame", 3: "Counter", 4: "Mark", 5: "Error",
+	} );
+	expect( ConsoleApi ).toHaveProperty( "EConsoleMode", {
+		Closed: "closed", Typing: "typing", Open: "open",
+	} );
+	expect( LogApi ).toHaveProperty( "ELogType.Warning", 2 );
+	expect( LogApi ).toHaveProperty( ["ELogType", "2"], "Warning" );
+	for ( const [api, current, legacy] of [
+		[TraceApi, "ETraceKind", "TraceKind"],
+		[ConsoleApi, "EConsoleMode", "ConsoleMode"],
+		[LogApi, "ELogType", "LogType"],
+	] as const ) {
+		expect( Reflect.get( api, current ) )
+			.toBe( Reflect.get( api, legacy ) );
+	}
+} );
 
 /** A worker stand-in: what the hub posts reaches an agent attached to it. */
 function FakeWorker(): {
@@ -144,7 +167,7 @@ describe( "the diagnostics link", () => {
 				names.add( trace!.Names[trace!.Events[i + 1]!]! );
 			}
 			expect( kinds )
-				.toEqual( new Set( [TraceKind.Counter, TraceKind.Span] ) );
+				.toEqual( new Set( [ETraceKind.Counter, ETraceKind.Span] ) );
 			expect( names.has( "Entities" ) ).toBe( true );
 			expect( names.has( "logic" ) ).toBe( true );
 			// the JS heap where the runtime tells it (Node: not)

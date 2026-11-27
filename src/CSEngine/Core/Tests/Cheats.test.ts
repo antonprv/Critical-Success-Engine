@@ -12,7 +12,7 @@ import {
 import { SetPageConsole } from "../Source/Engine/Core/PageUi";
 import {
 	Trace,
-	TraceKind,
+	ETraceKind,
 	TraceStride,
 } from "../Source/Engine/Diagnostics/Trace";
 import { Logger } from "../Source/Logging/Logger";
@@ -186,7 +186,7 @@ describe( "errors in the profiler's recording", () => {
 		const errors: string[] = [];
 
 		for ( let i = 0; i < trace.Events.length; i += TraceStride ) {
-			if ( trace.Events[i] === TraceKind.Error ) {
+			if ( trace.Events[i] === ETraceKind.Error ) {
 				errors.push( trace.Names[trace.Events[i + 1]!]! );
 			}
 		}

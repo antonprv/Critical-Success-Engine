@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	ConsoleColors, ConsoleMode, DevConsole, FormatBytes, FrameIntervals,
+	ConsoleColors, EConsoleMode, DevConsole, FormatBytes, FrameIntervals,
 	MaxScrollback,
 	type DevConsoleHost, type TraceCapture,
 } from "../Source/Engine/Diagnostics/Console/DevConsole";
@@ -13,7 +13,7 @@ import type {
 } from "../Source/Engine/Diagnostics/DiagnosticsHub";
 import type { PerfSummary } from "../Source/Engine/Diagnostics/PerfProbe";
 import {
-	TraceKind,
+	ETraceKind,
 	type ThreadTrace,
 } from "../Source/Engine/Diagnostics/Trace";
 
@@ -94,13 +94,13 @@ describe( "DevConsole", () => {
 			const changed = vi.fn();
 			const stop = Console.OnChange( changed );
 
-			expect( Console.Mode ).toBe( ConsoleMode.Closed );
+			expect( Console.Mode ).toBe( EConsoleMode.Closed );
 			Console.Toggle();
-			expect( Console.Mode ).toBe( ConsoleMode.Typing );
+			expect( Console.Mode ).toBe( EConsoleMode.Typing );
 			Console.Toggle();
-			expect( Console.Mode ).toBe( ConsoleMode.Open );
+			expect( Console.Mode ).toBe( EConsoleMode.Open );
 			Console.Toggle();
-			expect( Console.Mode ).toBe( ConsoleMode.Closed );
+			expect( Console.Mode ).toBe( EConsoleMode.Closed );
 			expect( changed ).toHaveBeenCalledTimes( 3 );
 			stop();
 			Console.Toggle();
@@ -115,14 +115,14 @@ describe( "DevConsole", () => {
 
 			Console.Toggle();
 			expect( Run( "help" )[0] ).toBe( "Cmd: help" );
-			expect( Console.Mode ).toBe( ConsoleMode.Closed );
+			expect( Console.Mode ).toBe( EConsoleMode.Closed );
 			Console.Toggle();
 			Console.Toggle();
 			Run( "Trace.Status" );
-			expect( Console.Mode ).toBe( ConsoleMode.Open );
+			expect( Console.Mode ).toBe( EConsoleMode.Open );
 			// Enter on an empty line closes it
 			Console.Submit( "  " );
-			expect( Console.Mode ).toBe( ConsoleMode.Closed );
+			expect( Console.Mode ).toBe( EConsoleMode.Closed );
 		},
 	);
 
@@ -387,10 +387,10 @@ describe( "DevConsole", () => {
 
 	it( "prints an FPS chart from the frames recorded", async () => {
 		const events = new Float64Array( [
-			TraceKind.Frame, 0, 0, 1,
-			TraceKind.Frame, 0, 0, 1,
-			TraceKind.Span, 1, 0, 5,
-			TraceKind.Frame, 0, 1, 40,
+			ETraceKind.Frame, 0, 0, 1,
+			ETraceKind.Frame, 0, 0, 1,
+			ETraceKind.Span, 1, 0, 5,
+			ETraceKind.Frame, 0, 1, 40,
 		] );
 		const { Console, Run } = Make( {}, [
 			{
@@ -499,7 +499,7 @@ describe( "the console's helpers", () => {
 		const one: ThreadTrace = {
 			Thread: "Main",
 			Names: ["Frame"],
-			Events: Float64Array.of( TraceKind.Frame, 0, 0, 7 ),
+			Events: Float64Array.of( ETraceKind.Frame, 0, 0, 7 ),
 			Truncated: false,
 		};
 

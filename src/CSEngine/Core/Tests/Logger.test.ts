@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Logger } from "../Source/Logging/Logger";
-import { LogType } from "../Source/Logging/LogType";
+import { ELogType } from "../Source/Logging/LogType";
 import { SilenceConsole } from "./helpers";
 
 type Buffer = { _buffer: string[]; };
@@ -90,7 +90,7 @@ describe( "Logger", () => {
 		expect( buffer() ).toHaveLength( 4 );
 		expect( buffer()[0] )
 			.toMatch( /^\[\d{4}-.*Z\] \[Info\] \[.*\] on 127\.0\.0\.1$/ );
-		expect( LogType[LogType.Warning] ).toBe( "Warning" );
+		expect( ELogType[ELogType.Warning] ).toBe( "Warning" );
 	} );
 
 	describe( "FlushToDisk", () => {

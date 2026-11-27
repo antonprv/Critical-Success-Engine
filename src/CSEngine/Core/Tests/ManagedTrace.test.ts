@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ManagedTrace } from "../Source/Engine/Diagnostics/ManagedTrace";
-import { TraceKind, TraceRecorder } from "../Source/Engine/Diagnostics/Trace";
+import { ETraceKind, TraceRecorder } from "../Source/Engine/Diagnostics/Trace";
 
 describe( "managed calls in the profiler", () => {
 	it( "records method measures and drains the final queued call", () => {
@@ -47,7 +47,7 @@ describe( "managed calls in the profiler", () => {
 		expect( result.Names )
 			.toEqual( [ "C# Physics:Step ()", "C# Game:Update (single)" ] );
 		expect( Array.from( result.Events ) ).toEqual( [
-			TraceKind.Span, 0, 1010, 2, TraceKind.Span, 1, 1010, 2,
+			ETraceKind.Span, 0, 1010, 2, ETraceKind.Span, 1, 1010, 2,
 		] );
 		expect( clearMeasures ).toHaveBeenCalledTimes( 3 );
 		expect( clearMeasures ).not.toHaveBeenCalledWith( "mono.startRuntime" );
