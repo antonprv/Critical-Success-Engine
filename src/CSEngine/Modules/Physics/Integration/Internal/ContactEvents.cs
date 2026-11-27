@@ -108,13 +108,13 @@ namespace Physics.Internal
 					}
 					else
 					{
-						Exit( _previousPairs[ i ], events );
+						ExitInternal( _previousPairs[ i ], events );
 					}
 					i++;
 				}
 				else if ( i == _previousCount || _reported[ j ] < _previousKeys[ i ] )
 				{
-					Pair pair = Read( _reported[ j ], view );
+					Pair pair = ReadInternal( _reported[ j ], view );
 					Keep( _reported[ j ], pair );
 					events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, true ) );
 					j++;
@@ -124,11 +124,11 @@ namespace Physics.Internal
 					Pair before = _previousPairs[ i ];
 					if ( removals )
 					{
-						Pair now = Read( _reported[ j ], view );
+						Pair now = ReadInternal( _reported[ j ], view );
 						if ( now.GenerationA != before.GenerationA || now.GenerationB != before.GenerationB )
 						{
 							// The same handles, but other collidables: the old pair ended and the new one began.
-							Exit( before, events );
+							ExitInternal( before, events );
 							events.Add( new OverlapEvent( now.OwnerA, now.OwnerB, true ) );
 						}
 						before = now;
@@ -226,9 +226,9 @@ namespace Physics.Internal
 			_nextCount++;
 		}
 
-		private static void Exit( Pair pair, List<OverlapEvent> events ) => events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, false ) );
+		private static void ExitInternal( Pair pair, List<OverlapEvent> events ) => events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, false ) );
 
-		private static Pair Read( ulong key, CollidableView view )
+		private static Pair ReadInternal( ulong key, CollidableView view )
 		{
 			CollidableUserData a = view.Data( CollidableView.FromPacked( (uint)( key >> 32 ) ) );
 			CollidableUserData b = view.Data( CollidableView.FromPacked( (uint)key ) );
