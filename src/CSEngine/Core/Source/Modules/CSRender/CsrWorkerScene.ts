@@ -16,7 +16,7 @@ import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
 	CameraPose,
-	ProbeLightingSource,
+	FProbeLightingSource,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type {
 	MainToRenderMessage,
@@ -150,14 +150,14 @@ export class CsrWorkerScene implements WorkerScene {
 	}
 
 	public LoadProbeLighting?: (
-		source: ProbeLightingSource, signal: AbortSignal,
+		source: FProbeLightingSource, signal: AbortSignal,
 	) => Promise<LoadedProbeLighting>;
 
 	private _probeRequest?: AbortController;
 
 	private _probeLighting?: LoadedProbeLighting;
 
-	public SetProbeLighting( source?: ProbeLightingSource ): void {
+	public SetProbeLighting( source?: FProbeLightingSource ): void {
 		this._probeRequest?.abort();
 		delete this._probeRequest;
 		this.Csr.SetProbeLighting( undefined );

@@ -5,7 +5,7 @@ import { ESdfOp, ESdfShape, ESdfDynamicFlags, type ToSdfWorker } from "@cse/sdf"
 import { describe, expect, it } from "vitest";
 import { SdfService } from "../Source/Engine/Services/SdfService";
 import type {
-	SdfSceneSource,
+	FSdfSceneSource,
 } from "../Source/Engine/Scenes/SdfSceneCoordinates";
 
 class FakePort {
@@ -108,7 +108,7 @@ describe( "SdfService", () => {
 	it( "loads a Blender bake and streams around its authored start", () => {
 		const port = new FakePort();
 		const sdf = new SdfService( port as unknown as MessagePort );
-		const source: SdfSceneSource = {
+		const source: FSdfSceneSource = {
 			coordinateVersion: 2,
 			Start: [2, -5, 3],
 			VolumeBounds: [-2, -7, -3, 4, 6, 8],

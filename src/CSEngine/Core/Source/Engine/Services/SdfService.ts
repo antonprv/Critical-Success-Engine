@@ -25,7 +25,7 @@ import {
 	ReorientSdfParams,
 	ToWorkerEdit,
 	ToWorkerSdfScene,
-	type SdfSceneSource,
+	type FSdfSceneSource,
 } from "../Scenes/SdfSceneCoordinates";
 import {
 	BlenderToLegacyVector,
@@ -325,7 +325,7 @@ export class SdfService {
 	}
 
 	/** A scene loads: its SDF world (null: none). The edits start empty. */
-	public Load( source: SdfSceneSource | null ): void {
+	public Load( source: FSdfSceneSource | null ): void {
 		const scene = source === null ? null : ToWorkerSdfScene( source );
 
 		this.bHasWorld = scene !== null;

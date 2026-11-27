@@ -6,11 +6,11 @@ import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { UiController } from "./Ui/UiController";
 import type {
-	ChannelMessage,
-	GameLogicToUiMessage,
-	MainToUiMessage,
-	UiToGameLogicMessage,
-	UiToMainMessage,
+	FChannelMessage,
+	FGameLogicToUiMessage,
+	FMainToUiMessage,
+	FUiToGameLogicMessage,
+	FUiToMainMessage,
 } from "./Protocol/UiProtocol";
 import { EUiMsg } from "./Common/CommonEnums";
 import { WorkerScope } from "./Common/WorkerScope";
@@ -26,25 +26,25 @@ let controller: UiController | null = null;
 
 function Moved( message: { type: EUiMsg; } ): ArrayBuffer[] {
 	return message.type === EUiMsg.Channel
-		? BatchBuffers( ( message as ChannelMessage ).batch )
+		? BatchBuffers( ( message as FChannelMessage ).batch )
 		: [];
 }
 
-self.onmessage = ( event: MessageEvent<MainToUiMessage> ) => {
+self.onmessage = ( event: MessageEvent<FMainToUiMessage> ) => {
 	const message = event.data;
 
 	if ( message.type === EUiMsg.Init ) {
 		const gameLogicPort = message.gameLogicPort;
 		// a plugins' batch passed on: its buffers moved, not copied
 		const created = new UiController(
-			( m: UiToMainMessage ) => mainThread.postMessage( m, Moved( m ) ),
-			( m: UiToGameLogicMessage ) => gameLogicPort.postMessage(
+			( m: FUiToMainMessage ) => mainThread.postMessage( m, Moved( m ) ),
+			( m: FUiToGameLogicMessage ) => gameLogicPort.postMessage(
 				m,
 				Moved( m ),
 			),
 		);
 		controller = created;
-		gameLogicPort.onmessage = ( e: MessageEvent<GameLogicToUiMessage> ) => (
+		gameLogicPort.onmessage = ( e: MessageEvent<FGameLogicToUiMessage> ) => (
 			created.OnGameLogicMessage( e.data )
 		);
 	} else {

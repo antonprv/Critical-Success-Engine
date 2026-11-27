@@ -5,7 +5,7 @@ import { BatchBuffers } from "@cse/datastream";
 import { ChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
 import type { UiActions, UiStore } from "../../Ui/UiStore";
-import type { MainToUiMessage, UiToMainMessage } from "../Protocol/UiProtocol";
+import type { FMainToUiMessage, FUiToMainMessage } from "../Protocol/UiProtocol";
 import type { GameWorkers } from "./GameWorkers";
 import { EUiMsg } from "../Common/CommonEnums";
 
@@ -39,7 +39,7 @@ export class UiBridge implements UiActions {
 		store.Actions = this;
 
 		workers.UiWorker.onmessage = (
-			event: MessageEvent<UiToMainMessage>,
+			event: MessageEvent<FUiToMainMessage>,
 		) => this.OnMessageInternal( event.data );
 		// Plugins on the page (the UI host) talk to their game-side halves
 		// through the UI worker.
@@ -78,11 +78,11 @@ export class UiBridge implements UiActions {
 		} );
 	}
 
-	private SendInternal( message: MainToUiMessage ): void {
+	private SendInternal( message: FMainToUiMessage ): void {
 		this._workers.UiWorker.postMessage( message );
 	}
 
-	private OnMessageInternal( message: UiToMainMessage ): void {
+	private OnMessageInternal( message: FUiToMainMessage ): void {
 		switch ( message.type ) {
 			case EUiMsg.State:
 				this._store.ApplyPatch( message.patch );

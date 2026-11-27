@@ -10,42 +10,42 @@ import { EMenuMode, type EUiMsg } from "../Common/CommonEnums";
  * DOM events. GameLogic talks to UiWorker only.
  */
 
-export interface SceneInfo {
+export interface FSceneInfo {
 	id: string;
 	name: string;
 	description: string;
 }
 
-export interface UiLoadingState {
+export interface FUiLoadingState {
 	visible: boolean;
 	label: string;
 	fraction: number;
 }
 
-export interface UiMenuState {
+export interface FUiMenuState {
 	visible: boolean;
 	mode: EMenuMode;
-	scenes: SceneInfo[];
+	scenes: FSceneInfo[];
 	currentSceneId: string | null;
 }
 
 /** A labelled progress bar on the HUD (health, stamina...). `value` is 0..1. */
-export interface UiBar {
+export interface FUiBar {
 	id: string;
 	label: string;
 	value: number;
 }
 
-export interface UiHudState {
+export interface FUiHudState {
 	visible: boolean;
 	lines: string[];
-	bars: UiBar[];
+	bars: FUiBar[];
 }
 
-export interface UiState {
-	loading: UiLoadingState;
-	menu: UiMenuState;
-	hud: UiHudState;
+export interface FUiState {
+	loading: FUiLoadingState;
+	menu: FUiMenuState;
+	hud: FUiHudState;
 	/**
 	 * The current scene's cursor: "free" scenes don't take the mouse (Resume
 	 * doesn't ask for it, Esc pauses).
@@ -63,7 +63,7 @@ export interface UiState {
 	toasts?: string[];
 }
 
-export function CreateInitialUiState(): UiState {
+export function CreateInitialUiState(): FUiState {
 	return {
 		loading: { visible: true, label: "Starting…", fraction: 0 },
 		menu: {
@@ -79,8 +79,8 @@ export function CreateInitialUiState(): UiState {
 
 // GameLogic <-> UiWorker
 
-export type GameLogicToUiMessage =
-	| { type: EUiMsg.Scenes; scenes: SceneInfo[]; }
+export type FGameLogicToUiMessage =
+	| { type: EUiMsg.Scenes; scenes: FSceneInfo[]; }
 	| {
 		type: EUiMsg.LoadProgress;
 		sceneId: string;
@@ -90,28 +90,28 @@ export type GameLogicToUiMessage =
 	| { type: EUiMsg.LoadFinished; sceneId: string; cursor?: FCursorMode; }
 	| { type: EUiMsg.LoadFailed; sceneId: string; message: string; }
 	| { type: EUiMsg.Hud; lines: string[]; }
-	| { type: EUiMsg.Bars; bars: UiBar[]; }
+	| { type: EUiMsg.Bars; bars: FUiBar[]; }
 	| { type: EUiMsg.Toast; message: string; }
-	| ChannelMessage;
+	| FChannelMessage;
 
 /**
  * Plugins' messages on named channels, a batch of them in typed arrays (see
  * Engine/Core/Channels.ts); the UI worker passes it on between the game logic
  * worker and the page.
  */
-export type ChannelMessage = {
+export type FChannelMessage = {
 	type: EUiMsg.Channel;
 	batch: FStreamBatch;
 };
 
-export type UiToGameLogicMessage =
+export type FUiToGameLogicMessage =
 	| { type: EUiMsg.LoadScene; sceneId: string; }
 	| { type: EUiMsg.SetCapture; enabled: boolean; }
-	| ChannelMessage;
+	| FChannelMessage;
 
 // main <-> UiWorker
 
-export type MainToUiMessage =
+export type FMainToUiMessage =
 	| { type: EUiMsg.Init; gameLogicPort: MessagePort; }
 	/** document.pointerLockElement changed. */
 	| { type: EUiMsg.PointerLock; locked: boolean; }
@@ -124,11 +124,44 @@ export type MainToUiMessage =
 	| { type: EUiMsg.Resume; }
 	| { type: EUiMsg.Pause; }
 	| { type: EUiMsg.SetTouch; enabled: boolean; }
-	| ChannelMessage;
+	| FChannelMessage;
 
-export type UiToMainMessage =
-	| { type: EUiMsg.State; patch: Partial<UiState>; }
+export type FUiToMainMessage =
+	| { type: EUiMsg.State; patch: Partial<FUiState>; }
 	| { type: EUiMsg.RequestPointerLock; }
 	| { type: EUiMsg.ExitPointerLock; }
 	| { type: EUiMsg.Toast; message: string; }
-	| ChannelMessage;
+	| FChannelMessage;
+
+/** @deprecated Use FSceneInfo. */
+export type { FSceneInfo as SceneInfo };
+
+/** @deprecated Use FUiLoadingState. */
+export type { FUiLoadingState as UiLoadingState };
+
+/** @deprecated Use FUiMenuState. */
+export type { FUiMenuState as UiMenuState };
+
+/** @deprecated Use FUiBar. */
+export type { FUiBar as UiBar };
+
+/** @deprecated Use FUiHudState. */
+export type { FUiHudState as UiHudState };
+
+/** @deprecated Use FUiState. */
+export type { FUiState as UiState };
+
+/** @deprecated Use FGameLogicToUiMessage. */
+export type { FGameLogicToUiMessage as GameLogicToUiMessage };
+
+/** @deprecated Use FChannelMessage. */
+export type { FChannelMessage as ChannelMessage };
+
+/** @deprecated Use FUiToGameLogicMessage. */
+export type { FUiToGameLogicMessage as UiToGameLogicMessage };
+
+/** @deprecated Use FMainToUiMessage. */
+export type { FMainToUiMessage as MainToUiMessage };
+
+/** @deprecated Use FUiToMainMessage. */
+export type { FUiToMainMessage as UiToMainMessage };

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EMenuMode } from "../../Workers/Common/CommonEnums";
-import type { UiState } from "../../Workers/Protocol/UiProtocol";
+import type { FUiState } from "../../Workers/Protocol/UiProtocol";
 import type { DevConsole } from "../Diagnostics/Console/DevConsole";
 
 /**
@@ -13,7 +13,7 @@ import type { DevConsole } from "../Diagnostics/Console/DevConsole";
  * user gesture.
  */
 export interface IPageUi {
-	readonly State: UiState;
+	readonly State: FUiState;
 	readonly Title: string;
 	Resume(): void;
 	SelectScene( sceneId: string ): void;
@@ -42,7 +42,7 @@ export interface IPageUi {
 
 /** What the page links: its store (state + actions). */
 interface IPageStore {
-	readonly State: UiState;
+	readonly State: FUiState;
 	Actions: {
 		Resume(): void;
 		SelectScene( sceneId: string ): void;

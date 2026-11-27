@@ -7,8 +7,8 @@ import { UiController, EUiPhase } from "../Source/Workers/Ui/UiController";
 import * as ControllerApi from "../Source/Workers/Ui/UiController";
 import * as ProgressApi from "../Source/Ui/components/XpProgressVariant";
 import type {
-	UiToGameLogicMessage,
-	UiToMainMessage,
+	FUiToGameLogicMessage,
+	FUiToMainMessage,
 } from "../Source/Workers/Protocol/UiProtocol";
 import { EMenuMode, EUiMsg } from "../Source/Workers/Common/CommonEnums";
 import * as CommonEnums from "../Source/Workers/Common/CommonEnums";
@@ -96,8 +96,8 @@ it( "exports canonical UI enums for the existing values", () => {
 } );
 
 describe( "UiController (pause / loading / pointer-lock state machine)", () => {
-	let toMain: UiToMainMessage[];
-	let toGame: UiToGameLogicMessage[];
+	let toMain: FUiToMainMessage[];
+	let toGame: FUiToGameLogicMessage[];
 	let ui: UiController;
 
 	const of = <T extends { type: EUiMsg; }>( list: T[], type: EUiMsg ): T[] => (
@@ -312,8 +312,8 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 
 describe( "UiController: plugin channels", () => {
 	it( "passes channel messages both ways, untouched", () => {
-		const toMain: UiToMainMessage[] = [];
-		const toGame: UiToGameLogicMessage[] = [];
+		const toMain: FUiToMainMessage[] = [];
+		const toGame: FUiToGameLogicMessage[] = [];
 		const ui = new UiController(
 			( m ) => toMain.push( m ),
 			( m ) => toGame.push( m ),
@@ -332,8 +332,8 @@ describe( "UiController: plugin channels", () => {
 describe(
 	"UiController: scenes with a free cursor (a strategy or top-down view)",
 	() => {
-		let toMain: UiToMainMessage[];
-		let toGame: UiToGameLogicMessage[];
+		let toMain: FUiToMainMessage[];
+		let toGame: FUiToGameLogicMessage[];
 		let ui: UiController;
 		const of = <T extends { type: EUiMsg; }>(
 			list: T[],
@@ -459,8 +459,8 @@ describe(
 describe(
 	"UiController: the touch scheme plays every scene without taking the mouse",
 	() => {
-		let toMain: UiToMainMessage[];
-		let toGame: UiToGameLogicMessage[];
+		let toMain: FUiToMainMessage[];
+		let toGame: FUiToGameLogicMessage[];
 		let ui: UiController;
 		const of = <T extends { type: EUiMsg; }>(
 			list: T[],

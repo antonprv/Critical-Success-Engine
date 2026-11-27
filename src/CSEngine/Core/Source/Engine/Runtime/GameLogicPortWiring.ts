@@ -5,14 +5,14 @@ import { BatchBuffers } from "@cse/datastream";
 import { EUiMsg } from "../../Workers/Common/CommonEnums";
 import type { PhysicsToGameLogicMessage } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { RenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
+import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
 import type { GameLogicPorts } from "./GameLogicRuntime";
 
 interface PortHandlers {
 	Render( message: RenderToGameLogicMessage ): void;
 	Physics( message: PhysicsToGameLogicMessage ): void;
-	Ui( message: UiToGameLogicMessage ): void;
+	Ui( message: FUiToGameLogicMessage ): void;
 }
 
 /** Connects worker ports and sends channel batches with their transfer list. */
@@ -29,7 +29,7 @@ export function WireGameLogicPorts(
 		) => handlers.Physics( e.data );
 	}
 	ports.ui.onmessage = (
-		e: MessageEvent<UiToGameLogicMessage>,
+		e: MessageEvent<FUiToGameLogicMessage>,
 	) => handlers.Ui( e.data );
 	channels.ConnectBatched(
 		( batch ) => ports.ui.postMessage(

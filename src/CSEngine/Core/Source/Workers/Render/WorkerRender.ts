@@ -5,7 +5,7 @@ import type { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type {
 	CameraPose,
 	MeshDescriptor,
-	ProbeLightingSource,
+	FProbeLightingSource,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FlatTransform } from "../Protocol/TransformProtocol";
 import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
@@ -20,7 +20,7 @@ export interface WorkerScene {
 	readonly Perf: PerfSamples;
 	readonly GpuInfo: Record<string, unknown>;
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
-	SetProbeLighting?( source?: ProbeLightingSource ): void;
+	SetProbeLighting?( source?: FProbeLightingSource ): void;
 	SetClearColor( r: number, g: number, b: number ): void;
 	/** Camera pose in Blender world axes. */
 	PoseCamera( pose: CameraPose ): void;

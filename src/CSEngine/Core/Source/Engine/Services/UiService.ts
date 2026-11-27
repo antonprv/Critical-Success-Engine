@@ -4,9 +4,9 @@
 import { FMath } from "@cse/fastmath";
 import type { FCursorMode } from "../Core/EntityManifest";
 import type {
-	GameLogicToUiMessage,
-	SceneInfo,
-	UiBar,
+	FGameLogicToUiMessage,
+	FSceneInfo,
+	FUiBar,
 } from "../../Workers/Protocol/UiProtocol";
 import { EUiMsg } from "../../Workers/Common/CommonEnums";
 
@@ -21,7 +21,7 @@ export class UiService {
 
 	private readonly _hud = new Map<string, string>();
 
-	private readonly _bars = new Map<string, UiBar>();
+	private readonly _bars = new Map<string, FUiBar>();
 
 	private bBarsDirty = false;
 
@@ -33,11 +33,11 @@ export class UiService {
 		this._port = port;
 	}
 
-	private PostInternal( message: GameLogicToUiMessage ): void {
+	private PostInternal( message: FGameLogicToUiMessage ): void {
 		this._port.postMessage( message );
 	}
 
-	public PublishScenes( scenes: SceneInfo[] ): void {
+	public PublishScenes( scenes: FSceneInfo[] ): void {
 		this.PostInternal( { type: EUiMsg.Scenes, scenes } );
 	}
 

@@ -3,7 +3,7 @@
 
 import { EGameLogicMsg, EUiMsg } from "../../Workers/Common/CommonEnums";
 import type { InputEvent, MainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
-import type { UiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
+import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { InputService } from "../Services/InputService";
@@ -35,7 +35,7 @@ export function DispatchMainMessage(
 }
 
 export function DispatchUiMessage(
-	message: UiToGameLogicMessage, channels: Pick<ChannelHub, "Receive">,
+	message: FUiToGameLogicMessage, channels: Pick<ChannelHub, "Receive">,
 	scenes: Pick<SceneManager, "Load">,
 	input: Pick<InputService, "CapturePlayerInput">,
 ): void {

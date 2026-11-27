@@ -15,7 +15,7 @@ import type {
 	Antialiasing, MainToRenderMessage,
 } from "../Protocol/RenderProtocol";
 import type { MainToSdfMessage } from "../Protocol/SdfWorkerProtocol";
-import type { MainToUiMessage } from "../Protocol/UiProtocol";
+import type { FMainToUiMessage } from "../Protocol/UiProtocol";
 import {
 	DefaultGravity,
 	PhysicsFixedTimestepMs,
@@ -300,7 +300,7 @@ export class GameWorkers {
 	}
 
 	private InitUiInternal( gameLogicPort: MessagePort ): void {
-		const message: MainToUiMessage = { type: EUiMsg.Init, gameLogicPort };
+		const message: FMainToUiMessage = { type: EUiMsg.Init, gameLogicPort };
 		this.UiWorker.postMessage( message, [gameLogicPort] );
 	}
 

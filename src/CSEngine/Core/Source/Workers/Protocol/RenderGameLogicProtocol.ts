@@ -9,7 +9,7 @@ type Tuple3 = [number, number, number];
 /** slot, entity id, version, epoch, first raw/logical step, enabled. */
 export const PhysicsBindingStride = 7;
 
-export type ProbeLightingSource = Omit<SurfaceLightmap, "path">;
+export type FProbeLightingSource = Omit<SurfaceLightmap, "path">;
 
 export interface SurfaceLightmap {
 	manifestUrl: string;
@@ -90,7 +90,7 @@ export type GameLogicToRenderMessage =
 	| { operation: ERendOpType.ClearScene; }
 	| { operation: ERendOpType.SetVisible; entityId: number; visible: boolean; }
 	| { operation: ERendOpType.SetColor; entityId: number; color: Tuple3; }
-	| { operation: ERendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: ProbeLightingSource; }
+	| { operation: ERendOpType.SetEnvironment; clearColor: Tuple3; probeLighting?: FProbeLightingSource; }
 	| { operation: ERendOpType.Sync; token: number; shaders?: boolean; };
 
 export type RenderToGameLogicMessage =
@@ -114,3 +114,6 @@ export type RenderToGameLogicMessage =
 		physicsBindingBuffers?: ArrayBuffer[];
 	}
 	| { type: ERenderMsg.SyncAck; token: number; };
+
+/** @deprecated Use FProbeLightingSource. */
+export type { FProbeLightingSource as ProbeLightingSource };

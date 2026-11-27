@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ProbeLightingSource } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import type { SdfSceneSource } from "../Scenes/SdfSceneCoordinates";
+import type { FProbeLightingSource } from "../../Workers/Protocol/RenderGameLogicProtocol";
+import type { FSdfSceneSource } from "../Scenes/SdfSceneCoordinates";
 import type { CSInstaller } from "@cse/di";
 import type { Component, TComponentConstructor } from "./Component";
 import type { IEngineContext } from "./EngineContext";
@@ -74,7 +74,7 @@ export interface FSceneManifest {
 	gravity?: Vec3Tuple;
 	/** Background colour, 0..1 rgb. */
 	clearColor?: Vec3Tuple;
-	probeLighting?: ProbeLightingSource;
+	probeLighting?: FProbeLightingSource;
 	/**
 	 * "free": the cursor stays visible (Esc opens the menu); "locked" (the
 	 * default): the game takes the mouse.
@@ -91,7 +91,7 @@ export interface FSceneManifest {
 	 */
 	installer?: CSInstaller<IEngineContext>;
 	/** The scene's SDF world (its baked base and how it is meshed). */
-	sdf?: SdfSceneSource;
+	sdf?: FSdfSceneSource;
 	entities: FEntityManifest[];
 }
 

@@ -7,7 +7,7 @@ import {
 } from "../Math/WorldBasis";
 
 /** A scene's SDF authoring basis is independent of its entity poses. */
-export type SdfSceneSource = SdfSceneDescriptor & {
+export type FSdfSceneSource = SdfSceneDescriptor & {
 	/** 1 (default): Y up. 2: Blender, Z up. */
 	coordinateVersion?: 1 | 2;
 };
@@ -87,7 +87,7 @@ function LegacyBase( base: Base ): Base {
 /** Prepare version-1 data for the SDF client without editing the source. */
 export function ToWorkerSdfScene( {
 	coordinateVersion = 1, ...scene
-}: SdfSceneSource ): SdfSceneDescriptor {
+}: FSdfSceneSource ): SdfSceneDescriptor {
 	if ( coordinateVersion === 1 ) {
 		return scene;
 	}
@@ -115,3 +115,6 @@ export function ToWorkerSdfScene( {
 	}
 	return result;
 }
+
+/** @deprecated Use FSdfSceneSource. */
+export type { FSdfSceneSource as SdfSceneSource };

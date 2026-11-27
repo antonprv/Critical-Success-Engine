@@ -4,11 +4,11 @@
 import type { FCursorMode } from "../../Engine/Core/EntityManifest";
 import {
 	CreateInitialUiState,
-	type GameLogicToUiMessage,
-	type MainToUiMessage,
-	type UiState,
-	type UiToGameLogicMessage,
-	type UiToMainMessage,
+	type FGameLogicToUiMessage,
+	type FMainToUiMessage,
+	type FUiState,
+	type FUiToGameLogicMessage,
+	type FUiToMainMessage,
 } from "../Protocol/UiProtocol";
 import { EMenuMode, EUiMsg } from "../Common/CommonEnums";
 
@@ -36,11 +36,11 @@ export const enum EUiPhase {
  *   lock again
  */
 export class UiController {
-	private readonly _toMain: ( message: UiToMainMessage ) => void;
+	private readonly _toMain: ( message: FUiToMainMessage ) => void;
 
-	private readonly _toGameLogic: ( message: UiToGameLogicMessage ) => void;
+	private readonly _toGameLogic: ( message: FUiToGameLogicMessage ) => void;
 
-	private readonly _state: UiState = CreateInitialUiState();
+	private readonly _state: FUiState = CreateInitialUiState();
 
 	private _phase: EUiPhase = EUiPhase.Booting;
 
@@ -55,8 +55,8 @@ export class UiController {
 	private _locked = false;
 
 	public constructor(
-		toMain: ( message: UiToMainMessage ) => void,
-		toGameLogic: ( message: UiToGameLogicMessage ) => void,
+		toMain: ( message: FUiToMainMessage ) => void,
+		toGameLogic: ( message: FUiToGameLogicMessage ) => void,
 	) {
 		this._toMain = toMain;
 		this._toGameLogic = toGameLogic;
@@ -73,13 +73,13 @@ export class UiController {
 		return this._phase;
 	}
 
-	public get State(): Readonly<UiState> {
+	public get State(): Readonly<FUiState> {
 		return this._state;
 	}
 
 	//#region From GameLogic
 
-	public OnGameLogicMessage( message: GameLogicToUiMessage ): void {
+	public OnGameLogicMessage( message: FGameLogicToUiMessage ): void {
 		switch ( message.type ) {
 			case EUiMsg.Channel:
 				// a plugin's message: passed on as it is
@@ -182,7 +182,7 @@ export class UiController {
 
 	//#region From the main thread (DOM events)
 
-	public OnMainMessage( message: MainToUiMessage ): void {
+	public OnMainMessage( message: FMainToUiMessage ): void {
 		switch ( message.type ) {
 			case EUiMsg.Channel:
 				this._toGameLogic( message );
@@ -310,7 +310,7 @@ export class UiController {
 		this.PushStateInternal( { menu: this._state.menu } );
 	}
 
-	private PushStateInternal( patch: Partial<UiState> ): void {
+	private PushStateInternal( patch: Partial<FUiState> ): void {
 		this._toMain( { type: EUiMsg.State, patch } );
 	}
 }

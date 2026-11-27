@@ -4,7 +4,7 @@
 import { reactive } from "vue";
 import {
 	CreateInitialUiState,
-	type UiState,
+	type FUiState,
 } from "../Workers/Protocol/UiProtocol";
 
 /**
@@ -32,7 +32,7 @@ export interface UiActions {
  * own (see UiProtocol.ts for why the UI is split this way).
  */
 export class UiStore {
-	public readonly State: UiState = reactive( CreateInitialUiState() );
+	public readonly State: FUiState = reactive( CreateInitialUiState() );
 
 	public Actions: UiActions = {
 		Resume: () => undefined,
@@ -41,7 +41,7 @@ export class UiStore {
 		SetTouchMode: () => undefined,
 	};
 
-	public ApplyPatch( patch: Partial<UiState> ): void {
+	public ApplyPatch( patch: Partial<FUiState> ): void {
 		if ( patch.loading ) {
 			Object.assign( this.State.loading, patch.loading );
 		}
