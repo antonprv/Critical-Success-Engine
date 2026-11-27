@@ -19,7 +19,14 @@ export class SceneRegistry {
 
 	private readonly _mapComponents = new Map<string, TComponentConstructor>();
 
+	/** Standalone registries can opt into synthetic scene fixtures. */
+	public constructor( private readonly bAuthoredOnly = false ) {
+	}
+
 	public Register( scene: FSceneManifest ): this {
+		if ( this.bAuthoredOnly ) {
+			throw new Error( "Only authored maps can be loaded by the engine." );
+		}
 		if ( this._scenes.has( scene.id ) ) {
 			throw new Error( `Scene "${ scene.id }" is already registered.` );
 		}

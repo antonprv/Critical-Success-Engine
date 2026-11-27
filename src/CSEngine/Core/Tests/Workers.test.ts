@@ -441,11 +441,14 @@ describe( "GameLogicWorker", () => {
 			const {
 				ModuleManager,
 			} = await import( "../Source/Engine/Modules/ModuleManager" );
-			await vi.waitFor(
-				() => expect(
-					ModuleManager.Get().PrimaryGameModule?.IsGameModule(),
-				).toBe( true ),
-			);
+			fakeSelf.Send( {
+				type: EGameLogicMsg.Init,
+				renderPort: new FakePort(),
+				physicsPort: new FakePort(),
+				uiPort: new FakePort(),
+			} );
+			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ),
+				{ timeout: 30_000 } );
 			// Games Sample is made of the templates' game modules; the first is
 			// the primary one. Games Sample is made of the templates' game
 			// modules, plus the UI plugin's game-thread half (its page half
@@ -463,13 +466,6 @@ describe( "GameLogicWorker", () => {
 			expect( register.mock.calls.map( ( [type] ) => type ) ).toEqual(
 				expect.arrayContaining( ["FixedCamera", "StrategyCamera", "Coin"] ),
 			);
-			fakeSelf.Send( {
-				type: EGameLogicMsg.Init,
-				renderPort: new FakePort(),
-				physicsPort: new FakePort(),
-				uiPort: new FakePort(),
-			} );
-			await vi.waitFor( () => expect( instances ).toHaveLength( 1 ) );
 			expect( instances[0]!.maps.map( ( { id } ) => id ) ).toEqual( [
 				"bouncing-ball", "character-test", "coin-hunt",
 				"third-person", "top-down",

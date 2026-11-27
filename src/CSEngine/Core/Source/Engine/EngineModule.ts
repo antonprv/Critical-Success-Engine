@@ -27,7 +27,7 @@ export default class EngineModule extends ModuleInterface {
 	 * The scenes the game offers (the pause menu lists them; the first loads at
 	 * startup).
 	 */
-	public readonly Scenes = new SceneRegistry();
+	public readonly Scenes = new SceneRegistry( true );
 
 	/**
 	 * Plugin messages between this thread and the other side (the game logic

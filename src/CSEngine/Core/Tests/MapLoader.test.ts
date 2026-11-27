@@ -653,3 +653,13 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 		reset.mockRestore();
 	},
 );
+
+it( "rejects programmatic scenes in the engine map registry", async () => {
+	const { default: EngineModule } = await import( "../Source/Engine/EngineModule" );
+	const engine = new EngineModule();
+
+	expect( () => engine.Scenes.Register( MapDocument ) )
+		.toThrow( "Only authored maps can be loaded by the engine." );
+	engine.Scenes.RegisterMap( Catalog[0]! );
+	expect( engine.Scenes.SceneInfos ).toEqual( Catalog );
+} );
