@@ -1289,7 +1289,7 @@ describe( "GameWorkers and Orchestrator", () => {
 		return canvas;
 	}
 
-	it( "starts the renderer only on gameplay demand when deferred", async () => {
+	it.each( [false, true] )( "starts deferred gameplay workers (paused: %s)", async ( paused ) => {
 		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const listen = vi.spyOn( FakeWorker.prototype, "addEventListener" );
 		const workers = new CSGameWorkers( Canvas(), true, true );
@@ -1303,6 +1303,15 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( workers.PhysicsWorker ).toBeNull();
 			expect( workers.SdfWorker ).toBeNull();
 			expect( workers.AudioPlayer ).toBeNull();
+			if ( paused ) {
+				const ready = workers.FramePause.Pause();
+				for ( const [type, listener] of [...listen.mock.calls] ) {
+					if ( type === "message" ) listener( new MessageEvent( "message", {
+						data: { type: "frame-pause-ready", token: 1 },
+					} ) );
+				}
+				await ready;
+			}
 			for ( const [type, listener] of [...listen.mock.calls] ) {
 				if ( type === "message" ) {
 					listener( demand );
@@ -1314,12 +1323,81 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( workers.PhysicsWorker ).not.toBeNull();
 			expect( workers.SdfWorker ).not.toBeNull();
 			expect( workers.AudioPlayer ).not.toBeNull();
+			expect( FakeAudioContext.last.suspend ).toHaveBeenCalledTimes( paused ? 1 : 0 );
 			expect( FakeWorker.created.filter(
 				( worker ) => worker.url.pathname.endsWith( "RenderWorker.ts" ),
 			) ).toHaveLength( 1 );
 		} finally {
 			workers.Dispose();
 			listen.mockRestore();
+		}
+	} );
+
+	it( "closes reserved worker ports if gameplay never starts", async () => {
+		const { CSGameWorkers } = await import(
+			"../Source/Workers/OrchestratorUtils/GameWorkers"
+		);
+		const channels: MessageChannel[] = [];
+		const OriginalChannel = MessageChannel;
+		const search = location.search;
+		vi.stubGlobal( "MessageChannel", class extends OriginalChannel {
+			public constructor() {
+				super();
+				channels.push( this );
+				vi.spyOn( this.port2, "close" );
+			}
+		} );
+		history.replaceState( null, "", "/?physicsSnapshots=apply" );
+		try {
+			const workers = new CSGameWorkers( Canvas(), true, true );
+			expect( workers.RenderWorker ).toBeNull();
+			expect( workers.PhysicsWorker ).toBeNull();
+			workers.Dispose();
+			expect( channels ).toHaveLength( 8 );
+			const uiTransfer = ( workers.UiWorker as unknown as FakeWorker ).sent[0]!.transfer;
+			for ( const { port2 } of channels.filter( ( channel ) => !uiTransfer?.includes( channel.port2 ) ) ) {
+				expect( port2.close ).toHaveBeenCalled();
+			}
+		} finally {
+			vi.stubGlobal( "MessageChannel", OriginalChannel );
+			history.replaceState( null, "", "/" + search );
+		}
+	} );
+
+	it( "starts deferred rendering when optional gameplay modules are absent", async () => {
+		const parts = ["PhysicsPage", "SdfWorker", "AudioPage"];
+		for ( const part of parts ) {
+			vi.doMock( "virtual:cse/part/" + part, () => ( { Part: null } ) );
+		}
+		const listen = vi.spyOn( FakeWorker.prototype, "addEventListener" );
+		try {
+			const { CSGameWorkers } = await import(
+				"../Source/Workers/OrchestratorUtils/GameWorkers"
+			);
+			const workers = new CSGameWorkers( Canvas(), true, true );
+			try {
+				const listeners = [...listen.mock.calls];
+				for ( const [type, listener] of listeners ) {
+					if ( type !== "message" ) continue;
+					listener( new MessageEvent( "message", { data: {} } ) );
+				}
+				expect( workers.RenderWorker ).toBeNull();
+				for ( const [type, listener] of listeners ) {
+					if ( type !== "message" ) continue;
+					listener( new MessageEvent( "message", {
+						data: { type: "gameplay-workers-needed", sceneId: "level" },
+					} ) );
+				}
+				expect( workers.RenderWorker ).not.toBeNull();
+				expect( workers.PhysicsWorker ).toBeNull();
+				expect( workers.SdfWorker ).toBeNull();
+				expect( workers.AudioWorker ).toBeNull();
+			} finally {
+				workers.Dispose();
+			}
+		} finally {
+			listen.mockRestore();
+			for ( const part of parts ) vi.doUnmock( "virtual:cse/part/" + part );
 		}
 	} );
 

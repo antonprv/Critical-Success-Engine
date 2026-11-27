@@ -168,8 +168,9 @@ export class SceneManager {
 			if ( asset ) {
 				for ( const entity of manifest.entities ) {
 					for ( const component of entity.components ) {
+						// The authored map validator requires props on every component.
 						const pending = component.type.PrepareMapProps?.(
-							component.props ?? {}, entity.components, this._engine.Render,
+							component.props!, entity.components, this._engine.Render,
 						);
 
 						if ( pending ) {
