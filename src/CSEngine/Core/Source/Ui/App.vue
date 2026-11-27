@@ -1,12 +1,12 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { inject } from "vue";
-import type { UiStore } from "./UiStore";
+import type { CSUiStore } from "./UiStore";
 import Hud from "./components/Hud.vue";
 import LoadingOverlay from "./components/LoadingOverlay.vue";
 import PauseMenu from "./components/PauseMenu.vue";
 
-const store = inject<UiStore>("uiStore")!;
+const store = inject<CSUiStore>("uiStore")!;
 const state = store.State;
 </script>
 

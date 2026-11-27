@@ -4,7 +4,7 @@
 import { BatchBuffers } from "@cse/datastream";
 import { CSChannelHub } from "../../Engine/Core/Channels";
 import { Notify } from "quasar";
-import type { IUiActions, UiStore } from "../../Ui/UiStore";
+import type { IUiActions, CSUiStore } from "../../Ui/UiStore";
 import type { FMainToUiMessage, FUiToMainMessage } from "../Protocol/UiProtocol";
 import type { CSGameWorkers } from "./GameWorkers";
 import { EUiMsg } from "../Common/CommonEnums";
@@ -20,7 +20,7 @@ export class CSUiBridge implements IUiActions {
 
 	private readonly _canvas: HTMLCanvasElement;
 
-	private readonly _store: UiStore;
+	private readonly _store: CSUiStore;
 
 	/** The touch scheme is on: no pointer lock to ask for. */
 	private _touch = false;
@@ -30,7 +30,7 @@ export class CSUiBridge implements IUiActions {
 	public constructor(
 		workers: CSGameWorkers,
 		canvas: HTMLCanvasElement,
-		store: UiStore,
+		store: CSUiStore,
 		channels: CSChannelHub = new CSChannelHub(),
 	) {
 		this._workers = workers;

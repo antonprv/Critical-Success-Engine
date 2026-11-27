@@ -7,14 +7,14 @@ import "quasar/dist/quasar.css";
 import "./styles/theme.css";
 
 import App from "./App.vue";
-import type { UiStore } from "./UiStore";
+import type { CSUiStore } from "./UiStore";
 
 /**
  * Mounts the Vue + Quasar UI over the canvas. This is the whole main-thread UI:
  * it renders UiStore and calls `store.Actions` - all state and logic live in
  * UiWorker (see Workers/Ui/UiController.ts).
  */
-export function CreateUi( store: UiStore, mountPoint: HTMLElement ): VueApp {
+export function CreateUi( store: CSUiStore, mountPoint: HTMLElement ): VueApp {
 	const app = createApp( App );
 	app.use( Quasar, {
 		plugins: { Notify },

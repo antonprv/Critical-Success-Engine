@@ -29,7 +29,7 @@ import type {
 	IPhysicsBridgeExports,
 } from "../Source/Workers/Physics/PhysicsBridgeContract";
 import { PhysicsWorld } from "../Source/Workers/Physics/PhysicsWorld";
-import { UiController } from "../Source/Workers/Ui/UiController";
+import { CSUiController } from "../Source/Workers/Ui/UiController";
 import { MakeEngine } from "./engine";
 import { Harness } from "./Harness";
 import { BridgeView, SilenceConsole } from "./helpers";
@@ -241,7 +241,7 @@ describe( "UiController", () => {
 		"a scene that fails to load before the player ever played brings back "
 			+ "the START menu",
 		() => {
-			const ui = new UiController( () => undefined, () => undefined );
+			const ui = new CSUiController( () => undefined, () => undefined );
 			ui.OnGameLogicMessage(
 				{ type: EUiMsg.LoadFailed, sceneId: "x", message: "boom" },
 			);

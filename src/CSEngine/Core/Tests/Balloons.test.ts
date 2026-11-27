@@ -11,7 +11,7 @@ import { Notify } from "quasar";
 import { nextTick } from "vue";
 import { expect, it } from "vitest";
 import { CreateUi } from "../Source/Ui/CreateUi";
-import { UiStore } from "../Source/Ui/UiStore";
+import { CSUiStore } from "../Source/Ui/UiStore";
 
 it(
 	"toasts are XP tray balloons: bottom right, black on pale yellow",
@@ -27,7 +27,7 @@ it(
 		} );
 		const mount = document.createElement( "div" );
 		document.body.appendChild( mount );
-		CreateUi( new UiStore(), mount );
+		CreateUi( new CSUiStore(), mount );
 
 		Notify.create( { message: "Player entered Trigger Pad" } );
 		await nextTick();

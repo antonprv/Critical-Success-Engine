@@ -13,7 +13,7 @@ import { EngineModules, GameProject, InstalledPlugins } from "./Project";
 import { CreateUi } from "./Ui/CreateUi";
 import { LinkPageUi } from "./Engine/Core/PageUi";
 import { GameTitle } from "./Ui/Branding";
-import { UiStore } from "./Ui/UiStore";
+import { CSUiStore } from "./Ui/UiStore";
 import { Logger } from "./Logging/Logger";
 import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
 
@@ -34,7 +34,7 @@ uiMount.id = "ui";
 document.body.appendChild( uiMount );
 
 // Vue + Quasar take over from the static first-paint splash in index.html.
-const store = new UiStore();
+const store = new CSUiStore();
 // The page's menu and loading screen, for the plugin that draws them (the UI
 // plugin, as UI documents).
 LinkPageUi( store, GameTitle );

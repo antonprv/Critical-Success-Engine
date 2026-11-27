@@ -3,7 +3,7 @@
 
 import type { CSChannelHub } from "../Engine/Core/Channels";
 import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
-import type { UiStore } from "../Ui/UiStore";
+import type { CSUiStore } from "../Ui/UiStore";
 import type { CSDevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { CSDomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
@@ -25,7 +25,7 @@ export class Orchestrator {
 	public constructor(
 		canvas: HTMLCanvasElement,
 		devMode: boolean,
-		uiStore: UiStore,
+		uiStore: CSUiStore,
 		channels?: CSChannelHub,
 		console = false,
 	) {

@@ -706,7 +706,7 @@ describe( "AudioWorker", () => {
 	async function Start( resolve: ( id: string ) => unknown ) {
 		vi.doMock(
 			"../Source/Workers/Audio/AudioBank",
-			() => ( { AudioBank: class {
+			() => ( { CSAudioBank: class {
 				public Resolve = vi.fn(
 					( id: string ) => Promise.resolve( resolve( id ) ),
 				);
@@ -793,9 +793,9 @@ describe( "AudioBank", () => {
 			} ).OfflineAudioContext = options.offline;
 		}
 		const {
-			AudioBank,
+			CSAudioBank,
 		} = await import( "../Source/Workers/Audio/AudioBank" );
-		const bank = new AudioBank();
+		const bank = new CSAudioBank();
 		( bank as unknown as {
 			_soundUrls: Record<string, string>;
 		} )._soundUrls["coin"] = "/assets/audio/coin.wav";

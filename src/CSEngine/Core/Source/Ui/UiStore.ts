@@ -31,7 +31,7 @@ export interface IUiActions {
  * pushes whole-section patches; this store is a mirror with zero logic of its
  * own (see UiProtocol.ts for why the UI is split this way).
  */
-export class UiStore {
+export class CSUiStore {
 	public readonly State: FUiState = reactive( CreateInitialUiState() );
 
 	public Actions: IUiActions = {
@@ -59,3 +59,6 @@ export class UiStore {
 
 /** @deprecated Use IUiActions. */
 export type { IUiActions as UiActions };
+
+/** @deprecated Use CSUiStore. */
+export { CSUiStore as UiStore };

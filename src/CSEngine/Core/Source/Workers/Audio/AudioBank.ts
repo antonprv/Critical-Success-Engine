@@ -13,7 +13,7 @@ import { WorkerScope } from "../Common/WorkerScope";
  * (https://github.com/WebAudio/web-audio-api/issues/2423); elsewhere the
  * encoded bytes go to the main thread, where CSAudioPlayer decodes them once.
  */
-export class AudioBank {
+export class CSAudioBank {
 	private readonly _offlineCtor =
 		WorkerScope().OfflineAudioContext;
 
@@ -121,3 +121,6 @@ export class AudioBank {
 		}
 	}
 }
+
+/** @deprecated Use CSAudioBank. */
+export { CSAudioBank as AudioBank };

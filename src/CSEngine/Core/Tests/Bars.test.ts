@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Health } from "../Source/Examples/HealthBar";
-import { UiController } from "../Source/Workers/Ui/UiController";
+import { CSUiController } from "../Source/Workers/Ui/UiController";
 import { Harness } from "./Harness";
 import { EUiMsg, ERenderMsg } from "../Source/Workers/Common/CommonEnums";
 
@@ -24,7 +24,7 @@ describe( "HUD bars (guide 06)", () => {
 		expect( bars.at( -1 )?.bars )
 			.toEqual( [{ id: "hp", label: "HP 40/100", value: 0.4 }] );
 
-		const ui = new UiController( () => undefined, () => undefined );
+		const ui = new CSUiController( () => undefined, () => undefined );
 		ui.OnGameLogicMessage(
 			{ type: EUiMsg.Bars, bars: bars.at( -1 )!.bars },
 		);

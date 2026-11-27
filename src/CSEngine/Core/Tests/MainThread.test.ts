@@ -8,13 +8,16 @@
 // between DOM and workers, and worker creation.
 
 import * as AudioApi from "../Source/Audio/AudioPlayer";
+import * as AudioBankApi from "../Source/Workers/Audio/AudioBank";
+import * as UiStoreApi from "../Source/Ui/UiStore";
+import * as UiControllerApi from "../Source/Workers/Ui/UiController";
 import * as UiBridgeApi from "../Source/Workers/OrchestratorUtils/UiBridge";
 import { Notify } from "quasar";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { nextTick } from "vue";
 import { CSAudioPlayer } from "../Source/Audio/AudioPlayer";
 import { CreateUi } from "../Source/Ui/CreateUi";
-import { UiStore } from "../Source/Ui/UiStore";
+import { CSUiStore } from "../Source/Ui/UiStore";
 import {
 	EGameLogicMsg,
 	EInputEvtType,
@@ -224,7 +227,7 @@ describe( "UiStore", () => {
 	it(
 		"starts in the loading state and merges partial patches per section",
 		() => {
-			const store = new UiStore();
+			const store = new CSUiStore();
 			expect( store.State.loading.visible ).toBe( true );
 			expect( store.State.menu.visible ).toBe( false );
 
@@ -245,7 +248,7 @@ describe( "UiStore", () => {
 	);
 
 	it( "its default actions do nothing until a bridge takes over", () => {
-		const store = new UiStore();
+		const store = new CSUiStore();
 		expect( () => {
 			store.Actions.Resume(); store.Actions.SelectScene( "a" );
 			store.Actions.Pause(); store.Actions.SetTouchMode( true );
@@ -255,7 +258,7 @@ describe( "UiStore", () => {
 
 describe( "the Vue/Quasar UI (Windows XP look)", () => {
 	function Mount() {
-		const store = new UiStore();
+		const store = new CSUiStore();
 		const root = document.createElement( "div" );
 		document.body.appendChild( root );
 		const app = CreateUi( store, root );
@@ -555,7 +558,7 @@ describe( "UiBridge", () => {
 		const canvas = document.createElement( "canvas" );
 		document.body.appendChild( canvas );
 		const ui = new FakeWorker( new URL( "http://x/ui.js" ), {} );
-		const store = new UiStore();
+		const store = new CSUiStore();
 		const bridge = new CSUiBridge(
 			{ UiWorker: ui } as unknown as CSGameWorkers,
 			canvas,
@@ -659,7 +662,7 @@ describe( "UiBridge", () => {
 			new CSUiBridge(
 				{ UiWorker: ui } as unknown as CSGameWorkers,
 				canvas,
-				new UiStore(),
+				new CSUiStore(),
 				channels,
 			);
 			channels.Post( "ui", { op: "event" } );
@@ -1713,14 +1716,14 @@ describe( "GameWorkers and Orchestrator", () => {
 			const {
 				Orchestrator,
 			} = await import( "../Source/Workers/Orchestrator" );
-			const store = new UiStore();
+			const store = new CSUiStore();
 			const orchestrator = new Orchestrator( Canvas(), false, store );
 			expect( FakeWorker.created ).toHaveLength( 6 );
 			expect( store.Actions.constructor.name ).toBe( "UiBridge" );
 			expect( orchestrator.Console ).toBeNull();
 			// a dev build: the developer console, linked to every worker; it lets go of held keys
 			const { CSChannelHub } = await import( "../Source/Engine/Core/Channels" );
-			const dev = new Orchestrator( Canvas(), true, new UiStore(), new CSChannelHub(), true );
+			const dev = new Orchestrator( Canvas(), true, new CSUiStore(), new CSChannelHub(), true );
 
 			expect( ( await dev.Console! ).Hub.Threads ).toBe( 7 );
 			const game = FakeWorker.created.filter( ( w ) => w.url.pathname.endsWith( "GameLogicWorker.ts" ) ).at( -1 )!;
@@ -1729,7 +1732,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			expect( ( game.sent.at( -1 )!.message as { event: { kind: unknown; }; } ).event.kind ).toBe( EInputEvtType.ReleaseAll );
 			dev.Dispose();
 			// no engine channels (no plugin): the console without the game's cheats
-			const bare = new Orchestrator( Canvas(), true, new UiStore(), undefined, true );
+			const bare = new Orchestrator( Canvas(), true, new CSUiStore(), undefined, true );
 
 			expect( ( await bare.Console! ).Console.Manager.Complete( "god" ) ).toEqual( [] );
 			bare.Dispose();
@@ -1737,7 +1740,7 @@ describe( "GameWorkers and Orchestrator", () => {
 			const flags = globalThis as { __CSE_CONSOLE__?: boolean; };
 
 			flags.__CSE_CONSOLE__ = false;
-			const prod = new Orchestrator( Canvas(), false, new UiStore(), undefined, true );
+			const prod = new Orchestrator( Canvas(), false, new CSUiStore(), undefined, true );
 
 			flags.__CSE_CONSOLE__ = true;
 			expect( prod.Console ).toBeNull();
@@ -1752,7 +1755,7 @@ describe( "GameWorkers and Orchestrator", () => {
 	describe( "Orchestrator request ownership", () => {
 		async function Start() {
 			const { Orchestrator } = await import( "../Source/Workers/Orchestrator" );
-			const orchestrator = new Orchestrator( Canvas(), false, new UiStore() );
+			const orchestrator = new Orchestrator( Canvas(), false, new CSUiStore() );
 			const worker = FakeWorker.created.find( item => item.url.pathname.endsWith( "GameLogicWorker.ts" ) )!;
 			onTestFinished( () => orchestrator.Dispose() );
 
@@ -2106,4 +2109,10 @@ describe( "App.ts (page bootstrap)", () => {
 it( "keeps legacy audio and UI constructor exports", () => {
 	expect( AudioApi.AudioPlayer ).toBe( AudioApi.CSAudioPlayer );
 	expect( UiBridgeApi.UiBridge ).toBe( UiBridgeApi.CSUiBridge );
+} );
+
+it( "keeps legacy audio bank and UI state constructor exports", () => {
+	expect( AudioBankApi.AudioBank ).toBe( AudioBankApi.CSAudioBank );
+	expect( UiStoreApi.UiStore ).toBe( UiStoreApi.CSUiStore );
+	expect( UiControllerApi.UiController ).toBe( UiControllerApi.CSUiController );
 } );

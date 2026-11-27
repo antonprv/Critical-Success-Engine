@@ -35,7 +35,7 @@ export const enum EUiPhase {
  *   Esc (lock lost) -> paused menu; pick a scene -> loading -> request pointer
  *   lock again
  */
-export class UiController {
+export class CSUiController {
 	private readonly _toMain: ( message: FUiToMainMessage ) => void;
 
 	private readonly _toGameLogic: ( message: FUiToGameLogicMessage ) => void;
@@ -317,3 +317,6 @@ export class UiController {
 
 /** @deprecated Use EUiPhase. */
 export { EUiPhase as UiPhase };
+
+/** @deprecated Use CSUiController. */
+export { CSUiController as UiController };

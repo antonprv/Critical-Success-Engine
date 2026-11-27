@@ -3,7 +3,7 @@
 
 import { Logger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
-import { AudioBank } from "./Audio/AudioBank";
+import { CSAudioBank } from "./Audio/AudioBank";
 import {
 	EAudioMsg,
 	ESoundAction,
@@ -21,7 +21,7 @@ import { WorkerScope } from "./Common/WorkerScope";
 // No lazy construction needed - unlike a real-time AudioContext, AudioBank
 // never touches audio output, so there's nothing here that depends on a user
 // gesture.
-const bank = new AudioBank();
+const bank = new CSAudioBank();
 
 const mainThread = WorkerScope();
 

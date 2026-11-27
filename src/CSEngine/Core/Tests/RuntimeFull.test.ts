@@ -22,7 +22,7 @@ import {
 	ERendOpType,
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
-import { UiController } from "../Source/Workers/Ui/UiController";
+import { CSUiController } from "../Source/Workers/Ui/UiController";
 import { FakePort, Harness, tick } from "./Harness";
 import { SilenceConsole } from "./helpers";
 
@@ -736,7 +736,7 @@ describe( "UiController - the corners", () => {
 	function Controller() {
 		const toMain: unknown[] = [],
 			toGame: unknown[] = [];
-		const ui = new UiController(
+		const ui = new CSUiController(
 			( m ) => toMain.push( m ),
 			( m ) => toGame.push( m ),
 		);

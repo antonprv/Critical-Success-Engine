@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { UiController, EUiPhase } from "../Source/Workers/Ui/UiController";
+import { CSUiController, EUiPhase } from "../Source/Workers/Ui/UiController";
 import * as ControllerApi from "../Source/Workers/Ui/UiController";
 import * as ProgressApi from "../Source/Ui/components/XpProgressVariant";
 import type {
@@ -98,7 +98,7 @@ it( "exports canonical UI enums for the existing values", () => {
 describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	let toMain: FUiToMainMessage[];
 	let toGame: FUiToGameLogicMessage[];
-	let ui: UiController;
+	let ui: CSUiController;
 
 	const of = <T extends { type: EUiMsg; }>( list: T[], type: EUiMsg ): T[] => (
 		list.filter( ( m ) => m.type === type )
@@ -107,7 +107,7 @@ describe( "UiController (pause / loading / pointer-lock state machine)", () => {
 	beforeEach( () => {
 		toMain = [];
 		toGame = [];
-		ui = new UiController(
+		ui = new CSUiController(
 			( m ) => toMain.push( m ),
 			( m ) => toGame.push( m ),
 		);
@@ -314,7 +314,7 @@ describe( "UiController: plugin channels", () => {
 	it( "passes channel messages both ways, untouched", () => {
 		const toMain: FUiToMainMessage[] = [];
 		const toGame: FUiToGameLogicMessage[] = [];
-		const ui = new UiController(
+		const ui = new CSUiController(
 			( m ) => toMain.push( m ),
 			( m ) => toGame.push( m ),
 		);
@@ -334,7 +334,7 @@ describe(
 	() => {
 		let toMain: FUiToMainMessage[];
 		let toGame: FUiToGameLogicMessage[];
-		let ui: UiController;
+		let ui: CSUiController;
 		const of = <T extends { type: EUiMsg; }>(
 			list: T[],
 			type: EUiMsg,
@@ -346,7 +346,7 @@ describe(
 		beforeEach( () => {
 			toMain = [];
 			toGame = [];
-			ui = new UiController(
+			ui = new CSUiController(
 				( m ) => toMain.push( m ),
 				( m ) => toGame.push( m ),
 			);
@@ -461,7 +461,7 @@ describe(
 	() => {
 		let toMain: FUiToMainMessage[];
 		let toGame: FUiToGameLogicMessage[];
-		let ui: UiController;
+		let ui: CSUiController;
 		const of = <T extends { type: EUiMsg; }>(
 			list: T[],
 			type: EUiMsg,
@@ -472,7 +472,7 @@ describe(
 		beforeEach( () => {
 			toMain = [];
 			toGame = [];
-			ui = new UiController(
+			ui = new CSUiController(
 				( m ) => toMain.push( m ),
 				( m ) => toGame.push( m ),
 			);

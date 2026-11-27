@@ -5,7 +5,7 @@
 import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { GetPageUi, LinkPageUi } from "../Source/Engine/Core/PageUi";
-import { UiStore } from "../Source/Ui/UiStore";
+import { CSUiStore } from "../Source/Ui/UiStore";
 import { CreateUi } from "../Source/Ui/CreateUi";
 
 // Quasar's Platform reads the screen orientation, which jsdom does not
@@ -38,7 +38,7 @@ describe(
 					"../Source/Engine/Core/PageUi",
 				);
 				expect( GetPageUi() ).toBeNull();
-				const store = new UiStore();
+				const store = new CSUiStore();
 				store.Actions = {
 					Resume: vi.fn(),
 					SelectScene: vi.fn(),
@@ -76,7 +76,7 @@ describe(
 			"once documents draw the screens, the page's own menu, loading "
 			+ "screen and HUD step aside",
 			async () => {
-				const store = new UiStore();
+				const store = new CSUiStore();
 				store.State.menu.visible = true;
 				store.State.hud.lines = ["Hint"];
 				const element = document.createElement( "div" );
@@ -108,7 +108,7 @@ describe(
 			const {
 				default: EngineModule,
 			} = await import( "../Source/Engine/EngineModule" );
-			const store = new UiStore();
+			const store = new CSUiStore();
 			LinkPageUi( store, "y" );
 			expect( new EngineModule().PageUi?.State ).toBe( store.State );
 		} );
