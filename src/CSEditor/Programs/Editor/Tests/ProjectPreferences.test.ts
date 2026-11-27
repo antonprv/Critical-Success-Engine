@@ -392,19 +392,20 @@ it("serializes plugin switches and restores the host state after a rejected swit
 	expect(http).toHaveBeenCalledExactlyOnceWith("/cse-project.json");
 } );
 
-it("keeps the configured startup map selected and saves its stable ID", async () => {
+it.each(["training", "deleted"])("preserves startup map %s until a replacement is saved", async (configured) => {
 	const path = "Content/Maps/Training.csemap";
 	const other = "Content/Maps/Arena.csemap";
 	const settings = "Content/Maps.json";
 	let rejectSave = true;
-	const original = JSON.stringify({ FileVersion: 1, LoadFirst: "training", Extra: true });
+	const original = JSON.stringify({ FileVersion: 1, LoadFirst: configured, Extra: true });
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => {
 		if (init?.method === "POST") return rejectSave
 			? Response.json({ Error: "Map settings changed on disk." }, { status: 409 })
 			: Response.json({ Path: settings });
-		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [other, path, settings, GraphicsPath] });
+		if (url === "/cse-project.json") return Response.json({ Name: "Game", Content: [other, path, "Content/Maps/Broken.csemap", settings, GraphicsPath] });
 		if (url === `/cse-text?path=${encodeURIComponent(settings)}`) return new Response(original);
 		if (url === `/cse-text?path=${encodeURIComponent(GraphicsPath)}`) return Response.json(DefaultGraphics);
+		if (url.includes("Broken")) return new Response("invalid map");
 		const id = url.includes("Training") ? "training" : "arena";
 		return Response.json({ version: 1, id, name: id, description: "", entities: [] });
 	});
@@ -412,7 +413,12 @@ it("keeps the configured startup map selected and saves its stable ID", async ()
 	const { doc, preferences, dialogs } = OpenPreferences();
 	await flushPromises();
 	const first = doc.Controller<import("@cse/ui").CSComboBoxController<string>>("LoadFirst");
-	expect(first.SelectedOption?.Value).toBe("training");
+	expect(first.SelectedOption).toMatchObject({
+		Value: configured,
+		Label: configured === "training" ? path : "Missing map: deleted",
+	});
+	expect(first.Options.map(({ Value }) => Value)).toEqual(configured === "training"
+		? ["", "arena", "training"] : ["", "arena", "training", "deleted"]);
 	first.Choose(first.Options.findIndex((option) => option.Value === "arena"));
 	expect(await preferences.Save()).toBe(false);
 	expect(dialogs.Open.at(-1)?.MessageBox?.Text).toBe("Map settings changed on disk.");
