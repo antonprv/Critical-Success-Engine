@@ -432,3 +432,25 @@ it.each(["training", "deleted"])("preserves startup map %s until a replacement i
 	});
 	expect(JSON.parse(JSON.parse(String(post?.[1]?.body)).Text).Extra).toBe(true);
 });
+
+it("ignores startup map data that arrives after preferences close", async () => {
+	const map = "Content/Maps/Arena.csemap";
+	let respond!: (response: Response) => void;
+	const pending = new Promise<Response>((resolve) => { respond = resolve; });
+	const fetch = vi.fn((url: string) => url === "/cse-project.json"
+		? Promise.resolve(Response.json({ Name: "Game", Content: [map] }))
+		: pending);
+	vi.stubGlobal("fetch", fetch);
+	const loadPlugins = vi.fn();
+	const { doc, dialogs } = OpenPreferences({ LoadPlugins: loadPlugins });
+	await flushPromises();
+	expect(fetch).toHaveBeenCalledWith(`/cse-text?path=${encodeURIComponent(map)}`);
+	const first = doc.Controller<import("@cse/ui").CSComboBoxController<string>>("LoadFirst");
+	const options = [...first.Options];
+	expect(doc.Close()).toBe(true);
+	respond(Response.json({ version: 1, id: "arena", name: "Arena", description: "", entities: [] }));
+	await flushPromises();
+	expect(first.Options).toEqual(options);
+	expect(loadPlugins).not.toHaveBeenCalled();
+	expect(dialogs.Open).toHaveLength(0);
+});
