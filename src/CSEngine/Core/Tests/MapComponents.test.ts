@@ -9,11 +9,12 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { IsMapModelPath } from "../Source/Engine/Projects/MapModelPath";
 import {
-	EPhysOpType, ERendMesh, ERendOpType,
+	EPhysOpType, ERenderMsg, ERendMesh, ERendOpType,
 } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 import { FakePort } from "./Harness";
 import { RenderService } from "../Source/Engine/Services/RenderService";
+import { DispatchGameRenderMessage } from "../Source/Engine/Runtime/GameRenderMessages";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 
 it( "scales round render and physics primitives consistently", () => {
@@ -114,8 +115,15 @@ it( "uses decoded model geometry to prepare both collision modes", async () => {
 		operation: ERendOpType.LoadModelCollision, token, url,
 	} ) ) );
 	const points = [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0];
-	render.AcknowledgeModelCollision( 2, { points } );
-	render.AcknowledgeModelCollision( 1, { points } );
+	for ( const token of [2, 1] ) {
+		DispatchGameRenderMessage(
+			{ type: ERenderMsg.ModelCollision, token, result: { points } },
+			{ RenderReady: () => expect.unreachable() },
+			render,
+			{ ReturnFrameBuffer: () => expect.unreachable() },
+			{ OnFrameRequest: () => expect.unreachable() },
+		);
+	}
 
 	const engine = MakeEngine();
 	engine.world.Spawn( Ent( "Simple model collider", [
