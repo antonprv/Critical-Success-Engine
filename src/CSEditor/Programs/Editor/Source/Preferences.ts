@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EDialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type CSButtonController, type CSCheckBoxController, type CSComboBoxController, type CSListViewController, type CSSpinnerController, type CSTextBoxController, type CSUiDocument, type CSWindowController } from "@cse/ui";
-import { type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
+import { type FInputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
 import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, PreferenceFile } from "./PreferencesData";
@@ -31,7 +31,7 @@ export class Preferences {
 	private _dirty = false;
 	private _loading = false;
 	private readonly _graphics = new PreferenceFile(GraphicsPath, { ...DefaultGraphics }, CheckGraphics);
-	private readonly _inputs = new Map<string, PreferenceFile<InputManifest>>();
+	private readonly _inputs = new Map<string, PreferenceFile<FInputManifest>>();
 	private readonly _maps: PreferenceFile<FMapDocument>[] = [];
 	private _changingMap = false;
 	private _projectTab = "General";

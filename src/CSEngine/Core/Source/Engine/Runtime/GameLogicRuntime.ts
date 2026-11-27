@@ -14,13 +14,13 @@ import { InputBindings } from "../Input/InputBindings";
 import { DataAssets } from "../Data/DataAsset";
 import { MemoryBackend, SettingsStorage } from "../Storage/SettingsStorage";
 import { SettingsService } from "../Services/SettingsService";
-import type { ProjectInput } from "../Input/InputActions";
+import type { FProjectInput } from "../Input/InputActions";
 import { ChannelHub } from "../Core/Channels";
 import { CheatsService } from "../Services/CheatsService";
 import { Logger } from "../../Logging/Logger";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
 import type {
-	InputEvent,
+	FInputEvent,
 	FMainToGameLogicMessage,
 } from "../../Workers/Protocol/GameLogicProtocol";
 import type { IEngineContext, FTimeInfo } from "../Core/EngineContext";
@@ -157,7 +157,7 @@ export class GameLogicRuntime {
 		ports: GameLogicPorts,
 		registry: SceneRegistry,
 		channels: ChannelHub = new ChannelHub(),
-		input: ProjectInput = { Manifests: {}, Default: "" },
+		input: FProjectInput = { Manifests: {}, Default: "" },
 		storage: SettingsStorage = new SettingsStorage( new MemoryBackend() ),
 		data: DataAssets = DataAssets.Loaded( {} ),
 		scripts: ScriptsLoader | null = null,
@@ -344,7 +344,7 @@ export class GameLogicRuntime {
 		);
 	}
 
-	public HandleInput( event: InputEvent ): void {
+	public HandleInput( event: FInputEvent ): void {
 		if ( !this._framePause.Paused ) {
 			this._input.Handle( event );
 		}

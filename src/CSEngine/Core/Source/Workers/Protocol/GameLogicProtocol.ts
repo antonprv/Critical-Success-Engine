@@ -6,7 +6,7 @@ import type {
 	EInputEvtType as InputEvt,
 } from "../Common/CommonEnums";
 
-export type InputEvent =
+export type FInputEvent =
 	| { kind: InputEvt.KeyDown; code: string; }
 	| { kind: InputEvt.KeyUp; code: string; }
 	| {
@@ -49,7 +49,7 @@ export type FMainToGameLogicMessage =
 		/** The SDF worker (SdfClient's messages), if there is one. */
 		sdfPort?: MessagePort;
 	}
-	| { type: EGameLogicMsg.Input; event: InputEvent; }
+	| { type: EGameLogicMsg.Input; event: FInputEvent; }
 	/** Controls frame-driven hooks only; physics must be stopped separately. */
 	| { type: EGameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
@@ -67,3 +67,6 @@ export type { FMainToGameLogicMessage as MainToGameLogicMessage };
 
 /** @deprecated Use FGameLogicToMainMessage. */
 export type { FGameLogicToMainMessage as GameLogicToMainMessage };
+
+/** @deprecated Use FInputEvent. */
+export type { FInputEvent as InputEvent };

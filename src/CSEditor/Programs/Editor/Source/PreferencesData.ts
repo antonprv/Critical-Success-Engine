@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ParseInputManifest, MouseAxes, PadAxes, PadButtons, type InputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
+import { ParseInputManifest, MouseAxes, PadAxes, PadButtons, type FInputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type GraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
@@ -39,12 +39,12 @@ export class PreferenceFile<T extends object> {
 	}
 }
 
-export function InputFile(path: string): PreferenceFile<InputManifest> {
+export function InputFile(path: string): PreferenceFile<FInputManifest> {
 	return new PreferenceFile(path, { FileVersion: 1, Name: "Input", DefaultMap: "Default", ActionMaps: [{ Name: "Default", Actions: [] }] }, CheckInput);
 }
 
 /** Rejects invalid authoring rather than silently accepting a normalized runtime copy. */
-export function CheckInput(text: string): InputManifest {
+export function CheckInput(text: string): FInputManifest {
 	const manifest = ParseInputManifest(text);
 	if (!manifest.Name.trim() || manifest.ActionMaps.some((map) => !map.Name.trim() || map.Actions.some((action) => !action.Name.trim()))) throw new Error("Give each input file, map and action a name.");
 	for (const map of manifest.ActionMaps) for (const action of map.Actions) {

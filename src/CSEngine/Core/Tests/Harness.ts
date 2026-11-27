@@ -8,7 +8,7 @@
 import { SentCommands } from "./SentCommands";
 import type { DataAssets } from "../Source/Engine/Data/DataAsset";
 import type { SettingsStorage } from "../Source/Engine/Storage/SettingsStorage";
-import type { ProjectInput } from "../Source/Engine/Input/InputActions";
+import type { FProjectInput } from "../Source/Engine/Input/InputActions";
 import { GamesSampleData, HarnessInput } from "./InputFixture";
 // the scenes' games use the UI plugin (Coin Hunt's HUD)
 import "./GameUiFixture";
@@ -106,7 +106,7 @@ export class Harness {
 	public constructor(
 		registry: SceneRegistry,
 		channels?: ChannelHub,
-		input: ProjectInput = HarnessInput(),
+		input: FProjectInput = HarnessInput(),
 		storage?: SettingsStorage,
 		data: DataAssets = GamesSampleData(),
 		scripts: ScriptsLoader | null = null,

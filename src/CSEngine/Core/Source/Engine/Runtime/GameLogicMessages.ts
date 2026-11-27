@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EGameLogicMsg, EUiMsg } from "../../Workers/Common/CommonEnums";
-import type { InputEvent, FMainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
+import type { FInputEvent, FMainToGameLogicMessage } from "../../Workers/Protocol/GameLogicProtocol";
 import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { ChannelHub } from "../Core/Channels";
 import type { SceneManager } from "../Scenes/SceneManager";
@@ -10,7 +10,7 @@ import type { InputService } from "../Services/InputService";
 import type { GameFramePause } from "./GameFramePause";
 
 export function DispatchMainMessage(
-	message: FMainToGameLogicMessage, input: ( event: InputEvent ) => void,
+	message: FMainToGameLogicMessage, input: ( event: FInputEvent ) => void,
 	pause: Pick<GameFramePause, "SetPaused" | "AwaitPhysics">,
 	scenes: Pick<SceneManager, "CaptureAuthoredPoses">,
 ): void {

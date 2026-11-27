@@ -7,14 +7,14 @@ import {
 	InputBindings,
 	InputChannel,
 } from "../Source/Engine/Input/InputBindings";
-import { type InputManifest } from "../Source/Engine/Input/InputActions";
+import { type FInputManifest } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
 import {
 	MemoryBackend,
 	SettingsStorage,
 } from "../Source/Engine/Storage/SettingsStorage";
 
-const City: InputManifest = {
+const City: FInputManifest = {
 	FileVersion: 1, Name: "City", DefaultMap: "OnFoot",
 	ActionMaps: [
 		{

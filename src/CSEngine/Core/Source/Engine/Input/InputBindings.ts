@@ -5,10 +5,10 @@ import type { SettingsStorage } from "../Storage/SettingsStorage";
 import type { InputService } from "../Services/InputService";
 import {
 	TouchKindOf,
-	type ActionBinding,
-	type BindingSlot,
+	type FActionBinding,
+	type FBindingSlot,
 	type InputSystem,
-	type TouchKind,
+	type FTouchKind,
 } from "./InputActions";
 
 /**
@@ -25,34 +25,34 @@ type FromPage =
 		op: "rebind";
 		map: string;
 		action: string;
-		slot: BindingSlot;
+		slot: FBindingSlot;
 		code: string;
 	}
 	| { op: "reset"; map?: string; action?: string; }
 	| { op: "touch"; action: string; value: number; }
-	| { op: "touch-layout"; layout: TouchLayout; };
+	| { op: "touch-layout"; layout: FTouchLayout; };
 
 /**
  * Where the player put the touch controls: each one's middle, as shares of the
  * screen, by its key.
  */
-export type TouchLayout = Record<string, { X: number; Y: number; }>;
+export type FTouchLayout = Record<string, { X: number; Y: number; }>;
 
 /** What the page lists: every action of every map of the manifest in use. */
-export interface BindingsSnapshot {
+export interface FBindingsSnapshot {
 	op: "bindings";
 	manifest: string | null;
 	activeMap: string | null;
 	/** The player's touch layout for this manifest ({} : the defaults). */
-	touchLayout: TouchLayout;
+	touchLayout: FTouchLayout;
 	maps: {
 		Name: string;
 		Actions: {
 			Name: string;
 			Label: string;
 			Category: string;
-			Touch: TouchKind;
-			Binding: ActionBinding;
+			Touch: FTouchKind;
+			Binding: FActionBinding;
 		}[];
 	}[];
 }
@@ -138,13 +138,13 @@ export class InputBindings {
 	}
 
 	/** Every manifest's touch layout as kept (a broken entry reads as none). */
-	private LayoutsInternal(): Record<string, TouchLayout> {
+	private LayoutsInternal(): Record<string, FTouchLayout> {
 		const kept: unknown = this._storage.Get( "TouchLayout", {} );
 
 		return typeof kept === "object"
 			&& kept !== null
 			&& !Array.isArray( kept )
-			? kept as Record<string, TouchLayout>
+			? kept as Record<string, FTouchLayout>
 			: {};
 	}
 
@@ -152,7 +152,7 @@ export class InputBindings {
 		this._storage.Set( "Input", this._system.Save() as never );
 	}
 
-	private SnapshotInternal(): BindingsSnapshot {
+	private SnapshotInternal(): FBindingsSnapshot {
 		const id = this._system.ActiveManifest;
 		const manifest = id === null
 			? undefined
@@ -173,3 +173,9 @@ export class InputBindings {
 		};
 	}
 }
+
+/** @deprecated Use FTouchLayout. */
+export type { FTouchLayout as TouchLayout };
+
+/** @deprecated Use FBindingsSnapshot. */
+export type { FBindingsSnapshot as BindingsSnapshot };

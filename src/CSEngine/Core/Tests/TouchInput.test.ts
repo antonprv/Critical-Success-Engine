@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ParseInputManifest,
 	TouchKindOf,
-	type InputManifest,
+	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
@@ -62,7 +62,7 @@ describe( "touch kinds in input manifests", () => {
 } );
 
 describe( "InputService: actions pressed from the screen", () => {
-	const Manifest: InputManifest = {
+	const Manifest: FInputManifest = {
 		FileVersion: 1,
 		Name: "M",
 		DefaultMap: "Main",

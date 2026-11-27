@@ -16,7 +16,7 @@ import type {
 	GameWorkers,
 } from "../Source/Workers/OrchestratorUtils/GameWorkers";
 import type {
-	InputEvent,
+	FInputEvent,
 } from "../Source/Workers/Protocol/GameLogicProtocol";
 import { TestProjectInput } from "./InputFixture";
 
@@ -44,7 +44,7 @@ it(
 		} ) );
 		const message = sent.at( -1 ) as {
 			type: EGameLogicMsg;
-			event: InputEvent;
+			event: FInputEvent;
 		};
 
 		expect( message ).toEqual( {

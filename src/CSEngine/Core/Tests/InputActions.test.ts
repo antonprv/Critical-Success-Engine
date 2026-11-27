@@ -8,8 +8,8 @@ import {
 	PadAxes,
 	PadButtons,
 	ParseInputManifest,
-	type ActionDefinition,
-	type InputManifest,
+	type FActionDefinition,
+	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
@@ -19,7 +19,7 @@ const A = (
 	keys: [string, string],
 	Gamepad = "",
 	Category = "Movement",
-): ActionDefinition => ( {
+): FActionDefinition => ( {
 	Name,
 	Label: Name,
 	Category,
@@ -27,7 +27,7 @@ const A = (
 } );
 
 /** A game with two action maps: on foot, and in a car (as in GTA). */
-const City: InputManifest = {
+const City: FInputManifest = {
 	FileVersion: 1, Name: "City", DefaultMap: "OnFoot",
 	ActionMaps: [
 		{
@@ -48,7 +48,7 @@ const City: InputManifest = {
 		},
 	],
 };
-const Arena: InputManifest = {
+const Arena: FInputManifest = {
 	FileVersion: 1,
 	Name: "Arena",
 	DefaultMap: "Main",
@@ -528,7 +528,7 @@ describe(
 			+ "(keys and stick), never longer than 1",
 			() => {
 				const input = new InputService();
-				const moves: InputManifest = {
+				const moves: FInputManifest = {
 					FileVersion: 1,
 					Name: "M",
 					DefaultMap: "Main",

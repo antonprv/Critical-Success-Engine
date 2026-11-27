@@ -4,14 +4,14 @@
 import { expect, it } from "vitest";
 import {
 	MouseAxes,
-	type InputManifest,
+	type FInputManifest,
 } from "../Source/Engine/Input/InputActions";
 import { InputService } from "../Source/Engine/Services/InputService";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 
 function Service(): InputService {
 	const input = new InputService();
-	const manifest: InputManifest = {
+	const manifest: FInputManifest = {
 		FileVersion: 1,
 		Name: "Mouse",
 		DefaultMap: "Main",

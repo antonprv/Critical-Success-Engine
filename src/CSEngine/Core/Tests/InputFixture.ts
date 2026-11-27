@@ -6,9 +6,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
 	ParseInputManifest,
-	type ActionDefinition,
-	type InputManifest,
-	type ProjectInput,
+	type FActionDefinition,
+	type FInputManifest,
+	type FProjectInput,
 } from "../Source/Engine/Input/InputActions";
 import { ParseProject } from "../Source/Engine/Projects/ProjectDescriptor";
 
@@ -16,7 +16,7 @@ const A = (
 	Name: string,
 	Keyboard: [string, string],
 	Gamepad: string,
-): ActionDefinition => ( {
+): FActionDefinition => ( {
 	Name,
 	Label: Name,
 	Category: "",
@@ -28,7 +28,7 @@ const A = (
  * usual bindings: the controls the unit tests of those components play with. A
  * test fixture - the engine itself has no actions; projects define theirs.
  */
-export const TestInput: InputManifest = {
+export const TestInput: FInputManifest = {
 	FileVersion: 1, Name: "Tests", DefaultMap: "Main",
 	ActionMaps: [{
 		Name: "Main",
@@ -57,7 +57,7 @@ export const TestInput: InputManifest = {
 	}],
 };
 
-export const TestProjectInput: ProjectInput = {
+export const TestProjectInput: FProjectInput = {
 	Manifests: { Tests: TestInput },
 	Default: "Tests",
 };
@@ -67,7 +67,7 @@ export const TestProjectInput: ProjectInput = {
  * scenes switch to theirs) and the test fixture as the default (test scenes
  * that name none get it - the rule for any scene that names none).
  */
-export function HarnessInput(): ProjectInput {
+export function HarnessInput(): FProjectInput {
 	return {
 		Manifests: { ...GamesSampleInput().Manifests, Tests: TestInput },
 		Default: "Tests",
@@ -103,7 +103,7 @@ export function GamesSampleData(): DataAssets {
 }
 
 /** Games Sample's input manifests, read from disk as the build reads them. */
-export function GamesSampleInput(): ProjectInput {
+export function GamesSampleInput(): FProjectInput {
 	const file = resolve( "Samples/GamesSample.cseproject" );
 	const project = ParseProject( readFileSync( file, "utf8" ) );
 	const manifests = Object.fromEntries(

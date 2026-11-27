@@ -2,7 +2,7 @@
 <script lang="ts">
 import { computed, defineComponent, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { CodeFromLabel, EnglishKey } from "@cse/ui";
-import { PadAxes, PadButtons, type ActionDefinition } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
+import { PadAxes, PadButtons, type FActionDefinition } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import { InputMapsModel, type BindingRow, type InputDraft } from "../Source/InputMapsModel";
 import PreferenceText from "./PreferenceText.vue";
 import PreferenceButton from "./PreferenceButton.vue";
@@ -20,7 +20,7 @@ export default defineComponent({
 		const model = shallowRef(reactive(new InputMapsModel([])));
 		const filter = ref(""); const eventFilter = ref("");
 		const renaming = ref("");
-		const rename = (action: ActionDefinition): void => {
+		const rename = (action: FActionDefinition): void => {
 			renaming.value = renaming.value === key(action) ? "" : key(action);
 			if (renaming.value) {
 				void nextTick(() => {
@@ -30,7 +30,7 @@ export default defineComponent({
 				});
 			}
 		};
-		let recording: { action: ActionDefinition; row: BindingRow; } | null = null;
+		let recording: { action: FActionDefinition; row: BindingRow; } | null = null;
 		let frame = 0;
 		const keys = new WeakMap<object, string>(); let nextKey = 0;
 		const key = (value: object): string => { let id = keys.get(value); if (!id) { id = String(++nextKey); keys.set(value, id); } return id; };
@@ -57,7 +57,7 @@ export default defineComponent({
 			}
 			return codes;
 		};
-		const record = (action: ActionDefinition, row: BindingRow): void => {
+		const record = (action: FActionDefinition, row: BindingRow): void => {
 			cancel(); recording = { action, row }; say(`Press a key, mouse or gamepad button for ${action.Name}. Escape cancels.`);
 			const held = new Set(pressedPads());
 			const poll = (): void => {

@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import type { InputSnapshot } from "@cse/scripting";
 import { EInputEvtType } from "../../Workers/Common/CommonEnums";
-import type { InputEvent } from "../../Workers/Protocol/GameLogicProtocol";
+import type { FInputEvent } from "../../Workers/Protocol/GameLogicProtocol";
 import {
 	InputSystem,
 	MouseAxes,
@@ -103,7 +103,7 @@ export class InputService {
 		}
 	}
 
-	public Handle( event: InputEvent ): void {
+	public Handle( event: FInputEvent ): void {
 		switch ( event.kind ) {
 			case EInputEvtType.KeyDown:
 				this.PressInternal( event.code );

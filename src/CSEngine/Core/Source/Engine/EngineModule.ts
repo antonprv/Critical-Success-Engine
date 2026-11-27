@@ -13,7 +13,7 @@ import {
 import type { CSInstaller } from "@cse/di";
 import { ChannelHub } from "./Core/Channels";
 import type { IEngineContext } from "./Core/EngineContext";
-import type { ProjectInput } from "./Input/InputActions";
+import type { FProjectInput } from "./Input/InputActions";
 import { GetPageUi, type IPageUi } from "./Core/PageUi";
 import { ModuleInterface } from "./Modules/ModuleManager";
 import { SceneRegistry } from "./Scenes/SceneRegistry";
@@ -57,7 +57,7 @@ export default class EngineModule extends ModuleInterface {
 	 * The project's input manifests (its actions and bindings) and the one in
 	 * use at start.
 	 */
-	public readonly ProjectInput: ProjectInput = {
+	public readonly ProjectInput: FProjectInput = {
 		Manifests: InputManifests,
 		Default: DefaultInputManifest,
 	};

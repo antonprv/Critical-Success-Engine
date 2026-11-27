@@ -42,7 +42,7 @@ export const MouseAxes: readonly string[] = [
 	"Mouse:Wheel+",
 ];
 
-export interface ActionBinding {
+export interface FActionBinding {
 	/** Main and spare key or mouse button; "" binds nothing. */
 	Keyboard: [string, string];
 	Gamepad: string;
@@ -51,31 +51,31 @@ export interface ActionBinding {
 }
 
 /** Which on-screen control presses an action in the touch scheme. */
-export type TouchKind = "MoveStick" | "LookStick" | "Button" | "None";
-const TouchKinds: readonly TouchKind[] = [
+export type FTouchKind = "MoveStick" | "LookStick" | "Button" | "None";
+const TouchKinds: readonly FTouchKind[] = [
 	"MoveStick",
 	"LookStick",
 	"Button",
 	"None",
 ];
 
-export interface ActionDefinition {
+export interface FActionDefinition {
 	Name: string;
 	Label: string;
 	/** Where the settings list it ("Movement", "Camera", a game's own...). */
 	Category: string;
-	Default: ActionBinding;
+	Default: FActionBinding;
 	/**
 	 * Its on-screen control; omitted: Move* actions the movement stick, Look*
 	 * the look stick, the rest a button.
 	 */
-	Touch?: TouchKind;
+	Touch?: FTouchKind;
 }
 
 /**
  * The on-screen control of an action (its Touch, or the default by its name).
  */
-export function TouchKindOf( action: ActionDefinition ): TouchKind {
+export function TouchKindOf( action: FActionDefinition ): FTouchKind {
 	if ( action.Touch ) {
 		return action.Touch;
 	}
@@ -85,20 +85,20 @@ export function TouchKindOf( action: ActionDefinition ): TouchKind {
 	return action.Name.startsWith( "Look" ) ? "LookStick" : "Button";
 }
 
-export interface ActionMapDefinition {
+export interface FActionMapDefinition {
 	Name: string;
-	Actions: ActionDefinition[];
+	Actions: FActionDefinition[];
 }
 
-export interface InputManifest {
+export interface FInputManifest {
 	FileVersion: number;
 	Name: string;
 	/** The action map in force when the manifest comes into use. */
 	DefaultMap: string;
-	ActionMaps: ActionMapDefinition[];
+	ActionMaps: FActionMapDefinition[];
 }
 
-export type BindingSlot = "KeyboardPrimary" | "KeyboardSecondary" | "Gamepad";
+export type FBindingSlot = "KeyboardPrimary" | "KeyboardSecondary" | "Gamepad";
 
 export const InputManifestFileVersion = 1;
 
@@ -118,7 +118,7 @@ const Text = (
 	fallback: string,
 ): string => ( typeof value === "string" ? value : fallback );
 
-function ReadAction( raw: unknown, map: string ): ActionDefinition {
+function ReadAction( raw: unknown, map: string ): FActionDefinition {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
 		throw new ManifestError( `an action in "${ map }" has no Name` );
 	}
@@ -143,7 +143,7 @@ function ReadAction( raw: unknown, map: string ): ActionDefinition {
 		);
 	}
 
-	if ( touch !== undefined && !TouchKinds.includes( touch as TouchKind ) ) {
+	if ( touch !== undefined && !TouchKinds.includes( touch as FTouchKind ) ) {
 		throw new ManifestError(
 			`"${ name }" in "${ map }" has Touch "${ String( touch ) }" `
 				+ `(${ TouchKinds.slice( 0, 3 ).join( ", " ) } or None)`,
@@ -159,11 +159,11 @@ function ReadAction( raw: unknown, map: string ): ActionDefinition {
 				? {}
 				: { Additional: [...additional as string[]] } ),
 		},
-		...( touch === undefined ? {} : { Touch: touch as TouchKind } ),
+		...( touch === undefined ? {} : { Touch: touch as FTouchKind } ),
 	};
 }
 
-function ReadMap( raw: unknown ): ActionMapDefinition {
+function ReadMap( raw: unknown ): FActionMapDefinition {
 	if ( !IsObject( raw ) || typeof raw["Name"] !== "string" ) {
 		throw new ManifestError( "an action map has no Name" );
 	}
@@ -188,7 +188,7 @@ function ReadMap( raw: unknown ): ActionMapDefinition {
  * Reads an input manifest; throws "Not an input manifest: ..." with what is
  * wrong.
  */
-export function ParseInputManifest( text: string ): InputManifest {
+export function ParseInputManifest( text: string ): FInputManifest {
 	let raw: unknown;
 
 	try {
@@ -242,7 +242,7 @@ export function ParseInputManifest( text: string ): InputManifest {
 
 //#endregion
 
-const Copy = ( binding: ActionBinding ): ActionBinding => ( {
+const Copy = ( binding: FActionBinding ): FActionBinding => ( {
 	Keyboard: [binding.Keyboard[0], binding.Keyboard[1]],
 	Gamepad: binding.Gamepad,
 	...( binding.Additional === undefined
@@ -258,15 +258,15 @@ const NoCodes: readonly string[] = [];
  * player's).
  */
 export class InputMap {
-	private readonly _bindings = new Map<string, ActionBinding>();
+	private readonly _bindings = new Map<string, FActionBinding>();
 
 	public constructor(
-		public readonly Actions: readonly ActionDefinition[] = [],
+		public readonly Actions: readonly FActionDefinition[] = [],
 	) {
 		this.Reset();
 	}
 
-	public Binding( name: string ): ActionBinding | undefined {
+	public Binding( name: string ): FActionBinding | undefined {
 		const binding = this._bindings.get( name );
 
 		return binding && Copy( binding );
@@ -300,7 +300,7 @@ export class InputMap {
 	private readonly _codes = new Map<string, readonly string[]>();
 
 	/** Binds a slot of an action ("" leaves it empty). */
-	public Rebind( name: string, slot: BindingSlot, code: string ): void {
+	public Rebind( name: string, slot: FBindingSlot, code: string ): void {
 		const binding = this._bindings.get( name );
 
 		if ( !binding ) {
@@ -325,7 +325,7 @@ export class InputMap {
 		}
 	}
 
-	public Save(): Record<string, ActionBinding> {
+	public Save(): Record<string, FActionBinding> {
 		return Object.fromEntries(
 			[...this._bindings].map(
 				( [name, binding] ) => [name, Copy( binding )],
@@ -337,7 +337,7 @@ export class InputMap {
 	 * Takes saved bindings back; unknown actions and broken entries are
 	 * skipped.
 	 */
-	public Load( saved: Record<string, ActionBinding> ): void {
+	public Load( saved: Record<string, FActionBinding> ): void {
 		for ( const [name, binding] of Object.entries( saved ) ) {
 			const valid = this._bindings.has( name )
 			&& Array.isArray( binding?.Keyboard )
@@ -363,8 +363,8 @@ export class InputMap {
  * A project's input manifests by Id, and the one in use at start (what the
  * build hands the engine).
  */
-export interface ProjectInput {
-	Manifests: Record<string, InputManifest>;
+export interface FProjectInput {
+	Manifests: Record<string, FInputManifest>;
 	Default: string;
 }
 
@@ -373,7 +373,7 @@ export interface ProjectInput {
  * map in force (level 2).
  */
 export class InputSystem {
-	private readonly _manifests = new Map<string, InputManifest>();
+	private readonly _manifests = new Map<string, FInputManifest>();
 
 	/**
 	 * Every map of every manifest, made once: the player's rebinding outlives
@@ -403,7 +403,7 @@ export class InputSystem {
 	}
 
 	/** A registered manifest (what a controls screen lists). */
-	public ManifestOf( id: string ): InputManifest | undefined {
+	public ManifestOf( id: string ): FInputManifest | undefined {
 		return this._manifests.get( id );
 	}
 
@@ -421,7 +421,7 @@ export class InputSystem {
 	private _current: InputMap | null = null;
 
 	/** Takes the project's manifests and puts its default one in use. */
-	public Install( project: ProjectInput ): void {
+	public Install( project: FProjectInput ): void {
 		for ( const [id, manifest] of Object.entries( project.Manifests ) ) {
 			this.Register( id, manifest );
 		}
@@ -432,7 +432,7 @@ export class InputSystem {
 	}
 
 	/** Adds (or replaces) a manifest of the project. */
-	public Register( id: string, manifest: InputManifest ): void {
+	public Register( id: string, manifest: FInputManifest ): void {
 		this._manifests.set( id, manifest );
 		this._current = null;
 		for ( const key of [...this._maps.keys()] ) {
@@ -496,7 +496,7 @@ export class InputSystem {
 	/** The player's bindings of every map of every manifest. */
 	public Save(): Record<
 		string,
-		Record<string, Record<string, ActionBinding>>
+		Record<string, Record<string, FActionBinding>>
 	> {
 		return Object.fromEntries(
 			[...this._manifests].map(
@@ -520,7 +520,7 @@ export class InputSystem {
 	}
 
 	public Load(
-		saved: Record<string, Record<string, Record<string, ActionBinding>>>,
+		saved: Record<string, Record<string, Record<string, FActionBinding>>>,
 	): void {
 		for ( const [id, maps] of Object.entries( saved ) ) {
 			const manifest = this._manifests.get( id );
@@ -536,3 +536,24 @@ export class InputSystem {
 		}
 	}
 }
+
+/** @deprecated Use FActionBinding. */
+export type { FActionBinding as ActionBinding };
+
+/** @deprecated Use FTouchKind. */
+export type { FTouchKind as TouchKind };
+
+/** @deprecated Use FActionDefinition. */
+export type { FActionDefinition as ActionDefinition };
+
+/** @deprecated Use FActionMapDefinition. */
+export type { FActionMapDefinition as ActionMapDefinition };
+
+/** @deprecated Use FInputManifest. */
+export type { FInputManifest as InputManifest };
+
+/** @deprecated Use FBindingSlot. */
+export type { FBindingSlot as BindingSlot };
+
+/** @deprecated Use FProjectInput. */
+export type { FProjectInput as ProjectInput };
