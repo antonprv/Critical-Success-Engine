@@ -93,7 +93,7 @@ namespace CSPhysics.CollisionDetection
 			simplex.C.Exists = Vector<int>.Zero;
 		}
 
-		static void GetNextNormal<T>( ref Simplex simplex, in Vector3Wide support, ref Vector<int> terminatedLanes,
+		static void GetNextNormalInternal<T>( ref Simplex simplex, in Vector3Wide support, ref Vector<int> terminatedLanes,
 			in Vector3Wide bestNormal, in Vector<float> bestDepth, in Vector<float> convergenceThreshold,
 			out Vector3Wide nextNormal )
 		{
@@ -356,7 +356,7 @@ namespace CSPhysics.CollisionDetection
 				return;
 			}
 
-			GetNextNormal<HasNoNewSupport>( ref simplex, default, ref terminatedLanes, refinedNormal, refinedDepth, convergenceThreshold, out var normal );
+			GetNextNormalInternal<HasNoNewSupport>( ref simplex, default, ref terminatedLanes, refinedNormal, refinedDepth, convergenceThreshold, out var normal );
 
 			for ( int i = 0; i < maximumIterations; ++i )
 			{
@@ -372,7 +372,7 @@ namespace CSPhysics.CollisionDetection
 				if ( Vector.LessThanAll( terminatedLanes, Vector<int>.Zero ) )
 					break;
 
-				GetNextNormal<HasNewSupport>( ref simplex, support, ref terminatedLanes, refinedNormal, refinedDepth, convergenceThreshold, out normal );
+				GetNextNormalInternal<HasNewSupport>( ref simplex, support, ref terminatedLanes, refinedNormal, refinedDepth, convergenceThreshold, out normal );
 
 			}
 			if ( supportFinderA.HasMargin )
