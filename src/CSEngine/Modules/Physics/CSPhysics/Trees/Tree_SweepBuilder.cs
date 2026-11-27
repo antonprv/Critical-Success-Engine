@@ -36,7 +36,7 @@ namespace CSPhysics.Trees
 		}
 
 
-		readonly unsafe void FindPartitionForAxis( BoundingBox* boundingBoxes, BoundingBox* aMerged, float* centroids, int* indexMap, int count,
+		readonly unsafe void FindPartitionForAxisInternal( BoundingBox* boundingBoxes, BoundingBox* aMerged, float* centroids, int* indexMap, int count,
 			out int splitIndex, out float cost, out BoundingBox a, out BoundingBox b, out int leafCountA, out int leafCountB )
 		{
 			Debug.Assert( count > 1 );
@@ -103,7 +103,7 @@ namespace CSPhysics.Trees
 
 		}
 
-		unsafe readonly void FindPartition( ref SweepResources leaves, int start, int count,
+		unsafe readonly void FindPartitionInternal( ref SweepResources leaves, int start, int count,
 			   out int splitIndex, out BoundingBox a, out BoundingBox b, out int leafCountA, out int leafCountB )
 		{
 			//A variety of potential microoptimizations exist here.
@@ -117,11 +117,11 @@ namespace CSPhysics.Trees
 				leaves.IndexMapZ[ i ] = originalValue;
 			}
 
-			FindPartitionForAxis( leaves.Bounds, leaves.Merged, leaves.CentroidsX, leaves.IndexMapX, count,
+			FindPartitionForAxisInternal( leaves.Bounds, leaves.Merged, leaves.CentroidsX, leaves.IndexMapX, count,
 				out int xSplitIndex, out float xCost, out BoundingBox xA, out BoundingBox xB, out int xLeafCountA, out int xLeafCountB );
-			FindPartitionForAxis( leaves.Bounds, leaves.Merged, leaves.CentroidsY, leaves.IndexMapY, count,
+			FindPartitionForAxisInternal( leaves.Bounds, leaves.Merged, leaves.CentroidsY, leaves.IndexMapY, count,
 				out int ySplitIndex, out float yCost, out BoundingBox yA, out BoundingBox yB, out int yLeafCountA, out int yLeafCountB );
-			FindPartitionForAxis( leaves.Bounds, leaves.Merged, leaves.CentroidsZ, leaves.IndexMapZ, count,
+			FindPartitionForAxisInternal( leaves.Bounds, leaves.Merged, leaves.CentroidsZ, leaves.IndexMapZ, count,
 				out int zSplitIndex, out float zCost, out BoundingBox zA, out BoundingBox zB, out int zLeafCountA, out int zLeafCountB );
 
 			int* bestIndexMap;
@@ -162,10 +162,10 @@ namespace CSPhysics.Trees
 
 		}
 
-		unsafe void SplitLeavesIntoChildren( ref SweepResources leaves, int start, int count, int nodeIndex )
+		unsafe void SplitLeavesIntoChildrenInternal( ref SweepResources leaves, int start, int count, int nodeIndex )
 		{
 			Debug.Assert( count >= 2 );
-			FindPartition( ref leaves, start, count, out int splitIndex, out BoundingBox aBounds, out BoundingBox bBounds, out int leafCountA, out int leafCountB );
+			FindPartitionInternal( ref leaves, start, count, out int splitIndex, out BoundingBox aBounds, out BoundingBox bBounds, out int leafCountA, out int leafCountB );
 
 			ref var node = ref Nodes[ nodeIndex ];
 
@@ -181,7 +181,7 @@ namespace CSPhysics.Trees
 
 			if ( leafCountA > 1 )
 			{
-				a.Index = CreateSweepBuilderNode( nodeIndex, 0, ref leaves, start, leafCountA );
+				a.Index = CreateSweepBuilderNodeInternal( nodeIndex, 0, ref leaves, start, leafCountA );
 			}
 			else
 			{
@@ -193,7 +193,7 @@ namespace CSPhysics.Trees
 			}
 			if ( leafCountB > 1 )
 			{
-				b.Index = CreateSweepBuilderNode( nodeIndex, 1, ref leaves, splitIndex, leafCountB );
+				b.Index = CreateSweepBuilderNodeInternal( nodeIndex, 1, ref leaves, splitIndex, leafCountB );
 			}
 			else
 			{
@@ -205,7 +205,7 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		unsafe int CreateSweepBuilderNode( int parentIndex, int indexInParent,
+		unsafe int CreateSweepBuilderNodeInternal( int parentIndex, int indexInParent,
 			ref SweepResources leaves, int start, int count )
 		{
 			var nodeIndex = AllocateNode();
@@ -235,7 +235,7 @@ namespace CSPhysics.Trees
 
 
 
-			SplitLeavesIntoChildren( ref leaves, start, count, nodeIndex );
+			SplitLeavesIntoChildrenInternal( ref leaves, start, count, nodeIndex );
 
 
 			return nodeIndex;
@@ -294,7 +294,7 @@ namespace CSPhysics.Trees
 			}
 
 			//Now perform a top-down sweep build.
-			CreateSweepBuilderNode( -1, -1, ref leaves, 0, leafBounds.Length );
+			CreateSweepBuilderNodeInternal( -1, -1, ref leaves, 0, leafBounds.Length );
 
 
 			//Return resources.            

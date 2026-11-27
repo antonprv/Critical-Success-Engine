@@ -48,7 +48,7 @@ namespace CSPhysics.Trees
 			return LeafCount++;
 		}
 
-		int AllocateLeaf()
+		int AllocateLeafInternal()
 		{
 			Debug.Assert( LeafCount < Leaves.Length,
 				"Any attempt to allocate a leaf should not overrun the allocated leaves. For all operations that allocate leaves, capacity should be preallocated." );

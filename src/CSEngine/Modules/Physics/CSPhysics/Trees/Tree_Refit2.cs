@@ -10,19 +10,19 @@ namespace CSPhysics.Trees;
 
 partial struct Tree
 {
-	readonly void Refit2( ref NodeChild childInParent )
+	readonly void Refit2Internal( ref NodeChild childInParent )
 	{
 		Debug.Assert( LeafCount >= 2 );
 		ref var node = ref Nodes[ childInParent.Index ];
 		ref var a = ref node.A;
 		if ( a.Index >= 0 )
 		{
-			Refit2( ref a );
+			Refit2Internal( ref a );
 		}
 		ref var b = ref node.B;
 		if ( b.Index >= 0 )
 		{
-			Refit2( ref b );
+			Refit2Internal( ref b );
 		}
 		BoundingBox.CreateMergedUnsafeWithPreservation( a, b, out childInParent );
 	}
@@ -35,7 +35,7 @@ partial struct Tree
 		if ( LeafCount <= 2 )
 			return;
 		NodeChild stub = default;
-		Refit2( ref stub );
+		Refit2Internal( ref stub );
 	}
 
 	unsafe struct RefitContext
@@ -70,14 +70,14 @@ partial struct Tree
 				if ( a.LeafCount >= context->LeafCountPerTask )
 					Refit2WithTaskSpawningInternal( ref a, context, workerIndex, dispatcher );
 				else
-					Refit2( ref a );
+					Refit2Internal( ref a );
 			}
 			if ( b.Index >= 0 )
 			{
 				if ( b.LeafCount >= context->LeafCountPerTask )
 					Refit2WithTaskSpawningInternal( ref b, context, workerIndex, dispatcher );
 				else
-					Refit2( ref b );
+					Refit2Internal( ref b );
 			}
 		}
 		BoundingBox.CreateMergedUnsafeWithPreservation( a, b, out childInParent );
@@ -97,7 +97,7 @@ partial struct Tree
 		context->TaskStack->RequestStop();
 	}
 
-	unsafe readonly void Refit2( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount, bool internallyDispatch )
+	unsafe readonly void Refit2Internal( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount, bool internallyDispatch )
 	{
 		//No point in refitting a tree with no internal nodes!
 		if ( LeafCount <= 2 )
@@ -127,7 +127,7 @@ partial struct Tree
 	public unsafe readonly void Refit2( BufferPool pool, IThreadDispatcher dispatcher )
 	{
 		var taskStack = new TaskStack( pool, dispatcher, dispatcher.ThreadCount );
-		Refit2( pool, dispatcher, &taskStack, 0, -1, internallyDispatch: true );
+		Refit2Internal( pool, dispatcher, &taskStack, 0, -1, internallyDispatch: true );
 		taskStack.Dispose( pool, dispatcher );
 	}
 
@@ -141,7 +141,7 @@ partial struct Tree
 	/// <param name="targetTaskCount">Number of tasks the refit should try to create during execution.</param>
 	public unsafe readonly void Refit2( BufferPool pool, IThreadDispatcher dispatcher, TaskStack* taskStack, int workerIndex, int targetTaskCount = -1 )
 	{
-		Refit2( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false );
+		Refit2Internal( pool, dispatcher, taskStack, workerIndex, targetTaskCount, internallyDispatch: false );
 	}
 
 	unsafe struct RefitWithCacheOptimizationContext

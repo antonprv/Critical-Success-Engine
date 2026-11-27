@@ -165,7 +165,7 @@ namespace CSPhysics.Trees
 
 			//Note that this assumes the tree has a fixed maximum depth. Note a great idea in the long term.
 			pool.TakeAtLeast( Tree.TraversalStackCapacity, out fallbackStack );
-			ResizeRayStacks( rayCapacity, treeDepthForPreallocation );
+			ResizeRayStacksInternal( rayCapacity, treeDepthForPreallocation );
 
 			stackPointer = stackPointerA0 = stackPointerB = stackPointerA1 = 0;
 		}
@@ -186,7 +186,7 @@ namespace CSPhysics.Trees
 			this = default;
 		}
 
-		void ResizeRayStacks( int rayCapacity, int treeDepthForPreallocation )
+		void ResizeRayStacksInternal( int rayCapacity, int treeDepthForPreallocation )
 		{
 			this.rayCapacity = rayCapacity;
 			this.preallocatedTreeDepth = treeDepthForPreallocation;
@@ -232,7 +232,7 @@ namespace CSPhysics.Trees
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void BroadcastNode( ref Node node, out NodeWide wide )
+		static void BroadcastNodeInternal( ref Node node, out NodeWide wide )
 		{
 			Vector3Wide.Broadcast( node.A.Min, out wide.MinA );
 			Vector3Wide.Broadcast( node.A.Max, out wide.MaxA );
@@ -241,7 +241,7 @@ namespace CSPhysics.Trees
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void Intersect( ref TreeRayWide ray, ref Vector3Wide min, ref Vector3Wide max, out Vector<float> tMin, out Vector<int> intersected )
+		static void IntersectInternal( ref TreeRayWide ray, ref Vector3Wide min, ref Vector3Wide max, out Vector<float> tMin, out Vector<int> intersected )
 		{
 			//TODO: This is a good spot for FMA if/when we swap over to platform intrinsics.
 			var tX0 = min.X * ray.InverseDirection.X - ray.OriginOverDirection.X;
@@ -327,12 +327,12 @@ namespace CSPhysics.Trees
 			}
 		}
 
-		void TestNode<TRaySource>( ref Node node, byte depth, ref TRaySource raySource ) where TRaySource : struct, ITreeRaySource
+		void TestNodeInternal<TRaySource>( ref Node node, byte depth, ref TRaySource raySource ) where TRaySource : struct, ITreeRaySource
 		{
 			int a0Start = stackPointerA0;
 			int bStart = stackPointerB;
 			int a1Start = stackPointerA1;
-			BroadcastNode( ref node, out var wideNode );
+			BroadcastNodeInternal( ref node, out var wideNode );
 			Unsafe.SkipInit( out TreeRayWide rayBundle );
 
 			for ( int bundleStartIndex = 0; bundleStartIndex < raySource.RayCount; bundleStartIndex += Vector<float>.Count )
@@ -346,8 +346,8 @@ namespace CSPhysics.Trees
 					var rayIndex = raySource[ bundleStartIndex + innerIndex ];
 					TreeRayWide.GatherIntoFirstSlot( ref batchRays[ rayIndex ], ref GatherScatter.GetOffsetInstance( ref rayBundle, innerIndex ) );
 				}
-				Intersect( ref rayBundle, ref wideNode.MinA, ref wideNode.MaxA, out var tA, out var aIntersected );
-				Intersect( ref rayBundle, ref wideNode.MinB, ref wideNode.MaxB, out var tB, out var bIntersected );
+				IntersectInternal( ref rayBundle, ref wideNode.MinA, ref wideNode.MaxA, out var tA, out var aIntersected );
+				IntersectInternal( ref rayBundle, ref wideNode.MinB, ref wideNode.MaxB, out var tB, out var bIntersected );
 				//There are three potential stack regions that a single ray can go based on when and if each node child is intersected:
 				//rayIndicesA0: A first or A only
 				//rayIndicesB:  B is intersected at all
@@ -391,7 +391,7 @@ namespace CSPhysics.Trees
 			if ( newDepth > preallocatedTreeDepth )
 			{
 				//We were not aggressive enough in preallocating for the ray stacks, apparently. Resize them aggressively.
-				ResizeRayStacks( rayCapacity, FMath.Max( preallocatedTreeDepth * 2, 1 ) );
+				ResizeRayStacksInternal( rayCapacity, FMath.Max( preallocatedTreeDepth * 2, 1 ) );
 			}
 
 			var a1Count = stackPointerA1 - a1Start;
@@ -442,7 +442,7 @@ namespace CSPhysics.Trees
 			if ( tree.LeafCount >= 2 )
 			{
 				var raySource = new RootRaySource( batchRayCount );
-				TestNode( ref tree.Nodes[ 0 ], 0, ref raySource );
+				TestNodeInternal( ref tree.Nodes[ 0 ], 0, ref raySource );
 			}
 			else
 			{
@@ -450,7 +450,7 @@ namespace CSPhysics.Trees
 				//Only one child in the tree. Handle it as a special case.
 				int a0Start = stackPointerA0;
 				ref var node = ref tree.Nodes[ 0 ];
-				BroadcastNode( ref node, out var nodeWide );
+				BroadcastNodeInternal( ref node, out var nodeWide );
 				for ( int bundleStartIndex = 0; bundleStartIndex < batchRayCount; bundleStartIndex += Vector<float>.Count )
 				{
 					var bundleStart = batchRays.Memory + bundleStartIndex;
@@ -462,7 +462,7 @@ namespace CSPhysics.Trees
 					{
 						TreeRayWide.GatherIntoFirstSlot( ref bundleStart[ innerIndex ], ref GatherScatter.GetOffsetInstance( ref rayBundle, innerIndex ) );
 					}
-					Intersect( ref rayBundle, ref nodeWide.MinA, ref nodeWide.MaxA, out var tA, out var aIntersected );
+					IntersectInternal( ref rayBundle, ref nodeWide.MinA, ref nodeWide.MaxA, out var tA, out var aIntersected );
 					for ( int innerIndex = 0; innerIndex < count; ++innerIndex )
 					{
 						//TODO: Examine codegen. Bounds checks MIGHT be elided, but if they aren't, we can work around them.
@@ -503,7 +503,7 @@ namespace CSPhysics.Trees
 					if ( entry.NodeIndex >= 0 )
 					{
 						var rayStackSource = new TreeRaySource( rayStackStart, entry.RayCount );
-						TestNode( ref tree.Nodes[ entry.NodeIndex ], entry.Depth, ref rayStackSource );
+						TestNodeInternal( ref tree.Nodes[ entry.NodeIndex ], entry.Depth, ref rayStackSource );
 					}
 					else
 					{
