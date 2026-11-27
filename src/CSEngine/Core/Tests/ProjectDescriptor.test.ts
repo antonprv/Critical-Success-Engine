@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	LoadingPhase,
-	ModuleThread,
-	ModuleType,
+	EModuleLoadingPhase,
+	EModuleThread,
+	EModuleType,
 } from "../Source/Engine/Modules/ModuleManager";
 import {
 	EProjectGenre,
@@ -30,11 +30,11 @@ const Valid = (): CseProject => ( {
 	Modules: [
 		{
 			Name: "Starfall",
-			Type: ModuleType.Runtime,
-			LoadingPhase: LoadingPhase.Default,
+			Type: EModuleType.Runtime,
+			LoadingPhase: EModuleLoadingPhase.Default,
 			Primary: true,
 			Dependencies: ["Engine"],
-			Thread: ModuleThread.GameLogic,
+			Thread: EModuleThread.GameLogic,
 			Entry: "Source/StarfallModule.ts",
 		},
 	],
@@ -123,11 +123,11 @@ describe( "project descriptors (.cseproject)", () => {
 			Modules: [
 				{
 					Name: "Tiny",
-					Type: ModuleType.Runtime,
-					LoadingPhase: LoadingPhase.Default,
+					Type: EModuleType.Runtime,
+					LoadingPhase: EModuleLoadingPhase.Default,
 					Primary: false,
 					Dependencies: [],
-					Thread: ModuleThread.GameLogic,
+					Thread: EModuleThread.GameLogic,
 					Entry: "Source/TinyModule.ts",
 				},
 			],
@@ -291,11 +291,11 @@ describe( "plugin descriptors (.cseplugin)", () => {
 				Modules: [
 					{
 						Name: "UIHost",
-						Type: ModuleType.Runtime,
-						LoadingPhase: LoadingPhase.Default,
+						Type: EModuleType.Runtime,
+						LoadingPhase: EModuleLoadingPhase.Default,
 						Primary: false,
 						Dependencies: [],
-						Thread: ModuleThread.Main,
+						Thread: EModuleThread.Main,
 						Entry: "Source/Host.ts",
 					},
 				],

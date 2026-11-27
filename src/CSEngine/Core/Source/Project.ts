@@ -11,9 +11,9 @@ import {
 	ProjectModules,
 } from "virtual:cse/project";
 import {
-	LoadingPhase,
-	ModuleThread,
-	ModuleType,
+	EModuleLoadingPhase,
+	EModuleThread,
+	EModuleType,
 	type ModuleDescriptor,
 } from "./Engine/Modules/ModuleManager";
 import type {
@@ -47,9 +47,9 @@ const EngineModule = (
 	load: ModuleDescriptor["Load"],
 ): ModuleDescriptor => ( {
 	Name: name,
-	Type: ModuleType.Runtime,
-	LoadingPhase: LoadingPhase.EarliestPossible,
-	Thread: ModuleThread.Any,
+	Type: EModuleType.Runtime,
+	LoadingPhase: EModuleLoadingPhase.EarliestPossible,
+	Thread: EModuleThread.Any,
 	...EngineDependencies( name ),
 	Load: load,
 } );

@@ -3,11 +3,11 @@
 
 import { ChannelHub } from "../Source/Engine/Core/Channels";
 import {
-	LoadingPhase,
+	EModuleLoadingPhase,
 	ModuleInterface,
 	ModuleManager,
-	ModuleThread,
-	ModuleType,
+	EModuleThread,
+	EModuleType,
 } from "../Source/Engine/Modules/ModuleManager";
 
 /**
@@ -25,9 +25,9 @@ const modules = ModuleManager.Get();
 
 if ( !modules.QueryModule( "UIGame" ) ) {
 	const descriptor = {
-		Type: ModuleType.Runtime,
-		LoadingPhase: LoadingPhase.Default,
-		Thread: ModuleThread.Any,
+		Type: EModuleType.Runtime,
+		LoadingPhase: EModuleLoadingPhase.Default,
+		Thread: EModuleThread.Any,
 	};
 	modules.Register(
 		{

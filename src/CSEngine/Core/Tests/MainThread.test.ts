@@ -1802,10 +1802,10 @@ describe( "App.ts (page bootstrap)", () => {
 			// engine (and the page's plugin modules).
 			const {
 				ModuleManager,
-				ModuleThread,
+				EModuleThread,
 			} = await import( "../Source/Engine/Modules/ModuleManager" );
 			const modules = ModuleManager.Get();
-			expect( modules.Thread ).toBe( ModuleThread.Main );
+			expect( modules.Thread ).toBe( EModuleThread.Main );
 			expect( modules.IsModuleLoaded( "Engine" ) ).toBe( true );
 			expect( created[0]![3] )
 				.toBe(

@@ -7,7 +7,7 @@
 // themselves, off this thread, while the loading overlay is already visible.
 
 import type EngineModule from "./Engine/EngineModule";
-import { ModuleManager, ModuleThread } from "./Engine/Modules/ModuleManager";
+import { ModuleManager, EModuleThread } from "./Engine/Modules/ModuleManager";
 import { InitEngine } from "./Engine/Modules/Plugins";
 import { EngineModules, GameProject, InstalledPlugins } from "./Project";
 import { CreateUi } from "./Ui/CreateUi";
@@ -58,7 +58,7 @@ async function Boot(): Promise<void> {
 
 	// The page is a thread of its own: its modules (the engine, plugins' page
 	// halves such as the UI host) start here.
-	const modules = ModuleManager.Initialize( { Thread: ModuleThread.Main } );
+	const modules = ModuleManager.Initialize( { Thread: EModuleThread.Main } );
 
 	for ( const module of EngineModules ) {
 		modules.Register( module );

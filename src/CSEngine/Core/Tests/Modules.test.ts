@@ -3,16 +3,41 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	BuildTarget, GameModule, LoadingPhase, LoadingPhases, ModuleChangeReason,
-	ModuleInterface, ModuleLoadResult, ModuleManager, ModuleType,
+	EBuildTarget, EModuleChangeReason, EModuleLoadingPhase, EModuleLoadResult,
+	EModuleType, GameModule, LoadingPhases, ModuleInterface, ModuleManager,
 	type ModuleDescriptor,
 } from "../Source/Engine/Modules/ModuleManager";
+import * as Modules from "../Source/Engine/Modules/ModuleManager";
 import {
 	InitEngine,
 	PluginManager,
 	type PluginDescriptor,
 	type ProjectDescriptor,
 } from "../Source/Engine/Modules/Plugins";
+
+it( "exports canonical module enum names alongside legacy names", () => {
+	expect( Modules ).toHaveProperty( "EModuleType.Runtime", "Runtime" );
+	expect( Modules ).toHaveProperty(
+		"EModuleLoadingPhase.Default", "Default",
+	);
+	expect( Modules ).toHaveProperty( "EModuleThread.Main", "Main" );
+	expect( Modules ).toHaveProperty( "EBuildTarget.Game", "Game" );
+	expect( Modules ).toHaveProperty( "EModuleLoadResult.Success", "Success" );
+	expect( Modules ).toHaveProperty(
+		"EModuleChangeReason.ModuleLoaded", "ModuleLoaded",
+	);
+	for ( const [current, legacy] of [
+		["EModuleType", "ModuleType"],
+		["EModuleLoadingPhase", "LoadingPhase"],
+		["EModuleThread", "ModuleThread"],
+		["EBuildTarget", "BuildTarget"],
+		["EModuleLoadResult", "ModuleLoadResult"],
+		["EModuleChangeReason", "ModuleChangeReason"],
+	] as const ) {
+		expect( Reflect.get( Modules, current ) )
+			.toBe( Reflect.get( Modules, legacy ) );
+	}
+} );
 
 /** A module class that records its lifecycle into a shared log. */
 function Recording(
@@ -60,8 +85,8 @@ function Module(
 
 	return {
 		Name: name,
-		Type: ModuleType.Runtime,
-		LoadingPhase: LoadingPhase.Default,
+		Type: EModuleType.Runtime,
+		LoadingPhase: EModuleLoadingPhase.Default,
 		Load: loader,
 		...extra,
 	};
@@ -94,14 +119,14 @@ describe( "ModuleManager (FModuleManager)", () => {
 			expect( descriptor.Load ).toHaveBeenCalledTimes( 1 );
 			expect( log ).toEqual( ["start Inventory", "loaded Inventory"] );
 			expect( changes )
-				.toEqual( [`Inventory ${ ModuleChangeReason.ModuleLoaded }`] );
+				.toEqual( [`Inventory ${ EModuleChangeReason.ModuleLoaded }`] );
 			expect( manager.GetModuleChecked( "Inventory" ) ).toBe( a );
 			expect( manager.QueryModule( "Inventory" ) )
 				.toEqual(
 					{
 						Name: "Inventory",
-						Type: ModuleType.Runtime,
-						LoadingPhase: LoadingPhase.Default,
+						Type: EModuleType.Runtime,
+						LoadingPhase: EModuleLoadingPhase.Default,
 						IsLoaded: true,
 					},
 				);
@@ -144,7 +169,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 		"says why a module could not be loaded (ModuleLoadResult)",
 		async () => {
 			const log: string[] = [];
-			const manager = new ModuleManager( { Target: BuildTarget.Game } );
+			const manager = new ModuleManager( { Target: EBuildTarget.Game } );
 			manager
 				.Register( Module( "Broken", log, {}, { Fails: true } ) )
 				.Register(
@@ -153,9 +178,11 @@ describe( "ModuleManager (FModuleManager)", () => {
 						Load: () => Promise.reject( new Error( "chunk 404" ) ),
 					},
 				)
-				.Register( Module( "Tools", log, { Type: ModuleType.Editor } ) )
+				.Register( Module(
+					"Tools", log, { Type: EModuleType.Editor },
+				) )
 				.Register(
-					Module( "Profiler", log, { Type: ModuleType.Developer } ),
+					Module( "Profiler", log, { Type: EModuleType.Developer } ),
 				)
 				.Register( Module( "A", log, { Dependencies: ["B"] } ) )
 				.Register( Module( "B", log, { Dependencies: ["A"] } ) )
@@ -175,7 +202,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FileNotFound,
+						EModuleLoadResult.FileNotFound,
 						"No module named \"Nowhere\" is registered",
 					],
 				);
@@ -183,7 +210,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.CouldNotBeLoadedByOS,
+						EModuleLoadResult.CouldNotBeLoadedByOS,
 						"Its code could not be loaded: chunk 404",
 					],
 				);
@@ -191,7 +218,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FailedToInitialize,
+						EModuleLoadResult.FailedToInitialize,
 						"StartupModule failed: Broken could not start",
 					],
 				);
@@ -199,7 +226,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FileIncompatible,
+						EModuleLoadResult.FileIncompatible,
 						"Editor modules are not loaded in the Game target",
 					],
 				);
@@ -207,7 +234,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FileIncompatible,
+						EModuleLoadResult.FileIncompatible,
 						"Developer modules are not loaded in the Game target",
 					],
 				);
@@ -215,7 +242,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FailedToInitialize,
+						EModuleLoadResult.FailedToInitialize,
 						"Circular dependency: A -> B -> A",
 					],
 				);
@@ -223,7 +250,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 				.toEqual(
 					[
 						null,
-						ModuleLoadResult.FailedToInitialize,
+						EModuleLoadResult.FailedToInitialize,
 						"Dependency \"Broken\": StartupModule failed: Broken "
 							+ "could "
 						+ "not start",
@@ -240,18 +267,18 @@ describe( "ModuleManager (FModuleManager)", () => {
 			expect( manager.IsModuleLoaded( "Broken" ) ).toBe( false );
 
 			const development = new ModuleManager(
-				{ Target: BuildTarget.Game, Development: true },
+				{ Target: EBuildTarget.Game, Development: true },
 			);
 			development.Register(
-				Module( "Profiler", log, { Type: ModuleType.Developer } ),
+				Module( "Profiler", log, { Type: EModuleType.Developer } ),
 			);
 			expect( await development.LoadModule( "Profiler" ) ).not.toBeNull();
-			const editor = new ModuleManager( { Target: BuildTarget.Editor } );
+			const editor = new ModuleManager( { Target: EBuildTarget.Editor } );
 			editor.Register(
-				Module( "Tools", log, { Type: ModuleType.Editor } ),
+				Module( "Tools", log, { Type: EModuleType.Editor } ),
 			)
 				.Register(
-					Module( "Profiler", log, { Type: ModuleType.Developer } ),
+					Module( "Profiler", log, { Type: EModuleType.Developer } ),
 				);
 			expect( await editor.LoadModule( "Tools" ) ).not.toBeNull();
 			expect( await editor.LoadModule( "Profiler" ) ).not.toBeNull();
@@ -263,11 +290,13 @@ describe( "ModuleManager (FModuleManager)", () => {
 			+ "None (on demand only) and modules the target excludes",
 		async () => {
 			expect( LoadingPhases ).toEqual( [
-				LoadingPhase.EarliestPossible, LoadingPhase.PostConfigInit,
-				LoadingPhase.PreEarlyLoadingScreen,
-				LoadingPhase.PreLoadingScreen,
-				LoadingPhase.PreDefault, LoadingPhase.Default,
-				LoadingPhase.PostDefault, LoadingPhase.PostEngineInit,
+				EModuleLoadingPhase.EarliestPossible,
+				EModuleLoadingPhase.PostConfigInit,
+				EModuleLoadingPhase.PreEarlyLoadingScreen,
+				EModuleLoadingPhase.PreLoadingScreen,
+				EModuleLoadingPhase.PreDefault, EModuleLoadingPhase.Default,
+				EModuleLoadingPhase.PostDefault,
+				EModuleLoadingPhase.PostEngineInit,
 			] );
 			const log: string[] = [];
 			const manager = new ModuleManager();
@@ -276,14 +305,14 @@ describe( "ModuleManager (FModuleManager)", () => {
 					Module(
 						"Late",
 						log,
-						{ LoadingPhase: LoadingPhase.PostEngineInit },
+						{ LoadingPhase: EModuleLoadingPhase.PostEngineInit },
 					),
 				)
 				.Register(
 					Module(
 						"OnDemand",
 						log,
-						{ LoadingPhase: LoadingPhase.None },
+						{ LoadingPhase: EModuleLoadingPhase.None },
 					),
 				)
 				.Register( Module( "Game", log ) )
@@ -291,17 +320,17 @@ describe( "ModuleManager (FModuleManager)", () => {
 					Module(
 						"Early",
 						log,
-						{ LoadingPhase: LoadingPhase.EarliestPossible },
+						{ LoadingPhase: EModuleLoadingPhase.EarliestPossible },
 					),
 				)
 				.Register(
-					Module( "EditorOnly", log, { Type: ModuleType.Editor } ),
+					Module( "EditorOnly", log, { Type: EModuleType.Editor } ),
 				)
 				.Register(
 					Module(
 						"Broken",
 						log,
-						{ LoadingPhase: LoadingPhase.PreDefault },
+						{ LoadingPhase: EModuleLoadingPhase.PreDefault },
 						{ Fails: true },
 					),
 				);
@@ -313,14 +342,16 @@ describe( "ModuleManager (FModuleManager)", () => {
 					[
 						{
 							Name: "Broken",
-							Result: ModuleLoadResult.FailedToInitialize,
+							Result: EModuleLoadResult.FailedToInitialize,
 							Reason:
 								"StartupModule failed: Broken could not start",
 						},
 					],
 				);
 			expect( manager.IsModuleLoaded( "OnDemand" ) ).toBe( false );
-			expect( await manager.LoadModulesForPhase( LoadingPhase.None ) )
+			expect(
+				await manager.LoadModulesForPhase( EModuleLoadingPhase.None ),
+			)
 				.toEqual( [] );
 		},
 	);
@@ -404,7 +435,7 @@ describe( "ModuleManager (FModuleManager)", () => {
 
 	it( "ModuleManager.Get() is one manager per thread (realm)", () => {
 		expect( ModuleManager.Get() ).toBe( ModuleManager.Get() );
-		expect( ModuleManager.Get().Target ).toBe( BuildTarget.Game );
+		expect( ModuleManager.Get().Target ).toBe( EBuildTarget.Game );
 	} );
 } );
 
@@ -528,7 +559,10 @@ describe( "plugins and the project (.uplugin, .uproject)", () => {
 								Module(
 									"UiToolkitModule",
 									order,
-									{ LoadingPhase: LoadingPhase.PostDefault },
+									{
+										LoadingPhase:
+											EModuleLoadingPhase.PostDefault,
+									},
 								),
 							],
 						},
@@ -617,8 +651,8 @@ describe( "plugin dependency chains and the engine module", () => {
 			manager.Register(
 				{
 					Name: "Engine",
-					Type: ModuleType.Runtime,
-					LoadingPhase: LoadingPhase.EarliestPossible,
+					Type: EModuleType.Runtime,
+					LoadingPhase: EModuleLoadingPhase.EarliestPossible,
 					Load: async () => ( { default: EngineModule } ),
 				},
 			);
@@ -640,23 +674,25 @@ describe(
 			+ "the reason is given",
 			async () => {
 				const {
-					ModuleThread,
+					EModuleThread,
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				const log: string[] = [];
-				const main = new ModuleManager( { Thread: ModuleThread.Main } );
+				const main = new ModuleManager( {
+					Thread: EModuleThread.Main,
+				} );
 				main
 					.Register(
-						Module( "Engine", log, { Thread: ModuleThread.Any } ),
+						Module( "Engine", log, { Thread: EModuleThread.Any } ),
 					)
 					.Register(
 						Module(
 							"Game",
 							log,
-							{ Thread: ModuleThread.GameLogic },
+							{ Thread: EModuleThread.GameLogic },
 						),
 					)
 					.Register(
-						Module( "Host", log, { Thread: ModuleThread.Main } ),
+						Module( "Host", log, { Thread: EModuleThread.Main } ),
 					)
 					.Register( Module( "Unspecified", log ) );
 				// other threads' modules are skipped, not failures
@@ -673,9 +709,9 @@ describe(
 					) ).Reason,
 				).toBe( "Unspecified runs on the GameLogic thread, not Main" );
 				expect( new ModuleManager().Thread )
-					.toBe( ModuleThread.GameLogic );
+					.toBe( EModuleThread.GameLogic );
 				expect( ModuleManager.Get().Thread )
-					.toBe( ModuleThread.GameLogic );
+					.toBe( EModuleThread.GameLogic );
 			},
 		);
 
@@ -685,17 +721,17 @@ describe(
 			+ "it before anything loads)",
 			async () => {
 				const {
-					ModuleThread,
+					EModuleThread,
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				vi.resetModules();
 				const {
 					ModuleManager: Fresh,
 				} = await import( "../Source/Engine/Modules/ModuleManager" );
 				const manager = Fresh.Initialize(
-					{ Thread: ModuleThread.Main },
+					{ Thread: EModuleThread.Main },
 				);
 				expect( Fresh.Get() ).toBe( manager );
-				expect( manager.Thread ).toBe( ModuleThread.Main );
+				expect( manager.Thread ).toBe( EModuleThread.Main );
 				expect( () => Fresh.Initialize( {} ) )
 					.toThrow( "This thread's ModuleManager already exists" );
 			},

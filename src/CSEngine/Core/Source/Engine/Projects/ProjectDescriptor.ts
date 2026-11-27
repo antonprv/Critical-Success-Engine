@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	LoadingPhase,
+	EModuleLoadingPhase,
 	LoadingPhases,
-	ModuleThread,
-	ModuleType,
+	EModuleThread,
+	EModuleType,
 } from "../Modules/ModuleManager.ts";
 import type { PluginReference } from "../Modules/Plugins.ts";
 
@@ -58,8 +58,8 @@ export const Genres: readonly EProjectGenre[] = [
  */
 export interface ProjectModule {
 	Name: string;
-	Type: ModuleType;
-	LoadingPhase: LoadingPhase;
+	Type: EModuleType;
+	LoadingPhase: EModuleLoadingPhase;
 	Primary: boolean;
 	/**
 	 * What it depends on, for a project from before rules files: a module's
@@ -68,7 +68,7 @@ export interface ProjectModule {
 	 */
 	Dependencies: string[];
 	/** The thread it runs in. */
-	Thread: ModuleThread;
+	Thread: EModuleThread;
 	/** Path from the project root, e.g. "Source/StarfallModule.ts". */
 	Entry: string;
 	/**
@@ -148,15 +148,15 @@ const IsObject = ( value: unknown ): value is Record<string, unknown> => (
 );
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const Types: string[] = [
-	ModuleType.Runtime,
-	ModuleType.Editor,
-	ModuleType.Developer,
+	EModuleType.Runtime,
+	EModuleType.Editor,
+	EModuleType.Developer,
 ];
-const Phases: string[] = [...LoadingPhases, LoadingPhase.None];
+const Phases: string[] = [...LoadingPhases, EModuleLoadingPhase.None];
 const Threads: string[] = [
-	ModuleThread.Main,
-	ModuleThread.GameLogic,
-	ModuleThread.Any,
+	EModuleThread.Main,
+	EModuleThread.GameLogic,
+	EModuleThread.Any,
 ];
 
 function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
@@ -168,14 +168,14 @@ function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
 	if ( typeof raw["Entry"] !== "string" ) {
 		throw new ProjectError( `module "${ name }" has no Entry`, kind );
 	}
-	const type = raw["Type"] ?? ModuleType.Runtime;
+	const type = raw["Type"] ?? EModuleType.Runtime;
 
 	if ( !Types.includes( type as string ) ) {
 		throw new ProjectError(
 			`module "${ name }" has an unknown Type "${ String( type ) }"`,
 		);
 	}
-	const phase = raw["LoadingPhase"] ?? LoadingPhase.Default;
+	const phase = raw["LoadingPhase"] ?? EModuleLoadingPhase.Default;
 
 	if ( !Phases.includes( phase as string ) ) {
 		throw new ProjectError(
@@ -183,7 +183,7 @@ function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
 				+ `"${ String( phase ) }"`,
 		);
 	}
-	const thread = raw["Thread"] ?? ModuleThread.GameLogic;
+	const thread = raw["Thread"] ?? EModuleThread.GameLogic;
 
 	if ( !Threads.includes( thread as string ) ) {
 		throw new ProjectError(
@@ -204,11 +204,11 @@ function ReadModule( raw: unknown, kind = "project" ): ProjectModule {
 	}
 	return {
 		Name: name,
-		Type: type as ModuleType,
-		LoadingPhase: phase as LoadingPhase,
+		Type: type as EModuleType,
+		LoadingPhase: phase as EModuleLoadingPhase,
 		Primary: raw["Primary"] === true,
 		Dependencies: dependencies,
-		Thread: thread as ModuleThread,
+		Thread: thread as EModuleThread,
 		Entry: raw["Entry"],
 		...( typeof raw["Rules"] === "string" ? { Rules: raw["Rules"] } : {} ),
 	};

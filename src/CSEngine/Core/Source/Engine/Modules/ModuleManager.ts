@@ -14,7 +14,7 @@ import { EventHub } from "../Core/EventHub.ts";
  */
 
 /** Which builds load a module (EHostType). */
-export const enum ModuleType {
+export const enum EModuleType {
 	/** Everywhere. */
 	Runtime = "Runtime",
 	/** Only in the editor. */
@@ -27,7 +27,7 @@ export const enum ModuleType {
  * When a module loads during startup (ELoadingPhase), in order; None means only
  * on demand.
  */
-export const enum LoadingPhase {
+export const enum EModuleLoadingPhase {
 	EarliestPossible = "EarliestPossible",
 	PostConfigInit = "PostConfigInit",
 	PreEarlyLoadingScreen = "PreEarlyLoadingScreen",
@@ -39,18 +39,20 @@ export const enum LoadingPhase {
 	None = "None",
 }
 
-export const LoadingPhases: readonly LoadingPhase[] = [
-	LoadingPhase.EarliestPossible, LoadingPhase.PostConfigInit,
-	LoadingPhase.PreEarlyLoadingScreen, LoadingPhase.PreLoadingScreen,
-	LoadingPhase.PreDefault, LoadingPhase.Default, LoadingPhase.PostDefault,
-	LoadingPhase.PostEngineInit,
+export const LoadingPhases: readonly EModuleLoadingPhase[] = [
+	EModuleLoadingPhase.EarliestPossible, EModuleLoadingPhase.PostConfigInit,
+	EModuleLoadingPhase.PreEarlyLoadingScreen,
+	EModuleLoadingPhase.PreLoadingScreen,
+	EModuleLoadingPhase.PreDefault, EModuleLoadingPhase.Default,
+	EModuleLoadingPhase.PostDefault,
+	EModuleLoadingPhase.PostEngineInit,
 ];
 
 /**
  * Which thread (realm) a module runs in: each has its own ModuleManager, as
  * each Unreal process has its own.
  */
-export const enum ModuleThread {
+export const enum EModuleThread {
 	/** The page: the DOM, Vue, what is drawn over the game. */
 	Main = "Main",
 	/** The game logic worker: scenes, scripts. The default. */
@@ -63,13 +65,13 @@ export const enum ModuleThread {
  * What is being built and run: the game, or the editor (which also loads Editor
  * and Developer modules).
  */
-export const enum BuildTarget {
+export const enum EBuildTarget {
 	Game = "Game",
 	Editor = "Editor",
 }
 
 /** Why a load failed (EModuleLoadResult). */
-export const enum ModuleLoadResult {
+export const enum EModuleLoadResult {
 	Success = "Success",
 	/** No module of that name is registered. */
 	FileNotFound = "FileNotFound",
@@ -84,7 +86,7 @@ export const enum ModuleLoadResult {
 	FailedToInitialize = "FailedToInitialize",
 }
 
-export const enum ModuleChangeReason {
+export const enum EModuleChangeReason {
 	ModuleLoaded = "ModuleLoaded",
 	ModuleUnloaded = "ModuleUnloaded",
 }
@@ -133,8 +135,8 @@ export class GameModule extends ModuleInterface {
 
 export interface ModuleDescriptor {
 	Name: string;
-	Type: ModuleType;
-	LoadingPhase: LoadingPhase;
+	Type: EModuleType;
+	LoadingPhase: EModuleLoadingPhase;
 	/**
 	 * Modules that must be loaded first: its public and private dependencies
 	 * (from its <Name>.Build.ts, ModuleRules.ts).
@@ -147,7 +149,7 @@ export interface ModuleDescriptor {
 	/** The project's primary game module (IMPLEMENT_PRIMARY_GAME_MODULE). */
 	Primary?: boolean;
 	/** The thread it runs in (GameLogic when absent). */
-	Thread?: ModuleThread;
+	Thread?: EModuleThread;
 	/**
 	 * Fetches the module's code: `() => import("./MyModule")`, whose default
 	 * export is the module class.
@@ -155,17 +157,17 @@ export interface ModuleDescriptor {
 	Load: () => Promise<{ default: new () => ModuleInterface; }>;
 }
 
-export interface ModuleStatus { Name: string; Type: ModuleType;
-	LoadingPhase: LoadingPhase; IsLoaded: boolean; }
+export interface ModuleStatus { Name: string; Type: EModuleType;
+	LoadingPhase: EModuleLoadingPhase; IsLoaded: boolean; }
 export interface ModuleLoadOutcome { Module: ModuleInterface | null;
-	Result: ModuleLoadResult; Reason: string; }
-export interface ModuleFailure { Name: string; Result: ModuleLoadResult;
+	Result: EModuleLoadResult; Reason: string; }
+export interface ModuleFailure { Name: string; Result: EModuleLoadResult;
 	Reason: string; }
 
 export interface ModuleManagerOptions {
-	Target?: BuildTarget;
+	Target?: EBuildTarget;
 	/** The thread this manager belongs to (GameLogic when absent). */
-	Thread?: ModuleThread;
+	Thread?: EModuleThread;
 	/**
 	 * A development (not shipping) build: Developer modules load in the game
 	 * too.
@@ -174,7 +176,7 @@ export interface ModuleManagerOptions {
 }
 
 export type ModuleManagerEvents = {
-	"modules-changed": [name: string, reason: ModuleChangeReason];
+	"modules-changed": [name: string, reason: EModuleChangeReason];
 };
 
 const CircularPrefix = "Circular dependency: ";
@@ -200,9 +202,9 @@ export class ModuleManager {
 
 	public readonly Events = new EventHub<ModuleManagerEvents>();
 
-	public readonly Target: BuildTarget;
+	public readonly Target: EBuildTarget;
 
-	public readonly Thread: ModuleThread;
+	public readonly Thread: EModuleThread;
 
 	private readonly _development: boolean;
 
@@ -217,8 +219,8 @@ export class ModuleManager {
 	private _primary: string | null = null;
 
 	public constructor( options: ModuleManagerOptions = {} ) {
-		this.Target = options.Target ?? BuildTarget.Game;
-		this.Thread = options.Thread ?? ModuleThread.GameLogic;
+		this.Target = options.Target ?? EBuildTarget.Game;
+		this.Thread = options.Thread ?? EModuleThread.GameLogic;
 		this._development = options.Development ?? false;
 	}
 
@@ -320,10 +322,10 @@ export class ModuleManager {
 	 * Loads every module of a phase this target allows; returns the ones that
 	 * failed.
 	 */
-	public async LoadModulesForPhase( phase: LoadingPhase ): Promise<
+	public async LoadModulesForPhase( phase: EModuleLoadingPhase ): Promise<
 		ModuleFailure[]
 	> {
-		if ( phase === LoadingPhase.None ) {
+		if ( phase === EModuleLoadingPhase.None ) {
 			return [];
 		}
 		const failures: ModuleFailure[] = [];
@@ -395,15 +397,15 @@ export class ModuleManager {
 	//#region internals
 
 	private IncompatibilityInternal( descriptor: ModuleDescriptor ): string | null {
-		const thread = descriptor.Thread ?? ModuleThread.GameLogic;
+		const thread = descriptor.Thread ?? EModuleThread.GameLogic;
 
-		if ( thread !== ModuleThread.Any && thread !== this.Thread ) {
+		if ( thread !== EModuleThread.Any && thread !== this.Thread ) {
 			return `${ descriptor.Name } runs on the ${ thread } thread, `
 				+ `not ${ this.Thread }`;
 		}
-		const allowed = descriptor.Type === ModuleType.Runtime
-			|| this.Target === BuildTarget.Editor
-			|| ( descriptor.Type === ModuleType.Developer
+		const allowed = descriptor.Type === EModuleType.Runtime
+			|| this.Target === EBuildTarget.Editor
+			|| ( descriptor.Type === EModuleType.Developer
 				&& this._development );
 
 		return allowed
@@ -428,7 +430,7 @@ export class ModuleManager {
 		this.Events.Emit(
 			"modules-changed",
 			name,
-			ModuleChangeReason.ModuleUnloaded,
+			EModuleChangeReason.ModuleUnloaded,
 		);
 	}
 
@@ -441,7 +443,7 @@ export class ModuleManager {
 			return Promise.resolve(
 				{
 					Module: loaded,
-					Result: ModuleLoadResult.Success,
+					Result: EModuleLoadResult.Success,
 					Reason: "",
 				},
 			);
@@ -451,7 +453,7 @@ export class ModuleManager {
 		if ( stack.includes( name ) ) {
 			return Promise.resolve(
 				Failed(
-					ModuleLoadResult.FailedToInitialize,
+					EModuleLoadResult.FailedToInitialize,
 					`${ CircularPrefix }${ [...stack, name].join( " -> " ) }`,
 				),
 			);
@@ -474,14 +476,14 @@ export class ModuleManager {
 
 		if ( !descriptor ) {
 			return Failed(
-				ModuleLoadResult.FileNotFound,
+				EModuleLoadResult.FileNotFound,
 				`No module named "${ name }" is registered`,
 			);
 		}
 		const incompatible = this.IncompatibilityInternal( descriptor );
 
 		if ( incompatible ) {
-			return Failed( ModuleLoadResult.FileIncompatible, incompatible );
+			return Failed( EModuleLoadResult.FileIncompatible, incompatible );
 		}
 
 		for ( const dependency of descriptor.Dependencies ?? [] ) {
@@ -493,7 +495,7 @@ export class ModuleManager {
 			return outcome.Reason.startsWith( CircularPrefix )
 				? outcome
 				: Failed(
-					ModuleLoadResult.FailedToInitialize,
+					EModuleLoadResult.FailedToInitialize,
 					`Dependency "${ dependency }": ${ outcome.Reason }`,
 				);
 		}
@@ -504,7 +506,7 @@ export class ModuleManager {
 			ModuleClass = ( await descriptor.Load() ).default;
 		} catch ( error ) {
 			return Failed(
-				ModuleLoadResult.CouldNotBeLoadedByOS,
+				EModuleLoadResult.CouldNotBeLoadedByOS,
 				`Its code could not be loaded: ${ ( error as Error ).message }`,
 			);
 		}
@@ -514,7 +516,7 @@ export class ModuleManager {
 			module.StartupModule();
 		} catch ( error ) {
 			return Failed(
-				ModuleLoadResult.FailedToInitialize,
+				EModuleLoadResult.FailedToInitialize,
 				`StartupModule failed: ${ ( error as Error ).message }`,
 			);
 		}
@@ -524,15 +526,35 @@ export class ModuleManager {
 		this.Events.Emit(
 			"modules-changed",
 			name,
-			ModuleChangeReason.ModuleLoaded,
+			EModuleChangeReason.ModuleLoaded,
 		);
-		return { Module: module, Result: ModuleLoadResult.Success, Reason: "" };
+		return {
+			Module: module, Result: EModuleLoadResult.Success, Reason: "",
+		};
 	}
 
 	//#endregion
 }
 
 const Failed = (
-	Result: ModuleLoadResult,
+	Result: EModuleLoadResult,
 	Reason: string,
 ): ModuleLoadOutcome => ( { Module: null, Result, Reason } );
+
+/** @deprecated Use EModuleType. */
+export { EModuleType as ModuleType };
+
+/** @deprecated Use EModuleLoadingPhase. */
+export { EModuleLoadingPhase as LoadingPhase };
+
+/** @deprecated Use EModuleThread. */
+export { EModuleThread as ModuleThread };
+
+/** @deprecated Use EBuildTarget. */
+export { EBuildTarget as BuildTarget };
+
+/** @deprecated Use EModuleLoadResult. */
+export { EModuleLoadResult as ModuleLoadResult };
+
+/** @deprecated Use EModuleChangeReason. */
+export { EModuleChangeReason as ModuleChangeReason };
