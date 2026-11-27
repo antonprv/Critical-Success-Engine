@@ -69,6 +69,10 @@ export class CMeshRenderer extends Component {
 			) };
 		}
 
+		if ( mesh.shape === ERendMesh.Gltf && ( x !== 1 || y !== 1 || z !== 1 ) ) {
+			mesh = { ...mesh, scale: [x, z, y] };
+		}
+
 		this.Engine.Render.Spawn(
 			this.Entity.Id,
 			mesh,

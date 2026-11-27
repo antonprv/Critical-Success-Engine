@@ -26,7 +26,8 @@ export type FMeshDescriptor =
 	| { shape: ERendMesh.Cylinder; diameter: number; height: number; }
 	| { shape: ERendMesh.Triangles; vertices: number[]; lightmapUvs?: number[];
 		lightmap?: FSurfaceLightmap; }
-	| { shape: ERendMesh.Gltf; rootUrl: string; sceneFilename: string; }
+	| { shape: ERendMesh.Gltf; rootUrl: string; sceneFilename: string;
+		scale?: FTuple3; }
 	/**
 	 * A light at the entity, its colour the entity's (a spot shines along the
 	 * entity's forward, local -Z): candela, metres (0: no end), radians.

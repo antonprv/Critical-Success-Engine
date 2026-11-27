@@ -554,12 +554,16 @@ export class CsScene {
 		id: number,
 		model: CsModel,
 		pose: CsPose,
-		scale = 1,
+		scale: number | [number, number, number] = 1,
 	): void {
 		this.Remove( id );
 		const root = clone( model.Root );
 
-		root.scale.setScalar( scale );
+		if ( typeof scale === "number" ) {
+			root.scale.setScalar( scale );
+		} else {
+			root.scale.set( ...scale );
+		}
 		root.traverse( ( child ) => {
 			child.castShadow = child.receiveShadow = ( child as Mesh ).isMesh
 				=== true;

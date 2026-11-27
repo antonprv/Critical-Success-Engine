@@ -258,6 +258,7 @@ export class CsrRegistry implements IWorkerRegistry {
 					`${ mesh.rootUrl }${ mesh.sceneFilename }`,
 					transform,
 					slot,
+					mesh.scale,
 				);
 				return;
 			case ERendMesh.Light: {
@@ -512,6 +513,7 @@ export class CsrRegistry implements IWorkerRegistry {
 		url: string,
 		transform: FFlatTransform,
 		slot: number,
+		scale?: FTuple3,
 	): void {
 		const loading = {
 			Loading: true as const,
@@ -526,13 +528,13 @@ export class CsrRegistry implements IWorkerRegistry {
 					return;
 				}
 				try {
-					if ( !this.SpawnStaticModelInternal(
+					if ( scale || !this.SpawnStaticModelInternal(
 						id,
 						loaded,
 						loading.Pose,
 						slot,
 					) ) {
-						this._scene.SpawnModel( id, loaded, loading.Pose );
+						this._scene.SpawnModel( id, loaded, loading.Pose, scale );
 						this.SetEntryInternal( id, { Own: true } );
 					}
 				} catch ( error ) {

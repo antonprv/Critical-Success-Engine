@@ -16,6 +16,18 @@ import { FakePort } from "./Harness";
 import { RenderService } from "../Source/Engine/Services/RenderService";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 
+it( "sends glTF scale in model-local axes", () => {
+	const engine = MakeEngine();
+	engine.world.Spawn( {
+		name: "Model", coordinateVersion: 2, scale: [2, 3, 4],
+		components: [Comp( MeshRenderer, { Model: "Content/Model.gltf" } )],
+	} );
+	engine.world.FlushLifecycle();
+	expect( engine.ports.render.sent[0] ).toMatchObject( {
+		mesh: { shape: ERendMesh.Gltf, scale: [2, 4, 3] },
+	} );
+} );
+
 it( "scales authored triangle meshes and their convex hulls independently", () => {
 	const engine = MakeEngine();
 	const vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1];

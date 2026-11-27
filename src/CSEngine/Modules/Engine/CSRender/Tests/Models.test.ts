@@ -128,6 +128,17 @@ describe( "models in the scene", () => {
 		expect( vertex( second ) ).toEqual( [ expect.closeTo( -3.5 ), expect.closeTo( 3.25 ), expect.closeTo( 4.75 ) ] );
 	} );
 
+	it( "keeps authored per-axis scale across pose updates", () => {
+		const scene = new CsScene();
+		const model = Model();
+
+		scene.SpawnModel( 1, model, Pose, [2, 4, 3] );
+		scene.SetPose( 1, [1, 2, 3, 0, 0, 0, 1] );
+		expect( scene.Scene.children.at( -1 )!.scale.toArray() )
+			.toEqual( [2, 4, 3] );
+		expect( model.Root.scale.toArray() ).toEqual( [1, 1, 1] );
+	} );
+
 	it( "a copy of their own: posed, animated, morphed, in the sun's shadows", () => {
 		const scene = new CsScene();
 		const model = Model();
