@@ -79,7 +79,7 @@ namespace CSPhysics.Utilities.Collections
 
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static int GetCapacityMask( int spanLength )
+		static int GetCapacityMaskInternal( int spanLength )
 		{
 			return ( 1 << BitOperations.Log2( (uint)spanLength ) ) - 1;
 		}
@@ -93,7 +93,7 @@ namespace CSPhysics.Utilities.Collections
 		{
 			Span = initialSpan;
 			Count = 0;
-			CapacityMask = GetCapacityMask( Span.Length );
+			CapacityMask = GetCapacityMaskInternal( Span.Length );
 			FirstIndex = 0;
 			LastIndex = CapacityMask;
 			ValidateSpanCapacityInternal( ref initialSpan, CapacityMask );
@@ -108,7 +108,7 @@ namespace CSPhysics.Utilities.Collections
 		{
 			pool.TakeAtLeast( minimumInitialCount, out Span );
 			Count = 0;
-			CapacityMask = GetCapacityMask( Span.Length );
+			CapacityMask = GetCapacityMaskInternal( Span.Length );
 			FirstIndex = 0;
 			LastIndex = CapacityMask;
 			ValidateSpanCapacityInternal( ref Span, CapacityMask );
@@ -135,7 +135,7 @@ namespace CSPhysics.Utilities.Collections
 				Count = oldQueue.Count;
 			LastIndex = Count - 1;
 			FirstIndex = 0;
-			CapacityMask = GetCapacityMask( newSpan.Length );
+			CapacityMask = GetCapacityMaskInternal( newSpan.Length );
 			Span = newSpan;
 
 			oldSpan = oldQueue.Span;
@@ -318,7 +318,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( Count == 0 )
 				throw new InvalidOperationException( "The queue is empty." );
 			var element = Span[ FirstIndex ];
-			IncrementFirst();
+			IncrementFirstInternal();
 			return element;
 
 		}
@@ -334,7 +334,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( Count == 0 )
 				throw new InvalidOperationException( "The queue is empty." );
 			var element = Span[ LastIndex ];
-			DecrementLast();
+			DecrementLastInternal();
 			return element;
 		}
 
@@ -350,7 +350,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( Count > 0 )
 			{
 				element = Span[ FirstIndex ];
-				IncrementFirst();
+				IncrementFirstInternal();
 				return true;
 			}
 			element = default;
@@ -370,7 +370,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( Count > 0 )
 			{
 				element = Span[ LastIndex ];
-				DecrementLast();
+				DecrementLastInternal();
 				return true;
 			}
 			element = default;
@@ -389,7 +389,7 @@ namespace CSPhysics.Utilities.Collections
 			ValidateInternal();
 			Debug.Assert( Count > 0, "Can't dequeue from an empty queue." );
 			ref var element = ref Span[ FirstIndex ];
-			IncrementFirst();
+			IncrementFirstInternal();
 			return ref element;
 		}
 
@@ -405,18 +405,18 @@ namespace CSPhysics.Utilities.Collections
 			ValidateInternal();
 			Debug.Assert( Count > 0, "Can't dequeue from an empty queue." );
 			ref var element = ref Span[ LastIndex ];
-			DecrementLast();
+			DecrementLastInternal();
 			return ref element;
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void IncrementFirst()
+		void IncrementFirstInternal()
 		{
 			FirstIndex = ( FirstIndex + 1 ) & CapacityMask;
 			--Count;
 		}
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void DecrementLast()
+		void DecrementLastInternal()
 		{
 			LastIndex = ( LastIndex - 1 ) & CapacityMask;
 			--Count;
@@ -433,12 +433,12 @@ namespace CSPhysics.Utilities.Collections
 			var arrayIndex = GetBackingArrayIndex( queueIndex );
 			if ( LastIndex == arrayIndex )
 			{
-				DecrementLast();
+				DecrementLastInternal();
 				return;
 			}
 			if ( FirstIndex == arrayIndex )
 			{
-				IncrementFirst();
+				IncrementFirstInternal();
 				return;
 			}
 			//It's internal.
@@ -455,12 +455,12 @@ namespace CSPhysics.Utilities.Collections
 				( FirstIndex < LastIndex && ( LastIndex - arrayIndex ) < ( arrayIndex - FirstIndex ) ) ) //Case 3
 			{
 				Span.CopyTo( arrayIndex + 1, Span, arrayIndex, LastIndex - arrayIndex );
-				DecrementLast();
+				DecrementLastInternal();
 			}
 			else
 			{
 				Span.CopyTo( FirstIndex, Span, FirstIndex + 1, arrayIndex - FirstIndex );
-				IncrementFirst();
+				IncrementFirstInternal();
 			}
 		}
 

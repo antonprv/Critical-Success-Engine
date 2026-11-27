@@ -43,7 +43,7 @@ namespace CSPhysics.Utilities
 			workers = new Worker[ threadCount - 1 ];
 			for ( int i = 0; i < workers.Length; ++i )
 			{
-				workers[ i ] = new Worker { Thread = new Thread( WorkerLoop ), Signal = new AutoResetEvent( false ) };
+				workers[ i ] = new Worker { Thread = new Thread( WorkerLoopInternal ), Signal = new AutoResetEvent( false ) };
 				workers[ i ].Thread.IsBackground = true;
 				workers[ i ].Thread.Start( (workers[ i ].Signal, i + 1) );
 			}
@@ -51,7 +51,7 @@ namespace CSPhysics.Utilities
 			WorkerPools = new WorkerBufferPools( threadCount, threadPoolBlockAllocationSize );
 		}
 
-		void DispatchThread( int workerIndex )
+		void DispatchThreadInternal( int workerIndex )
 		{
 			switch ( workerType )
 			{
@@ -92,7 +92,7 @@ namespace CSPhysics.Utilities
 
 		Counter remainingWorkerCounter;
 
-		void WorkerLoop( object untypedSignal )
+		void WorkerLoopInternal( object untypedSignal )
 		{
 			var (signal, workerIndex) = ((AutoResetEvent, int))untypedSignal;
 			while ( true )
@@ -100,11 +100,11 @@ namespace CSPhysics.Utilities
 				signal.WaitOne();
 				if ( disposed )
 					return;
-				DispatchThread( workerIndex );
+				DispatchThreadInternal( workerIndex );
 			}
 		}
 
-		void SignalThreads( int maximumWorkerCount )
+		void SignalThreadsInternal( int maximumWorkerCount )
 		{
 			//Worker 0 is not signalled; it's the executing thread.
 			//So if we want 4 total executing threads, we should signal 3 workers.
@@ -127,9 +127,9 @@ namespace CSPhysics.Utilities
 			{
 				workerType = WorkerType.Unmanaged;
 				this.unmanagedWorker = workerBody;
-				SignalThreads( maximumWorkerCount );
+				SignalThreadsInternal( maximumWorkerCount );
 				//Calling thread does work. No reason to spin up another worker and block this one!
-				DispatchThread( 0 );
+				DispatchThreadInternal( 0 );
 				finished.WaitOne();
 				this.unmanagedWorker = null;
 			}
@@ -153,9 +153,9 @@ namespace CSPhysics.Utilities
 			{
 				workerType = WorkerType.Managed;
 				this.managedWorker = workerBody;
-				SignalThreads( maximumWorkerCount );
+				SignalThreadsInternal( maximumWorkerCount );
 				//Calling thread does work. No reason to spin up another worker and block this one!
-				DispatchThread( 0 );
+				DispatchThreadInternal( 0 );
 				finished.WaitOne();
 				this.managedWorker = null;
 			}
@@ -178,7 +178,7 @@ namespace CSPhysics.Utilities
 			if ( !disposed )
 			{
 				disposed = true;
-				SignalThreads( threadCount );
+				SignalThreadsInternal( threadCount );
 				foreach ( var worker in workers )
 				{
 					worker.Thread.Join();

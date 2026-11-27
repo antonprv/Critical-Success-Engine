@@ -133,7 +133,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public Buffer<T> Slice( int start, int count )
 		{
-			ValidateRegion( start, count );
+			ValidateRegionInternal( start, count );
 			return new Buffer<T>( Memory + start, count, Id );
 		}
 
@@ -145,7 +145,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public Buffer<T> Slice( int count )
 		{
-			ValidateRegion( 0, count );
+			ValidateRegionInternal( 0, count );
 			return new Buffer<T>( Memory, count, Id );
 		}
 
@@ -159,7 +159,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Slice( int start, int count, out Buffer<T> sliced )
 		{
-			ValidateRegion( start, count );
+			ValidateRegionInternal( start, count );
 			sliced = new Buffer<T>( Memory + start, count, Id );
 		}
 
@@ -171,7 +171,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Slice( int count, out Buffer<T> sliced )
 		{
-			ValidateRegion( 0, count );
+			ValidateRegionInternal( 0, count );
 			sliced = new Buffer<T>( Memory, count, Id );
 		}
 
@@ -204,7 +204,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public void Clear( int start, int count )
 		{
-			ValidateRegion( start, count );
+			ValidateRegionInternal( start, count );
 			Unsafe.InitBlockUnaligned( Memory + start, 0, (uint)( count * Unsafe.SizeOf<T>() ) );
 		}
 
@@ -270,7 +270,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int IndexOf( ref T element, int start, int count )
 		{
-			ValidateRegion( start, count );
+			ValidateRegionInternal( start, count );
 			var end = start + count;
 			if ( SpanHelper.IsPrimitive<T>() )
 			{
@@ -313,7 +313,7 @@ namespace CSPhysics.Utilities.Memory
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		public int IndexOf<TPredicate>( ref TPredicate predicate, int start, int count ) where TPredicate : IPredicate<T>
 		{
-			ValidateRegion( start, count );
+			ValidateRegionInternal( start, count );
 			var end = start + count;
 			for ( int i = start; i < end; ++i )
 				if ( predicate.Matches( ref this[ i ] ) )
@@ -334,7 +334,7 @@ namespace CSPhysics.Utilities.Memory
 		}
 
 		[Conditional( "DEBUG" )]
-		void ValidateRegion( int start, int count )
+		void ValidateRegionInternal( int start, int count )
 		{
 			Debug.Assert( start >= 0, "The start of a region must be within the buffer's extent." );
 			Debug.Assert( start + count <= length, "The end of a region must be within the buffer's extent." );

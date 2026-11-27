@@ -8,7 +8,7 @@ namespace CSPhysics.Utilities.Collections
 	{
 		//TODO: If the jit ever managed to handle ISpan indexers optimally, we could use a much more natural ISpan-based implementation.
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ReorderForByte<T>( ref int sourceKeys, ref int targetKeys, ref T sourceValues, ref T targetValues, int keyCount, ref int indices, int shift )
+		static void ReorderForByteInternal<T>( ref int sourceKeys, ref int targetKeys, ref T sourceValues, ref T targetValues, int keyCount, ref int indices, int shift )
 		{
 			for ( int i = 0; i < keyCount; ++i )
 			{
@@ -62,10 +62,10 @@ namespace CSPhysics.Utilities.Collections
 				byte3 = previousSum3;
 			}
 
-			ReorderForByte( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref bucketCounts, 0 );
-			ReorderForByte( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte1Counts, 8 );
-			ReorderForByte( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref byte2Counts, 16 );
-			ReorderForByte( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte3Counts, 24 );
+			ReorderForByteInternal( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref bucketCounts, 0 );
+			ReorderForByteInternal( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte1Counts, 8 );
+			ReorderForByteInternal( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref byte2Counts, 16 );
+			ReorderForByteInternal( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte3Counts, 24 );
 		}
 
 		public static void SortU24<T>( ref int inputKeys, ref T inputValues, ref int outputKeys, ref T outputValues, ref int bucketCounts, int keyCount )
@@ -102,9 +102,9 @@ namespace CSPhysics.Utilities.Collections
 				byte2 = previousSum2;
 			}
 
-			ReorderForByte( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref bucketCounts, 0 );
-			ReorderForByte( ref outputKeys, ref inputKeys, ref outputValues, ref inputValues, keyCount, ref byte1Counts, 8 );
-			ReorderForByte( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref byte2Counts, 16 );
+			ReorderForByteInternal( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref bucketCounts, 0 );
+			ReorderForByteInternal( ref outputKeys, ref inputKeys, ref outputValues, ref inputValues, keyCount, ref byte1Counts, 8 );
+			ReorderForByteInternal( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref byte2Counts, 16 );
 		}
 
 		public static void SortU16<T>( ref int keys, ref T values, ref int keysScratch, ref T valuesScratch, ref int bucketCounts, int keyCount )
@@ -134,8 +134,8 @@ namespace CSPhysics.Utilities.Collections
 				byte1 = previousSum1;
 			}
 
-			ReorderForByte( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref bucketCounts, 0 );
-			ReorderForByte( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte1Counts, 8 );
+			ReorderForByteInternal( ref keys, ref keysScratch, ref values, ref valuesScratch, keyCount, ref bucketCounts, 0 );
+			ReorderForByteInternal( ref keysScratch, ref keys, ref valuesScratch, ref values, keyCount, ref byte1Counts, 8 );
 		}
 
 		public static void SortU8<T>( ref int inputKeys, ref T inputValues, ref int outputKeys, ref T outputValues, ref int bucketCounts, int keyCount )
@@ -156,7 +156,7 @@ namespace CSPhysics.Utilities.Collections
 				byte0 = previousSum0;
 			}
 
-			ReorderForByte( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref bucketCounts, 0 );
+			ReorderForByteInternal( ref inputKeys, ref outputKeys, ref inputValues, ref outputValues, keyCount, ref bucketCounts, 0 );
 		}
 
 		/// <summary>

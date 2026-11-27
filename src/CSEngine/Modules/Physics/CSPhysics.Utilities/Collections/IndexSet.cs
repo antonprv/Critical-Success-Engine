@@ -41,11 +41,11 @@ namespace CSPhysics.Utilities.Collections
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
 		void InternalResize( IUnmanagedMemoryPool pool, int capacity )
 		{
-			InternalResizeForBundleCount( pool, GetBundleCapacity( capacity ) );
+			InternalResizeForBundleCountInternal( pool, GetBundleCapacity( capacity ) );
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		void InternalResizeForBundleCount( IUnmanagedMemoryPool pool, int bundleCapacity )
+		void InternalResizeForBundleCountInternal( IUnmanagedMemoryPool pool, int bundleCapacity )
 		{
 			var copyRegionLength = FMath.Min( bundleCapacity, Flags.Length );
 			pool.ResizeToAtLeast( ref Flags, bundleCapacity, copyRegionLength );
@@ -113,7 +113,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( bundleIndex >= Flags.Length )
 			{
 				//Note that the bundle index may be larger than two times the current capacity, since indices are not guaranteed to be appended.
-				InternalResizeForBundleCount( pool, (int)BitOperations.RoundUpToPowerOf2( (uint)( bundleIndex + 1 ) ) );
+				InternalResizeForBundleCountInternal( pool, (int)BitOperations.RoundUpToPowerOf2( (uint)( bundleIndex + 1 ) ) );
 			}
 			SetUnsafely( index, index >> shift );
 		}
@@ -154,7 +154,7 @@ namespace CSPhysics.Utilities.Collections
 			if ( bundleIndex >= Flags.Length )
 			{
 				//Note that the bundle index may be larger than two times the current capacity, since indices are not guaranteed to be appended.
-				InternalResizeForBundleCount( pool, (int)BitOperations.RoundUpToPowerOf2( (uint)( bundleIndex + 1 ) ) );
+				InternalResizeForBundleCountInternal( pool, (int)BitOperations.RoundUpToPowerOf2( (uint)( bundleIndex + 1 ) ) );
 			}
 			Debug.Assert( ( Flags[ index >> shift ] & ( 1ul << ( index & mask ) ) ) == 0, "Cannot add if it's already present!" );
 			SetUnsafely( index, bundleIndex );
@@ -187,7 +187,7 @@ namespace CSPhysics.Utilities.Collections
 			var desiredBundleCount = BufferPool.GetCapacityForCount<ulong>( GetBundleCapacity( indexCapacity ) );
 			if ( Flags.Length > desiredBundleCount )
 			{
-				InternalResizeForBundleCount( pool, desiredBundleCount );
+				InternalResizeForBundleCountInternal( pool, desiredBundleCount );
 			}
 		}
 		public void Resize( int indexCapacity, IUnmanagedMemoryPool pool )
@@ -195,7 +195,7 @@ namespace CSPhysics.Utilities.Collections
 			var desiredBundleCount = BufferPool.GetCapacityForCount<ulong>( GetBundleCapacity( indexCapacity ) );
 			if ( Flags.Length != desiredBundleCount )
 			{
-				InternalResizeForBundleCount( pool, desiredBundleCount );
+				InternalResizeForBundleCountInternal( pool, desiredBundleCount );
 			}
 		}
 		/// <summary>
