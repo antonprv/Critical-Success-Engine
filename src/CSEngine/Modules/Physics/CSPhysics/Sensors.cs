@@ -227,7 +227,7 @@ namespace CSPhysics
 				if ( sensor.Updated )
 				{
 					UpdatedCount++;
-					Report( sensor, events );
+					ReportInternal( sensor, events );
 				}
 			}
 		}
@@ -328,7 +328,7 @@ namespace CSPhysics
 		}
 
 		/// <summary>Merges the sorted visitor lists of the last update and this one: who left, who came.</summary>
-		private static void Report( Sensor sensor, List<SensorEvent> events )
+		private static void ReportInternal( Sensor sensor, List<SensorEvent> events )
 		{
 			List<Visitor> before = sensor.Previous;
 			List<Visitor> now = sensor.Current;

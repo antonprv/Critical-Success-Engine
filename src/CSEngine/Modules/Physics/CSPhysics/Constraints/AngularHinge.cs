@@ -110,7 +110,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ApplyImpulse( in Matrix2x3Wide impulseToVelocityA, in Matrix2x3Wide negatedImpulseToVelocityB, in Vector2Wide csi, ref Vector3Wide angularVelocityA, ref Vector3Wide angularVelocityB )
+		private static void ApplyImpulseInternal( in Matrix2x3Wide impulseToVelocityA, in Matrix2x3Wide negatedImpulseToVelocityB, in Vector2Wide csi, ref Vector3Wide angularVelocityA, ref Vector3Wide angularVelocityB )
 		{
 			Matrix2x3Wide.Transform( csi, impulseToVelocityA, out var velocityChangeA );
 			Vector3Wide.Add( angularVelocityA, velocityChangeA, out angularVelocityA );
@@ -119,7 +119,7 @@ namespace CSPhysics.Constraints
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		private static void ComputeJacobians( in Vector3Wide localHingeAxisA, in QuaternionWide orientationA, out Vector3Wide hingeAxisA, out Matrix2x3Wide jacobianA )
+		private static void ComputeJacobiansInternal( in Vector3Wide localHingeAxisA, in QuaternionWide orientationA, out Vector3Wide hingeAxisA, out Matrix2x3Wide jacobianA )
 		{
 			//Note that we build the tangents in local space first to avoid inconsistencies.
 			Helpers.BuildOrthonormalBasis( localHingeAxisA, out var localAX, out var localAY );
@@ -131,16 +131,16 @@ namespace CSPhysics.Constraints
 
 		public static void WarmStart( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, ref AngularHingePrestepData prestep, ref Vector2Wide accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobians( prestep.LocalHingeAxisA, orientationA, out _, out var jacobianA );
+			ComputeJacobiansInternal( prestep.LocalHingeAxisA, orientationA, out _, out var jacobianA );
 			Symmetric3x3Wide.MultiplyWithoutOverlap( jacobianA, inertiaA.InverseInertiaTensor, out var impulseToVelocityA );
 			Symmetric3x3Wide.MultiplyWithoutOverlap( jacobianA, inertiaB.InverseInertiaTensor, out var negatedImpulseToVelocityB );
-			ApplyImpulse( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
+			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, accumulatedImpulses, ref wsvA.Angular, ref wsvB.Angular );
 		}
 
 		public static void Solve( in Vector3Wide positionA, in QuaternionWide orientationA, in BodyInertiaWide inertiaA, in Vector3Wide positionB, in QuaternionWide orientationB, in BodyInertiaWide inertiaB, float dt, float inverseDt, ref AngularHingePrestepData prestep, ref Vector2Wide accumulatedImpulses, ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
 			//Note that we build the tangents in local space first to avoid inconsistencies.
-			ComputeJacobians( prestep.LocalHingeAxisA, orientationA, out var hingeAxisA, out var jacobianA );
+			ComputeJacobiansInternal( prestep.LocalHingeAxisA, orientationA, out var hingeAxisA, out var jacobianA );
 			QuaternionWide.TransformWithoutOverlap( prestep.LocalHingeAxisB, orientationB, out var hingeAxisB );
 
 			//We project hingeAxisB onto the planes defined by A's axis X and and axis Y, and treat them as constant with respect to A's velocity. 
@@ -213,7 +213,7 @@ namespace CSPhysics.Constraints
 
 			Vector2Wide.Add( accumulatedImpulses, csi, out accumulatedImpulses );
 
-			ApplyImpulse( impulseToVelocityA, negatedImpulseToVelocityB, csi, ref wsvA.Angular, ref wsvB.Angular );
+			ApplyImpulseInternal( impulseToVelocityA, negatedImpulseToVelocityB, csi, ref wsvA.Angular, ref wsvB.Angular );
 		}
 
 		public static bool RequiresIncrementalSubstepUpdates => false;
