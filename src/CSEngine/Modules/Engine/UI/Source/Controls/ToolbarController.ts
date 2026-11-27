@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface ToolbarButton {
 	Id: string;
@@ -14,7 +14,7 @@ export interface ToolbarButton {
 	Disabled?: boolean;
 }
 
-export interface ToolbarOptions extends ControlOptions {
+export interface ToolbarOptions extends FControlOptions {
 	Buttons: ToolbarButton[];
 }
 

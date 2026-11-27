@@ -42,7 +42,7 @@ export function EnsureQuasar(app: App): Promise<void> {
 		install = (async () => {
 			const [{ default: installQuasar }, { changeGlobalNodesTarget }] = await Promise.all([import("quasar/src/install-quasar.js"), import("quasar/src/utils/private.config/nodes.js"), LoadQuasarStyles()]);
 			if (!app.config.globalProperties["$q"]) installQuasar(app, { ...installOptions });
-			// Pop-ups go into the element that wears the theme (KitContext), not straight into <body>.
+			// Pop-ups go into the element that wears the theme (FKitContext), not straight into <body>.
 			changeGlobalNodesTarget(PortalHost());
 		})();
 		installed.set(app, install);

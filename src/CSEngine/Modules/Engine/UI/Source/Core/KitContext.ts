@@ -5,7 +5,7 @@ import { inject, type InjectionKey } from "vue";
 import { WinKit } from "./Kits";
 
 /** The look a part of the page is drawn in, as WinThemeProvider gives it to what is inside. */
-export interface KitContext {
+export interface FKitContext {
 	readonly Kit: WinKit;
 	/** The theme is dark (a dark Tailwind or Quasar theme): Quasar's components get their dark look. */
 	readonly Dark: boolean;
@@ -13,10 +13,10 @@ export interface KitContext {
 	readonly Aero?: boolean;
 }
 
-export const KitContextKey: InjectionKey<KitContext> = Symbol("cse.kit");
+export const KitContextKey: InjectionKey<FKitContext> = Symbol("cse.kit");
 
 /** The look around a component (the Classic kit, light, outside any provider). */
-export function UseKit(): KitContext {
+export function UseKit(): FKitContext {
 	return inject(KitContextKey, { Kit: WinKit.Classic, Dark: false });
 }
 
@@ -70,3 +70,6 @@ export function HidePortalTheme(owner: object): void {
 }
 
 //#endregion
+
+/** @deprecated Use FKitContext. */
+export type { FKitContext as KitContext };

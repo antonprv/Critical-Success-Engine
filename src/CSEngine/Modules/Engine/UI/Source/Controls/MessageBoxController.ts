@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export const enum MessageBoxButtons {
 	Ok = 0,
@@ -30,7 +30,7 @@ export const enum MessageBoxIcon {
 	Question,
 }
 
-export interface MessageBoxOptions extends ControlOptions {
+export interface MessageBoxOptions extends FControlOptions {
 	Title?: string;
 	Text?: string;
 	Icon?: MessageBoxIcon;

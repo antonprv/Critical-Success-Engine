@@ -43,25 +43,25 @@ export const TailwindNeutrals: readonly string[] = ["slate", "gray", "zinc", "ne
 /** Tailwind's radius scale (plus none and full). */
 export const TailwindRadii: readonly string[] = ["none", "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "full"];
 
-export interface TailwindTheme {
+export interface FTailwindTheme {
 	Accent: string;
 	Neutral: string;
 	Dark: boolean;
 	Radius: string;
 }
 
-export const DefaultTailwindTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "md" });
+export const DefaultTailwindTheme: Readonly<FTailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: false, Radius: "md" });
 
 /** Bootstrap's blue, small corners. Also the stand-in for a saved Quasar look. */
-export const DefaultQuasarTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" });
+export const DefaultQuasarTheme: Readonly<FTailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: false, Radius: "sm" });
 
-export const DefaultBootstrapTheme: Readonly<TailwindTheme> = DefaultQuasarTheme;
+export const DefaultBootstrapTheme: Readonly<FTailwindTheme> = DefaultQuasarTheme;
 
 /** Babylon's indigo accent. Dark is the editor's usual panels. */
-export const DefaultBabylonTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "lg" });
+export const DefaultBabylonTheme: Readonly<FTailwindTheme> = Object.freeze({ Accent: "indigo", Neutral: "zinc", Dark: true, Radius: "lg" });
 
 /** The classes that select a Tailwind theme on the kit's root element. */
-export function TailwindThemeClasses(theme: TailwindTheme): string[] {
+export function TailwindThemeClasses(theme: FTailwindTheme): string[] {
 	const classes = ["win-kit--tailwind", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`, `tw-radius--${theme.Radius}`];
 	if (theme.Dark) classes.push("tw-dark");
 	return classes;
@@ -73,7 +73,7 @@ export function TailwindThemeClasses(theme: TailwindTheme): string[] {
  * Quasar's primary colour.
  */
 /** Classes for the Bootstrap kit. A saved Quasar look uses the same classes. */
-export function BootstrapThemeClasses(theme: TailwindTheme): string[] {
+export function BootstrapThemeClasses(theme: FTailwindTheme): string[] {
 	const classes = ["win-kit--bootstrap", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
 	if (theme.Accent !== DefaultBootstrapTheme.Accent) classes.push("bk-brand--palette");
 	if (theme.Dark) classes.push("tw-dark");
@@ -83,7 +83,7 @@ export function BootstrapThemeClasses(theme: TailwindTheme): string[] {
 /** @deprecated Draws as Bootstrap. */
 export const QuasarThemeClasses = BootstrapThemeClasses;
 
-export function BabylonThemeClasses(theme: TailwindTheme): string[] {
+export function BabylonThemeClasses(theme: FTailwindTheme): string[] {
 	const classes = ["win-kit--babylon", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
 	if (theme.Accent !== DefaultBabylonTheme.Accent) classes.push("bb-brand--palette");
 	if (theme.Dark) classes.push("tw-dark");
@@ -91,11 +91,14 @@ export function BabylonThemeClasses(theme: TailwindTheme): string[] {
 }
 
 /** PhotoCraft's medium grey. Dark is that default; light is Photoshop's lightest panels. */
-export const DefaultCraftTheme: Readonly<TailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" });
+export const DefaultCraftTheme: Readonly<FTailwindTheme> = Object.freeze({ Accent: "blue", Neutral: "gray", Dark: true, Radius: "sm" });
 
-export function CraftThemeClasses(theme: TailwindTheme): string[] {
+export function CraftThemeClasses(theme: FTailwindTheme): string[] {
 	const classes = ["win-kit--craft", `tw-accent--${theme.Accent}`, `tw-neutral--${theme.Neutral}`];
 	if (theme.Accent !== DefaultCraftTheme.Accent) classes.push("cf-brand--palette");
 	if (theme.Dark) classes.push("tw-dark");
 	return classes;
 }
+
+/** @deprecated Use FTailwindTheme. */
+export type { FTailwindTheme as TailwindTheme };

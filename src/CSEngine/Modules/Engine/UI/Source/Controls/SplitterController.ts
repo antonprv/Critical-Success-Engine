@@ -2,9 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface SplitterOptions extends ControlOptions {
+export interface SplitterOptions extends FControlOptions {
 	/** The size of the panel the splitter resizes, in pixels. */
 	Size: number;
 	Min?: number;

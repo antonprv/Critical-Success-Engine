@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlEvents } from "../Core/ControlBase";
+import { ControlBase, type FControlEvents } from "../Core/ControlBase";
 
 /** Unreal's console states: closed; one input line at the bottom; the log over most of the screen. */
 export type DevConsoleMode = "closed" | "typing" | "open";
@@ -16,7 +16,7 @@ export interface DevConsoleCompletion {
 /** Unreal's MAX_AUTOCOMPLETION_LINES: the list shows this many, then "[N more matches]". */
 export const MaxCompletionLines = 20;
 
-export type DevConsoleEvents = ControlEvents & {
+export type DevConsoleEvents = FControlEvents & {
 	/** Enter: the line to run (may be empty: the console closes). */
 	submit: [line: string];
 	/** Escape on an empty line. */

@@ -27,7 +27,7 @@ export const enum WinTheme {
 	Win7Aero = "win7-aero",
 }
 
-export interface ThemeInfo {
+export interface FThemeInfo {
 	readonly Id: WinTheme;
 	readonly Name: string;
 	readonly Year: number;
@@ -35,10 +35,10 @@ export interface ThemeInfo {
 	readonly ClassName: string;
 }
 
-const Theme = (Id: WinTheme, Name: string, Year: number, Family: ThemeFamily): ThemeInfo =>
+const Theme = (Id: WinTheme, Name: string, Year: number, Family: ThemeFamily): FThemeInfo =>
 	Object.freeze({ Id, Name, Year, Family, ClassName: `win-theme--${Id}` });
 
-export const AllThemes: readonly ThemeInfo[] = Object.freeze([
+export const AllThemes: readonly FThemeInfo[] = Object.freeze([
 	Theme(WinTheme.Win98, "Windows 98", 1998, ThemeFamily.Classic),
 	Theme(WinTheme.WinMe, "Windows ME", 2000, ThemeFamily.Classic),
 	Theme(WinTheme.Win2000, "Windows 2000", 2000, ThemeFamily.Classic),
@@ -55,6 +55,9 @@ export const AllThemes: readonly ThemeInfo[] = Object.freeze([
 
 const ById = new Map(AllThemes.map((theme) => [theme.Id, theme]));
 
-export function GetTheme(id: WinTheme): ThemeInfo {
+export function GetTheme(id: WinTheme): FThemeInfo {
 	return ById.get(id)!;
 }
+
+/** @deprecated Use FThemeInfo. */
+export type { FThemeInfo as ThemeInfo };

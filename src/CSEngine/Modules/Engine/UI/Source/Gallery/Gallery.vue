@@ -23,7 +23,7 @@ import { TooltipController } from "../Controls/TooltipController";
 import { TreeViewController } from "../Controls/TreeViewController";
 import { WindowController, WindowState } from "../Controls/WindowController";
 import { WindowManager } from "../Controls/WindowManager";
-import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, WinKit, type TailwindTheme } from "../Core/Kits";
+import { DefaultTailwindTheme, TailwindAccents, TailwindNeutrals, TailwindRadii, WinKit, type FTailwindTheme } from "../Core/Kits";
 import { AllThemes, GetTheme, WinTheme } from "../Core/Themes";
 import { UseControl } from "../Core/UseControl";
 import WinButton from "../Components/WinButton.vue";
@@ -75,7 +75,7 @@ kits.Events.On("change", (value) => {
 	Log("Kit", value === WinKit.Tailwind ? "Tailwind" : "Classic");
 });
 
-const tailwind = reactive<TailwindTheme>({ ...DefaultTailwindTheme });
+const tailwind = reactive<FTailwindTheme>({ ...DefaultTailwindTheme });
 function TailwindChoice(values: readonly string[], field: "Accent" | "Neutral" | "Radius"): ComboBoxController<string> {
 	const combo = UseControl(new ComboBoxController({ Options: values.map((v) => ({ Value: v, Label: v })), SelectedIndex: values.indexOf(tailwind[field]) }));
 	combo.Events.On("change", (_index, value) => {

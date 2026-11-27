@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface DataGridColumn {
 	Key: string;
@@ -30,7 +30,7 @@ export const enum SortOrder {
 	Descending = "descending",
 }
 
-export interface DataGridOptions extends ControlOptions {
+export interface DataGridOptions extends FControlOptions {
 	Columns?: DataGridColumn[];
 	Rows?: DataGridRow[];
 	RowHeight?: number;

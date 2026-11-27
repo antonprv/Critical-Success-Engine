@@ -2,9 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface SpinnerOptions extends ControlOptions {
+export interface SpinnerOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	Step?: number;

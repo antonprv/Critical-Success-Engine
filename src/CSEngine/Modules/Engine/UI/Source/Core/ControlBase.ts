@@ -3,12 +3,12 @@
 
 import { EventHub, type EventMap } from "./EventHub";
 
-export interface ControlOptions {
+export interface FControlOptions {
 	Enabled?: boolean;
 	Visible?: boolean;
 }
 
-export type ControlEvents = {
+export type FControlEvents = {
 	"enabled-change": [enabled: boolean];
 	"visible-change": [visible: boolean];
 	"focus-change": [focused: boolean];
@@ -19,15 +19,15 @@ export type ControlEvents = {
  * State and events every control shares. Controllers hold all of a control's state as plain fields and flags, so
  * code can read and change it directly; the Vue components only draw it and forward DOM input.
  */
-export abstract class ControlBase<E extends EventMap = ControlEvents> {
-	public readonly Events = new EventHub<E & ControlEvents>();
+export abstract class ControlBase<E extends EventMap = FControlEvents> {
+	public readonly Events = new EventHub<E & FControlEvents>();
 
 	private _enabled: boolean;
 	private _visible: boolean;
 	private _focused = false;
 	private _hovered = false;
 
-	public constructor(options: ControlOptions = {}) {
+	public constructor(options: FControlOptions = {}) {
 		this._enabled = options.Enabled ?? true;
 		this._visible = options.Visible ?? true;
 	}
@@ -89,11 +89,17 @@ export abstract class ControlBase<E extends EventMap = ControlEvents> {
 		(this.Events as unknown as EventHub<E>).Emit(event, ...args);
 	}
 
-	private EmitControlInternal<K extends keyof ControlEvents>(event: K, ...args: ControlEvents[K]): void {
-		(this.Events as unknown as EventHub<ControlEvents>).Emit(event, ...args);
+	private EmitControlInternal<K extends keyof FControlEvents>(event: K, ...args: FControlEvents[K]): void {
+		(this.Events as unknown as EventHub<FControlEvents>).Emit(event, ...args);
 	}
 
 	/** Subclass hooks: let go of transient state (a pressed button) when focus is lost or the control is disabled. */
 	protected OnBlur(): void { /* hook */ }
 	protected OnDisabled(): void { /* hook */ }
 }
+
+/** @deprecated Use FControlOptions. */
+export type { FControlOptions as ControlOptions };
+
+/** @deprecated Use FControlEvents. */
+export type { FControlEvents as ControlEvents };

@@ -1,8 +1,8 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, reactive, watchEffect } from "vue";
-import { HidePortalTheme, KitContextKey, ShowPortalTheme, type KitContext } from "../Core/KitContext";
-import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type TailwindTheme } from "../Core/Kits";
+import { HidePortalTheme, KitContextKey, ShowPortalTheme, type FKitContext } from "../Core/KitContext";
+import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, WinKit, type FTailwindTheme } from "../Core/Kits";
 import { GetTheme, WinTheme } from "../Core/Themes";
 import { SkinClass, type Skin } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
@@ -23,7 +23,7 @@ import "../Styles/data-grid.css";
  * kit's default when none is given is Quasar's own blue). A skin goes on top of any. `portals`: Quasar's pop-ups (at the
  * end of <body>) take this look too - the default; a provider nested in another for a preview says false.
  */
-const props = withDefaults(defineProps<{ theme: WinTheme; kit?: WinKit; tailwind?: TailwindTheme | null; skin?: Skin | null; portals?: boolean; }>(), { kit: WinKit.Classic, tailwind: null, skin: null, portals: true });
+const props = withDefaults(defineProps<{ theme: WinTheme; kit?: WinKit; tailwind?: FTailwindTheme | null; skin?: Skin | null; portals?: boolean; }>(), { kit: WinKit.Classic, tailwind: null, skin: null, portals: true });
 
 const palette = computed(() => props.tailwind ?? (
 	props.kit === WinKit.Babylon ? { ...DefaultBabylonTheme }
@@ -40,11 +40,11 @@ const kitClasses = computed(() => {
 	return ["win-kit--classic", `win-family--${info.Family}`, info.ClassName];
 });
 
-const context: KitContext = reactive({
+const context: FKitContext = reactive({
 	Kit: computed(() => props.kit),
 	Aero: computed(() => props.kit === WinKit.Classic && [WinTheme.VistaAero, WinTheme.Win7Aero].includes(props.theme)),
 	Dark: computed(() => props.kit !== WinKit.Classic && palette.value.Dark),
-}) as unknown as KitContext;
+}) as unknown as FKitContext;
 provide(KitContextKey, context);
 
 const owner = {};

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface StatusPanel {
 	Text: string;
@@ -9,7 +9,7 @@ export interface StatusPanel {
 	Width?: number;
 }
 
-export interface StatusBarOptions extends ControlOptions {
+export interface StatusBarOptions extends FControlOptions {
 	Panels: StatusPanel[];
 }
 

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 /**
  * A node of a solution tree. The kinds of Solution Explorer (Solution, Project, VirtualFolder, Folder, File) pick the
@@ -28,7 +28,7 @@ export interface VisibleSolutionNode {
 	Expandable: boolean;
 }
 
-export interface SolutionTreeOptions extends ControlOptions {
+export interface SolutionTreeOptions extends FControlOptions {
 	/** The top level (one solution node, or a folder's items). */
 	Nodes?: SolutionTreeNode[];
 	/** Expanded at start. */

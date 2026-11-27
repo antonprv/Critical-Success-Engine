@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface TreeNode {
 	Id: string;
@@ -16,7 +16,7 @@ export interface VisibleTreeNode {
 	Parent: TreeNode | null;
 }
 
-export interface TreeViewOptions extends ControlOptions {
+export interface TreeViewOptions extends FControlOptions {
 	Nodes: TreeNode[];
 }
 

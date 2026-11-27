@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface RadioOption<T> {
 	Value: T;
@@ -9,7 +9,7 @@ export interface RadioOption<T> {
 	Disabled?: boolean;
 }
 
-export interface RadioGroupOptions<T> extends ControlOptions {
+export interface RadioGroupOptions<T> extends FControlOptions {
 	Options: RadioOption<T>[];
 	Value?: T | null;
 }

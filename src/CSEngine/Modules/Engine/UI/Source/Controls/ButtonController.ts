@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ButtonOptions extends ControlOptions {
+export interface ButtonOptions extends FControlOptions {
 	Label?: string;
 	/** The dialog's default button: drawn with a thicker frame, pressed by Enter anywhere in the dialog. */
 	IsDefault?: boolean;

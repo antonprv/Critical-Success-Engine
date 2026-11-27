@@ -2,9 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface JoystickOptions extends ControlOptions {
+export interface JoystickOptions extends FControlOptions {
 	/** How far the knob travels from the middle, in pixels. */
 	Radius?: number;
 	/** The share of the travel in the middle that counts as nothing (0..1). */

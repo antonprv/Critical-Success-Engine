@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
 export interface TabInfo {
@@ -10,7 +10,7 @@ export interface TabInfo {
 	Disabled?: boolean;
 }
 
-export interface TabsOptions extends ControlOptions {
+export interface TabsOptions extends FControlOptions {
 	Tabs: TabInfo[];
 	SelectedId?: string;
 }

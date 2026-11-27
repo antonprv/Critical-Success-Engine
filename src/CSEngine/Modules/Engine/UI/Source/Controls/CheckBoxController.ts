@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export const enum CheckState {
 	Unchecked = 0,
@@ -10,7 +10,7 @@ export const enum CheckState {
 	Indeterminate,
 }
 
-export interface CheckBoxOptions extends ControlOptions {
+export interface CheckBoxOptions extends FControlOptions {
 	Label?: string;
 	State?: CheckState;
 	/** Clicking cycles through Indeterminate too (BS_AUTO3STATE). */

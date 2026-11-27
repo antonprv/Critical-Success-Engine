@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface MenuItem {
 	Id: string;
@@ -15,7 +15,7 @@ export interface MenuItem {
 	Items?: MenuItem[];
 }
 
-export interface MenuOptions extends ControlOptions {
+export interface MenuOptions extends FControlOptions {
 	Items: MenuItem[];
 }
 

@@ -2,9 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ScrollBarOptions extends ControlOptions {
+export interface ScrollBarOptions extends FControlOptions {
 	Min?: number;
 	Max?: number;
 	/** How much of the range is visible at once: the thumb's size, and how far a page click scrolls. */

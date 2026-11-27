@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { KeyModifiers } from "./TabsController";
 
 export const enum SelectionMode {
@@ -20,7 +20,7 @@ export const enum SortDirection {
 	Descending,
 }
 
-export interface ListViewOptions<T> extends ControlOptions {
+export interface ListViewOptions<T> extends FControlOptions {
 	Items: T[];
 	SelectionMode?: SelectionMode;
 }

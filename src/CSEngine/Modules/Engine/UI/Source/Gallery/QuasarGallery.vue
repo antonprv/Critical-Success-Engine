@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, WinKit, type TailwindTheme } from "../Core/Kits";
+import { AllKits, DefaultQuasarTheme, DefaultTailwindTheme, KitLabels, WinKit, type FTailwindTheme } from "../Core/Kits";
 import { AllThemes, WinTheme } from "../Core/Themes";
 import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { CreateNode, NewLayout, ParseLayout, type FUiLayout } from "../Documents/Layout";
@@ -17,7 +17,7 @@ import type { JsonValue } from "../Documents/Json";
 const query = new URLSearchParams(location.search);
 const kit = ref((query.get("kit") as WinKit | null) ?? WinKit.Classic);
 const theme = ref((query.get("theme") as WinTheme | null) ?? WinTheme.XpBlue);
-const tailwind = reactive<TailwindTheme>({ ...(kit.value === WinKit.Quasar ? DefaultQuasarTheme : DefaultTailwindTheme), Dark: query.get("dark") === "1" });
+const tailwind = reactive<FTailwindTheme>({ ...(kit.value === WinKit.Quasar ? DefaultQuasarTheme : DefaultTailwindTheme), Dark: query.get("dark") === "1" });
 const only = query.get("only")?.split(",") ?? null;
 /** ?sample=PropertyEditor: one of the sample apps (Content/Samples) instead of the components. */
 const Samples = import.meta.glob<string>("../../Content/Samples/*.ui.json", { query: "?raw", import: "default", eager: true });

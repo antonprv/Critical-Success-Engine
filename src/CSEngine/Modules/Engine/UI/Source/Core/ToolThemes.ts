@@ -1,19 +1,19 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, WinKit, type TailwindTheme } from "./Kits";
+import { DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, WinKit, type FTailwindTheme } from "./Kits";
 import { AllThemes, WinTheme } from "./Themes";
 
 /** A named look every engine program can wear from its theme combo. */
-export interface ToolThemePreset {
+export interface FToolThemePreset {
 	Label: string;
 	Kit: WinKit;
 	Theme: WinTheme;
-	Tailwind: TailwindTheme;
+	Tailwind: FTailwindTheme;
 }
 
 /** Every classic Windows theme, then Tailwind and Quasar, light and dark. */
-export const ToolThemes: readonly ToolThemePreset[] = [
+export const ToolThemes: readonly FToolThemePreset[] = [
 	...AllThemes.map((theme) => ({
 		Label: theme.Name, Kit: WinKit.Classic, Theme: theme.Id, Tailwind: { ...DefaultTailwindTheme },
 	})),
@@ -46,3 +46,6 @@ export function ToolThemeIndex(saved: unknown, fallback = DefaultToolThemeIndex)
 	}
 	return ToolThemes[saved] ? saved : fallback;
 }
+
+/** @deprecated Use FToolThemePreset. */
+export type { FToolThemePreset as ToolThemePreset };

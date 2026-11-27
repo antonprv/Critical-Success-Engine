@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import type { KeyModifiers } from "./TabsController";
 
-export interface TextBoxOptions extends ControlOptions {
+export interface TextBoxOptions extends FControlOptions {
 	Value?: string;
 	MaxLength?: number;
 	ReadOnly?: boolean;

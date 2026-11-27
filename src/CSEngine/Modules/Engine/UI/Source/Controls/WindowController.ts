@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 import { CancelableEvent } from "../Core/EventHub";
 
 export const enum WindowState {
@@ -23,7 +23,7 @@ export const enum ResizeEdge {
 	BottomRight = 10,
 }
 
-export interface WindowOptions extends ControlOptions {
+export interface WindowOptions extends FControlOptions {
 	Title?: string;
 	X?: number;
 	Y?: number;

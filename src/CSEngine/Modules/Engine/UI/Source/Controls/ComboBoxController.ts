@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { ControlBase, type ControlOptions } from "../Core/ControlBase";
+import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
 export interface ComboOption<T> {
 	Value: T;
@@ -11,7 +11,7 @@ export interface ComboOption<T> {
 	Disabled?: boolean;
 }
 
-export interface ComboBoxOptions<T> extends ControlOptions {
+export interface ComboBoxOptions<T> extends FControlOptions {
 	Options: ComboOption<T>[];
 	SelectedIndex?: number;
 }
