@@ -90,7 +90,7 @@ namespace CSPhysics.Constraints
 	public struct LinearAxisLimitFunctions : ITwoBodyConstraintFunctions<LinearAxisLimitPrestepData, Vector<float>>
 	{
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		static void ComputeJacobians(
+		static void ComputeJacobiansInternal(
 			in Vector3Wide ab,
 			in QuaternionWide orientationA,
 			in QuaternionWide orientationB,
@@ -135,7 +135,7 @@ namespace CSPhysics.Constraints
 			ref LinearAxisLimitPrestepData prestep, ref Vector<float> accumulatedImpulses,
 			ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB )
 		{
-			ComputeJacobians(
+			ComputeJacobiansInternal(
 				positionB - positionA,
 				orientationA, orientationB,
 				prestep.LocalPlaneNormal, prestep.LocalOffsetA,
@@ -164,7 +164,7 @@ namespace CSPhysics.Constraints
 			ref BodyVelocityWide wsvA, ref BodyVelocityWide wsvB
 		)
 		{
-			ComputeJacobians(
+			ComputeJacobiansInternal(
 				positionB - positionA, orientationA,
 				orientationB, prestep.LocalPlaneNormal, prestep.LocalOffsetA,
 				prestep.LocalOffsetB, prestep.MinimumOffset, prestep.MaximumOffset,
