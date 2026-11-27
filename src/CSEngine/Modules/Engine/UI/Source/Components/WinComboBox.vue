@@ -2,7 +2,7 @@
 <script setup lang="ts" generic="T">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties } from "vue";
 import type { ComboBoxController } from "../Controls/ComboBoxController";
-import { PlacePopup, PopupZIndex, type PopupPlacement } from "../Core/PopupPlacement";
+import { PlacePopup, PopupZIndex, type FPopupPlacement } from "../Core/PopupPlacement";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
 /** `embedded`: the list stays inside the window and is clipped by it; off, it floats above everything and can leave the window (WinForms). */
@@ -29,7 +29,7 @@ onUnmounted(() => window.removeEventListener("pointerdown", OnWindowPointerDown,
 //#region floating list
 /** The floating list lives in a host of its own at the end of the theme root, so the kit and skin classes still reach it. */
 const host = shallowRef<HTMLElement | null>(null);
-const placement = ref<PopupPlacement | null>(null);
+const placement = ref<FPopupPlacement | null>(null);
 let measuredHeight = 0;
 
 const SkinClassesAround = (element: Element): string => [...(element.closest(".win-layout")?.classList ?? [])].filter((name) => name.startsWith("win-skin")).join(" ");
