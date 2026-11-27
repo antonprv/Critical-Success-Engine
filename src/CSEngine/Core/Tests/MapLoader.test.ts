@@ -12,7 +12,11 @@ import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { Component } from "../Source/Engine/Core/Component";
 import { Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSGameLogicRuntime } from "../Source/Engine/Runtime/GameLogicRuntime";
-import { ERenderMsg, EUiMsg } from "../Source/Workers/Common/CommonEnums";
+import {
+	EPhysState,
+	ERenderMsg,
+	EUiMsg,
+} from "../Source/Workers/Common/CommonEnums";
 import { FakePort } from "./Harness";
 import { ReadProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
@@ -593,8 +597,12 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 			render: new FakePort(), physics: new FakePort(),
 			audio: new FakePort(), ui, assetBase: BaseUrl,
 		};
+		const registry = new SceneRegistry().Register( {
+			id: "gameplay", name: "Gameplay", description: "",
+			entities: [Ent( "Player", [] )],
+		} );
 		const runtime = new CSGameLogicRuntime(
-			ports as never, new SceneRegistry(), undefined, undefined,
+			ports as never, registry, undefined, undefined,
 			undefined, undefined, null, [], Catalog,
 		);
 		const { Scenes, Render, World } = runtime.Context;
@@ -605,7 +613,11 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 				);
 			} );
 
-		await expect( Scenes.TryLoad( "arena" ) ).resolves.toBe( true );
+		const boot = runtime.Boot();
+		await vi.waitFor( () => {
+			expect( Scenes.CurrentSceneId ).toBe( "arena" );
+		}, { timeout: 200 } );
+		await boot;
 		expect( clear ).not.toHaveBeenCalled();
 		expect( World.Count ).toBe( 0 );
 		expect( Scenes.CurrentSceneId ).toBe( "arena" );
@@ -617,5 +629,23 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 		expect( ui.sent ).toContainEqual( {
 			type: EUiMsg.LoadFinished, sceneId: "arena", cursor: "free",
 		} );
+
+		clear.mockRestore();
+		const reset = vi.spyOn( runtime.Context.Physics, "ResetWorld" )
+			.mockResolvedValue( undefined );
+		const sync = vi.spyOn( Render, "Sync" )
+			.mockReturnValue( Task.CompletedTask );
+		const loading = Scenes.TryLoad( "gameplay" );
+
+		expect( reset ).not.toHaveBeenCalled();
+		ports.render.Receive( { type: ERenderMsg.Ready } );
+		ports.physics.Receive( { state: EPhysState.Ready } );
+		await expect( loading ).resolves.toBe( true );
+		expect( reset ).toHaveBeenCalledOnce();
+		expect( World.FindByName( "Player" ) ).toBeDefined();
+		ports.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 8 } );
+		expect( runtime.Context.Time.FrameCount ).toBe( 1 );
+		sync.mockRestore();
+		reset.mockRestore();
 	},
 );

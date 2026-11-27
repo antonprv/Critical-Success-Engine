@@ -38,8 +38,8 @@ export class CSGameStartup {
 	}
 
 	/**
-	 * Publishes the scene list, waits for the renderer and physics, then loads
-	 * the first scene.
+	 * Publishes the scene list and loads the first scene. Gameplay readiness
+	 * is deferred until a scene actually needs it.
 	 */
 	public async Boot( startScene: string | null ): Promise<void> {
 		if ( this.bBootStarted ) {
@@ -64,7 +64,14 @@ export class CSGameStartup {
 			return;
 		}
 
-		this._ui.LoadProgress( first.id, "Starting renderer…", 0.1 );
+		this._scenes.PrepareGameplay = ( sceneId ) => (
+			this.PrepareGameplayInternal( sceneId )
+		);
+		await this._scenes.Load( first.id );
+	}
+
+	private async PrepareGameplayInternal( sceneId: string ): Promise<void> {
+		this._ui.LoadProgress( sceneId, "Starting renderer…", 0.1 );
 		if ( !this.bRenderReady ) {
 			const ready = new TaskCompletionSource();
 			this._renderReadyResolve = () => ready.TrySetResult();
@@ -72,7 +79,7 @@ export class CSGameStartup {
 		}
 
 		this._ui.LoadProgress(
-			first.id,
+			sceneId,
 			"Starting physics (loading .NET runtime)…",
 			0.25,
 		);
@@ -92,14 +99,12 @@ export class CSGameStartup {
 
 		if ( this._startScripts ) {
 			this._ui.LoadProgress(
-				first.id,
+				sceneId,
 				"Starting C# scripts (loading .NET runtime)…",
 				0.4,
 			);
 			await this._startScripts();
 		}
-
-		await this._scenes.Load( first.id );
 
 		if ( this._physics.Failed ) {
 			this._ui.Toast(

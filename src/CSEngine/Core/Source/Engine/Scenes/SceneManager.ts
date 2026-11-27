@@ -70,6 +70,10 @@ export class SceneManager {
 	 * While true the runtime skips scripts and physics snapshots (the world is
 	 * being rebuilt).
 	 */
+	/** One-time readiness gate for the first scene that needs gameplay. */
+	public PrepareGameplay: ( ( sceneId: string ) => Promise<void> )
+		| null = null;
+
 	/**
 	 * Called as a scene starts loading, after the last one is gone (the game
 	 * logic runtime makes the scene's DI container here).
@@ -155,6 +159,12 @@ export class SceneManager {
 
 			const manifest = ToRuntimeScene( authored );
 			const gravity = ReadSceneGravity( authored );
+
+			if ( this.PrepareGameplay ) {
+				await this.PrepareGameplay( sceneId );
+				this.PrepareGameplay = null;
+			}
+
 			this.bMenuOnly = false;
 			await this.UnloadInternal( sceneId );
 			this.OnBeginScene?.( manifest );
