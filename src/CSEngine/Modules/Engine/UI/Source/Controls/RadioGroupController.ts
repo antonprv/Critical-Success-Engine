@@ -3,26 +3,26 @@
 
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface RadioOption<T> {
+export interface TRadioOption<T> {
 	Value: T;
 	Label: string;
 	Disabled?: boolean;
 }
 
-export interface RadioGroupOptions<T> extends FControlOptions {
-	Options: RadioOption<T>[];
+export interface TRadioGroupOptions<T> extends FControlOptions {
+	Options: TRadioOption<T>[];
 	Value?: T | null;
 }
 
-export type RadioGroupEvents<T> = { change: [value: T, previous: T | null]; };
+export type TRadioGroupEvents<T> = { change: [value: T, previous: T | null]; };
 
 /** A set of radio buttons: one value at a time; the arrow keys move the selection, as in a Windows dialog. */
-export class RadioGroupController<T> extends ControlBase<RadioGroupEvents<T>> {
-	public Options: RadioOption<T>[];
+export class RadioGroupController<T> extends ControlBase<TRadioGroupEvents<T>> {
+	public Options: TRadioOption<T>[];
 
 	private _value: T | null;
 
-	public constructor(options: RadioGroupOptions<T>) {
+	public constructor(options: TRadioGroupOptions<T>) {
 		super(options);
 		this.Options = options.Options;
 		this._value = options.Value ?? null;
@@ -53,3 +53,12 @@ export class RadioGroupController<T> extends ControlBase<RadioGroupEvents<T>> {
 		this.Select(enabled[next]!.Value);
 	}
 }
+
+/** @deprecated Use TRadioOption. */
+export type { TRadioOption as RadioOption };
+
+/** @deprecated Use TRadioGroupOptions. */
+export type { TRadioGroupOptions as RadioGroupOptions };
+
+/** @deprecated Use TRadioGroupEvents. */
+export type { TRadioGroupEvents as RadioGroupEvents };

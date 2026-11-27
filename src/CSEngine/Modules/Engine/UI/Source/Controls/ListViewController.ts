@@ -20,19 +20,19 @@ export const enum SortDirection {
 	Descending,
 }
 
-export interface ListViewOptions<T> extends FControlOptions {
+export interface TListViewOptions<T> extends FControlOptions {
 	Items: T[];
 	SelectionMode?: SelectionMode;
 }
 
-export type ListViewEvents<T> = {
+export type TListViewEvents<T> = {
 	"selection-change": [indices: number[]];
 	activate: [index: number, item: T];
 	sort: [column: string, direction: SortDirection];
 };
 
 /** Rows with Explorer's selection rules, keyboard navigation and column sorting. */
-export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
+export class ListViewController<T> extends ControlBase<TListViewEvents<T>> {
 	public SelectionMode: SelectionMode;
 	public PageSize = 10;
 
@@ -43,7 +43,7 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 	private _sortColumn: string | null = null;
 	private _sortDirection = SortDirection.Ascending;
 
-	public constructor(options: ListViewOptions<T>) {
+	public constructor(options: TListViewOptions<T>) {
 		super(options);
 		this._items = options.Items;
 		this.SelectionMode = options.SelectionMode ?? SelectionMode.Extended;
@@ -197,3 +197,9 @@ export class ListViewController<T> extends ControlBase<ListViewEvents<T>> {
 		this.EmitProtected("sort", column, this._sortDirection);
 	}
 }
+
+/** @deprecated Use TListViewOptions. */
+export type { TListViewOptions as ListViewOptions };
+
+/** @deprecated Use TListViewEvents. */
+export type { TListViewEvents as ListViewEvents };

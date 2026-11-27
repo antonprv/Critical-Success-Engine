@@ -4,36 +4,36 @@
 import { FMath } from "@cse/fastmath";
 import { ControlBase, type FControlOptions } from "../Core/ControlBase";
 
-export interface ComboOption<T> {
+export interface TComboOption<T> {
 	Value: T;
 	Label: string;
 	/** Listed but not pickable (greyed out): a mouse or keyboard choice of it is ignored. */
 	Disabled?: boolean;
 }
 
-export interface ComboBoxOptions<T> extends FControlOptions {
-	Options: ComboOption<T>[];
+export interface TComboBoxOptions<T> extends FControlOptions {
+	Options: TComboOption<T>[];
 	SelectedIndex?: number;
 }
 
-export type ComboBoxEvents<T> = { change: [index: number, value: T]; "open-change": [open: boolean]; };
+export type TComboBoxEvents<T> = { change: [index: number, value: T]; "open-change": [open: boolean]; };
 
 /** Drop-down list (CBS_DROPDOWNLIST) with the Windows keyboard: arrows, Alt+arrows, F4, Enter, Escape, type-ahead. */
-export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
-	public readonly Options: ComboOption<T>[];
+export class ComboBoxController<T> extends ControlBase<TComboBoxEvents<T>> {
+	public readonly Options: TComboOption<T>[];
 
 	private _selectedIndex: number;
 	private _highlightedIndex = -1;
 	private _open = false;
 
-	public constructor(options: ComboBoxOptions<T>) {
+	public constructor(options: TComboBoxOptions<T>) {
 		super(options);
 		this.Options = options.Options;
 		this._selectedIndex = options.SelectedIndex ?? -1;
 	}
 
 	public get SelectedIndex(): number { return this._selectedIndex; }
-	public get SelectedOption(): ComboOption<T> | null { return this.Options[this._selectedIndex] ?? null; }
+	public get SelectedOption(): TComboOption<T> | null { return this.Options[this._selectedIndex] ?? null; }
 	public get HighlightedIndex(): number { return this._highlightedIndex; }
 	public get Open(): boolean { return this._open; }
 
@@ -113,3 +113,12 @@ export class ComboBoxController<T> extends ControlBase<ComboBoxEvents<T>> {
 		this.EmitProtected("change", index, this.Options[index]!.Value);
 	}
 }
+
+/** @deprecated Use TComboOption. */
+export type { TComboOption as ComboOption };
+
+/** @deprecated Use TComboBoxOptions. */
+export type { TComboBoxOptions as ComboBoxOptions };
+
+/** @deprecated Use TComboBoxEvents. */
+export type { TComboBoxEvents as ComboBoxEvents };
