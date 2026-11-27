@@ -8,7 +8,7 @@ import { ParseProject, SerializeProject, type ProjectTheme } from "../../../../C
 import { ParseUiManifest, SerializeUiManifest, UpsertManifestEntry, type UiManifest, type UiManifestEntry } from "../../../../Modules/Engine/UI/Source/Documents/UiManifest.ts";
 
 /** A project as the UI designer sees it: its name and the UI documents its manifest lists. */
-export interface DesignerProject {
+export interface FDesignerProject {
 	Name: string;
 	File: string;
 	Documents: UiManifestEntry[];
@@ -19,7 +19,7 @@ export interface DesignerProject {
 }
 
 /** A document to save: its layout file, and the UiScript class generated from its node graph (when it has one). */
-export interface DocumentToSave {
+export interface FDocumentToSave {
 	Id: string;
 	Layout: string;
 	Script?: { ClassName: string; Text: string; };
@@ -59,7 +59,7 @@ export class CSDesignerService {
 		return CompileProjectComponents(dirname(projectFile));
 	}
 
-	public Open(projectFile: string): DesignerProject {
+	public Open(projectFile: string): FDesignerProject {
 		const { project } = this.ProjectInternal(projectFile);
 		const theme = project.Ui.Theme;
 		return { Name: project.Name, File: projectFile, Documents: this.ManifestInternal(projectFile).manifest.Documents, Folders: this.Folders(projectFile), ...(theme ? { Theme: theme } : {}) };
@@ -90,7 +90,7 @@ export class CSDesignerService {
 	 * Saves the document (a new one gets <Id>.ui.json next to the manifest, kept readable) and lists it in the manifest;
 	 * returns the manifest's documents. A layout that isn't one is refused before anything is written.
 	 */
-	public Save(projectFile: string, document: DocumentToSave): UiManifestEntry[] {
+	public Save(projectFile: string, document: FDocumentToSave): UiManifestEntry[] {
 		const layout = Readable(document.Layout);
 		const { manifest, file, folder } = this.ManifestInternal(projectFile);
 		const existing = manifest.Documents.find((d) => d.Id === document.Id);
@@ -217,3 +217,9 @@ export class CSDesignerService {
 
 /** @deprecated Use CSDesignerService. */
 export { CSDesignerService as DesignerService };
+
+/** @deprecated Use FDocumentToSave. */
+export type { FDocumentToSave as DocumentToSave };
+
+/** @deprecated Use FDesignerProject. */
+export type { FDesignerProject as DesignerProject };

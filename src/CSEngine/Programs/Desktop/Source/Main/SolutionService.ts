@@ -6,7 +6,7 @@ import { dirname } from "node:path";
 import type { FSolutionFileEntry } from "../../../../Modules/Editor/Solution/Source/FileSystem.ts";
 import { CSNodeFileSystem } from "../../../../Modules/Editor/Solution/Source/NodeFileSystem.ts";
 
-export interface SolutionServiceOptions {
+export interface FSolutionServiceOptions {
 	/** Deletes into the recycle bin (shell.trashItem). */
 	Trash?: (absolutePath: string) => Promise<void>;
 	/** How long the watchers wait for changes to settle (ms). */
@@ -23,7 +23,7 @@ export class CSSolutionService {
 	private readonly _watches = new Map<number, () => void>();
 	private _next = 1;
 
-	public constructor(private readonly _options: SolutionServiceOptions = {}) {}
+	public constructor(private readonly _options: FSolutionServiceOptions = {}) {}
 
 	public List(project: string): Promise<FSolutionFileEntry[]> { return this.FilesInternal(project).List(); }
 	public CreateFolder(project: string, path: string): Promise<void> { return this.FilesInternal(project).CreateFolder(path); }
@@ -63,3 +63,6 @@ export class CSSolutionService {
 
 /** @deprecated Use CSSolutionService. */
 export { CSSolutionService as SolutionService };
+
+/** @deprecated Use FSolutionServiceOptions. */
+export type { FSolutionServiceOptions as SolutionServiceOptions };

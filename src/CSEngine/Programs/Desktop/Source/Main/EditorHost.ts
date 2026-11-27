@@ -17,7 +17,7 @@ export type EditorSpawn = (command: string, args: readonly string[], options: {
 	windowsHide: boolean;
 }) => ChildProcess;
 
-export interface EditorHostOptions {
+export interface FEditorHostOptions {
 	/** `src/CSEditor/Programs/Editor`. */
 	Directory: string;
 	/** Shows the editor once its page answers. */
@@ -42,7 +42,7 @@ export class CSEditorHost {
 	private _tail: Promise<void> = Promise.resolve();
 	private _disposed = false;
 
-	public constructor(private readonly _options: EditorHostOptions) {}
+	public constructor(private readonly _options: FEditorHostOptions) {}
 
 	public Open(file: string): Promise<void> {
 		const run = this._tail.then(() => this.OpenNowInternal(file));
@@ -153,3 +153,6 @@ const Delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 /** @deprecated Use CSEditorHost. */
 export { CSEditorHost as EditorHost };
+
+/** @deprecated Use FEditorHostOptions. */
+export type { FEditorHostOptions as EditorHostOptions };

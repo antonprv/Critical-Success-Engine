@@ -31,7 +31,7 @@ export {
 export { Pnpm } from "./ProjectDevServers";
 export { IsolationHeaders, ServeDirectory } from "./ProjectStaticServer";
 
-export interface ProjectRunnerOptions {
+export interface FProjectRunnerOptions {
 	/** The engine's Vite project (src/CSEngine/Core): it builds the project named by CSE_PROJECT. */
 	CoreDirectory: string;
 	/** @cse/program (Modules/Engine/Program): it builds programs (S6-14); CoreDirectory/../Modules/Engine/Program by default. */
@@ -64,7 +64,7 @@ export class CSProjectRunner {
 	/** This machine's desktop platform: a desktop build of it runs here. */
 	private readonly _system: DesktopPlatform | null;
 
-	public constructor(private readonly _options: ProjectRunnerOptions) {
+	public constructor(private readonly _options: FProjectRunnerOptions) {
 		this._spawn = _options.Spawn ?? spawn;
 		this._devServers = new CSProjectDevServers(_options, this._spawn);
 		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
@@ -133,3 +133,6 @@ export class CSProjectRunner {
 
 /** @deprecated Use CSProjectRunner. */
 export { CSProjectRunner as ProjectRunner };
+
+/** @deprecated Use FProjectRunnerOptions. */
+export type { FProjectRunnerOptions as ProjectRunnerOptions };

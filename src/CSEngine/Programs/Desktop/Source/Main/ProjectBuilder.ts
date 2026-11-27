@@ -11,7 +11,7 @@ import {
 	type BuildConfiguration, type BuildPlatform, type DesktopPlatform,
 } from "./ProjectBuildLayout";
 import { WriteElectronShell } from "./ProjectElectronShell";
-import type { ProjectRunnerOptions } from "./ProjectRunner";
+import type { FProjectRunnerOptions } from "./ProjectRunner";
 
 /** The program build's Vite config, from @cse/program's folder (three passes: the page, main, preload). */
 export const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vite.program.config.ts"];
@@ -19,7 +19,7 @@ export const ProgramConfig = ["--configLoader", "runner", "--config", "Build/vit
 /** Builds web artifacts and prepares desktop packages. */
 export class CSProjectBuilder {
 	public constructor(
-		private readonly _options: Pick<ProjectRunnerOptions, "CoreDirectory" | "Package" | "PackageInWsl">,
+		private readonly _options: Pick<FProjectRunnerOptions, "CoreDirectory" | "Package" | "PackageInWsl">,
 		private readonly _spawn: typeof spawn,
 		private readonly _system: DesktopPlatform | null,
 		private readonly _programDirectory: string,

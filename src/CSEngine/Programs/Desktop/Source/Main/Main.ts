@@ -12,7 +12,7 @@ import { CSDesignerService } from "./DesignerService";
 import { CSEditorHost } from "./EditorHost";
 import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { CSLightingBakePreference } from "./LightingBakePreference";
-import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type IpcResult } from "./Ipc";
+import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type TIpcResult } from "./Ipc";
 import { CSProjectRunner } from "./ProjectRunner";
 import { CSProjectsService } from "./ProjectsService";
 import { CSSolutionService } from "./SolutionService";
@@ -93,7 +93,7 @@ function DesignerPlayerPage(): string {
 	return pathToFileURL(join(Binaries, "Modules/Editor/UIDesigner/player.html")).href;
 }
 
-async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>> {
+async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<TIpcResult<T>> {
 	try {
 		return { ok: true, value: await work() };
 	} catch (error) {

@@ -3,16 +3,16 @@
 
 import type { IpcMain } from "electron";
 import type { ProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
-import type { CSDesignerService, DocumentToSave } from "./DesignerService";
+import type { CSDesignerService, FDocumentToSave } from "./DesignerService";
 import type { CSProjectsService } from "./ProjectsService";
 import type { CSSolutionService } from "./SolutionService";
 import type { BuildConfiguration, BuildPlatform, CSProjectRunner, RunMode } from "./ProjectRunner";
 
 /** A call's answer over IPC: the value, or the error's message (so the page reads the message, not Electron's wrapping). */
-export type IpcResult<T> = { ok: true; value: T; } | { ok: false; error: string; };
+export type TIpcResult<T> = { ok: true; value: T; } | { ok: false; error: string; };
 
 /** What only the app's windows can do: the system's folder dialog, opening the UI Designer. */
-export interface DesktopShell {
+export interface IDesktopShell {
 	PickFolder(): Promise<string | null>;
 	PickProjectFile(): Promise<string | null>;
 	OpenInDesigner(file: string): Promise<void>;
@@ -37,7 +37,7 @@ export const ProjectChannels = {
 	Build: "projects:build",
 } as const;
 
-async function Answer<T>(work: () => T | Promise<T>): Promise<IpcResult<T>> {
+async function Answer<T>(work: () => T | Promise<T>): Promise<TIpcResult<T>> {
 	try {
 		return { ok: true, value: await work() };
 	} catch (error) {
@@ -79,7 +79,7 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDes
 	ipc.handle(DesignerChannels.Open, (_event, file: string) => Answer(() => service.Open(file)));
 	ipc.handle(DesignerChannels.Read, (_event, file: string, id: string) => Answer(() => service.Read(file, id)));
 	ipc.handle(DesignerChannels.IdProblem, (_event, file: string, id: string) => Answer(() => service.IdProblem(file, id)));
-	ipc.handle(DesignerChannels.Save, (_event, file: string, document: DocumentToSave) => Answer(() => service.Save(file, document)));
+	ipc.handle(DesignerChannels.Save, (_event, file: string, document: FDocumentToSave) => Answer(() => service.Save(file, document)));
 	ipc.handle(DesignerChannels.CodeFiles, (_event, file: string) => Answer(() => service.CodeFiles(file)));
 	ipc.handle(DesignerChannels.CodeRead, (_event, file: string, path: string) => Answer(() => service.ReadCode(file, path)));
 	ipc.handle(DesignerChannels.CodeWrite, (_event, file: string, path: string, text: string) => Answer(() => service.WriteCode(file, path, text)));
@@ -90,7 +90,7 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDes
 }
 
 /** The project browser's calls, answered by the main process. */
-export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: DesktopShell, runner?: CSProjectRunner): void {
+export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: IDesktopShell, runner?: CSProjectRunner): void {
 	ipc.handle(ProjectChannels.List, () => Answer(() => service.List()));
 	ipc.handle(ProjectChannels.Templates, () => Answer(() => service.Templates()));
 	ipc.handle(ProjectChannels.NameProblem, (_event, name: string) => Answer(() => service.NameProblem(name)));
@@ -124,7 +124,7 @@ export const SolutionChannels = {
 } as const;
 
 /** The page a call came from: where changes are sent, and how it tells it is gone. */
-export interface IpcSender {
+export interface IIpcSender {
 	send(channel: string, ...args: unknown[]): void;
 	isDestroyed(): boolean;
 	once(event: "destroyed", listener: () => void): unknown;
@@ -140,7 +140,7 @@ export function RegisterSolutionIpc(ipc: Pick<IpcMain, "handle">, service: CSSol
 	ipc.handle(SolutionChannels.ReadText, (_event, project: string, path: string) => Answer(() => service.ReadText(project, path)));
 	ipc.handle(SolutionChannels.WriteText, (_event, project: string, path: string, text: string) => Answer(() => service.WriteText(project, path, text)));
 	ipc.handle(SolutionChannels.Watch, (event, project: string) => Answer(() => {
-		const sender = event.sender as unknown as IpcSender;
+		const sender = event.sender as unknown as IIpcSender;
 		const id = service.Watch(project, () => {
 			if (!sender.isDestroyed()) sender.send(SolutionChannels.Changed, id);
 		});
@@ -150,3 +150,12 @@ export function RegisterSolutionIpc(ipc: Pick<IpcMain, "handle">, service: CSSol
 	}));
 	ipc.handle(SolutionChannels.Unwatch, (_event, id: number) => Answer(() => service.Unwatch(id)));
 }
+
+/** @deprecated Use TIpcResult. */
+export type { TIpcResult as IpcResult };
+
+/** @deprecated Use IDesktopShell. */
+export type { IDesktopShell as DesktopShell };
+
+/** @deprecated Use IIpcSender. */
+export type { IIpcSender as IpcSender };

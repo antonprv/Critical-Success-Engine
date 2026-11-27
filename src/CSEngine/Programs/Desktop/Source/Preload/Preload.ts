@@ -5,11 +5,11 @@ import { contextBridge, ipcRenderer } from "electron";
 import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
-import { DesignerChannels, LightingBakeChannels, ProjectChannels, SolutionChannels, type IpcResult } from "../Main/Ipc";
+import { DesignerChannels, LightingBakeChannels, ProjectChannels, SolutionChannels, type TIpcResult } from "../Main/Ipc";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */
 async function Call<T>(channel: string, ...args: unknown[]): Promise<T> {
-	const result = await ipcRenderer.invoke(channel, ...args) as IpcResult<T>;
+	const result = await ipcRenderer.invoke(channel, ...args) as TIpcResult<T>;
 	if (!result.ok) throw new Error(result.error);
 	return result.value;
 }
