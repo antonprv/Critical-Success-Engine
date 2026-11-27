@@ -10,7 +10,7 @@ import type { PhysicsService } from "../Services/PhysicsService";
 import type { UiService } from "../Services/UiService";
 
 /** Coordinates readiness and the initial scene load. */
-export class GameStartup {
+export class CSGameStartup {
 	private bBootStarted = false;
 
 	private bRenderReady = false;
@@ -109,3 +109,6 @@ export class GameStartup {
 		}
 	}
 }
+
+/** @deprecated Use CSGameStartup. */
+export { CSGameStartup as GameStartup };

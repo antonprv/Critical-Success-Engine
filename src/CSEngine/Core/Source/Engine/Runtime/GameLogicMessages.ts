@@ -7,11 +7,11 @@ import type { FUiToGameLogicMessage } from "../../Workers/Protocol/UiProtocol";
 import type { CSChannelHub } from "../Core/Channels";
 import type { SceneManager } from "../Scenes/SceneManager";
 import type { InputService } from "../Services/InputService";
-import type { GameFramePause } from "./GameFramePause";
+import type { CSGameFramePause } from "./GameFramePause";
 
 export function DispatchMainMessage(
 	message: FMainToGameLogicMessage, input: ( event: FInputEvent ) => void,
-	pause: Pick<GameFramePause, "SetPaused" | "AwaitPhysics">,
+	pause: Pick<CSGameFramePause, "SetPaused" | "AwaitPhysics">,
 	scenes: Pick<SceneManager, "CaptureAuthoredPoses">,
 ): void {
 	if ( message.type === EGameLogicMsg.Input ) {

@@ -9,7 +9,7 @@ import type { InputService } from "../Services/InputService";
 import type { FOverlapEventData, PhysicsService } from "../Services/PhysicsService";
 
 /** Applies a completed physics step to the game world in lifecycle order. */
-export class GamePhysicsSteps {
+export class CSGamePhysicsSteps {
 	private readonly _physicsClock = new PhysicsStepClock();
 
 	private _sdfPhysicsEpoch = 0;
@@ -83,3 +83,6 @@ export class GamePhysicsSteps {
 		this._world.DispatchOverlap( a, b, event.entered, isTrigger );
 	}
 }
+
+/** @deprecated Use CSGamePhysicsSteps. */
+export { CSGamePhysicsSteps as GamePhysicsSteps };

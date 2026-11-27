@@ -10,23 +10,23 @@ import type { IEngineContext } from "../Core/EngineContext";
 import type { PerfSamples } from "../Diagnostics/PerfProbe";
 import { Trace } from "../Diagnostics/Trace";
 import { EmptyFrame } from "../Services/RenderService";
-import type { GameFramePause } from "./GameFramePause";
-import type { GamePhysicsSteps } from "./GamePhysicsSteps";
-import type { GameRenderFrames } from "./GameRenderFrames";
+import type { CSGameFramePause } from "./GameFramePause";
+import type { CSGamePhysicsSteps } from "./GamePhysicsSteps";
+import type { CSGameRenderFrames } from "./GameRenderFrames";
 
 /** How far behind the newest physics step frames are drawn (steps). */
 const RenderLagSteps = 1.5;
 
 /** Advances game time and fulfills each render worker frame request. */
-export class GameFrameLoop {
+export class CSGameFrameLoop {
 	private _lastFrameMs: number | null = null;
 
 	public constructor(
 		private readonly _context: IEngineContext,
 		private readonly _perf: PerfSamples,
-		private readonly _framePause: GameFramePause,
-		private readonly _physicsSteps: GamePhysicsSteps,
-		private readonly _renderFrames: GameRenderFrames,
+		private readonly _framePause: CSGameFramePause,
+		private readonly _physicsSteps: CSGamePhysicsSteps,
+		private readonly _renderFrames: CSGameRenderFrames,
 		private readonly _runScripts: ( hook: EScriptHook, dt: number ) => void,
 	) {
 	}
@@ -164,3 +164,6 @@ export class GameFrameLoop {
 		);
 	}
 }
+
+/** @deprecated Use CSGameFrameLoop. */
+export { CSGameFrameLoop as GameFrameLoop };

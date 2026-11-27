@@ -5,7 +5,7 @@ import type { InputService } from "../Services/InputService";
 import type { SdfService } from "../Services/SdfService";
 
 /** Coordinates the physics and SDF acknowledgments for a paused frame. */
-export class GameFramePause {
+export class CSGameFramePause {
 	private bIsPaused = false;
 
 	private _awaitPhysicsPause: number | null = null;
@@ -70,3 +70,6 @@ export class GameFramePause {
 		this._sdf.SetFramePaused( paused, request );
 	}
 }
+
+/** @deprecated Use CSGameFramePause. */
+export { CSGameFramePause as GameFramePause };

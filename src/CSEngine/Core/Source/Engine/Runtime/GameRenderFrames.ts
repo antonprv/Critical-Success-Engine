@@ -23,7 +23,7 @@ const CameraFrameBytes = CAMERA_STRIDE * 8;
 const FrameBytes = 64 * TRANSFORM_STRIDE * 8;
 
 /** Writes pose deltas and sends frames over the render service. */
-export class GameRenderFrames {
+export class CSGameRenderFrames {
 	public constructor(
 		private readonly _world: EntityWorld,
 		private readonly _render: RenderService,
@@ -147,3 +147,6 @@ export class GameRenderFrames {
 	/** Frame buffers the renderer gave back (a few, the larger ones). */
 	private readonly _framePool = new BufferPool( FramePoolSize, FrameBytes );
 }
+
+/** @deprecated Use CSGameRenderFrames. */
+export { CSGameRenderFrames as GameRenderFrames };

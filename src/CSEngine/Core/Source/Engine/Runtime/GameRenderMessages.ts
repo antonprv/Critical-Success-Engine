@@ -4,16 +4,16 @@
 import { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type { FRenderToGameLogicMessage } from "../../Workers/Protocol/RenderGameLogicProtocol";
 import type { RenderService } from "../Services/RenderService";
-import type { GameFrameLoop } from "./GameFrameLoop";
-import type { GameRenderFrames } from "./GameRenderFrames";
-import type { GameStartup } from "./GameStartup";
+import type { CSGameFrameLoop } from "./GameFrameLoop";
+import type { CSGameRenderFrames } from "./GameRenderFrames";
+import type { CSGameStartup } from "./GameStartup";
 
 export function DispatchGameRenderMessage(
 	message: FRenderToGameLogicMessage,
-	startup: Pick<GameStartup, "RenderReady">,
+	startup: Pick<CSGameStartup, "RenderReady">,
 	render: Pick<RenderService, "ReturnPhysicsBindingBuffers" | "AcknowledgeSync">,
-	renderFrames: Pick<GameRenderFrames, "ReturnFrameBuffer">,
-	frameLoop: Pick<GameFrameLoop, "OnFrameRequest">,
+	renderFrames: Pick<CSGameRenderFrames, "ReturnFrameBuffer">,
+	frameLoop: Pick<CSGameFrameLoop, "OnFrameRequest">,
 ): void {
 	switch ( message.type ) {
 		case ERenderMsg.Ready:

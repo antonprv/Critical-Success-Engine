@@ -2,6 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as GameFramePauseModule from "../Source/Engine/Runtime/GameFramePause";
+import * as GameFrameLoopModule from "../Source/Engine/Runtime/GameFrameLoop";
+import * as GamePhysicsStepsModule from "../Source/Engine/Runtime/GamePhysicsSteps";
+import * as GameRenderFramesModule from "../Source/Engine/Runtime/GameRenderFrames";
+import * as GameStartupModule from "../Source/Engine/Runtime/GameStartup";
 import { Trace } from "../Source/Engine/Diagnostics/Trace";
 import { ESdfDynamicFlags, ESdfShape, type SdfAppliedState } from "@cse/sdf";
 
@@ -1292,4 +1297,17 @@ describe( "GameLogicRuntime", () => {
 			},
 		);
 	} );
+} );
+
+it( "keeps legacy runtime lifecycle exports on the same constructors", () => {
+	expect( GameFramePauseModule.GameFramePause )
+		.toBe( GameFramePauseModule.CSGameFramePause );
+	expect( GameFrameLoopModule.GameFrameLoop )
+		.toBe( GameFrameLoopModule.CSGameFrameLoop );
+	expect( GamePhysicsStepsModule.GamePhysicsSteps )
+		.toBe( GamePhysicsStepsModule.CSGamePhysicsSteps );
+	expect( GameRenderFramesModule.GameRenderFrames )
+		.toBe( GameRenderFramesModule.CSGameRenderFrames );
+	expect( GameStartupModule.GameStartup )
+		.toBe( GameStartupModule.CSGameStartup );
 } );

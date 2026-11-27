@@ -50,14 +50,14 @@ import { UiService } from "../Services/UiService";
 import { DispatchGameRenderMessage } from "./GameRenderMessages";
 import { DispatchMainMessage, DispatchUiMessage } from "./GameLogicMessages";
 import { WireGameLogicPorts } from "./GameLogicPortWiring";
-import { GameFrameLoop } from "./GameFrameLoop";
-import { GameFramePause } from "./GameFramePause";
+import { CSGameFrameLoop } from "./GameFrameLoop";
+import { CSGameFramePause } from "./GameFramePause";
 import { CreateGameScriptHooks } from "./GameScriptHooks";
 import { StartGameScripts, type FScriptsLoader } from "./GameScripts";
-import { GameRenderFrames } from "./GameRenderFrames";
+import { CSGameRenderFrames } from "./GameRenderFrames";
 import { ConnectPhysicsRenderBindings } from "./GamePhysicsRenderBindings";
-import { GamePhysicsSteps } from "./GamePhysicsSteps";
-import { GameStartup } from "./GameStartup";
+import { CSGamePhysicsSteps } from "./GamePhysicsSteps";
+import { CSGameStartup } from "./GameStartup";
 
 export type { FScriptsLoader } from "./GameScripts";
 
@@ -95,7 +95,7 @@ export class GameLogicRuntime {
 
 	private readonly _world: EntityWorld;
 
-	private readonly _renderFrames: GameRenderFrames;
+	private readonly _renderFrames: CSGameRenderFrames;
 
 	private readonly _physics: PhysicsService;
 
@@ -117,15 +117,15 @@ export class GameLogicRuntime {
 
 	private readonly _scenes: SceneManager;
 
-	private readonly _physicsSteps: GamePhysicsSteps;
+	private readonly _physicsSteps: CSGamePhysicsSteps;
 
-	private readonly _startup: GameStartup;
+	private readonly _startup: CSGameStartup;
 
 	private readonly _channels: CSChannelHub;
 
-	private readonly _frameLoop: GameFrameLoop;
+	private readonly _frameLoop: CSGameFrameLoop;
 
-	private readonly _framePause: GameFramePause;
+	private readonly _framePause: CSGameFramePause;
 
 	/** The requested frame stop has passed the physics message queue. */
 	public OnFramePauseReady: ( ( token: number ) => void ) | null = null;
@@ -264,7 +264,7 @@ export class GameLogicRuntime {
 			installers,
 			modules,
 		);
-		this._physicsSteps = new GamePhysicsSteps(
+		this._physicsSteps = new CSGamePhysicsSteps(
 			this._time, this._world, this._physics, this._input,
 			() => this._scenes.IsLoading,
 			( dt ) => this.RunScripts( EScriptHook.PhysicsUpdate, dt ),
@@ -280,7 +280,7 @@ export class GameLogicRuntime {
 			overlaps,
 			epoch,
 		);
-		this._startup = new GameStartup(
+		this._startup = new CSGameStartup(
 			registry, this._ui, this._physics, this._scenes,
 			scripts && ( () => StartGameScripts(
 				scripts, this.Context, ( runtime ) => {
@@ -289,7 +289,7 @@ export class GameLogicRuntime {
 			) ),
 		);
 		this._physics.OnReady = () => this._startup.PhysicsReady();
-		this._framePause = new GameFramePause(
+		this._framePause = new CSGameFramePause(
 			!!ports.physics, this._input, this._sdf,
 			() => this._frameLoop.ResetClock(),
 			( token ) => this.OnFramePauseReady?.( token ),
@@ -303,10 +303,10 @@ export class GameLogicRuntime {
 			);
 		}
 
-		this._renderFrames = new GameRenderFrames(
+		this._renderFrames = new CSGameRenderFrames(
 			this._world, this._render, this._sdf,
 		);
-		this._frameLoop = new GameFrameLoop(
+		this._frameLoop = new CSGameFrameLoop(
 			this.Context, this.Perf, this._framePause, this._physicsSteps,
 			this._renderFrames, ( hook, dt ) => this.RunScripts( hook, dt ),
 		);
