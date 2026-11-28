@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EditorPlugin, EditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { EditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 
 const TabId = "hello";
 
@@ -12,7 +12,7 @@ export const HelloPlugin: EditorPlugin = {
 	EnabledByDefault: true,
 	Version: "1.0.0",
 	Author: "Anton Piruev",
-	main(host: EditorPluginHost): void {
+	main(host: IEditorPluginHost): void {
 		host.AddTab({
 			Id: TabId,
 			Label: "Hello",
@@ -20,7 +20,7 @@ export const HelloPlugin: EditorPlugin = {
 		});
 		host.Status("Hello plugin loaded");
 	},
-	close(host: EditorPluginHost): void {
+	close(host: IEditorPluginHost): void {
 		host.RemoveTab(TabId);
 		host.Status("Hello plugin unloaded");
 	},

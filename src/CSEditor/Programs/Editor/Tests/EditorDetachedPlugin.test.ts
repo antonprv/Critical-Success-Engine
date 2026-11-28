@@ -3,13 +3,13 @@
 
 import type { CSUiDocument } from "@cse/ui";
 import { expect, it, vi } from "vitest";
-import type { EditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 import { OpenDetachedPlugin } from "../Source/EditorDetachedPlugin";
 
 it("closes the detached plugin after its window closes", () => {
 	const close = vi.fn();
 	const status = vi.fn();
-	const main = vi.fn((host: EditorPluginHost) => {
+	const main = vi.fn((host: IEditorPluginHost) => {
 		host.Status("Ready");
 		host.RemoveTab("old");
 		host.AddTab({ Id: "tab", Label: "Tab", Text: "" });
@@ -27,7 +27,7 @@ it("closes the detached plugin after its window closes", () => {
 });
 
 it("closes a plugin that did not publish a tab without opening a window", () => {
-	const main = vi.fn<(host: EditorPluginHost) => void>();
+	const main = vi.fn<(host: IEditorPluginHost) => void>();
 	const close = vi.fn();
 	const open = vi.fn(() => null);
 	const plugin = { Id: "plugin", Label: "Plugin", EnabledByDefault: true, main, close };

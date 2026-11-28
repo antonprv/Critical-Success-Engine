@@ -9,7 +9,7 @@ export interface FPluginTab {
 }
 
 /** The shell surface a plugin may call. */
-export interface EditorPluginHost {
+export interface IEditorPluginHost {
 	AddTab(tab: FPluginTab): void;
 	RemoveTab(id: string): void;
 	Status(message: string): void;
@@ -22,9 +22,12 @@ export interface EditorPlugin {
 	EnabledByDefault: boolean;
 	Version?: string;
 	Author?: string;
-	main(host: EditorPluginHost): void;
-	close(host: EditorPluginHost): void;
+	main(host: IEditorPluginHost): void;
+	close(host: IEditorPluginHost): void;
 }
 
 /** @deprecated Use FPluginTab. */
 export type { FPluginTab as PluginTab };
+
+/** @deprecated Use IEditorPluginHost. */
+export type { IEditorPluginHost as EditorPluginHost };

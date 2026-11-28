@@ -24,7 +24,7 @@ import { ResolveToolRoute } from "./EditorToolRoute";
 import { CSEditorPluginTab } from "./EditorPluginTab";
 import { CSEditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
-import type { EditorPluginHost, FPluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { IEditorPluginHost, FPluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { CSEditorFolderColors } from "./EditorFolderColors";
@@ -898,7 +898,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	/** Host surface passed to plugins. Tests call it to cover add/remove edges. */
-	public PluginHost(owner = ""): EditorPluginHost {
+	public PluginHost(owner = ""): IEditorPluginHost {
 		return {
 			AddTab: (tab) => {
 				this._pluginTabs.Set(tab, owner);
