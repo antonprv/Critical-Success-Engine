@@ -1,5 +1,6 @@
 export {
-	CameraSectorMeshRenderer, CreateCompiledLevelMeshRenderer,
+	CCameraSectorMeshRenderer, CameraSectorMeshRenderer,
+	CreateCompiledLevelMeshRenderer,
 } from "./GeometryMesh.ts";
 
 export { ReadCompiledLevelGeometry, type CompiledLevelGeometry, type FCompiledLevelGeometry } from "./ReadCompiledLevelGeometry.ts";

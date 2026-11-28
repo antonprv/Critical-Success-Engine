@@ -48,7 +48,7 @@ export function CreateCompiledLevelMeshRenderer(
 }
 
 /** Attach at the world origin. Bounds and vertices use world Blender axes. */
-export class CameraSectorMeshRenderer extends MeshRenderer {
+export class CCameraSectorMeshRenderer extends MeshRenderer {
 	public Geometry!: FCompiledLevelGeometry;
 	public Lightmap?: FSurfaceLightmap;
 	private sector: string | undefined;
@@ -93,3 +93,6 @@ export class CameraSectorMeshRenderer extends MeshRenderer {
 		this.SpawnSectorInternal( sector );
 	}
 }
+
+/** @deprecated Use CCameraSectorMeshRenderer. */
+export { CCameraSectorMeshRenderer as CameraSectorMeshRenderer };
