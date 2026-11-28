@@ -2,8 +2,10 @@ import {
 	CSModule,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSLevelTransitionsModule extends CSModule {
+export default class LevelTransitionsModule extends CSModule {
 }
 
-/** @deprecated Use CSLevelTransitionsModule. */
-export { CSLevelTransitionsModule as LevelTransitionsModule };
+export { LevelTransitionsModule };
+
+/** @deprecated Use LevelTransitionsModule. */
+export { LevelTransitionsModule as CSLevelTransitionsModule };
