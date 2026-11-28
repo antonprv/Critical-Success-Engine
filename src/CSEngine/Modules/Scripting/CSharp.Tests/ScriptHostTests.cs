@@ -90,20 +90,20 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( "Spinner", typeof( Spinner ).Name );
 		}
 
-		private static ScriptHost NewHostInternal()
+		private static CSScriptHost NewHostInternal()
 		{
 			Spinner.Calls.Clear();
-			ScriptHost host = new ScriptHost();
+			CSScriptHost host = new CSScriptHost();
 			host.Registry.Register( typeof( ScriptHostTests ).Assembly );
 			return host;
 		}
 
-		private static FScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
+		private static FScriptResults RunInternal( CSScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		[Fact]
 		public void RunsAHookTheFastWayAndSaysWhenThePoseAreaMoved()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			// one entity more than the pose area holds at first: it grows in the run
 			int count = host.Bridge.Slots.PoseCapacity + 1;
 			CSScriptCommandWriter commands = new CSScriptCommandWriter();
@@ -116,7 +116,7 @@ namespace CSEngine.Scripting.Tests
 			int grew = host.RunHookFast( Hook.Update, 0.5f, 1, 2, 3, 0 );
 
 			Assert.NotSame( before, host.Bridge.Slots.Poses );
-			Assert.Equal( count | ScriptHost.PosesMoved, grew );
+			Assert.Equal( count | CSScriptHost.PosesMoved, grew );
 			// the poses that changed at its start: the first wheel moved by its speed
 			Assert.Equal( 101, host.Bridge.Slots.Poses[ 0 ] );
 			Assert.Equal( 1, host.Bridge.Slots.Poses[ 1 ] );
@@ -139,7 +139,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void RunsTheLifecycleInTheOrderTheCommandsGiveIt()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			CSScriptCommandWriter commands = new CSScriptCommandWriter()
 				.Create( 1, 10, "Wheel", "Spinner", new Dictionary<string, object?> { [ "Speed" ] = 2.0, [ "Label" ] = "w" } )
 				.Lifecycle( 1, Lifecycle.Awake )
@@ -163,7 +163,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void EventsInputUiEnableAndDestroy()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			RunInternal( host, new CSScriptCommandWriter().Create( 1, 10, "Wheel", "Spinner", null ).Lifecycle( 1, Lifecycle.Awake ) );
 			Spinner.Calls.Clear();
 
@@ -190,7 +190,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void ComponentsTalkThroughTheDataStreamAndAskTheEngineForThings()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 10, "Player", "Collector", null )
 				.Lifecycle( 1, Lifecycle.Awake )
@@ -225,7 +225,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void AFailingComponentIsReportedAndTheOthersRun()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 10, "Bad", "Faulty", null )
 				.Create( 2, 11, "Good", "Spinner", null )
@@ -244,7 +244,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void TimeAndEntitiesAreSharedAcrossComponents()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 10, "Wheel", "Spinner", null )
 				.Create( 2, 10, "Wheel", "Collector", null )

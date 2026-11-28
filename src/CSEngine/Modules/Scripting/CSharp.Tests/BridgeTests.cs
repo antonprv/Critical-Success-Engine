@@ -247,7 +247,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void TheHostInjectsComponentsAndAnswersTypeScriptFromThem()
 		{
-			ScriptHost host = new();
+			CSScriptHost host = new();
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
 			Arena typeScriptArena = new() { Points = 42 };
 			// "TypeScript": answers C#'s calls with its own arena
@@ -282,7 +282,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void AComponentWhoseFieldCantBeFilledIsReportedAndStillRuns()
 		{
-			ScriptHost host = new();
+			CSScriptHost host = new();
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
 			FScriptResults results = FScriptResults.Read( host.Run( new CSScriptCommandWriter()
 				.Create( 1, 20, "Needy", "NeedyComponent", null )

@@ -16,7 +16,7 @@ namespace CSEngine
 	/// Protocol.cs) and writes what came of them in their place. Nothing here knows about the browser; Browser/ScriptExports.cs hands
 	/// it to JavaScript, the tests call it directly.
 	/// </summary>
-	public sealed class ScriptHost
+	public class CSScriptHost
 	{
 		// Component ids in creation order: hooks run in this order (the manifest's).
 		private readonly List<int> _order = new();
@@ -25,7 +25,7 @@ namespace CSEngine
 		private BatchReceiver? _fromTypeScript;
 		private Container? _container;
 
-		public ScriptHost()
+		public CSScriptHost()
 		{
 			Engine = new ScriptEngine();
 			Engine.Stream.Connect( new DelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
@@ -387,5 +387,11 @@ namespace CSEngine
 			}
 			return set;
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSScriptHost"/>.</summary>
+	[Obsolete( "Use CSScriptHost." )]
+	public sealed class ScriptHost : CSScriptHost
+	{
 	}
 }

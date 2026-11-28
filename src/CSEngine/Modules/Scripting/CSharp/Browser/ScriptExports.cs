@@ -17,7 +17,7 @@ namespace CSEngine.Browser
 	[SupportedOSPlatform( "browser" )]
 	public static partial class ScriptExports
 	{
-		private static ScriptHost? _host;
+		private static CSScriptHost? _host;
 		private static int _coordinateVersion;
 
 		/// <summary>The transform axes declared by the game's assembly.</summary>
@@ -29,7 +29,7 @@ namespace CSEngine.Browser
 		[UnconditionalSuppressMessage( "Trimming", "IL2026", Justification = "The game assembly is rooted (Sdk/CSEngine.Game.targets)." )]
 		public static string Start( string assemblyName )
 		{
-			_host = new ScriptHost();
+			_host = new CSScriptHost();
 			_host.Bridge.SendSlot = depth => CallTypeScriptSlotInternal( depth, _host.Bridge.Slots.Outgoing( depth ).Version );
 			_host.Bridge.SendFast = CallTypeScriptFastInternal;
 			_host.Bridge.TakeTypeScriptError = TakeTypeScriptErrorInternal;
@@ -83,7 +83,7 @@ namespace CSEngine.Browser
 		[JSImport( "CallSlot", "cse-bridge" )]
 		private static partial int CallTypeScriptSlotInternal( int depth, int version );
 
-		// A hook run without commands (ScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
+		// A hook run without commands (CSScriptHost.RunHookFast): numbers, and the poses in the shared pose area.
 
 		[JSExport]
 		public static int PosesAddress() => (int)Host.Bridge.Slots.PosesAddress;
@@ -132,6 +132,6 @@ namespace CSEngine.Browser
 		[JSImport( "TakeError", "cse-bridge" )]
 		private static partial string TakeTypeScriptErrorInternal();
 
-		private static ScriptHost Host => _host ?? throw new InvalidOperationException( "ScriptExports.Start was not called" );
+		private static CSScriptHost Host => _host ?? throw new InvalidOperationException( "ScriptExports.Start was not called" );
 	}
 }

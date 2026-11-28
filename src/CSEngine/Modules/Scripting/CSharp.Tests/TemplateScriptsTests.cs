@@ -12,14 +12,14 @@ namespace CSEngine.Scripting.Tests
 	/// <summary>The templates' C# components (src/Templates/*/Source/Scripts/*.cs), driven as the engine drives them.</summary>
 	public class TemplateScriptsTests
 	{
-		private static ScriptHost NewHostInternal()
+		private static CSScriptHost NewHostInternal()
 		{
-			ScriptHost host = new ScriptHost();
+			CSScriptHost host = new CSScriptHost();
 			host.Registry.Register( typeof( TemplateProject.BallWatcher ).Assembly );
 			return host;
 		}
 
-		private static FScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
+		private static FScriptResults RunInternal( CSScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		/// <summary>A TypeScript stream linked to the host: what it publishes, C# gets with the next phase, and back.</summary>
 		private sealed class TypeScript
@@ -49,7 +49,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void BallWatcherShowsTheHeightAndPublishesLandingsOnTheGroundOnly()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			List<Dictionary<string, object?>> landings = new();
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Ball.Landed", landings.Add );
@@ -74,7 +74,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void TriggerTallyCountsEntriesOnTheHud()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 5, "Pad", "TriggerTally", null )
 				.Lifecycle( 1, Lifecycle.Start ) );
@@ -88,7 +88,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void WalkMilestonesCongratulatesAndPublishesEveryMilestoneWalked()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			List<Dictionary<string, object?>> milestones = new();
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Player.Milestone", milestones.Add );
@@ -112,7 +112,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void VisitTimerTimesTheTourFromTheTypeScriptPads()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			// C#'s subscription reaches TypeScript with the results
 			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Rules", "VisitTimer", null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
@@ -128,7 +128,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void StreakTrackerCountsCoinsPickedUpCloseTogether()
 		{
-			ScriptHost host = NewHostInternal();
+			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			// TypeScript's side of the bridge: GameRules is the round (IRound) on the "Game" entity
 			Round round = new();
