@@ -5,10 +5,10 @@ import { UseSceneContextMenu } from "./SceneContextMenu";
 import type { FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { PhysicalCode } from "../Source/EditorKeymap";
 
-interface GraphNode { Name: string; Parent?: string; }
+interface FEditorGraphNode { Name: string; Parent?: string; }
 
 /** Keeps saved names. A verified list hides entities it omits and lifts a child whose parent is hidden. */
-function ShownNodes(nodes: readonly GraphNode[], liveText: string): GraphNode[] {
+function ShownNodes(nodes: readonly FEditorGraphNode[], liveText: string): FEditorGraphNode[] {
 	let poses: FLiveViewportPose[] | null = null;
 	let hideMissing = false;
 	try {
@@ -50,8 +50,8 @@ const GraphList = defineComponent({
 		const dragging = ref(false);
 		const collapsed = ref(new Set<string>());
 		const rootOpen = ref(true);
-		const savedNodes = (): GraphNode[] => {
-			const hierarchy = JSON.parse(props.hierarchy) as GraphNode[];
+		const savedNodes = (): FEditorGraphNode[] => {
+			const hierarchy = JSON.parse(props.hierarchy) as FEditorGraphNode[];
 			return hierarchy.length ? hierarchy : (JSON.parse(props.names) as string[]).map((Name) => ({ Name }));
 		};
 		const toggle = (name: string): void => {

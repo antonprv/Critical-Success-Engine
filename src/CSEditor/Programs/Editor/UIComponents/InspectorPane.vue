@@ -8,7 +8,7 @@ import { UseEntityPresetMenu } from "./EntityPresetMenu";
 import ContentModelDialog from "./ContentModelDialog.vue";
 import type { FInspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
-interface ComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
+interface FInspectorComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -147,8 +147,8 @@ const InspectorPane = defineComponent({
 				]);
 			}
 			const rows = JSON.parse(props.rows) as Row[];
-			const catalog = JSON.parse(props.catalog) as ComponentChoice[];
-			const categories = new Map<string, ComponentChoice[]>();
+			const catalog = JSON.parse(props.catalog) as FInspectorComponentChoice[];
+			const categories = new Map<string, FInspectorComponentChoice[]>();
 			const filter = query.value.trim().toLowerCase();
 			for (const choice of catalog) {
 				if (sourcePath.value && choice.Path !== sourcePath.value) continue;
