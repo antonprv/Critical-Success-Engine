@@ -131,7 +131,7 @@ export class CSGroundAccelerationTrait extends CSMovementTrait {
 	}
 }
 
-export class NoFrictionTrait extends CSMovementTrait {
+export class CSNoFrictionTrait extends CSMovementTrait {
 	/**
 	 * Per-tick multiplier applied to horizontal speed when grounded with no
 	 * input (tick-rate dependent, like the original).
@@ -497,5 +497,8 @@ export { CSJumpTrait as JumpTrait };
  * Legacy constructor name. Same function as {@link CSGroundAccelerationTrait}.
  */
 export { CSGroundAccelerationTrait as GroundAccelerationTrait };
+
+/** Legacy constructor name. Same function as {@link CSNoFrictionTrait}. */
+export { CSNoFrictionTrait as NoFrictionTrait };
 
 //#endregion
