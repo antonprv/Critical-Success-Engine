@@ -136,7 +136,7 @@ namespace CSEngine
 			double[] poses = Bridge.Slots.Poses;
 			for ( int i = 0; i < poseCount; i++ )
 			{
-				int at = i * SharedSlots.PoseStride;
+				int at = i * CSScriptSharedSlots.PoseStride;
 				Engine.World.Get( (int)poses[ at ] )?.Transform.Set(
 					new Vector3( (float)poses[ at + 1 ], (float)poses[ at + 2 ], (float)poses[ at + 3 ] ),
 					new Quaternion( (float)poses[ at + 4 ], (float)poses[ at + 5 ], (float)poses[ at + 6 ], (float)poses[ at + 7 ] ) );
@@ -155,7 +155,7 @@ namespace CSEngine
 					continue;
 				}
 				entity.Transform.Changed = false;
-				int at = changed++ * SharedSlots.PoseStride;
+				int at = changed++ * CSScriptSharedSlots.PoseStride;
 				Vector3 position = entity.Transform.Position;
 				Quaternion rotation = entity.Transform.Rotation;
 				poses[ at ] = entity.Id;

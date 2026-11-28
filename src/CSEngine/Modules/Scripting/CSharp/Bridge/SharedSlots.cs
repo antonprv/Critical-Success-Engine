@@ -11,7 +11,7 @@ namespace CSEngine.Bridge
 	/// each way (TypeScript's calls into C# use the incoming slots, C#'s calls into TypeScript the outgoing ones); a slot
 	/// is three typed areas (<see cref="SlotAreas"/>: numbers, string units, bytes) that grow when a call needs more.
 	/// </summary>
-	public sealed class SharedSlots
+	public class SharedSlots
 	{
 		/// <summary>Slots each way: calls nested deeper than this fail.</summary>
 		public const int Depths = 8;
@@ -188,5 +188,10 @@ namespace CSEngine.Bridge
 			from.Chars.CopyTo( to.Chars, 0 );
 			from.Bytes.CopyTo( to.Bytes, 0 );
 		}
+	}
+
+	/// <summary>The shared memory slots used by the scripting bridge.</summary>
+	public sealed class CSScriptSharedSlots : SharedSlots
+	{
 	}
 }

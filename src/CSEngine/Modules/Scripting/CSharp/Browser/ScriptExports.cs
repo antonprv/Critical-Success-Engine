@@ -59,7 +59,7 @@ namespace CSEngine.Browser
 		// answer carries the slot's version with its status ((version << 1) | ok): an area that grew (moved) is viewed anew.
 
 		[JSExport]
-		public static int SlotDepths() => SharedSlots.Depths;
+		public static int SlotDepths() => CSScriptSharedSlots.Depths;
 
 		/// <summary>Where an area of a slot is (way 0: incoming, 1: outgoing; kind 0: numbers, 1: string units, 2: bytes).</summary>
 		[JSExport]
@@ -116,7 +116,7 @@ namespace CSEngine.Browser
 		public static int FastAddress() => (int)Host.Bridge.Slots.FastAddress;
 
 		[JSExport]
-		public static int FastLength() => SharedSlots.FastLength;
+		public static int FastLength() => CSScriptSharedSlots.FastLength;
 
 		/// <summary>TypeScript calling C# with its numbers in an incoming fast slot: 1, or 0 (then TakeError).</summary>
 		[JSExport]

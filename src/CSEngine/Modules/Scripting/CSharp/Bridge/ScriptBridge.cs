@@ -19,7 +19,7 @@ namespace CSEngine.Bridge
 		/// The memory shared with TypeScript (see <see cref="SharedSlots"/>): every call's values cross through it, as typed
 		/// areas read and written in place (<see cref="SlotCodec"/>) - no MessagePack.
 		/// </summary>
-		public SharedSlots Slots { get; } = new();
+		public SharedSlots Slots { get; } = new CSScriptSharedSlots();
 
 		/// <summary>
 		/// Sends the call written in the outgoing slot of a depth (contract, entity, method, arguments) to TypeScript: 1
@@ -28,8 +28,8 @@ namespace CSEngine.Bridge
 		/// </summary>
 		public Func<int, int>? SendSlot { get; set; }
 
-		private readonly SlotWriter[] _requests = new SlotWriter[ SharedSlots.Depths ];
-		private readonly SlotWriter[] _answers = new SlotWriter[ SharedSlots.Depths ];
+		private readonly SlotWriter[] _requests = new SlotWriter[ CSScriptSharedSlots.Depths ];
+		private readonly SlotWriter[] _answers = new SlotWriter[ CSScriptSharedSlots.Depths ];
 		private int _pending = -1;
 
 		/// <summary>
@@ -155,7 +155,7 @@ namespace CSEngine.Bridge
 			return error;
 		}
 
-		internal bool CanCallFast => SendFast is not null && _fastOutgoing < SharedSlots.Depths;
+		internal bool CanCallFast => SendFast is not null && _fastOutgoing < CSScriptSharedSlots.Depths;
 
 		/// <summary>Claims the next outgoing fast slot and writes the call's head; returns where the arguments go.</summary>
 		internal Span<double> BeginFast( int contract, int entity, int method, int count )
@@ -197,9 +197,9 @@ namespace CSEngine.Bridge
 			{
 				throw new BridgeException( "TypeScript is not connected" );
 			}
-			if ( depth >= SharedSlots.Depths )
+			if ( depth >= CSScriptSharedSlots.Depths )
 			{
-				throw new BridgeException( $"calls to TypeScript nested deeper than {SharedSlots.Depths}" );
+				throw new BridgeException( $"calls to TypeScript nested deeper than {CSScriptSharedSlots.Depths}" );
 			}
 			SlotWriter writer = ( _requests[ depth ] ??= new SlotWriter( Slots.Outgoing( depth ) ) ).Reset( Slots.Outgoing( depth ) );
 			writer.Number( contract );
@@ -238,10 +238,10 @@ namespace CSEngine.Bridge
 			int depth = 0;
 			caller.SendSlot = slot =>
 			{
-				SharedSlots.Copy( caller.Slots.Outgoing( slot ), served.Slots.Incoming( depth ) );
+				CSScriptSharedSlots.Copy( caller.Slots.Outgoing( slot ), served.Slots.Incoming( depth ) );
 				int status = served.ServeSlot( depth++ );
 				depth--;
-				SharedSlots.Copy( served.Slots.Incoming( depth ), caller.Slots.Outgoing( slot ) );
+				CSScriptSharedSlots.Copy( served.Slots.Incoming( depth ), caller.Slots.Outgoing( slot ) );
 				return status;
 			};
 		}
