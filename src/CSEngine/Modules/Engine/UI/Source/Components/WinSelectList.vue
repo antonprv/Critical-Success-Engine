@@ -1,18 +1,21 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { FMath } from "@cse/fastmath";
-export interface SelectListItem {
+export interface FSelectListItem {
 	Id: string;
 	Label: string;
 	Disabled?: boolean;
 }
+
+/** @deprecated Use FSelectListItem. */
+export type { FSelectListItem as SelectListItem };
 
 /**
  * A plain list of choices where one item is the active one (documents of a project, projects to open...). A click makes
  * an item active; the arrow keys move the choice. It acts like a pointer-driven control, never as selectable text.
  * `itemClass` / `currentClass` add the caller's own classes to every item / to the active one.
  */
-const props = defineProps<{ items: SelectListItem[]; current?: string | null; label?: string; itemClass?: string; currentClass?: string; }>();
+const props = defineProps<{ items: FSelectListItem[]; current?: string | null; label?: string; itemClass?: string; currentClass?: string; }>();
 const emit = defineEmits<{ select: [id: string]; }>();
 
 function OnKeyDown(event: KeyboardEvent): void {

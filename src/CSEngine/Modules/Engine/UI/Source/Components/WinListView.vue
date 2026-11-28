@@ -3,14 +3,17 @@
 import { CSListViewController, ESortDirection } from "../Controls/ListViewController";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
 
-export interface ListColumn<Item> {
+export interface TListColumn<Item> {
 	Key: string;
 	Label: string;
 	/** How the column sorts; by default by its text, numbers in natural order. */
 	Compare?: (a: Item, b: Item) => number;
 }
 
-const props = defineProps<{ controller: CSListViewController<T>; columns: ListColumn<T>[]; fitContent?: boolean; }>();
+/** @deprecated Use TListColumn. */
+export type { TListColumn as ListColumn };
+
+const props = defineProps<{ controller: CSListViewController<T>; columns: TListColumn<T>[]; fitContent?: boolean; }>();
 const emit = defineEmits<{ "selection-change": [indices: number[]]; activate: [index: number, item: T]; sort: [column: string, direction: ESortDirection]; }>();
 
 const c = UseControl(props.controller);
@@ -20,11 +23,11 @@ defineExpose({ controller: c });
 const Cell = (item: T, key: string): string => String((item as Record<string, unknown>)[key]);
 const Mods = (event: MouseEvent | KeyboardEvent) => ({ Ctrl: event.ctrlKey, Shift: event.shiftKey });
 
-function Sort(column: ListColumn<T>): void {
+function Sort(column: TListColumn<T>): void {
 	c.SortBy(column.Key, column.Compare ?? ((a, b) => Cell(a, column.Key).localeCompare(Cell(b, column.Key), undefined, { numeric: true })));
 }
 
-function AriaSort(column: ListColumn<T>): "none" | "ascending" | "descending" {
+function AriaSort(column: TListColumn<T>): "none" | "ascending" | "descending" {
 	if (c.SortColumn !== column.Key) return "none";
 	return c.SortDirection === ESortDirection.Ascending ? "ascending" : "descending";
 }
