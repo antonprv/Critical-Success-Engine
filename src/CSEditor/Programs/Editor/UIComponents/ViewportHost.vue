@@ -3,7 +3,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { IEditorViewport, FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import type { FPreviewGizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
-import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
+import { SnapTargets, type FPreviewSnapOptions, type FPreviewSnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 import { PhysicalCode, Pressed, ReadKeymap } from "../Source/EditorKeymap";
 import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
@@ -54,7 +54,7 @@ const ViewportHost = defineComponent({
 		const transformHint = ref("");
 		const canvas = ref<HTMLCanvasElement | null>(null);
 		const overlay = ref<SVGSVGElement | null>(null);
-		const snapOptions = ref<SnapOptions>({ Target: "increment", Absolute: false, Rotate: false, Scale: false });
+		const snapOptions = ref<FPreviewSnapOptions>({ Target: "increment", Absolute: false, Rotate: false, Scale: false });
 		let theme: MutationObserver | undefined;
 		const context = UseSceneContextMenu((command) => emit("sceneCommand", command));
 		let rightDown: { x: number; y: number; } | undefined;
@@ -321,7 +321,7 @@ const ViewportHost = defineComponent({
 					h("label", [h("input", { type: "checkbox", checked: props.snap, onChange: () => emit("toggleSnap") }), " Enable snapping"]),
 					h("label", ["Snap target ", h("select", {
 						class: "win-textbox", value: snapOptions.value.Target,
-						onChange: (event: Event) => { snapOptions.value = { ...snapOptions.value, Target: (event.target as HTMLSelectElement).value as SnapTarget }; canvas.value?.focus(); },
+						onChange: (event: Event) => { snapOptions.value = { ...snapOptions.value, Target: (event.target as HTMLSelectElement).value as FPreviewSnapTarget }; canvas.value?.focus(); },
 					}, SnapTargets.map(([value, label]) => h("option", { value }, label)))]),
 					...([["Absolute", "Absolute increment"], ["Rotate", "Affect rotation"], ["Scale", "Affect scale"]] as const)
 						.filter(([key]) => key !== "Absolute" || snapOptions.value.Target === "increment")

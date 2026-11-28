@@ -7,10 +7,16 @@ export const SnapTargets = [
 	["volume", "Volume"], ["edge-center", "Edge center"],
 	["edge-perpendicular", "Edge perpendicular"], ["face-center", "Face center"],
 ] as const;
-export type SnapTarget = (typeof SnapTargets)[number][0];
-export interface SnapOptions {
-	Target: SnapTarget;
+export type FPreviewSnapTarget = (typeof SnapTargets)[number][0];
+export interface FPreviewSnapOptions {
+	Target: FPreviewSnapTarget;
 	Absolute: boolean;
 	Rotate: boolean;
 	Scale: boolean;
 }
+
+/** @deprecated Use FPreviewSnapOptions. */
+export type { FPreviewSnapOptions as SnapOptions };
+
+/** @deprecated Use FPreviewSnapTarget. */
+export type { FPreviewSnapTarget as SnapTarget };

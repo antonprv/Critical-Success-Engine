@@ -5,7 +5,7 @@ import { Box3, PerspectiveCamera, Quaternion, Ray, Raycaster, Sphere, Vector2, V
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { FViewportMark } from "./EditorViewport";
 import { SnapPoint } from "./PreviewSnap";
-import type { SnapOptions } from "./PreviewSnapOptions";
+import type { FPreviewSnapOptions } from "./PreviewSnapOptions";
 
 type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
@@ -55,7 +55,7 @@ export class CSPreviewGizmo {
 	private _mode: FPreviewGizmoMode = "move";
 	private _local = false;
 	private _snap = false;
-	private _snapOptions: SnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
+	private _snapOptions: FPreviewSnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
 	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
 	private _free: { mark: FViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
 	private _drag: { mark: FViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: FPreviewEdit } | undefined;
@@ -77,7 +77,7 @@ export class CSPreviewGizmo {
 		this.Cancel();
 	}
 
-	public Configure(name: string, mode: FPreviewGizmoMode, local: boolean, snap = false, options?: SnapOptions): void {
+	public Configure(name: string, mode: FPreviewGizmoMode, local: boolean, snap = false, options?: FPreviewSnapOptions): void {
 		const changed = name !== this._selected || mode !== this._mode || local !== this._local;
 		this._selected = name;
 		this._mode = mode;

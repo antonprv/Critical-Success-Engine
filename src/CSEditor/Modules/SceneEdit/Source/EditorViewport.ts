@@ -7,7 +7,7 @@ import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Sourc
 import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
 import { CSViewportModelLoads } from "./ViewportModelLoads";
 import type { FPreviewGizmoMode, IPreviewControls, FPreviewEdit } from "./PreviewGizmo";
-import type { SnapOptions } from "./PreviewSnapOptions";
+import type { FPreviewSnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RoundShapeScale, ScaledCapsuleHeight } from "../../../../CSEngine/Core/Source/Engine/Core/Shapes";
@@ -100,7 +100,7 @@ export interface IEditorViewport {
 	AnimationDuration?(name: string, clip: string): number | null;
 	/** Preview a loaded clip at a time in seconds. */
 	PoseAnimation?(name: string, clip: string, time: number): boolean;
-	Configure?(name: string, mode: FPreviewGizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
+	Configure?(name: string, mode: FPreviewGizmoMode, local: boolean, snap?: boolean, options?: FPreviewSnapOptions): void;
 	Background?(colors?: readonly [string, string, string]): void;
 	Frame?(selectionOnly: boolean): void;
 	Pick?(event: MouseEvent): string;
