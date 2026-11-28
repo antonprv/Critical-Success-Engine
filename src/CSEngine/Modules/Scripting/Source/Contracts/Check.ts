@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	QualifiedName, type ContractFile, type Declaration, type Diagnostic,
+	QualifiedName, type ContractFile, type Declaration,
+	type FContractDiagnostic,
 	type Position, type TypeRef,
 } from "./Syntax.ts";
 
@@ -47,8 +48,8 @@ export class ContractModel {
 }
 
 /** Checks a project's files together; returns the problems (none: fine). */
-export function Check( model: ContractModel ): Diagnostic[] {
-	const problems: Diagnostic[] = [];
+export function Check( model: ContractModel ): FContractDiagnostic[] {
+	const problems: FContractDiagnostic[] = [];
 	const seen = new Map<string, string>();
 
 	for ( const file of model.Files ) {
@@ -161,8 +162,8 @@ export function Check( model: ContractModel ): Diagnostic[] {
  * A struct can't hold itself, even through others, by fields that always have
  * a value (a nullable field or an array breaks the cycle).
  */
-function Cycles( model: ContractModel ): Diagnostic[] {
-	const problems: Diagnostic[] = [];
+function Cycles( model: ContractModel ): FContractDiagnostic[] {
+	const problems: FContractDiagnostic[] = [];
 	const done = new Set<Declaration>();
 	const visit = ( symbol: Symbol, path: Symbol[] ): void => {
 		if ( path.some( ( s ) => s.Declaration === symbol.Declaration ) ) {

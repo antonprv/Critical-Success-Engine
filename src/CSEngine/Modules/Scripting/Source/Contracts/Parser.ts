@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Primitives, type ContractFile, type Declaration, type Diagnostic,
+	Primitives, type ContractFile, type Declaration, type FContractDiagnostic,
 	type EnumMember, type Field, type Method, type Position, type Primitive,
 	type TypeRef,
 } from "./Syntax.ts";
@@ -365,7 +365,7 @@ function Describe( token: Token ): string {
 export function Parse(
 	path: string,
 	text: string,
-): ContractFile | Diagnostic {
+): ContractFile | FContractDiagnostic {
 	try {
 		return new Parser( Tokenize( text ) ).File( path );
 	} catch ( error ) {

@@ -73,7 +73,7 @@ export interface ContractFile {
 }
 
 /** A problem in a file, with where it is. */
-export interface Diagnostic extends Position {
+export interface FContractDiagnostic extends Position {
 	Path: string;
 	Message: string;
 }
@@ -105,3 +105,6 @@ export function IsFast( method: Method ): boolean {
 export function QualifiedName( file: ContractFile, name: string ): string {
 	return file.Namespace === "" ? name : `${ file.Namespace }.${ name }`;
 }
+
+/** @deprecated Use FContractDiagnostic. */
+export type { FContractDiagnostic as Diagnostic };

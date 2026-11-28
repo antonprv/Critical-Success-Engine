@@ -5,13 +5,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-	CompileContracts, FormatDiagnostic, type SourceFile,
+	CompileContracts, FormatDiagnostic, type FContractSourceFile,
 } from "../Source/Contracts/Index.ts";
 
 const Folder = join( import.meta.dirname, "Contracts" );
 
 /** A folder's .contract files, as a project's (paths relative to it). */
-function Sources( folder = Folder ): SourceFile[] {
+function Sources( folder = Folder ): FContractSourceFile[] {
 	return readdirSync( folder, { recursive: true, encoding: "utf8" } )
 		.filter( ( path ) => path.endsWith( ".contract" ) )
 		.sort()
@@ -23,7 +23,10 @@ function Sources( folder = Folder ): SourceFile[] {
 }
 
 /** The problems of one file's text. */
-function Problems( text: string, others: SourceFile[] = [] ): string[] {
+function Problems(
+	text: string,
+	others: FContractSourceFile[] = [],
+): string[] {
 	return CompileContracts(
 		[{ Path: "Game.contract", Text: text }, ...others],
 		{ CSharp: true },

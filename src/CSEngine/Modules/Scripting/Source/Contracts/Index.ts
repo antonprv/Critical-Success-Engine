@@ -3,4 +3,4 @@
 
 // The contract language's compiler (build tooling: Core/BuildTools).
 export * from "./Compile.ts";
-export type { Diagnostic } from "./Syntax.ts";
+export type { FContractDiagnostic, Diagnostic } from "./Syntax.ts";
