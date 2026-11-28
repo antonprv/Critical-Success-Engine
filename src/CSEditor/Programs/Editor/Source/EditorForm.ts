@@ -13,7 +13,7 @@ import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
 import { BuildSceneWidgetProps } from "./EditorSceneWidgetProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
-import type { EditorProjectModules, FProjectModuleSummary } from "./ProjectModuleSummary";
+import type { FEditorProjectModules, FProjectModuleSummary } from "./ProjectModuleSummary";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
@@ -1609,7 +1609,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
-	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: EditorProjectModules = {}): void {
+	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: FEditorProjectModules = {}): void {
 		if (!name) return;
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
@@ -1664,7 +1664,7 @@ export class EditorForm extends CSProgramForm {
 		try {
 			const response = await fetch("/cse-types.json", { cache: "no-store" });
 			if (!response.ok) throw new Error("The project modules could not be read.");
-			const modules = await response.json() as EditorProjectModules & { ProjectFile?: string; Types?: TypeBody[]; };
+			const modules = await response.json() as FEditorProjectModules & { ProjectFile?: string; Types?: TypeBody[]; };
 			if (id !== this._moduleRefreshId || modules.ProjectFile !== file) return;
 			this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 			this._moduleSummary = modules.ModuleSummary;

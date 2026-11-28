@@ -7,7 +7,7 @@ export interface FProjectModuleSummary {
 	Indirect: string[];
 }
 
-export interface EditorProjectModules {
+export interface FEditorProjectModules {
 	EngineModules?: readonly string[];
 	ModuleSummary?: FProjectModuleSummary;
 	ModuleRulesError?: string;
@@ -29,3 +29,6 @@ export function SummarizeProjectModules(rules: ProjectRulesOf): FProjectModuleSu
 
 /** @deprecated Use FProjectModuleSummary. */
 export type { FProjectModuleSummary as ProjectModuleSummary };
+
+/** @deprecated Use FEditorProjectModules. */
+export type { FEditorProjectModules as EditorProjectModules };

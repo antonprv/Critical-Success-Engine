@@ -10,7 +10,7 @@ import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarB
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { RulesFileOf, RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
-import { SummarizeProjectModules, type EditorProjectModules } from "./Source/ProjectModuleSummary.ts";
+import { SummarizeProjectModules, type FEditorProjectModules } from "./Source/ProjectModuleSummary.ts";
 import { ReadProjectModuleSelection, WriteProjectModuleSelection } from "./Source/ProjectModuleSelectionHost.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -89,7 +89,7 @@ function ReadDefaultScene(root: string): ReturnType<typeof ReadSceneDocument> {
 	return { Error: "No authored maps were found in Content.", Code: "io" };
 }
 
-async function ReadProjectEngineModules(file: string | undefined): Promise<EditorProjectModules & { EngineModules: readonly string[] }> {
+async function ReadProjectEngineModules(file: string | undefined): Promise<FEditorProjectModules & { EngineModules: readonly string[] }> {
 	if (file) {
 		let ModuleRuleFiles: string[] = [];
 		try {

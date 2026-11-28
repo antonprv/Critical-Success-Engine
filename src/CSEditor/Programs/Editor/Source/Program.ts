@@ -4,7 +4,7 @@
 import { GApplication } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
 import type { TypeBody } from "../ProjectServe";
-import type { EditorProjectModules } from "./ProjectModuleSummary";
+import type { FEditorProjectModules } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
 	await GApplication.Run(EditorForm, "EditorShell");
@@ -12,7 +12,7 @@ export async function main(): Promise<void> {
 	try {
 		const response = await fetch("/cse-project.json");
 		if (!response.ok || !ActiveEditor) return;
-		const project = await response.json() as EditorProjectModules & {
+		const project = await response.json() as FEditorProjectModules & {
 			Name?: string; Content?: string[]; Source?: string[]; ProjectFile?: string;
 		};
 		if (project.Name) ActiveEditor.ShowProject(
