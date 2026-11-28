@@ -2,7 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, expect, it, vi } from "vitest";
-import { FlyCursorCapture } from "../../../Modules/SceneEdit/Source/FlyCursorCapture";
+import { CSFlyCursorCapture, FlyCursorCapture } from "../../../Modules/SceneEdit/Source/FlyCursorCapture";
+
+it("uses the canonical constructor", () => {
+	expect(CSFlyCursorCapture.name).toBe("CSFlyCursorCapture");
+	expect(FlyCursorCapture).toBe(CSFlyCursorCapture);
+});
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -16,7 +21,7 @@ function Harness(promise = true) {
 	const exit = vi.fn(() => { element = null; document.dispatchEvent(new Event("pointerlockchange")); });
 	Object.defineProperty(document, "exitPointerLock", { configurable: true, value: exit });
 	Object.defineProperty(canvas, "requestPointerLock", { value: vi.fn(() => promise ? pending : undefined) });
-	const lost = vi.fn(); const cursor = new FlyCursorCapture(canvas, lost);
+	const lost = vi.fn(); const cursor = new CSFlyCursorCapture(canvas, lost);
 	return { canvas, cursor, lost, grant, reject, exit, escape: () => { element = null; document.dispatchEvent(new Event("pointerlockchange")); } };
 }
 

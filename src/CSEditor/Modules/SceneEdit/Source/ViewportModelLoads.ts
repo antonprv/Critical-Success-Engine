@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Keeps asynchronous model loads bound to the current entity and pose. */
-export class ViewportModelLoads<T, P> {
+export class CSViewportModelLoads<T, P> {
 	private readonly _entries = new Map<number, { Url: string; Pose: P; Model?: T; }>();
 	private _closed = false;
 
@@ -45,3 +45,6 @@ export class ViewportModelLoads<T, P> {
 		for (const id of [...this._entries.keys()]) this.Remove(id);
 	}
 }
+
+/** @deprecated Use CSViewportModelLoads. */
+export { CSViewportModelLoads as ViewportModelLoads };

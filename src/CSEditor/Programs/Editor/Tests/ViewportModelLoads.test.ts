@@ -2,12 +2,17 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { ViewportModelLoads } from "../../../Modules/SceneEdit/Source/ViewportModelLoads";
+import { CSViewportModelLoads, ViewportModelLoads } from "../../../Modules/SceneEdit/Source/ViewportModelLoads";
+
+it("uses the canonical constructor", () => {
+	expect(CSViewportModelLoads.name).toBe("CSViewportModelLoads");
+	expect(ViewportModelLoads).toBe(CSViewportModelLoads);
+});
 
 it("uses the latest pose and discards replaced, removed and late models", async () => {
 	const pending: { url: string; resolve: (model: string) => void; reject: (error: Error) => void; }[] = [];
 	const show = vi.fn(), remove = vi.fn(), release = vi.fn(), failed = vi.fn();
-	const loads = new ViewportModelLoads<string, number>((url) => new Promise((resolve, reject) => pending.push({ url, resolve, reject })), show, remove, release, failed);
+	const loads = new CSViewportModelLoads<string, number>((url) => new Promise((resolve, reject) => pending.push({ url, resolve, reject })), show, remove, release, failed);
 	loads.Update(1, "old", 1); loads.Update(1, "new", 2); loads.Update(1, "new", 3);
 	pending[0]!.resolve("old-model"); pending[1]!.resolve("new-model"); await Promise.resolve();
 	expect(show).toHaveBeenCalledExactlyOnceWith(1, "new-model", 3);

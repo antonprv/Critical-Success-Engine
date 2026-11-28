@@ -1,11 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { FlyCursorCapture } from "./FlyCursorCapture";
+import { CSFlyCursorCapture } from "./FlyCursorCapture";
 import type { CsPose, CsShape } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
 import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
 import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
-import { ViewportModelLoads } from "./ViewportModelLoads";
+import { CSViewportModelLoads } from "./ViewportModelLoads";
 import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
 import type { SnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
@@ -308,7 +308,7 @@ export async function MountEditorViewport(
 	let nextId = 1;
 	let handle = 0;
 	let stopped = false;
-	const modelLoads = new ViewportModelLoads<CsModel, CsPose>(
+	const modelLoads = new CSViewportModelLoads<CsModel, CsPose>(
 		(url) => renderer.LoadModel ? renderer.LoadModel(url) : Promise.reject(new Error("Model loading is unavailable.")),
 		(id, model, modelPose) => {
 			const mark = currentMarks.find(({ Name }) => ids.get(Name) === id);
@@ -701,7 +701,7 @@ function listen(
 	// Pointer Events only emit pointerup when the final mouse button is released.
 	const rightUp = (event: MouseEvent): void => { if (event.button === 2) up(event); };
 	const abort = (): void => { drag = null; buttons = 0; keys.clear(); previous = 0; if (flight) cancelAnimationFrame(flight); flight = 0; cursor.End(); gizmo?.Cancel(); };
-	const cursor = new FlyCursorCapture(canvas, abort);
+	const cursor = new CSFlyCursorCapture(canvas, abort);
 	const visibility = (): void => { if (canvas.ownerDocument?.hidden) abort(); };
 	const wheel = (event: WheelEvent): void => {
 		event.preventDefault();

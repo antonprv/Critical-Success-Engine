@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Native pointer lock hides the cursor and restores its original OS position on exit. */
-export class FlyCursorCapture {
+export class CSFlyCursorCapture {
 	private _wanted = false;
 	private _locked = false;
 	private _disposed = false;
@@ -52,3 +52,6 @@ export class FlyCursorCapture {
 		if (!this._pending) this.UnlistenInternal();
 	}
 }
+
+/** @deprecated Use CSFlyCursorCapture. */
+export { CSFlyCursorCapture as FlyCursorCapture };
