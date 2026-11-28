@@ -4,16 +4,16 @@ export {
 	type PlayerSceneState,
 } from "./SceneTransition.ts";
 
-export interface TransitionEndpoint {
+export interface FTransitionEndpoint {
 	readonly LocationId: string;
 	readonly AnchorId: string;
 }
 
 /** One directed link between authored endpoints. */
-export interface LevelTransition {
+export interface FLevelTransition {
 	readonly Id: string;
-	readonly From: TransitionEndpoint;
-	readonly To: TransitionEndpoint;
+	readonly From: FTransitionEndpoint;
+	readonly To: FTransitionEndpoint;
 }
 
 export interface PreparedTransition {
@@ -24,14 +24,14 @@ export interface PreparedTransition {
 }
 
 export type PrepareTransition = (
-	actorId: string, link: LevelTransition, signal: AbortSignal,
+	actorId: string, link: FLevelTransition, signal: AbortSignal,
 ) => PreparedTransition | Promise<PreparedTransition>;
 
 export class CSLevelTransitions {
-	private readonly links = new Map<string, LevelTransition>();
+	private readonly links = new Map<string, FLevelTransition>();
 	private readonly active = new Set<string>();
 
-	public constructor( links: readonly LevelTransition[] ) {
+	public constructor( links: readonly FLevelTransition[] ) {
 		for ( const { Id, From, To } of links ) {
 			if ( !Id.trim() || this.links.has( Id )
 				|| !From.LocationId.trim() || !From.AnchorId.trim()
@@ -73,3 +73,8 @@ export class CSLevelTransitions {
 
 /** Legacy constructor name. Same function as {@link CSLevelTransitions}. */
 export { CSLevelTransitions as LevelTransitions };
+
+/** @deprecated Use FTransitionEndpoint. */
+export type { FTransitionEndpoint as TransitionEndpoint };
+/** @deprecated Use FLevelTransition. */
+export type { FLevelTransition as LevelTransition };

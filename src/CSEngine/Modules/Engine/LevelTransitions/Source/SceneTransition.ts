@@ -3,13 +3,13 @@ import type { CSTransform } from "../../../../Core/Source/Engine/Core/Transform"
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { FLevelSource } from "../../WorldData/Source/Index.ts";
-import type { PreparedTransition, PrepareTransition, TransitionEndpoint } from "./Index.ts";
+import type { PreparedTransition, PrepareTransition, FTransitionEndpoint } from "./Index.ts";
 
 export interface PlayerSceneState<T> {
 	/** Capture detached state while the source scene is still loaded. */
-	Capture( actorId: string, source: TransitionEndpoint ): T | Promise<T>;
+	Capture( actorId: string, source: FTransitionEndpoint ): T | Promise<T>;
 	/** Apply saved state to the actor at the destination anchor. */
-	Restore( actorId: string, destination: TransitionEndpoint, state: T ): void;
+	Restore( actorId: string, destination: FTransitionEndpoint, state: T ): void;
 }
 
 /** Connect location-file anchors to the player's Blender world transform. */
@@ -18,13 +18,13 @@ export function PrepareAnchoredPlayerSceneTransition(
 	levels: readonly FLevelSource[],
 	findPlayer: ( actorId: string ) => Pick<CSTransform, "Position" | "Teleport"> | undefined,
 	canArrive?: (
-		actorId: string, destination: TransitionEndpoint,
+		actorId: string, destination: FTransitionEndpoint,
 		position: readonly [number, number, number],
 		signal: AbortSignal,
 	) => boolean | Promise<boolean>,
 ): PrepareTransition {
 	const reservations = new Set<string>();
-	const findAnchor = ( endpoint: TransitionEndpoint ) => {
+	const findAnchor = ( endpoint: FTransitionEndpoint ) => {
 		const level = levels.find( level => level.id === endpoint.LocationId );
 		const anchor = level?.anchors?.find( anchor => anchor.id === endpoint.AnchorId );
 		if ( !anchor ) return undefined;
@@ -96,9 +96,9 @@ export function PrepareAnchoredPlayerSceneTransition(
 /** Maps authored endpoints to scenes for the single-player linear profile. */
 export function PreparePlayerSceneTransition<T>(
 	scenes: Pick<CSSceneManager, "CurrentSceneId" | "IsLoading" | "TryLoad">,
-	sceneFor: ( endpoint: TransitionEndpoint ) => string | undefined,
+	sceneFor: ( endpoint: FTransitionEndpoint ) => string | undefined,
 	state?: PlayerSceneState<T>,
-	canDepart?: ( actorId: string, source: TransitionEndpoint ) => boolean,
+	canDepart?: ( actorId: string, source: FTransitionEndpoint ) => boolean,
 ): ( ...args: Parameters<PrepareTransition> ) => PreparedTransition {
 	return ( actorId, link, signal ) => {
 		signal.throwIfAborted();
