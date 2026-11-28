@@ -132,7 +132,7 @@ namespace Physics
 		{
 			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new QuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
+			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new CSQuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
 			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
 			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
@@ -315,7 +315,7 @@ namespace Physics
 	{
 	}
 
-	public sealed class QuakeAirStrafeTrait : IMovementTrait
+	public class CSQuakeAirStrafeTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -325,6 +325,12 @@ namespace Physics
 			}
 			Accelerate.Along( ref velocity, context.WishDirection, context.Profile.AirMaxSpeed, context.Profile.AirAcceleration * delta );
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSQuakeAirStrafeTrait"/>.</summary>
+	[Obsolete( "Use CSQuakeAirStrafeTrait." )]
+	public sealed class QuakeAirStrafeTrait : CSQuakeAirStrafeTrait
+	{
 	}
 
 	public sealed class Doom3AccelerateTrait : IMovementTrait
