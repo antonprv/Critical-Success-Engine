@@ -132,7 +132,7 @@ namespace Physics
 		{
 			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
+			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new QuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
 			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
 			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
@@ -294,7 +294,7 @@ namespace Physics
 	{
 	}
 
-	public sealed class NoFrictionTrait : IMovementTrait
+	public class CSNoFrictionTrait : IMovementTrait
 	{
 		/// <summary>Per-step multiplier of the horizontal speed on the ground with no input (step-rate dependent, as the original).</summary>
 		public float PassiveDamping = 0.98f;
@@ -307,6 +307,12 @@ namespace Physics
 			}
 			velocity += Accelerate.Horizontal( velocity, context.Up ) * ( PassiveDamping - 1 );
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSNoFrictionTrait"/>.</summary>
+	[Obsolete( "Use CSNoFrictionTrait." )]
+	public sealed class NoFrictionTrait : CSNoFrictionTrait
+	{
 	}
 
 	public sealed class QuakeAirStrafeTrait : IMovementTrait
