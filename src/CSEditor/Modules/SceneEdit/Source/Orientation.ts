@@ -8,7 +8,7 @@ export type FQuatTuple = readonly [number, number, number, number];
 export type { FQuatTuple as QuatTuple };
 
 /** Euler angles in degrees. X is pitch, Y is yaw, Z is roll, matching Babylon's inspector vector. */
-export type EulerDegrees = readonly [number, number, number];
+export type FSceneEulerDegrees = readonly [number, number, number];
 
 export const IdentityRotation: FQuatTuple = [0, 0, 0, 1];
 
@@ -23,7 +23,7 @@ export function IsUnitQuaternion(value: readonly number[]): value is FQuatTuple 
 }
 
 /** Babylon RotationYawPitchRoll: yaw around Y, then pitch around X, then roll around Z. */
-export function QuaternionFromDegrees(degrees: EulerDegrees): FQuatTuple {
+export function QuaternionFromDegrees(degrees: FSceneEulerDegrees): FQuatTuple {
 	const pitch = degrees[0] * Math.PI / 180;
 	const yaw = degrees[1] * Math.PI / 180;
 	const roll = degrees[2] * Math.PI / 180;
@@ -45,7 +45,7 @@ export function QuaternionFromDegrees(degrees: EulerDegrees): FQuatTuple {
 }
 
 /** The inspector vector, in degrees. A stored quaternion stays the manifest value. */
-export function DegreesFromQuaternion(quaternion: FQuatTuple): EulerDegrees {
+export function DegreesFromQuaternion(quaternion: FQuatTuple): FSceneEulerDegrees {
 	const [x, y, z, w] = quaternion;
 	const x2 = x + x;
 	const y2 = y + y;
@@ -101,3 +101,6 @@ function Clean(value: FQuatTuple): FQuatTuple {
 		return Object.is(rounded, -0) ? 0 : rounded;
 	}) as unknown as FQuatTuple;
 }
+
+/** @deprecated Use FSceneEulerDegrees. */
+export type { FSceneEulerDegrees as EulerDegrees };
