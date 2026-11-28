@@ -3,7 +3,7 @@
 
 import {
 	ClampedAirControlTrait, CSDoom3AccelerateTrait, CSDoom3FrictionTrait,
-	Doom3GroundAccelTrait, CSDoom3JumpTrait,
+	CSDoom3GroundAccelTrait, CSDoom3JumpTrait,
 	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
 	HybridAirControlTrait, HybridGroundTrait,
 	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
@@ -84,7 +84,8 @@ class CSQuakeStrafeDoom2016Preset implements IMovementPreset {
 			// ground stopping friction, PM_FRICTION (air friction = 0, harmless
 			// here)
 			new CSDoom3FrictionTrait(),
-			new Doom3GroundAccelTrait(),   // ground accel, PM_ACCELERATE curve
+			// ground accel, PM_ACCELERATE curve
+			new CSDoom3GroundAccelTrait(),
 			// air: Quake strafe mechanic + Doom3 curve + generous cap
 			new StrafeAirControlTrait(),
 		];

@@ -283,7 +283,7 @@ export class CSDoom3JumpTrait extends CSMovementTrait {
 
 //#region Custom (the QuakeStrafeDoom2016 preset's building blocks)
 
-export class Doom3GroundAccelTrait extends CSMovementTrait {
+export class CSDoom3GroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -512,5 +512,10 @@ export { CSDoom3FrictionTrait as Doom3FrictionTrait };
 
 /** Legacy constructor name. Same function as {@link CSDoom3JumpTrait}. */
 export { CSDoom3JumpTrait as Doom3JumpTrait };
+
+/**
+ * Legacy constructor name. Same function as {@link CSDoom3GroundAccelTrait}.
+ */
+export { CSDoom3GroundAccelTrait as Doom3GroundAccelTrait };
 
 //#endregion

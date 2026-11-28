@@ -644,7 +644,7 @@ describe( "movement presets", () => {
 					"CSGravityTrait",
 					"CSJumpTrait",
 					"CSDoom3FrictionTrait",
-					"Doom3GroundAccelTrait",
+					"CSDoom3GroundAccelTrait",
 					"StrafeAirControlTrait",
 				],
 			);
@@ -847,4 +847,11 @@ it( "preserves the legacy doom 3 jump trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.Doom3JumpTrait ).toBe( api.CSDoom3JumpTrait );
+} );
+
+it( "preserves the legacy doom 3 ground accel trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.Doom3GroundAccelTrait ).toBe( api.CSDoom3GroundAccelTrait );
 } );
