@@ -33,14 +33,14 @@ function Prepare(): void {
 	self.MonacoEnvironment = { getWorker: (_workerId: string, label: string) => new (Workers[label] ?? EditorWorker)() };
 }
 
-export interface CodeView {
+export interface IEditorCodeView {
 	SetDark(dark: boolean): void;
 	SetText(text: string, language: string): void;
 	Dispose(): void;
 }
 
 /** Puts a buffer in `element`. The caller disposes it. */
-export function MountCode(element: HTMLElement, dark: boolean, text = "", language = "typescript"): CodeView {
+export function MountCode(element: HTMLElement, dark: boolean, text = "", language = "typescript"): IEditorCodeView {
 	Prepare();
 	const editor = monaco.editor.create(element, {
 		value: text,
@@ -60,3 +60,6 @@ export function MountCode(element: HTMLElement, dark: boolean, text = "", langua
 		Dispose: () => editor.dispose(),
 	};
 }
+
+/** @deprecated Use IEditorCodeView. */
+export type { IEditorCodeView as CodeView };

@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type PropType } from "vue";
-import type { CodeView } from "../../../Modules/Code/Source/MonacoSetup";
+import type { IEditorCodeView } from "../../../Modules/Code/Source/MonacoSetup";
 
 /** Monaco for the Code tab. It stays unmounted on every other page, including UI Designer. */
 export default defineComponent({
@@ -18,7 +18,7 @@ export default defineComponent({
 	setup(props) {
 		const host = ref<HTMLElement>();
 		const mounted = ref(false);
-		let view: CodeView | null = null;
+		let view: IEditorCodeView | null = null;
 
 		async function Sync(): Promise<void> {
 			if (!props.active) {
