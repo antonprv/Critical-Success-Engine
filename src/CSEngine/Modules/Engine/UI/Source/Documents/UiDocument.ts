@@ -34,7 +34,7 @@ export interface IUiNavigator {
 	Back(): unknown;
 }
 
-export interface UiWidget {
+export interface FUiWidget {
 	Node: FLayoutNode;
 	/** The live control, or null for widgets without behaviour (canvas, label, image, group box). */
 	Controller: object | null;
@@ -79,9 +79,9 @@ export class CSValidationContext {
 	}
 }
 
-export type Validator = (context: CSValidationContext, widget: UiWidget) => void;
+export type FValidator = (context: CSValidationContext, widget: FUiWidget) => void;
 
-export type UiDocumentEvents = {
+export type FUiDocumentEvents = {
 	"widget-event": [name: string, event: string, args: unknown[]];
 	validated: [context: CSValidationContext];
 	closing: [event: CSFormClosingEvent];
@@ -100,7 +100,7 @@ let NextDocumentId = 1;
  * behaviour of WinForms (lifecycle, focus events, validation, dialog results, accept and cancel buttons).
  */
 export class CSUiDocument {
-	public readonly Events = new CSEventHub<UiDocumentEvents>();
+	public readonly Events = new CSEventHub<FUiDocumentEvents>();
 	/** Unique per document: views key on it, so a rebuilt document gets fresh components (they bind their controller once). */
 	public readonly Id = NextDocumentId++;
 	/** Set when the layout names a script the registry doesn't have. */
@@ -118,10 +118,10 @@ export class CSUiDocument {
 	public readonly Structure = reactive({ Revision: 0 });
 
 	private readonly _kinds = new Map<string, FGraphVariable["Kind"]>();
-	private readonly _widgets = new Map<string, UiWidget>();
+	private readonly _widgets = new Map<string, FUiWidget>();
 	private readonly _parents = new Map<string, string>();
 	private readonly _subscriptions: (() => void)[] = [];
-	private readonly _validators = new Map<string, Validator[]>();
+	private readonly _validators = new Map<string, FValidator[]>();
 	private readonly _errors = reactive(new Map<string, string>());
 	private readonly _validClick = new Map<string, boolean>();
 	private readonly _script: CSUiScript | null = null;
@@ -211,7 +211,7 @@ export class CSUiDocument {
 		return true;
 	}
 
-	public Find(name: string): UiWidget | undefined {
+	public Find(name: string): FUiWidget | undefined {
 		return this._widgets.get(name);
 	}
 
@@ -265,7 +265,7 @@ export class CSUiDocument {
 	//#region validation
 
 	/** Adds a validator to a widget; returns the function that removes it. */
-	public Validate(name: string, validator: Validator): () => void {
+	public Validate(name: string, validator: FValidator): () => void {
 		if (!this._widgets.has(name)) throw new Error(`No widget named "${name}".`);
 		const list = this._validators.get(name) ?? [];
 		list.push(validator);
@@ -490,5 +490,14 @@ export type { FUiDocumentOptions as UiDocumentOptions };
 
 /** @deprecated Use IUiNavigator. */
 export type { IUiNavigator as UiNavigator };
+
+/** @deprecated Use FUiWidget. */
+export type { FUiWidget as UiWidget };
+
+/** @deprecated Use FValidator. */
+export type { FValidator as Validator };
+
+/** @deprecated Use FUiDocumentEvents. */
+export type { FUiDocumentEvents as UiDocumentEvents };
 
 export { CSUiDocument as UiDocument, CSValidationContext as ValidationContext, CSFormClosingEvent as FormClosingEvent };

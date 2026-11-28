@@ -8,7 +8,7 @@ import { watch } from "vue";
 import { Actions, Coerce, Interpolate, Test, type ECompare, type FGraphValue, type EVariableKind } from "./Graph";
 import type { CSDialogService } from "./Dialogs";
 import type { FUiLayout } from "./Layout";
-import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidationContext, Validator } from "./UiDocument";
+import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidationContext, FValidator } from "./UiDocument";
 
 /**
  * The behaviour of a UI made in the designer (UMG: the widget blueprint's graph; WinForms: the form's code-behind).
@@ -49,7 +49,7 @@ export abstract class CSUiScript {
 	}
 
 	/** Adds a validator to a widget for as long as the script lives. */
-	protected Validate(name: string, validator: Validator): void {
+	protected Validate(name: string, validator: FValidator): void {
 		this._subscriptions.push(this.Document.Validate(name, validator));
 	}
 

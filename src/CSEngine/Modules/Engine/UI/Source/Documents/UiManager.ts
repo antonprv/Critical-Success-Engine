@@ -30,7 +30,7 @@ export interface FUiManagerOptions {
  */
 export interface FShownDocument { Id: string; Document: CSUiDocument; Main?: boolean; }
 
-export type UiManagerEvents = { shown: [id: string, document: CSUiDocument]; hidden: [id: string]; };
+export type FUiManagerEvents = { shown: [id: string, document: CSUiDocument]; hidden: [id: string]; };
 
 /**
  * What a game's scripts use to show its UI: documents by their manifest Id, loaded on first use. WinUiHost draws what
@@ -39,7 +39,7 @@ export type UiManagerEvents = { shown: [id: string, document: CSUiDocument]; hid
  *   await ui.Show("Hud");     ui.Hide("PauseMenu");     const result = await ui.ShowDialog("ConfirmQuit");
  */
 export class CSUiManager {
-	public readonly Events = new CSEventHub<UiManagerEvents>();
+	public readonly Events = new CSEventHub<FUiManagerEvents>();
 	public readonly Dialogs: CSDialogService;
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
 	public readonly Shown: FShownDocument[] = reactive([]);
@@ -192,5 +192,8 @@ export type { FUiManagerOptions as UiManagerOptions };
 
 /** @deprecated Use FShownDocument. */
 export type { FShownDocument as ShownDocument };
+
+/** @deprecated Use FUiManagerEvents. */
+export type { FUiManagerEvents as UiManagerEvents };
 
 export { CSUiManager as UiManager };
