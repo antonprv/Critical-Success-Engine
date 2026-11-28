@@ -196,7 +196,9 @@ namespace CSEngine.Messaging.Tests
 			DataStream stream = new DataStream();
 			List<int> published = new();
 			stream.Subscribe<int>( "Score", published.Add );
-			ReactiveProperty<int> score = new ReactiveProperty<int>( 0 ).PublishTo( stream, "Score" );
+			CSReactiveProperty<int> score = new( 0 );
+			ReactiveProperty<int> publishedProperty = score.PublishTo( stream, "Score" );
+			Assert.Same( score, publishedProperty );
 			score.Value = 10;
 			score.Dispose();
 			score.Value = 20;

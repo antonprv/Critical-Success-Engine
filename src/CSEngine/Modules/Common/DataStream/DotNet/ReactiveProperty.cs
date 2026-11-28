@@ -10,7 +10,7 @@ namespace CSEngine.Messaging
 	/// A value that says when it changes (the twin of Source/ReactiveProperty.ts): a subscriber gets the current value at
 	/// once, then every change; an equal value is not a change. <see cref="PublishTo"/> also puts the changes on a tag.
 	/// </summary>
-	public sealed class ReactiveProperty<TValue> : IDisposable
+	public class ReactiveProperty<TValue> : IDisposable
 	{
 		private TValue _value;
 		private readonly List<Action<TValue>> _handlers = new();
@@ -59,6 +59,14 @@ namespace CSEngine.Messaging
 		{
 			_publish = null;
 			_handlers.Clear();
+		}
+	}
+
+	/// <summary>A value that notifies subscribers of changes.</summary>
+	public sealed class CSReactiveProperty<TValue> : ReactiveProperty<TValue>
+	{
+		public CSReactiveProperty( TValue value ) : base( value )
+		{
 		}
 	}
 }
