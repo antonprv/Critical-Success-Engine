@@ -2,18 +2,18 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** A selection address that stays put when the list order or the visible name changes. */
-export interface EntityAddress {
+export interface FEntityAddress {
 	LocationId: string;
 	InstanceId: string;
 	LocalId: string;
 }
 
 export interface AddressedEntity {
-	Address: EntityAddress;
+	Address: FEntityAddress;
 	Name: string;
 }
 
-export function SameAddress(left: EntityAddress, right: EntityAddress): boolean {
+export function SameAddress(left: FEntityAddress, right: FEntityAddress): boolean {
 	return left.LocationId === right.LocationId
 		&& left.InstanceId === right.InstanceId
 		&& left.LocalId === right.LocalId;
@@ -38,3 +38,6 @@ export function ReorderAddressed(entities: readonly AddressedEntity[], localId: 
 	next.splice(to, 0, moved);
 	return next;
 }
+
+/** @deprecated Use FEntityAddress. */
+export type { FEntityAddress as EntityAddress };
