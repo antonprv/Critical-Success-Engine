@@ -17,7 +17,7 @@ import type { EditorProjectModules, ProjectModuleSummary } from "./ProjectModule
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
-import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
+import { ReadLayoutPresets, type FLayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
 import { ResolveToolRoute } from "./EditorToolRoute";
@@ -141,7 +141,7 @@ export class EditorForm extends CSProgramForm {
 	private get _pluginTab(): PluginTab | null { return this._pluginTabs.Current; }
 	private readonly _projectPlugins = new CSProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new CSEditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
-	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
+	private _default: FLayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private _keymap: Record<string, KeyBinding> = DefaultKeymap();
 	private _contentDrawer = false;
 	private _drawerOverTool = false;
@@ -1760,7 +1760,7 @@ export class EditorForm extends CSProgramForm {
 		this.StatusInternal(`${preset.Name} applied`);
 	}
 
-	private CaptureInternal(name: string): LayoutPreset {
+	private CaptureInternal(name: string): FLayoutPreset {
 		return CaptureDockLayout(
 			name,
 			Splits.map((Id) => ({ Id, Weights: this.Widget<CSSplitController>(Id).Weights })),
@@ -1769,7 +1769,7 @@ export class EditorForm extends CSProgramForm {
 		);
 	}
 
-	private LayoutsInternal(): LayoutPreset[] {
+	private LayoutsInternal(): FLayoutPreset[] {
 		return ReadLayoutPresets(this.Settings.Get("Editor.Layouts", [] as FJsonValue[]));
 	}
 
