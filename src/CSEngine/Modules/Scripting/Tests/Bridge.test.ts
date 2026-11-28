@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
-import { Quat } from "@cse/core/Engine/Math/Quat";
+import { FVec3 } from "@cse/core/Engine/Math/Vec3";
+import { FQuat } from "@cse/core/Engine/Math/Quat";
 import { Crossings } from "@cse/datastream";
 import { Contract, ContainerBuilder } from "@cse/di";
 import { describe, expect, it } from "vitest";
@@ -42,8 +42,8 @@ class Arena implements IArena {
 		return name === null
 			? null
 			: {
-				At: new Vec3( 1, 2, 3 ),
-				Facing: new Quat( 0, 1, 0, 0 ),
+				At: new FVec3( 1, 2, 3 ),
+				Facing: new FQuat( 0, 1, 0, 0 ),
 				Name: `${ name } of ${ team }`,
 			};
 	}
@@ -123,8 +123,8 @@ describe(
 				const hit: Hit = {
 					Damage: 1.5,
 					Where: {
-						At: new Vec3( 4, 5, 6 ),
-						Facing: new Quat(),
+						At: new FVec3( 4, 5, 6 ),
+						Facing: new FQuat(),
 						Name: null,
 					},
 					Tags: ["fire", "ice"], Scores: [1, null, 3], By: Team.Blue,
@@ -132,8 +132,8 @@ describe(
 					Next: {
 						Damage: 2,
 						Where: {
-							At: new Vec3(),
-							Facing: new Quat(),
+							At: new FVec3(),
+							Facing: new FQuat(),
 							Name: "n",
 						},
 						Tags: [],
@@ -145,14 +145,14 @@ describe(
 				};
 				const back = remote.Echo( hit );
 				expect( back ).toEqual( hit );
-				expect( back.Where.At ).toBeInstanceOf( Vec3 );
-				expect( back.Where.Facing ).toBeInstanceOf( Quat );
+				expect( back.Where.At ).toBeInstanceOf( FVec3 );
+				expect( back.Where.Facing ).toBeInstanceOf( FQuat );
 
 				expect( remote.Find( "Gate", Team.Red ) )
 					.toEqual(
 						{
-							At: new Vec3( 1, 2, 3 ),
-							Facing: new Quat( 0, 1, 0, 0 ),
+							At: new FVec3( 1, 2, 3 ),
+							Facing: new FQuat( 0, 1, 0, 0 ),
 							Name: "Gate of 0",
 						},
 					);

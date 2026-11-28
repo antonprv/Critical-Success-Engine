@@ -16,7 +16,7 @@ import {
 } from "@cse/core/Engine/Components/Physics/CharacterBody";
 import { TriggerArea } from "@cse/core/Engine/Components/Physics/TriggerAreas";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
-import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import { FVec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import {
 	IDataAssets, IDataStream, IScenes, ISettingsSubsystem, IUiSubsystem, IWorld,
 } from "@cse/core/Engine/DI/Contracts";
@@ -314,6 +314,6 @@ export class FallRespawn extends Component {
 			return;
 		}
 		this.Entity.RequireComponent( CharacterBody )
-			.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
+			.Teleport( FVec3.FromTuple( this.SpawnPoint ) );
 	}
 }
