@@ -3,9 +3,9 @@
 
 import { UsePointerTracking } from "@cse/ui";
 import { ref } from "vue";
-import { EDesignerMode, type DesignerController, type EDesignerDragHandle } from "./DesignerController";
+import { EDesignerMode, type CSDesignerController, type EDesignerDragHandle } from "./DesignerController";
 
-export function UseCanvasGesture(designer: DesignerController, scale: () => number) {
+export function UseCanvasGesture(designer: CSDesignerController, scale: () => number) {
 	const track = UsePointerTracking();
 	const lift = ref<{ x: number; y: number; w: number; h: number; } | null>(null);
 

@@ -12,7 +12,7 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * Node-graph edits for one layout. The designer still owns undo, the grid
  * and the widget tree, and calls these inside that policy.
  */
-export class DesignerGraph {
+export class CSDesignerGraph {
 	public constructor(
 		private readonly _ensure: () => FUiGraph,
 		private readonly _peek: () => FUiGraph | undefined,
@@ -215,3 +215,6 @@ export class DesignerGraph {
 		for (const variable of graph.Variables ?? []) if (variable.Widget === name) variable.Widget = newName;
 	}
 }
+
+/** @deprecated Use CSDesignerGraph. */
+export { CSDesignerGraph as DesignerGraph };

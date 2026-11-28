@@ -4,7 +4,7 @@ import PalettePreview from "./PalettePreview.vue";
 import type { FComponentBundle } from "@cse/ui";
 import { WinNativeFrame } from "@cse/ui";
 import { FMath } from "@cse/fastmath";
-import type { CodeSession } from "./Code/CodeSession";
+import type { CSCodeSession } from "./Code/CodeSession";
 import WinCodeEditor from "./Code/WinCodeEditor.vue";
 import { IsClickThrough } from "@cse/ui";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from "vue";
@@ -25,8 +25,8 @@ import { PartInfo, ESkinPart, SkinParts, ESkinState, type Box4, type PartStyle, 
 import { BuildDesignerSkinDownload, ReadDesignerSkin, ReadDesignerSkinSprite } from "./DesignerSkinFiles";
 import { SkinPresets } from "@cse/ui";
 import { EAnchorMode } from "@cse/ui";
-import { DesignerController, EDesignerMode } from "./DesignerController";
-import type { ProjectSession } from "./Project";
+import { CSDesignerController, EDesignerMode } from "./DesignerController";
+import type { CSProjectSession } from "./Project";
 import WinProjectPanel from "./WinProjectPanel.vue";
 import { EPropKind, SerializeLayout, type FLayoutNode, type FPropDefinition, type FUiLayout } from "@cse/ui";
 import { CSUiDocument } from "@cse/ui";
@@ -48,12 +48,12 @@ import { UseCanvasGesture } from "./DesignerCanvasGesture";
 import { UseDesignerTheme } from "./DesignerTheme";
 
 /** controller: the designer to show (made here when not given); project: the project its documents belong to (the desktop app). */
-const props = defineProps<{ layout?: FUiLayout; scripts?: CSUiScriptRegistry; widgets?: CSWidgetRegistry; componentBundle?: FComponentBundle; controller?: DesignerController; project?: ProjectSession; code?: CodeSession; menuTarget?: string; menuExtensions?: FMenuItem[]; embeddedTheme?: FToolTheme; browseProjectOnly?: boolean; }>();
+const props = defineProps<{ layout?: FUiLayout; scripts?: CSUiScriptRegistry; widgets?: CSWidgetRegistry; componentBundle?: FComponentBundle; controller?: CSDesignerController; project?: CSProjectSession; code?: CSCodeSession; menuTarget?: string; menuExtensions?: FMenuItem[]; embeddedTheme?: FToolTheme; browseProjectOnly?: boolean; }>();
 const emit = defineEmits<{ embeddedThemeChange: [index: number]; menuCommand: [id: string]; }>();
 
 const registry = props.scripts ?? new CSUiScriptRegistry();
 const widgets = props.widgets ?? BuiltInWidgets;
-const designer = UseControl(props.controller ?? new DesignerController(props.layout, widgets));
+const designer = UseControl(props.controller ?? new CSDesignerController(props.layout, widgets));
 defineExpose({ designer });
 
 const message = ref("Ready");

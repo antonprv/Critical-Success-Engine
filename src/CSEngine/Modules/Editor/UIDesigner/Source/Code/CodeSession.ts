@@ -14,7 +14,7 @@ export interface ICodeHost {
 }
 
 /** Files in memory: the designer in a plain browser (a preview), and tests. */
-export class MemoryCodeHost implements ICodeHost {
+export class CSMemoryCodeHost implements ICodeHost {
 	private readonly _files: Map<string, string>;
 
 	public constructor(files: Record<string, string> = {}) {
@@ -52,7 +52,7 @@ export interface FCodeTab {
  * The code editor's state, apart from whatever draws it: the project's code files, the tabs open on them (which one is
  * active, which are changed) and saving through the host. Nothing changed is lost by closing without being asked.
  */
-export class CodeSession {
+export class CSCodeSession {
 	public readonly State = reactive({ Files: [] as string[], Tabs: [] as FCodeTab[], Active: null as string | null });
 
 	public constructor(private readonly _host: ICodeHost) {}
@@ -129,3 +129,9 @@ export type { ICodeHost as CodeHost };
 
 /** @deprecated Use FCodeTab. */
 export type { FCodeTab as CodeTab };
+
+/** @deprecated Use CSMemoryCodeHost. */
+export { CSMemoryCodeHost as MemoryCodeHost };
+
+/** @deprecated Use CSCodeSession. */
+export { CSCodeSession as CodeSession };

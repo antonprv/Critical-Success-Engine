@@ -3,7 +3,7 @@
 
 import { watch, type WatchStopHandle } from "vue";
 import type * as Monaco from "monaco-editor";
-import type { CodeSession } from "./CodeSession";
+import type { CSCodeSession } from "./CodeSession";
 
 function Scrollbars(windows: boolean): Monaco.editor.IEditorScrollbarOptions {
 	return { vertical: windows ? "visible" : "auto", horizontal: windows ? "visible" : "auto", verticalScrollbarSize: windows ? 17 : 14, horizontalScrollbarSize: windows ? 17 : 10, arrowSize: 17, verticalHasArrows: windows, horizontalHasArrows: windows, useShadows: !windows };
@@ -15,7 +15,7 @@ function Scrollbars(windows: boolean): Monaco.editor.IEditorScrollbarOptions {
  * tab's model goes back to the file's saved text (a file outside the project's list is freed). Monaco is passed in (the
  * real one in the browser, a stand-in in tests).
  */
-export class MonacoView {
+export class CSMonacoView {
 	private _editor: Monaco.editor.IStandaloneCodeEditor;
 	private readonly _element: HTMLElement;
 	private _windows: boolean;
@@ -27,7 +27,7 @@ export class MonacoView {
 	public readonly Loaded: Promise<void>;
 	private readonly _stop: WatchStopHandle;
 
-	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CodeSession, dark = false, fontSize = 13, windows = false) {
+	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CSCodeSession, dark = false, fontSize = 13, windows = false) {
 		this._element = element; this._windows = windows; this._dark = dark;
 		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, stickyScroll: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
 		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.ShowInternal(), { immediate: true });
@@ -104,3 +104,6 @@ export class MonacoView {
 		return model;
 	}
 }
+
+/** @deprecated Use CSMonacoView. */
+export { CSMonacoView as MonacoView };

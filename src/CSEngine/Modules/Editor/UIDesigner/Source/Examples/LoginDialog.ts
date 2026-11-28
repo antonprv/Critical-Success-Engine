@@ -7,7 +7,7 @@ import type { CSTextBoxController } from "@cse/ui";
 import type { CSValidationContext } from "@cse/ui";
 import { CSUiScript, CSUiScriptRegistry } from "@cse/ui";
 /** Behaviour of LoginDialog.ui.json: widgets are found by the names they were given in the designer. */
-export class LoginDialogScript extends CSUiScript {
+export class CSLoginDialogScript extends CSUiScript {
 	public override OnConstruct(): void {
 		const ok = this.Widget<CSButtonController>("OkButton");
 		const name = this.Widget<CSTextBoxController>("UserName");
@@ -34,5 +34,8 @@ export class LoginDialogScript extends CSUiScript {
 
 /** The scripts the designer's preview can run: register yours here (or pass your own registry to WinDesigner). */
 export function ExampleScripts(): CSUiScriptRegistry {
-	return new CSUiScriptRegistry().Register("LoginDialog", LoginDialogScript);
+	return new CSUiScriptRegistry().Register("LoginDialog", CSLoginDialogScript);
 }
+
+/** @deprecated Use CSLoginDialogScript. */
+export { CSLoginDialogScript as LoginDialogScript };

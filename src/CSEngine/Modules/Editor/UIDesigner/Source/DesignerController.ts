@@ -12,8 +12,8 @@ import { BuiltInWidgets, type CSWidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
 import { PlanClearProp, PlanSetDirective, PlanSetProp, PlanSetSlot } from "./DesignerWidgetProperties";
-import { DesignerHistory } from "./DesignerHistory";
-import { DesignerGraph } from "./DesignerGraph";
+import { CSDesignerHistory } from "./DesignerHistory";
+import { CSDesignerGraph } from "./DesignerGraph";
 import { ApplyWidgetDrag, type EDesignerDragHandle } from "./DesignerDragGeometry";
 export type { EDesignerDragHandle, DragHandle } from "./DesignerDragGeometry";
 import { ClearSkinStyle, ReplaceSkin, WriteSkinStyle } from "./DesignerSkinEdits";
@@ -51,7 +51,7 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 
 /** The UI designer's document and every editing operation on it. No DOM: the Vue editor only draws this and forwards input. */
-export class DesignerController {
+export class CSDesignerController {
 	public readonly Events = new CSEventHub<FDesignerEvents>();
 	public Grid = 8;
 	public Snap = true;
@@ -60,8 +60,8 @@ export class DesignerController {
 	private _selected: string | null = null;
 	private _mode = EDesignerMode.Design;
 	private _dirty = false;
-	private readonly _history = new DesignerHistory();
-	private _graphEdits?: DesignerGraph;
+	private readonly _history = new CSDesignerHistory();
+	private _graphEdits?: CSDesignerGraph;
 
 	/** `widgets`: the widget types this designer offers and understands (built-ins plus your own). */
 	public constructor(layout?: FUiLayout, public readonly Widgets: CSWidgetRegistry = BuiltInWidgets) {
@@ -215,8 +215,8 @@ export class DesignerController {
 	//#region node graph
 
 	/** Built on first use, so the callbacks see the same receiver a reactive proxy uses. */
-	private GraphEditsInternal(): DesignerGraph {
-		return this._graphEdits ??= new DesignerGraph(
+	private GraphEditsInternal(): CSDesignerGraph {
+		return this._graphEdits ??= new CSDesignerGraph(
 			() => (this._layout.Graph ??= { Nodes: [], Links: [] }),
 			() => this._layout.Graph,
 			(change) => this.MutateInternal(change),
@@ -559,3 +559,6 @@ export type { FDesignerAddOptions as AddOptions };
 
 /** @deprecated Use FDesignerEvents. */
 export type { FDesignerEvents as DesignerEvents };
+
+/** @deprecated Use CSDesignerController. */
+export { CSDesignerController as DesignerController };

@@ -3,11 +3,11 @@
 import { computed, onUnmounted, ref } from "vue";
 import { UsePointerTracking } from "@cse/ui";
 import { EDialogResult, DialogResults } from "@cse/ui";
-import type { DesignerController } from "./DesignerController";
+import type { CSDesignerController } from "./DesignerController";
 import { ActionInfos, ActionTypes, ECheckCondition, ChoiceCondition, ChoiceIndex, ECompare, Compares, EGraphNodeKind, GroupMembers, GroupOutputs, VariableEvent, EVariableKind, VariableKinds, type EActionType, type FGraphNode, type GraphParam, type FGraphVariable } from "@cse/ui";
 import { EWidgetType, type CSWidgetRegistry } from "@cse/ui";
 /** The node scripting canvas: events and actions as cards, linked output to input. */
-const props = defineProps<{ designer: DesignerController; widgets: CSWidgetRegistry; }>();
+const props = defineProps<{ designer: CSDesignerController; widgets: CSWidgetRegistry; }>();
 
 const NodeWidth = 220;
 const PortY = 14;

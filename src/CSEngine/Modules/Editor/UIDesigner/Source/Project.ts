@@ -4,7 +4,7 @@
 import type { ICodeHost } from "./Code/CodeSession";
 import { reactive } from "vue";
 import type { FComponentBundle, FToolTheme, UiManifestEntry } from "@cse/ui";
-import type { DesignerController } from "./DesignerController";
+import type { CSDesignerController } from "./DesignerController";
 import type { IPlayerHostApi } from "./UiPlayer";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 
@@ -43,14 +43,14 @@ declare global {
  * The designer on a project (the desktop app): the project's UI documents (its UI manifest) - open one, save it back,
  * add one. Saving writes the layout into the project and, when it has node scripting, the class generated from it.
  */
-export class ProjectSession {
+export class CSProjectSession {
 	public readonly State = reactive({ Name: "", File: "", Documents: [] as UiManifestEntry[], Folders: [] as string[], Current: null as string | null, Theme: null as FToolTheme | null });
 
 	private constructor(private readonly _api: IDesignerApi) {}
 
 	/** Opens the project on its first document (none yet: a blank layout, saved once it has an Id). */
-	public static async Start(api: IDesignerApi, file: string, designer: DesignerController, documentId?: string): Promise<ProjectSession> {
-		const session = new ProjectSession(api);
+	public static async Start(api: IDesignerApi, file: string, designer: CSDesignerController, documentId?: string): Promise<CSProjectSession> {
+		const session = new CSProjectSession(api);
 		const project = await api.Open(file);
 		Object.assign(session.State, { Name: project.Name, File: project.File, Documents: project.Documents, Folders: project.Folders ?? [], Theme: project.Theme ?? null });
 		const first = documentId ? project.Documents.find((entry) => entry.Id === documentId) : project.Documents[0];
@@ -72,7 +72,7 @@ export class ProjectSession {
 	}
 
 	/** Loads a document into the designer; returns null, or why it couldn't. */
-	public async OpenDocument(id: string, designer: DesignerController): Promise<string | null> {
+	public async OpenDocument(id: string, designer: CSDesignerController): Promise<string | null> {
 		try {
 			const problem = designer.Import(await this._api.Read(this.State.File, id));
 			if (problem === null) this.State.Current = id;
@@ -83,7 +83,7 @@ export class ProjectSession {
 	}
 
 	/** Writes the open document into the project; returns what happened. */
-	public async Save(designer: DesignerController): Promise<string> {
+	public async Save(designer: CSDesignerController): Promise<string> {
 		if (this.State.Current === null) return "Name a new document first (Project panel).";
 		const layout = designer.Layout;
 		const script = (layout.Graph?.Nodes.length ?? 0) > 0 ? { ClassName: GraphClassName(layout), Text: GenerateGraphScript(layout) } : undefined;
@@ -129,7 +129,7 @@ export class ProjectSession {
 	}
 
 	/** A new document: its Id checked, a blank layout of that name, saved into the project (so it is listed). */
-	public async NewDocument(id: string, designer: DesignerController): Promise<string> {
+	public async NewDocument(id: string, designer: CSDesignerController): Promise<string> {
 		const problem = await this._api.IdProblem(this.State.File, id);
 		if (problem) return problem;
 		designer.New(id);
@@ -146,3 +146,6 @@ export type { IDesignerApi as DesignerApi };
 
 /** @deprecated Use IKnownProjects. */
 export type { IKnownProjects as KnownProjects };
+
+/** @deprecated Use CSProjectSession. */
+export { CSProjectSession as ProjectSession };

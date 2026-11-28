@@ -4,10 +4,10 @@ import { computed, ref } from "vue";
 import { DefaultToolTheme, ThemeLabel } from "@cse/ui";
 import WinFileTree from "./WinFileTree.vue";
 import { BuildFileTree } from "./FileTree";
-import type { DesignerController } from "./DesignerController";
-import type { ProjectSession } from "./Project";
+import type { CSDesignerController } from "./DesignerController";
+import type { CSProjectSession } from "./Project";
 
-const props = defineProps<{ session: ProjectSession; designer: DesignerController; browseOnly?: boolean; }>();
+const props = defineProps<{ session: CSProjectSession; designer: CSDesignerController; browseOnly?: boolean; }>();
 const emit = defineEmits<{ message: [text: string]; "use-theme": []; }>();
 
 /** The theme the game draws its documents in: the project's, or the engine's. */

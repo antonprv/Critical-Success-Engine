@@ -2,14 +2,14 @@
 <script setup lang="ts">
 import { LoadQuasarCatalog, ParseDirectiveKey, type JsonValue, type FLayoutNode, type FQuasarCatalog, type FQuasarComponentInfo, type FQuasarPropInfo, type CSWidgetRegistry } from "@cse/ui";
 import { computed, ref, shallowRef } from "vue";
-import type { DesignerController } from "./DesignerController";
+import type { CSDesignerController } from "./DesignerController";
 
 /**
  * The properties of a Quasar widget, from Quasar's own catalog: every prop by Quasar's categories (the ones the layout
  * sets first), an editor by the prop's kind, the text of its default slot, the slot it goes into, its directives, and
  * the events and methods scripts and node graphs can use. A prop left unset is the component's own default.
  */
-const props = defineProps<{ designer: DesignerController; node: FLayoutNode; widgets: CSWidgetRegistry; }>();
+const props = defineProps<{ designer: CSDesignerController; node: FLayoutNode; widgets: CSWidgetRegistry; }>();
 
 const catalog = shallowRef<FQuasarCatalog | null>(null);
 void LoadQuasarCatalog().then((loaded) => { catalog.value = loaded; });

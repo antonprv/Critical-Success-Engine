@@ -1,23 +1,23 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import type { CodeSession } from "./CodeSession";
-import { MonacoView } from "./MonacoView";
+import type { CSCodeSession } from "./CodeSession";
+import { CSMonacoView } from "./MonacoView";
 import WinFileTree from "../WinFileTree.vue";
 import { BuildFileTree, type FFileNode } from "../FileTree";
 import { UseKit, EWinKit } from "@cse/ui";
 
-const props = defineProps<{ session: CodeSession; dark?: boolean; fontSize?: number | undefined; }>();
+const props = defineProps<{ session: CSCodeSession; dark?: boolean; fontSize?: number | undefined; }>();
 const emit = defineEmits<{ message: [text: string]; }>();
 
 const host = ref<HTMLElement>();
-let view: MonacoView | null = null;
+let view: CSMonacoView | null = null;
 const kit = UseKit();
 
 onMounted(async () => {
 	// Monaco is big: it loads when the code tab first shows.
 	const { monaco } = await import("./MonacoSetup");
-	if (host.value) view = new MonacoView(monaco, host.value, props.session, props.dark, props.fontSize, kit.Kit === EWinKit.Classic);
+	if (host.value) view = new CSMonacoView(monaco, host.value, props.session, props.dark, props.fontSize, kit.Kit === EWinKit.Classic);
 });
 onBeforeUnmount(() => view?.Dispose());
 watch(() => props.dark, (dark) => view?.SetDark(dark));

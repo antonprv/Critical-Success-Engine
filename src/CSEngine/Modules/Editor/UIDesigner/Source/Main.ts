@@ -1,15 +1,15 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CodeSession, MemoryCodeHost } from "./Code/CodeSession";
+import { CSCodeSession, CSMemoryCodeHost } from "./Code/CodeSession";
 import { InstallButtonHover } from "./ButtonHover";
 import { GenerateGraphScript, GraphClassName } from "./GraphCodegen";
 import { createApp } from "vue";
 import LoginDialog from "./Examples/LoginDialog.ui.json?raw";
 import { ExampleScripts } from "./Examples/LoginDialog";
 import { LoadComponentBundle, ParseLayout } from "@cse/ui";
-import { DesignerController } from "./DesignerController";
-import { ProjectSession } from "./Project";
+import { CSDesignerController } from "./DesignerController";
+import { CSProjectSession } from "./Project";
 import WinDesigner from "./WinDesigner.vue";
 import WinProjectError from "./WinProjectError.vue";
 import WinProjectChooser from "./WinProjectChooser.vue";
@@ -23,7 +23,7 @@ export async function StartDesigner(mount: HTMLElement, location: Pick<Location,
 	if (!api) {
 		// A plain browser: the example, and its code in memory (the class its node graph makes, and a game file).
 		const layout = ParseLayout(LoginDialog);
-		const code = new CodeSession(new MemoryCodeHost({
+		const code = new CSCodeSession(new CSMemoryCodeHost({
 			[`Source/UI/${GraphClassName(layout)}.ts`]: GenerateGraphScript(layout),
 			"Source/Game.ts": "// The game's own code: the code editor knows TypeScript.\nexport const PlayerSpeed: number = 6;\n",
 		}));
@@ -41,10 +41,10 @@ export async function StartDesigner(mount: HTMLElement, location: Pick<Location,
 	try {
 		const bundle = await api.Components?.(file);
 		components = bundle ? await LoadComponentBundle(bundle) : undefined;
-		const controller = new DesignerController(undefined, components?.Widgets);
-		const project = await ProjectSession.Start(api, file, controller);
+		const controller = new CSDesignerController(undefined, components?.Widgets);
+		const project = await CSProjectSession.Start(api, file, controller);
 		document.title = `UI Designer - ${project.State.Name}`;
-		const code = new CodeSession(project.Code()); // the project's Source folder
+		const code = new CSCodeSession(project.Code()); // the project's Source folder
 		await code.Refresh();
 		const app = createApp(WinDesigner, { controller, project, code, ...(components ? { widgets: components.Widgets, componentBundle: bundle } : {}) });
 		app.onUnmount(() => components?.Dispose());

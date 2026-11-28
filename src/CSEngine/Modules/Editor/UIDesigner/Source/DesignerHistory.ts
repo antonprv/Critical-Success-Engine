@@ -5,7 +5,7 @@ import { SerializeLayout, type FUiLayout } from "@cse/ui";
 
 const MaxUndo = 100;
 
-export class DesignerHistory {
+export class CSDesignerHistory {
 	private _undo: string[] = [];
 	private _redo: string[] = [];
 	private _gesture = false;
@@ -57,3 +57,6 @@ export class DesignerHistory {
 		return snapshot;
 	}
 }
+
+/** @deprecated Use CSDesignerHistory. */
+export { CSDesignerHistory as DesignerHistory };

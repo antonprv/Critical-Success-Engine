@@ -2,12 +2,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { CSWidgetRegistry } from "@cse/ui";
-import type { DesignerController } from "./DesignerController";
+import type { CSDesignerController } from "./DesignerController";
 import { GenerateGraphScript } from "./GraphCodegen";
 import WinNodeEditor from "./WinNodeEditor.vue";
 
 const props = defineProps<{
-	designer: DesignerController;
+	designer: CSDesignerController;
 	widgets: CSWidgetRegistry;
 	showGeneratedCode: boolean;
 }>();
