@@ -460,7 +460,7 @@ export class CSRealisticGroundAccelTrait extends CSMovementTrait {
 	}
 }
 
-export class SmoothStopTrait extends CSMovementTrait {
+export class CSSmoothStopTrait extends CSMovementTrait {
 	public StopLerpSpeed = 10;
 
 	public override Process(
@@ -542,5 +542,8 @@ export { CSGroundFrictionTrait as GroundFrictionTrait };
  * {@link CSRealisticGroundAccelTrait}.
  */
 export { CSRealisticGroundAccelTrait as RealisticGroundAccelTrait };
+
+/** Legacy constructor name. Same function as {@link CSSmoothStopTrait}. */
+export { CSSmoothStopTrait as SmoothStopTrait };
 
 //#endregion
