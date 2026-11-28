@@ -1,11 +1,11 @@
 import { MapMeshPresets, type EMapMeshPreset } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
-import type { TextComponent } from "./SceneText";
+import type { FTextComponent } from "./SceneText";
 
 export const PhysicsPresetBodies = ["Static", "Kinematic"] as const;
 export type EEntityPreset = "empty" | "character" | "camera" | `${typeof PhysicsPresetBodies[number]} ${EMapMeshPreset}`;
 
-export function EntityPreset(preset: EEntityPreset): { Name: string; Components: TextComponent[] } {
-	const component = (Type: string, Props: TextComponent["Props"] = {}): TextComponent => ({ Kind: "comp", Type, Props });
+export function EntityPreset(preset: EEntityPreset): { Name: string; Components: FTextComponent[] } {
+	const component = (Type: string, Props: FTextComponent["Props"] = {}): FTextComponent => ({ Kind: "comp", Type, Props });
 	if (preset === "camera") return { Name: "Camera", Components: [component("CameraComponent", { TargetName: "Character" })] };
 	if (preset === "empty") return { Name: "Entity", Components: [] };
 	const [body, shape] = preset.split(" ");

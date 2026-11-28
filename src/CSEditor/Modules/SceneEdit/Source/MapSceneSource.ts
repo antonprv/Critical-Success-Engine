@@ -7,13 +7,13 @@ import {
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
-import type { TextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, TextEntity } from "./SceneText";
 
 export function IsMapPath(path: string): boolean {
 	return path.startsWith("Content/") && /\.csemap$/i.test(path);
 }
 
-function ProjectComponent(component: FMapComponent, basis: 1 | 2): TextComponent {
+function ProjectComponent(component: FMapComponent, basis: 1 | 2): FTextComponent {
 	const props = component.props as Record<string, Json>;
 	const fields = props.Fields;
 	if (component.type === "CSharpComponent" && typeof props.Class === "string"
@@ -62,7 +62,7 @@ export function ReadMapSceneSource(text: string): { Entities: TextEntity[] } | {
 	}
 }
 
-function WriteComponent(component: TextComponent, previous: FMapComponent | undefined, basis: 1 | 2): FMapComponent {
+function WriteComponent(component: FTextComponent, previous: FMapComponent | undefined, basis: 1 | 2): FMapComponent {
 	if (component.Kind === "csharp") {
 		return { ...previous, type: "CSharpComponent", props: { ...previous?.props, Class: component.Type, Fields: component.Props } };
 	}

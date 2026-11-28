@@ -3,11 +3,11 @@
 
 import type { Json } from "../../Inspector/Source/Expose";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import type { TextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, TextEntity } from "./SceneText";
 
 export interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
 
-function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
+function RemoveAdded(entity: TextEntity, component: FTextComponent): boolean {
 	for (let index = entity.Components.length - 1; index >= 0; index--) {
 		const current = entity.Components[index];
 		if (current?.Type === component.Type && current.Kind === component.Kind) {
@@ -63,11 +63,11 @@ export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit;
 } | {
 	Kind: "add";
 	Name: string;
-	Component: TextComponent;
+	Component: FTextComponent;
 } | {
 	Kind: "remove";
 	Name: string;
-	Component: TextComponent;
+	Component: FTextComponent;
 	Index: number;
 } | {
 	Kind: "field";
@@ -148,10 +148,10 @@ export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forw
 			else delete entity.Rotation;
 		}
 	} else if (step.Kind === "add") {
-		if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as TextComponent);
+		if (forward) entity.Components.push(JSON.parse(JSON.stringify(step.Component)) as FTextComponent);
 		else if (!RemoveAdded(entity, step.Component)) return undefined;
 	} else if (step.Kind === "remove") {
-		const copy = JSON.parse(JSON.stringify(step.Component)) as TextComponent;
+		const copy = JSON.parse(JSON.stringify(step.Component)) as FTextComponent;
 		if (forward) {
 			if (entity.Components[step.Index]?.Type === step.Component.Type && entity.Components[step.Index]?.Kind === step.Component.Kind) {
 				entity.Components.splice(step.Index, 1);

@@ -7,7 +7,7 @@ import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/En
 import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ScaledViewportShape, type FViewportShape, type FViewportMark } from "./EditorViewport";
-import type { TextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, TextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 function verticesColor(value: unknown): [number, number, number] | undefined {
@@ -44,7 +44,7 @@ function BoundsOf(shape: FViewportShape): { Center: [number, number, number]; Si
 	return undefined;
 }
 
-function ComponentMesh(component: TextComponent | undefined): Record<string, unknown> | undefined {
+function ComponentMesh(component: FTextComponent | undefined): Record<string, unknown> | undefined {
 	if (!component) return undefined;
 	const model = component.Props.Preset || component.Props.Model
 		? ResolveMapMesh(component.Props.Preset, component.Props.Model)

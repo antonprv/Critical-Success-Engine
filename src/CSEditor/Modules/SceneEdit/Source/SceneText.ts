@@ -5,7 +5,7 @@ import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 
 /** One component in a scene fixture. CSharp is the script form of Comp. */
-export interface TextComponent {
+export interface FTextComponent {
 	Kind: "comp" | "csharp";
 	Type: string;
 	Props: Record<string, Json>;
@@ -33,7 +33,7 @@ export interface TextEntity {
 	LocalId?: string;
 	/** Option text the limited reader did not evaluate. */
 	Pending?: { Key: string; Text: string; }[];
-	Components: TextComponent[];
+	Components: FTextComponent[];
 }
 
 export interface TextScene {
@@ -260,7 +260,7 @@ function ReadEnt(body: string): TextEntity | string {
 	if (!name) return "An Ent call has no name.";
 	const list = body.slice(name.Next).match(/\[(.*)\]/s);
 	if (!list) return "An Ent call has no component list.";
-	const components: TextComponent[] = [];
+	const components: FTextComponent[] = [];
 	for (const call of list[1]!.matchAll(/\b(Comp|CSharp)\s*\(/g)) {
 		const args = Args(list[1]!, call.index + call[0].length - 1);
 		if (!args) return "A component call is not closed.";
@@ -318,3 +318,6 @@ function ReadObject(text: string): Record<string, Json> | null {
 	}
 	return null;
 }
+
+/** @deprecated Use FTextComponent. */
+export type { FTextComponent as TextComponent };

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { TextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, TextEntity } from "./SceneText";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export interface ComponentKind {
@@ -48,7 +48,7 @@ export type AddResult =
 export function AddComponent(entity: TextEntity, catalog: readonly ComponentKind[], name: string): AddResult {
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
-	const component: TextComponent = {
+	const component: FTextComponent = {
 		Kind: kind.Language === "csharp" ? "csharp" : "comp",
 		Type: entity.bMapEntity && kind.Language === "ts"
 			? kind.DisplayName ?? DefaultComponentDisplayName(name) : name,

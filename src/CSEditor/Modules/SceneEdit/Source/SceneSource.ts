@@ -5,7 +5,7 @@ import ts from "typescript";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import { EditorModelUrl } from "./EditorModel";
-import type { TextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, TextEntity } from "./SceneText";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import {
@@ -237,7 +237,7 @@ function Entries(text: string): Entry[] {
 						const type = item.arguments[0];
 						const kind = item.expression.text;
 						if (!type || !(kind === "Comp" && ts.isIdentifier(type)) && !(kind === "CSharp" && ts.isStringLiteral(type))) continue;
-						const component: TextComponent = { Kind: kind === "Comp" ? "comp" : "csharp", Type: (type as ts.Identifier | ts.StringLiteral).text, Props: {} };
+						const component: FTextComponent = { Kind: kind === "Comp" ? "comp" : "csharp", Type: (type as ts.Identifier | ts.StringLiteral).text, Props: {} };
 						const props = item.arguments[1];
 						if (props && ts.isObjectLiteralExpression(props)) for (const prop of props.properties) {
 							if (!ts.isPropertyAssignment(prop)) continue;

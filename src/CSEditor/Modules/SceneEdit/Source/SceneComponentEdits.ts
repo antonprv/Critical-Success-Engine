@@ -5,7 +5,7 @@ import type { Json } from "../../Inspector/Source/Expose";
 import { AddComponent, type ComponentKind } from "./Components";
 import type { InspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
-import type { TextComponent, TextEntity, TextScene } from "./SceneText";
+import type { FTextComponent, TextEntity, TextScene } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
@@ -93,7 +93,7 @@ export class CSSceneComponentEdits {
 	private ListAtInternal(declared: string, item: boolean): string | {
 		Name: string;
 		Type: string;
-		Component: TextComponent;
+		Component: FTextComponent;
 		List: Json[];
 		Index: number;
 	} {
@@ -125,7 +125,7 @@ export class CSSceneComponentEdits {
 	}
 
 	/** Records a list mutation after it succeeds. */
-	private RememberInternal(component: TextComponent, type: string, declared: string, before: Record<string, Json>): void {
+	private RememberInternal(component: FTextComponent, type: string, declared: string, before: Record<string, Json>): void {
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
 		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
 	}
@@ -154,7 +154,7 @@ export class CSSceneComponentEdits {
 		this._history.Record({
 			Kind: "remove",
 			Name: entity.Name,
-			Component: JSON.parse(JSON.stringify(component)) as TextComponent,
+			Component: JSON.parse(JSON.stringify(component)) as FTextComponent,
 			Index: index,
 		});
 		return `${type} removed`;
