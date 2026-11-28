@@ -24,7 +24,7 @@ import { ResolveToolRoute } from "./EditorToolRoute";
 import { CSEditorPluginTab } from "./EditorPluginTab";
 import { CSEditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
-import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { EditorPluginHost, FPluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { CSEditorFolderColors } from "./EditorFolderColors";
@@ -138,7 +138,7 @@ export class EditorForm extends CSProgramForm {
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
-	private get _pluginTab(): PluginTab | null { return this._pluginTabs.Current; }
+	private get _pluginTab(): FPluginTab | null { return this._pluginTabs.Current; }
 	private readonly _projectPlugins = new CSProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new CSEditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: FLayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };

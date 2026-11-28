@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EditorPlugin, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { EditorPlugin, FPluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 
 const BuiltInTools = {
 	design: { Title: "UI Designer", Name: "DetachedDesigner", Type: "project:DesignerHost" },
@@ -18,7 +18,7 @@ type ToolRoute =
 export function ResolveToolRoute(
 	id: string,
 	catalog: readonly EditorPlugin[],
-	tab: Pick<PluginTab, "Id" | "Text"> | null,
+	tab: Pick<FPluginTab, "Id" | "Text"> | null,
 	workspaceOn: (id: string) => boolean,
 	pluginOn: (id: string) => boolean,
 	pluginPinned: (id: string) => boolean,

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** One workspace tab a plugin may add to the shell. */
-export interface PluginTab {
+export interface FPluginTab {
 	Id: string;
 	Label: string;
 	Text: string;
@@ -10,7 +10,7 @@ export interface PluginTab {
 
 /** The shell surface a plugin may call. */
 export interface EditorPluginHost {
-	AddTab(tab: PluginTab): void;
+	AddTab(tab: FPluginTab): void;
 	RemoveTab(id: string): void;
 	Status(message: string): void;
 }
@@ -25,3 +25,6 @@ export interface EditorPlugin {
 	main(host: EditorPluginHost): void;
 	close(host: EditorPluginHost): void;
 }
+
+/** @deprecated Use FPluginTab. */
+export type { FPluginTab as PluginTab };

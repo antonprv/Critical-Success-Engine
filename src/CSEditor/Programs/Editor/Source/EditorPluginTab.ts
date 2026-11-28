@@ -1,15 +1,15 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { FPluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 
 /** Associates the current plugin tab with the plugin that registered it. */
 export class CSEditorPluginTab {
-	private _entry: { Tab: PluginTab; Owner: string } | null = null;
+	private _entry: { Tab: FPluginTab; Owner: string } | null = null;
 
-	public get Current(): PluginTab | null { return this._entry?.Tab ?? null; }
+	public get Current(): FPluginTab | null { return this._entry?.Tab ?? null; }
 
-	public Set(tab: PluginTab, owner: string): void {
+	public Set(tab: FPluginTab, owner: string): void {
 		this._entry = { Tab: tab, Owner: owner };
 	}
 
