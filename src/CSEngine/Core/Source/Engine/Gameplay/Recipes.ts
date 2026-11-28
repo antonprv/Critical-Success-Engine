@@ -173,7 +173,7 @@ export class CHazard extends CComponent {
  * every physics step; this one only acts when a jump was requested this tick,
  * nobody else consumed it (`ctx.JumpConsumed`) and we are airborne.
  */
-export class DoubleJumpTrait extends CSMovementTrait {
+export class CSDoubleJumpTrait extends CSMovementTrait {
 	public MaxAirJumps = 1;
 
 	private _airJumpsLeft = 0;
@@ -201,6 +201,9 @@ export class DoubleJumpTrait extends CSMovementTrait {
 	}
 }
 
+/** @deprecated Use CSDoubleJumpTrait. */
+export { CSDoubleJumpTrait as DoubleJumpTrait };
+
 /**
  * The QuakeStrafeDoom2016 preset's traits plus a double jump. Use it with
  * `InitialMode: MovementPreset.Custom`.
@@ -210,7 +213,7 @@ export class CDoubleJumpMover extends CMoverComponent {
 		return [
 			new CSGravityTrait(),
 			new CSJumpTrait(),
-			new DoubleJumpTrait(),
+			new CSDoubleJumpTrait(),
 			new CSDoom3FrictionTrait(),
 			new CSDoom3GroundAccelTrait(),
 			new CSStrafeAirControlTrait(),

@@ -19,6 +19,7 @@ import {
 import { Vec3 } from "../Source/Engine/Math/Vec3";
 import {
 	CrateSpawner,
+	CSDoubleJumpTrait,
 	Door,
 	DoubleJumpMover,
 	DoubleJumpTrait,
@@ -41,6 +42,11 @@ import {
 const DoorShape = Shapes.Box( 4, 4, 0.4 );
 
 describe( "recipes (guide 08)", () => {
+	it( "uses the canonical name for the double-jump trait", () => {
+		expect( DoubleJumpTrait ).toBe( CSDoubleJumpTrait );
+		expect( CSDoubleJumpTrait.name ).toBe( "CSDoubleJumpTrait" );
+	} );
+
 	describe( "Door + CrateSpawner in a scene", () => {
 		let harness: Harness;
 
@@ -166,7 +172,7 @@ describe( "recipes (guide 08)", () => {
 			"grants exactly MaxAirJumps jumps in the air and refills on the "
 				+ "ground",
 			() => {
-				const trait = new DoubleJumpTrait();
+				const trait = new CSDoubleJumpTrait();
 				const velocity = new Vec3();
 
 				// landed: refill
@@ -212,7 +218,7 @@ describe( "recipes (guide 08)", () => {
 			"does not steal a jump that another trait (ground / coyote jump) "
 				+ "already consumed this tick",
 			() => {
-				const trait = new DoubleJumpTrait();
+				const trait = new CSDoubleJumpTrait();
 				trait.Process(
 					context( { IsOnFloor: true } ),
 					new Vec3(),

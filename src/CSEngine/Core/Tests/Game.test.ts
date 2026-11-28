@@ -29,7 +29,7 @@ import {
 import {
 	CrateSpawner,
 	Door,
-	DoubleJumpTrait,
+	CSDoubleJumpTrait,
 	Hazard,
 	LaunchPad,
 	Sprint,
@@ -826,7 +826,7 @@ describe( "recipes", () => {
 		"DoubleJumpTrait: air jumps are granted on landing, used once, and "
 			+ "never steal a consumed jump",
 		() => {
-			const trait = new DoubleJumpTrait();
+			const trait = new CSDoubleJumpTrait();
 			const ctx = (
 				over: Partial<FMovementContext>,
 			): FMovementContext => ( {
