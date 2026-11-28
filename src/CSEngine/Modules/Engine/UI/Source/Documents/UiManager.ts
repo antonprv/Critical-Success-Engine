@@ -11,7 +11,7 @@ import type { UiManifest } from "./UiManifest";
 import { CSUiDocument, type IUiNavigator } from "./UiDocument";
 import type { CSUiScriptRegistry } from "./UiScript";
 import type { CSWidgetRegistry } from "./Widgets";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 
 export interface FUiManagerOptions {
 	Manifest: UiManifest;
@@ -45,7 +45,7 @@ export class UiManager {
 	public readonly Shown: FShownDocument[] = reactive([]);
 
 	private readonly _layouts = new Map<string, FUiLayout>();
-	private readonly _showing = new Map<string, Task<CSUiDocument>>();
+	private readonly _showing = new Map<string, CSTask<CSUiDocument>>();
 	/** Whether any document was shown yet (the first is the main one). */
 	private _shownAny = false;
 	private readonly _variables = new Map<string, Record<string, GraphValue>>();
@@ -69,12 +69,12 @@ export class UiManager {
 	}
 
 	/** Shows a document (loading it the first time); if it is shown already, returns it. */
-	public Show(id: string): Task<CSUiDocument> {
+	public Show(id: string): CSTask<CSUiDocument> {
 		const shown = this.Get(id);
-		if (shown) return Task.FromResult(shown);
+		if (shown) return CSTask.FromResult(shown);
 		const pending = this._showing.get(id);
 		if (pending) return pending;
-		const showing = Task.From(this.LoadInternal(id)).then((layout) => {
+		const showing = CSTask.From(this.LoadInternal(id)).then((layout) => {
 			// The document itself stays plain (its controllers are reactive already): Get returns the very object Show did.
 			const document = markRaw(new CSUiDocument(layout, { ...this.DocumentOptionsInternal(), Variables: this.Variables(id) }));
 			// A document that closes itself (a button's EDialogResult, its close box) leaves the screen.

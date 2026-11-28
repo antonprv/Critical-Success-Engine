@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Task } from "@cse/task";
+import type { CSTask } from "@cse/task";
 
 import {
 	ERendMesh, ERendOpType, ERenderMsg,
@@ -223,7 +223,7 @@ export class CSRenderService {
 		this.PostInternal( { operation: ERendOpType.ClearScene } );
 	}
 
-	public Sync( shaders = false ): Task {
+	public Sync( shaders = false ): CSTask {
 		return this._sync.Begin(
 			( token ) => this.PostInternal( {
 				operation: ERendOpType.Sync,

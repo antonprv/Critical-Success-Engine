@@ -4,11 +4,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	CSCancellationToken, CSCancellationTokenSource, CSOperationCanceledError,
-	CSPlayerLoop, CSTaskCompletionSource, ETaskStatus, PlayerLoop, Task,
+	CSPlayerLoop, CSTaskCompletionSource, ETaskStatus, PlayerLoop, CSTask,
 	CancellationToken as LegacyCancellationToken,
 	CancellationTokenSource as LegacyCancellationTokenSource,
 	OperationCanceledError as LegacyOperationCanceledError,
 	TaskCompletionSource as LegacyTaskCompletionSource,
+	Task as LegacyTask,
 	TaskStatus as LegacyTaskStatus,
 } from "../Source/Index.ts";
 
@@ -39,8 +40,15 @@ it( "exports the canonical task status with the established alias", () => {
 } );
 
 describe( "Task: a Promise to everything that expects one", () => {
+	it( "uses the canonical constructor name and keeps the Task brand", () => {
+		expect( LegacyTask ).toBe( CSTask );
+		expect( CSTask.name ).toBe( "CSTask" );
+		expect( String( CSTask.CompletedTask ) ).toBe( "[object Task]" );
+		expect( new CSTaskCompletionSource().Task ).toBeInstanceOf( CSTask );
+	} );
+
 	it( "routes canonical completion through the established hooks", () => {
-		const task = new Task<number>();
+		const task = new CSTask<number>();
 		const settle = vi.spyOn( task, "_Settle" );
 		const adopt = vi.spyOn( task, "_Adopt" );
 
@@ -66,28 +74,28 @@ describe( "Task: a Promise to everything that expects one", () => {
 			expect( await source.Task ).toBe( 41 );
 
 			// assignable where a Promise is expected
-			const asPromise: Promise<number> = Task.FromResult( 2 );
-			expect( await Promise.all( [asPromise, Task.FromResult( 3 )] ) )
+			const asPromise: Promise<number> = CSTask.FromResult( 2 );
+			expect( await Promise.all( [asPromise, CSTask.FromResult( 3 )] ) )
 				.toEqual( [2, 3] );
 			expect(
 				await Promise.race(
-					[new Task<number>(), Task.FromResult( 7 )],
+					[new CSTask<number>(), CSTask.FromResult( 7 )],
 				),
 			).toBe( 7 );
-			expect( await Promise.resolve( Task.FromResult( "x" ) ) )
+			expect( await Promise.resolve( CSTask.FromResult( "x" ) ) )
 				.toBe( "x" );
 			expect(
-				await Task.FromResult( 1 ).then( ( v ) => v + 1 )
-					.then( ( v ) => Task.FromResult( v * 10 ) ),
+				await CSTask.FromResult( 1 ).then( ( v ) => v + 1 )
+					.then( ( v ) => CSTask.FromResult( v * 10 ) ),
 			).toBe( 20 );
-			expect( String( Task.CompletedTask ) ).toBe( "[object Task]" );
+			expect( String( CSTask.CompletedTask ) ).toBe( "[object Task]" );
 		},
 	);
 
 	it(
 		"rejects like a Promise: catch, finally, rethrow, await throws",
 		async () => {
-			const failed = Task.FromError<number>( new Error( "nope" ) );
+			const failed = CSTask.FromError<number>( new Error( "nope" ) );
 			await expect( failed ).rejects.toThrow( "nope" );
 			expect( await failed.catch( ( e: Error ) => e.message ) )
 				.toBe( "nope" );
@@ -95,18 +103,19 @@ describe( "Task: a Promise to everything that expects one", () => {
 			await expect( failed.finally( finished ) ).rejects
 				.toThrow( "nope" );
 			expect( finished ).toHaveBeenCalled();
-			expect( await Task.FromResult( 5 ).finally( finished ) ).toBe( 5 );
-			await expect( Task.FromResult( 1 ).then( () => {
+			expect( await CSTask.FromResult( 5 ).finally( finished ) )
+				.toBe( 5 );
+			await expect( CSTask.FromResult( 1 ).then( () => {
 				throw new Error( "inside" );
 			} ) ).rejects.toThrow( "inside" );
 			await expect( failed.then( ( v ) => v, ( e: Error ) => {
 				throw new Error( `again: ${ e.message }` );
 			} ) ).rejects.toThrow( "again: nope" );
 			// a then without handlers passes the outcome through
-			expect( await Task.FromResult( 9 ).then() ).toBe( 9 );
+			expect( await CSTask.FromResult( 9 ).then() ).toBe( 9 );
 			await expect( failed.then() ).rejects.toThrow( "nope" );
 			// a finally that throws replaces the outcome
-			await expect( Task.FromResult( 1 ).finally( () => {
+			await expect( CSTask.FromResult( 1 ).finally( () => {
 				throw new Error( "finally" );
 			} ) ).rejects.toThrow( "finally" );
 		},
@@ -116,14 +125,14 @@ describe( "Task: a Promise to everything that expects one", () => {
 		"Task.From adopts a Promise (or any thenable); a Task is returned as "
 			+ "is",
 		async () => {
-			expect( await Task.From( Promise.resolve( 3 ) ) ).toBe( 3 );
+			expect( await CSTask.From( Promise.resolve( 3 ) ) ).toBe( 3 );
 			await expect(
-				Task.From( Promise.reject( new Error( "p" ) ) ),
+				CSTask.From( Promise.reject( new Error( "p" ) ) ),
 			).rejects
 				.toThrow( "p" );
-			const task = Task.FromResult( 1 );
-			expect( Task.From( task ) ).toBe( task );
-			expect( await Task.From( 8 ) ).toBe( 8 );
+			const task = CSTask.FromResult( 1 );
+			expect( CSTask.From( task ) ).toBe( task );
+			expect( await CSTask.From( 8 ) ).toBe( 8 );
 		},
 	);
 } );
@@ -148,7 +157,7 @@ describe( "Task: what a Promise can't do", () => {
 			expect( got.at( -1 ) ).toBe( "late" );
 			// a then on a completed task runs synchronously too
 			let ran = false;
-			void Task.FromResult( 1 ).then( () => {
+			void CSTask.FromResult( 1 ).then( () => {
 				ran = true;
 			} );
 			expect( ran ).toBe( true );
@@ -166,7 +175,7 @@ describe( "Task: what a Promise can't do", () => {
 		expect( source.Task.Status ).toBe( ETaskStatus.Succeeded );
 		expect( source.Task.Result ).toBe( 4 );
 
-		const failed = Task.FromError( new Error( "bad" ) );
+		const failed = CSTask.FromError( new Error( "bad" ) );
 		expect( failed.Status ).toBe( ETaskStatus.Faulted );
 		expect( ( failed.Error as Error ).message ).toBe( "bad" );
 		expect( () => failed.Result ).toThrow( "bad" );
@@ -176,21 +185,28 @@ describe( "Task: what a Promise can't do", () => {
 
 	it( "WhenAll and WhenAny, of tasks and promises", async () => {
 		expect(
-			await Task.WhenAll(
-				[Task.FromResult( 1 ), Promise.resolve( 2 ), 3],
+			await CSTask.WhenAll(
+				[CSTask.FromResult( 1 ), Promise.resolve( 2 ), 3],
 			),
 		).toEqual( [1, 2, 3] );
-		expect( await Task.WhenAll( [] ) ).toEqual( [] );
+		expect( await CSTask.WhenAll( [] ) ).toEqual( [] );
 		await expect(
-			Task.WhenAll(
-				[Task.FromResult( 1 ), Task.FromError( new Error( "one" ) )],
+			CSTask.WhenAll(
+				[
+					CSTask.FromResult( 1 ),
+					CSTask.FromError( new Error( "one" ) ),
+				],
 			),
 		).rejects.toThrow( "one" );
 		const slow = new CSTaskCompletionSource<string>();
-		expect( await Task.WhenAny( [slow.Task, Task.FromResult( "fast" )] ) )
+		expect(
+			await CSTask.WhenAny( [slow.Task, CSTask.FromResult( "fast" )] ),
+		)
 			.toBe( "fast" );
 		await expect(
-			Task.WhenAny( [Task.FromError( new Error( "first" ) ), slow.Task] ),
+			CSTask.WhenAny(
+				[CSTask.FromError( new Error( "first" ) ), slow.Task],
+			),
 		).rejects.toThrow( "first" );
 		slow.TrySetResult( "late" ); // nobody minds any more
 	} );
@@ -228,8 +244,8 @@ describe( "cancellation", () => {
 				.toBeInstanceOf( CSOperationCanceledError );
 			expect( CSCancellationToken.None.IsCancellationRequested )
 				.toBe( false );
-			expect( Task.FromCanceled().Status ).toBe( ETaskStatus.Canceled );
-			Task.FromCanceled().catch( () => {
+			expect( CSTask.FromCanceled().Status ).toBe( ETaskStatus.Canceled );
+			CSTask.FromCanceled().catch( () => {
 			} );
 		},
 	);
@@ -257,10 +273,12 @@ describe( "the player loop: waiting in frames and game time", () => {
 			+ "game seconds",
 		() => {
 			const loop = new CSPlayerLoop();
-			const next = Task.NextFrame( CSCancellationToken.None, loop );
-			const three = Task.DelayFrames( 3, CSCancellationToken.None, loop );
-			const second = Task.Delay( 1, CSCancellationToken.None, loop );
-			const now = Task.DelayFrames( 0, CSCancellationToken.None, loop );
+			const next = CSTask.NextFrame( CSCancellationToken.None, loop );
+			const three = CSTask.DelayFrames(
+				3, CSCancellationToken.None, loop,
+			);
+			const second = CSTask.Delay( 1, CSCancellationToken.None, loop );
+			const now = CSTask.DelayFrames( 0, CSCancellationToken.None, loop );
 			expect( now.IsCompleted ).toBe( true );
 			expect( loop.Pending ).toBe( 3 );
 			loop.Tick( 0.4 );
@@ -282,11 +300,11 @@ describe( "the player loop: waiting in frames and game time", () => {
 		async () => {
 			const loop = new CSPlayerLoop();
 			const tokens = new CSCancellationTokenSource();
-			const wait = Task.Delay( 10, tokens.Token, loop );
-			let chained: Task | null = null;
-			const first = Task.NextFrame( CSCancellationToken.None, loop );
+			const wait = CSTask.Delay( 10, tokens.Token, loop );
+			let chained: CSTask | null = null;
+			const first = CSTask.NextFrame( CSCancellationToken.None, loop );
 			first.OnCompleted( () => {
-				chained = Task.NextFrame( CSCancellationToken.None, loop );
+				chained = CSTask.NextFrame( CSCancellationToken.None, loop );
 			} );
 			loop.Tick( 0.1 );
 			expect( chained!.IsCompleted ).toBe( false );
@@ -300,17 +318,17 @@ describe( "the player loop: waiting in frames and game time", () => {
 			loop.Tick( 20 );
 			expect( loop.Pending ).toBe( 0 );
 			// an already canceled token: canceled at once
-			expect( Task.NextFrame( tokens.Token, loop ).Status )
+			expect( CSTask.NextFrame( tokens.Token, loop ).Status )
 				.toBe( ETaskStatus.Canceled );
-			Task.NextFrame( tokens.Token, loop ).catch( () => {
+			CSTask.NextFrame( tokens.Token, loop ).catch( () => {
 			} );
 		},
 	);
 
 	it( "the default loop is the one the engine ticks", () => {
-		const next = Task.NextFrame();
+		const next = CSTask.NextFrame();
 		CSPlayerLoop.Default.Tick( 1 / 60 );
 		expect( next.IsCompleted ).toBe( true );
-		expect( Task.Delay( 0 ).IsCompleted ).toBe( true );
+		expect( CSTask.Delay( 0 ).IsCompleted ).toBe( true );
 	} );
 } );

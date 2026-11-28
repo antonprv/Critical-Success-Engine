@@ -14,7 +14,7 @@ import { Actions } from "../Documents/Graph";
 import { ParseLayout, type FUiLayout } from "../Documents/Layout";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager, FUiManagerOptions } from "../Documents/UiManager";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import ConsoleText from "../../Content/EngineConsole.ui.json?raw";
 import StatsText from "../../Content/EngineStats.ui.json?raw";
 import type { FDevConsoleCompletion, CSDevConsoleController, FDevConsoleMode } from "../Controls/DevConsoleController";
@@ -64,7 +64,7 @@ export function WithEngineDocuments(project: Pick<FUiManagerOptions, "Manifest" 
 	return {
 		...(project.Widgets ? { Widgets: project.Widgets } : {}),
 		Manifest: { ...project.Manifest, Documents: [...project.Manifest.Documents, ...engine] },
-		Load: (path) => (path.startsWith("engine:") ? Task.FromResult(EngineDocuments[path.slice("engine:".length)]!) : project.Load(path)),
+		Load: (path) => (path.startsWith("engine:") ? CSTask.FromResult(EngineDocuments[path.slice("engine:".length)]!) : project.Load(path)),
 	};
 }
 
@@ -102,7 +102,7 @@ export interface EnginePage {
  * actions from the click itself (taking the mouse needs a user gesture).
  */
 export class EngineScreens {
-	private _queue: Task = Task.CompletedTask;
+	private _queue: CSTask = CSTask.CompletedTask;
 	private _scenes: Scene[] = [];
 	private _closingMenu = false;
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];

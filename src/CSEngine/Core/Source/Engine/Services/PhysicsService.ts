@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import type { SdfAppliedState } from "@cse/sdf";
 
 import {
@@ -375,7 +375,7 @@ export class CSPhysicsService {
 	public SweepSphere(
 		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
-	): Task<FShapeCastResult> {
+	): CSTask<FShapeCastResult> {
 		const [queryId, task] = this._pendingQueries.Ask<FShapeCastResult>(
 			EPhysQueryType.SweepSphere,
 		);
@@ -416,7 +416,7 @@ export class CSPhysicsService {
 	public SweepProjectile(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
-	): Task<FProjectileSweepResult> {
+	): CSTask<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, false,
 		);
@@ -426,7 +426,7 @@ export class CSPhysicsService {
 	public SweepLegacyProjectile(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number,
-	): Task<FProjectileSweepResult> {
+	): CSTask<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
 			entityId, position, velocity, dt, radius, layer, mask, true,
 		);
@@ -435,7 +435,7 @@ export class CSPhysicsService {
 	private ProjectileQueryInternal(
 		entityId: number, position: Vec3, velocity: Vec3, dt: number,
 		radius: number, layer: number, mask: number, legacy: boolean,
-	): Task<FProjectileSweepResult> {
+	): CSTask<FProjectileSweepResult> {
 		const [queryId, task] = this._pendingQueries.Ask<FProjectileSweepResult>(
 			EPhysQueryType.SweepProjectile, legacy,
 		);
@@ -446,7 +446,7 @@ export class CSPhysicsService {
 		return task;
 	}
 
-	public IsAwake( entityId: number ): Task<boolean> {
+	public IsAwake( entityId: number ): CSTask<boolean> {
 		const [queryId, task] = this._pendingQueries.Ask<{ awake: boolean; }>(
 			EPhysQueryType.AwakeState,
 		);
@@ -534,9 +534,9 @@ export class CSPhysicsService {
 	 * Resolves once every command queued so far has been applied by
 	 * PhysicsWorker.
 	 */
-	public Sync(): Task {
+	public Sync(): CSTask {
 		if ( this.Failed ) {
-			return Task.CompletedTask;
+			return CSTask.CompletedTask;
 		}
 		const acknowledged = this._sync.Begin();
 		this.Flush();

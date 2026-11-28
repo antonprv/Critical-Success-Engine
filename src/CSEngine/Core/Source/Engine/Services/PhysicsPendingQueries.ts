@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CSTaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import type { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	FPhysicsQueryResult,
@@ -59,12 +59,12 @@ export class CSPhysicsPendingQueries {
 	public Ask<T extends FPhysicsQueryResult>(
 		type: EPhysQueryType,
 		legacy = false,
-	): [number, Task<T>] {
+	): [number, CSTask<T>] {
 		const queryId = this._nextQueryId++;
 		const source = new CSTaskCompletionSource<FPhysicsQueryResult>();
 
 		this._queries.set( queryId, { type, source, legacy } );
-		return [queryId, source.Task as unknown as Task<T>];
+		return [queryId, source.Task as unknown as CSTask<T>];
 	}
 
 	public BeginSweep( into: FPhysicsSweepHit ): number {

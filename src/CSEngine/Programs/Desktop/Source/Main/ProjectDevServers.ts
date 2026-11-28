@@ -4,7 +4,7 @@
 import type { ChildProcess, spawn } from "node:child_process";
 import { get } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
-import { CSTaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import { StopDevProcess } from "./Processes";
 
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
@@ -91,7 +91,7 @@ export class CSProjectDevServers {
 	}
 }
 
-function FreePort(): Task<number> {
+function FreePort(): CSTask<number> {
 	const found = new CSTaskCompletionSource<number>();
 	const probe = createSocketServer();
 	probe.once("error", found.TrySetError.bind(found));
@@ -102,7 +102,7 @@ function FreePort(): Task<number> {
 	return found.Task;
 }
 
-function Responds(url: string): Task<boolean> {
+function Responds(url: string): CSTask<boolean> {
 	const answered = new CSTaskCompletionSource<boolean>();
 	const request = get(url, (response) => { response.resume(); answered.TrySetResult(response.statusCode! < 500); }); // a client response always has its status
 	request.once("error", () => answered.TrySetResult(false));

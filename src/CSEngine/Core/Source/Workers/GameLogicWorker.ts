@@ -15,7 +15,7 @@ import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { CSLogger } from "../Logging/Logger";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { MapAssets } from "virtual:cse/project";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import { ScriptsWasmUrl } from "./Common/ScriptsWasmUrl";
 import {
 	EngineModules, GameProject, HasCSharpScripts, InstalledPlugins,
@@ -47,7 +47,7 @@ for ( const module of EngineModules ) {
 const storage = new CSSettingsStorage(
 	new CSIndexedDbBackend( `cse:${ GameProject.Name }` ),
 );
-const started = Task.WhenAll(
+const started = CSTask.WhenAll(
 	[InitEngine( GameProject, InstalledPlugins, modules ), storage.Open()],
 ).then( ( [{ Errors, Failures }] ) => {
 	for ( const error of Errors ) {

@@ -19,7 +19,7 @@ import {
 	type SdfSplatInit,
 	type SdfAppliedState,
 } from "@cse/sdf";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import type { FVec3Tuple } from "../Math/Vec3";
 import {
 	ReorientSdfParams,
@@ -291,7 +291,7 @@ export class CSSdfService {
 		origin: FVec3Tuple,
 		dir: FVec3Tuple,
 		tMax = 1000,
-	): Task<SdfHit | null> {
+	): CSTask<SdfHit | null> {
 		return this.RaycastLegacy(
 			BlenderToLegacyVector( origin ), BlenderToLegacyVector( dir ), tMax,
 		).then( ( hit ) => hit === null ? null : {
@@ -306,22 +306,24 @@ export class CSSdfService {
 		origin: FVec3Tuple,
 		dir: FVec3Tuple,
 		tMax = 1000,
-	): Task<SdfHit | null> {
+	): CSTask<SdfHit | null> {
 		return this._port
-			? Task.From( this._client.Raycast( origin, dir, tMax ) )
-			: Task.FromResult<SdfHit | null>( null );
+			? CSTask.From( this._client.Raycast( origin, dir, tMax ) )
+			: CSTask.FromResult<SdfHit | null>( null );
 	}
 
 	/** The world's distance and material at a Blender world point. */
-	public Distance( point: FVec3Tuple ): Task<SdfDistanceResult | null> {
+	public Distance( point: FVec3Tuple ): CSTask<SdfDistanceResult | null> {
 		return this.DistanceLegacy( BlenderToLegacyVector( point ) );
 	}
 
 	/** Explicit version-1 descriptor-space distance query. */
-	public DistanceLegacy( point: FVec3Tuple ): Task<SdfDistanceResult | null> {
+	public DistanceLegacy(
+		point: FVec3Tuple,
+	): CSTask<SdfDistanceResult | null> {
 		return this._port
-			? Task.From( this._client.Distance( point ) )
-			: Task.FromResult<SdfDistanceResult | null>( null );
+			? CSTask.From( this._client.Distance( point ) )
+			: CSTask.FromResult<SdfDistanceResult | null>( null );
 	}
 
 	/** A scene loads: its SDF world (null: none). The edits start empty. */
@@ -340,10 +342,10 @@ export class CSSdfService {
 	 * load): what the scene's entities wait for, so nothing falls through
 	 * ground that isn't there yet.
 	 */
-	public WhenMeshed(): Task {
+	public WhenMeshed(): CSTask {
 		return this._port
-			? Task.From( this._client.WhenMeshed() )
-			: Task.CompletedTask;
+			? CSTask.From( this._client.WhenMeshed() )
+			: CSTask.CompletedTask;
 	}
 
 	/** Once per frame while the scene loads: meshes around its start. */

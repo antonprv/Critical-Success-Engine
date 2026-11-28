@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Decode, Encode } from "@cse/datastream";
-import { Task, CSTaskCompletionSource } from "@cse/task";
+import { CSTask, CSTaskCompletionSource } from "@cse/task";
 /**
  * Where a project keeps what the player chose (settings, rebound controls), as
  * Unity's PlayerPrefs: JSON values by key, over the platform's storage. After
@@ -56,7 +56,7 @@ const Store = "entries";
 export class CSIndexedDbBackend implements IStorageBackend {
 	public readonly Name = "IndexedDB";
 
-	private _database: Task<IDBDatabase> | null = null;
+	private _database: CSTask<IDBDatabase> | null = null;
 
 	/**
 	 * factory: the platform's indexedDB (null where there is none); binary:
@@ -76,7 +76,7 @@ export class CSIndexedDbBackend implements IStorageBackend {
 	public async Load(): Promise<Record<string, FJsonValue>> {
 		const database = await this.DatabaseInternal();
 		const transaction = database.transaction( Store, "readonly" );
-		const [keys, values] = await Task.WhenAll(
+		const [keys, values] = await CSTask.WhenAll(
 			[
 				Request( transaction.objectStore( Store ).getAllKeys() ),
 				Request( transaction.objectStore( Store ).getAll() ),
@@ -126,12 +126,12 @@ export class CSIndexedDbBackend implements IStorageBackend {
 		await done.Task;
 	}
 
-	private DatabaseInternal(): Task<IDBDatabase> {
+	private DatabaseInternal(): CSTask<IDBDatabase> {
 		if ( this._database ) {
 			return this._database;
 		}
 		if ( !this._factory ) {
-			return this._database = Task.FromError(
+			return this._database = CSTask.FromError(
 				new Error( "not available here" ),
 			);
 		}
@@ -152,7 +152,7 @@ function DecodeEntry( value: unknown ): FJsonValue {
 	return typeof value === "string" ? JSON.parse( value ) : value as FJsonValue;
 }
 
-function Request<T>( request: IDBRequest<T> ): Task<T> {
+function Request<T>( request: IDBRequest<T> ): CSTask<T> {
 	const done = new CSTaskCompletionSource<T>();
 	request.onsuccess = () => done.TrySetResult( request.result );
 	request.onerror = () => done.TrySetError( request.error );
@@ -168,7 +168,7 @@ export class CSSettingsStorage {
 
 	private _backend: IStorageBackend;
 
-	private _writes: Task = Task.CompletedTask;
+	private _writes: CSTask = CSTask.CompletedTask;
 
 	private _problem: string | null = null;
 
@@ -236,7 +236,7 @@ export class CSSettingsStorage {
 	}
 
 	/** Waits until every write so far has reached the platform's storage. */
-	public Flush(): Task {
+	public Flush(): CSTask {
 		return this._writes;
 	}
 

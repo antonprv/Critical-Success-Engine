@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
 import { Vec3 } from "../Math/Vec3";
 import { MissingModule } from "../Modules/MissingModule";
@@ -25,7 +25,7 @@ export function MissingPhysics(): CSPhysicsService {
 		Flush: () => undefined,
 		ResetWorld: async () => undefined,
 		ResetLegacyWorld: async () => undefined,
-		Sync: () => Task.CompletedTask,
+		Sync: () => CSTask.CompletedTask,
 		GetKind: () => undefined,
 		HandleMessage: () => undefined,
 	} );

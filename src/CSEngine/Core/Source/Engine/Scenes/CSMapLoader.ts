@@ -1,4 +1,4 @@
-import { Task, CSTaskCompletionSource } from "@cse/task";
+import { CSTask, CSTaskCompletionSource } from "@cse/task";
 import type { FMapDocument } from "./MapDocument";
 
 export interface FMapAsset {
@@ -42,7 +42,7 @@ export class CSMapLoader {
 
 	public Load(
 		name: string, onMapLoaded?: ( map: FMapDocument ) => void,
-	): Task<FMapDocument> {
+	): CSTask<FMapDocument> {
 		const matches = this._catalog.filter(
 			( entry ) => entry.name === name,
 		);
@@ -54,7 +54,7 @@ export class CSMapLoader {
 				? "Ambiguous map name"
 				: "Unknown map";
 
-			return Task.FromError( new Error( `${ message } "${ name }"` ) );
+			return CSTask.FromError( new Error( `${ message } "${ name }"` ) );
 		}
 
 		const completion = new CSTaskCompletionSource<FMapDocument>();

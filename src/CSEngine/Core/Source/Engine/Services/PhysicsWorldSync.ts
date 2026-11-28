@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Task } from "@cse/task";
+import type { CSTask } from "@cse/task";
 import { CSSyncTracker } from "../Core/SyncTracker";
 
 /** Tracks worker acknowledgments and gates snapshots during world resets. */
@@ -17,7 +17,7 @@ export class CSPhysicsWorldSync {
 		return this._resets > 0;
 	}
 
-	public Begin(): Task {
+	public Begin(): CSTask {
 		return this._tracker.Begin( this._send );
 	}
 

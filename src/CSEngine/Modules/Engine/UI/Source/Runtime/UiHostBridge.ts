@@ -6,7 +6,7 @@ import { Actions } from "../Documents/Graph";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager } from "../Documents/UiManager";
 import { UiChannel, type UiChannels, type UiCommand } from "./GameUi";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import type { JsonValue } from "../Documents/Json";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
 
@@ -45,7 +45,7 @@ function ChangeKey(command: UiCommand): string | null {
  * change still happens before any show, hide or listen that came after it.
  */
 export class UiHostBridge {
-	private _queue: Task = Task.CompletedTask;
+	private _queue: CSTask = CSTask.CompletedTask;
 	private readonly _changes = new Map<string, UiCommand>();
 	private _frameRequested = false;
 	private readonly _listens: Listen[] = [];

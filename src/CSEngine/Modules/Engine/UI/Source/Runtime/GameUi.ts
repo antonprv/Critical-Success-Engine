@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, CSTaskCompletionSource } from "@cse/task";
+import { CSTask, CSTaskCompletionSource } from "@cse/task";
 import { CSEventHub } from "../Core/EventHub";
 import type { GraphValue } from "../Documents/Graph";
 import type { JsonValue } from "../Documents/Json";
@@ -81,9 +81,9 @@ export class GameUi {
 	/** A notification: a text, or Quasar's Notify options (type, caption, position, timeout...). */
 	public Notify(options: FQuasarOptions): void { this.PostInternal({ op: "notify", options }); }
 	/** A dialog (Quasar's Dialog: alert, confirm, prompt, options): completes with OK and its data, or with cancel. */
-	public Dialog(options: FQuasarOptions): Task<FDialogOutcome> { return this.AskInternal("dialog", options); }
+	public Dialog(options: FQuasarOptions): CSTask<FDialogOutcome> { return this.AskInternal("dialog", options); }
 	/** A bottom sheet of actions (Quasar's BottomSheet): completes with OK and the action picked, or with cancel. */
-	public BottomSheet(options: FQuasarOptions): Task<FDialogOutcome> { return this.AskInternal("bottom-sheet", options); }
+	public BottomSheet(options: FQuasarOptions): CSTask<FDialogOutcome> { return this.AskInternal("bottom-sheet", options); }
 	/** The page-wide loading screen, with Quasar's Loading options (a message, a spinner colour...). */
 	public ShowLoading(options: FQuasarOptions = {}): void { this.PostInternal({ op: "loading", show: true, options }); }
 	public HideLoading(): void { this.PostInternal({ op: "loading", show: false, options: {} }); }
@@ -92,7 +92,7 @@ export class GameUi {
 	/** The page full screen, or back (a browser asks for a click before: call it from a click's handler). */
 	public ToggleFullscreen(): void { this.PostInternal({ op: "fullscreen" }); }
 
-	private AskInternal(op: "dialog" | "bottom-sheet", options: FQuasarOptions): Task<FDialogOutcome> {
+	private AskInternal(op: "dialog" | "bottom-sheet", options: FQuasarOptions): CSTask<FDialogOutcome> {
 		const request = this._nextRequest++;
 		const reply = new CSTaskCompletionSource<FDialogOutcome>();
 		this._replies.set(request, reply);

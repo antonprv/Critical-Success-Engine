@@ -1,4 +1,4 @@
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import { ContainerBuilder } from "@cse/di";
 import { afterEach, expect, it, vi } from "vitest";
 import { CSMapLoader } from "../Source/Engine/Scenes/CSMapLoader";
@@ -394,7 +394,7 @@ it(
 		const first = loader.Load( "Arena", callback );
 		const second = loader.Load( "arena" );
 
-		expect( first ).toBeInstanceOf( Task );
+		expect( first ).toBeInstanceOf( CSTask );
 		expect( workerConstructor ).toHaveBeenCalledTimes( 1 );
 		expect( postMessage ).toHaveBeenCalledTimes( 2 );
 		const [request1, request2] = postMessage.mock.calls.map(
@@ -661,7 +661,7 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 		const reset = vi.spyOn( runtime.Context.Physics, "ResetWorld" )
 			.mockResolvedValue( undefined );
 		const sync = vi.spyOn( Render, "Sync" )
-			.mockReturnValue( Task.CompletedTask );
+			.mockReturnValue( CSTask.CompletedTask );
 		const loading = Scenes.TryLoad( "gameplay" );
 
 		await vi.waitFor( () => {

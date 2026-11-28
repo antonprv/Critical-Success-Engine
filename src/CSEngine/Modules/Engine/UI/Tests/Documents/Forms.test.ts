@@ -15,7 +15,7 @@ import { CSUiDocument, ValidationContext } from "../../Source/Documents/UiDocume
 import { UiScript, CSUiScriptRegistry } from "../../Source/Documents/UiScript";
 import WinDialogHost from "../../Source/Documents/WinDialogHost.vue";
 import WinLayoutView from "../../Source/Documents/WinLayoutView.vue";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 
 const Props = (node: LayoutNode, props: Record<string, unknown>): LayoutNode => ({ ...node, Props: { ...node.Props, ...props } as LayoutNode["Props"] });
 
@@ -267,7 +267,7 @@ describe("modal dialogs (WinForms: ShowDialog, MessageBox.Show)", () => {
 		await asking;
 		expect([(main.Script as Asker).Answer, (main.Script as Asker).Inner]).toEqual([MessageBoxResult.No, EDialogResult.Abort]);
 		// a Task: awaitable like a Promise, and its state readable at once
-		expect(dialogs.MessageBox("Done")).toBeInstanceOf(Task);
+		expect(dialogs.MessageBox("Done")).toBeInstanceOf(CSTask);
 		host.unmount();
 	});
 

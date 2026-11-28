@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { SdfSceneDescriptor } from "@cse/sdf";
-import { Task } from "@cse/task";
+import { CSTask } from "@cse/task";
 import {
 	MissingModule,
 	MissingModuleMessage,
@@ -25,7 +25,7 @@ export function MissingSdf(): CSSdfService {
 				);
 			}
 		},
-		WhenMeshed: () => Task.CompletedTask,
+		WhenMeshed: () => CSTask.CompletedTask,
 		TickLoading: () => undefined,
 		Tick: () => undefined,
 		SetFramePaused: ( _paused, request ) => request?.Ready(),

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, CSTaskCompletionSource } from "@cse/task";
+import { CSTask, CSTaskCompletionSource } from "@cse/task";
 
 import { CSLogger } from "../../Logging/Logger";
 import { Trace } from "../Diagnostics/Trace";
@@ -251,7 +251,7 @@ export class CSSceneManager {
 			manifest.clearColor ?? [0.08, 0.1, 0.14], manifest.probeLighting,
 		);
 
-		const resets = Task.WhenAll( [
+		const resets = CSTask.WhenAll( [
 			this._engine.Physics.ResetWorld( { gravity } ),
 			this._engine.Render.Sync(),
 		] ).then( () => undefined );
@@ -379,7 +379,7 @@ export { CSSceneManager as SceneManager };
  * Lets queued messages (progress updates) actually leave before the next chunk
  * of synchronous work.
  */
-function Yield(): Task {
+function Yield(): CSTask {
 	const source = new CSTaskCompletionSource();
 	setTimeout( () => source.TrySetResult(), 0 );
 	return source.Task;

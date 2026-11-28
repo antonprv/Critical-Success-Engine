@@ -7,7 +7,7 @@ import { UseControl } from "../Core/UseControl";
 import type { EDialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
 import { CSUiDocument, type FUiDocumentOptions } from "./UiDocument";
-import { CSTaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 
 export { EDialogResult, DialogResult, DialogResults } from "./DialogResult";
 
@@ -26,7 +26,7 @@ export class DialogService {
 	public readonly Open: FOpenDialog[] = reactive([]);
 	private _nextId = 1;
 
-	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<EDialogResult> {
+	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): CSTask<EDialogResult> {
 		const closed = new CSTaskCompletionSource<EDialogResult>();
 		const document = new CSUiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });
@@ -38,7 +38,7 @@ export class DialogService {
 		return closed.Task;
 	}
 
-	public MessageBox(text: string, title = "", buttons = EMessageBoxButtons.Ok, icon = EMessageBoxIcon.None): Task<EMessageBoxResult> {
+	public MessageBox(text: string, title = "", buttons = EMessageBoxButtons.Ok, icon = EMessageBoxIcon.None): CSTask<EMessageBoxResult> {
 		const closed = new CSTaskCompletionSource<EMessageBoxResult>();
 		const box = UseControl(new CSMessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
 		const entry = this.PushInternal({ Document: null, MessageBox: box });

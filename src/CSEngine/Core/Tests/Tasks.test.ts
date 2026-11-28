@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { CSPlayerLoop, Task, ETaskStatus } from "@cse/task";
+import { CSPlayerLoop, CSTask, ETaskStatus } from "@cse/task";
 import { CreateRegistry, Harness } from "./Harness";
 import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -23,12 +23,13 @@ describe( "the engine's tasks", () => {
 			+ "or takes too long",
 		async () => {
 			vi.useFakeTimers();
-			expect( await WithTimeout( Task.CompletedTask, 100 ) ).toBe( true );
+			expect( await WithTimeout( CSTask.CompletedTask, 100 ) )
+				.toBe( true );
 			const failed = WithTimeout(
-				Task.FromError( new Error( "x" ) ),
+				CSTask.FromError( new Error( "x" ) ),
 				100,
 			);
-			const never = WithTimeout( new Task(), 100 );
+			const never = WithTimeout( new CSTask(), 100 );
 			vi.advanceTimersByTime( 100 );
 			expect( await failed ).toBe( false );
 			expect( await never ).toBe( false );
@@ -42,7 +43,7 @@ describe( "the engine's tasks", () => {
 		async () => {
 			const harness = new Harness( CreateRegistry() );
 			await harness.BootToScene();
-			const next = Task.NextFrame();
+			const next = CSTask.NextFrame();
 			const before = CSPlayerLoop.Default.Frame;
 			harness.render.Receive(
 				{ type: ERenderMsg.FrameRequest, frameId: 1 },

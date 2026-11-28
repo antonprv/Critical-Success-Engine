@@ -19,7 +19,7 @@ import {
 	type WorldInstancePreparer,
 } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
-import { Task, CSTaskCompletionSource } from "@cse/task";
+import { CSTask, CSTaskCompletionSource } from "@cse/task";
 import {
 	CreateNativeWorldCollisionPreparer,
 	CreateWorldCollisionPreparer,
@@ -52,7 +52,9 @@ it(
 				RemoveBody: ( id ) => {
 					bodies.delete( id );
 				},
-				Sync: () => bodies.has( 100 ) ? ready.Task : Task.CompletedTask,
+				Sync: () => bodies.has( 100 )
+					? ready.Task
+					: CSTask.CompletedTask,
 			}, () => [{
 				entityId: 100, bodyType: EPhysBodyType.Static,
 				shape: { shape: EPhysShape.Box, size: [7, 11, 13] },
@@ -93,7 +95,7 @@ it(
 			RemoveBody: id => {
 				removed.push( id );
 			},
-			Sync: () => Task.CompletedTask,
+			Sync: () => CSTask.CompletedTask,
 		}, ( { placement } ) => [{
 			entityId: 7, bodyType: EPhysBodyType.Static, layer: 1, mask: 1,
 			shape: { shape: EPhysShape.Box, size: [1, 2, 3] },
@@ -171,7 +173,7 @@ it(
 			},
 			RemoveBody() {
 			},
-			Sync: () => Task.CompletedTask,
+			Sync: () => CSTask.CompletedTask,
 		}, context => {
 			const pose = CreateWorldEntityPlacement( context, readPosition )(
 				"door",

@@ -30,7 +30,7 @@ export class CSOperationCanceledError extends Error {
 	}
 }
 
-type Continuation<T> = ( task: Task<T> ) => void;
+type Continuation<T> = ( task: CSTask<T> ) => void;
 
 function IsThenable( value: unknown ): value is PromiseLike<unknown> {
 	return value !== null
@@ -38,7 +38,7 @@ function IsThenable( value: unknown ): value is PromiseLike<unknown> {
 		&& typeof ( value as { then?: unknown; } ).then === "function";
 }
 
-export class Task<T = void> implements Promise<T> {
+export class CSTask<T = void> implements Promise<T> {
 	private _status = ETaskStatus.Pending;
 
 	private _value: T | undefined = undefined;
@@ -104,8 +104,8 @@ export class Task<T = void> implements Promise<T> {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		onRejected?: ( ( reason: any ) => TResult2 | PromiseLike<TResult2> )
 			| null,
-	): Task<TResult1 | TResult2> {
-		const next = new Task<TResult1 | TResult2>();
+	): CSTask<TResult1 | TResult2> {
+		const next = new CSTask<TResult1 | TResult2>();
 
 		this.OnCompleted( ( task ) => {
 			const handler = task._status === ETaskStatus.Succeeded
@@ -136,7 +136,7 @@ export class Task<T = void> implements Promise<T> {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		onRejected?: ( ( reason: any ) => TResult | PromiseLike<TResult> )
 			| null,
-	): Task<T | TResult> {
+	): CSTask<T | TResult> {
 		return this.then( undefined, onRejected );
 	}
 
@@ -144,10 +144,10 @@ export class Task<T = void> implements Promise<T> {
 	 * Runs `onFinally` either way (awaiting what it returns); keeps the outcome
 	 * unless it throws.
 	 */
-	public finally( onFinally?: ( () => void ) | null ): Task<T> {
+	public finally( onFinally?: ( () => void ) | null ): CSTask<T> {
 		return this.then(
-			( value ) => Task.From( onFinally?.() ).then( () => value ),
-			( error ) => Task.From( onFinally?.() ).then( () => {
+			( value ) => CSTask.From( onFinally?.() ).then( () => value ),
+			( error ) => CSTask.From( onFinally?.() ).then( () => {
 				throw error;
 			} ),
 		);
@@ -197,8 +197,8 @@ export class Task<T = void> implements Promise<T> {
 		if ( !IsThenable( value ) ) {
 			this.Settle( ETaskStatus.Succeeded, value, undefined );
 		}
-		else if ( value instanceof Task ) {
-			( value as Task<unknown> ).OnCompleted(
+		else if ( value instanceof CSTask ) {
+			( value as CSTask<unknown> ).OnCompleted(
 				( task ) => this.Settle(
 					task._status,
 					task._value,
@@ -224,20 +224,20 @@ export class Task<T = void> implements Promise<T> {
 
 	//#region Making tasks
 
-	public static FromResult<T>( value: T ): Task<T> {
-		const task = new Task<T>();
+	public static FromResult<T>( value: T ): CSTask<T> {
+		const task = new CSTask<T>();
 		task.Settle( ETaskStatus.Succeeded, value, undefined );
 		return task;
 	}
 
-	public static FromError<T = never>( error: unknown ): Task<T> {
-		const task = new Task<T>();
+	public static FromError<T = never>( error: unknown ): CSTask<T> {
+		const task = new CSTask<T>();
 		task.Settle( ETaskStatus.Faulted, undefined, error );
 		return task;
 	}
 
-	public static FromCanceled<T = never>(): Task<T> {
-		const task = new Task<T>();
+	public static FromCanceled<T = never>(): CSTask<T> {
+		const task = new CSTask<T>();
 		task.Settle(
 			ETaskStatus.Canceled,
 			undefined,
@@ -247,7 +247,7 @@ export class Task<T = void> implements Promise<T> {
 	}
 
 	/** A completed task (shared: a completed task never changes). */
-	public static readonly CompletedTask: Task = Task.FromResult<void>(
+	public static readonly CompletedTask: CSTask = CSTask.FromResult<void>(
 		undefined,
 	);
 
@@ -255,11 +255,11 @@ export class Task<T = void> implements Promise<T> {
 	 * A task of a value, a Promise or any thenable; a Task is returned as it
 	 * is.
 	 */
-	public static From<T>( value: T | PromiseLike<T> ): Task<T> {
-		if ( value instanceof Task ) {
-			return value as Task<T>;
+	public static From<T>( value: T | PromiseLike<T> ): CSTask<T> {
+		if ( value instanceof CSTask ) {
+			return value as CSTask<T>;
 		}
-		const task = new Task<T>();
+		const task = new CSTask<T>();
 		task.Adopt( value );
 		return task;
 	}
@@ -267,11 +267,15 @@ export class Task<T = void> implements Promise<T> {
 	/** Every value, in order, once all succeed; the first failure fails it. */
 	public static WhenAll<T extends readonly unknown[] | []>(
 		items: T,
-	): Task<{ -readonly [P in keyof T]: Awaited<T[P]> }>;
-	public static WhenAll<T>( items: Iterable<T | PromiseLike<T>> ): Task<T[]>;
-	public static WhenAll<T>( items: Iterable<T | PromiseLike<T>> ): Task<T[]> {
-		const tasks = [...items].map( ( item ) => Task.From( item ) );
-		const all = new Task<T[]>();
+	): CSTask<{ -readonly [P in keyof T]: Awaited<T[P]> }>;
+	public static WhenAll<T>(
+		items: Iterable<T | PromiseLike<T>>,
+	): CSTask<T[]>;
+	public static WhenAll<T>(
+		items: Iterable<T | PromiseLike<T>>,
+	): CSTask<T[]> {
+		const tasks = [...items].map( ( item ) => CSTask.From( item ) );
+		const all = new CSTask<T[]>();
 		const values = new Array<T>( tasks.length );
 		let left = tasks.length;
 
@@ -292,11 +296,11 @@ export class Task<T = void> implements Promise<T> {
 	}
 
 	/** The outcome of the first to complete. */
-	public static WhenAny<T>( items: Iterable<T | PromiseLike<T>> ): Task<T> {
-		const any = new Task<T>();
+	public static WhenAny<T>( items: Iterable<T | PromiseLike<T>> ): CSTask<T> {
+		const any = new CSTask<T>();
 
 		for ( const item of items ) {
-			Task.From( item )
+			CSTask.From( item )
 				.OnCompleted(
 					( done ) => any.Settle(
 						done._status,
@@ -312,7 +316,7 @@ export class Task<T = void> implements Promise<T> {
 	public static NextFrame(
 		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
-	): Task {
+	): CSTask {
 		return loop.Wait( 1, 0, token );
 	}
 
@@ -321,7 +325,7 @@ export class Task<T = void> implements Promise<T> {
 		frames: number,
 		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
-	): Task {
+	): CSTask {
 		return loop.Wait( frames, 0, token );
 	}
 
@@ -330,7 +334,7 @@ export class Task<T = void> implements Promise<T> {
 		seconds: number,
 		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
-	): Task {
+	): CSTask {
 		return loop.Wait( 0, seconds, token );
 	}
 
@@ -410,7 +414,7 @@ export class CSCancellationTokenSource {
  * `new Promise( ( resolve, reject ) => ... )` does).
  */
 export class CSTaskCompletionSource<T = void> {
-	public readonly Task = new Task<T>();
+	public readonly Task = new CSTask<T>();
 
 	private readonly _registration: Disposable | null = null;
 
@@ -523,7 +527,7 @@ export class CSPlayerLoop {
 		frames: number,
 		seconds: number,
 		token: CSCancellationToken,
-	): Task {
+	): CSTask {
 		const source = new CSTaskCompletionSource( token );
 
 		if ( !source.Task.IsCompleted ) {
@@ -558,3 +562,6 @@ export { CSCancellationTokenSource as CancellationTokenSource };
 
 /** @deprecated Use CSOperationCanceledError. */
 export { CSOperationCanceledError as OperationCanceledError };
+
+/** @deprecated Use CSTask. */
+export { CSTask as Task };

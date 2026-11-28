@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, CSTaskCompletionSource, ETaskStatus } from "@cse/task";
+import { CSTask, CSTaskCompletionSource, ETaskStatus } from "@cse/task";
 
 /**
  * Round-trip markers over an ordered MessagePort: post `{ token }`, the other
@@ -15,7 +15,7 @@ export class CSSyncTracker {
 
 	private readonly _waiting = new Map<number, CSTaskCompletionSource>();
 
-	public Begin( send: ( token: number ) => void ): Task {
+	public Begin( send: ( token: number ) => void ): CSTask {
 		const token = this._nextToken++;
 		const source = new CSTaskCompletionSource();
 		this._waiting.set( token, source );
@@ -36,14 +36,14 @@ export class CSSyncTracker {
 export function WithTimeout(
 	task: PromiseLike<void>,
 	milliseconds: number,
-): Task<boolean> {
+): CSTask<boolean> {
 	const source = new CSTaskCompletionSource<boolean>();
 	const timer = setTimeout(
 		() => source.TrySetResult( false ),
 		milliseconds,
 	);
 
-	Task.From( task ).OnCompleted( ( done ) => {
+	CSTask.From( task ).OnCompleted( ( done ) => {
 		if ( done.Status === ETaskStatus.Succeeded ) {
 			clearTimeout( timer );
 			source.TrySetResult( true );
