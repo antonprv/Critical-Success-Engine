@@ -7,13 +7,13 @@ import type { CSStorageSubsystem } from "../../Storage/Source/Index.ts";
 type Capture = () => FJsonValue | Promise<FJsonValue>;
 const Version = 4;
 
-export interface SavePieceOptions {
+export interface FSavePieceOptions {
 	readonly version: number;
 	/** Converts a stored value directly from its version to this version. */
 	readonly migrate?: ( value: FJsonValue, fromVersion: number ) => FJsonValue;
 }
 
-export interface SaveSummary {
+export interface FSaveSummary {
 	readonly id: string;
 	readonly name: string;
 	readonly savedAt: number | null;
@@ -69,7 +69,7 @@ function ParseSave( id: string, file: FJsonValue ) {
 /** Collects registered pieces and persists each save with one storage write. */
 export class CSSaveSubsystem {
 	private readonly storage: Required<IStorageBackend>;
-	private readonly captures = new Map<string, SavePieceOptions & { capture: Capture; }>();
+	private readonly captures = new Map<string, FSavePieceOptions & { capture: Capture; }>();
 	private loaded = new Map<string, FJsonValue>();
 
 	public constructor( storage: CSStorageSubsystem ) {
@@ -79,7 +79,7 @@ export class CSSaveSubsystem {
 	public Register(
 		key: string,
 		capture: Capture,
-		{ version, migrate }: SavePieceOptions = { version: 1 },
+		{ version, migrate }: FSavePieceOptions = { version: 1 },
 	): () => void {
 		if ( !key.trim() || this.captures.has( key ) ) {
 			throw new Error( `Invalid or duplicate save piece key: ${ key }` );
@@ -161,7 +161,7 @@ export class CSSaveSubsystem {
 		};
 	}
 
-	public async List(): Promise<SaveSummary[]> {
+	public async List(): Promise<FSaveSummary[]> {
 		const entries = await this.storage.Load();
 		return Object.entries( entries )
 			.map( ( [id, file] ) => ( {
@@ -211,3 +211,8 @@ export class CSSaveSubsystem {
 
 /** Legacy constructor name. Same function as {@link CSSaveSubsystem}. */
 export { CSSaveSubsystem as SaveSubsystem };
+
+/** @deprecated Use FSavePieceOptions. */
+export type { FSavePieceOptions as SavePieceOptions };
+/** @deprecated Use FSaveSummary. */
+export type { FSaveSummary as SaveSummary };
