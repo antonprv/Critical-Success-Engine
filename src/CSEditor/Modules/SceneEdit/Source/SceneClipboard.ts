@@ -6,7 +6,7 @@ import type { TextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 /** Copies scene entities and inserts copies as undoable spawns. */
-export class SceneClipboard {
+export class CSSceneClipboard {
 	private _clip: TextEntity | null = null;
 
 	public constructor(
@@ -92,3 +92,6 @@ function NextCopyName(names: readonly string[], base: string): string {
 	while (taken.has(`${stem} ${number}`)) number += 1;
 	return `${stem} ${number}`;
 }
+
+/** @deprecated Use CSSceneClipboard. */
+export { CSSceneClipboard as SceneClipboard };

@@ -5,7 +5,7 @@ import type { EEntityPreset } from "./EntityPresets";
 import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
-import { SceneClipboard } from "./SceneClipboard";
+import { CSSceneClipboard } from "./SceneClipboard";
 import { SceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
@@ -60,7 +60,7 @@ export class CSSceneEditorSession {
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, InspectorSource>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
-	private readonly _clipboard: SceneClipboard;
+	private readonly _clipboard: CSSceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
 	private readonly _entities: SceneEntityEdits;
@@ -75,7 +75,7 @@ export class CSSceneEditorSession {
 		this._components = new SceneComponentEdits(
 			this.Scene, () => this.EntityInternal(), () => this.Rows(), this._history,
 		);
-		this._clipboard = new SceneClipboard(
+this._clipboard = new CSSceneClipboard(
 			this.Scene, this._history, () => this.EntityInternal(),
 		() => this.Selected, (name) => { this.Selected = name; },
 		);

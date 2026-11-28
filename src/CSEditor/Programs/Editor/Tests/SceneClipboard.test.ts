@@ -2,7 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
+import { CSSceneClipboard, SceneClipboard } from "../../../Modules/SceneEdit/Source/SceneClipboard";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
+
+it("uses the canonical scene clipboard constructor", () => {
+	expect(SceneClipboard).toBe(CSSceneClipboard);
+	expect(CSSceneClipboard.name).toBe("CSSceneClipboard");
+});
 
 it("pastes a child in world space and selects the remaining neighbor on undo", () => {
 	const session = new CSSceneEditorSession({ Entities: [
