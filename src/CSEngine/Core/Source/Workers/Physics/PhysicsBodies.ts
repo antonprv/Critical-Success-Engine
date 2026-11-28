@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../../Engine/Math/Quat";
-import { Vec3, type FVec3Tuple } from "../../Engine/Math/Vec3";
+import { FQuat } from "../../Engine/Math/Quat";
+import { FVec3, type FVec3Tuple } from "../../Engine/Math/Vec3";
 import { EPhysBodyType, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { FFlatTransform } from "../Protocol/TransformProtocol";
@@ -263,8 +263,8 @@ export class CSPhysicsBodies {
 		offset: FVec3Tuple,
 	): FVec3Tuple {
 		const [px, py, pz, qx, qy, qz, qw] = transform;
-		const shift = Quat.FromTuple( [qx, qy, qz, qw] )
-			.Rotate( Vec3.FromTuple( offset ) );
+		const shift = FQuat.FromTuple( [qx, qy, qz, qw] )
+			.Rotate( FVec3.FromTuple( offset ) );
 
 		return [px + shift.X, py + shift.Y, pz + shift.Z];
 	}

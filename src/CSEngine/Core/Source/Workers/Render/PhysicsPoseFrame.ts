@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../../Engine/Math/Quat";
+import { FQuat } from "../../Engine/Math/Quat";
 import { WriteBlenderPose, WriteLegacyPose } from "../../Engine/Math/WorldBasis";
 import type { CSPhysicsPoseIndex } from "./PhysicsPoseIndex";
 
@@ -117,7 +117,7 @@ export class CSPhysicsPoseFrame {
 			this._rotations[k] = a[from + 6 + k]!;
 			this._rotations[k + 4] = b[to + 6 + k]!;
 		}
-		Quat.NlerpInto( this._rotations, 0, 4, alpha, out, offset + 3 );
+		FQuat.NlerpInto( this._rotations, 0, 4, alpha, out, offset + 3 );
 		this.ConvertPoseInternal( out, offset );
 		return true;
 	}
