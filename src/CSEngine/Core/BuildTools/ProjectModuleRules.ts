@@ -10,9 +10,9 @@ import {
 	CheckModuleGraph, CoreModuleName, EnabledModules, EngineModuleNames,
 	type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
-import { ReadModuleRules, type ModuleRulesOf } from "./ModuleRulesFiles.ts";
+import { ReadModuleRules, type FBuildModuleRules } from "./ModuleRulesFiles.ts";
 import { InstalledPluginsIn } from "./InstalledPlugins.ts";
-import { CSharpProjectIn, type ResolvedProject } from "./ProjectResolution.ts";
+import { CSharpProjectIn, type FResolvedProject } from "./ProjectResolution.ts";
 
 export const CoreSources = resolve(
 	dirname( fileURLToPath( import.meta.url ) ),
@@ -132,13 +132,13 @@ export function EnabledPlugins(
  * The rules of every module a build has: the engine's, the project's, the
  * plugins'.
  */
-export interface ProjectRulesOf {
+export interface FBuildProjectRules {
 	/** Target used to prepare import-free excluded module descriptors. */
 	Target?: FModuleRulesTarget;
-	Engine: Map<string, ModuleRulesOf>;
-	Project: Map<string, ModuleRulesOf>;
+	Engine: Map<string, FBuildModuleRules>;
+	Project: Map<string, FBuildModuleRules>;
 	/** By "Plugin/Module". */
-	Plugins: Map<string, ModuleRulesOf>;
+	Plugins: Map<string, FBuildModuleRules>;
 	/**
 	 * The engine's modules this build has: the core, and what the project's
 	 * and its enabled plugins' modules need.
@@ -152,19 +152,19 @@ export interface ProjectRulesOf {
  * the build, naming them. Inactive rules files are not evaluated.
  */
 export async function ProjectRules(
-	{ Directory, Project }: ResolvedProject,
+	{ Directory, Project }: FResolvedProject,
 	pluginsDirectories: string[],
 	target: FModuleRulesTarget,
 	engine: readonly { Name: string; Entry: string; }[] = EngineModuleEntries,
-): Promise<ProjectRulesOf> {
-	const rules: ProjectRulesOf = {
+): Promise<FBuildProjectRules> {
+	const rules: FBuildProjectRules = {
 		Target: target,
 		Engine: new Map(),
 		Project: new Map(),
 		Plugins: new Map(),
 		EnabledEngine: [],
 	};
-	const nodes: { Name: string; Rules: ModuleRulesOf; }[] = [];
+	const nodes: { Name: string; Rules: FBuildModuleRules; }[] = [];
 	const roots: string[] = [];
 
 	for ( const { Name, Entry } of engine ) {
@@ -268,7 +268,10 @@ export function ModuleAllowed(
 		|| ( module.Type === "Developer" && target.Configuration === "Dev" );
 }
 
-/** Where the rules of a plugin's module are kept in ProjectRulesOf. */
+/** Where the rules of a plugin's module are kept in FBuildProjectRules. */
 export const PluginKey = ( plugin: string, module: string ): string => (
 	`${ plugin }/${ module }`
 );
+
+/** @deprecated Use FBuildProjectRules. */
+export type { FBuildProjectRules as ProjectRulesOf };

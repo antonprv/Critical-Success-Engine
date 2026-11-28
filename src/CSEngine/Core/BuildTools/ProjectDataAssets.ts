@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import type { ResolvedProject } from "./ProjectResolution.ts";
+import type { FResolvedProject } from "./ProjectResolution.ts";
 import { ReadResolvedProjectMaps } from "./ProjectMapAssets.ts";
 import { ReadProjectMapModels } from "./ProjectMapModels.ts";
 
@@ -15,7 +15,7 @@ import { ReadProjectMapModels } from "./ProjectMapModels.ts";
 export const DataUrl = ( id: string ): string => `data/${ id }.csedata`;
 
 export function ProjectDataHooks(
-	project: ResolvedProject,
+	project: FResolvedProject,
 ): Pick<Plugin, "generateBundle" | "configureServer"> {
 	return {
 		// Data assets are copied next to the game as they are (not into the

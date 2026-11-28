@@ -16,7 +16,7 @@ import { InstalledPluginsIn } from "./InstalledPlugins.ts";
 import { ProjectDataHooks } from "./ProjectDataAssets.ts";
 import {
 	CoreSources, EnabledPlugins, ModuleAllowed, ModuleSources, ProjectRules,
-	type ProjectRulesOf,
+	type FBuildProjectRules,
 } from "./ProjectModuleRules.ts";
 import { PartSource, ProjectModuleSource } from "./ProjectVirtualSource.ts";
 import { RegistryPath } from "./Projects.ts";
@@ -35,11 +35,11 @@ export {
 
 export {
 	EnabledPlugins, EngineModuleEntries, ModuleSources, ProjectRules,
-	type ProjectRulesOf,
+	type FBuildProjectRules,
 } from "./ProjectModuleRules.ts";
 
 export {
-	CSharpProjectIn, ResolveProject, type ResolvedProject,
+	CSharpProjectIn, ResolveProject, type FResolvedProject,
 } from "./ProjectResolution.ts";
 
 /**
@@ -59,7 +59,7 @@ export const ProjectVirtualId = "virtual:cse/project";
  */
 export const PartVirtualPrefix = "virtual:cse/part/";
 
-export interface ProjectPluginOptions {
+export interface FProjectPluginOptions {
 	/** Explicit editor host; games remain the default in every mode. */
 	Target?: FModuleRulesTarget["Target"];
 	/** What CSE_PROJECT would say; read from the environment when absent. */
@@ -185,7 +185,7 @@ export function ModuleImportMessage(
  * once, when first needed.
  */
 export function ProjectEngineModules(
-	options: ProjectPluginOptions,
+	options: FProjectPluginOptions,
 	mode: string,
 ): () => Promise<readonly string[]> {
 	let answer: Promise<readonly string[]> | null = null;
@@ -210,7 +210,7 @@ export function ProjectEngineModules(
 
 /** Whether the project a build is for has an engine module (asked once). */
 export function ProjectHasModule(
-	options: ProjectPluginOptions,
+	options: FProjectPluginOptions,
 	module: string,
 	mode: string,
 ): () => Promise<boolean> {
@@ -219,7 +219,7 @@ export function ProjectHasModule(
 	return async () => ( await modules() ).includes( module );
 }
 
-export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
+export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 	const project = ResolveProject(
 		options.Request ?? process.env["CSE_PROJECT"],
 		{
@@ -270,8 +270,8 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		) ),
 	];
 	/** The rules, read once per build (the flags and the virtual module). */
-	let read: Promise<ProjectRulesOf> | null = null;
-	const Rules = (): Promise<ProjectRulesOf> => (
+	let read: Promise<FBuildProjectRules> | null = null;
+	const Rules = (): Promise<FBuildProjectRules> => (
 		read ??= ProjectRules( project, directories, target )
 	);
 
@@ -383,3 +383,6 @@ export function ProjectPlugin( options: ProjectPluginOptions ): Plugin {
 		...ProjectDataHooks( project ),
 	};
 }
+
+/** @deprecated Use FProjectPluginOptions. */
+export type { FProjectPluginOptions as ProjectPluginOptions };

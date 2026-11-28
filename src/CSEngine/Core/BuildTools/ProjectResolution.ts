@@ -8,7 +8,7 @@ import {
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 import { FindProject } from "./Projects.ts";
 
-export interface ResolvedProject {
+export interface FResolvedProject {
 	File: string;
 	Directory: string;
 	Project: FCseProject;
@@ -58,7 +58,7 @@ export function ResolveProject(
 	options: {
 		Registry: string; Default: string;
 	},
-): ResolvedProject {
+): FResolvedProject {
 	const asked = request || options.Default;
 	const path = resolve( asked );
 	let file: string;
@@ -86,3 +86,6 @@ export function ResolveProject(
 		Project: ParseProject( readFileSync( file, "utf8" ) ),
 	};
 }
+
+/** @deprecated Use FResolvedProject. */
+export type { FResolvedProject as ResolvedProject };

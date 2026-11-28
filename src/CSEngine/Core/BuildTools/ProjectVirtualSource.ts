@@ -8,7 +8,7 @@ import {
 import {
 	EngineModuleNames, type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
-import { RulesTargetOf, type ModuleRulesOf } from "./ModuleRulesFiles.ts";
+import { RulesTargetOf, type FBuildModuleRules } from "./ModuleRulesFiles.ts";
 import {
 	InstalledPluginsIn, type FInstalledPlugin,
 } from "./InstalledPlugins.ts";
@@ -17,9 +17,9 @@ import { DataUrl } from "./ProjectDataAssets.ts";
 import { ReadResolvedProjectMaps } from "./ProjectMapAssets.ts";
 import {
 	CoreSources, EnabledPlugins, EngineModuleEntries, ModuleAllowed, PluginKey,
-	type ProjectRulesOf,
+	type FBuildProjectRules,
 } from "./ProjectModuleRules.ts";
-import { CSharpProjectIn, type ResolvedProject } from "./ProjectResolution.ts";
+import { CSharpProjectIn, type FResolvedProject } from "./ProjectResolution.ts";
 import { InputManifestsOf, ProjectGraphics } from "./ProjectSettings.ts";
 import { ProjectUiSource } from "./ProjectUiSource.ts";
 
@@ -76,7 +76,7 @@ function ModuleSource(
 	module: FProjectModule,
 	from: string,
 	thread?: string,
-	rules?: ModuleRulesOf,
+	rules?: FBuildModuleRules,
 	target: FModuleRulesTarget = RulesTargetOf( "production" ),
 	enabled = true,
 ): string {
@@ -120,7 +120,7 @@ function PluginsSource(
 	installed: readonly FInstalledPlugin[],
 	project: FCseProject,
 	thread?: string,
-	rules?: ProjectRulesOf,
+	rules?: FBuildProjectRules,
 ): string {
 	const plugins: string[] = [];
 	const enabled = EnabledPlugins(
@@ -190,7 +190,7 @@ function EngineLoadersSource( enabled: readonly string[] ): string {
 }
 
 /** The engine modules' dependencies, as Source/Project.ts takes them. */
-function EngineRulesOf( rules?: ProjectRulesOf ): Record<string, {
+function EngineRulesOf( rules?: FBuildProjectRules ): Record<string, {
 	PublicDependencies: string[]; PrivateDependencies: string[];
 }> {
 	return Object.fromEntries( EngineModuleEntries.map( ( { Name: name } ) => {
@@ -209,10 +209,10 @@ function EngineRulesOf( rules?: ProjectRulesOf ): Record<string, {
  * from their rules when given.
  */
 export function ProjectModuleSource(
-	project: ResolvedProject,
+	project: FResolvedProject,
 	pluginsDirectories: string[] = [],
 	thread?: string,
-	rules?: ProjectRulesOf,
+	rules?: FBuildProjectRules,
 	bCompiledMaps = false,
 ): string {
 	const { Directory, Project } = project;

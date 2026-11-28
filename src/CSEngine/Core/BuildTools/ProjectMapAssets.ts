@@ -7,7 +7,7 @@ import {
 	MapSettingsPath,
 	ParseMapSettings,
 } from "../Source/Engine/Projects/MapSettings.ts";
-import type { ResolvedProject } from "./ProjectResolution.ts";
+import type { FResolvedProject } from "./ProjectResolution.ts";
 
 export interface FProjectMapAsset {
 	readonly file: string;
@@ -74,7 +74,7 @@ function MapFilesIn( directory: string ): string[] {
 
 /** An external game module can supply maps next to its Source directory. */
 export function ReadResolvedProjectMaps(
-	{ Directory, Project }: ResolvedProject, bCompiled: boolean,
+	{ Directory, Project }: FResolvedProject, bCompiled: boolean,
 ): FProjectMapAsset[] {
 	const roots = Project.Modules
 		.map( ( { Entry } ) => resolve( Directory, dirname( Entry ), ".." ) )

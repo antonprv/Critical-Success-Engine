@@ -1,4 +1,4 @@
-import type { ProjectRulesOf } from "../../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
+import type { FBuildProjectRules } from "../../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
 import { CoreModuleName } from "../../../../CSEngine/Core/Source/Engine/Modules/ModuleRules.ts";
 
 export interface FProjectModuleSummary {
@@ -14,7 +14,7 @@ export interface FEditorProjectModules {
 	ModuleRuleFiles?: readonly string[];
 }
 
-export function SummarizeProjectModules(rules: ProjectRulesOf): FProjectModuleSummary {
+export function SummarizeProjectModules(rules: FBuildProjectRules): FProjectModuleSummary {
 	const declared = new Set(
 		[...rules.Project.values()].flatMap(({ Public, Private }) => [...Public, ...Private]),
 	);

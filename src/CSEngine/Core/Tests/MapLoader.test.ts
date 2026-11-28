@@ -24,7 +24,7 @@ import { ParseProject } from "../Source/Engine/Projects/ProjectDescriptor";
 import { ReadProjectMaps, ReadResolvedProjectMaps } from "../BuildTools/ProjectMapAssets";
 import { ProjectDataHooks } from "../BuildTools/ProjectDataAssets";
 import { ReadProjectMapModels } from "../BuildTools/ProjectMapModels";
-import type { ResolvedProject } from "../BuildTools/ProjectResolution";
+import type { FResolvedProject } from "../BuildTools/ProjectResolution";
 import type { Connect } from "vite";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,7 +78,7 @@ it.each( ["Mesh Renderer", "Static Body", "Kinematic Body"] )(
 			const project = {
 				Directory: root,
 				Project: { Data: [], Modules: [] },
-			} as unknown as ResolvedProject;
+			} as unknown as FResolvedProject;
 			const emitFile = vi.fn();
 			const hooks = ProjectDataHooks( project );
 			const hook = hooks.generateBundle;

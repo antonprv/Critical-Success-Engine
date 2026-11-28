@@ -24,7 +24,7 @@ import {
  */
 
 /** A module's rules for one build, and the file they came from. */
-export interface ModuleRulesOf extends FResolvedRules {
+export interface FBuildModuleRules extends FResolvedRules {
 	/** The rules file; null when the module has none (see Legacy). */
 	File: string | null;
 }
@@ -71,7 +71,7 @@ export async function ReadModuleRules(
 	target: FModuleRulesTarget,
 	rulesFile?: string,
 	expand = true,
-): Promise<ModuleRulesOf> {
+): Promise<FBuildModuleRules> {
 	const file = rulesFile ?? RulesFileOf( name, entry );
 
 	if ( rulesFile !== undefined && !existsSync( rulesFile ) ) {
@@ -112,3 +112,6 @@ export async function ReadModuleRules(
 		File: file,
 	};
 }
+
+/** @deprecated Use FBuildModuleRules. */
+export type { FBuildModuleRules as ModuleRulesOf };
