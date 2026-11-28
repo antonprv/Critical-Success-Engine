@@ -133,7 +133,7 @@ namespace Physics
 			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new CSDoom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
 			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new CSQuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
-			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new CSDoom3FrictionTrait(), new CSDoom3GroundAccelerationTrait(), new StrafeAirControlTrait() ],
+			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new CSDoom3FrictionTrait(), new CSDoom3GroundAccelerationTrait(), new CSStrafeAirControlTrait() ],
 			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
 		};
@@ -431,7 +431,13 @@ namespace Physics
 		}
 	}
 
-	public sealed class StrafeAirControlTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSStrafeAirControlTrait"/>.</summary>
+	[Obsolete( "Use CSStrafeAirControlTrait." )]
+	public sealed class StrafeAirControlTrait : CSStrafeAirControlTrait
+	{
+	}
+
+	public class CSStrafeAirControlTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
