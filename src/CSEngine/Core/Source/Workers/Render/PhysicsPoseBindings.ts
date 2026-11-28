@@ -9,7 +9,7 @@ const Stride = PhysicsBindingStride - 1;
 /**
  * The logic's ordered authorizations, independent of direct snapshot arrival.
  */
-export class PhysicsPoseBindings {
+export class CSPhysicsPoseBindings {
 	private _data = new Float64Array( 64 * Stride );
 
 	private _slots = new Int32Array( 64 );
@@ -107,3 +107,6 @@ export class PhysicsPoseBindings {
 		this._count = 0;
 	}
 }
+
+/** @deprecated Use CSPhysicsPoseBindings. */
+export { CSPhysicsPoseBindings as PhysicsPoseBindings };

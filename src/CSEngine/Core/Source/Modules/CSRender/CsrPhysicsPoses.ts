@@ -4,7 +4,9 @@
 import {
 	PhysicsBindingStride,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import { PhysicsPoseBindings } from "../../Workers/Render/PhysicsPoseBindings";
+import {
+	CSPhysicsPoseBindings,
+} from "../../Workers/Render/PhysicsPoseBindings";
 import type {
 	PhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
@@ -24,7 +26,7 @@ export class CsrPhysicsPoses {
 	) {
 	}
 
-	private readonly _physicsBindings = new PhysicsPoseBindings();
+	private readonly _physicsBindings = new CSPhysicsPoseBindings();
 
 	private _logicPoses = new Float64Array( 0 );
 
