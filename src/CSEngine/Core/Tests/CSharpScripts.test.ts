@@ -36,7 +36,7 @@ import { ScriptsWasmUrl } from "../Source/Workers/Common/ScriptsWasmUrl";
 import { CSharpProjectIn } from "../BuildTools/ProjectPlugin";
 import {
 	BuildScripts, ScriptsBundleDirectory, ScriptsWasmPlugin,
-	ScriptsWasmUrlPrefix, type RunCommand,
+	ScriptsWasmUrlPrefix, type FBuildRunCommand,
 } from "../BuildTools/ScriptsWasmPlugin";
 
 type Batch = unknown[][];
@@ -575,7 +575,7 @@ describe( "a project's C# scripts at build time", () => {
 			mkdirSync( bundle, { recursive: true } );
 			writeFileSync( join( bundle, "dotnet.js" ), managed );
 			writeFileSync( join( bundle, "Game.pdb" ), "portable symbols" );
-			const run = vi.fn<RunCommand>( () => ( {
+			const run = vi.fn<FBuildRunCommand>( () => ( {
 				status: 0, stdout: "", stderr: "",
 			} ) );
 			const plugin = ScriptsWasmPlugin( {
@@ -616,7 +616,7 @@ describe( "a project's C# scripts at build time", () => {
 		"builds Debug for dev and publishes Release for a build; reports what "
 			+ "failed",
 		() => {
-			const run = vi.fn<RunCommand>(
+			const run = vi.fn<FBuildRunCommand>(
 				() => ( {
 					status: 0,
 					stdout: "",
@@ -638,7 +638,7 @@ describe( "a project's C# scripts at build time", () => {
 			expect( run.mock.lastCall![1].at( -1 ) )
 				.toBe( "-p:CSEngineModules=Engine%3BX" );
 
-			const failing: RunCommand = () => ( {
+			const failing: FBuildRunCommand = () => ( {
 				status: 1,
 				stdout: "a.cs(1,1): error CS1002: ; expected\nother",
 				stderr: "",
@@ -646,7 +646,7 @@ describe( "a project's C# scripts at build time", () => {
 			} );
 			expect( BuildScripts( "/p", "G.csproj", "Debug", failing ) )
 				.toBe( "a.cs(1,1): error CS1002: ; expected" );
-			const silent: RunCommand = () => ( {
+			const silent: FBuildRunCommand = () => ( {
 				status: 1,
 				stdout: "",
 				stderr: "",
@@ -654,7 +654,7 @@ describe( "a project's C# scripts at build time", () => {
 			} );
 			expect( BuildScripts( "/p", "G.csproj", "Debug", silent ) )
 				.toBe( "dotnet publish failed" );
-			const missing: RunCommand = () => ( {
+			const missing: FBuildRunCommand = () => ( {
 				status: null,
 				stdout: "",
 				stderr: "",
@@ -677,7 +677,7 @@ describe( "a project's C# scripts at build time", () => {
 			+ "change, and copies them into a build",
 		() => {
 			const directory = Folder( ["Game.csproj"] );
-			const run = vi.fn<RunCommand>(
+			const run = vi.fn<FBuildRunCommand>(
 				() => ( {
 					status: 0,
 					stdout: "",
@@ -776,7 +776,7 @@ describe( "a project's C# scripts at build time", () => {
 	);
 
 	it( "without a .csproj the plugin does nothing", () => {
-		const run = vi.fn<RunCommand>();
+		const run = vi.fn<FBuildRunCommand>();
 		const plugin = ScriptsWasmPlugin(
 			{ Directory: "/p", CSharp: null, Run: run },
 		);

@@ -15,7 +15,7 @@ import {
  */
 export const ScriptsWasmUrlPrefix = "/scripts-wasm/_framework/";
 
-export type ScriptsConfiguration = "Debug" | "Release";
+export type FScriptsBuildConfiguration = "Debug" | "Release";
 
 /**
  * Where `dotnet build` / `dotnet publish` of a project's scripts leaves the
@@ -23,7 +23,7 @@ export type ScriptsConfiguration = "Debug" | "Release";
  */
 export function ScriptsBundleDirectory(
 	projectDirectory: string,
-	configuration: ScriptsConfiguration,
+	configuration: FScriptsBuildConfiguration,
 ): string {
 	return join(
 		projectDirectory,
@@ -33,7 +33,7 @@ export function ScriptsBundleDirectory(
 	);
 }
 
-export type RunCommand = (
+export type FBuildRunCommand = (
 	command: string,
 	args: string[],
 	options: { cwd: string; encoding: "utf8"; },
@@ -49,8 +49,8 @@ export type RunCommand = (
 export function BuildScripts(
 	projectDirectory: string,
 	csproj: string,
-	configuration: ScriptsConfiguration,
-	run: RunCommand = spawnSync,
+	configuration: FScriptsBuildConfiguration,
+	run: FBuildRunCommand = spawnSync,
 	modules: readonly string[] = [],
 ): string | null {
 	// Publish also prepares the compressed runtime assets for an IL Dev build.
@@ -78,12 +78,12 @@ export function BuildScripts(
 	return null;
 }
 
-export interface ScriptsWasmPluginOptions {
+export interface FScriptsWasmPluginOptions {
 	/** The project's folder. */
 	Directory: string;
 	/** Its .csproj (a name in Directory), or null: no C# scripts. */
 	CSharp: string | null;
-	Run?: RunCommand;
+	Run?: FBuildRunCommand;
 	/** The engine modules of the build (ProjectPlugin.ProjectEngineModules). */
 	Modules?: () => Promise<readonly string[]>;
 }
@@ -94,10 +94,12 @@ export interface ScriptsWasmPluginOptions {
  * built, served at /scripts-wasm/_framework/, copied into the site. A build
  * that fails is reported and the game runs without its C# components.
  */
-export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
+export function ScriptsWasmPlugin(
+	options: FScriptsWasmPluginOptions,
+): Plugin {
 	const { CSharp: csproj, Directory: directory } = options;
 	let config: ResolvedConfig;
-	let configuration: ScriptsConfiguration = "Debug";
+	let configuration: FScriptsBuildConfiguration = "Debug";
 	let modules: readonly string[] = [];
 	const ReadModules = async (): Promise<void> => {
 		modules = await options.Modules!();
@@ -197,3 +199,12 @@ export function ScriptsWasmPlugin( options: ScriptsWasmPluginOptions ): Plugin {
 		},
 	};
 }
+
+/** @deprecated Use FScriptsBuildConfiguration. */
+export type { FScriptsBuildConfiguration as ScriptsConfiguration };
+
+/** @deprecated Use FBuildRunCommand. */
+export type { FBuildRunCommand as RunCommand };
+
+/** @deprecated Use FScriptsWasmPluginOptions. */
+export type { FScriptsWasmPluginOptions as ScriptsWasmPluginOptions };

@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ResolvedConfig, ViteDevServer } from "vite";
 import { describe, expect, it, vi } from "vitest";
-import { ScriptsWasmPlugin, type RunCommand } from "../BuildTools/ScriptsWasmPlugin";
+import { ScriptsWasmPlugin, type FBuildRunCommand } from "../BuildTools/ScriptsWasmPlugin";
 
 describe( "a project's C# scripts and the engine's modules", () => {
 	it( "build them for the build's engine modules, read before building", async () => {
 		const directory = mkdtempSync( join( tmpdir(), "cse-scripts-modules-" ) );
-		const run = vi.fn<RunCommand>( () => ( { status: 0, stdout: "", stderr: "" } ) );
+		const run = vi.fn<FBuildRunCommand>( () => ( { status: 0, stdout: "", stderr: "" } ) );
 		const plugin = ScriptsWasmPlugin( {
 			Directory: directory,
 			CSharp: "Game.csproj",

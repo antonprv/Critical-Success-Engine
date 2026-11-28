@@ -17,7 +17,7 @@ import {
 	CompileContracts,
 } from "../../Modules/Scripting/Source/Contracts/Index.ts";
 import {
-	ScriptsWasmPlugin, type RunCommand,
+	ScriptsWasmPlugin, type FBuildRunCommand,
 } from "../BuildTools/ScriptsWasmPlugin";
 
 /** A project folder with these files (relative path -> text). */
@@ -159,7 +159,7 @@ describe( "a project's .contract files at build time", () => {
 					"Source/Score.contract": "contract {",
 				},
 			);
-			const run = vi.fn<RunCommand>(
+			const run = vi.fn<FBuildRunCommand>(
 				() => ( { status: 0, stdout: "", stderr: "" } ),
 			);
 			const logger = { info: vi.fn(), error: vi.fn() };

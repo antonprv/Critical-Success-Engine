@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
-import type { RunCommand } from "./ScriptsWasmPlugin.ts";
+import type { FBuildRunCommand } from "./ScriptsWasmPlugin.ts";
 
 /**
  * Where the browser looks for the physics runtime - PhysicsWasmLoader.ts's
@@ -86,7 +86,7 @@ export function BuildPhysicsWasm(
 	root: string,
 	configuration: "Debug" | "Release",
 	noSimd = false,
-	run: RunCommand = spawnSync,
+	run: FBuildRunCommand = spawnSync,
 ): void {
 	const project = resolve( root, "../Modules/Physics/Bridge/Bridge.csproj" );
 	const result = run( "dotnet", [
@@ -101,7 +101,7 @@ export function BuildPhysicsWasm(
 	}
 }
 
-type Next = ( error?: unknown ) => void;
+type FPhysicsWasmMiddlewareNext = ( error?: unknown ) => void;
 
 /**
  * Connect middleware that serves `directory` under {@link PhysicsWasmUrlPrefix}
@@ -114,7 +114,7 @@ export function CreatePhysicsWasmMiddleware(
 	return (
 		request: Pick<IncomingMessage, "url">,
 		response: Pick<ServerResponse, "setHeader"> & NodeJS.WritableStream,
-		next: Next,
+		next: FPhysicsWasmMiddlewareNext,
 	): void => {
 		if ( !request.url?.startsWith( prefix ) ) {
 			next();

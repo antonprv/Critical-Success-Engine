@@ -39,7 +39,7 @@ export function PhysicsNativeLibrary(
 }
 
 /** What the plugin needs to know of the build it is in. */
-export interface PhysicsNativeOptions {
+export interface FPhysicsNativePluginOptions {
 	/** Only a desktop build (CSE_PLATFORM=Desktop) has it. */
 	Desktop: boolean;
 	/** The project has the Physics module. */
@@ -60,7 +60,9 @@ export interface PhysicsNativeOptions {
  * library published here: the desktop game runs the WebAssembly physics, as
  * the browser does.
  */
-export function PhysicsNativePlugin( options: PhysicsNativeOptions ): Plugin {
+export function PhysicsNativePlugin(
+	options: FPhysicsNativePluginOptions,
+): Plugin {
 	let config: ResolvedConfig;
 
 	return {
@@ -130,3 +132,6 @@ export function PhysicsNativePlugin( options: PhysicsNativeOptions ): Plugin {
 		},
 	};
 }
+
+/** @deprecated Use FPhysicsNativePluginOptions. */
+export type { FPhysicsNativePluginOptions as PhysicsNativeOptions };

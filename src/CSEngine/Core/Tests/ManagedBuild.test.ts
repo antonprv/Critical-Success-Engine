@@ -9,7 +9,7 @@ import {
 	BuildPhysicsWasm, PhysicsWasmPlugin,
 	ResolvePhysicsWasmDirectory, ResolvePhysicsWasmNoSimdDirectory,
 } from "../BuildTools/PhysicsWasmPlugin";
-import type { RunCommand } from "../BuildTools/ScriptsWasmPlugin";
+import type { FBuildRunCommand } from "../BuildTools/ScriptsWasmPlugin";
 
 vi.mock( "node:child_process", async ( importOriginal ) => ( {
 	...await importOriginal<typeof import( "node:child_process" )>(),
@@ -30,7 +30,7 @@ describe( "matching C# build configurations", () => {
 	it(
 		"publishes matching physics variants and rejects failed builds",
 		async () => {
-			const run = vi.fn<RunCommand>( () => ( {
+			const run = vi.fn<FBuildRunCommand>( () => ( {
 				status: 0, stdout: "", stderr: "",
 			} ) );
 
