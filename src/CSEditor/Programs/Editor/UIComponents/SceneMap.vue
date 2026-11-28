@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, type ComponentPublicInstance } from "vue";
-import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import { PhysicalCode } from "../Source/EditorKeymap";
 
@@ -23,13 +23,13 @@ const SceneMap = defineComponent({
 		/** Verified poses move the top view. The saved marks string stays unchanged. */
 		const shownMarks = (): FViewportMark[] => {
 			const saved = JSON.parse(props.marks) as FViewportMark[];
-			let poses: LiveViewportPose[] | null = null;
+			let poses: FLiveViewportPose[] | null = null;
 			let hideMissing = false;
 			try {
 				const value = JSON.parse(props.livePoses) as unknown;
-				if (Array.isArray(value)) poses = value as LiveViewportPose[];
+				if (Array.isArray(value)) poses = value as FLiveViewportPose[];
 				else if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
-					const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+					const body = value as { poses: FLiveViewportPose[]; hideMissing?: unknown };
 					poses = body.poses;
 					hideMissing = body.hideMissing === true;
 				}

@@ -7,26 +7,26 @@ import {
 import type { FViewportMark } from "./EditorViewport";
 
 /** One authored entity in the order the scene file was saved. */
-export interface LiveSceneEntity {
+export interface FLiveSceneEntity {
 	Name: string;
 	LocalId?: string;
 }
 
 /** One pose from GameLogic, in Blender axes, keyed by manifest index. */
-export interface LivePoseSample {
+export interface FLivePoseSample {
 	sourceIndex: number;
 	localEntityId?: string;
 	pose: readonly number[];
 }
 
 /** Independent snapshot of the scene the game currently has loaded. */
-export interface LivePoseSnapshot {
+export interface FLivePoseSnapshot {
 	sceneId: string;
-	entities: readonly LivePoseSample[];
+	entities: readonly FLivePoseSample[];
 }
 
 /** A verified pose in the viewport's legacy axes. */
-export interface LiveViewportPose {
+export interface FLiveViewportPose {
 	Name: string;
 	Position: [number, number, number];
 	Rotation: [number, number, number, number];
@@ -38,13 +38,13 @@ export interface LiveViewportPose {
  * The result is safe to show; it does not change the saved scene.
  */
 export function MatchLivePoses(
-	snapshot: LivePoseSnapshot | null,
+	snapshot: FLivePoseSnapshot | null,
 	sceneId: string,
-	saved: readonly LiveSceneEntity[],
-): LiveViewportPose[] | null {
+	saved: readonly FLiveSceneEntity[],
+): FLiveViewportPose[] | null {
 	if (!snapshot || snapshot.sceneId !== sceneId || sceneId === "") return null;
 	if (!Array.isArray(snapshot.entities) || !Array.isArray(saved)) return null;
-	const poses: LiveViewportPose[] = [];
+	const poses: FLiveViewportPose[] = [];
 	let previous = -1;
 	for (const sample of snapshot.entities) {
 		if (!sample || !Number.isInteger(sample.sourceIndex)) return null;
@@ -68,11 +68,11 @@ export function MatchLivePoses(
 }
 
 /** Accepts only a snapshot object. Anything else, including a loading reply, is null. */
-export function ReadLiveSnapshot(value: unknown): LivePoseSnapshot | null {
+export function ReadLiveSnapshot(value: unknown): FLivePoseSnapshot | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 	const snapshot = value as { sceneId?: unknown; entities?: unknown; };
 	if (typeof snapshot.sceneId !== "string" || !Array.isArray(snapshot.entities)) return null;
-	return snapshot as LivePoseSnapshot;
+	return snapshot as FLivePoseSnapshot;
 }
 
 /**
@@ -82,7 +82,7 @@ export function ReadLiveSnapshot(value: unknown): LivePoseSnapshot | null {
  */
 export function ApplyLiveMarks(
 	marks: readonly FViewportMark[],
-	poses: readonly LiveViewportPose[] | null,
+	poses: readonly FLiveViewportPose[] | null,
 	hideMissing = false,
 ): FViewportMark[] {
 	if (!poses || (poses.length === 0 && !hideMissing)) return [...marks];
@@ -100,3 +100,15 @@ export function ApplyLiveMarks(
 	});
 	return hideMissing ? shown.filter((mark) => byName.has(mark.Name)) : shown;
 }
+
+/** @deprecated Use FLiveSceneEntity. */
+export type { FLiveSceneEntity as LiveSceneEntity };
+
+/** @deprecated Use FLivePoseSample. */
+export type { FLivePoseSample as LivePoseSample };
+
+/** @deprecated Use FLivePoseSnapshot. */
+export type { FLivePoseSnapshot as LivePoseSnapshot };
+
+/** @deprecated Use FLiveViewportPose. */
+export type { FLiveViewportPose as LiveViewportPose };

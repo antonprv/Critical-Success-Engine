@@ -24,7 +24,7 @@ import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { EditorForm } from "../Source/EditorForm";
 import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
-import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
@@ -320,7 +320,7 @@ describe("live scene poses", () => {
 			host.Events.Emit("previewReady");
 			const pose = (id: number, snapshot: unknown) => host.Events.Emit("previewPoses", { id, snapshot });
 			const request = () => host.Properties["poseRequest"] as { id: number } | null;
-			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: LiveViewportPose[]; };
+			const live = () => JSON.parse(viewport.Properties["livePoses"] ?? "[]") as { hideMissing?: boolean; poses?: FLiveViewportPose[]; };
 			const marks = () => viewport.Properties["marks"] ?? "";
 			const saved = marks();
 			expect(map.Properties["marks"]).toBe(saved);

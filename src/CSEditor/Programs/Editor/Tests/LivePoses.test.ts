@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { ApplyLiveMarks, MatchLivePoses, type LivePoseSnapshot } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { ApplyLiveMarks, MatchLivePoses, type FLivePoseSnapshot } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { ReadManifestId } from "../../../Modules/SceneEdit/Source/SceneSource";
 import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
 const saved = [{ Name: "Lamp", LocalId: "lamp" }, { Name: "Box" }];
 
-function Snapshot(entities: LivePoseSnapshot["entities"], sceneId = "axes"): LivePoseSnapshot {
+function Snapshot(entities: FLivePoseSnapshot["entities"], sceneId = "axes"): FLivePoseSnapshot {
 	return { sceneId, entities };
 }
 

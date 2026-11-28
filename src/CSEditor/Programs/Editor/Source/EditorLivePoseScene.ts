@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { MatchLivePoses, ReadLiveSnapshot, type LiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { MatchLivePoses, ReadLiveSnapshot, type FLiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
 function ReadScene(text: string): FMapDocument | null {
@@ -11,7 +11,7 @@ function ReadScene(text: string): FMapDocument | null {
 
 /** Captures the authored entity order once for each preview. */
 export class EditorLivePoseScene {
-	private _scene: { Id: string; Order: LiveSceneEntity[] } | null = null;
+	private _scene: { Id: string; Order: FLiveSceneEntity[] } | null = null;
 
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;

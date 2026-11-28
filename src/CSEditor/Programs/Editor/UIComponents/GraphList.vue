@@ -2,20 +2,20 @@
 <script lang="ts">
 import { defineComponent, h, ref, watch, type VNode } from "vue";
 import { UseSceneContextMenu } from "./SceneContextMenu";
-import type { LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import type { FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { PhysicalCode } from "../Source/EditorKeymap";
 
 interface GraphNode { Name: string; Parent?: string; }
 
 /** Keeps saved names. A verified list hides entities it omits and lifts a child whose parent is hidden. */
 function ShownNodes(nodes: readonly GraphNode[], liveText: string): GraphNode[] {
-	let poses: LiveViewportPose[] | null = null;
+	let poses: FLiveViewportPose[] | null = null;
 	let hideMissing = false;
 	try {
 		const value = JSON.parse(liveText) as unknown;
-		if (Array.isArray(value)) poses = value as LiveViewportPose[];
+		if (Array.isArray(value)) poses = value as FLiveViewportPose[];
 		else if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
-			const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+			const body = value as { poses: FLiveViewportPose[]; hideMissing?: unknown };
 			poses = body.poses;
 			hideMissing = body.hideMissing === true;
 		}

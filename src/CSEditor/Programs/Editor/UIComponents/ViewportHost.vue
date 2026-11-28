@@ -6,7 +6,7 @@ import type { FPreviewGizmoMode } from "../../../Modules/SceneEdit/Source/Previe
 import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 import { PhysicalCode, Pressed, ReadKeymap } from "../Source/EditorKeymap";
-import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 
 /** The Scene tab's CSRender canvas. The schematic map stays beside it. */
 const ViewportHost = defineComponent({
@@ -119,12 +119,12 @@ const ViewportHost = defineComponent({
 			try { return JSON.parse(props.marks) as FViewportMark[]; }
 			catch { return []; }
 		};
-		const live = (): { poses: LiveViewportPose[] | null; hideMissing: boolean } => {
+		const live = (): { poses: FLiveViewportPose[] | null; hideMissing: boolean } => {
 			try {
 				const value = JSON.parse(props.livePoses) as unknown;
-				if (Array.isArray(value)) return { poses: value as LiveViewportPose[], hideMissing: false };
+				if (Array.isArray(value)) return { poses: value as FLiveViewportPose[], hideMissing: false };
 				if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
-					const body = value as { poses: LiveViewportPose[]; hideMissing?: unknown };
+					const body = value as { poses: FLiveViewportPose[]; hideMissing?: unknown };
 					return { poses: body.poses, hideMissing: body.hideMissing === true };
 				}
 			} catch { /* An unreadable overlay leaves the authored marks in place. */ }
