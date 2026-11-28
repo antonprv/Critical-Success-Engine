@@ -13,7 +13,7 @@ import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
 import { BuildSceneWidgetProps } from "./EditorSceneWidgetProps";
 import { ReadEditorText } from "./EditorText";
 import { BuildEditorMenu } from "./EditorMenu";
-import type { EditorProjectModules, ProjectModuleSummary } from "./ProjectModuleSummary";
+import type { EditorProjectModules, FProjectModuleSummary } from "./ProjectModuleSummary";
 import { SceneTools, Transport, WorkTabs, WorkTabState } from "./EditorWorkTabs";
 export { WorkTabs } from "./EditorWorkTabs";
 import { CaptureDockLayout, PlanDockLayout } from "./EditorDockLayout";
@@ -1647,7 +1647,7 @@ export class EditorForm extends CSProgramForm {
 		if (this._console) this.ScrollConsoleToLatestInternal();
 	}
 
-	private _moduleSummary: ProjectModuleSummary | undefined;
+	private _moduleSummary: FProjectModuleSummary | undefined;
 	private _moduleRuleFiles: readonly string[] = [];
 	private _moduleProjectId = 0;
 	private _moduleRefreshId = 0;

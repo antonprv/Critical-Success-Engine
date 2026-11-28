@@ -1,7 +1,7 @@
 import type { ProjectRulesOf } from "../../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
 import { CoreModuleName } from "../../../../CSEngine/Core/Source/Engine/Modules/ModuleRules.ts";
 
-export interface ProjectModuleSummary {
+export interface FProjectModuleSummary {
 	Required: string[];
 	Direct: string[];
 	Indirect: string[];
@@ -9,16 +9,16 @@ export interface ProjectModuleSummary {
 
 export interface EditorProjectModules {
 	EngineModules?: readonly string[];
-	ModuleSummary?: ProjectModuleSummary;
+	ModuleSummary?: FProjectModuleSummary;
 	ModuleRulesError?: string;
 	ModuleRuleFiles?: readonly string[];
 }
 
-export function SummarizeProjectModules(rules: ProjectRulesOf): ProjectModuleSummary {
+export function SummarizeProjectModules(rules: ProjectRulesOf): FProjectModuleSummary {
 	const declared = new Set(
 		[...rules.Project.values()].flatMap(({ Public, Private }) => [...Public, ...Private]),
 	);
-	const summary: ProjectModuleSummary = { Required: [], Direct: [], Indirect: [] };
+	const summary: FProjectModuleSummary = { Required: [], Direct: [], Indirect: [] };
 	for (const module of rules.EnabledEngine) {
 		if (module === CoreModuleName || module === "CSRender") summary.Required.push(module);
 		else if (declared.has(module)) summary.Direct.push(module);
@@ -26,3 +26,6 @@ export function SummarizeProjectModules(rules: ProjectRulesOf): ProjectModuleSum
 	}
 	return summary;
 }
+
+/** @deprecated Use FProjectModuleSummary. */
+export type { FProjectModuleSummary as ProjectModuleSummary };
