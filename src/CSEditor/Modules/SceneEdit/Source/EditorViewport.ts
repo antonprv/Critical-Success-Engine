@@ -8,8 +8,8 @@ import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
 import { CSViewportModelLoads } from "./ViewportModelLoads";
 import type { FPreviewGizmoMode, IPreviewControls, FPreviewEdit } from "./PreviewGizmo";
 import type { FPreviewSnapOptions } from "./PreviewSnapOptions";
-import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
-import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import { FQuat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { FVec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RoundShapeScale, ScaledCapsuleHeight } from "../../../../CSEngine/Core/Source/Engine/Core/Shapes";
 
 /** One entity the editor session already has a position for. */
@@ -343,7 +343,7 @@ export async function MountEditorViewport(
 	const framingMarks = (current: readonly FViewportMark[]): FViewportMark[] => current.map((mark) => {
 		const bounds = scaledBounds(mark) ?? mark.ModelBounds;
 		if (!bounds) return mark;
-		const center = Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(Vec3.FromTuple(bounds.Center));
+		const center = FQuat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(FVec3.FromTuple(bounds.Center));
 		return { ...mark, X: mark.X + center.X, Y: mark.Y + center.Y, Z: mark.Z + center.Z, Size: bounds.Size };
 	});
 	const aim = (current: readonly FViewportMark[]): void => {
@@ -367,11 +367,11 @@ export async function MountEditorViewport(
 				for (const mark of currentMarks) if (mark.Parent && moved.has(mark.Parent)) moved.add(mark.Name);
 			}
 		}
-		const pivot = edited ? new Vec3(edited.X, edited.Y, edited.Z) : new Vec3();
-		const target = edit?.Position ? Vec3.FromTuple(edit.Position) : pivot;
+		const pivot = edited ? new FVec3(edited.X, edited.Y, edited.Z) : new FVec3();
+		const target = edit?.Position ? FVec3.FromTuple(edit.Position) : pivot;
 		const turn = edit?.Rotation
-			? Quat.FromTuple(edit.Rotation).Mul(Quat.FromTuple(edited?.Rotation ?? [0, 0, 0, 1]).Inverse())
-			: Quat.Identity();
+			? FQuat.FromTuple(edit.Rotation).Mul(FQuat.FromTuple(edited?.Rotation ?? [0, 0, 0, 1]).Inverse())
+			: FQuat.Identity();
 		for (const [index, mark] of currentMarks.entries()) {
 			const id = ids.get(mark.Name);
 			if (id === undefined) continue;
@@ -383,8 +383,8 @@ export async function MountEditorViewport(
 			const scaledShape = factor && mark.Shape ? ScaledViewportShape(mark.Shape, factor) : undefined;
 			const original = pose(mark);
 			const changed = moved.has(mark.Name);
-			const position = changed ? turn.Rotate(new Vec3(mark.X, mark.Y, mark.Z).Sub(pivot)).Add(target).ToTuple() : original.slice(0, 3);
-			const rotation = changed ? turn.Mul(Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1])).Normalized().ToTuple() : original.slice(3);
+			const position = changed ? turn.Rotate(new FVec3(mark.X, mark.Y, mark.Z).Sub(pivot)).Add(target).ToTuple() : original.slice(0, 3);
+			const rotation = changed ? turn.Mul(FQuat.FromTuple(mark.Rotation ?? [0, 0, 0, 1])).Normalized().ToTuple() : original.slice(3);
 			const nextPose: CsPose = [position[0]!, position[1]!, position[2]!, rotation[0]!, rotation[1]!, rotation[2]!, rotation[3]!];
 			const scaledKey = scaledShape ? JSON.stringify(scaledShape) : undefined;
 			if (scaledShape && scaledKey && sizes.get(mark.Name) !== scaledKey) {
@@ -522,8 +522,8 @@ export async function MountEditorViewport(
 		},
 		Fly(forward: number, right: number, up: number, localUp = 0): void {
 			held = true;
-			const rotation = Quat.FromTuple(PoseOf(rig).slice(3) as [number, number, number, number]);
-			const motion = rotation.Rotate(new Vec3(right, localUp, -forward));
+			const rotation = FQuat.FromTuple(PoseOf(rig).slice(3) as [number, number, number, number]);
+			const motion = rotation.Rotate(new FVec3(right, localUp, -forward));
 			rig = { ...rig, targetX: rig.targetX + motion.X, targetY: rig.targetY + motion.Y + up, targetZ: rig.targetZ + motion.Z };
 			apply();
 		},

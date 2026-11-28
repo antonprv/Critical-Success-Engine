@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
-import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import { FQuat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { FVec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { FInspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FHierarchyPose, FSceneHistoryStep, CSSceneHistory } from "./SceneHistory";
@@ -140,8 +140,8 @@ export class CSSceneTransformEdits {
 		const inverse = basis.Rotation.Inverse();
 		return this.EditPreview({
 			...edit,
-			...(edit.Position ? { Position: inverse.Rotate(Vec3.FromTuple(edit.Position).Sub(basis.Position)).ToTuple() } : {}),
-			...(edit.Rotation ? { Rotation: inverse.Mul(Quat.FromTuple(edit.Rotation)).Normalized().ToTuple() } : {}),
+			...(edit.Position ? { Position: inverse.Rotate(FVec3.FromTuple(edit.Position).Sub(basis.Position)).ToTuple() } : {}),
+			...(edit.Rotation ? { Rotation: inverse.Mul(FQuat.FromTuple(edit.Rotation)).Normalized().ToTuple() } : {}),
 		});
 	}
 

@@ -6,8 +6,8 @@ import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import { EditorModelUrl } from "./EditorModel";
 import type { FTextComponent, FTextEntity } from "./SceneText";
-import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
-import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
+import { FQuat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
+import { FVec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderRotation, LegacyToBlenderVector,
@@ -225,7 +225,7 @@ function Entries(text: string): FSceneSourceEntry[] {
 							}
 							else if (rotation === undefined && (rotationX === undefined || typeof rotationX === "number") && (rotationY === undefined || typeof rotationY === "number")) {
 								if (rotationX !== undefined || rotationY !== undefined) {
-									entry.Entity.Rotation = Quat.FromAxisAngle(Vec3.LegacyUp(), rotationY ?? 0).Mul(Quat.FromAxisAngle(Vec3.Right(), rotationX ?? 0)).ToTuple();
+									entry.Entity.Rotation = FQuat.FromAxisAngle(FVec3.LegacyUp(), rotationY ?? 0).Mul(FQuat.FromAxisAngle(FVec3.Right(), rotationX ?? 0)).ToTuple();
 								}
 							} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];
 						} else entry.Entity.Pending = [{ Key: "rotation", Text: options.getText(source) }];
