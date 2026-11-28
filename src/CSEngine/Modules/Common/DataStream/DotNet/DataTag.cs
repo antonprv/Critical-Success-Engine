@@ -10,7 +10,7 @@ namespace CSEngine.Messaging
 	/// Tags are interned by name, with a small integer id, so a delivery is an array lookup; <typeparamref name="TValue"/> is
 	/// how this side reads the message (the same name can be read as different types).
 	/// </summary>
-	public sealed class DataTag<TValue>
+	public class DataTag<TValue>
 	{
 		internal DataTag( string name, int id )
 		{
@@ -25,6 +25,16 @@ namespace CSEngine.Messaging
 		public override string ToString() => Name;
 	}
 
+	/// <summary>An interned data stream tag read as <typeparamref name="TValue"/>.</summary>
+	public sealed class CSDataTag<TValue> : DataTag<TValue>
+	{
+		internal CSDataTag( string name, int id ) : base( name, id )
+		{
+		}
+
+		public static CSDataTag<TValue> For( string name ) => DataTag.GetOrCreate<TValue>( name );
+	}
+
 	/// <summary>Where tags come from.</summary>
 	public static class DataTag
 	{
@@ -33,7 +43,9 @@ namespace CSEngine.Messaging
 		private static readonly object _lock = new();
 
 		/// <summary>The tag of this name read as <typeparamref name="TValue"/>.</summary>
-		public static DataTag<TValue> For<TValue>( string name ) => CSDataTagCache<TValue>.For( name );
+		public static DataTag<TValue> For<TValue>( string name ) => GetOrCreate<TValue>( name );
+
+		internal static CSDataTag<TValue> GetOrCreate<TValue>( string name ) => CSDataTagCache<TValue>.For( name );
 
 		/// <summary>The id of this name (made on first use).</summary>
 		public static int IdOf( string name )
@@ -60,15 +72,15 @@ namespace CSEngine.Messaging
 
 		private static class CSDataTagCache<TValue>
 		{
-			private static readonly Dictionary<string, DataTag<TValue>> _tags = new();
+			private static readonly Dictionary<string, CSDataTag<TValue>> _tags = new();
 
-			public static DataTag<TValue> For( string name )
+			public static CSDataTag<TValue> For( string name )
 			{
 				lock ( _tags )
 				{
-					if ( !_tags.TryGetValue( name, out DataTag<TValue>? tag ) )
+					if ( !_tags.TryGetValue( name, out CSDataTag<TValue>? tag ) )
 					{
-						tag = new DataTag<TValue>( name, IdOf( name ) );
+						tag = new CSDataTag<TValue>( name, IdOf( name ) );
 						_tags[ name ] = tag;
 					}
 					return tag;

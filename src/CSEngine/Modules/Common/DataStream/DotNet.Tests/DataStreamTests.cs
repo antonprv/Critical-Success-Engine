@@ -40,6 +40,8 @@ namespace CSEngine.Messaging.Tests
 		{
 			DataTag<Damage> damage = DataTag.For<Damage>( "Test.Damage" );
 			Assert.Same( damage, DataTag.For<Damage>( "Test.Damage" ) );
+			Assert.Same( damage, CSDataTag<Damage>.For( "Test.Damage" ) );
+			Assert.IsType<CSDataTag<Damage>>( damage );
 			Assert.Equal( "Test.Damage", damage.ToString() );
 			Assert.NotEqual( damage.Id, DataTag.For<int>( "Test.Other" ).Id );
 			// one name, one id, whatever type a subscriber reads it as
