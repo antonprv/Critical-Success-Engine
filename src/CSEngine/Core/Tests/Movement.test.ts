@@ -653,7 +653,7 @@ describe( "movement presets", () => {
 				[
 					"CSGravityTrait",
 					"CSJumpTrait",
-					"GroundFrictionTrait",
+					"CSGroundFrictionTrait",
 					"RealisticGroundAccelTrait",
 					"SmoothStopTrait",
 					"ClampedAirControlTrait",
@@ -882,4 +882,11 @@ it( "preserves the legacy hybrid air control trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.HybridAirControlTrait ).toBe( api.CSHybridAirControlTrait );
+} );
+
+it( "preserves the legacy ground friction trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.GroundFrictionTrait ).toBe( api.CSGroundFrictionTrait );
 } );

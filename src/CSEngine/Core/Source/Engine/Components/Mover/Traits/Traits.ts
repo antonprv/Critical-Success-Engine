@@ -400,7 +400,7 @@ export class CSHybridAirControlTrait extends CSLerpAirControlTrait {
 
 //#region Realistic
 
-export class GroundFrictionTrait extends CSMovementTrait {
+export class CSGroundFrictionTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -533,5 +533,8 @@ export { CSLerpAirControlTrait as LerpAirControlTrait };
  * Legacy constructor name. Same function as {@link CSHybridAirControlTrait}.
  */
 export { CSHybridAirControlTrait as HybridAirControlTrait };
+
+/** Legacy constructor name. Same function as {@link CSGroundFrictionTrait}. */
+export { CSGroundFrictionTrait as GroundFrictionTrait };
 
 //#endregion

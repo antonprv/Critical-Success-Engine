@@ -4,7 +4,7 @@
 import {
 	ClampedAirControlTrait, CSDoom3AccelerateTrait, CSDoom3FrictionTrait,
 	CSDoom3GroundAccelTrait, CSDoom3JumpTrait,
-	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
+	CSGravityTrait, CSGroundAccelerationTrait, CSGroundFrictionTrait,
 	CSHybridAirControlTrait, CSHybridGroundTrait,
 	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
 	RealisticGroundAccelTrait, SmoothStopTrait, CSStrafeAirControlTrait,
@@ -104,7 +104,8 @@ class CSQuakeStrafeDoom2016Preset implements IMovementPreset {
 class CSRealisticPreset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
-			new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(),
+			new CSGravityTrait(), new CSJumpTrait(),
+			new CSGroundFrictionTrait(),
 			new RealisticGroundAccelTrait(), new SmoothStopTrait(),
 			new ClampedAirControlTrait(),
 		];
