@@ -113,7 +113,7 @@ export function ReadCommands( areas: FSlotAreas ): unknown[][] {
  * A phase's commands, written as they come into areas of their own; Take()
  * gives the batch (valid until the next Take) and starts the next one.
  */
-export class CommandWriter {
+export class CSScriptCommandWriter {
 	private _writer = new CSSlotWriter( LocalAreas() );
 
 	// the batch taken last (commands queued while it runs go to the other)
@@ -376,3 +376,6 @@ export type { FScriptInputSnapshot as InputSnapshot };
 
 /** @deprecated Use FScriptResults. */
 export type { FScriptResults as ScriptResults };
+
+/** @deprecated Use CSScriptCommandWriter. */
+export { CSScriptCommandWriter as CommandWriter };

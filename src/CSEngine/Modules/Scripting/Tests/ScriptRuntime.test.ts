@@ -6,7 +6,8 @@ import { DataStream } from "@cse/datastream";
 import { IArena } from "./Contracts/Arena.contract.ts";
 import * as ScriptingApi from "../Source/Index.ts";
 import {
-	EScriptCommand, CommandWriter, CopyBatch, EScriptHook, ReadCommands, LinkSlots,
+	EScriptCommand, CSScriptCommandWriter, CopyBatch, EScriptHook,
+	ReadCommands, LinkSlots,
 	LoadGzippedWasm,
 	LoadScriptsWasm,
 	LocalAreas, ReadResults, CSScriptBridge, CSScriptRuntime, ScriptsWasmUrl,
@@ -33,6 +34,15 @@ it( "exports canonical script protocol enums", () => {
 	] as const ) {
 		expect( Reflect.get( api, current ) ).toBe( Reflect.get( api, legacy ) );
 	}
+} );
+
+it( "exports the command writer under its canonical name", () => {
+	expect( ScriptingApi.CSScriptCommandWriter ).toBe(
+		ScriptingApi.CommandWriter,
+	);
+	expect( ScriptingApi.CSScriptCommandWriter.name ).toBe(
+		"CSScriptCommandWriter",
+	);
 } );
 
 /** A DataStream batch (embedded in commands and results). */
@@ -279,7 +289,7 @@ describe( "ScriptRuntime", () => {
 		"the command writer and the results reader agree with the C# side's "
 			+ "format",
 		() => {
-			const writer = new CommandWriter().Destroy( 3 )
+			const writer = new CSScriptCommandWriter().Destroy( 3 )
 				.Hook( EScriptHook.PhysicsUpdate, 0.5 );
 			const batch = writer.Take();
 
@@ -328,7 +338,7 @@ describe( "ScriptRuntime", () => {
 			expect( [ ...other.Areas.Numbers.subarray( 0, 2 ) ] )
 				.toEqual( [ 1, 10 ] );
 			// a batch larger than the slot it goes into: the slot grows
-			const big = new CommandWriter().Create(
+			const big = new CSScriptCommandWriter().Create(
 				1,
 				2,
 				"x".repeat( 300 ),
@@ -452,7 +462,7 @@ describe( "LoadScriptsWasm", () => {
 			expect( backend.Names ).toEqual( [] );
 			// the batch copied into the phase slot (way 2), C# runs it there
 			const results = backend.Run(
-				new CommandWriter().Destroy( 3 )
+				new CSScriptCommandWriter().Destroy( 3 )
 					.Take(),
 			);
 

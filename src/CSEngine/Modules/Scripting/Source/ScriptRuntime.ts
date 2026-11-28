@@ -10,7 +10,8 @@ import type {
 	IScriptSlotServer,
 } from "./ScriptsWasmLoader.ts";
 import {
-	CommandWriter, EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
+	CSScriptCommandWriter,
+	EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
 	type FScriptInputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
 } from "./ScriptProtocol.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
@@ -152,7 +153,7 @@ export interface FScriptPhaseInfo {
  * destroyed entities. Without C# components and messages it costs nothing.
  */
 export class CSScriptRuntime {
-	private readonly _commands = new CommandWriter();
+	private readonly _commands = new CSScriptCommandWriter();
 
 	private readonly _backend: IScriptBackend;
 
