@@ -12,7 +12,7 @@ import { defineConfig, type Plugin } from "vite";
 import { CSTablesPlugin } from "@cse/cstables/build";
 import { QuasarDefines, QuasarSource } from "@cse/ui/build";
 import { EngineIconsPlugin } from "../../../../Core/BuildTools/EngineIcons.ts";
-import { IsHardened, ObfuscatePlugin, OutputNames, SourceMapOf, SymbolsPlugin, type BuildConfiguration } from "../../../../Core/BuildTools/BuildModes.ts";
+import { IsHardened, ObfuscatePlugin, OutputNames, SourceMapOf, SymbolsPlugin, type FCoreBuildConfiguration } from "../../../../Core/BuildTools/BuildModes.ts";
 
 /**
  * The build of a program made from the Program template (S6-14), in three passes like the desktop app's, into
@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
 	const projectDirectory = dirname(projectFile);
 	const project = ReadProject(projectFile);
 	// Dev: readable, with maps; Test and Prod: the page obfuscated, its maps beside the build (Core's BuildModes.ts)
-	const configuration: BuildConfiguration = process.env["CSE_CONFIGURATION"] === "Dev" ? "Dev" : process.env["CSE_CONFIGURATION"] === "Test" ? "Test" : "Prod";
+	const configuration: FCoreBuildConfiguration = process.env["CSE_CONFIGURATION"] === "Dev" ? "Dev" : process.env["CSE_CONFIGURATION"] === "Test" ? "Test" : "Prod";
 	const development = configuration === "Dev";
 	const node = { target: "node22", minify: !development, sourcemap: development, outDir: out, emptyOutDir: false };
 	const external = ["electron", ...builtinModules, ...builtinModules.map((name) => `node:${name}`)];

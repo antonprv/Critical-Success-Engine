@@ -13,13 +13,13 @@ import type { Plugin } from "vite";
  * console, the cheats and the profiler; a Prod build is a Test one without the
  * console and the cheats.
  */
-export type BuildConfiguration = "Dev" | "Test" | "Prod";
+export type FCoreBuildConfiguration = "Dev" | "Test" | "Prod";
 
 /**
  * Vite's mode -> the configuration: development, test, anything else
  * (production).
  */
-export function ConfigurationOf( mode: string ): BuildConfiguration {
+export function ConfigurationOf( mode: string ): FCoreBuildConfiguration {
 	return mode === "development" ? "Dev" : mode === "test" ? "Test" : "Prod";
 }
 
@@ -27,7 +27,7 @@ export function ConfigurationOf( mode: string ): BuildConfiguration {
  * What the code sees: `__DEV__` (a Dev build or the dev server),
  * `__CSE_CONSOLE__` (the console, cheats, profiler).
  */
-export function BuildDefines( configuration: BuildConfiguration ): Record<
+export function BuildDefines( configuration: FCoreBuildConfiguration ): Record<
 	string,
 	string
 > {
@@ -41,7 +41,9 @@ export function BuildDefines( configuration: BuildConfiguration ): Record<
  * A Test or Prod build is hardened: obfuscated, its source maps kept beside it
  * rather than in it.
  */
-export const IsHardened = ( configuration: BuildConfiguration ): boolean => (
+export const IsHardened = (
+	configuration: FCoreBuildConfiguration,
+): boolean => (
 	configuration !== "Dev"
 );
 
@@ -81,13 +83,16 @@ export const ObfuscatorOptions = {
 } as const;
 
 /** What the plugin needs of javascript-obfuscator. */
-export type Obfuscate = ( code: string, options: Record<string, unknown> ) => {
+export type FBuildObfuscate = (
+	code: string,
+	options: Record<string, unknown>,
+) => {
 	Code: string;
 	Map: string;
 };
 
 /** javascript-obfuscator, loaded when a hardened build needs it. */
-export async function LoadObfuscator(): Promise<Obfuscate> {
+export async function LoadObfuscator(): Promise<FBuildObfuscate> {
 	// Config runners can close before renderChunk. Resolve through Node.
 	const obfuscator = createRequire( import.meta.url )(
 		"javascript-obfuscator",
@@ -105,10 +110,10 @@ export async function LoadObfuscator(): Promise<Obfuscate> {
  * workers'), its map chained to the bundle's.
  */
 export function ObfuscatePlugin(
-	configuration: BuildConfiguration,
-	load: () => Promise<Obfuscate> = LoadObfuscator,
+	configuration: FCoreBuildConfiguration,
+	load: () => Promise<FBuildObfuscate> = LoadObfuscator,
 ): Plugin {
-	let obfuscate: Obfuscate | null = null;
+	let obfuscate: FBuildObfuscate | null = null;
 
 	return {
 		name: "cse-obfuscate",
@@ -207,7 +212,7 @@ export async function StripMapComments( outDir: string ): Promise<string[]> {
  * A hardened build's file names: the hash alone (a name like
  * CsrWorkerScene-1a2b.js says what is inside).
  */
-export function OutputNames( configuration: BuildConfiguration ): Record<
+export function OutputNames( configuration: FCoreBuildConfiguration ): Record<
 	string,
 	string
 > {
@@ -224,7 +229,7 @@ export function OutputNames( configuration: BuildConfiguration ): Record<
  * A hardened build: its maps "hidden" (no sourceMappingURL), then moved out of
  * the output.
  */
-export function SymbolsPlugin( configuration: BuildConfiguration ): Plugin {
+export function SymbolsPlugin( configuration: FCoreBuildConfiguration ): Plugin {
 	let outDir = "";
 	let written = false;
 
@@ -249,5 +254,13 @@ export function SymbolsPlugin( configuration: BuildConfiguration ): Plugin {
 /**
  * Vite's build.sourcemap: visible in Dev, hidden and moved out when hardened.
  */
-export const SourceMapOf = ( configuration: BuildConfiguration ): boolean
+export const SourceMapOf = (
+	configuration: FCoreBuildConfiguration,
+): boolean
 	| "hidden" => ( IsHardened( configuration ) ? "hidden" : true );
+
+/** @deprecated Use FCoreBuildConfiguration. */
+export type { FCoreBuildConfiguration as BuildConfiguration };
+
+/** @deprecated Use FBuildObfuscate. */
+export type { FBuildObfuscate as Obfuscate };
