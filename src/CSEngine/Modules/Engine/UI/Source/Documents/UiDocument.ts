@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { reactive, watch } from "vue";
-import { PlaceDock, type DockZone } from "./DockTree";
+import { PlaceDock, type FDockZone } from "./DockTree";
 import { CSSplitController, SplitWeights } from "../Controls/SplitController";
 import { CSLogger } from "../../../../../Core/Source/Logging/Logger";
 import type { CSButtonController } from "../Controls/ButtonController";
@@ -331,7 +331,7 @@ export class CSUiDocument {
 	 * Drops `source` onto `target` in `zone` and rebuilds parent links. The new split is registered.
 	 * Returns whether the panels moved.
 	 */
-	public MoveDock(source: string, target: string, zone: DockZone): boolean {
+	public MoveDock(source: string, target: string, zone: FDockZone): boolean {
 		const names = new Set(this._widgets.keys());
 		let serial = 1;
 		while (names.has(`Dock${serial}`)) serial += 1;

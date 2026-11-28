@@ -7,7 +7,7 @@ import type { CSWindowManager } from "../Controls/WindowManager";
 import type { CSCancelableEvent } from "../Core/EventHub";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { ForwardEvents, UseControl } from "../Core/UseControl";
-import { PreviewShare, ZoneOf, type DockZone } from "../Documents/DockTree";
+import { PreviewShare, ZoneOf, type FDockZone } from "../Documents/DockTree";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import { DesktopAreaKey, WindowChromeKey, WindowManagerKey } from "./Keys";
 
@@ -70,7 +70,7 @@ function DockDrag(event: PointerEvent): void {
 	preview.hidden = true;
 	document.body.append(preview);
 	let target = "";
-	let zone: DockZone = "center";
+	let zone: FDockZone = "center";
 	track((move) => {
 		const hit = document.elementFromPoint(move.clientX, move.clientY)?.closest(".win-split__pane") as HTMLElement | null;
 		const name = hit?.querySelector("[data-name]")?.getAttribute("data-name") ?? "";

@@ -7,14 +7,14 @@ import type { EDialogResult } from "./DialogResult";
 import type { FGraphValue } from "./Graph";
 import { CSDialogService } from "./Dialogs";
 import { ParseLayout, type FUiLayout } from "./Layout";
-import type { UiManifest } from "./UiManifest";
+import type { FUiManifest } from "./UiManifest";
 import { CSUiDocument, type IUiNavigator } from "./UiDocument";
 import type { CSUiScriptRegistry } from "./UiScript";
 import type { CSWidgetRegistry } from "./Widgets";
 import { CSTask } from "@cse/task";
 
 export interface FUiManagerOptions {
-	Manifest: UiManifest;
+	Manifest: FUiManifest;
 	/** Reads a document file (a path from the manifest) as text: fetch, a bundler glob, the file system. */
 	Load: (path: string) => Promise<string>;
 	Scripts?: CSUiScriptRegistry;

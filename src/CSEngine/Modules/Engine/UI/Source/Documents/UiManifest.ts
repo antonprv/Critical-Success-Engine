@@ -6,7 +6,7 @@
  * show documents by their Id through UiManager.
  */
 
-export interface UiManifestEntry {
+export interface FUiManifestEntry {
 	/** What scripts call it: Ui.Show("PauseMenu"). */
 	Id: string;
 	/** The .ui.json file, relative to the manifest. */
@@ -15,9 +15,9 @@ export interface UiManifestEntry {
 	Script: string;
 }
 
-export interface UiManifest {
+export interface FUiManifest {
 	FileVersion: number;
-	Documents: UiManifestEntry[];
+	Documents: FUiManifestEntry[];
 }
 
 class ManifestError extends Error {
@@ -29,7 +29,7 @@ class ManifestError extends Error {
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-function ReadEntry(raw: unknown): UiManifestEntry {
+function ReadEntry(raw: unknown): FUiManifestEntry {
 	if (!IsObject(raw) || typeof raw["Id"] !== "string") throw new ManifestError("a document has no Id");
 	const id = raw["Id"];
 	if (!Identifier.test(id)) throw new ManifestError(`Id "${id}" must be an identifier`);
@@ -37,7 +37,7 @@ function ReadEntry(raw: unknown): UiManifestEntry {
 	return { Id: id, Path: raw["Path"], Script: typeof raw["Script"] === "string" ? raw["Script"] : "" };
 }
 
-export function ParseUiManifest(text: string): UiManifest {
+export function ParseUiManifest(text: string): FUiManifest {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
@@ -55,14 +55,20 @@ export function ParseUiManifest(text: string): UiManifest {
 	return { FileVersion: 1, Documents: documents };
 }
 
-export function SerializeUiManifest(manifest: UiManifest): string {
+export function SerializeUiManifest(manifest: FUiManifest): string {
 	return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
 /** The manifest with this entry added, or replacing the one with the same Id (the original is not changed). */
-export function UpsertManifestEntry(manifest: UiManifest, entry: UiManifestEntry): UiManifest {
+export function UpsertManifestEntry(manifest: FUiManifest, entry: FUiManifestEntry): FUiManifest {
 	const documents = manifest.Documents.filter((d) => d.Id !== entry.Id);
 	const index = manifest.Documents.findIndex((d) => d.Id === entry.Id);
 	documents.splice(index < 0 ? documents.length : index, 0, { ...entry });
 	return { ...manifest, Documents: documents };
 }
+
+/** @deprecated Use FUiManifestEntry. */
+export type { FUiManifestEntry as UiManifestEntry };
+
+/** @deprecated Use FUiManifest. */
+export type { FUiManifest as UiManifest };

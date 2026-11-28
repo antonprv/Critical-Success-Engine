@@ -2,20 +2,20 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** A split or a panel in a docking tree. Layout nodes are docking items. */
-export interface DockItem {
+export interface FDockItem {
 	Name: string;
 	Type: string;
 	Props: Record<string, unknown>;
-	Children?: DockItem[];
+	Children?: FDockItem[];
 }
 
 /** Where a dragged panel lands inside the pane under the pointer. */
-export type DockZone = "left" | "right" | "top" | "bottom" | "center";
+export type FDockZone = "left" | "right" | "top" | "bottom" | "center";
 
-export interface DockPlace { parent: DockItem; index: number; node: DockItem; }
+export interface FDockPlace { parent: FDockItem; index: number; node: FDockItem; }
 
 /** The pane rectangle the pointer is over, as a share of that pane. */
-export function PreviewShare(zone: DockZone): { x: number; y: number; w: number; h: number; } {
+export function PreviewShare(zone: FDockZone): { x: number; y: number; w: number; h: number; } {
 	if (zone === "left") return { x: 0, y: 0, w: 0.5, h: 1 };
 	if (zone === "right") return { x: 0.5, y: 0, w: 0.5, h: 1 };
 	if (zone === "top") return { x: 0, y: 0, w: 1, h: 0.5 };
@@ -24,7 +24,7 @@ export function PreviewShare(zone: DockZone): { x: number; y: number; w: number;
 }
 
 /** The landing zone for a pointer inside a pane. A pane with no size is the centre. */
-export function ZoneOf(x: number, y: number, width: number, height: number): DockZone {
+export function ZoneOf(x: number, y: number, width: number, height: number): FDockZone {
 	if (width <= 0 || height <= 0) return "center";
 	const across = x / width;
 	const down = y / height;
@@ -37,9 +37,9 @@ export function ZoneOf(x: number, y: number, width: number, height: number): Doc
 }
 
 /** The panel or split named `name`, and the child list it sits in. */
-export function Locate(root: DockItem, name: string): DockPlace | null {
-	let found: DockPlace | null = null;
-	const walk = (node: DockItem, parent: DockItem | null): void => {
+export function Locate(root: FDockItem, name: string): FDockPlace | null {
+	let found: FDockPlace | null = null;
+	const walk = (node: FDockItem, parent: FDockItem | null): void => {
 		if (found) return;
 		if (parent) {
 			const index = parent.Children!.indexOf(node);
@@ -51,12 +51,12 @@ export function Locate(root: DockItem, name: string): DockPlace | null {
 	return found;
 }
 
-function Contains(node: DockItem, name: string): boolean {
+function Contains(node: FDockItem, name: string): boolean {
 	if (node.Name === name) return true;
 	return (node.Children ?? []).some((child) => Contains(child, name));
 }
 
-function Weights(item: DockItem): number[] {
+function Weights(item: FDockItem): number[] {
 	const raw = item.Props["Weights"];
 	return Array.isArray(raw) ? raw.filter((value): value is number => typeof value === "number") : [];
 }
@@ -65,7 +65,7 @@ function Weights(item: DockItem): number[] {
  * Moves `source` so it splits the pane `target` on `zone`. A split that is left with one child
  * gives that child its place. Returns the new split, or null when the drop is not allowed.
  */
-export function PlaceDock(root: DockItem, sourceName: string, targetName: string, zone: DockZone, name: string): DockItem | null {
+export function PlaceDock(root: FDockItem, sourceName: string, targetName: string, zone: FDockZone, name: string): FDockItem | null {
 	if (sourceName === targetName) return null;
 	const sourceAt = Locate(root, sourceName);
 	const targetAt = Locate(root, targetName);
@@ -82,7 +82,7 @@ export function PlaceDock(root: DockItem, sourceName: string, targetName: string
 	if (!targetNow) return null;
 	const axis = zone === "top" || zone === "bottom" ? "vertical" : "horizontal";
 	const before = zone === "left" || zone === "top";
-	const wrap: DockItem = {
+	const wrap: FDockItem = {
 		Name: name,
 		Type: "split",
 		Props: { Axis: axis, Weights: [1, 1] },
@@ -93,7 +93,7 @@ export function PlaceDock(root: DockItem, sourceName: string, targetName: string
 }
 
 /** Takes a panel out of the tree. A split left with one child gives that child its place. */
-export function RemoveDock(root: DockItem, name: string): boolean {
+export function RemoveDock(root: FDockItem, name: string): boolean {
 	const place = Locate(root, name);
 	if (!place) return false;
 	place.parent.Children!.splice(place.index, 1);
@@ -107,7 +107,7 @@ export function RemoveDock(root: DockItem, name: string): boolean {
 }
 
 /** A split of one child is just that child. The root is kept even when it is a split. */
-export function Collapse(root: DockItem, split: DockItem): void {
+export function Collapse(root: FDockItem, split: FDockItem): void {
 	if (split === root || split.Type !== "split" || (split.Children?.length ?? 0) !== 1) return;
 	const place = Locate(root, split.Name);
 	if (!place) return;
@@ -119,3 +119,12 @@ export function Collapse(root: DockItem, split: DockItem): void {
 		place.parent.Props["Weights"] = weights;
 	}
 }
+
+/** @deprecated Use FDockItem. */
+export type { FDockItem as DockItem };
+
+/** @deprecated Use FDockZone. */
+export type { FDockZone as DockZone };
+
+/** @deprecated Use FDockPlace. */
+export type { FDockPlace as DockPlace };
