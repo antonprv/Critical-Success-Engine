@@ -60,7 +60,7 @@ import {
 } from "../Source/Examples/ComponentExamples";
 import { Health } from "../Source/Examples/HealthBar";
 import { Bumper, RangeFinder } from "../Source/Examples/PhysicsExamples";
-import { WindTrait } from "../Source/Examples/PlayerExamples";
+import { CSWindTrait } from "../Source/Examples/PlayerExamples";
 import {
 	MProfile,
 	type FMovementContext,
@@ -1089,7 +1089,7 @@ describe( "guide examples", () => {
 	);
 
 	it( "WindTrait pushes only while airborne", () => {
-		const trait = new WindTrait();
+		const trait = new CSWindTrait();
 		const ctx = ( onFloor: boolean ): FMovementContext => ( {
 			WishDirection: new Vec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1, IsOnFloor: onFloor,

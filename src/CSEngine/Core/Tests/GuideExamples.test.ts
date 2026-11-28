@@ -28,8 +28,11 @@ import { BallPitScene } from "../Source/Examples/BallPitScene";
 import { BallGun, InitialVelocity } from "../Source/Examples/ComponentExamples";
 import { Bumper, RangeFinder } from "../Source/Examples/PhysicsExamples";
 import {
+	CSWindTrait,
+	CWindyMover,
 	TunedCamera,
 	TunedPlayer,
+	WindTrait,
 	WindyMover,
 } from "../Source/Examples/PlayerExamples";
 import {
@@ -265,6 +268,35 @@ describe( "guide 05: player and camera", () => {
 		},
 	);
 
+	it( "uses canonical constructors for the wind example", () => {
+		expect( CSWindTrait.name ).toBe( "CSWindTrait" );
+		expect( CWindyMover.name ).toBe( "CWindyMover" );
+		expect( WindTrait ).toBe( CSWindTrait );
+		expect( WindyMover ).toBe( CWindyMover );
+	} );
+
+	it( "reads a map with the established WindyMover key", () => {
+		const registry = new SceneRegistry();
+		registry.RegisterMapComponent( "WindyMover", CWindyMover );
+		const scene = registry.ResolveMapManifest( {
+			version: 1,
+			id: "wind",
+			name: "Wind",
+			description: "",
+			entities: [{
+				localEntityId: "player",
+				name: "Player",
+				components: [{
+					type: "WindyMover",
+					props: { InitialMode: EMovementPreset.Custom },
+				}],
+			}],
+		} );
+		expect( scene.entities[0]?.components[0] ).toEqual(
+			Comp( CWindyMover, { InitialMode: EMovementPreset.Custom } ),
+		);
+	} );
+
 	it(
 		"WindyMover: a custom trait list = a preset's traits + wind that only "
 			+ "blows in the air",
@@ -274,7 +306,7 @@ describe( "guide 05: player and camera", () => {
 					"Player",
 					[
 						Comp(
-							WindyMover,
+							CWindyMover,
 							{ InitialMode: EMovementPreset.Custom },
 						),
 					],

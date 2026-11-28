@@ -60,7 +60,7 @@ export const TunedCamera: FEntityManifest = Ent( "Camera", [
  * A steady sideways push while airborne. A trait is one small piece of
  * movement: it gets the velocity and changes it.
  */
-export class WindTrait extends MovementTrait {
+export class CSWindTrait extends MovementTrait {
 	public Push = new Vec3( 3, 0, 0 ); // m/s^2
 
 	public override Process(
@@ -77,9 +77,9 @@ export class WindTrait extends MovementTrait {
 
 /**
  * The default Quake-style movement plus wind. Use with
- * `Comp(WindyMover, { InitialMode: MovementPreset.Custom })`.
+ * `Comp(CWindyMover, { InitialMode: EMovementPreset.Custom })`.
  */
-export class WindyMover extends MoverComponent {
+export class CWindyMover extends MoverComponent {
 	protected override GetCustomTraits(): IMovementTrait[] {
 		// The default mode's traits (built by the base class), plus wind on
 		// top.
@@ -87,8 +87,14 @@ export class WindyMover extends MoverComponent {
 			...this.BuildTraitsForPresetProtected(
 				EMovementPreset.QuakeStrafeDoom2016,
 			),
-			new WindTrait(),
+			new CSWindTrait(),
 		];
 	}
 }
 // >>
+
+/** @deprecated Use CSWindTrait. */
+export { CSWindTrait as WindTrait };
+
+/** @deprecated Use CWindyMover. */
+export { CWindyMover as WindyMover };
