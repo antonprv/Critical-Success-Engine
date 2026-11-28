@@ -4,7 +4,7 @@
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
-import { GameInstaller } from "./GameInstaller";
+import { CSGameInstaller } from "./GameInstaller";
 import { LandingToast } from "./Scripts/LandingToast";
 
 export default class BlankGameModule extends GameModule {
@@ -14,7 +14,7 @@ export default class BlankGameModule extends GameModule {
 		);
 		engine.Scenes.RegisterMapComponent( "LandingToast", LandingToast );
 		// the game's DI entry point (its components' @Inject fields)
-		engine.Installers.push( new GameInstaller() );
+		engine.Installers.push( new CSGameInstaller() );
 	}
 }
 

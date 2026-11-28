@@ -4,7 +4,7 @@
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
-import { GameInstaller } from "./GameInstaller";
+import { CSGameInstaller } from "./GameInstaller";
 import { Coin, FallRespawn, GameRules } from "./Scripts/CoinHunt";
 
 export default class CoinHuntGameModule extends GameModule {
@@ -16,7 +16,7 @@ export default class CoinHuntGameModule extends GameModule {
 		engine.Scenes.RegisterMapComponent( "FallRespawn", FallRespawn );
 		engine.Scenes.RegisterMapComponent( "GameRules", GameRules );
 		// the game's DI entry point (its components' @Inject fields)
-		engine.Installers.push( new GameInstaller() );
+		engine.Installers.push( new CSGameInstaller() );
 	}
 }
 

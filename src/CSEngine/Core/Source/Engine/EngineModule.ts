@@ -43,7 +43,7 @@ export default class EngineModule extends Module {
 	public readonly Channels = new CSChannelHub();
 
 	/**
-	 * The game's DI installers (its GameInstaller, from the primary module's
+	 * The game's DI installers (its CSGameInstaller, from the primary module's
 	 * StartupModule): installed into the root container, after the engine's.
 	 */
 	public readonly Installers: CSInstaller<IEngineContext>[] = [];

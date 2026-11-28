@@ -4,7 +4,7 @@
 
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
-import { GameInstaller } from "./GameInstaller";
+import { CSGameInstaller } from "./GameInstaller";
 import { PadCounter, VisitPad } from "./Scripts/Pads";
 import { TopDownCameraSetup } from "./Scripts/TopDownCameraSetup";
 
@@ -20,7 +20,7 @@ export default class TopDownGameModule extends GameModule {
 		);
 		engine.Scenes.RegisterMapComponent( "VisitPad", VisitPad );
 		// the game's DI entry point (its components' @Inject fields)
-		engine.Installers.push( new GameInstaller() );
+		engine.Installers.push( new CSGameInstaller() );
 	}
 }
 

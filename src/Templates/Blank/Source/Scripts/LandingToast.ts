@@ -18,7 +18,7 @@ export interface Landing {
 }
 
 export class LandingToast extends Component {
-	// the engine's parts it needs, by contract (the game's GameInstaller binds
+	// the engine's parts it needs, by contract (the game's CSGameInstaller binds
 	// them)
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
 

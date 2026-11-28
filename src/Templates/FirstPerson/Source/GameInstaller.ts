@@ -8,7 +8,7 @@ import { CSInstaller, type CSContainerBuilder } from "@cse/di";
 import type { IEngineContext } from "@cse/core/Engine/Core/EngineContext";
 import { GameUiInstaller } from "@cse/ui/game";
 
-export class GameInstaller extends CSInstaller<IEngineContext> {
+export class CSGameInstaller extends CSInstaller<IEngineContext> {
 	public InstallBindings( builder: CSContainerBuilder ): void {
 		// the UI plugin's GameUi, as IGameUi
 		builder.Install( new GameUiInstaller() );
@@ -18,3 +18,7 @@ export class GameInstaller extends CSInstaller<IEngineContext> {
 		// builder.Bind( IScoreBoard ).FromCSharp();
 	}
 }
+
+
+/** @deprecated Use CSGameInstaller. */
+export { CSGameInstaller as GameInstaller };

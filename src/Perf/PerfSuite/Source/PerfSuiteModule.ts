@@ -18,7 +18,7 @@ import { Spin } from "./Scripts/Spin";
 import { SplatGun } from "./Scripts/SplatGun";
 import { UiLoad } from "./Scripts/UiLoad";
 
-class PerfInstaller extends CSInstaller {
+class CSPerfInstaller extends CSInstaller {
 	public InstallBindings( builder: CSContainerBuilder ): void {
 		builder.Install( new GameUiInstaller() );
 	}
@@ -43,6 +43,6 @@ export default class PerfSuiteModule extends GameModule {
 		} ) ) {
 			engine.Scenes.RegisterMapComponent( name, component );
 		}
-		engine.Installers.push( new PerfInstaller() );
+		engine.Installers.push( new CSPerfInstaller() );
 	}
 }
