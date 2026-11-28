@@ -193,7 +193,7 @@ export function GroupOf(definition: FWidgetDefinition): string {
 export const ToolkitGroup = "Controls";
 
 /** Widget types by id. Use `BuiltInWidgets.Extend()` to get a registry of your own with the built-ins in it. */
-export class WidgetRegistry {
+export class CSWidgetRegistry {
 	private readonly _definitions = new Map<string, FWidgetDefinition>();
 
 	public get Types(): string[] { return [...this._definitions.keys()]; }
@@ -214,8 +214,8 @@ export class WidgetRegistry {
 		return this;
 	}
 
-	public Extend(): WidgetRegistry {
-		const copy = new WidgetRegistry();
+	public Extend(): CSWidgetRegistry {
+		const copy = new CSWidgetRegistry();
 		for (const definition of this._definitions.values()) copy.Register(definition);
 		return copy;
 	}
@@ -318,7 +318,7 @@ const P = (node: FLayoutNode) => ({
 	lines: (key: string): string[] => node.Props[key] as string[],
 });
 
-export const BuiltInWidgets = new WidgetRegistry()
+export const BuiltInWidgets = new CSWidgetRegistry()
 	.Register({
 		Type: EWidgetType.Canvas,
 		Label: "Canvas",
@@ -558,7 +558,7 @@ export type { FPropDefinition as PropDefinition };
 /** @deprecated Use FWidgetDefinition. */
 export type { FWidgetDefinition as WidgetDefinition };
 
-export { WidgetRegistry as CSWidgetRegistry };
+export { CSWidgetRegistry as WidgetRegistry };
 
 /** @deprecated Use EWidgetType. */
 export { EWidgetType as WidgetType };

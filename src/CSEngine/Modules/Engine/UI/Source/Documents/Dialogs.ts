@@ -22,7 +22,7 @@ export interface FOpenDialog {
  * Modal dialogs (WinForms' ShowDialog and MessageBox.Show): each call puts a modal on the WinDialogHost bound to this
  * service and resolves with the result once it closes. Dialogs opened from a dialog stack on top of it.
  */
-export class DialogService {
+export class CSDialogService {
 	public readonly Open: FOpenDialog[] = reactive([]);
 	private _nextId = 1;
 
@@ -63,4 +63,4 @@ export class DialogService {
 /** @deprecated Use FOpenDialog. */
 export type { FOpenDialog as OpenDialog };
 
-export { DialogService as CSDialogService };
+export { CSDialogService as DialogService };

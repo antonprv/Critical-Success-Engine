@@ -375,7 +375,7 @@ function Passes(node: FGraphNode, args: unknown[], controller: unknown): boolean
 }
 
 /** Runs a layout's graph in its document: each event node subscribes, its action chain executes in order. */
-export class GraphRunner {
+export class CSGraphRunner {
 	private readonly _subscriptions: (() => void)[] = [];
 
 	public constructor(document: CSUiDocument, graph: FUiGraph) {
@@ -464,7 +464,7 @@ export function ParseGraph(raw: unknown): FUiGraph {
 
 //#endregion
 
-export { GraphRunner as CSGraphRunner };
+export { CSGraphRunner as GraphRunner };
 
 /** @deprecated Use EGraphNodeKind. */
 export { EGraphNodeKind as GraphNodeKind };

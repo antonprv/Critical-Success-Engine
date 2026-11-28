@@ -41,7 +41,7 @@ export interface UiWidget {
 }
 
 /** WinForms' FormClosingEvent: the result the form is closing with; Cancel() keeps it open. */
-export class FormClosingEvent extends CSCancelableEvent {
+export class CSFormClosingEvent extends CSCancelableEvent {
 	public constructor(public readonly Result: EDialogResult) {
 		super();
 	}
@@ -84,7 +84,7 @@ export type Validator = (context: ValidationContext, widget: UiWidget) => void;
 export type UiDocumentEvents = {
 	"widget-event": [name: string, event: string, args: unknown[]];
 	validated: [context: ValidationContext];
-	closing: [event: FormClosingEvent];
+	closing: [event: CSFormClosingEvent];
 	closed: [result: EDialogResult];
 };
 
@@ -99,7 +99,7 @@ let NextDocumentId = 1;
  * A UI layout brought to life: a controller for every widget, found by name, the layout's script running, and the form
  * behaviour of WinForms (lifecycle, focus events, validation, dialog results, accept and cancel buttons).
  */
-export class UiDocument {
+export class CSUiDocument {
 	public readonly Events = new CSEventHub<UiDocumentEvents>();
 	/** Unique per document: views key on it, so a rebuilt document gets fresh components (they bind their controller once). */
 	public readonly Id = NextDocumentId++;
@@ -243,7 +243,7 @@ export class UiDocument {
 	/** Closes the form with a result, unless OnClosing (or a "closing" subscriber) cancels. Returns whether it closed. */
 	public Close(result: EDialogResult = EDialogResult.Cancel): boolean {
 		if (this.Closed) return false;
-		const closing = new FormClosingEvent(result);
+		const closing = new CSFormClosingEvent(result);
 		this._script?.OnClosing(closing);
 		this.Events.Emit("closing", closing);
 		if (closing.Canceled) return false;
@@ -491,4 +491,4 @@ export type { FUiDocumentOptions as UiDocumentOptions };
 /** @deprecated Use IUiNavigator. */
 export type { IUiNavigator as UiNavigator };
 
-export { UiDocument as CSUiDocument, ValidationContext as CSValidationContext, FormClosingEvent as CSFormClosingEvent };
+export { CSUiDocument as UiDocument, ValidationContext as CSValidationContext, CSFormClosingEvent as FormClosingEvent };

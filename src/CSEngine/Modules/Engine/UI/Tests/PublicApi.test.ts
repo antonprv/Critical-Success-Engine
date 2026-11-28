@@ -44,6 +44,17 @@ describe("@cse/core/ui", () => {
 		] as const) expect(Reflect.get(Ui, `CS${name}`), name).toBe(Ui[name]);
 	});
 
+	it("names the canonical document constructors", () => {
+		for (const [name, constructor] of [
+			["CSDialogService", Ui.CSDialogService],
+			["CSFormClosingEvent", Ui.CSFormClosingEvent],
+			["CSGraphRunner", Ui.CSGraphRunner],
+			["CSWidgetRegistry", Ui.CSWidgetRegistry],
+			["CSUiDocument", Ui.CSUiDocument],
+			["CSUiManager", Ui.CSUiManager],
+		] as const) expect(constructor.name).toBe(name);
+	});
+
 	it("exports the same script constructors under the established and canonical names", () => {
 		expect(Ui.CSUiScript).toBe(Ui.UiScript);
 		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);

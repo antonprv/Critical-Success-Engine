@@ -38,7 +38,7 @@ export type UiManagerEvents = { shown: [id: string, document: CSUiDocument]; hid
  *
  *   await ui.Show("Hud");     ui.Hide("PauseMenu");     const result = await ui.ShowDialog("ConfirmQuit");
  */
-export class UiManager {
+export class CSUiManager {
 	public readonly Events = new CSEventHub<UiManagerEvents>();
 	public readonly Dialogs: CSDialogService;
 	/** What is on screen, oldest first (WinUiHost draws newer ones on top). */
@@ -193,4 +193,4 @@ export type { FUiManagerOptions as UiManagerOptions };
 /** @deprecated Use FShownDocument. */
 export type { FShownDocument as ShownDocument };
 
-export { UiManager as CSUiManager };
+export { CSUiManager as UiManager };
