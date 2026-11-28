@@ -64,6 +64,7 @@ namespace CSEngine
 			builder.BindInstance( Engine.Input );
 			builder.BindInstance( Engine.ScriptInput );
 			builder.BindInstance( Engine.Stream );
+			builder.BindInstance( Engine.ScriptStream );
 			builder.BindInstance( Bridge );
 			foreach ( Installer installer in Registry.Installers() )
 			{

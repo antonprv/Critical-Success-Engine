@@ -19,14 +19,16 @@ namespace CSEngine
 #pragma warning restore CS0618
 			ScriptUi = new CSScriptUi( Results );
 			ScriptLog = new CSScriptLog( Results );
-			Stream = new DataStream( error => Log.Error( $"DataStream subscriber failed: {error}" ) );
+			ScriptStream = new CSDataStream( error => Log.Error( $"DataStream subscriber failed: {error}" ) );
 		}
 
 		/// <summary>
 		/// The DataStream shared with TypeScript: what C# publishes reaches TypeScript subscribers of the tag (and the
 		/// other way round), as plain data on the other side and as your own types here.
 		/// </summary>
-		public DataStream Stream { get; }
+		public DataStream Stream => ScriptStream;
+
+		internal CSDataStream ScriptStream { get; }
 
 		public TimeInfo Time => ScriptTime;
 		internal CSScriptTimeInfo ScriptTime { get; } = new();

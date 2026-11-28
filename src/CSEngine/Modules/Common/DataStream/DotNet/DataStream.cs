@@ -48,7 +48,7 @@ namespace CSEngine.Messaging
 	/// areas, the messages on tags it subscribed to. A subscriber reads a message as its own type: values cross as plain
 	/// data and <see cref="MessageMapper"/> makes them the subscriber's class, struct or record.
 	/// </summary>
-	public sealed class DataStream
+	public class DataStream
 	{
 		private const DynamicallyAccessedMemberTypes Members =
 			DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties |
@@ -413,6 +413,15 @@ namespace CSEngine.Messaging
 			_queueTags = tags;
 			_queueValues = values;
 			_head = 0;
+		}
+	}
+
+	/// <summary>The data stream shared by the managed and TypeScript runtimes.</summary>
+	public sealed class CSDataStream : DataStream
+	{
+		public CSDataStream( Action<Exception>? onError = null, int queueCapacity = 64 )
+			: base( onError, queueCapacity )
+		{
 		}
 	}
 }
