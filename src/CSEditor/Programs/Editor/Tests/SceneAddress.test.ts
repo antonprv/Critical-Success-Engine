@@ -5,6 +5,12 @@ import { describe, expect, it } from "vitest";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { SceneOutline } from "../ProjectServe";
+import { CSScenePlacement, ScenePlacement } from "../../../Modules/SceneEdit/Source/ScenePlacement";
+
+it("uses the canonical scene placement constructor", () => {
+	expect(ScenePlacement).toBe(CSScenePlacement);
+	expect(CSScenePlacement.name).toBe("CSScenePlacement");
+});
 
 const Manifest = [
 	`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp", note: MeshForShape(Lamp) })`,

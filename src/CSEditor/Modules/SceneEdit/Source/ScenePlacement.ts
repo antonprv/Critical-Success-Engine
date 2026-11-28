@@ -4,7 +4,7 @@
 import type { TextEntity } from "./SceneText";
 
 /** Address context of the placed copy opened by the editor. */
-export class ScenePlacement {
+export class CSScenePlacement {
 	private _locationId = "";
 	private _instanceId = "";
 
@@ -36,6 +36,9 @@ export class ScenePlacement {
 		this._instanceId = "";
 	}
 }
+
+/** @deprecated Use CSScenePlacement. */
+export { CSScenePlacement as ScenePlacement };
 
 /**
  * Assigns an explicit id when this entity is placed in a world.

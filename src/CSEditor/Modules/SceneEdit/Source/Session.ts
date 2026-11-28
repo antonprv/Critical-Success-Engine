@@ -7,7 +7,7 @@ import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneT
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
 import { CSSceneComponentEdits } from "./SceneComponentEdits";
-import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
+import { AssignLocalId, CSScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
 import { CSSceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
@@ -61,7 +61,7 @@ export class CSSceneEditorSession {
 	private readonly _types = new Map<string, InspectorSource>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
-	private readonly _placement = new ScenePlacement();
+	private readonly _placement = new CSScenePlacement();
 	private readonly _components: CSSceneComponentEdits;
 	private readonly _entities: CSSceneEntityEdits;
 	private readonly _transforms: CSSceneTransformEdits;
