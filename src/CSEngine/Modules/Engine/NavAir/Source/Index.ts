@@ -3,13 +3,13 @@ import type {
 } from "../../Navigation/Source/Index.ts";
 
 /** A directed roadmap edge between waypoint indices. */
-export type AirLink = readonly [number, number];
+export type FAirLink = readonly [number, number];
 
-export interface AirRoadmap {
+export interface FAirRoadmap {
 	readonly WorldSpace: string;
 	readonly RegionRevision: number;
 	readonly Points: readonly NavigationPoint[];
-	readonly Links: readonly AirLink[];
+	readonly Links: readonly FAirLink[];
 }
 
 /** Tests the full swept shape represented by the profile along a segment. */
@@ -21,7 +21,7 @@ export type AirSweep = (
 
 /** Searches a fixed roadmap using the supplied clearance snapshot. */
 export function CreateAirProvider(
-	roadmap: AirRoadmap, sweep: AirSweep,
+	roadmap: FAirRoadmap, sweep: AirSweep,
 ): NavigationProvider {
 	const { WorldSpace, RegionRevision } = roadmap;
 	const points = roadmap.Points.map( ( point ) => (
@@ -84,3 +84,8 @@ export function CreateAirProvider(
 		return { State: missing ? "WaitingForData" : "Unreachable" };
 	};
 }
+
+/** @deprecated Use FAirLink. */
+export type { FAirLink as AirLink };
+/** @deprecated Use FAirRoadmap. */
+export type { FAirRoadmap as AirRoadmap };
