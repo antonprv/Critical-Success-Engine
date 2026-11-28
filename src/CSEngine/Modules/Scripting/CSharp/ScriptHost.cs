@@ -141,7 +141,7 @@ namespace CSEngine
 					new Vector3( (float)poses[ at + 1 ], (float)poses[ at + 2 ], (float)poses[ at + 3 ] ),
 					new Quaternion( (float)poses[ at + 4 ], (float)poses[ at + 5 ], (float)poses[ at + 6 ], (float)poses[ at + 7 ] ) );
 			}
-			RunHookInternal( hook, dt );
+			RunHookInternal( (EScriptHook)hook, dt );
 			Engine.Stream.Flush();
 			Bridge.Slots.GrowPoses( Engine.World.Entities.Count );
 			// (a grown area is elsewhere: TypeScript asks where once, not on every run)
@@ -198,10 +198,10 @@ namespace CSEngine
 				break;
 			case EScriptCommand.Lifecycle:
 				int target = reader.Int();
-				Lifecycle lifecycle = (Lifecycle)reader.Int();
+				EScriptLifecycle lifecycle = (EScriptLifecycle)reader.Int();
 				WithInternal( target, component =>
 				{
-					if ( lifecycle == Lifecycle.Awake )
+					if ( lifecycle == EScriptLifecycle.Awake )
 					{
 						component.Awake();
 					}
@@ -212,25 +212,25 @@ namespace CSEngine
 				} );
 				break;
 			case EScriptCommand.Hook:
-				Hook hook = (Hook)reader.Int();
+				EScriptHook hook = (EScriptHook)reader.Int();
 				RunHookInternal( hook, reader.Float() );
 				break;
 			case EScriptCommand.Event:
 				int listener = reader.Int();
-				OverlapEvent kind = (OverlapEvent)reader.Int();
+				EScriptOverlapEvent kind = (EScriptOverlapEvent)reader.Int();
 				int otherId = reader.Int();
 				CSEntity other = Engine.World.Get( otherId, reader.String() );
 				WithInternal( listener, component =>
 				{
 					switch ( kind )
 					{
-					case OverlapEvent.TriggerEnter:
+					case EScriptOverlapEvent.TriggerEnter:
 						component.OnTriggerEnter( other );
 						break;
-					case OverlapEvent.TriggerExit:
+					case EScriptOverlapEvent.TriggerExit:
 						component.OnTriggerExit( other );
 						break;
-					case OverlapEvent.CollisionEnter:
+					case EScriptOverlapEvent.CollisionEnter:
 						component.OnCollisionEnter( other );
 						break;
 					default:
@@ -334,7 +334,7 @@ namespace CSEngine
 			_order.Add( id );
 		}
 
-		private void RunHookInternal( Hook hook, float dt )
+		private void RunHookInternal( EScriptHook hook, float dt )
 		{
 			Engine.Time.Delta = dt;
 			// a copy: components may be destroyed (and created) by the hooks
@@ -348,13 +348,13 @@ namespace CSEngine
 				{
 					switch ( hook )
 					{
-					case Hook.InputUpdate:
+					case EScriptHook.InputUpdate:
 						component.OnInputUpdate( Engine.Input, dt );
 						break;
-					case Hook.Update:
+					case EScriptHook.Update:
 						component.Update( dt );
 						break;
-					case Hook.UIUpdate:
+					case EScriptHook.UIUpdate:
 						component.OnUIUpdate( dt );
 						break;
 					default:

@@ -42,26 +42,48 @@ namespace CSEngine
 		Time,
 	}
 
+	public enum EScriptLifecycle
+	{
+		Awake = 0,
+		Start = 1,
+	}
+
 	public enum Lifecycle
 	{
-		Awake,
-		Start,
+		Awake = (int)EScriptLifecycle.Awake,
+		Start = (int)EScriptLifecycle.Start,
+	}
+
+	public enum EScriptHook
+	{
+		InputUpdate = 0,
+		Update = 1,
+		UIUpdate = 2,
+		PhysicsUpdate = 3,
 	}
 
 	public enum Hook
 	{
-		InputUpdate,
-		Update,
-		UIUpdate,
-		PhysicsUpdate,
+		InputUpdate = (int)EScriptHook.InputUpdate,
+		Update = (int)EScriptHook.Update,
+		UIUpdate = (int)EScriptHook.UIUpdate,
+		PhysicsUpdate = (int)EScriptHook.PhysicsUpdate,
+	}
+
+	public enum EScriptOverlapEvent
+	{
+		TriggerEnter = 0,
+		TriggerExit = 1,
+		CollisionEnter = 2,
+		CollisionExit = 3,
 	}
 
 	public enum OverlapEvent
 	{
-		TriggerEnter,
-		TriggerExit,
-		CollisionEnter,
-		CollisionExit,
+		TriggerEnter = (int)EScriptOverlapEvent.TriggerEnter,
+		TriggerExit = (int)EScriptOverlapEvent.TriggerExit,
+		CollisionEnter = (int)EScriptOverlapEvent.CollisionEnter,
+		CollisionExit = (int)EScriptOverlapEvent.CollisionExit,
 	}
 
 	/// <summary>Numbers per transform record: entity, position (3), rotation (4).</summary>
