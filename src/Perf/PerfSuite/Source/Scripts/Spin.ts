@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { Quat } from "@cse/core/Engine/Math/Quat";
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
+import { FQuat } from "@cse/core/Engine/Math/Quat";
+import { FVec3 } from "@cse/core/Engine/Math/Vec3";
 
 /**
  * Turns its entity around the vertical axis (a kinematic paddle stirring the
@@ -18,7 +18,7 @@ export class Spin extends Component {
 	public override Update( dt: number ): void {
 		this._angle += this.Speed * dt;
 		this.Transform.Rotation.CopyFrom(
-			Quat.FromAxisAngle( Vec3.Up(), this._angle ),
+			FQuat.FromAxisAngle( FVec3.Up(), this._angle ),
 		);
 	}
 }

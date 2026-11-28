@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Component } from "@cse/core/Engine/Core/Component";
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
+import { FVec3 } from "@cse/core/Engine/Math/Vec3";
 import { FromCSharp, Implements } from "@cse/scripting";
 import { IClock, ICounter } from "../Contracts/Perf.contract.ts";
 
@@ -29,6 +29,6 @@ export class InteropLoad extends Component implements IClock {
 		for ( let i = 0; i < this.CallsPerFrame; i++ ) {
 			this._counter.Add( 1 );
 		}
-		this._counter.Echo( { Id: 1, At: new Vec3( 1, 2, 3 ), Name: "probe" } );
+		this._counter.Echo( { Id: 1, At: new FVec3( 1, 2, 3 ), Name: "probe" } );
 	}
 }

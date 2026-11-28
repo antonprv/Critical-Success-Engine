@@ -13,7 +13,7 @@ import { Shapes } from "@cse/core/Engine/Core/Shapes";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { SdfBody } from "@cse/core/Engine/Components/Sdf/SdfBody";
 import { LegacyToBlenderVector } from "@cse/core/Engine/Math/WorldBasis";
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
+import { FVec3 } from "@cse/core/Engine/Math/Vec3";
 import { ESdfOp, ESdfShape } from "@cse/sdf";
 
 /**
@@ -62,7 +62,7 @@ export class SdfCannon extends Component {
 
 	private FireInternal(): void {
 		const yaw = Math.sin( this.Fired++ * 0.9 ) * this.Sweep;
-		const velocity = new Vec3(
+		const velocity = new FVec3(
 			Math.sin( yaw ) * this.Speed,
 			Math.cos( yaw ) * this.Speed,
 			this.Lift,
@@ -106,12 +106,12 @@ export class Launch extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
-		const velocity = props["Velocity"] as Vec3 | undefined;
+		const velocity = props["Velocity"] as FVec3 | undefined;
 
 		return velocity
 			? {
 				...props,
-				Velocity: Vec3.FromTuple(
+				Velocity: FVec3.FromTuple(
 					LegacyToBlenderVector(
 						[velocity.X, velocity.Y, velocity.Z],
 					),
@@ -120,17 +120,17 @@ export class Launch extends Component {
 			: { ...props };
 	}
 
-	private readonly _velocity = new Vec3();
+	private readonly _velocity = new FVec3();
 
 	/**
 	 * Native Blender velocity; assignments copy data, preserving the live
 	 * vector.
 	 */
-	public get Velocity(): Vec3 {
+	public get Velocity(): FVec3 {
 		return this._velocity;
 	}
 
-	public set Velocity( value: Vec3 ) {
+	public set Velocity( value: FVec3 ) {
 		this._velocity.CopyFrom( value );
 	}
 

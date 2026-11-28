@@ -12,7 +12,7 @@ import { CSEntityPool } from "@cse/core/Engine/Core/EntityPool";
 import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
-import { Vec3 } from "@cse/core/Engine/Math/Vec3";
+import { FVec3 } from "@cse/core/Engine/Math/Vec3";
 import { Launch } from "./SdfCannon";
 
 /**
@@ -52,7 +52,7 @@ export class BallGun extends Component {
 	private FireInternal(): void {
 		// a little sideways each shot, so they don't follow one another's path
 		const side = Math.sin( this.Fired++ * 1.7 ) * 2;
-		const velocity = new Vec3( side, this.Speed, 0.5 );
+		const velocity = new FVec3( side, this.Speed, 0.5 );
 
 		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
 			ball.RequireComponent( Launch ).Velocity = velocity;
