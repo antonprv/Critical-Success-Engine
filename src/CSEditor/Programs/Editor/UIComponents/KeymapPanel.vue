@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, onBeforeUnmount, ref, watch } from "vue";
 import { HotkeyOf } from "@cse/ui";
-import { EditorCommands, PhysicalCode, ReadKeymap, type KeyBinding } from "../Source/EditorKeymap";
+import { EditorCommands, PhysicalCode, ReadKeymap, type FKeyBinding } from "../Source/EditorKeymap";
 
 /** Primary and spare editor shortcuts. The spare starts empty. Keys are the physical English names. */
 export default defineComponent({
@@ -11,7 +11,7 @@ export default defineComponent({
 	props: { value: { type: String, default: "{}", ui: "Keymap" } },
 	emits: ["change"],
 	setup(props, { emit }) {
-		const rows = ref<Record<string, KeyBinding>>(ReadKeymap(props.value));
+		const rows = ref<Record<string, FKeyBinding>>(ReadKeymap(props.value));
 		const armed = ref("");
 		watch(() => props.value, (text) => {
 			if (text === JSON.stringify(rows.value)) return;

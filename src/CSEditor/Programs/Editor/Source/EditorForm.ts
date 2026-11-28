@@ -41,7 +41,7 @@ import { OpenSceneDocument, WriteMapPreview, type SceneFile } from "../../../Mod
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
-import { DefaultKeymap, Pressed, ReadKeymap, type KeyBinding } from "./EditorKeymap";
+import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { ContinuousProbeBake } from "./ContinuousProbeBake";
@@ -142,7 +142,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _projectPlugins = new CSProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new CSEditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: FLayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
-	private _keymap: Record<string, KeyBinding> = DefaultKeymap();
+	private _keymap: Record<string, FKeyBinding> = DefaultKeymap();
 	private _contentDrawer = false;
 	private _drawerOverTool = false;
 	private _browserFolded = false;

@@ -3,7 +3,7 @@
 
 import { HotkeyOf, ParseHotkey } from "@cse/ui";
 
-export interface KeyBinding { Primary: string; Secondary: string; }
+export interface FKeyBinding { Primary: string; Secondary: string; }
 
 /** Editor commands that can be pressed. The spare binding starts empty. */
 export const EditorCommands: { Id: string; Label: string; Primary: string; }[] = [
@@ -26,7 +26,7 @@ export const EditorCommands: { Id: string; Label: string; Primary: string; }[] =
 	{ Id: "toggle-snap", Label: "Toggle snapping", Primary: "Shift+Tab" },
 ];
 
-export function DefaultKeymap(): Record<string, KeyBinding> {
+export function DefaultKeymap(): Record<string, FKeyBinding> {
 	return Object.fromEntries(EditorCommands.map((command) => [command.Id, { Primary: command.Primary, Secondary: "" }]));
 }
 
@@ -36,7 +36,7 @@ function Chord(value: unknown, fallback: string): string {
 }
 
 /** Keeps a saved map on the known commands. A missing spare stays empty. */
-export function ReadKeymap(raw: unknown): Record<string, KeyBinding> {
+export function ReadKeymap(raw: unknown): Record<string, FKeyBinding> {
 	const map = DefaultKeymap();
 	let parsed: unknown = raw;
 	if (typeof raw === "string" && raw) {
@@ -67,9 +67,12 @@ export function PhysicalCode(event: Pick<KeyboardEvent, "code" | "key">): string
 	return key;
 }
 
-export function Pressed(map: Record<string, KeyBinding>, id: string, event: KeyboardEvent): boolean {
+export function Pressed(map: Record<string, FKeyBinding>, id: string, event: KeyboardEvent): boolean {
 	const binding = map[id];
 	if (!binding) return false;
 	const chord = HotkeyOf({ key: event.key, code: PhysicalCode(event), ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey });
 	return chord === binding.Primary || (binding.Secondary !== "" && chord === binding.Secondary);
 }
+
+/** @deprecated Use FKeyBinding. */
+export type { FKeyBinding as KeyBinding };
