@@ -1,4 +1,4 @@
-import { Task, TaskCompletionSource } from "@cse/task";
+import { Task, CSTaskCompletionSource } from "@cse/task";
 import type { FMapDocument } from "./MapDocument";
 
 export interface FMapAsset {
@@ -23,7 +23,7 @@ export type FMapLoadReply = {
 
 interface FPendingMapLoad {
 	readonly mapId: string;
-	readonly completion: TaskCompletionSource<FMapDocument>;
+	readonly completion: CSTaskCompletionSource<FMapDocument>;
 	readonly timer: ReturnType<typeof setTimeout>;
 }
 
@@ -57,7 +57,7 @@ export class CSMapLoader {
 			return Task.FromError( new Error( `${ message } "${ name }"` ) );
 		}
 
-		const completion = new TaskCompletionSource<FMapDocument>();
+		const completion = new CSTaskCompletionSource<FMapDocument>();
 		const id = ++this._nextId;
 
 		try {

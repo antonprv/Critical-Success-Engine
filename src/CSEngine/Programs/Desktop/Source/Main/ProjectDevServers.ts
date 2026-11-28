@@ -4,7 +4,7 @@
 import type { ChildProcess, spawn } from "node:child_process";
 import { get } from "node:http";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
-import { TaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type Task } from "@cse/task";
 import { StopDevProcess } from "./Processes";
 
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
@@ -81,7 +81,7 @@ export class CSProjectDevServers {
 				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}`);
 			}
 			if (responds) return url;
-			const waited = new TaskCompletionSource();
+			const waited = new CSTaskCompletionSource();
 			setTimeout(() => waited.TrySetResult(), interval);
 			await waited.Task;
 		}
@@ -92,7 +92,7 @@ export class CSProjectDevServers {
 }
 
 function FreePort(): Task<number> {
-	const found = new TaskCompletionSource<number>();
+	const found = new CSTaskCompletionSource<number>();
 	const probe = createSocketServer();
 	probe.once("error", found.TrySetError.bind(found));
 	probe.listen(0, "127.0.0.1", () => {
@@ -103,7 +103,7 @@ function FreePort(): Task<number> {
 }
 
 function Responds(url: string): Task<boolean> {
-	const answered = new TaskCompletionSource<boolean>();
+	const answered = new CSTaskCompletionSource<boolean>();
 	const request = get(url, (response) => { response.resume(); answered.TrySetResult(response.statusCode! < 500); }); // a client response always has its status
 	request.once("error", () => answered.TrySetResult(false));
 	request.setTimeout(1000, () => { request.destroy(); answered.TrySetResult(false); });

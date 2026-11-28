@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Decode, Encode } from "@cse/datastream";
-import { Task, TaskCompletionSource } from "@cse/task";
+import { Task, CSTaskCompletionSource } from "@cse/task";
 /**
  * Where a project keeps what the player chose (settings, rebound controls), as
  * Unity's PlayerPrefs: JSON values by key, over the platform's storage. After
@@ -115,7 +115,7 @@ export class CSIndexedDbBackend implements IStorageBackend {
 			"readwrite",
 		);
 		change( transaction.objectStore( Store ) );
-		const done = new TaskCompletionSource();
+		const done = new CSTaskCompletionSource();
 		transaction.oncomplete = () => done.TrySetResult();
 		transaction.onabort = () => done.TrySetError(
 			transaction.error ?? new DOMException(
@@ -135,7 +135,7 @@ export class CSIndexedDbBackend implements IStorageBackend {
 				new Error( "not available here" ),
 			);
 		}
-		const opened = new TaskCompletionSource<IDBDatabase>();
+		const opened = new CSTaskCompletionSource<IDBDatabase>();
 		const open = this._factory.open( this._databaseName, 1 );
 		open.onupgradeneeded = () => open.result.createObjectStore( Store );
 		open.onsuccess = () => opened.TrySetResult( open.result );
@@ -153,7 +153,7 @@ function DecodeEntry( value: unknown ): FJsonValue {
 }
 
 function Request<T>( request: IDBRequest<T> ): Task<T> {
-	const done = new TaskCompletionSource<T>();
+	const done = new CSTaskCompletionSource<T>();
 	request.onsuccess = () => done.TrySetResult( request.result );
 	request.onerror = () => done.TrySetError( request.error );
 	return done.Task;

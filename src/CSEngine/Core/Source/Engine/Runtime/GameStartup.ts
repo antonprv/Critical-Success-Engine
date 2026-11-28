@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { TaskCompletionSource } from "@cse/task";
+import { CSTaskCompletionSource } from "@cse/task";
 import { CSLogger } from "../../Logging/Logger";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { CSSceneManager } from "../Scenes/SceneManager";
@@ -75,7 +75,7 @@ export class CSGameStartup {
 		this._requestWorkers( sceneId );
 		this._ui.LoadProgress( sceneId, "Starting renderer…", 0.1 );
 		if ( !this.bRenderReady ) {
-			const ready = new TaskCompletionSource();
+			const ready = new CSTaskCompletionSource();
 			this._renderReadyResolve = () => ready.TrySetResult();
 			await ready.Task;
 		}
@@ -86,7 +86,7 @@ export class CSGameStartup {
 			0.25,
 		);
 		if ( !this._physics.Ready && !this._physics.Failed ) {
-			const ready = new TaskCompletionSource();
+			const ready = new CSTaskCompletionSource();
 			this._physicsReadyResolve = () => ready.TrySetResult();
 
 			if ( !( await WithTimeout( ready.Task, 30_000 ) ) ) {

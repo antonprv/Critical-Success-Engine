@@ -7,7 +7,7 @@ import { UseControl } from "../Core/UseControl";
 import type { EDialogResult } from "./DialogResult";
 import type { FUiLayout } from "./Layout";
 import { CSUiDocument, type FUiDocumentOptions } from "./UiDocument";
-import { TaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type Task } from "@cse/task";
 
 export { EDialogResult, DialogResult, DialogResults } from "./DialogResult";
 
@@ -27,7 +27,7 @@ export class DialogService {
 	private _nextId = 1;
 
 	public ShowDialog(layout: FUiLayout, options: FUiDocumentOptions = {}): Task<EDialogResult> {
-		const closed = new TaskCompletionSource<EDialogResult>();
+		const closed = new CSTaskCompletionSource<EDialogResult>();
 		const document = new CSUiDocument(layout, { ...options, Dialogs: this });
 		const entry = this.PushInternal({ Document: document, MessageBox: null });
 		document.Events.On("closed", (result) => {
@@ -39,7 +39,7 @@ export class DialogService {
 	}
 
 	public MessageBox(text: string, title = "", buttons = EMessageBoxButtons.Ok, icon = EMessageBoxIcon.None): Task<EMessageBoxResult> {
-		const closed = new TaskCompletionSource<EMessageBoxResult>();
+		const closed = new CSTaskCompletionSource<EMessageBoxResult>();
 		const box = UseControl(new CSMessageBoxController({ Text: text, Title: title, Buttons: buttons, Icon: icon }));
 		const entry = this.PushInternal({ Document: null, MessageBox: box });
 		box.Events.On("close", (result) => {

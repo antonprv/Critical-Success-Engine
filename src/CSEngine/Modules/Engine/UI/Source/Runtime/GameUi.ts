@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, TaskCompletionSource } from "@cse/task";
+import { Task, CSTaskCompletionSource } from "@cse/task";
 import { CSEventHub } from "../Core/EventHub";
 import type { GraphValue } from "../Documents/Graph";
 import type { JsonValue } from "../Documents/Json";
@@ -50,7 +50,8 @@ export class GameUi {
 	public readonly Events = new CSEventHub<{ error: [message: string]; }>();
 	private readonly _handlers = new Map<string, Set<(...args: unknown[]) => void>>();
 	private readonly _variables = new Map<string, GraphValue>();
-	private readonly _replies = new Map<number, TaskCompletionSource<FDialogOutcome>>();
+	private readonly _replies =
+		new Map<number, CSTaskCompletionSource<FDialogOutcome>>();
 	private _nextRequest = 1;
 
 	public constructor(private readonly _channels: UiChannels) {
@@ -93,7 +94,7 @@ export class GameUi {
 
 	private AskInternal(op: "dialog" | "bottom-sheet", options: FQuasarOptions): Task<FDialogOutcome> {
 		const request = this._nextRequest++;
-		const reply = new TaskCompletionSource<FDialogOutcome>();
+		const reply = new CSTaskCompletionSource<FDialogOutcome>();
 		this._replies.set(request, reply);
 		this.PostInternal({ op, request, options });
 		return reply.Task;

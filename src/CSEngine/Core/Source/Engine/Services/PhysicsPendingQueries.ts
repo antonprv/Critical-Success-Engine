@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { TaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type Task } from "@cse/task";
 import type { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	FPhysicsQueryResult,
@@ -16,7 +16,7 @@ import {
 interface FPendingQuery {
 	type: EPhysQueryType;
 	legacy: boolean;
-	source: TaskCompletionSource<FPhysicsQueryResult>;
+	source: CSTaskCompletionSource<FPhysicsQueryResult>;
 }
 
 /** Tracks query IDs across world resets and matches answers to callers. */
@@ -61,7 +61,7 @@ export class CSPhysicsPendingQueries {
 		legacy = false,
 	): [number, Task<T>] {
 		const queryId = this._nextQueryId++;
-		const source = new TaskCompletionSource<FPhysicsQueryResult>();
+		const source = new CSTaskCompletionSource<FPhysicsQueryResult>();
 
 		this._queries.set( queryId, { type, source, legacy } );
 		return [queryId, source.Task as unknown as Task<T>];

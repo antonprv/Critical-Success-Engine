@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { spawn as Spawn } from "node:child_process";
-import { TaskCompletionSource, type Task } from "@cse/task";
+import { CSTaskCompletionSource, type Task } from "@cse/task";
 import { Pnpm } from "./ProjectDevServers";
 
 /** Runs `pnpm <args>` in the Core (or `cwd`); fails with the end of its output. */
 export function RunBuildCommand(
 	spawn: typeof Spawn, args: string[], env: Record<string, string>, cwd: string,
 ): Task {
-	const exited = new TaskCompletionSource();
+	const exited = new CSTaskCompletionSource();
 	const child = spawn(Pnpm, args, {
 		cwd, env: { ...process.env, ...env },
 		stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32",

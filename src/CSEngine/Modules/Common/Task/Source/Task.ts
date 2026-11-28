@@ -23,7 +23,7 @@ export const enum ETaskStatus {
 export { ETaskStatus as TaskStatus };
 
 /** What a canceled task rejects with. */
-export class OperationCanceledError extends Error {
+export class CSOperationCanceledError extends Error {
 	public constructor( message = "The operation was canceled" ) {
 		super( message );
 		this.name = "OperationCanceledError";
@@ -241,7 +241,7 @@ export class Task<T = void> implements Promise<T> {
 		task.Settle(
 			ETaskStatus.Canceled,
 			undefined,
-			new OperationCanceledError(),
+			new CSOperationCanceledError(),
 		);
 		return task;
 	}
@@ -310,7 +310,7 @@ export class Task<T = void> implements Promise<T> {
 
 	/** Completes on the loop's next frame. */
 	public static NextFrame(
-		token: CancellationToken = CancellationToken.None,
+		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( 1, 0, token );
@@ -319,7 +319,7 @@ export class Task<T = void> implements Promise<T> {
 	/** Completes after `frames` of the loop's frames (0: now). */
 	public static DelayFrames(
 		frames: number,
-		token: CancellationToken = CancellationToken.None,
+		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( frames, 0, token );
@@ -328,7 +328,7 @@ export class Task<T = void> implements Promise<T> {
 	/** Completes after `seconds` of the loop's (game) time (0: now). */
 	public static Delay(
 		seconds: number,
-		token: CancellationToken = CancellationToken.None,
+		token: CSCancellationToken = CSCancellationToken.None,
 		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( 0, seconds, token );
@@ -346,9 +346,9 @@ export interface Disposable {
  * Asks an operation to stop; it says whether it was asked, and runs what
  * registered when it is.
  */
-export class CancellationToken {
+export class CSCancellationToken {
 	/** A token never canceled. */
-	public static readonly None = new CancellationToken();
+	public static readonly None = new CSCancellationToken();
 
 	private _canceled = false;
 
@@ -360,7 +360,7 @@ export class CancellationToken {
 
 	public ThrowIfCancellationRequested(): void {
 		if ( this._canceled ) {
-			throw new OperationCanceledError();
+			throw new CSOperationCanceledError();
 		}
 	}
 
@@ -397,8 +397,8 @@ export class CancellationToken {
 	}
 }
 
-export class CancellationTokenSource {
-	public readonly Token = new CancellationToken();
+export class CSCancellationTokenSource {
+	public readonly Token = new CSCancellationToken();
 
 	public Cancel(): void {
 		this.Token.CancelFromSource();
@@ -409,7 +409,7 @@ export class CancellationTokenSource {
  * Makes a task and completes it from outside (what
  * `new Promise( ( resolve, reject ) => ... )` does).
  */
-export class TaskCompletionSource<T = void> {
+export class CSTaskCompletionSource<T = void> {
 	public readonly Task = new Task<T>();
 
 	private readonly _registration: Disposable | null = null;
@@ -417,8 +417,10 @@ export class TaskCompletionSource<T = void> {
 	/**
 	 * A token that, when canceled, cancels the task (if it is still pending).
 	 */
-	public constructor( token: CancellationToken = CancellationToken.None ) {
-		if ( token !== CancellationToken.None ) {
+	public constructor(
+		token: CSCancellationToken = CSCancellationToken.None,
+	) {
+		if ( token !== CSCancellationToken.None ) {
 			this._registration = token.Register( () => this.TrySetCanceled() );
 		}
 	}
@@ -440,7 +442,7 @@ export class TaskCompletionSource<T = void> {
 			this.Task.Settle(
 				ETaskStatus.Canceled,
 				undefined,
-				new OperationCanceledError(),
+				new CSOperationCanceledError(),
 			),
 		);
 	}
@@ -456,7 +458,7 @@ export class TaskCompletionSource<T = void> {
 interface Waiter {
 	Frame: number;
 	Time: number;
-	Source: TaskCompletionSource;
+	Source: CSTaskCompletionSource;
 }
 
 /**
@@ -520,9 +522,9 @@ export class CSPlayerLoop {
 	public Wait(
 		frames: number,
 		seconds: number,
-		token: CancellationToken,
+		token: CSCancellationToken,
 	): Task {
-		const source = new TaskCompletionSource( token );
+		const source = new CSTaskCompletionSource( token );
 
 		if ( !source.Task.IsCompleted ) {
 			if ( frames <= 0 && seconds <= 0 ) {
@@ -544,3 +546,15 @@ export class CSPlayerLoop {
 
 /** @deprecated Use CSPlayerLoop. */
 export { CSPlayerLoop as PlayerLoop };
+
+/** @deprecated Use CSTaskCompletionSource. */
+export { CSTaskCompletionSource as TaskCompletionSource };
+
+/** @deprecated Use CSCancellationToken. */
+export { CSCancellationToken as CancellationToken };
+
+/** @deprecated Use CSCancellationTokenSource. */
+export { CSCancellationTokenSource as CancellationTokenSource };
+
+/** @deprecated Use CSOperationCanceledError. */
+export { CSOperationCanceledError as OperationCanceledError };

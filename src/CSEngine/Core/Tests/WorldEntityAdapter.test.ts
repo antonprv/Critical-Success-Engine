@@ -19,7 +19,7 @@ import {
 	type WorldInstancePreparer,
 } from "../../Modules/Engine/WorldRuntime/Source/Index.ts";
 import { MakeWorld } from "./helpers";
-import { Task, TaskCompletionSource } from "@cse/task";
+import { Task, CSTaskCompletionSource } from "@cse/task";
 import {
 	CreateNativeWorldCollisionPreparer,
 	CreateWorldCollisionPreparer,
@@ -35,7 +35,7 @@ it(
 		const { runtime: fixture } = Fixture(
 			{ id: "house", name: "House", description: "", entities: [] },
 		);
-		const ready = new TaskCompletionSource();
+		const ready = new CSTaskCompletionSource();
 		const bodies = new Set( [999] );
 		const runtime = new WorldRuntime(
 			fixture.catalog,

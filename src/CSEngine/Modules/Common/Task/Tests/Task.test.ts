@@ -3,14 +3,32 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
-	CancellationToken, CancellationTokenSource, OperationCanceledError,
-	CSPlayerLoop, PlayerLoop, Task, TaskCompletionSource, ETaskStatus,
+	CSCancellationToken, CSCancellationTokenSource, CSOperationCanceledError,
+	CSPlayerLoop, CSTaskCompletionSource, ETaskStatus, PlayerLoop, Task,
+	CancellationToken as LegacyCancellationToken,
+	CancellationTokenSource as LegacyCancellationTokenSource,
+	OperationCanceledError as LegacyOperationCanceledError,
+	TaskCompletionSource as LegacyTaskCompletionSource,
 	TaskStatus as LegacyTaskStatus,
 } from "../Source/Index.ts";
 
 it( "uses the canonical name for the frame clock", () => {
 	expect( PlayerLoop ).toBe( CSPlayerLoop );
 	expect( CSPlayerLoop.name ).toBe( "CSPlayerLoop" );
+} );
+
+it( "uses canonical names for task completion and cancellation", () => {
+	expect( LegacyTaskCompletionSource ).toBe( CSTaskCompletionSource );
+	expect( LegacyCancellationToken ).toBe( CSCancellationToken );
+	expect( LegacyCancellationTokenSource ).toBe( CSCancellationTokenSource );
+	expect( LegacyOperationCanceledError ).toBe( CSOperationCanceledError );
+	expect( CSTaskCompletionSource.name ).toBe( "CSTaskCompletionSource" );
+	expect( CSCancellationToken.name ).toBe( "CSCancellationToken" );
+	expect( CSCancellationTokenSource.name )
+		.toBe( "CSCancellationTokenSource" );
+	expect( CSOperationCanceledError.name ).toBe( "CSOperationCanceledError" );
+	expect( new CSOperationCanceledError().name )
+		.toBe( "OperationCanceledError" );
 } );
 
 it( "exports the canonical task status with the established alias", () => {
@@ -33,7 +51,7 @@ describe( "Task: a Promise to everything that expects one", () => {
 			ETaskStatus.Succeeded, 42, undefined,
 		);
 
-		const source = new CancellationTokenSource();
+		const source = new CSCancellationTokenSource();
 		const cancel = vi.spyOn( source.Token, "_Cancel" );
 		source.Cancel();
 		expect( cancel ).toHaveBeenCalledTimes( 1 );
@@ -43,7 +61,7 @@ describe( "Task: a Promise to everything that expects one", () => {
 		"is awaited, and a Promise API takes it (all, race, resolve, then "
 			+ "chains)",
 		async () => {
-			const source = new TaskCompletionSource<number>();
+			const source = new CSTaskCompletionSource<number>();
 			setTimeout( () => source.TrySetResult( 41 ), 0 );
 			expect( await source.Task ).toBe( 41 );
 
@@ -115,7 +133,7 @@ describe( "Task: what a Promise can't do", () => {
 		"continuations run as soon as it completes, synchronously - no "
 			+ "microtask",
 		() => {
-			const source = new TaskCompletionSource<string>();
+			const source = new CSTaskCompletionSource<string>();
 			const got: string[] = [];
 			source.Task.OnCompleted(
 				( task ) => got.push( `first ${ task.Result }` ),
@@ -138,7 +156,7 @@ describe( "Task: what a Promise can't do", () => {
 	);
 
 	it( "tells its state, its result and its error without awaiting", () => {
-		const source = new TaskCompletionSource<number>();
+		const source = new CSTaskCompletionSource<number>();
 		expect( source.Task.Status ).toBe( ETaskStatus.Pending );
 		expect( source.Task.IsCompleted ).toBe( false );
 		expect( () => source.Task.Result ).toThrow( "not completed" );
@@ -168,7 +186,7 @@ describe( "Task: what a Promise can't do", () => {
 				[Task.FromResult( 1 ), Task.FromError( new Error( "one" ) )],
 			),
 		).rejects.toThrow( "one" );
-		const slow = new TaskCompletionSource<string>();
+		const slow = new CSTaskCompletionSource<string>();
 		expect( await Task.WhenAny( [slow.Task, Task.FromResult( "fast" )] ) )
 			.toBe( "fast" );
 		await expect(
@@ -183,7 +201,7 @@ describe( "cancellation", () => {
 		"a token says when it is canceled, runs what registered, once; a "
 			+ "canceled task rejects with OperationCanceledError",
 		async () => {
-			const tokens = new CancellationTokenSource();
+			const tokens = new CSCancellationTokenSource();
 			const token = tokens.Token;
 			const heard = vi.fn();
 			const registration = token.Register( heard );
@@ -198,17 +216,17 @@ describe( "cancellation", () => {
 			registration.Dispose();
 			expect( token.IsCancellationRequested ).toBe( true );
 			expect( () => token.ThrowIfCancellationRequested() )
-				.toThrow( OperationCanceledError );
+				.toThrow( CSOperationCanceledError );
 			// registering after the fact runs at once
 			const late = vi.fn();
 			token.Register( late ).Dispose();
 			expect( late ).toHaveBeenCalled();
 
-			const source = new TaskCompletionSource<number>( token );
+			const source = new CSTaskCompletionSource<number>( token );
 			expect( source.Task.Status ).toBe( ETaskStatus.Canceled );
 			await expect( source.Task ).rejects
-				.toBeInstanceOf( OperationCanceledError );
-			expect( CancellationToken.None.IsCancellationRequested )
+				.toBeInstanceOf( CSOperationCanceledError );
+			expect( CSCancellationToken.None.IsCancellationRequested )
 				.toBe( false );
 			expect( Task.FromCanceled().Status ).toBe( ETaskStatus.Canceled );
 			Task.FromCanceled().catch( () => {
@@ -220,12 +238,12 @@ describe( "cancellation", () => {
 		"a source canceled while pending cancels its task; TrySetCanceled says "
 			+ "if it did",
 		async () => {
-			const tokens = new CancellationTokenSource();
-			const source = new TaskCompletionSource<number>( tokens.Token );
+			const tokens = new CSCancellationTokenSource();
+			const source = new CSTaskCompletionSource<number>( tokens.Token );
 			tokens.Cancel();
 			await expect( source.Task ).rejects.toThrow( "canceled" );
 			expect( source.TrySetCanceled() ).toBe( false );
-			const plain = new TaskCompletionSource<number>();
+			const plain = new CSTaskCompletionSource<number>();
 			expect( plain.TrySetCanceled() ).toBe( true );
 			plain.Task.catch( () => {
 			} );
@@ -239,10 +257,10 @@ describe( "the player loop: waiting in frames and game time", () => {
 			+ "game seconds",
 		() => {
 			const loop = new CSPlayerLoop();
-			const next = Task.NextFrame( CancellationToken.None, loop );
-			const three = Task.DelayFrames( 3, CancellationToken.None, loop );
-			const second = Task.Delay( 1, CancellationToken.None, loop );
-			const now = Task.DelayFrames( 0, CancellationToken.None, loop );
+			const next = Task.NextFrame( CSCancellationToken.None, loop );
+			const three = Task.DelayFrames( 3, CSCancellationToken.None, loop );
+			const second = Task.Delay( 1, CSCancellationToken.None, loop );
+			const now = Task.DelayFrames( 0, CSCancellationToken.None, loop );
 			expect( now.IsCompleted ).toBe( true );
 			expect( loop.Pending ).toBe( 3 );
 			loop.Tick( 0.4 );
@@ -263,12 +281,12 @@ describe( "the player loop: waiting in frames and game time", () => {
 			+ "wait for the next",
 		async () => {
 			const loop = new CSPlayerLoop();
-			const tokens = new CancellationTokenSource();
+			const tokens = new CSCancellationTokenSource();
 			const wait = Task.Delay( 10, tokens.Token, loop );
 			let chained: Task | null = null;
-			const first = Task.NextFrame( CancellationToken.None, loop );
+			const first = Task.NextFrame( CSCancellationToken.None, loop );
 			first.OnCompleted( () => {
-				chained = Task.NextFrame( CancellationToken.None, loop );
+				chained = Task.NextFrame( CSCancellationToken.None, loop );
 			} );
 			loop.Tick( 0.1 );
 			expect( chained!.IsCompleted ).toBe( false );
@@ -276,7 +294,7 @@ describe( "the player loop: waiting in frames and game time", () => {
 			expect( chained!.IsCompleted ).toBe( true );
 			tokens.Cancel();
 			await expect( wait ).rejects
-				.toBeInstanceOf( OperationCanceledError );
+				.toBeInstanceOf( CSOperationCanceledError );
 			// the canceled wait doesn't count, though it is still listed
 			expect( loop.Pending ).toBe( 0 );
 			loop.Tick( 20 );

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Task, TaskCompletionSource } from "@cse/task";
+import { Task, CSTaskCompletionSource } from "@cse/task";
 
 import { CSLogger } from "../../Logging/Logger";
 import { Trace } from "../Diagnostics/Trace";
@@ -380,7 +380,7 @@ export { CSSceneManager as SceneManager };
  * of synchronous work.
  */
 function Yield(): Task {
-	const source = new TaskCompletionSource();
+	const source = new CSTaskCompletionSource();
 	setTimeout( () => source.TrySetResult(), 0 );
 	return source.Task;
 }

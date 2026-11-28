@@ -1,4 +1,4 @@
-import { TaskCompletionSource } from "@cse/task";
+import { CSTaskCompletionSource } from "@cse/task";
 import { ParseSkin, type Skin, type SkinSprite } from "@cse/ui";
 
 export async function ReadDesignerSkin(file: File): Promise<Skin> {
@@ -13,7 +13,7 @@ export function BuildDesignerSkinDownload(skin: Skin): {
 
 export async function ReadDesignerSkinSprite(file: File, current?: SkinSprite): Promise<SkinSprite> {
 	const base: SkinSprite = current ?? { Image: "", Slice: [8, 8, 8, 8] };
-	const read = new TaskCompletionSource<string>();
+	const read = new CSTaskCompletionSource<string>();
 	const reader = new FileReader();
 	reader.onload = () => read.TrySetResult(reader.result as string);
 	reader.readAsDataURL(file);
