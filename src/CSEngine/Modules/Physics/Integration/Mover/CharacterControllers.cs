@@ -56,7 +56,7 @@ namespace Physics
 		public uint Layer;
 		public uint Mask;
 		public CharacterMoveOptions Options;
-		public MovementPreset Preset;
+		public EMovementPreset Preset;
 		public MovementProfile Profile;
 
 		/// <summary>The Doom 3 preset's jump, in inches.</summary>

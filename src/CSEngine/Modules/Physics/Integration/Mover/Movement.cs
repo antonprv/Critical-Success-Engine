@@ -9,14 +9,14 @@ using System.Numerics;
 namespace Physics
 {
 	/// <summary>Ready-made trait lists of a character's movement (the same five as the TypeScript MoverComponent).</summary>
-	public enum MovementPreset
+	public enum EMovementPreset
 	{
-		Custom,
-		Quake,
-		Realistic,
-		Hybrid,
-		Doom3,
-		QuakeStrafeDoom2016,
+		Custom = 0,
+		Quake = 1,
+		Realistic = 2,
+		Hybrid = 3,
+		Doom3 = 4,
+		QuakeStrafeDoom2016 = 5,
 	}
 
 	/// <summary>The tunables every preset reads (the TypeScript IMovementProfile).</summary>
@@ -128,25 +128,25 @@ namespace Physics
 	public static class MovementPresets
 	{
 		/// <summary>The traits of <paramref name="preset"/> (none for Custom: the caller brings its own).</summary>
-		public static IMovementTrait[] Build( MovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
+		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
-			MovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new GravityTrait() ],
-			MovementPreset.Hybrid => [ new GravityTrait(), new JumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			MovementPreset.Quake => [ new GravityTrait(), new JumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
-			MovementPreset.QuakeStrafeDoom2016 => [ new GravityTrait(), new JumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
-			MovementPreset.Realistic => [ new GravityTrait(), new JumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new GravityTrait() ],
+			EMovementPreset.Hybrid => [ new GravityTrait(), new JumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Quake => [ new GravityTrait(), new JumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
+			EMovementPreset.QuakeStrafeDoom2016 => [ new GravityTrait(), new JumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
+			EMovementPreset.Realistic => [ new GravityTrait(), new JumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
 		};
 
 		/// <summary>The preset's own defaults over <paramref name="profile"/> (the TypeScript SetDefaultProfile).</summary>
-		public static void SetDefaultProfile( MovementPreset preset, ref MovementProfile profile )
+		public static void SetDefaultProfile( EMovementPreset preset, ref MovementProfile profile )
 		{
 			switch ( preset )
 			{
-			case MovementPreset.Doom3:
+			case EMovementPreset.Doom3:
 				profile.MaxSpeed = 76 * Doom3Constants.InchesToMeters;
 				break;
-			case MovementPreset.Hybrid:
+			case EMovementPreset.Hybrid:
 				profile.GroundAcceleration = 14;
 				profile.MaxSpeed = 6;
 				profile.AirMaxSpeed = 5;
@@ -155,7 +155,7 @@ namespace Physics
 				profile.JumpBufferTime = 0.15f;
 				profile.CoyoteTime = 0.15f;
 				break;
-			case MovementPreset.Quake:
+			case EMovementPreset.Quake:
 				profile.GroundAcceleration = 25;
 				profile.MaxSpeed = 7;
 				profile.AirAcceleration = 10;
@@ -164,7 +164,7 @@ namespace Physics
 				profile.JumpBufferTime = 0.12f;
 				profile.CoyoteTime = 0.12f;
 				break;
-			case MovementPreset.QuakeStrafeDoom2016:
+			case EMovementPreset.QuakeStrafeDoom2016:
 				profile.MaxSpeed = 7;
 				profile.AirAcceleration = 6;
 				profile.AirMaxSpeed = 9;
@@ -172,7 +172,7 @@ namespace Physics
 				profile.JumpBufferTime = 0.12f;
 				profile.CoyoteTime = 0.12f;
 				break;
-			case MovementPreset.Realistic:
+			case EMovementPreset.Realistic:
 				profile.GroundAcceleration = 20;
 				profile.MaxSpeed = 5;
 				profile.GroundFriction = 10;

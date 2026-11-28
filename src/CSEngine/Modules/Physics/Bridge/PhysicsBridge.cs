@@ -612,7 +612,7 @@ namespace Physics.Wasm
 		}
 
 		/// <summary>
-		/// Makes a kinematic capsule body a character moved inside the step: its preset's traits (MovementPreset, not
+		/// Makes a kinematic capsule body a character moved inside the step: its preset's traits (EMovementPreset, not
 		/// Custom) turn its intent into a velocity each step, then the mover moves it. Called again, it changes the setup.
 		/// </summary>
 		[SupportedOSPlatform( "browser" )]
@@ -639,7 +639,7 @@ namespace Physics.Wasm
 				Layer = (uint)layer,
 				Mask = (uint)mask,
 				Options = new CharacterMoveOptions( maxSlideIterations, (float)skinWidth, (float)maxFloorAngleDegrees, (float)floorProbeDistance ),
-				Preset = (MovementPreset)preset,
+				Preset = (EMovementPreset)preset,
 				Profile = new MovementProfile
 				{
 					GroundAcceleration = (float)groundAcceleration,
