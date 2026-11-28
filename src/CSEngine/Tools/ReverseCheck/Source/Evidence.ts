@@ -15,7 +15,7 @@ export interface FJsRecovery {
 	Exports: Set<string>;
 }
 
-type Node = Record<string, unknown>;
+type FReaEvidenceNode = Record<string, unknown>;
 
 const Text = ( value: unknown ): string | null => ( typeof value === "string" && value !== "" ? value : null );
 
@@ -34,12 +34,12 @@ export function ReadJsEvidence( evidence: unknown ): FJsRecovery {
 		if ( value === null || typeof value !== "object" ) {
 			continue;
 		}
-		const node = value as Node;
-		const properties = ( node["properties"] ?? {} ) as Node;
+		const node = value as FReaEvidenceNode;
+		const properties = ( node["properties"] ?? {} ) as FReaEvidenceNode;
 
 		switch ( node["kind"] ) {
 			case "javascript-asset":
-				for ( const observation of ( node["observations"] ?? [] ) as Node[] ) {
+				for ( const observation of ( node["observations"] ?? [] ) as FReaEvidenceNode[] ) {
 					const path = Text( observation["label"] )!;
 
 					recovery.Files.push( path );
@@ -53,7 +53,7 @@ export function ReadJsEvidence( evidence: unknown ): FJsRecovery {
 			case "parameter": {
 				const name = Text( properties["name"] ) ?? Text( node["label"] );
 				// a class's method is a property: its name stays, by design
-				const method = String( ( node["identity"] as Node | undefined )?.["role_key"] ?? "" ).includes( ":method:" );
+				const method = String( ( node["identity"] as FReaEvidenceNode | undefined )?.["role_key"] ?? "" ).includes( ":method:" );
 
 				if ( name ) {
 					( method ? recovery.Properties : recovery.Declared ).add( name );
@@ -90,12 +90,12 @@ export interface FManagedMethod { Type: string; Name: string; IlBytes: number; }
 
 /** The methods of an assembly (inspect-managed-members' Evidence) with how much IL each still has. */
 export function ReadManagedEvidence( evidence: unknown ): FManagedMethod[] {
-	const result = ( evidence as { normalized_result: { methods: Node[]; }; } ).normalized_result;
+	const result = ( evidence as { normalized_result: { methods: FReaEvidenceNode[]; }; } ).normalized_result;
 
 	return result.methods.map( ( method ) => ( {
 		Type: Text( method["declaring_type"] ) ?? "",
 		Name: Text( method["name"] ) ?? "",
-		IlBytes: Number( ( method["body"] as Node | null )?.["il_size"] ?? 0 ),
+		IlBytes: Number( ( method["body"] as FReaEvidenceNode | null )?.["il_size"] ?? 0 ),
 	} ) );
 }
 

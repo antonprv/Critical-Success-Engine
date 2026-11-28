@@ -87,7 +87,7 @@ export function WebcilPayload( file: Uint8Array ): Uint8Array {
 	return payload;
 }
 
-interface Section { VirtualSize: number; VirtualAddress: number; RawSize: number; RawPointer: number; }
+interface FWebcilSection { VirtualSize: number; VirtualAddress: number; RawSize: number; RawPointer: number; }
 
 /** The PE file (a DLL, PE32) a Webcil payload was made from: its sections, CLI header and debug directory. */
 export function WebcilToPe( file: Uint8Array ): Uint8Array {
@@ -96,7 +96,7 @@ export function WebcilToPe( file: Uint8Array ): Uint8Array {
 	const count = header.getUint16( 8, true );
 	const cli = [header.getUint32( 12, true ), header.getUint32( 16, true )] as const;
 	const debug = [header.getUint32( 20, true ), header.getUint32( 24, true )] as const;
-	const sections: Section[] = [];
+	const sections: FWebcilSection[] = [];
 
 	for ( let i = 0; i < count; i++ ) {
 		const at = 28 + i * 16;
