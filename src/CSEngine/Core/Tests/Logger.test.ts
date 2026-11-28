@@ -21,6 +21,11 @@ afterEach( () => {
 } );
 
 describe( "Logger", () => {
+	it( "preserves the legacy logger constructor", async () => {
+		const api = await import( "../Source/Logging/Logger" );
+		expect( api.Logger ).toBe( api.CSLogger );
+	} );
+
 	it( "writes to the matching console method, tagged with the caller", () => {
 		const log = SilenceConsole();
 		Logger.LogDebug( "d" );

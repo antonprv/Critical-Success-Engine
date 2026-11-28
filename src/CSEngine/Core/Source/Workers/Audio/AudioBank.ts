@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { ESoundType as SoundKind } from "../Common/CommonEnums";
 import type { FResolvedSound } from "../Protocol/AudioProtocol";
 import { WorkerScope } from "../Common/WorkerScope";
@@ -75,7 +75,7 @@ export class CSAudioBank {
 		const url = this._soundUrls[soundId];
 
 		if ( !url ) {
-			Logger.LogWarning(
+			CSLogger.LogWarning(
 				`[AudioBank] no URL registered for sound "${ soundId }" - add `
 					+ "it "
 					+ "to _soundUrls.",
@@ -112,7 +112,7 @@ export class CSAudioBank {
 			this._pcmCache.set( soundId, resolved );
 			return resolved;
 		} catch ( error ) {
-			Logger.LogWarning(
+			CSLogger.LogWarning(
 				"[AudioBank] in-worker decode unavailable/failed for "
 					+ `"${ soundId }", falling back to main-thread `
 					+ `decode: ${ String( error ) }`,

@@ -4,7 +4,7 @@
 import { reactive, watch } from "vue";
 import { PlaceDock, type DockZone } from "./DockTree";
 import { CSSplitController, SplitWeights } from "../Controls/SplitController";
-import { Logger } from "../../../../../Core/Source/Logging/Logger";
+import { CSLogger } from "../../../../../Core/Source/Logging/Logger";
 import type { CSButtonController } from "../Controls/ButtonController";
 import type { CSWindowController } from "../Controls/WindowController";
 import { CSCancelableEvent, CSEventHub } from "../Core/EventHub";
@@ -440,7 +440,7 @@ export class UiDocument {
 	/** Closes a window with a result; the document closes only when it is the main window. */
 	public CloseWindow(window: string, result: EDialogResult | undefined): boolean {
 		if (result === undefined) {
-			Logger.LogError(`Error: ${window} closed with undefined dialog result`);
+			CSLogger.LogError(`Error: ${window} closed with undefined dialog result`);
 			return false;
 		}
 

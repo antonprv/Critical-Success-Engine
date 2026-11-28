@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
 import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { CSPhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
@@ -47,7 +47,7 @@ function LoadBridge(): Promise<IPhysicsBridgeExports> {
 }
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 
 // Fixed-timestep loop with an accumulator: the callback may fire late or in
 // bursts (setInterval drifts under load), but the simulation is always advanced
@@ -228,7 +228,7 @@ function StepOnce( simulation: CSPhysicsWorldBridge ): void {
 		Post( message, transfer );
 	} catch ( error ) {
 		renderSnapshots?.Fail();
-		Logger.LogException(
+		CSLogger.LogException(
 			error,
 			"[PhysicsWorker] step failed - stopping the simulation:",
 		);
@@ -322,7 +322,7 @@ function InitializeWorld(
 	}
 
 	const watchdog = setTimeout(
-		() => Logger.LogError(
+		() => CSLogger.LogError(
 			"[PhysicsWorker] PhysicsBridge still not loaded after 15 s - "
 				+ "dotnet.create() is hanging.",
 		),
@@ -360,7 +360,7 @@ function InitializeWorld(
 			// Deliberately non-fatal: lets render/game-logic/audio/ui keep
 			// working (e.g. for pure-visual iteration) before the physics wasm
 			// has been built even once. See PhysicsWasmLoader.ts.
-			Logger.LogException(
+			CSLogger.LogException(
 				error,
 				"[PhysicsWorker] failed to load PhysicsBridge wasm module - "
 					+ "physics is disabled this session.",

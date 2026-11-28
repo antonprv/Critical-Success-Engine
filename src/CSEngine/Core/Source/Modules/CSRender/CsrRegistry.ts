@@ -16,7 +16,7 @@ import { DoubleSide, type Material, type Texture } from "three/webgpu";
 import type {
 	PhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
 import type {
 	FMeshDescriptor, FSurfaceLightmap,
@@ -539,7 +539,7 @@ export class CsrRegistry implements IWorkerRegistry {
 					}
 				} catch ( error ) {
 					this.Remove( id );
-					Logger.LogError(
+					CSLogger.LogError(
 						`[CSRender] the model ${ url } could not `
 							+ `spawn: ${ String( error ) }`,
 					);
@@ -554,7 +554,7 @@ export class CsrRegistry implements IWorkerRegistry {
 				apply();
 			}
 		}, ( error: Error ) => {
-			Logger.LogError(
+			CSLogger.LogError(
 				`[CSRender] the model ${ url } did not `
 					+ `load: ${ error.message }`,
 			);
@@ -667,7 +667,7 @@ export class CsrRegistry implements IWorkerRegistry {
 			} )
 				.catch( ( error: unknown ) => {
 					if ( !controller.signal.aborted ) {
-						Logger.LogError( `[BakedLighting] ${ String( error ) }` );
+						CSLogger.LogError( `[BakedLighting] ${ String( error ) }` );
 					}
 				} );
 		} );

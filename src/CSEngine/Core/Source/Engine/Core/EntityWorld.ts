@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { Quat } from "../Math/Quat";
 import { Vec3 } from "../Math/Vec3";
 import type { CSInputService } from "../Services/InputService";
@@ -244,7 +244,7 @@ export class CSEntityWorld {
 			try {
 				container.Inject( component );
 			} catch ( error ) {
-				Logger.LogException(
+				CSLogger.LogException(
 					error,
 					`[DI] ${ component.constructor.name } on `
 						+ `"${ component.Entity.Name }":`,
@@ -478,7 +478,7 @@ export class CSEntityWorld {
 		try {
 			hook( component );
 		} catch ( error ) {
-			Logger.LogException(
+			CSLogger.LogException(
 				error,
 				`[Script] ${ component.constructor.name }.${ hookName } threw `
 					+ "on "

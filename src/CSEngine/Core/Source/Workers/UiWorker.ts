@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { BatchBuffers } from "@cse/datastream";
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { CSUiController } from "./Ui/UiController";
 import type {
@@ -16,7 +16,7 @@ import { EUiMsg } from "./Common/CommonEnums";
 import { WorkerScope } from "./Common/WorkerScope";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 // the console's link (memory, the profiler)
 AttachDiagnostics( "Ui" );
 

@@ -3,7 +3,7 @@
 
 import { Task, TaskCompletionSource } from "@cse/task";
 
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { Trace } from "../Diagnostics/Trace";
 import type { IEngineContext } from "../Core/EngineContext";
 import type { FSceneManifest } from "../Core/EntityManifest";
@@ -198,7 +198,7 @@ export class CSSceneManager {
 			this._authoredEntityIds = ids;
 			return true;
 		} catch ( error ) {
-			Logger.LogException(
+			CSLogger.LogException(
 				error,
 				`[SceneManager] loading "${ sceneId }" failed:`,
 			);
@@ -259,7 +259,7 @@ export class CSSceneManager {
 		// Physics never answers if its wasm module failed to load - don't hang
 		// the loading screen forever.
 		if ( !( await WithTimeout( resets, 10_000 ) ) ) {
-			Logger.LogWarning(
+			CSLogger.LogWarning(
 				"[SceneManager] physics/render did not acknowledge the reset "
 					+ `in time; continuing "${ sceneId }" anyway.`,
 			);
@@ -354,7 +354,7 @@ export class CSSceneManager {
 			this._engine.Render.Sync( true ),
 			30_000,
 		) ) ) {
-			Logger.LogWarning(
+			CSLogger.LogWarning(
 				"[SceneManager] the scene shaders did not compile in time; "
 					+ `continuing "${ sceneId }" anyway.`,
 			);

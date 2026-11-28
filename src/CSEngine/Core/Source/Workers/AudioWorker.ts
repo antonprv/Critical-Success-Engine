@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { CSAudioBank } from "./Audio/AudioBank";
 import {
@@ -26,7 +26,7 @@ const bank = new CSAudioBank();
 const mainThread = WorkerScope();
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 // the console's link (memory, the profiler)
 AttachDiagnostics( "Audio" );
 

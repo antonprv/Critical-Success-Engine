@@ -8,7 +8,7 @@ import {
 	type RenderToSdf,
 	type ToSdfWorker,
 } from "@cse/sdf";
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type { FMainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
 import { ESdfMsg } from "./Common/CommonEnums";
@@ -19,7 +19,7 @@ import { ESdfMsg } from "./Common/CommonEnums";
  * physics workers on theirs, and a pool of mesh workers it starts meshes
  * them. Nothing heavy waits in GameLogic, where the scripts run.
  */
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 // the console's link (memory, the profiler)
 AttachDiagnostics( "Sdf" );
 
@@ -60,7 +60,7 @@ self.onmessage = ( event: MessageEvent<FMainToSdfMessage> ) => {
 
 	gameLogicPort.onmessage = ( e: MessageEvent<ToSdfWorker> ) => {
 		host.HandleGameLogic( e.data ).catch(
-			( error ) => Logger.LogException( error, "[SdfWorker]" ),
+			( error ) => CSLogger.LogException( error, "[SdfWorker]" ),
 		);
 	};
 	physicsPort.onmessage = ( e: MessageEvent<PhysicsToSdf> ) => (

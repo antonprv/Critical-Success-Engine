@@ -10,7 +10,7 @@ import {
 import type {
 	FPhysicsShapeDescriptor,
 } from "../../../Workers/Protocol/PhysicsGameLogicProtocol";
-import { Logger } from "../../../Logging/Logger";
+import { CSLogger } from "../../../Logging/Logger";
 import { CComponent } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { CSEntity } from "../../Core/Entity";
@@ -188,7 +188,7 @@ export class CSimpleTriggerArea extends CComponent {
 					.LengthSq() <= shape.radius * shape.radius;
 			}
 			default:
-				Logger.LogError(
+				CSLogger.LogError(
 					`${ this.Entity.Name }: SimpleTriggerArea doesn't support `
 						+ "this shape. Use Box/Sphere/Capsule.",
 				);

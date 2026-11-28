@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { EPhysOpType, EPhysQueryType, EPhysState } from "../Common/CommonEnums";
 import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import type {
@@ -84,7 +84,7 @@ export class CSPhysicsCommandDispatcher {
 					this.ApplyCommandInternal( operation, data, i + 1, reply );
 				}
 			} catch ( error ) {
-				Logger.LogException(
+				CSLogger.LogException(
 					error,
 					`[PhysicsWorld] command ${ String( operation ) } failed:`,
 				);

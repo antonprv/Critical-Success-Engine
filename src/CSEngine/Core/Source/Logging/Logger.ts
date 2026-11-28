@@ -5,7 +5,7 @@ import { ELogType } from "./LogType";
 import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
-export class Logger {
+export class CSLogger {
 	private static readonly _sidecarUrl = "http://127.0.0.1:4790/log";
 
 	private static readonly _buffer: string[] = [];
@@ -21,29 +21,30 @@ export class Logger {
 	 * the perf harness do) has no sidecar, and would only pile lines up.
 	 */
 	private static get ToSidecar(): boolean {
-		return __DEV__ && Logger._localHostnames.has( self.location.hostname );
+		return __DEV__
+			&& CSLogger._localHostnames.has( self.location.hostname );
 	}
 
 	public static LogDebug( message: string ): void {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.WriteInternal( ELogType.Debug, message );
+		CSLogger.WriteInternal( ELogType.Debug, message );
 	}
 
 	public static LogInfo( message: string ): void {
-		Logger.WriteInternal( ELogType.Info, message );
+		CSLogger.WriteInternal( ELogType.Info, message );
 	}
 
 	public static LogWarning( message: string ): void {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.WriteInternal( ELogType.Warning, message );
+		CSLogger.WriteInternal( ELogType.Warning, message );
 	}
 
 	public static LogError( message: string ): void {
-		Logger.WriteInternal( ELogType.Error, message );
+		CSLogger.WriteInternal( ELogType.Error, message );
 		// the profiler's recording keeps every error (with its stack)
 		Trace.Error( message );
 	}
@@ -57,7 +58,7 @@ export class Logger {
 			?? error.message ) : String( error );
 		const text = context ? `${ context }\n${ detail }` : detail;
 
-		Logger.WriteInternal( ELogType.Error, text );
+		CSLogger.WriteInternal( ELogType.Error, text );
 		Trace.Error( text );
 	}
 
@@ -72,7 +73,7 @@ export class Logger {
 		if ( !__DEV__ ) {
 			return;
 		}
-		Logger.WriteInternal(
+		CSLogger.WriteInternal(
 			ELogType.Debug,
 			`Set ${ propertyName } to ${ String( value ) }`,
 		);
@@ -83,19 +84,19 @@ export class Logger {
 	 * in a production build, off localhost, or when nothing is new.
 	 */
 	public static FlushToDisk(): void {
-		if ( !Logger.ToSidecar || Logger._buffer.length === 0 ) {
+		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
 			return;
 		}
 
-		const snapshot = Logger._buffer.splice( 0, Logger._buffer.length );
-		void fetch( Logger._sidecarUrl, {
+		const snapshot = CSLogger._buffer.splice( 0, CSLogger._buffer.length );
+		void fetch( CSLogger._sidecarUrl, {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: snapshot.join( "\n" ),
 		} ).catch( ( error ) => {
 			// Put the lines back so a sidecar that starts late doesn't lose
 			// them.
-			Logger._buffer.unshift( ...snapshot );
+			CSLogger._buffer.unshift( ...snapshot );
 			console.warn(
 				"[Logger] failed to reach log sidecar - is it running? (see "
 					+ "Tools/LogServer.mjs)",
@@ -109,22 +110,22 @@ export class Logger {
 	 * realm that logs (each has its own buffer).
 	 */
 	public static SetupAutoFlush( intervalMs = 5000 ): void {
-		setInterval( () => Logger.FlushToDisk(), intervalMs );
+		setInterval( () => CSLogger.FlushToDisk(), intervalMs );
 		// the main thread only
 		WorkerScope()
-			.addEventListener?.( "beforeunload", () => Logger.FlushToDisk() );
+			.addEventListener?.( "beforeunload", () => CSLogger.FlushToDisk() );
 	}
 
 	// #region Private API
 
 	private static WriteInternal( logType: ELogType, message: string ): void {
-		const formatted = `[${ Logger.GetCallSiteInternal() }] ${ message }`;
+		const formatted = `[${ CSLogger.GetCallSiteInternal() }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `
 				+ `[${ ELogType[logType] }] ${ formatted }`;
 
-		if ( Logger.ToSidecar ) {
-			Logger._buffer.push( line );
+		if ( CSLogger.ToSidecar ) {
+			CSLogger._buffer.push( line );
 		}
 
 		switch ( logType ) {
@@ -154,3 +155,6 @@ export class Logger {
 
 	// #endregion
 }
+
+/** Legacy constructor name. Same function as {@link CSLogger}. */
+export { CSLogger as Logger };

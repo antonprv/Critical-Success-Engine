@@ -7,7 +7,7 @@ import {
 	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import type { IEngineContext } from "../Core/EngineContext";
 import { MissingModuleMessage } from "../Modules/MissingModule";
 
@@ -41,14 +41,14 @@ export async function StartGameScripts(
 		scripts.Bridge.Resolver = ( contract, entity ) => ImplementationFor(
 			context, contract, entity,
 		);
-		Logger.LogInfo(
+		CSLogger.LogInfo(
 			`[GameLogicRuntime] C# components: ${
 				scripts.Names.filter( ( n ) => !n.includes( "." ) )
 					.join( ", " ) || "none"
 			}`,
 		);
 	} catch ( error ) {
-		Logger.LogException(
+		CSLogger.LogException(
 			error,
 			"[GameLogicRuntime] the C# scripts failed to load:",
 		);
@@ -120,16 +120,16 @@ function ScriptWorld(
 			const message = `[C#] ${ text }`;
 
 			if ( level === EScriptLogLevel.Error ) {
-				Logger.LogError( message );
+				CSLogger.LogError( message );
 			}
 			else if ( level === EScriptLogLevel.Warning ) {
-				Logger.LogWarning( message );
+				CSLogger.LogWarning( message );
 			}
 			else {
-				Logger.LogInfo( message );
+				CSLogger.LogInfo( message );
 			}
 		},
-		ComponentFailed: ( component, message ) => Logger.LogError(
+		ComponentFailed: ( component, message ) => CSLogger.LogError(
 			`[C#] ${ component }: ${ message }`,
 		),
 	};

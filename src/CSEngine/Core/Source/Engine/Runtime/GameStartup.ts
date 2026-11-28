@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { TaskCompletionSource } from "@cse/task";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { WithTimeout } from "../Core/SyncTracker";
 import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSSceneRegistry } from "../Scenes/SceneRegistry";
@@ -92,7 +92,7 @@ export class CSGameStartup {
 			if ( !( await WithTimeout( ready.Task, 30_000 ) ) ) {
 				// Non-fatal on purpose: the scene still loads (without a
 				// simulation) so rendering/UI can be iterated on.
-				Logger.LogError(
+				CSLogger.LogError(
 					"[GameLogicRuntime] physics did not come up within 30 s - "
 						+ "continuing without it.",
 				);

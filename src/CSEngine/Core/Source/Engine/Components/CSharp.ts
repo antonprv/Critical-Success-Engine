@@ -5,7 +5,7 @@ import { EScriptOverlapEvent } from "@cse/scripting";
 import { CComponent } from "../Core/Component";
 import type { CSEntity } from "../Core/Entity";
 import { Comp, type FComponentManifest } from "../Core/EntityManifest";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 
 /**
  * A component written in C# (a subclass of CSEngine.Component in the project's
@@ -33,7 +33,7 @@ export class CSharpComponent extends CComponent {
 		const scripts = this.Engine.Scripts;
 
 		if ( !scripts ) {
-			Logger.LogError(
+			CSLogger.LogError(
 				`[CSharp] "${ this.Class }" on "${ this.Entity.Name }" is a C# `
 					+ "component, but the project's C# scripts are not loaded "
 					+ "(no .csproj, or it failed to build or load).",

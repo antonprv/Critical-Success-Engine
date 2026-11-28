@@ -17,7 +17,7 @@ import { CSSettingsService } from "../Services/SettingsService";
 import type { FProjectInput } from "../Input/InputActions";
 import { CSChannelHub } from "../Core/Channels";
 import { CSCheatsService } from "../Services/CheatsService";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { PhysicsFixedTimestepMs } from "../../Workers/Common/EngineConstants";
 import type {
 	FInputEvent,
@@ -220,7 +220,7 @@ export class CSGameLogicRuntime {
 			Scenes: this._scenes,
 			Time: this._time,
 			Stream: new CSDataStream( {
-				OnError: ( error ) => Logger.LogException(
+				OnError: ( error ) => CSLogger.LogException(
 					error,
 					"[DataStream] a subscriber failed:",
 				),

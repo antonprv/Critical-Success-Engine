@@ -6,7 +6,7 @@ import type { SdfToRender } from "@cse/sdf";
 import type { CsSdfRenderReceiver } from "@cse/sdf/csr";
 import { Part as SdfRenderPart } from "virtual:cse/part/SdfRender";
 import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { ERenderMsg, ERendOpType as RendOp } from "./Common/CommonEnums";
 import type { IWorkerRegistry, IWorkerScene } from "./Render/WorkerRender";
 import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
@@ -27,7 +27,7 @@ import {
 } from "./Protocol/TransformProtocol";
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 
 /** The console's link (stat overlays, the profiler); its frame limits. */
 const diagnostics = AttachDiagnostics( "Render" );
@@ -103,7 +103,7 @@ self.onmessage = ( event: MessageEvent<FMainToRenderMessage> ) => {
 
 	switch ( message.type ) {
 		case ERenderMsg.Init:
-			void Init( message ).catch( ( error: Error ) => Logger.LogError(
+			void Init( message ).catch( ( error: Error ) => CSLogger.LogError(
 				`[RenderWorker] the renderer did not start: ${ error.message }`,
 			) );
 			break;

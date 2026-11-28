@@ -4,7 +4,7 @@
 import type {
 	SdfAppliedState, SdfToPhysics,
 } from "@cse/sdf";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
 import type {
 	FPhysicsCommand,
@@ -116,7 +116,7 @@ export class CSPhysicsWorldBridge {
 		let zUp = settings.zUp === true;
 
 		if ( zUp && !this._bridge.CreateWorldZUp && settings.legacyGameCoordinates ) {
-			Logger.LogWarning( "[PhysicsWorld] Bridge has no Z-up export. Using Y-up for this session." );
+			CSLogger.LogWarning( "[PhysicsWorld] Bridge has no Z-up export. Using Y-up for this session." );
 			zUp = false;
 		}
 		const legacyGameCoordinates = zUp && settings.legacyGameCoordinates === true;

@@ -12,7 +12,7 @@ import {
 import { CSGameLogicRuntime } from "../Engine/Runtime/GameLogicRuntime";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { MapAssets } from "virtual:cse/project";
 import { Task } from "@cse/task";
@@ -34,7 +34,7 @@ import { WorkerScope } from "./Common/WorkerScope";
  */
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 
 const modules = CSModuleManager.Get();
 let exitPreparation: Promise<void> | undefined;
@@ -51,16 +51,16 @@ const started = Task.WhenAll(
 	[InitEngine( GameProject, InstalledPlugins, modules ), storage.Open()],
 ).then( ( [{ Errors, Failures }] ) => {
 	for ( const error of Errors ) {
-		Logger.LogError( `[GameLogicWorker] ${ error }` );
+		CSLogger.LogError( `[GameLogicWorker] ${ error }` );
 	}
 	for ( const failure of Failures ) {
-		Logger.LogError(
+		CSLogger.LogError(
 			`[GameLogicWorker] Module "${ failure.Name }" failed to `
 				+ `load: ${ failure.Reason }`,
 		);
 	}
 	if ( storage.Problem ) {
-		Logger.LogWarning(
+		CSLogger.LogWarning(
 			"[GameLogicWorker] The player's settings are kept in memory only "
 				+ `(${ storage.Problem })`,
 		);
@@ -113,7 +113,7 @@ self.addEventListener(
 				} );
 				await data.Preload()
 					.catch(
-						( error: Error ) => Logger.LogError(
+						( error: Error ) => CSLogger.LogError(
 							`[GameLogicWorker] ${ error.message }`,
 						),
 					);
@@ -180,7 +180,7 @@ self.addEventListener(
 				return runtime.Boot();
 			} );
 			void boot.catch(
-				( error ) => Logger.LogException(
+				( error ) => CSLogger.LogException(
 					error,
 					"[GameLogicWorker] boot failed:",
 				),

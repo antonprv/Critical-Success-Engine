@@ -5,7 +5,7 @@ import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
 import { EScriptHook } from "@cse/scripting";
 import { PlayerLoop } from "@cse/task";
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import type { IEngineContext } from "../Core/EngineContext";
 import type { PerfSamples } from "../Diagnostics/PerfProbe";
 import { Trace } from "../Diagnostics/Trace";
@@ -59,7 +59,7 @@ export class CSGameFrameLoop {
 			// otherwise freeze the picture for good. Scripts are already
 			// guarded individually (EntityWorld.Run); this catches engine-level
 			// failures (e.g. a camera that throws in GetPose).
-			Logger.LogException( error, "[GameLogicRuntime] frame failed:" );
+			CSLogger.LogException( error, "[GameLogicRuntime] frame failed:" );
 			this._context.Render.PostFrame( frameId, 0, EmptyFrame, null );
 		}
 		this._perf.End( "logic", begin );

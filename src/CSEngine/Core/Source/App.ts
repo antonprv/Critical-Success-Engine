@@ -14,12 +14,12 @@ import { CreateUi } from "./Ui/CreateUi";
 import { LinkPageUi } from "./Engine/Core/PageUi";
 import { GameTitle } from "./Ui/Branding";
 import { CSUiStore } from "./Ui/UiStore";
-import { Logger } from "./Logging/Logger";
+import { CSLogger } from "./Logging/Logger";
 import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
 
 // Main-thread only - flushes buffered logs to Tools/LogServer.mjs on a timer
 // and on tab close (no-op off localhost). See Logger.ts.
-Logger.SetupAutoFlush();
+CSLogger.SetupAutoFlush();
 
 const canvas = document.createElement( "canvas" );
 canvas.style.width = "100%";
@@ -44,7 +44,7 @@ document.title = GameTitle;
 // clears a site's storage after 7 days of use without visiting it.
 void navigator.storage?.persist?.()
 	.then(
-		( granted ) => Logger.LogInfo(
+		( granted ) => CSLogger.LogInfo(
 			`[App] Persistent storage ${ granted ? "granted" : "not granted" }`,
 		),
 		() => undefined,
@@ -70,10 +70,10 @@ async function Boot(): Promise<void> {
 	);
 
 	for ( const error of Errors ) {
-		Logger.LogError( `[App] ${ error }` );
+		CSLogger.LogError( `[App] ${ error }` );
 	}
 	for ( const failure of Failures ) {
-		Logger.LogError(
+		CSLogger.LogError(
 			`[App] Module "${ failure.Name }" failed to `
 				+ `load: ${ failure.Reason }`,
 		);
@@ -100,6 +100,6 @@ async function Boot(): Promise<void> {
 }
 
 Boot().catch( ( error ) => {
-	Logger.LogException( error );
+	CSLogger.LogException( error );
 	store.State.loading.label = "Failed to start. Please refresh.";
 } );

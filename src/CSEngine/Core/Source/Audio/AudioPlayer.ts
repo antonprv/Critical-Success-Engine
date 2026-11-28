@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../Logging/Logger";
+import { CSLogger } from "../Logging/Logger";
 import { ESoundAction, ESoundType } from "../Workers/Common/CommonEnums";
 import type { FAudioToMainMessage } from "../Workers/Protocol/AudioProtocol";
 
@@ -53,7 +53,7 @@ export class CSAudioPlayer {
 	}
 
 	private UpdateContextInternal( transition: Promise<void> ): void {
-		void transition.catch( ( error ) => Logger.LogException(
+		void transition.catch( ( error ) => CSLogger.LogException(
 			error, "[AudioPlayer] failed to change playback state",
 		) );
 	}
@@ -119,7 +119,7 @@ export class CSAudioPlayer {
 				}
 			} )
 			.catch(
-				( error ) => Logger.LogException(
+				( error ) => CSLogger.LogException(
 					error,
 					`[AudioPlayer] failed to decode "${ soundId }"`,
 				),

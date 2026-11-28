@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { Logger } from "../../../Logging/Logger";
+import { CSLogger } from "../../../Logging/Logger";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Quat } from "../../Math/Quat";
 import { Vec3 } from "../../Math/Vec3";
@@ -277,7 +277,7 @@ export class CMoverComponent extends CCharacterBody {
 			this._motor.Velocity.Set( 0, 0, 0 );
 		}
 
-		Logger.LogInfo( `Got noclip: ${ enabled ? "ON" : "OFF" }` );
+		CSLogger.LogInfo( `Got noclip: ${ enabled ? "ON" : "OFF" }` );
 	}
 
 	private SimulateNoclipInternal(): void {
@@ -395,7 +395,7 @@ export class CMoverComponent extends CCharacterBody {
 		this._currentMode = mode;
 		this._motor.SetTraits( this.BuildTraitsForPreset( mode ) );
 		this.HandToPhysicsInternal();
-		Logger.LogInfo( `Mode -> ${ EMovementPreset[mode] }` );
+		CSLogger.LogInfo( `Mode -> ${ EMovementPreset[mode] }` );
 	}
 
 	/**

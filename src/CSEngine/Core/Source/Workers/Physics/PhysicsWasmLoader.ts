@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Logger } from "../../Logging/Logger";
+import { CSLogger } from "../../Logging/Logger";
 import {
 	WasmBridge,
 	type IDotnetRuntimeApi,
@@ -141,7 +141,7 @@ export class CSPhysicsWasmLoader {
 					new Blob( [received] ).stream()
 						.pipeThrough( new DecompressionStream( "gzip" ) ),
 				).arrayBuffer();
-				Logger.LogDebug(
+				CSLogger.LogDebug(
 					"[PhysicsWasmLoader] "
 						+ `decompressed ${ gzipUri }: ${ payload.byteLength } `
 						+ "bytes",
@@ -151,7 +151,7 @@ export class CSPhysicsWasmLoader {
 				// Content-Encoding handling) already decompressed this for us.
 				// Nothing left to do.
 				payload = received.buffer;
-				Logger.LogDebug(
+				CSLogger.LogDebug(
 					`[PhysicsWasmLoader] ${ gzipUri } arrived pre-decompressed `
 						+ `by the transport: ${ payload.byteLength } bytes`,
 				);
