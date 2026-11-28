@@ -12,7 +12,7 @@ export interface FModuleSelection {
 	Choices: { Name: string; Direct: boolean; Required: boolean }[];
 }
 
-export interface ProjectModuleOptions {
+export interface FProjectModuleOptions {
 	Modules: string[];
 	Active: string;
 	Selection?: FModuleSelection;
@@ -23,7 +23,7 @@ const useCode = { Error: "Open the module rules in Code to edit this project.", 
 
 export async function ReadProjectModuleSelection(
 	file: string | undefined, plugins: string[], requested?: string,
-): Promise<ProjectModuleOptions | typeof useCode> {
+): Promise<FProjectModuleOptions | typeof useCode> {
 	if (!file) return useCode;
 	try {
 		const project = ResolveProject(file, { Registry: "", Default: "" });
@@ -77,3 +77,6 @@ export async function WriteProjectModuleSelection(file: string | undefined, plug
 
 /** @deprecated Use FModuleSelection. */
 export type { FModuleSelection as ModuleSelection };
+
+/** @deprecated Use FProjectModuleOptions. */
+export type { FProjectModuleOptions as ProjectModuleOptions };

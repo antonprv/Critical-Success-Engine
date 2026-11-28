@@ -1,6 +1,6 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, ref, shallowRef, watch } from "vue";
-import type { ProjectModuleOptions } from "../Source/ProjectModuleSelectionHost";
+import type { FProjectModuleOptions } from "../Source/ProjectModuleSelectionHost";
 import PreferenceToggle from "./PreferenceToggle.vue";
 
 export default defineComponent({
@@ -9,7 +9,7 @@ export default defineComponent({
 	components: { PreferenceToggle },
 	emits: ["saved", "dirty", "busy"],
 	setup(_props, { emit }) {
-		const options = shallowRef<ProjectModuleOptions>();
+		const options = shallowRef<FProjectModuleOptions>();
 		const model = computed(() => options.value?.Selection);
 		const selected = ref<string[]>([]);
 		const busy = ref(true);
@@ -25,7 +25,7 @@ export default defineComponent({
 		async function load(module?: string): Promise<void> {
 			const query = module === undefined ? "" : `?module=${encodeURIComponent(module)}`;
 			const response = await fetch(`/cse-module-selection${query}`);
-			const result = await response.json() as ProjectModuleOptions | { Error: string };
+			const result = await response.json() as FProjectModuleOptions | { Error: string };
 			if ("Error" in result) { status.value = result.Error; return; }
 			if (!response.ok) throw new Error();
 			options.value = result;
