@@ -10,7 +10,7 @@ namespace CSEngine.Bridge
 	/// The C# end of the bridge: proxies to what implements a contract in TypeScript, and the answers to TypeScript's
 	/// calls of what implements one in C#.
 	/// </summary>
-	public sealed class ScriptBridge
+	public class CSScriptBridge
 	{
 		/// <summary>No entity: the game's container on the other side.</summary>
 		public const int NoEntity = -1;
@@ -233,7 +233,7 @@ namespace CSEngine.Bridge
 		/// Two bridges in one process back to back (tests, tools): what <paramref name="caller"/> sends, <paramref
 		/// name="served"/> runs - the slot's areas copied across, as both runtimes would share them.
 		/// </summary>
-		public static void Connect( ScriptBridge caller, ScriptBridge served )
+		public static void Connect( CSScriptBridge caller, CSScriptBridge served )
 		{
 			int depth = 0;
 			caller.SendSlot = slot =>
@@ -247,6 +247,12 @@ namespace CSEngine.Bridge
 		}
 	}
 
+	/// <summary>Legacy construction name for <see cref="CSScriptBridge"/>.</summary>
+	[Obsolete( "Use CSScriptBridge." )]
+	public sealed class ScriptBridge : CSScriptBridge
+	{
+	}
+
 	/// <summary>
 	/// Fills a field with the TypeScript implementation of a contract: a TypeScript component of the same entity marked
 	/// <c>@Implements</c> it, else what the game's TypeScript container binds to it.
@@ -255,7 +261,7 @@ namespace CSEngine.Bridge
 	public sealed class FromTypeScriptAttribute : InjectAttribute
 	{
 		public override object? Resolve( Container container, Type type, object target ) =>
-			container.Resolve<ScriptBridge>().TypeScript( type, target is Component component ? component.Entity.Id : ScriptBridge.NoEntity );
+			container.Resolve<CSScriptBridge>().TypeScript( type, target is Component component ? component.Entity.Id : CSScriptBridge.NoEntity );
 	}
 
 	public static class BridgeBindings
@@ -265,6 +271,6 @@ namespace CSEngine.Bridge
 		/// <c>builder.Bind&lt;IRound&gt;().FromTypeScript();</c>
 		/// </summary>
 		public static BindingBuilder<T> FromTypeScript<T>( this BindingBuilder<T> builder ) where T : class =>
-			builder.FromFactory( container => container.Resolve<ScriptBridge>().TypeScript<T>() );
+			builder.FromFactory( container => container.Resolve<CSScriptBridge>().TypeScript<T>() );
 	}
 }

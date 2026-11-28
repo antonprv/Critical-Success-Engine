@@ -104,9 +104,9 @@ namespace CSEngine.Scripting.Tests
 	public sealed class BridgeTests
 	{
 		/// <summary>Two bridges back to back: what one calls, the other serves (as TypeScript would).</summary>
-		private static (ScriptBridge Caller, Arena Served, List<int> Entities) Pair()
+		private static (CSScriptBridge Caller, Arena Served, List<int> Entities) Pair()
 		{
-			ScriptBridge served = new();
+			CSScriptBridge served = new();
 			Arena arena = new();
 			List<int> entities = new();
 			served.Resolver = ( type, entity ) =>
@@ -114,15 +114,15 @@ namespace CSEngine.Scripting.Tests
 				entities.Add( entity );
 				return type == typeof( IArena ) ? arena : null;
 			};
-			ScriptBridge caller = new();
-			ScriptBridge.Connect( caller, served );
+			CSScriptBridge caller = new();
+			CSScriptBridge.Connect( caller, served );
 			return (caller, arena, entities);
 		}
 
 		[Fact]
 		public void EveryKindOfValueCrossesBothWays()
 		{
-			(ScriptBridge caller, Arena served, List<int> entities) = Pair();
+			(CSScriptBridge caller, Arena served, List<int> entities) = Pair();
 			IArena arena = caller.TypeScript<IArena>( 7 );
 			arena.Add( 5 );
 			arena.Add( 2 );
@@ -164,7 +164,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void LargeValuesGrowTheSlotsAreas()
 		{
-			(ScriptBridge caller, _, _) = Pair();
+			(CSScriptBridge caller, _, _) = Pair();
 			IArena arena = caller.TypeScript<IArena>();
 			Hit big = new() { Data = new byte[ 100_000 ], Tags = new[] { new string( 'x', 50_000 ) } };
 			Hit back = arena.Echo( big );
@@ -175,12 +175,12 @@ namespace CSEngine.Scripting.Tests
 		public void CallsNestedDeeperThanTheSlotsFail()
 		{
 			int calls = 0;
-			ScriptBridge a = new(), b = new();
-			IArena Deeper( ScriptBridge self ) => new DeepArena( () => ++calls < 20 ? 1 + self.TypeScript<IArena>().Total() : 100 );
+			CSScriptBridge a = new(), b = new();
+			IArena Deeper( CSScriptBridge self ) => new DeepArena( () => ++calls < 20 ? 1 + self.TypeScript<IArena>().Total() : 100 );
 			a.Resolver = ( _, _ ) => Deeper( a );
 			b.Resolver = ( _, _ ) => Deeper( b );
-			ScriptBridge.Connect( a, b );
-			ScriptBridge.Connect( b, a );
+			CSScriptBridge.Connect( a, b );
+			CSScriptBridge.Connect( b, a );
 			// as deep as the slots go each way, then the error comes back up through every level
 			BridgeException failed = Assert.Throws<BridgeException>( () => a.TypeScript<IArena>().Total() );
 			Assert.Contains( $"calls to TypeScript nested deeper than {SharedSlots.Depths}", failed.Message );
@@ -214,24 +214,24 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void ErrorsComeBackAsExceptions()
 		{
-			(ScriptBridge caller, _, _) = Pair();
+			(CSScriptBridge caller, _, _) = Pair();
 			BridgeException failed = Assert.Throws<BridgeException>( () => caller.TypeScript<IArena>().Fail( "boom" ) );
 			Assert.Equal( "TypeScript Sample.IArena: InvalidOperationException: boom", failed.Message );
 			BridgeException missing = Assert.Throws<BridgeException>( () => caller.TypeScript<IReferee>() );
 			Assert.Equal( "IReferee is not a contract both languages know: declare it in a .contract file", missing.Message );
-			Assert.Equal( "TypeScript is not connected", Assert.Throws<BridgeException>( () => new ScriptBridge().TypeScript<IArena>().Total() ).Message );
+			Assert.Equal( "TypeScript is not connected", Assert.Throws<BridgeException>( () => new CSScriptBridge().TypeScript<IArena>().Total() ).Message );
 			Assert.Equal( "String is not a contract both languages know: declare it in a .contract file", Assert.Throws<BridgeException>( () => caller.TypeScript( typeof( string ) ) ).Message );
 		}
 
 		[Fact]
 		public void UnknownContractsAndMethodsAreReported()
 		{
-			ScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
+			CSScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
 			string Answer( string contract, int method )
 			{
 				SlotWriter writer = new( served.Slots.Incoming( 0 ) );
 				writer.Number( Contracts.IdOf( contract ) );
-				writer.Number( ScriptBridge.NoEntity );
+				writer.Number( CSScriptBridge.NoEntity );
 				writer.Number( method );
 				int ok = served.ServeSlot( 0 );
 				SlotReader reader = new( served.Slots.Incoming( 0 ) );
@@ -251,9 +251,9 @@ namespace CSEngine.Scripting.Tests
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
 			Arena typeScriptArena = new() { Points = 42 };
 			// "TypeScript": answers C#'s calls with its own arena
-			ScriptBridge typeScript = new() { Resolver = ( type, _ ) => type == typeof( IArena ) ? typeScriptArena : null };
-			ScriptBridge.Connect( typeScript, host.Bridge );
-			ScriptBridge.Connect( host.Bridge, typeScript );
+			CSScriptBridge typeScript = new() { Resolver = ( type, _ ) => type == typeof( IArena ) ? typeScriptArena : null };
+			CSScriptBridge.Connect( typeScript, host.Bridge );
+			CSScriptBridge.Connect( host.Bridge, typeScript );
 
 			FScriptResults results = FScriptResults.Read( host.Run( new CSScriptCommandWriter()
 				.Time( 1, 9, 0 )
@@ -292,7 +292,7 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		/// <summary>The caller's outgoing fast slots wired to the served bridge's incoming ones, as TypeScript does it.</summary>
-		private static void ThroughFastInternal( ScriptBridge caller, ScriptBridge served )
+		private static void ThroughFastInternal( CSScriptBridge caller, CSScriptBridge served )
 		{
 			int depth = 0;
 			caller.SendFast = slot =>
@@ -309,10 +309,10 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void MethodsOfNumbersAloneGoTheFastWay()
 		{
-			ScriptBridge served = new();
+			CSScriptBridge served = new();
 			Arena arena = new();
 			served.Resolver = ( type, entity ) => entity == 9 ? null : type == typeof( IArena ) ? arena : new object();
-			ScriptBridge caller = new() { SendSlot = _ => throw new InvalidOperationException( "the slot way was taken" ) };
+			CSScriptBridge caller = new() { SendSlot = _ => throw new InvalidOperationException( "the slot way was taken" ) };
 			ThroughFastInternal( caller, served );
 			IArena proxy = caller.TypeScript<IArena>( 7 );
 
@@ -333,7 +333,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void AComponentCalledAgainIsNotLookedUpAgainUntilComponentsChange()
 		{
-			ScriptBridge served = new();
+			CSScriptBridge served = new();
 			ArenaKeeper keeper = new();
 			int lookups = 0;
 			served.Resolver = ( _, _ ) =>
@@ -341,7 +341,7 @@ namespace CSEngine.Scripting.Tests
 				lookups++;
 				return keeper;
 			};
-			ScriptBridge caller = new();
+			CSScriptBridge caller = new();
 			ThroughFastInternal( caller, served );
 			IArena proxy = caller.TypeScript<IArena>( 3 );
 
@@ -360,7 +360,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void TheServedSideRefusesWhatItCantRun()
 		{
-			ScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
+			CSScriptBridge served = new() { Resolver = ( _, _ ) => new Arena() };
 			string Serve( int id, int method )
 			{
 				Span<double> slot = served.Slots.FastIncoming( 0 );

@@ -109,12 +109,12 @@ namespace CSEngine.Bridge
 	/// <summary>What a generated proxy calls through: a contract on the TypeScript side (of an entity, or the game's).</summary>
 	public sealed class RemoteTarget
 	{
-		private readonly ScriptBridge _bridge;
+		private readonly CSScriptBridge _bridge;
 		private readonly string _contract;
 		private readonly int _id;
 		private readonly int _entity;
 
-		internal RemoteTarget( ScriptBridge bridge, string contract, int entity )
+		internal RemoteTarget( CSScriptBridge bridge, string contract, int entity )
 		{
 			_bridge = bridge;
 			_contract = contract;

@@ -37,7 +37,7 @@ namespace CSEngine
 		public ScriptRegistry Registry { get; } = new();
 
 		/// <summary>Calls between C# and TypeScript through contracts (.contract files).</summary>
-		public ScriptBridge Bridge { get; } = new();
+		public CSScriptBridge Bridge { get; } = new();
 
 		/// <summary>
 		/// The game's C# container, made on first use: the engine (ScriptEngine, its World, Ui, Log, Time, Input, Stream,
@@ -73,7 +73,7 @@ namespace CSEngine
 			{
 				return known;
 			}
-			if ( entity != ScriptBridge.NoEntity && Engine.World.Get( entity ) is Entity found )
+			if ( entity != CSScriptBridge.NoEntity && Engine.World.Get( entity ) is Entity found )
 			{
 				foreach ( Component component in found.Components )
 				{

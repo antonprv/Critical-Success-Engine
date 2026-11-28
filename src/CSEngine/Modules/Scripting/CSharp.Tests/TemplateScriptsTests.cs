@@ -132,9 +132,9 @@ namespace CSEngine.Scripting.Tests
 			TypeScript ts = new();
 			// TypeScript's side of the bridge: GameRules is the round (IRound) on the "Game" entity
 			Round round = new();
-			ScriptBridge typeScript = new() { Resolver = ( type, entity ) => type == typeof( IRound ) && entity == 5 ? round : null };
-			ScriptBridge.Connect( typeScript, host.Bridge );
-			ScriptBridge.Connect( host.Bridge, typeScript );
+			CSScriptBridge typeScript = new() { Resolver = ( type, entity ) => type == typeof( IRound ) && entity == 5 ? round : null };
+			CSScriptBridge.Connect( typeScript, host.Bridge );
+			CSScriptBridge.Connect( host.Bridge, typeScript );
 			List<Dictionary<string, object?>> streaks = new();
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Coin.Streak", streaks.Add );
 			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Game", "StreakTracker", null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
