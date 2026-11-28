@@ -13,9 +13,9 @@ namespace Physics.Internal
 	/// </summary>
 	internal sealed class ContinuousCallbacks : IContinuousCallbacks
 	{
-		private readonly CollidableView _view;
+		private readonly CSPhysicsCollidableView _view;
 
-		public ContinuousCallbacks( CollidableView view )
+		public ContinuousCallbacks( CSPhysicsCollidableView view )
 		{
 			_view = view;
 		}
@@ -34,9 +34,9 @@ namespace Physics.Internal
 	/// </summary>
 	internal sealed class SensorCallbacks : ISensorCallbacks
 	{
-		private readonly CollidableView _view;
+		private readonly CSPhysicsCollidableView _view;
 
-		public SensorCallbacks( CollidableView view )
+		public SensorCallbacks( CSPhysicsCollidableView view )
 		{
 			_view = view;
 		}

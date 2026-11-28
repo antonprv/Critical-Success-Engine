@@ -42,9 +42,9 @@ namespace Physics
 		private readonly Dictionary<uint, Func<float, BodyInertia>> _inertiaFactories =
 			new Dictionary<uint, Func<float, BodyInertia>>();
 
-		private readonly CollidableView _view;
-		private readonly ContactEvents _contacts = new ContactEvents();
-		private readonly KinematicTargets _kinematics = new KinematicTargets();
+		private readonly CSPhysicsCollidableView _view;
+		private readonly CSPhysicsContactEvents _contacts = new CSPhysicsContactEvents();
+		private readonly CSPhysicsKinematicTargets _kinematics = new CSPhysicsKinematicTargets();
 		private readonly CharacterMover _mover;
 		private readonly CSCharacterControllers _controllers;
 		private readonly CSPhysicsSurfacePushOut _surfaces;
@@ -57,7 +57,7 @@ namespace Physics
 		/// <summary>This step's events, handed out as a span: the list is reused, so stepping allocates nothing.</summary>
 		private readonly List<OverlapEvent> _events = new List<OverlapEvent>( 64 );
 
-		/// <summary>A body or static was removed since the last step (see ContactEvents.Update).</summary>
+		/// <summary>A body or static was removed since the last step (see CSPhysicsContactEvents.Update).</summary>
 		private bool _removals;
 
 		// How many collidables each body / static handle has had (see CollidableUserData.Generation).
@@ -98,7 +98,7 @@ namespace Physics
 				SimulationTypes.CreateSweepTaskRegistry(),
 				DefaultTypes.RegisterContactTypes
 			);
-			_view = new CollidableView( _simulation, _callbacks );
+			_view = new CSPhysicsCollidableView( _simulation, _callbacks );
 			_mover = new CharacterMover( _simulation, _callbacks, _pool );
 			_surfaces = new CSPhysicsSurfacePushOut( _simulation );
 			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
@@ -608,7 +608,7 @@ namespace Physics
 		/// <summary>
 		/// The next pose a kinematic body should reach, a step later (Box3D's b3Body_SetTargetTransform): it moves there
 		/// with the velocity that takes it there, so what it meets is pushed. Targets sent faster or slower than the steps
-		/// run are taken one a step (see <see cref="KinematicTargets"/>). A teleport (<see cref="SetBodyPose"/>) drops them.
+		/// run are taken one a step (see <see cref="CSPhysicsKinematicTargets"/>). A teleport (<see cref="SetBodyPose"/>) drops them.
 		/// </summary>
 		public void SetKinematicTarget( BodyHandle handle, PhysicsTransform target ) =>
 			_kinematics.Add( new CSPhysics.BodyHandle( handle.Value ), new RigidPose( target.Position, target.Orientation ) );

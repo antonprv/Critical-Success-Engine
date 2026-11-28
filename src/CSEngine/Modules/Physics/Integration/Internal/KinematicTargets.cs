@@ -25,7 +25,7 @@ namespace Physics.Internal
 	/// dropped, so the body never lags behind.
 	/// </para>
 	/// </summary>
-	internal sealed class KinematicTargets
+	internal sealed class CSPhysicsKinematicTargets
 	{
 		/// <summary>Targets a body keeps at most; past this the oldest go.</summary>
 		public const int Capacity = 3;

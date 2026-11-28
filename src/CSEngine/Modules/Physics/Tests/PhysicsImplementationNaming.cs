@@ -11,6 +11,9 @@ namespace Physics.Tests
 		[InlineData( "CSCharacterControllers" )]
 		[InlineData( "CSPhysicsSurfacePushOut" )]
 		[InlineData( "CSPhysicsContactPairSink" )]
+		[InlineData( "CSPhysicsCollidableView" )]
+		[InlineData( "CSPhysicsContactEvents" )]
+		[InlineData( "CSPhysicsKinematicTargets" )]
 		public void IntegrationUsesCanonicalImplementationNames( string name )
 		{
 			Type? type = typeof( PhysicsWorld ).Assembly.GetTypes()

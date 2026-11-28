@@ -51,7 +51,7 @@ namespace Physics.Tests
 				ulong[] expected = (ulong[])keys.Clone();
 				Array.Sort( expected );
 				ulong[] scratch = new ulong[ 1 ];
-				Physics.Internal.ContactEvents.RadixSort( keys, ref scratch, count );
+				Physics.Internal.CSPhysicsContactEvents.RadixSort( keys, ref scratch, count );
 				Assert.Equal( expected, keys );
 			}
 		}

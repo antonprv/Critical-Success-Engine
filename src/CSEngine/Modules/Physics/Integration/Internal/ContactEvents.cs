@@ -15,12 +15,12 @@ namespace Physics.Internal
 	/// What the events need to know about a collidable that may be gone by now: whether it still exists as the same
 	/// collidable (its handle may have been taken by a new one), its data, whether it is awake.
 	/// </summary>
-	internal sealed class CollidableView
+	internal sealed class CSPhysicsCollidableView
 	{
 		private readonly Simulation _simulation;
 		private readonly NarrowPhaseCallbacks _callbacks;
 
-		public CollidableView( Simulation simulation, NarrowPhaseCallbacks callbacks )
+		public CSPhysicsCollidableView( Simulation simulation, NarrowPhaseCallbacks callbacks )
 		{
 			_simulation = simulation;
 			_callbacks = callbacks;
@@ -60,7 +60,7 @@ namespace Physics.Internal
 	/// in the wasm build, and nothing allocated once the arrays have grown.
 	/// </para>
 	/// </summary>
-	internal sealed class ContactEvents
+	internal sealed class CSPhysicsContactEvents
 	{
 		private struct Pair
 		{
@@ -87,7 +87,7 @@ namespace Physics.Internal
 		/// <param name="removals">Whether a body or static was removed since the last update. A handle can only be taken by
 		/// a new collidable after one was removed, so without removals a pair that touched before is the same pair, and
 		/// its record is reused without reading either side's data.</param>
-		public void Update( List<ContactPairKey> reported, CollidableView view, List<OverlapEvent> events, bool removals )
+		public void Update( List<ContactPairKey> reported, CSPhysicsCollidableView view, List<OverlapEvent> events, bool removals )
 		{
 			int reportedCount = Sorted( reported );
 			int capacity = _previousCount + reportedCount;
@@ -228,18 +228,18 @@ namespace Physics.Internal
 
 		private static void Exit( Pair pair, List<OverlapEvent> events ) => events.Add( new OverlapEvent( pair.OwnerA, pair.OwnerB, false ) );
 
-		private static Pair Read( ulong key, CollidableView view )
+		private static Pair Read( ulong key, CSPhysicsCollidableView view )
 		{
-			CollidableUserData a = view.Data( CollidableView.FromPacked( (uint)( key >> 32 ) ) );
-			CollidableUserData b = view.Data( CollidableView.FromPacked( (uint)key ) );
+			CollidableUserData a = view.Data( CSPhysicsCollidableView.FromPacked( (uint)( key >> 32 ) ) );
+			CollidableUserData b = view.Data( CSPhysicsCollidableView.FromPacked( (uint)key ) );
 			return new Pair { GenerationA = a.Generation, GenerationB = b.Generation, OwnerA = a.OwnerId, OwnerB = b.OwnerId };
 		}
 
 		/// <summary>Both sides are still there, as the same collidables, and neither is awake: the contact holds.</summary>
-		private static bool Dormant( ulong key, Pair pair, CollidableView view )
+		private static bool Dormant( ulong key, Pair pair, CSPhysicsCollidableView view )
 		{
-			CollidableReference a = CollidableView.FromPacked( (uint)( key >> 32 ) );
-			CollidableReference b = CollidableView.FromPacked( (uint)key );
+			CollidableReference a = CSPhysicsCollidableView.FromPacked( (uint)( key >> 32 ) );
+			CollidableReference b = CSPhysicsCollidableView.FromPacked( (uint)key );
 			return view.IsCurrent( a, pair.GenerationA ) && view.IsCurrent( b, pair.GenerationB ) &&
 				!view.IsAwake( a ) && !view.IsAwake( b );
 		}
