@@ -29,6 +29,11 @@ it( "names the table document with the canonical constructor", () => {
 	expect( CSTableDocument ).toBe( TableDocument );
 } );
 
+it( "names the localization runtime with the canonical constructor", () => {
+	expect( CSLocalization.name ).toBe( "CSLocalization" );
+	expect( CSLocalization ).toBe( Localization );
+} );
+
 beforeEach( () => {
 	// Inside the package, so the generated modules are transformed like its own
 	// sources.

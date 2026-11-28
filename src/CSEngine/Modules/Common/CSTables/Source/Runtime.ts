@@ -72,7 +72,7 @@ function Prepare( value: FCompiledValue ): FPreparedValue | null {
  * array read: no allocation, no hashing. Other languages than the base one load
  * when first chosen.
  */
-export class Localization {
+export class CSLocalization {
 	private readonly _sources = new Map<string, FLanguageSource>();
 
 	private readonly _loaded = new Map<string, ( FPreparedValue | null )[]>();
@@ -330,4 +330,5 @@ export type { FLanguageSource as LanguageSource };
 /** @deprecated Use ILanguageMemory. */
 export type { ILanguageMemory as LanguageMemory };
 
-export { Localization as CSLocalization };
+/** Legacy constructor name. Same function as {@link CSLocalization}. */
+export { CSLocalization as Localization };
