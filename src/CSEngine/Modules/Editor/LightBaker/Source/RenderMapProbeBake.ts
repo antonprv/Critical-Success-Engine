@@ -3,7 +3,7 @@ import { SolveMapProbeGrid } from "./SolveMapProbeGrid.ts";
 
 type SolveArgs = Parameters<typeof SolveMapProbeGrid>;
 
-export interface MapProbeBakeOptions {
+export interface FMapProbeBakeOptions {
 	grid: SolveArgs[2];
 	capture: SolveArgs[3];
 	fallback: SolveArgs[4];
@@ -16,7 +16,7 @@ export interface MapProbeBakeOptions {
 
 /** Captures and encodes probe assets without requiring filesystem access. */
 export async function RenderMapProbeBake(
-	renderer: SolveArgs[0], map: SolveArgs[1], options: MapProbeBakeOptions,
+	renderer: SolveArgs[0], map: SolveArgs[1], options: FMapProbeBakeOptions,
 	signal?: AbortSignal,
 ) {
 	const { grid, capture, fallback, resolveAlbedo, light, signedRange, maxTextureSize } = options;
@@ -34,3 +34,6 @@ export async function RenderMapProbeBake(
 		...(field.depthMoments && { depth: { textureIndex: 1, far: capture.far } }),
 	} };
 }
+
+/** @deprecated Use FMapProbeBakeOptions. */
+export type { FMapProbeBakeOptions as MapProbeBakeOptions };
