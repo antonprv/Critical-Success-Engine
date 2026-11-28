@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, provide, reactive, watchEffect } from "vue";
 import { HidePortalTheme, KitContextKey, ShowPortalTheme, type FKitContext } from "../Core/KitContext";
 import { BabylonThemeClasses, BootstrapThemeClasses, CraftThemeClasses, DefaultBabylonTheme, DefaultBootstrapTheme, DefaultCraftTheme, DefaultTailwindTheme, TailwindThemeClasses, EWinKit, type FTailwindTheme } from "../Core/Kits";
 import { GetTheme, EWinTheme } from "../Core/Themes";
-import { SkinClass, type Skin } from "../Skins/Skin";
+import { SkinClass, type FSkin } from "../Skins/Skin";
 import { UseSkinStyle } from "../Skins/UseSkinStyle";
 import "../Styles/classic-kit.css";
 import "../Styles/tailwind-kit.css";
@@ -23,7 +23,7 @@ import "../Styles/data-grid.css";
  * kit's default when none is given is Quasar's own blue). A skin goes on top of any. `portals`: Quasar's pop-ups (at the
  * end of <body>) take this look too - the default; a provider nested in another for a preview says false.
  */
-const props = withDefaults(defineProps<{ theme: EWinTheme; kit?: EWinKit; tailwind?: FTailwindTheme | null; skin?: Skin | null; portals?: boolean; }>(), { kit: EWinKit.Classic, tailwind: null, skin: null, portals: true });
+const props = withDefaults(defineProps<{ theme: EWinTheme; kit?: EWinKit; tailwind?: FTailwindTheme | null; skin?: FSkin | null; portals?: boolean; }>(), { kit: EWinKit.Classic, tailwind: null, skin: null, portals: true });
 
 const palette = computed(() => props.tailwind ?? (
 	props.kit === EWinKit.Babylon ? { ...DefaultBabylonTheme }

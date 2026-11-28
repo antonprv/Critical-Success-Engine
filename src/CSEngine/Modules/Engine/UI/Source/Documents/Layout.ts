@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ValidateSkin, type Skin } from "../Skins/Skin";
+import { ValidateSkin, type FSkin } from "../Skins/Skin";
 import { AnchorModes, type EAnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
@@ -58,7 +58,7 @@ export interface FUiLayout {
 	Script: string;
 	Root: FLayoutNode;
 	/** The look of this UI on top of the theme (sprites, colours, fonts per part and state); none = the theme as is. */
-	Skin?: Skin;
+	Skin?: FSkin;
 	/** Node scripting: events and the actions they trigger (see Graph.ts). */
 	Graph?: FUiGraph;
 	/** false: the document takes every click, covering the game (a pause menu); absent: its empty places let clicks through. */

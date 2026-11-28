@@ -4,7 +4,7 @@
 // Two example skins showing how far a skin can take the toolkit. Every sprite is drawn here as SVG.
 
 import { FMath } from "@cse/fastmath";
-import { ESkinPart, ESkinState, type Box4, type PartStyle, type Skin, type SkinSprite } from "./Skin";
+import { ESkinPart, ESkinState, type FBox4, type FPartStyle, type FSkin, type FSkinSprite } from "./Skin";
 
 const Svg = (size: number, body: string): string =>
 	`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`)}`;
@@ -34,17 +34,17 @@ function Box(fill: string, stroke: string, radius: number, mark = ""): string {
 	return Svg(24, `<rect x="1" y="1" width="22" height="22" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>${mark}`);
 }
 
-const Sprite = (image: string, slice: number, border: number): SkinSprite => ({ Image: image, Slice: [slice, slice, slice, slice], Border: [border, border, border, border] });
-const Pad = (vertical: number, horizontal: number): Box4 => [vertical, horizontal, vertical, horizontal];
+const Sprite = (image: string, slice: number, border: number): FSkinSprite => ({ Image: image, Slice: [slice, slice, slice, slice], Border: [border, border, border, border] });
+const Pad = (vertical: number, horizontal: number): FBox4 => [vertical, horizontal, vertical, horizontal];
 
 //#region Celestial: bright adventure
 
-const CelestialButton = (top: string, bottom: string, stroke: string, extra: PartStyle = {}): PartStyle => ({
+const CelestialButton = (top: string, bottom: string, stroke: string, extra: FPartStyle = {}): FPartStyle => ({
 	Sprite: Sprite(Panel({ Top: top, Bottom: bottom, Stroke: stroke, Radius: 16 }), 16, 10),
 	TextColor: "#3b4256", MinHeight: 30, Padding: Pad(0, 12), ...extra,
 });
 
-const Celestial: Skin = {
+const Celestial: FSkin = {
 	Id: "celestial",
 	Name: "Celestial (bright adventure)",
 	Font: "\"Trebuchet MS\", Tahoma, sans-serif",
@@ -82,12 +82,12 @@ const Celestial: Skin = {
 //#region Grimoire: dark fantasy RPG
 
 const Gold = "#c8a25a";
-const GrimoireButton = (top: string, bottom: string, stroke: string, extra: PartStyle = {}): PartStyle => ({
+const GrimoireButton = (top: string, bottom: string, stroke: string, extra: FPartStyle = {}): FPartStyle => ({
 	Sprite: Sprite(Panel({ Top: top, Bottom: bottom, Stroke: stroke, Radius: 3, Inner: "rgba(240, 210, 140, 0.35)" }), 12, 8),
 	TextColor: "#f0dfb4", MinHeight: 30, Padding: Pad(0, 14), ...extra,
 });
 
-const Grimoire: Skin = {
+const Grimoire: FSkin = {
 	Id: "grimoire",
 	Name: "Grimoire (dark fantasy RPG)",
 	Font: "Georgia, \"Times New Roman\", serif",
@@ -122,4 +122,4 @@ const Grimoire: Skin = {
 
 //#endregion
 
-export const SkinPresets: readonly Skin[] = [Celestial, Grimoire];
+export const SkinPresets: readonly FSkin[] = [Celestial, Grimoire];

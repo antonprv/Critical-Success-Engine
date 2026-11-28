@@ -54,37 +54,37 @@ export const enum ESkinPart {
 	MessageBox = "messagebox",
 }
 
-export type Box4 = [top: number, right: number, bottom: number, left: number];
+export type FBox4 = [top: number, right: number, bottom: number, left: number];
 
 /** A 9-slice sprite: corners keep their size, edges and the centre stretch (or tile) to fit. */
-export interface SkinSprite {
+export interface FSkinSprite {
 	/** Any image URL; uploaded images are stored as data URLs. */
 	Image: string;
 	/** Where to cut the image, in image pixels. */
-	Slice: Box4;
+	Slice: FBox4;
 	/** How thick the drawn border is, in screen pixels; defaults to Slice. */
-	Border?: Box4;
+	Border?: FBox4;
 	/** Draw the centre of the image too (default true). */
 	Fill?: boolean;
 	Repeat?: "stretch" | "round" | "repeat";
 }
 
-export interface PartStyle {
-	Sprite?: SkinSprite;
+export interface FPartStyle {
+	Sprite?: FSkinSprite;
 	Background?: string;
 	TextColor?: string;
 	Font?: string;
 	FontSize?: number;
-	Padding?: Box4;
+	Padding?: FBox4;
 	Radius?: number;
 	MinHeight?: number;
 	Shadow?: string;
 }
 
-export type SkinParts = Partial<Record<ESkinPart, Partial<Record<ESkinState, PartStyle>>>>;
+export type FSkinParts = Partial<Record<ESkinPart, Partial<Record<ESkinState, FPartStyle>>>>;
 
 /** A look applied on top of a theme: per part and state, any of sprite, colours, font, spacing. */
-export interface Skin {
+export interface FSkin {
 	Id: string;
 	Name: string;
 	Font?: string;
@@ -94,7 +94,7 @@ export interface Skin {
 	/** Opacity (0..1) and backdrop blur (px) of the desktop fill, drawn by a canvas whose Fill is "skin". */
 	DesktopOpacity?: number;
 	DesktopBlur?: number;
-	Parts: SkinParts;
+	Parts: FSkinParts;
 }
 
 interface PartDefinition {
@@ -153,11 +153,11 @@ export const PartInfo: Record<ESkinPart, PartDefinition> = {
 
 export const SkinParts = Object.keys(PartInfo) as ESkinPart[];
 
-export function EmptySkin(): Skin {
+export function EmptySkin(): FSkin {
 	return { Id: "custom", Name: "Custom", Parts: {} };
 }
 
-export function SkinClass(skin: Skin): string {
+export function SkinClass(skin: FSkin): string {
 	return `win-skin--${skin.Id.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
 }
 
@@ -167,9 +167,9 @@ export function SkinClass(skin: Skin): string {
 const Css = (value: string): string => value.replace(/[;{}<>\\\r\n]/g, "");
 /** An image URL can't leave its url("...") either (";" stays: data URLs need it, and it is harmless inside quotes). */
 const Url = (value: string): string => value.replace(/["\\{}<>\r\n]/g, "");
-const Px = (box: Box4): string => box.map((v) => `${v}px`).join(" ");
+const Px = (box: FBox4): string => box.map((v) => `${v}px`).join(" ");
 
-function Declarations(style: PartStyle): string[] {
+function Declarations(style: FPartStyle): string[] {
 	const out: string[] = [];
 	if (style.Sprite) {
 		const sprite = style.Sprite;
@@ -196,7 +196,7 @@ const Rule = (selector: string, declarations: string[]): string => `${selector} 
  * The CSS for a skin, scoped to elements with the classes `win-skin` and SkinClass(skin). The skin class is repeated so
  * every rule is one class more specific than any kit or theme rule: a skin always wins.
  */
-export function GenerateSkinCss(skin: Skin): string {
+export function GenerateSkinCss(skin: FSkin): string {
 	const scope = `.win-skin.${SkinClass(skin)}.${SkinClass(skin)}`;
 	let css = "";
 	const root: string[] = [];
@@ -234,20 +234,20 @@ class SkinError extends Error {
 }
 
 const IsObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const IsBox = (value: unknown): value is Box4 => Array.isArray(value) && value.length === 4 && value.every((v) => typeof v === "number");
+const IsBox = (value: unknown): value is FBox4 => Array.isArray(value) && value.length === 4 && value.every((v) => typeof v === "number");
 const Repeats = ["stretch", "round", "repeat"];
 
-function ReadSprite(raw: unknown): SkinSprite | undefined {
+function ReadSprite(raw: unknown): FSkinSprite | undefined {
 	if (!IsObject(raw) || typeof raw["Image"] !== "string" || !IsBox(raw["Slice"])) return undefined;
-	const sprite: SkinSprite = { Image: raw["Image"], Slice: raw["Slice"] };
+	const sprite: FSkinSprite = { Image: raw["Image"], Slice: raw["Slice"] };
 	if (IsBox(raw["Border"])) sprite.Border = raw["Border"];
 	if (typeof raw["Fill"] === "boolean") sprite.Fill = raw["Fill"];
-	if (Repeats.includes(raw["Repeat"] as string)) sprite.Repeat = raw["Repeat"] as NonNullable<SkinSprite["Repeat"]>;
+	if (Repeats.includes(raw["Repeat"] as string)) sprite.Repeat = raw["Repeat"] as NonNullable<FSkinSprite["Repeat"]>;
 	return sprite;
 }
 
-function ReadStyle(raw: Record<string, unknown>): PartStyle {
-	const style: PartStyle = {};
+function ReadStyle(raw: Record<string, unknown>): FPartStyle {
+	const style: FPartStyle = {};
 	const sprite = ReadSprite(raw["Sprite"]);
 	if (sprite) style.Sprite = sprite;
 	for (const key of ["Background", "TextColor", "Font", "Shadow"] as const) if (typeof raw[key] === "string") style[key] = raw[key];
@@ -257,16 +257,16 @@ function ReadStyle(raw: Record<string, unknown>): PartStyle {
 }
 
 /** Checks a parsed skin object, keeping only known parts, states and correctly typed fields. Throws when it isn't a skin. */
-export function ValidateSkin(raw: unknown): Skin {
+export function ValidateSkin(raw: unknown): FSkin {
 	if (!IsObject(raw) || typeof raw["Id"] !== "string" || typeof raw["Name"] !== "string" || !IsObject(raw["Parts"])) throw new SkinError("missing Id, Name or Parts");
-	const skin: Skin = { Id: raw["Id"], Name: raw["Name"], Parts: {} };
+	const skin: FSkin = { Id: raw["Id"], Name: raw["Name"], Parts: {} };
 	for (const key of ["Font", "TextColor", "Desktop"] as const) if (typeof raw[key] === "string") skin[key] = raw[key];
 	for (const key of ["DesktopOpacity", "DesktopBlur"] as const) if (typeof raw[key] === "number") skin[key] = raw[key];
 
 	for (const [part, rawStates] of Object.entries(raw["Parts"])) {
 		const definition = PartInfo[part as ESkinPart] as PartDefinition | undefined;
 		if (!definition) continue;
-		const states: Partial<Record<ESkinState, PartStyle>> = {};
+		const states: Partial<Record<ESkinState, FPartStyle>> = {};
 		for (const [state, rawStyle] of Object.entries(IsObject(rawStates) ? rawStates : {})) {
 			if (definition.States[state as ESkinState] && IsObject(rawStyle)) states[state as ESkinState] = ReadStyle(rawStyle);
 		}
@@ -275,7 +275,7 @@ export function ValidateSkin(raw: unknown): Skin {
 	return skin;
 }
 
-export function ParseSkin(text: string): Skin {
+export function ParseSkin(text: string): FSkin {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
@@ -292,3 +292,18 @@ export { ESkinState as SkinState };
 
 /** @deprecated Use ESkinPart. */
 export { ESkinPart as SkinPart };
+
+/** @deprecated Use FBox4. */
+export type { FBox4 as Box4 };
+
+/** @deprecated Use FSkinSprite. */
+export type { FSkinSprite as SkinSprite };
+
+/** @deprecated Use FPartStyle. */
+export type { FPartStyle as PartStyle };
+
+/** @deprecated Use FSkinParts. */
+export type SkinParts = FSkinParts;
+
+/** @deprecated Use FSkin. */
+export type { FSkin as Skin };
