@@ -8,12 +8,12 @@ import { LocateEngine } from "./Plugin/EnginePackages";
 const PluginId = "cse-ts-plugin";
 const EnginePathSetting = "enginePath";
 
-interface TypeScriptApi {
+interface IVsCodeTypeScriptApi {
 	configurePlugin( pluginId: string, configuration: unknown ): void;
 }
 
-interface TypeScriptExports {
-	getAPI( version: 0 ): TypeScriptApi | undefined;
+interface IVsCodeTypeScriptExports {
+	getAPI( version: 0 ): IVsCodeTypeScriptApi | undefined;
 }
 
 /**
@@ -56,7 +56,7 @@ function PointCSharpAtEngine( enginePath: string ): void {
 export async function activate( context: vscode.ExtensionContext ): Promise<
 	void
 > {
-	const typescript = vscode.extensions.getExtension<TypeScriptExports>(
+	const typescript = vscode.extensions.getExtension<IVsCodeTypeScriptExports>(
 		"vscode.typescript-language-features",
 	);
 	const api = ( await typescript?.activate() )?.getAPI( 0 );

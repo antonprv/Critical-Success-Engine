@@ -8,7 +8,7 @@ import {
 	LocateEngine,
 	LocateEngineAround,
 	ResolveEngineModule,
-	type Engine,
+	type FSupportEngine,
 } from "./EnginePackages";
 
 /**
@@ -19,7 +19,7 @@ import {
  * plugin where the engine is (cse.enginePath); without that, the engine around
  * the file is used (a project inside the repository).
  */
-interface PluginConfiguration {
+interface FSupportPluginConfiguration {
 	enginePath?: string;
 }
 
@@ -54,11 +54,11 @@ function Initialize(
 	modules: { typescript: typeof ts },
 ): ts.server.PluginModule {
 	const typescript = modules.typescript;
-	let configured: Engine | undefined;
+	let configured: FSupportEngine | undefined;
 	const projects = new Set<ts.server.PluginCreateInfo>();
 	const settings = new Map<string, ts.CompilerOptions>();
 
-	const EngineFor = ( file: string ): Engine | undefined => {
+	const EngineFor = ( file: string ): FSupportEngine | undefined => {
 		if ( configured ) {
 			return configured;
 		}
@@ -74,7 +74,7 @@ function Initialize(
 	 * The engine's own compiler options (Core/tsconfig.json), for projects that
 	 * have no tsconfig of their own.
 	 */
-	const EngineOptions = ( engine: Engine ): ts.CompilerOptions => {
+	const EngineOptions = ( engine: FSupportEngine ): ts.CompilerOptions => {
 		const known = settings.get( engine.Root );
 
 		if ( known ) {
@@ -104,7 +104,9 @@ function Initialize(
 	 * The engine the extension pointed at (cse.enginePath), or none: then the
 	 * engine around each file is used.
 	 */
-	const Apply = ( configuration: PluginConfiguration | undefined ): void => {
+	const Apply = (
+		configuration: FSupportPluginConfiguration | undefined,
+	): void => {
 		ForgetEngines();
 		settings.clear();
 
@@ -145,9 +147,9 @@ function Initialize(
 
 			// The configuration the extension sent before the plugin was loaded
 			// arrives here (later ones, below).
-			if ( ( info.config as PluginConfiguration
+			if ( ( info.config as FSupportPluginConfiguration
 				| undefined )?.enginePath !== undefined ) {
-				Apply( info.config as PluginConfiguration );
+				Apply( info.config as FSupportPluginConfiguration );
 			}
 
 			const host = info.languageServiceHost;
@@ -238,7 +240,7 @@ function Initialize(
 			return info.languageService;
 		},
 
-		onConfigurationChanged( configuration: PluginConfiguration ) {
+		onConfigurationChanged( configuration: FSupportPluginConfiguration ) {
 			Apply( configuration );
 
 			for ( const info of projects ) {

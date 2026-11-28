@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { ResolveExports } from "./ExportsMap";
 
-export interface EnginePackage {
+export interface FSupportEnginePackage {
 	/** The package's name ("@cse/core"). */
 	Name: string;
 	/** Its folder (where package.json is). */
@@ -14,19 +14,19 @@ export interface EnginePackage {
 	Exports: unknown;
 }
 
-export interface Engine {
+export interface FSupportEngine {
 	/**
 	 * The workspace folder of the engine (src/CSEngine): Core, Modules and the
 	 * pnpm workspace file are here.
 	 */
 	Root: string;
-	Packages: Map<string, EnginePackage>;
+	Packages: Map<string, FSupportEnginePackage>;
 }
 
 const DefaultGlobs = [ "Core", "Modules/Engine/*", "Modules/Editor/*" ];
 const SourceExtensions = [ ".ts", ".tsx", ".d.ts", ".js", ".mjs" ];
 
-const Engines = new Map<string, Engine>();
+const Engines = new Map<string, FSupportEngine>();
 const Located = new Map<string, string | null>();
 
 function ReadJson( file: string ): Record<string, unknown> | undefined {
@@ -168,14 +168,14 @@ function Expand( base: string, segments: string[] ): string[] {
  * The engine's packages (@cse/core, @cse/ui, ...) with their export maps, read
  * once per engine folder.
  */
-export function LoadEngine( root: string ): Engine {
+export function LoadEngine( root: string ): FSupportEngine {
 	const known = Engines.get( root );
 
 	if ( known ) {
 		return known;
 	}
 
-	const packages = new Map<string, EnginePackage>();
+	const packages = new Map<string, FSupportEnginePackage>();
 
 	for ( const glob of WorkspaceGlobs( root ) ) {
 		for ( const folder of Expand(
@@ -198,7 +198,7 @@ export function LoadEngine( root: string ): Engine {
 		}
 	}
 
-	const engine: Engine = { Root: root, Packages: packages };
+	const engine: FSupportEngine = { Root: root, Packages: packages };
 
 	Engines.set( root, engine );
 	return engine;
@@ -230,7 +230,10 @@ function FindFile( path: string ): string | undefined {
  * Core/Source/Engine/Modules/ModuleManager.ts), or nothing if the import is not
  * an engine package's, or leads to what TypeScript can't read (.vue).
  */
-export function ResolveEngineModule( engine: Engine, specifier: string ): string
+export function ResolveEngineModule(
+	engine: FSupportEngine,
+	specifier: string,
+): string
 	| undefined {
 	const match = /^(@cse\/[^/]+)(?:\/(.+))?$/.exec( specifier );
 	const pack = match
@@ -257,3 +260,9 @@ export function ResolveEngineModule( engine: Engine, specifier: string ): string
 }
 
 export { ReadJson };
+
+/** @deprecated Use FSupportEnginePackage. */
+export type { FSupportEnginePackage as EnginePackage };
+
+/** @deprecated Use FSupportEngine. */
+export type { FSupportEngine as Engine };
