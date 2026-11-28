@@ -18,9 +18,9 @@ namespace Physics.Internal
 	internal sealed class CSPhysicsCollidableView
 	{
 		private readonly Simulation _simulation;
-		private readonly NarrowPhaseCallbacks _callbacks;
+		private readonly FPhysicsNarrowPhaseCallbacks _callbacks;
 
-		public CSPhysicsCollidableView( Simulation simulation, NarrowPhaseCallbacks callbacks )
+		public CSPhysicsCollidableView( Simulation simulation, FPhysicsNarrowPhaseCallbacks callbacks )
 		{
 			_simulation = simulation;
 			_callbacks = callbacks;
@@ -35,7 +35,7 @@ namespace Physics.Internal
 		public bool IsCurrent( CollidableReference collidable, uint generation ) =>
 			Exists( collidable ) && Data( collidable ).Generation == generation;
 
-		public CollidableUserData Data( CollidableReference collidable ) => _callbacks.GetData( collidable );
+		public FPhysicsCollidableUserData Data( CollidableReference collidable ) => _callbacks.GetData( collidable );
 
 		/// <summary>Statics never are; a body is when it is in the active set (not asleep).</summary>
 		public bool IsAwake( CollidableReference collidable ) =>
@@ -230,8 +230,8 @@ namespace Physics.Internal
 
 		private static Pair Read( ulong key, CSPhysicsCollidableView view )
 		{
-			CollidableUserData a = view.Data( CSPhysicsCollidableView.FromPacked( (uint)( key >> 32 ) ) );
-			CollidableUserData b = view.Data( CSPhysicsCollidableView.FromPacked( (uint)key ) );
+			FPhysicsCollidableUserData a = view.Data( CSPhysicsCollidableView.FromPacked( (uint)( key >> 32 ) ) );
+			FPhysicsCollidableUserData b = view.Data( CSPhysicsCollidableView.FromPacked( (uint)key ) );
 			return new Pair { GenerationA = a.Generation, GenerationB = b.Generation, OwnerA = a.OwnerId, OwnerB = b.OwnerId };
 		}
 

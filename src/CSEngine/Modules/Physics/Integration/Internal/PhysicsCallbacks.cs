@@ -51,13 +51,13 @@ namespace Physics.Internal
 	}
 
 	/// <summary>Standard gravity + linear/angular damping pose integration.</summary>
-	internal struct PoseIntegratorCallbacks : IPoseIntegratorCallbacks
+	internal struct FPhysicsPoseIntegratorCallbacks : IPoseIntegratorCallbacks
 	{
 		public Vector3 Gravity;
 		public float LinearDamping;
 		public float AngularDamping;
 
-		public PoseIntegratorCallbacks( Vector3 gravity, float linearDamping = 0.03f, float angularDamping = 0.03f )
+		public FPhysicsPoseIntegratorCallbacks( Vector3 gravity, float linearDamping = 0.03f, float angularDamping = 0.03f )
 		{
 			Gravity = gravity;
 			LinearDamping = linearDamping;
@@ -96,20 +96,20 @@ namespace Physics.Internal
 
 	/// <summary>
 	/// Narrow phase callbacks implementing:
-	///   - Collision-layer/mask filtering via <see cref="CollidableUserData"/>.
+	///   - Collision-layer/mask filtering via <see cref="FPhysicsCollidableUserData"/>.
 	///   - Triggers: no contacts at all (they are the physics' sensors, Simulation.Sensors).
 	///   - Overlap reporting for ALL touching pairs into a <see cref="CSPhysicsContactPairSink"/>.
 	/// </summary>
-	internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
+	internal struct FPhysicsNarrowPhaseCallbacks : INarrowPhaseCallbacks
 	{
-		public CollidableProperty<CollidableUserData> Properties;
+		public CollidableProperty<FPhysicsCollidableUserData> Properties;
 		public CSPhysicsContactPairSink Sink;
 		public SpringSettings ContactSpringiness;
 		public float MaximumRecoveryVelocity;
 		public float FrictionCoefficient;
 
-		public NarrowPhaseCallbacks(
-			CollidableProperty<CollidableUserData> properties,
+		public FPhysicsNarrowPhaseCallbacks(
+			CollidableProperty<FPhysicsCollidableUserData> properties,
 			CSPhysicsContactPairSink sink,
 			float frictionCoefficient,
 			float maximumRecoveryVelocity
@@ -125,7 +125,7 @@ namespace Physics.Internal
 		public void Initialize( Simulation simulation ) => Properties.Initialize( simulation );
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		internal CollidableUserData GetData( CollidableReference reference ) =>
+		internal FPhysicsCollidableUserData GetData( CollidableReference reference ) =>
 			reference.Mobility == CollidableMobility.Static ? Properties[ reference.StaticHandle ] : Properties[ reference.BodyHandle ];
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
@@ -136,8 +136,8 @@ namespace Physics.Internal
 			ref float speculativeMargin
 		)
 		{
-			CollidableUserData dataA = GetData( a );
-			CollidableUserData dataB = GetData( b );
+			FPhysicsCollidableUserData dataA = GetData( a );
+			FPhysicsCollidableUserData dataB = GetData( b );
 			if ( !dataA.CanInteractWith( dataB ) )
 			{
 				return false;

@@ -14,10 +14,10 @@ namespace Physics.Internal
 	/// hit collidable's OwnerId so callers can resolve "what did I hit" without ever seeing a
 	/// <see cref="CollidableReference"/> themselves.
 	/// </summary>
-	internal struct SweepHitHandler : ISweepHitHandler
+	internal struct FPhysicsSweepHitHandler : ISweepHitHandler
 	{
-		private readonly NarrowPhaseCallbacks _callbacks;
-		private readonly CollidableUserData _self;
+		private readonly FPhysicsNarrowPhaseCallbacks _callbacks;
+		private readonly FPhysicsCollidableUserData _self;
 		private readonly CoreBodyHandle _ownBody;
 		private readonly bool _hasOwnBody;
 
@@ -27,10 +27,10 @@ namespace Physics.Internal
 		public Vector3 Normal;
 		public int HitOwnerId;
 
-		public SweepHitHandler( NarrowPhaseCallbacks callbacks, uint layer, uint mask, CoreBodyHandle? ownBody )
+		public FPhysicsSweepHitHandler( FPhysicsNarrowPhaseCallbacks callbacks, uint layer, uint mask, CoreBodyHandle? ownBody )
 		{
 			_callbacks = callbacks;
-			_self = new CollidableUserData { Layer = layer, Mask = mask };
+			_self = new FPhysicsCollidableUserData { Layer = layer, Mask = mask };
 			_ownBody = ownBody ?? default;
 			_hasOwnBody = ownBody.HasValue;
 			Hit = false;
@@ -47,7 +47,7 @@ namespace Physics.Internal
 				return false;
 			}
 
-			CollidableUserData other = _callbacks.GetData( collidable );
+			FPhysicsCollidableUserData other = _callbacks.GetData( collidable );
 
 			if ( other.Kind == PhysicsObjectKind.Trigger )
 			{

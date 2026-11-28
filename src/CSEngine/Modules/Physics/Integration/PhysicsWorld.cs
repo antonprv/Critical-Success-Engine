@@ -33,9 +33,9 @@ namespace Physics
 		private readonly Simulation _simulation;
 		private readonly BufferPool _pool;
 		private readonly ThreadDispatcher? _dispatcher;
-		private readonly CollidableProperty<CollidableUserData> _properties;
+		private readonly CollidableProperty<FPhysicsCollidableUserData> _properties;
 		private readonly CSPhysicsContactPairSink _sink;
-		private readonly NarrowPhaseCallbacks _callbacks;
+		private readonly FPhysicsNarrowPhaseCallbacks _callbacks;
 
 		// Per-shape unit-mass inertia factory, keyed by the shape's packed TypedIndex. Only
 		// populated for convex shapes (mesh shapes are static-only and never need inertia).
@@ -60,7 +60,7 @@ namespace Physics
 		/// <summary>A body or static was removed since the last step (see CSPhysicsContactEvents.Update).</summary>
 		private bool _removals;
 
-		// How many collidables each body / static handle has had (see CollidableUserData.Generation).
+		// How many collidables each body / static handle has had (see FPhysicsCollidableUserData.Generation).
 		private uint[] _bodyGenerations = new uint[ 256 ];
 		private uint[] _staticGenerations = new uint[ 256 ];
 
@@ -74,7 +74,7 @@ namespace Physics
 			_pool = new BufferPool();
 			_gravity = settings.Gravity;
 			_controllers = new CSCharacterControllers( settings.ZUp );
-			_properties = new CollidableProperty<CollidableUserData>( _pool );
+			_properties = new CollidableProperty<FPhysicsCollidableUserData>( _pool );
 			if ( settings.UseMultithreading )
 			{
 				int threadCount = settings.ThreadCount > 0 ? settings.ThreadCount : FMath.Max( 1, Environment.ProcessorCount - 1 );
@@ -82,7 +82,7 @@ namespace Physics
 			}
 			_sink = new CSPhysicsContactPairSink( _dispatcher?.ThreadCount ?? 1 );
 
-			_callbacks = new NarrowPhaseCallbacks(
+			_callbacks = new FPhysicsNarrowPhaseCallbacks(
 				_properties,
 				_sink,
 				settings.FrictionCoefficient,
@@ -92,7 +92,7 @@ namespace Physics
 			_simulation = Simulation.Create(
 				_pool,
 				_callbacks,
-				new PoseIntegratorCallbacks( settings.Gravity ),
+				new FPhysicsPoseIntegratorCallbacks( settings.Gravity ),
 				new SolveDescription( settings.VelocityIterations, settings.Substeps ),
 				SimulationTypes.CreateCollisionTaskRegistry(),
 				SimulationTypes.CreateSweepTaskRegistry(),
@@ -101,8 +101,8 @@ namespace Physics
 			_view = new CSPhysicsCollidableView( _simulation, _callbacks );
 			_mover = new CSPhysicsCharacterMover( _simulation, _callbacks, _pool );
 			_surfaces = new CSPhysicsSurfacePushOut( _simulation );
-			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
-			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
+			_simulation.Continuous.Callbacks = new CSPhysicsContinuousCallbacks( _view );
+			_simulation.Sensors.Callbacks = new CSPhysicsSensorCallbacks( _view );
 		}
 
 		public void Dispose()
@@ -258,9 +258,9 @@ namespace Physics
 		}
 
 		/// <summary>Stores a new collidable's data; a trigger also joins the trigger system.</summary>
-		private CollidableUserData Register( CollidableReference collidable, uint layer, uint mask, int ownerId, PhysicsObjectKind kind )
+		private FPhysicsCollidableUserData Register( CollidableReference collidable, uint layer, uint mask, int ownerId, PhysicsObjectKind kind )
 		{
-			CollidableUserData data = new CollidableUserData
+			FPhysicsCollidableUserData data = new FPhysicsCollidableUserData
 			{
 				Layer = layer,
 				Mask = mask,
@@ -849,7 +849,7 @@ namespace Physics
 			Sphere shape = new Sphere( radius );
 			Vector3 displacement = velocity * dt;
 
-			SweepHitHandler hitHandler = new SweepHitHandler( _callbacks, layer, mask, self );
+			FPhysicsSweepHitHandler hitHandler = new FPhysicsSweepHitHandler( _callbacks, layer, mask, self );
 			RigidPose pose = new RigidPose( position, Quaternion.Identity );
 			BodyVelocity sweepVelocity = new BodyVelocity { Linear = displacement };
 			_simulation.Sweep( shape, pose, sweepVelocity, 1f, _pool, ref hitHandler );
@@ -899,7 +899,7 @@ namespace Physics
 			Vector3 displacement = direction.FastNormalized() * maxDistance;
 
 			Sphere shape = new Sphere( radius );
-			SweepHitHandler hitHandler = new SweepHitHandler( _callbacks, layer, mask, exclude );
+			FPhysicsSweepHitHandler hitHandler = new FPhysicsSweepHitHandler( _callbacks, layer, mask, exclude );
 			RigidPose pose = new RigidPose( origin, Quaternion.Identity );
 			BodyVelocity sweepVelocity = new BodyVelocity { Linear = displacement };
 			_simulation.Sweep( shape, pose, sweepVelocity, 1f, _pool, ref hitHandler );

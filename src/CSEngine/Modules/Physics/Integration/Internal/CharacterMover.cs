@@ -50,7 +50,7 @@ namespace Physics.Internal
 		public const float Margin = 0.1f;
 
 		private readonly Simulation _simulation;
-		private readonly NarrowPhaseCallbacks _callbacks;
+		private readonly FPhysicsNarrowPhaseCallbacks _callbacks;
 		private readonly BufferPool _pool;
 		private readonly List<CollidableReference> _found = new List<CollidableReference>();
 		private FPhysicsCollisionPlane[] _planes = new FPhysicsCollisionPlane[ 16 ];
@@ -59,7 +59,7 @@ namespace Physics.Internal
 
 		public Span<FPhysicsCollisionPlane> Planes => _planes.AsSpan( 0, PlaneCount );
 
-		public CSPhysicsCharacterMover( Simulation simulation, NarrowPhaseCallbacks callbacks, BufferPool pool )
+		public CSPhysicsCharacterMover( Simulation simulation, FPhysicsNarrowPhaseCallbacks callbacks, BufferPool pool )
 		{
 			_simulation = simulation;
 			_callbacks = callbacks;
@@ -127,7 +127,7 @@ namespace Physics.Internal
 				return;
 			}
 
-			CollidableUserData me = new CollidableUserData { Layer = layer, Mask = mask };
+			FPhysicsCollidableUserData me = new FPhysicsCollidableUserData { Layer = layer, Mask = mask };
 			PlaneCollector planes = new PlaneCollector { Mover = this, Found = _found, Origin = position };
 			CollisionBatcher<PlaneCollector> batcher = new CollisionBatcher<PlaneCollector>( _pool, _simulation.Shapes,
 				_simulation.NarrowPhase.CollisionTaskRegistry, 0, planes );
@@ -138,7 +138,7 @@ namespace Physics.Internal
 				{
 					continue;
 				}
-				CollidableUserData data = _callbacks.GetData( other );
+				FPhysicsCollidableUserData data = _callbacks.GetData( other );
 				if ( data.Kind == PhysicsObjectKind.Trigger || !me.CanInteractWith( data ) )
 				{
 					continue;
@@ -237,17 +237,17 @@ namespace Physics.Internal
 		/// <summary>The closest hit the move runs into: not one it starts touching, not one it moves away from.</summary>
 		private struct CastHandler : ISweepHitHandler
 		{
-			private readonly NarrowPhaseCallbacks _callbacks;
-			private readonly CollidableUserData _self;
+			private readonly FPhysicsNarrowPhaseCallbacks _callbacks;
+			private readonly FPhysicsCollidableUserData _self;
 			private readonly CoreBodyHandle? _own;
 			private readonly Vector3 _delta;
 
 			public float T;
 
-			public CastHandler( NarrowPhaseCallbacks callbacks, uint layer, uint mask, CoreBodyHandle? own, Vector3 delta )
+			public CastHandler( FPhysicsNarrowPhaseCallbacks callbacks, uint layer, uint mask, CoreBodyHandle? own, Vector3 delta )
 			{
 				_callbacks = callbacks;
-				_self = new CollidableUserData { Layer = layer, Mask = mask };
+				_self = new FPhysicsCollidableUserData { Layer = layer, Mask = mask };
 				_own = own;
 				_delta = delta;
 				T = 1;
@@ -259,7 +259,7 @@ namespace Physics.Internal
 				{
 					return false;
 				}
-				CollidableUserData other = _callbacks.GetData( collidable );
+				FPhysicsCollidableUserData other = _callbacks.GetData( collidable );
 				return other.Kind != PhysicsObjectKind.Trigger && _self.CanInteractWith( other );
 			}
 

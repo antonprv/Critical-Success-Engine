@@ -11,7 +11,7 @@ namespace Physics.Internal
 	/// body/static handle. Must stay an unmanaged blittable struct. Never exposed publicly -
 	/// consumers only ever see the plain <see cref="int"/> OwnerId via <see cref="OverlapEvent"/>.
 	/// </summary>
-	internal struct CollidableUserData : IEquatable<CollidableUserData>
+	internal struct FPhysicsCollidableUserData : IEquatable<FPhysicsCollidableUserData>
 	{
 		public uint Layer;
 		public uint Mask;
@@ -25,13 +25,13 @@ namespace Physics.Internal
 		public uint Generation;
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		public bool CanInteractWith( in CollidableUserData other ) =>
+		public bool CanInteractWith( in FPhysicsCollidableUserData other ) =>
 			( Layer & other.Mask ) != 0 && ( other.Layer & Mask ) != 0;
 
-		public bool Equals( CollidableUserData other ) =>
+		public bool Equals( FPhysicsCollidableUserData other ) =>
 			Layer == other.Layer && Mask == other.Mask && Kind == other.Kind && OwnerId == other.OwnerId && Generation == other.Generation;
 
-		public override bool Equals( object? obj ) => obj is CollidableUserData other && Equals( other );
+		public override bool Equals( object? obj ) => obj is FPhysicsCollidableUserData other && Equals( other );
 		public override int GetHashCode() => HashCode.Combine( Layer, Mask, (byte)Kind, OwnerId, Generation );
 	}
 

@@ -17,6 +17,12 @@ namespace Physics.Tests
 		[InlineData( "CSPhysicsCharacterMover" )]
 		[InlineData( "FPhysicsCollisionPlane" )]
 		[InlineData( "FPhysicsContactPairKey" )]
+		[InlineData( "FPhysicsSweepHitHandler" )]
+		[InlineData( "FPhysicsCollidableUserData" )]
+		[InlineData( "FPhysicsPoseIntegratorCallbacks" )]
+		[InlineData( "FPhysicsNarrowPhaseCallbacks" )]
+		[InlineData( "CSPhysicsContinuousCallbacks" )]
+		[InlineData( "CSPhysicsSensorCallbacks" )]
 		public void IntegrationUsesCanonicalImplementationNames( string name )
 		{
 			Type? type = typeof( PhysicsWorld ).Assembly.GetTypes()
