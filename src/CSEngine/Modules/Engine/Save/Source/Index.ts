@@ -2,7 +2,7 @@ import type {
 	FJsonValue,
 	IStorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
-import type { CSStorageSubsystem } from "../../Storage/Source/Index.ts";
+import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
 
 type Capture = () => FJsonValue | Promise<FJsonValue>;
 const Version = 4;
@@ -67,12 +67,12 @@ function ParseSave( id: string, file: FJsonValue ) {
 }
 
 /** Collects registered pieces and persists each save with one storage write. */
-export class CSSaveSubsystem {
+export class SaveSubsystem {
 	private readonly storage: Required<IStorageBackend>;
 	private readonly captures = new Map<string, FSavePieceOptions & { capture: Capture; }>();
 	private loaded = new Map<string, FJsonValue>();
 
-	public constructor( storage: CSStorageSubsystem ) {
+	public constructor( storage: StorageSubsystem ) {
 		this.storage = storage.Scope( "game-saves" );
 	}
 
@@ -209,8 +209,10 @@ export class CSSaveSubsystem {
 	}
 }
 
-/** Legacy constructor name. Same function as {@link CSSaveSubsystem}. */
-export { CSSaveSubsystem as SaveSubsystem };
+/** Legacy constructor name. Same function as {@link SaveSubsystem}. */
+
+/** @deprecated Use SaveSubsystem. */
+export { SaveSubsystem as CSSaveSubsystem };
 
 /** @deprecated Use FSavePieceOptions. */
 export type { FSavePieceOptions as SavePieceOptions };
