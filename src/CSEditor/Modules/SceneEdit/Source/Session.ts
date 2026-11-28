@@ -6,16 +6,16 @@ import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./
 import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
-import { SceneComponentEdits } from "./SceneComponentEdits";
+import { CSSceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, ScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
-import { SceneTransformEdits } from "./SceneTransformEdits";
+import { CSSceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
-import { SceneEntityEdits } from "./SceneEntityEdits";
+import { CSSceneEntityEdits } from "./SceneEntityEdits";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
 	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
@@ -62,9 +62,9 @@ export class CSSceneEditorSession {
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
 	private readonly _placement = new ScenePlacement();
-	private readonly _components: SceneComponentEdits;
-	private readonly _entities: SceneEntityEdits;
-	private readonly _transforms: SceneTransformEdits;
+	private readonly _components: CSSceneComponentEdits;
+	private readonly _entities: CSSceneEntityEdits;
+	private readonly _transforms: CSSceneTransformEdits;
 
 	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		this.Scene = typeof text === "string" ? ReadScene(text).Scene ?? { Entities: [] } : text;
@@ -72,18 +72,18 @@ export class CSSceneEditorSession {
 		this._typescript = typescript;
 		this._csharp = csharp;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
-		this._components = new SceneComponentEdits(
+		this._components = new CSSceneComponentEdits(
 			this.Scene, () => this.EntityInternal(), () => this.Rows(), this._history,
 		);
 this._clipboard = new CSSceneClipboard(
 			this.Scene, this._history, () => this.EntityInternal(),
 		() => this.Selected, (name) => { this.Selected = name; },
 		);
-		this._transforms = new SceneTransformEdits(
+		this._transforms = new CSSceneTransformEdits(
 			this.Scene, this._history, () => this.EntityInternal(), () => this.Rows(),
 			(name) => { this.Selected = name; }, (step) => this.ApplyInternal(step, true),
 		);
-		this._entities = new SceneEntityEdits(
+		this._entities = new CSSceneEntityEdits(
 			this.Scene, this._history, () => this.Selected, (name) => { this.Selected = name; },
 		);
 	}

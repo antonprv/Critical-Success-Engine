@@ -10,7 +10,7 @@ import type { CSSceneHistory } from "./SceneHistory";
 import type { TextEntity, TextScene } from "./SceneText";
 
 /** Applies structural edits to the open scene and records them for undo. */
-export class SceneEntityEdits {
+export class CSSceneEntityEdits {
 	public constructor(
 		private readonly _scene: TextScene,
 		private readonly _history: CSSceneHistory,
@@ -97,3 +97,6 @@ export class SceneEntityEdits {
 		return `Name set to ${name}`;
 	}
 }
+
+/** @deprecated Use CSSceneEntityEdits. */
+export { CSSceneEntityEdits as SceneEntityEdits };

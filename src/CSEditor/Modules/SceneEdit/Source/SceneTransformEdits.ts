@@ -17,7 +17,7 @@ import {
 const EmptyPosition: [number, number, number] = [0, 0, 0];
 
 /** Applies local and world-space transform edits and records their history. */
-export class SceneTransformEdits {
+export class CSSceneTransformEdits {
 	public constructor(
 		private readonly _scene: TextScene,
 		private readonly _history: CSSceneHistory,
@@ -240,3 +240,6 @@ function sameTriple(left: readonly number[], right: readonly number[]): boolean 
 function sameQuat(left: readonly number[], right: readonly number[]): boolean {
 	return left.every((value, index) => Math.abs(value - right[index]!) < 1e-6);
 }
+
+/** @deprecated Use CSSceneTransformEdits. */
+export { CSSceneTransformEdits as SceneTransformEdits };

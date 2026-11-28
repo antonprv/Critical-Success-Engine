@@ -4,6 +4,18 @@
 import { expect, it } from "vitest";
 import { CSSceneClipboard, SceneClipboard } from "../../../Modules/SceneEdit/Source/SceneClipboard";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneComponentEdits, SceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
+import { CSSceneEntityEdits, SceneEntityEdits } from "../../../Modules/SceneEdit/Source/SceneEntityEdits";
+import { CSSceneTransformEdits, SceneTransformEdits } from "../../../Modules/SceneEdit/Source/SceneTransformEdits";
+
+it("uses canonical scene edit constructors", () => {
+	expect(CSSceneComponentEdits.name).toBe("CSSceneComponentEdits");
+	expect(SceneComponentEdits).toBe(CSSceneComponentEdits);
+	expect(CSSceneEntityEdits.name).toBe("CSSceneEntityEdits");
+	expect(SceneEntityEdits).toBe(CSSceneEntityEdits);
+	expect(CSSceneTransformEdits.name).toBe("CSSceneTransformEdits");
+	expect(SceneTransformEdits).toBe(CSSceneTransformEdits);
+});
 
 it("uses the canonical scene clipboard constructor", () => {
 	expect(SceneClipboard).toBe(CSSceneClipboard);

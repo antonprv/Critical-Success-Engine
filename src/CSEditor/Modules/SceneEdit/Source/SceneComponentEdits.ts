@@ -12,7 +12,7 @@ import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/En
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 
 /** Applies component edits from the inspector and records their history. */
-export class SceneComponentEdits {
+export class CSSceneComponentEdits {
 	public constructor(
 		private readonly _scene: TextScene,
 		private readonly _selected: () => TextEntity | undefined,
@@ -181,3 +181,6 @@ function ParseText(text: string): Json | undefined {
 	}
 	return text;
 }
+
+/** @deprecated Use CSSceneComponentEdits. */
+export { CSSceneComponentEdits as SceneComponentEdits };

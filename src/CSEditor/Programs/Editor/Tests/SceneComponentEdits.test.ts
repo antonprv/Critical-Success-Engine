@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import type { InspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
-import { SceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
+import { CSSceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
 import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
@@ -56,7 +56,7 @@ it("rejects stale or read-only rows without recording a change", () => {
 	};
 	const rows: InspectorRow[] = [];
 	const history = new CSSceneHistory(() => true);
-	const edits = new SceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
+	const edits = new CSSceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
 	const addRow = (declared: string, permissions: Pick<InspectorRow, "Append" | "Drop"> = {}) => {
 		rows.push({ Name: "List", Declared: declared, Editable: false, Text: "", ...permissions });
 	};
@@ -92,7 +92,7 @@ it("rejects an uncopyable sparse list item without changing history", () => {
 	const rows: InspectorRow[] = [{
 		Name: "Tags", Declared: "MeshRenderer.Tags", Text: "2", Editable: false, Append: true,
 	}];
-	const edits = new SceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
+	const edits = new CSSceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
 
 	expect(edits.Append("MeshRenderer.Tags")).toBe("Tags cannot be extended.");
 	expect(list).toHaveLength(2);
