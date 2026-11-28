@@ -16,7 +16,7 @@ import {
 	type FMovementContext,
 } from "../Engine/Components/Mover/MovementTypes";
 import { MoverComponent } from "../Engine/Components/Mover/MoverComponent";
-import { Vec3 } from "../Engine/Math/Vec3";
+import { FVec3 } from "../Engine/Math/Vec3";
 // >>
 
 // <<tuned-player
@@ -61,11 +61,11 @@ export const TunedCamera: FEntityManifest = Ent( "Camera", [
  * movement: it gets the velocity and changes it.
  */
 export class CSWindTrait extends MovementTrait {
-	public Push = new Vec3( 3, 0, 0 ); // m/s^2
+	public Push = new FVec3( 3, 0, 0 ); // m/s^2
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {

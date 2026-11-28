@@ -14,7 +14,7 @@ import { MeshForShape, Shapes } from "../Engine/Core/Shapes";
 import { CameraComponent } from "../Engine/Components/Camera/CameraComponent";
 import { MeshRenderer } from "../Engine/Components/MeshRenderer";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
-import { Vec3, type FVec3Tuple } from "../Engine/Math/Vec3";
+import { FVec3, type FVec3Tuple } from "../Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../Engine/Math/WorldBasis";
 import type { CSInputService } from "../Engine/Services/InputService";
 import type { CSUiService } from "../Engine/Services/UiService";
@@ -94,7 +94,7 @@ export class CInitialVelocity extends CComponent {
 
 	private LaunchInternal(): void {
 		this.Entity.RequireComponent( RigidBody )
-			.SetLinearVelocity( Vec3.FromTuple( this.Velocity ) );
+			.SetLinearVelocity( FVec3.FromTuple( this.Velocity ) );
 	}
 }
 // >>

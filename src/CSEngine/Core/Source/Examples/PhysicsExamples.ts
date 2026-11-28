@@ -8,7 +8,7 @@ import { ECollisionLayer } from "../Engine/Core/CollisionLayer";
 import { CComponent } from "../Engine/Core/Component";
 import type { CSEntity } from "../Engine/Core/Entity";
 import { RigidBody } from "../Engine/Components/Physics/PhysicsBodies";
-import { Vec3 } from "../Engine/Math/Vec3";
+import { FVec3 } from "../Engine/Math/Vec3";
 // >>
 
 // <<bumper
@@ -49,7 +49,7 @@ export class CRangeFinder extends CComponent {
 		} // one question at a time
 		this._inFlight = true;
 
-		const forward = this.Transform.Rotation.Rotate( Vec3.Forward() );
+		const forward = this.Transform.Rotation.Rotate( FVec3.Forward() );
 
 		void this.Engine.Physics
 			.SweepSphere(

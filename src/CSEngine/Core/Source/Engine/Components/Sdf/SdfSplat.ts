@@ -8,7 +8,7 @@ import {
 } from "@cse/sdf";
 import { CComponent } from "../../Core/Component";
 import type { CSEntity } from "../../Core/Entity";
-import { Vec3 } from "../../Math/Vec3";
+import { FVec3 } from "../../Math/Vec3";
 import {
 	CProjectile,
 	type IProjectileHitListener,
@@ -84,7 +84,7 @@ export class CSdfSplat extends CComponent implements IProjectileHitListener {
 		const across = this.Radius * Math.sqrt( this.Radius / along );
 		const direction = speed > 1e-6
 			? velocity.Mul( 1 / speed )
-			: new Vec3( 0, 0, 1 );
+			: new FVec3( 0, 0, 1 );
 		const w = 1 + direction.Z;
 		const length = Math.hypot( direction.X, direction.Y, w );
 		const rotation: [
@@ -109,8 +109,8 @@ export class CSdfSplat extends CComponent implements IProjectileHitListener {
 	}
 
 	public OnProjectileHit(
-		point: Vec3,
-		normal: Vec3,
+		point: FVec3,
+		normal: FVec3,
 		_hit: CSEntity | undefined,
 	): void {
 		const edit = this.Engine.Sdf.SplatNative( {

@@ -7,8 +7,8 @@ import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import { RigidBody, StaticBody } from "../Components/Physics/PhysicsBodies";
 import { LegacyToBlenderPoints } from "../Math/WorldBasis";
-import { Quat } from "../Math/Quat";
-import { Vec3, type FVec3Tuple } from "../Math/Vec3";
+import { FQuat } from "../Math/Quat";
+import { FVec3, type FVec3Tuple } from "../Math/Vec3";
 import type {
 	FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
@@ -66,8 +66,8 @@ function Rotation( options: { rotationX?: number; rotationY?: number; } ): {
 	if ( options.rotationX === undefined && options.rotationY === undefined ) {
 		return {};
 	}
-	const x = Quat.FromAxisAngle( Vec3.Right(), options.rotationX ?? 0 );
-	const y = Quat.FromAxisAngle( Vec3.LegacyUp(), options.rotationY ?? 0 );
+	const x = FQuat.FromAxisAngle( FVec3.Right(), options.rotationX ?? 0 );
+	const y = FQuat.FromAxisAngle( FVec3.LegacyUp(), options.rotationY ?? 0 );
 
 	return { rotation: y.Mul( x ).ToTuple() };
 }

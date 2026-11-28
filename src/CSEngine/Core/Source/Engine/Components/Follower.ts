@@ -3,8 +3,8 @@
 
 import { CComponent } from "../Core/Component";
 import type { CSEntity } from "../Core/Entity";
-import { Quat } from "../Math/Quat";
-import { Vec3, type FVec3Tuple } from "../Math/Vec3";
+import { FQuat } from "../Math/Quat";
+import { FVec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 
 /**
@@ -35,9 +35,9 @@ export class CFollower extends CComponent {
 
 	private readonly _scratch = new Float64Array( 7 );
 
-	private readonly _rotation = new Quat();
+	private readonly _rotation = new FQuat();
 
-	private readonly _offset = new Vec3();
+	private readonly _offset = new FVec3();
 
 	public override Update( _dt: number ): void {
 		this._target ??= this.Engine.World.FindByName( this.TargetName );
