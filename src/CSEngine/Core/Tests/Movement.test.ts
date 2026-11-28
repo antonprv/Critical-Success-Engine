@@ -624,7 +624,7 @@ describe( "movement presets", () => {
 				[
 					"CSGravityTrait",
 					"CSJumpTrait",
-					"HybridGroundTrait",
+					"CSHybridGroundTrait",
 					"HybridAirControlTrait",
 				],
 			);
@@ -861,4 +861,11 @@ it( "preserves the legacy strafe air control trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.StrafeAirControlTrait ).toBe( api.CSStrafeAirControlTrait );
+} );
+
+it( "preserves the legacy hybrid ground trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.HybridGroundTrait ).toBe( api.CSHybridGroundTrait );
 } );
