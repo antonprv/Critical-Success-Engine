@@ -195,7 +195,7 @@ export function FormatValue( value: string ): string[] {
 	return [ escaped ];
 }
 
-export class TableDocument {
+export class CSTableDocument {
 	private constructor(
 		public readonly Lines: FTableLine[],
 		public readonly Newline: string,
@@ -207,7 +207,7 @@ export class TableDocument {
 	 * Reads a table; lines it can't read are kept and reported, the rest is
 	 * usable.
 	 */
-	public static Parse( text: string, file = "" ): TableDocument {
+	public static Parse( text: string, file = "" ): CSTableDocument {
 		const newline = text.includes( "\r\n" ) ? "\r\n" : "\n";
 		const raw = text.replace( /^﻿/, "" ).split( /\r?\n/ );
 
@@ -337,11 +337,11 @@ export class TableDocument {
 				Line: start + 1,
 			} );
 		}
-		return new TableDocument( lines, newline, problems );
+		return new CSTableDocument( lines, newline, problems );
 	}
 
-	public static Empty(): TableDocument {
-		return new TableDocument( [], "\n", [] );
+	public static Empty(): CSTableDocument {
+		return new CSTableDocument( [], "\n", [] );
 	}
 
 	/** Every entry, in the file's order. */
@@ -635,4 +635,5 @@ export { ETableLineKind as LineKind };
 /** @deprecated Use ETableSeverity. */
 export { ETableSeverity as Severity };
 
-export { TableDocument as CSTableDocument };
+/** Legacy constructor name. Same function as {@link CSTableDocument}. */
+export { CSTableDocument as TableDocument };

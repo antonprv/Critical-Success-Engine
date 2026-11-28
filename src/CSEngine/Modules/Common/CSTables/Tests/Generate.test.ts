@@ -24,6 +24,11 @@ const Runtime = resolve( __dirname, "../Source/Index.ts" )
 	.replace( /\\/g, "/" );
 let project = "";
 
+it( "names the table document with the canonical constructor", () => {
+	expect( CSTableDocument.name ).toBe( "CSTableDocument" );
+	expect( CSTableDocument ).toBe( TableDocument );
+} );
+
 beforeEach( () => {
 	// Inside the package, so the generated modules are transformed like its own
 	// sources.
