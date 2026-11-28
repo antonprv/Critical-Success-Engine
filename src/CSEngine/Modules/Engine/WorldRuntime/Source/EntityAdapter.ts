@@ -5,8 +5,8 @@ import type {
 import type {
 	CSEntityWorld,
 } from "../../../../Core/Source/Engine/Core/EntityWorld.ts";
-import { Quat } from "../../../../Core/Source/Engine/Math/Quat.ts";
-import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3.ts";
+import { FQuat } from "../../../../Core/Source/Engine/Math/Quat.ts";
+import { FVec3 } from "../../../../Core/Source/Engine/Math/Vec3.ts";
 import {
 	LegacyToBlenderVector,
 	LegacyToBlenderRotation,
@@ -36,11 +36,11 @@ export function CreateWorldEntityPlacement(
 			| "coordinateVersion">,
 	readPosition?: IWorldEntityPositionReader,
 ) {
-	const origin = Vec3.FromTuple(
+	const origin = FVec3.FromTuple(
 		coordinateVersion === 2 ? placement.position
 			: LegacyToBlenderVector( placement.position ),
 	);
-	const orientation = Quat.FromTuple(
+	const orientation = FQuat.FromTuple(
 		coordinateVersion === 2 ? placement.rotation
 			: LegacyToBlenderRotation( placement.rotation ),
 	).Normalized();
@@ -60,10 +60,10 @@ export function CreateWorldEntityPlacement(
 		}
 
 		return {
-			position: orientation.Rotate( Vec3.FromTuple( saved ?? position ) )
+			position: orientation.Rotate( FVec3.FromTuple( saved ?? position ) )
 				.Add( origin )
 				.ToTuple(),
-			rotation: orientation.Mul( Quat.FromTuple( rotation ) ).ToTuple(),
+			rotation: orientation.Mul( FQuat.FromTuple( rotation ) ).ToTuple(),
 		};
 	};
 }

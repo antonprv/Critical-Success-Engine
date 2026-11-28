@@ -1,6 +1,6 @@
 import type { CSSceneManager } from "../../../../Core/Source/Engine/Scenes/SceneManager";
 import type { CSTransform } from "../../../../Core/Source/Engine/Core/Transform";
-import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
+import { FVec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { FLevelSource } from "../../WorldData/Source/Index.ts";
 import type { IPreparedTransition, PrepareTransition, FTransitionEndpoint } from "./Index.ts";
@@ -31,7 +31,7 @@ export function PrepareAnchoredPlayerSceneTransition(
 
 		const position = level?.version === 1
 			? LegacyToBlenderVector( anchor.position ) : anchor.position;
-		return { position: Vec3.FromTuple( position ), radius: anchor.radius };
+		return { position: FVec3.FromTuple( position ), radius: anchor.radius };
 	};
 
 	return ( actorId, link, signal ) => {
