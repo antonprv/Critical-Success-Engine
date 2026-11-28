@@ -124,7 +124,7 @@ export function ReadWorldPositionSave(
 }
 
 /** Persists a world-position snapshot through the project's storage backend. */
-export class WorldPositionStore {
+export class CSWorldPositionStore {
 	public constructor(
 		private readonly backend: Pick<IStorageBackend, "Load" | "Read" | "Write">,
 		private readonly key: string,
@@ -163,7 +163,8 @@ export class WorldPositionStore {
 	}
 }
 
-export { WorldPositionStore as CSWorldPositionStore };
+/** Legacy constructor name. Same function as {@link CSWorldPositionStore}. */
+export { CSWorldPositionStore as WorldPositionStore };
 
 /** @deprecated Use FWorldPositionDelta. */
 export type { FWorldPositionDelta as WorldPositionDelta };
