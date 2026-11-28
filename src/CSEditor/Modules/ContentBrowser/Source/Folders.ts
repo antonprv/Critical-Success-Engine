@@ -16,7 +16,7 @@ export interface FolderSnapshot {
 }
 
 /** Folder color stored by a stable id. The snapshot is what the project saves. */
-export class FolderIndex {
+export class CSContentFolderIndex {
 	private _next = 1;
 	private _rows: FolderRecord[] = [];
 
@@ -97,3 +97,6 @@ function FolderPath(path: string): string | null {
 	if (!normal || normal.startsWith("/") || normal.includes("..")) return null;
 	return normal;
 }
+
+/** @deprecated Use CSContentFolderIndex. */
+export { CSContentFolderIndex as FolderIndex };

@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
 import { CodeSession } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Code/CodeSession";
-import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
+import { CSProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 /** The designer's code editor: a file list and Monaco, not an empty line number. */
 export default defineComponent({
@@ -18,7 +18,7 @@ export default defineComponent({
 	},
 	emits: ["message", "dirty", "saved"],
 	setup(props, { emit }) {
-		const session = new CodeSession(new ProjectCodeHost((path) => emit("saved", path)));
+		const session = new CodeSession(new CSProjectCodeHost((path) => emit("saved", path)));
 		watch(() => session.State.Tabs.some((tab) => tab.Changed), (dirty) => emit("dirty", dirty));
 		const failed = ref("");
 		const save = async (): Promise<void> => {

@@ -28,7 +28,7 @@ import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/
 import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { EditorFolderColors } from "./EditorFolderColors";
-import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
+import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { EditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { TypeBody } from "../ProjectServe";
@@ -121,7 +121,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _mapPreviews = new Map<string, string>();
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
-	private readonly _folders = new FolderIndex();
+	private readonly _folders = new CSContentFolderIndex();
 	private readonly _modelImports = new EditorModelImports(
 		() => this._content, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);

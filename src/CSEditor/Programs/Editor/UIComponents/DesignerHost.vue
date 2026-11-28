@@ -4,7 +4,7 @@ import { defineComponent, h, ref, shallowRef, watch, type Component } from "vue"
 import { ParseUiManifest, ToolThemes, UseControl, type FMenuItem } from "@cse/ui";
 import { DesignerController } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/DesignerController";
 import { ProjectSession, type IDesignerApi } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Project";
-import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
+import { CSProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 /** The real UI Designer, loaded with the editor and only hidden afterwards. */
 export default defineComponent({
@@ -28,7 +28,7 @@ export default defineComponent({
 		let opening: Promise<void> | undefined;
 		let pending = Promise.resolve();
 		let paths = new Map<string, string>();
-		const files = new ProjectCodeHost();
+		const files = new CSProjectCodeHost();
 		const unavailable = async (): Promise<never> => { throw new Error("This action is available in the desktop UI Designer."); };
 		async function load(): Promise<void> {
 			const response = await fetch("/cse-project.json");

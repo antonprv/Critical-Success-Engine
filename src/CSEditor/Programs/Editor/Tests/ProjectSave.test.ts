@@ -6,12 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { WriteProjectText } from "../../../Modules/ContentBrowser/Source/ProjectStore";
-import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
+import { CSProjectCodeHost, ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 import { CodeSession } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Code/CodeSession";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("saving project documents", () => {
+	it("uses the canonical constructor", () => {
+		expect(ProjectCodeHost).toBe(CSProjectCodeHost);
+		expect(CSProjectCodeHost.name).toBe("CSProjectCodeHost");
+	});
+
 	it("saves shorter Unicode text and refuses stale, missing and read-only paths", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-save-"));
 		try {
@@ -42,7 +47,7 @@ describe("saving project documents", () => {
 			return { ok: !refuse, json: async () => refuse ? { Error: "The file changed on disk." } : { Path: "Source/Player.ts" } };
 		}));
 		const saved = vi.fn();
-		const host = new ProjectCodeHost(saved);
+		const host = new CSProjectCodeHost(saved);
 		expect(await host.Files()).toEqual(["Content/Hud.ui.json", "Source/Player.ts"]);
 		await expect(host.Write("Source/Player.ts", "first")).rejects.toThrow("Open the file");
 		const session = new CodeSession(host);

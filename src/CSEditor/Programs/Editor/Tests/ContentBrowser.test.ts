@@ -15,7 +15,7 @@ import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/Setti
 import { Application, BrowserNative, StartProgram } from "@cse/program";
 import type { StatusBarController, CSUiDocument, UiManifest } from "@cse/ui";
 import { ContentMenu, CreateDraft } from "../../../Modules/ContentBrowser/Source/Factories";
-import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
+import { CSContentFolderIndex, FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDiagnostics";
 import { CreateContentAsset, CreateNewFile, CreateNewFolder, ReadContentAsset, ReadFolderStore, ReadProjectText, RenameProjectEntry, WriteFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectStore";
 import { ClassifyEntry } from "../../../Modules/ContentBrowser/Source/Providers";
@@ -63,6 +63,11 @@ it("reads binary assets only inside the real Content directory", () => {
 });
 
 describe("content browser templates", () => {
+	it("uses the canonical constructor", () => {
+		expect(FolderIndex).toBe(CSContentFolderIndex);
+		expect(CSContentFolderIndex.name).toBe("CSContentFolderIndex");
+	});
+
 	it("preserves folder IDs on disk and refuses renames when the destination or metadata is invalid", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-rename-"));
 		const from = "Content/Art/";
@@ -142,7 +147,7 @@ describe("content browser templates", () => {
 		expect(DiagnoseImport("Hero.tex").Diagnostic).toContain("TEX dialect is unknown");
 		expect(DiagnoseImport("Hero.glb").Ok).toBe(false);
 
-		const folders = new FolderIndex();
+		const folders = new CSContentFolderIndex();
 		const first = folders.Set("Content/A/", "Gold");
 		expect("Id" in first && first.Id).toBe("folder-1");
 		folders.Set("Content/A/B/", "Blue");
@@ -168,7 +173,7 @@ describe("content browser templates", () => {
 			expect(ReadProjectText(root, "Content/Nested/Hud.ui.json")).toContain("Hud");
 			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
 			expect(WriteFolderStore(root, folders.Snapshot())).toEqual({ Path: ".editor/folders.json" });
-			const again = new FolderIndex();
+			const again = new CSContentFolderIndex();
 			const saved = ReadFolderStore(root);
 			expect("Store" in saved && again.Load(saved.Store)).toBe(true);
 			expect(again.Color("Content/C/")).toBe("Gold");

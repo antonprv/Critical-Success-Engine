@@ -4,7 +4,7 @@
 import type { ICodeHost } from "../../../../CSEngine/Modules/Editor/UIDesigner/Source/Code/CodeSession";
 
 /** Project documents shared by the editor's browser and Monaco workspace. */
-export class ProjectCodeHost implements ICodeHost {
+export class CSProjectCodeHost implements ICodeHost {
 	public constructor(private readonly onSaved?: (path: string) => void) {}
 
 	public async Files(): Promise<string[]> {
@@ -33,3 +33,6 @@ export class ProjectCodeHost implements ICodeHost {
 		this.onSaved?.(path);
 	}
 }
+
+/** @deprecated Use CSProjectCodeHost. */
+export { CSProjectCodeHost as ProjectCodeHost };

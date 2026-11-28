@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { afterEach, expect, it, vi } from "vitest";
-import { FolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
+import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { EditorFolderColors } from "../Source/EditorFolderColors";
 
 afterEach(() => vi.unstubAllGlobals());
 
 it.each(["current", "replacement"] as const)("orders folder writes within the %s project lifetime", async (lifetime) => {
-	const folders = new FolderIndex();
+	const folders = new CSContentFolderIndex();
 	const status = vi.fn();
 	const refresh = vi.fn();
 	const colors = new EditorFolderColors(folders, status, refresh);
@@ -57,7 +57,7 @@ it.each(["current", "replacement"] as const)("orders folder writes within the %s
 });
 
 it.each(["read", "write"] as const)("orders folder reads and writes when the %s starts first", async (first) => {
-	const folders = new FolderIndex();
+	const folders = new CSContentFolderIndex();
 	const colors = new EditorFolderColors(folders, vi.fn(), vi.fn());
 	const oldFolder = { Id: "folder-4", Path: "Content/Old/", Color: "Gold" };
 	const added = { Id: "folder-5", Path: "Content/New/", Color: "Blue" };

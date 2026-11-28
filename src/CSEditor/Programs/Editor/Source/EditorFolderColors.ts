@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FolderIndex, FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
+import type { CSContentFolderIndex, FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { LoadFolderStore, SaveFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 
 /** Updates folder colors and restores the previous index when saving fails. */
@@ -10,7 +10,7 @@ export class EditorFolderColors {
 	private _metadataQueue: Promise<void> = Promise.resolve();
 
 	public constructor(
-		private readonly _folders: FolderIndex,
+		private readonly _folders: CSContentFolderIndex,
 		private readonly _status: (text: string) => void,
 		private readonly _refresh: () => void,
 	) {}

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ParseInputManifest, MouseAxes, PadAxes, PadButtons, type FInputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
-import { ProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
+import { CSProjectCodeHost } from "../../../Modules/ContentBrowser/Source/ProjectCodeHost";
 
 export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type FGraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
 
@@ -11,7 +11,7 @@ export class PreferenceFile<T extends object> {
 	private _expected: string | undefined;
 	public constructor(public readonly Path: string, public Value: T, private readonly _check: (text: string) => unknown) {}
 	public async Load(): Promise<void> {
-		const text = await new ProjectCodeHost().Read(this.Path);
+		const text = await new CSProjectCodeHost().Read(this.Path);
 		this._check(text);
 		this.Value = JSON.parse(text) as T;
 		this._expected = text;
@@ -29,7 +29,7 @@ export class PreferenceFile<T extends object> {
 			const response = await fetch("/cse-create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ Path: this.Path, Text: text }) });
 			const result = await response.json() as { Error?: string; Path?: string; };
 			if (!response.ok || result.Path !== this.Path) throw new Error(result.Error ?? "The settings could not be created.");
-		} else await new ProjectCodeHost().Write(this.Path, text, this._expected);
+		} else await new CSProjectCodeHost().Write(this.Path, text, this._expected);
 		this._expected = text;
 	}
 	private TextInternal(): string {
