@@ -6,11 +6,11 @@ import { ExposeWindowChrome } from "../../../Common/DesktopShell/Source/WindowCh
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
 import type { IProgramNative } from "../Source/Native";
-import { ProgramChannels, type IpcAnswer } from "./Channels";
+import { ProgramChannels, type TIpcAnswer } from "./Channels";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */
 async function Call<T>(channel: string, ...args: unknown[]): Promise<T> {
-	const answer = await ipcRenderer.invoke(channel, ...args) as IpcAnswer<T>;
+	const answer = await ipcRenderer.invoke(channel, ...args) as TIpcAnswer<T>;
 	if (!answer.ok) throw new Error(answer.error);
 	return answer.value;
 }

@@ -9,7 +9,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { FileLog, FilesInArguments, SingleInstance, RegisterWindowChrome } from "@cse/desktop-shell";
 import { NodeFileSystem } from "@cse/solution/node";
-import { ProgramChannels, type IpcAnswer } from "./Channels";
+import { ProgramChannels, type TIpcAnswer } from "./Channels";
 
 /**
  * The main process of a program made from the Program template (S6-14): one window on the program's page, one
@@ -68,7 +68,7 @@ function ProjectOf(file: string): string | null {
 	}
 }
 
-function Answer<T>(work: () => T | Promise<T>): Promise<IpcAnswer<T>> {
+function Answer<T>(work: () => T | Promise<T>): Promise<TIpcAnswer<T>> {
 	return Promise.resolve().then(work).then((value) => ({ ok: true as const, value }), (error: Error) => ({ ok: false as const, error: error.message }));
 }
 

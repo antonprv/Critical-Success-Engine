@@ -30,4 +30,7 @@ export const ProgramChannels = {
 } as const;
 
 /** A call's answer: its value, or the error's message (the page reads the message, not Electron's wrapping). */
-export type IpcAnswer<T> = { ok: true; value: T; } | { ok: false; error: string; };
+export type TIpcAnswer<T> = { ok: true; value: T; } | { ok: false; error: string; };
+
+/** @deprecated Use TIpcAnswer. */
+export type { TIpcAnswer as IpcAnswer };
