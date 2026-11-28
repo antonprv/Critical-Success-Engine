@@ -42,7 +42,7 @@ interface InstanceState<T> {
 }
 
 /** Owns live instances; authored addresses stay available in the catalog. */
-export class WorldRuntime<T> {
+export class CSWorldRuntime<T> {
 	public readonly catalog: IWorldCatalog;
 	private readonly _activate: TWorldInstanceActivator<T>;
 	private readonly _preparers: readonly IWorldInstancePreparer[];
@@ -178,7 +178,8 @@ export class WorldRuntime<T> {
 	}
 }
 
-export { WorldRuntime as CSWorldRuntime };
+/** Legacy constructor name. Same function as {@link CSWorldRuntime}. */
+export { CSWorldRuntime as WorldRuntime };
 
 /** @deprecated Use FWorldInstanceAddress. */
 export type { FWorldInstanceAddress as WorldInstanceAddress };

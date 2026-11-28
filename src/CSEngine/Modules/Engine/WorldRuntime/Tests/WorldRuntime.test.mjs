@@ -21,6 +21,7 @@ const catalog = CreateWorldCatalog({
 
 test("supports canonical world operations alongside legacy callers", async () => {
 	assert.equal(CSWorldRuntime, WorldRuntime);
+	assert.equal(CSWorldRuntime.name, "CSWorldRuntime");
 	let releases = 0;
 	const runtime = new CSWorldRuntime(catalog, () => ({
 		value: "ready",
