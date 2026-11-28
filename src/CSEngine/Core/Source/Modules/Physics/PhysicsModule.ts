@@ -16,7 +16,7 @@ import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
  * behind the build's Physics flag (ModuleRules.ts). This class marks it loaded
  * in every thread.
  */
-export default class PhysicsModule extends CSModule {
+export default class CSPhysicsModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<CSEngineModule>( "Engine" );
@@ -39,3 +39,6 @@ export default class PhysicsModule extends CSModule {
 		return false;
 	}
 }
+
+/** @deprecated Use CSPhysicsModule. */
+export { CSPhysicsModule as PhysicsModule };
