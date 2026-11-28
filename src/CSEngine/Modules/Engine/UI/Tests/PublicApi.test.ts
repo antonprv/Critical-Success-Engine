@@ -101,8 +101,8 @@ describe("@cse/core/ui", () => {
 	});
 
 	it("names the canonical UI module constructors", () => {
-		expect(GameUiModule.name).toBe("CSGameUiModule");
-		expect(UiHostModule.name).toBe("CSUiHostModule");
+		expect(GameUiModule.name).toBe("GameUiModule");
+		expect(UiHostModule.name).toBe("UiHostModule");
 		expect(NamedGameUiModule).toBe(GameUiModule);
 		expect(NamedUiHostModule).toBe(UiHostModule);
 	});
