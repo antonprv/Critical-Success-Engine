@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { HistoryStep } from "./SceneHistory";
-import { ReadScene, type TextScene } from "./SceneText";
+import { ReadScene, type FTextScene } from "./SceneText";
 
 interface SnapshotHistory {
 	Undo: readonly HistoryStep[];
@@ -10,7 +10,7 @@ interface SnapshotHistory {
 }
 
 interface SessionSnapshot extends SnapshotHistory {
-	Scene: TextScene;
+	Scene: FTextScene;
 	SelectedLocalId: string | undefined;
 	SelectedName: string | undefined;
 }

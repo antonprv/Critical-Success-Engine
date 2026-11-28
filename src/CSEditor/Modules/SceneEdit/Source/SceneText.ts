@@ -36,12 +36,12 @@ export interface FTextEntity {
 	Components: FTextComponent[];
 }
 
-export interface TextScene {
+export interface FTextScene {
 	Entities: FTextEntity[];
 }
 
 export interface SceneRead {
-	Scene?: TextScene;
+	Scene?: FTextScene;
 	Error?: string;
 }
 
@@ -95,7 +95,7 @@ function CloseAt(text: string, open: number): number {
 }
 
 /** Writes the fixture back. Reading that text returns the same entities. */
-export function WriteScene(scene: TextScene): string {
+export function WriteScene(scene: FTextScene): string {
 	return scene.Entities.map((entity) => {
 		const components = entity.Components.map((component) => {
 			const call = component.Kind === "csharp" ? "CSharp" : "Comp";
@@ -324,3 +324,6 @@ export type { FTextComponent as TextComponent };
 
 /** @deprecated Use FTextEntity. */
 export type { FTextEntity as TextEntity };
+
+/** @deprecated Use FTextScene. */
+export type { FTextScene as TextScene };

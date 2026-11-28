@@ -3,7 +3,7 @@
 
 import type { EEntityPreset } from "./EntityPresets";
 import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
-import { ReadScene, WriteScene, type FTextEntity, type TextScene } from "./SceneText";
+import { ReadScene, WriteScene, type FTextEntity, type FTextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
 import { CSSceneComponentEdits } from "./SceneComponentEdits";
@@ -53,7 +53,7 @@ export type { InspectorRow } from "./InspectorRows";
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
 export class CSSceneEditorSession {
-	public readonly Scene: TextScene;
+	public readonly Scene: FTextScene;
 	public Catalog: ComponentKind[];
 	public Selected = "";
 	private readonly _typescript: string;
@@ -66,7 +66,7 @@ export class CSSceneEditorSession {
 	private readonly _entities: CSSceneEntityEdits;
 	private readonly _transforms: CSSceneTransformEdits;
 
-	public constructor(text: string | TextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
+	public constructor(text: string | FTextScene = SampleSceneText, typescript = SampleTypeScript, csharp = SampleCSharp) {
 		this.Scene = typeof text === "string" ? ReadScene(text).Scene ?? { Entities: [] } : text;
 		this.Catalog = ComponentCatalog(typescript, csharp);
 		this._typescript = typescript;

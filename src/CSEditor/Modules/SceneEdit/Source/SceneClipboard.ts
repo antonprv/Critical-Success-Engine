@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSSceneHistory } from "./SceneHistory";
-import type { FTextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 /** Copies scene entities and inserts copies as undoable spawns. */
@@ -10,7 +10,7 @@ export class CSSceneClipboard {
 	private _clip: FTextEntity | null = null;
 
 	public constructor(
-		private readonly _scene: TextScene,
+		private readonly _scene: FTextScene,
 		private readonly _history: CSSceneHistory,
 		private readonly _entity: () => FTextEntity | undefined,
 		private readonly _selected: () => string,

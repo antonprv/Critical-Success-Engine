@@ -7,12 +7,12 @@ import { EntityPreset, type EEntityPreset } from "./EntityPresets";
 import { EditorModelUrl } from "./EditorModel";
 import { NextFreeName } from "./SceneClipboard";
 import type { CSSceneHistory } from "./SceneHistory";
-import type { FTextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, FTextScene } from "./SceneText";
 
 /** Applies structural edits to the open scene and records them for undo. */
 export class CSSceneEntityEdits {
 	public constructor(
-		private readonly _scene: TextScene,
+		private readonly _scene: FTextScene,
 		private readonly _history: CSSceneHistory,
 		private readonly _selected: () => string,
 		private readonly _select: (name: string) => void,

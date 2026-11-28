@@ -6,7 +6,7 @@ import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { InspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { HierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
-import type { FTextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
 import {
@@ -19,7 +19,7 @@ const EmptyPosition: [number, number, number] = [0, 0, 0];
 /** Applies local and world-space transform edits and records their history. */
 export class CSSceneTransformEdits {
 	public constructor(
-		private readonly _scene: TextScene,
+		private readonly _scene: FTextScene,
 		private readonly _history: CSSceneHistory,
 		private readonly _entity: () => FTextEntity | undefined,
 		private readonly _rows: () => InspectorRow[],
