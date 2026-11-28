@@ -130,11 +130,11 @@ namespace Physics
 		/// <summary>The traits of <paramref name="preset"/> (none for Custom: the caller brings its own).</summary>
 		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
-			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new GravityTrait() ],
-			EMovementPreset.Hybrid => [ new GravityTrait(), new JumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			EMovementPreset.Quake => [ new GravityTrait(), new JumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
-			EMovementPreset.QuakeStrafeDoom2016 => [ new GravityTrait(), new JumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
-			EMovementPreset.Realistic => [ new GravityTrait(), new JumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
+			EMovementPreset.Hybrid => [ new CSGravityTrait(), new JumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Quake => [ new CSGravityTrait(), new JumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
+			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new JumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
+			EMovementPreset.Realistic => [ new CSGravityTrait(), new JumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
 		};
 
@@ -216,7 +216,7 @@ namespace Physics
 		}
 	}
 
-	public sealed class GravityTrait : IMovementTrait
+	public class CSGravityTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -227,6 +227,12 @@ namespace Physics
 			}
 			velocity += context.Gravity * delta;
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSGravityTrait"/>.</summary>
+	[Obsolete( "Use CSGravityTrait." )]
+	public sealed class GravityTrait : CSGravityTrait
+	{
 	}
 
 	/// <summary>A jump with a buffer (pressed just before landing) and coyote time (just after leaving a ledge).</summary>

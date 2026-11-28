@@ -197,7 +197,9 @@ namespace Physics.Tests
 		public void ATraitOfOnesOwnRunsInTheStep()
 		{
 			using PhysicsWorld world = WorldInternal();
+#pragma warning disable CS0618 // Legacy construction name.
 			BodyHandle body = CharacterInternal( world, new Vector3( 0, Stand, 0 ), MovementPreset.Custom, [ new GravityTrait(), new Wind() ] );
+#pragma warning restore CS0618
 			CharacterState state = RunInternal( world, body, default, 60 );
 			Assert.InRange( state.Position.Z, 2.9f, 3.1f );
 			Assert.True( state.IsOnFloor );
