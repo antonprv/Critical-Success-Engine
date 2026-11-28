@@ -48,7 +48,7 @@ namespace Physics
 	}
 
 	/// <summary>What the traits know about a step: the wish, the floor, gravity, the profile.</summary>
-	public struct MovementContext
+	public struct FMovementContext
 	{
 		public Vector3 WishDirection;
 		public bool JumpRequested;
@@ -70,11 +70,11 @@ namespace Physics
 	/// </summary>
 	public interface IMovementTrait
 	{
-		void PreProcess( ref MovementContext context ) { }
+		void PreProcess( ref FMovementContext context ) { }
 
-		void Process( ref MovementContext context, ref Vector3 velocity, float delta );
+		void Process( ref FMovementContext context, ref Vector3 velocity, float delta );
 
-		void PostProcess( ref MovementContext context ) { }
+		void PostProcess( ref FMovementContext context ) { }
 	}
 
 	/// <summary>Runs a trait list over a velocity once a step.</summary>
@@ -85,7 +85,7 @@ namespace Physics
 
 		public CSMovementMotor( IMovementTrait[] traits ) => Traits = traits;
 
-		public void Simulate( float delta, ref MovementContext context )
+		public void Simulate( float delta, ref FMovementContext context )
 		{
 			context.Delta = delta;
 			foreach ( IMovementTrait trait in Traits )
@@ -218,7 +218,7 @@ namespace Physics
 
 	public sealed class GravityTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor )
 			{
@@ -235,7 +235,7 @@ namespace Physics
 		private float _jumpBuffer;
 		private float _coyote;
 
-		public void PreProcess( ref MovementContext context )
+		public void PreProcess( ref FMovementContext context )
 		{
 			if ( context.JumpRequested )
 			{
@@ -244,7 +244,7 @@ namespace Physics
 			_coyote = context.IsOnFloor ? context.Profile.CoyoteTime : _coyote - context.Delta;
 		}
 
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			_jumpBuffer -= delta;
 			if ( _jumpBuffer > 0 && _coyote > 0 )
@@ -260,7 +260,7 @@ namespace Physics
 
 	public sealed class GroundAccelerationTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor || Accelerate.NearlyZero( context.WishDirection ) )
 			{
@@ -281,7 +281,7 @@ namespace Physics
 		/// <summary>Per-step multiplier of the horizontal speed on the ground with no input (step-rate dependent, as the original).</summary>
 		public float PassiveDamping = 0.98f;
 
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor || context.WishDirection.Length() > 0.01f )
 			{
@@ -293,7 +293,7 @@ namespace Physics
 
 	public sealed class QuakeAirStrafeTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor || Accelerate.NearlyZero( context.WishDirection ) )
 			{
@@ -305,7 +305,7 @@ namespace Physics
 
 	public sealed class Doom3AccelerateTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			float input = FMath.Min( context.WishDirection.Length(), 1 );
 			if ( input < 0.0001f )
@@ -320,7 +320,7 @@ namespace Physics
 
 	public sealed class Doom3FrictionTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			Vector3 v = velocity;
 			if ( context.IsOnFloor )
@@ -353,7 +353,7 @@ namespace Physics
 	{
 		public float MaxJumpHeightInches = 48;
 
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor || !context.JumpRequested )
 			{
@@ -367,7 +367,7 @@ namespace Physics
 
 	public sealed class Doom3GroundAccelTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor )
 			{
@@ -385,7 +385,7 @@ namespace Physics
 
 	public sealed class StrafeAirControlTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor || Accelerate.NearlyZero( context.WishDirection ) )
 			{
@@ -398,7 +398,7 @@ namespace Physics
 
 	public sealed class HybridGroundTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor )
 			{
@@ -410,7 +410,7 @@ namespace Physics
 	/// <summary>Eases the horizontal velocity towards AirMaxSpeed along the wish, AirControl a second, in the air (Hybrid's and Realistic's).</summary>
 	public sealed class LerpAirControlTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor || Accelerate.NearlyZero( context.WishDirection ) )
 			{
@@ -422,7 +422,7 @@ namespace Physics
 
 	public sealed class GroundFrictionTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor )
 			{
@@ -441,7 +441,7 @@ namespace Physics
 
 	public sealed class RealisticGroundAccelTrait : IMovementTrait
 	{
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( !context.IsOnFloor || Accelerate.NearlyZero( context.WishDirection ) )
 			{
@@ -462,7 +462,7 @@ namespace Physics
 	{
 		public float StopLerpSpeed = 10;
 
-		public void Process( ref MovementContext context, ref Vector3 velocity, float delta )
+		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
 			if ( context.IsOnFloor && context.WishDirection.Length() <= 0.01f )
 			{

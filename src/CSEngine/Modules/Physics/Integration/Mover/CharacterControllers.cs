@@ -235,7 +235,7 @@ namespace Physics
 					c.Position += carry * dt;
 				}
 
-				MovementContext context = new MovementContext
+				FMovementContext context = new FMovementContext
 				{
 					WishDirection = intent.Wish,
 					JumpRequested = intent.Jump,
