@@ -7,7 +7,7 @@ import { CSEngineContainers } from "../DI/EngineContainers";
 import { CSPerfSamples } from "../Diagnostics/PerfProbe";
 import {
 	EScriptHook,
-	type ScriptRuntime,
+	type CSScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSInputBindings } from "../Input/InputBindings";
@@ -135,7 +135,7 @@ export class CSGameLogicRuntime {
 	private _containers!: CSEngineContainers;
 
 	// The context's Scripts: set once the C# runtime is up.
-	private _scripts: ScriptRuntime | null = null;
+	private _scripts: CSScriptRuntime | null = null;
 
 	private readonly RunScripts = CreateGameScriptHooks(
 		() => this._scripts, () => this._time, () => this._input.Snapshot(),

@@ -9,7 +9,7 @@ import {
 	EScriptCommand, CommandWriter, CopyBatch, EScriptHook, ReadCommands, LinkSlots,
 	LoadGzippedWasm,
 	LoadScriptsWasm,
-	LocalAreas, ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl,
+	LocalAreas, ReadResults, CSScriptBridge, CSScriptRuntime, ScriptsWasmUrl,
 	SlotWriter, TransformStride, WriteResults, WriteValue,
 	type IScriptBackend, type IScriptHostWorld, type IScriptSlotTransport,
 } from "../Source/Index.ts";
@@ -74,7 +74,7 @@ const Phase = { Elapsed: 2.5, FrameCount: 3, PhysicsStepCount: 4 };
 describe( "ScriptRuntime", () => {
 	it( "costs nothing without C# components or messages for C#", () => {
 		const backend = Recorder();
-		const scripts = new ScriptRuntime(
+		const scripts = new CSScriptRuntime(
 			backend,
 			new DataStream(),
 			World( true ),
@@ -89,7 +89,7 @@ describe( "ScriptRuntime", () => {
 			+ "only), transforms, the hook",
 		() => {
 			const backend = Recorder();
-			const scripts = new ScriptRuntime(
+			const scripts = new CSScriptRuntime(
 				backend,
 				new DataStream(),
 				World( true ),
@@ -177,7 +177,7 @@ describe( "ScriptRuntime", () => {
 	it( "names a failing component by its class and entity", () => {
 		const world = World( true );
 		const errors = WriteResults( { Errors: [[1, "boom"], [99, "?"]] } );
-		const scripts = new ScriptRuntime(
+		const scripts = new CSScriptRuntime(
 			{ Names: [], Run: () => errors },
 			new DataStream(),
 			world,
@@ -196,7 +196,7 @@ describe( "ScriptRuntime", () => {
 			const backend = Recorder();
 			let nested = -1;
 			// "C#": a bridge of its own, the slots linked both ways
-			const ref: { Scripts?: ScriptRuntime; CSharp?: ScriptBridge; } = {};
+			const ref: { Scripts?: CSScriptRuntime; CSharp?: CSScriptBridge; } = {};
 			const toCSharp = LinkSlots( () => ref.CSharp! );
 			const fromCSharp = LinkSlots( () => ref.Scripts!.Bridge );
 			const both = (
@@ -208,7 +208,7 @@ describe( "ScriptRuntime", () => {
 				Call: ( d ) => out.Call( d ),
 			} );
 
-			const csharp = ref.CSharp = new ScriptBridge(
+			const csharp = ref.CSharp = new CSScriptBridge(
 				both( fromCSharp.Caller, toCSharp.Served ),
 			);
 			csharp.Resolver = () => ( { Total: () => backend.Batches.length } );
@@ -227,7 +227,7 @@ describe( "ScriptRuntime", () => {
 				Slots: both( toCSharp.Caller, fromCSharp.Served ),
 			};
 
-			const scripts = ref.Scripts = new ScriptRuntime(
+			const scripts = ref.Scripts = new CSScriptRuntime(
 				bridged,
 				new DataStream(),
 				World( true ),
@@ -249,7 +249,7 @@ describe( "ScriptRuntime", () => {
 			scripts.RunHook( EScriptHook.Update, 0.1, Phase );
 			expect( backend.Batches ).toHaveLength( 3 );
 
-			const lone = new ScriptRuntime(
+			const lone = new CSScriptRuntime(
 				{ Names: [], Run: () => NoResults },
 				new DataStream(),
 				World( true ),
@@ -261,7 +261,7 @@ describe( "ScriptRuntime", () => {
 
 	it( "entities without a transform (gone) are left out", () => {
 		const backend = Recorder();
-		const scripts = new ScriptRuntime(
+		const scripts = new CSScriptRuntime(
 			backend,
 			new DataStream(),
 			World( false ),

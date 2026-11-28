@@ -3,7 +3,7 @@
 
 import type { CSDataStream } from "@cse/datastream";
 import type { CSContainer } from "@cse/di";
-import type { ScriptRuntime } from "@cse/scripting";
+import type { CSScriptRuntime } from "@cse/scripting";
 import type { CSDataAssets } from "../Data/DataAsset";
 import type { CSSettingsStorage } from "../Storage/SettingsStorage";
 import type { CSSettingsService } from "../Services/SettingsService";
@@ -79,7 +79,7 @@ export interface IEngineContext {
 	 * The runtime of the project's C# components (`CSharp( "Class" )` in a
 	 * manifest); null when the project has none or they failed to load.
 	 */
-	readonly Scripts: ScriptRuntime | null;
+	readonly Scripts: CSScriptRuntime | null;
 	/**
 	 * The DI container components are injected from (`@Inject` fields, before
 	 * Awake): the current scene's, falling back to the game's root container;

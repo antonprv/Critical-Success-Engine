@@ -8,11 +8,19 @@ import { Contract, ContainerBuilder } from "@cse/di";
 import { describe, expect, it } from "vitest";
 import {
 	ContractId, FindContract, FromCSharp, IScriptBridge, Implements,
-	ImplementsContract, LinkSlots, NoEntity, ScriptBridge, SlotReader,
-	SlotWriter, type IScriptSlotTransport,
+	ImplementsContract, LinkSlots, NoEntity, CSScriptBridge, SlotReader,
+	SlotWriter, CSScriptRuntime, ScriptBridge, ScriptRuntime,
+	type IScriptSlotTransport,
 } from "../Source/Index.ts";
 import { IArena, IEmpty, type Hit } from "./Contracts/Arena.contract.ts";
 import { Team, type Place } from "./Contracts/Shared/Geometry.contract.ts";
+
+it( "preserves the scripting constructors through the legacy exports", () => {
+	expect( ScriptBridge ).toBe( CSScriptBridge );
+	expect( ScriptRuntime ).toBe( CSScriptRuntime );
+	expect( CSScriptBridge.name ).toBe( "CSScriptBridge" );
+	expect( CSScriptRuntime.name ).toBe( "CSScriptRuntime" );
+} );
 
 /** The test contract implemented in TypeScript. */
 class Arena implements IArena {
@@ -62,16 +70,16 @@ class Arena implements IArena {
 
 /** Two bridges back to back: what one calls, the other serves (as C# would). */
 function Pair() {
-	const ref: { Served?: ScriptBridge; } = {};
+	const ref: { Served?: CSScriptBridge; } = {};
 	const link = LinkSlots( () => ref.Served! );
-	const served = ref.Served = new ScriptBridge( link.Served );
+	const served = ref.Served = new CSScriptBridge( link.Served );
 	const arena = new Arena();
 	const asked: [string, number][] = [];
 	served.Resolver = ( contract, entity ) => {
 		asked.push( [contract.Name, entity] );
 		return contract === IArena ? arena : null;
 	};
-	const caller = new ScriptBridge( link.Caller );
+	const caller = new CSScriptBridge( link.Caller );
 
 	return { caller, arena, asked, served, link };
 }
@@ -223,7 +231,7 @@ describe(
 				// nothing implements it
 				const bare = Pair();
 
-				bare.served.Resolver = new ScriptBridge( null ).Resolver;
+				bare.served.Resolver = new CSScriptBridge( null ).Resolver;
 				expect( () => bare.caller.CSharp( IArena ).Total() ).toThrow(
 					"nothing in TypeScript implements Sample.IArena (a "
 						+ "component with @Implements, or a binding in "
@@ -231,7 +239,7 @@ describe(
 				);
 				// without slots C# can't be called
 				expect(
-					() => new ScriptBridge( null ).CSharp( IArena )
+					() => new CSScriptBridge( null ).CSharp( IArena )
 						.Total(),
 				)
 					.toThrow( "C# Sample.IArena: C# is not connected" );
@@ -259,13 +267,13 @@ describe(
 						: into ).Areas( way, d ),
 					Call: ( d ) => out.Call( d ),
 				} );
-				const a: ScriptBridge = new ScriptBridge(
+				const a: CSScriptBridge = new CSScriptBridge(
 					both( ab.Caller, ba.Served ),
 				);
-				const b: ScriptBridge = new ScriptBridge(
+				const b: CSScriptBridge = new CSScriptBridge(
 					both( ba.Caller, ab.Served ),
 				);
-				const deeper = ( self: ScriptBridge ) => () => ( {
+				const deeper = ( self: CSScriptBridge ) => () => ( {
 					Total: () => ( ++depth < 5
 						? 1 + self.CSharp( IArena, depth )
 							.Total()

@@ -9,7 +9,8 @@ import {
 	ICounter, IClock, IGreeter,
 } from "./TestGame/Contracts/Game.contract.ts";
 import {
-	EScriptHook, LoadScriptsWasm, EScriptLogLevel, EScriptOverlapEvent, ScriptRuntime,
+	EScriptHook, LoadScriptsWasm, EScriptLogLevel, EScriptOverlapEvent,
+	CSScriptRuntime,
 	type IScriptBackend, type IScriptHostWorld,
 } from "../Source/Index.ts";
 
@@ -108,7 +109,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 			() => {
 				const world = new TestWorld();
 				world.Poses.set( 7, [2, 0, 0, 0, 0, 0, 1] );
-				const scripts = new ScriptRuntime(
+				const scripts = new CSScriptRuntime(
 					backend,
 					new DataStream(),
 					world,
@@ -158,7 +159,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 				const world = new TestWorld();
 				world.Poses.set( 1, [0, 0, 0, 0, 0, 0, 1] );
 				const stream = new DataStream();
-				const scripts = new ScriptRuntime( backend, stream, world );
+				const scripts = new CSScriptRuntime( backend, stream, world );
 				const echo = scripts.Create( 1, "Bell", "Echo", null );
 				scripts.Start( echo );
 				const pongs: unknown[] = [];
@@ -179,7 +180,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 			() => {
 				const world = new TestWorld();
 				world.Poses.set( 3, [0, 0, 0, 0, 0, 0, 1] );
-				const scripts = new ScriptRuntime(
+				const scripts = new CSScriptRuntime(
 					backend,
 					new DataStream(),
 					world,
@@ -229,7 +230,7 @@ describe.skipIf( !existsSync( Bundle ) )(
 			() => {
 				const world = new TestWorld();
 				world.Poses.set( 5, [1, 2, 3, 0, 0, 0, 1] );
-				const scripts = new ScriptRuntime(
+				const scripts = new CSScriptRuntime(
 					backend,
 					new DataStream(),
 					world,

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { LoadScriptsWasm, ScriptRuntime } from "@cse/scripting";
+import { LoadScriptsWasm, CSScriptRuntime } from "@cse/scripting";
 import { CSCSharpScriptingInstaller } from "./Installer";
 
 /**
@@ -10,7 +10,7 @@ import { CSCSharpScriptingInstaller } from "./Installer";
  * virtual:cse/part/CSharpGameLogic, only in a build with the module.
  */
 export const Part = {
-	Runtime: ScriptRuntime,
+	Runtime: CSScriptRuntime,
 	Load: LoadScriptsWasm,
 	Installer: CSCSharpScriptingInstaller,
 };

@@ -4,7 +4,7 @@
 import { Contract } from "@cse/di";
 import { describe, expect, it } from "vitest";
 import {
-	ContractId, RegisterContract, ScriptBridge, type IScriptFastTransport,
+	ContractId, RegisterContract, CSScriptBridge, type IScriptFastTransport,
 } from "../Source/Index.ts";
 import { IArena, IEmpty, type Hit } from "./Contracts/Arena.contract.ts";
 import type { Place, Team } from "./Contracts/Shared/Geometry.contract.ts";
@@ -55,7 +55,7 @@ const Length = 16;
 function FastPair( depths = 2 ) {
 	const callerNumbers = new Float64Array( Length * depths * 2 );
 	let servedNumbers = new Float64Array( Length * depths * 2 );
-	const served: ScriptBridge = new ScriptBridge( null, {
+	const served: CSScriptBridge = new CSScriptBridge( null, {
 		// the memory "grows" in every call: the bridge must view it anew
 		View: () => servedNumbers,
 		Length,
@@ -83,7 +83,7 @@ function FastPair( depths = 2 ) {
 		},
 		TakeError: () => served.TakeError(),
 	};
-	const caller = new ScriptBridge( null, transport );
+	const caller = new CSScriptBridge( null, transport );
 	const arena = new Arena();
 
 	served.Resolver = ( contract, entity ) => (

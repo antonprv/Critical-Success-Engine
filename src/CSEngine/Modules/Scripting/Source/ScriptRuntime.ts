@@ -3,7 +3,7 @@
 
 import { Cross, type CSDataStream, type FStreamBatch } from "@cse/datastream";
 import {
-	ScriptBridge, type IScriptFastTransport, type IScriptSlotTransport,
+	CSScriptBridge, type IScriptFastTransport, type IScriptSlotTransport,
 } from "./Bridge.ts";
 import type {
 	IScriptFastServer,
@@ -151,7 +151,7 @@ export interface FScriptPhaseInfo {
  * C#'s messages (delivered to TypeScript subscribers), HUD, toasts, logs,
  * destroyed entities. Without C# components and messages it costs nothing.
  */
-export class ScriptRuntime {
+export class CSScriptRuntime {
 	private readonly _commands = new CommandWriter();
 
 	private readonly _backend: IScriptBackend;
@@ -184,7 +184,7 @@ export class ScriptRuntime {
 	 * Before a call into C#, the queued commands go first (a component made
 	 * this frame exists there), unless C# is the one running.
 	 */
-	public readonly Bridge: ScriptBridge;
+	public readonly Bridge: CSScriptBridge;
 
 	public constructor(
 		backend: IScriptBackend,
@@ -194,7 +194,7 @@ export class ScriptRuntime {
 		this._backend = backend;
 		this._world = world;
 		this._stream = stream;
-		this.Bridge = new ScriptBridge(
+		this.Bridge = new CSScriptBridge(
 			backend.Slots ?? null,
 			backend.Fast ?? null,
 		);
@@ -454,3 +454,6 @@ export type { IScriptHostWorld as ScriptHostWorld };
 
 /** @deprecated Use FScriptPhaseInfo. */
 export type { FScriptPhaseInfo as PhaseInfo };
+
+/** @deprecated Use CSScriptRuntime. */
+export { CSScriptRuntime as ScriptRuntime };

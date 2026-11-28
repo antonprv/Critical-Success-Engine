@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Inject, Installer, type ContainerBuilder } from "@cse/di";
 import {
-	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, ScriptBridge,
+	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, CSScriptBridge,
 	SlotReader, SlotWriter, WriteResults, type IScriptBackend, type SlotAreas,
 	type IScriptSlotTransport,
 } from "@cse/scripting";
@@ -38,14 +38,14 @@ class FakeHost implements IScriptBackend {
 	public Answer = 7;
 
 	/** The engine's bridge (it serves "C#"'s calls). */
-	public Engine: ScriptBridge | null = null;
+	public Engine: CSScriptBridge | null = null;
 
 	private readonly _toCSharp = LinkSlots( () => this.CSharp );
 
 	private readonly _fromCSharp = LinkSlots( () => this.Engine! );
 
 	/** "C#": calls the engine's TypeScript, answers its calls. */
-	public readonly CSharp = new ScriptBridge(
+	public readonly CSharp = new CSScriptBridge(
 		Both( this._fromCSharp.Caller, this._toCSharp.Served ),
 	);
 
@@ -67,7 +67,7 @@ class FakeHost implements IScriptBackend {
 		return WriteResults( {} );
 	}
 
-	public ServeSlots( server: ScriptBridge ): void {
+	public ServeSlots( server: CSScriptBridge ): void {
 		this.Engine = server;
 	}
 

@@ -4,7 +4,7 @@
 import type { TContract } from "@cse/di";
 import {
 	ImplementsContract, EScriptLogLevel,
-	type IScriptBackend, type IScriptHostWorld, type ScriptRuntime,
+	type IScriptBackend, type IScriptHostWorld, type CSScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSLogger } from "../../Logging/Logger";
@@ -21,7 +21,7 @@ export type FScriptsLoader = () => Promise<IScriptBackend>;
 export async function StartGameScripts(
 	load: FScriptsLoader,
 	context: IEngineContext,
-	install: ( runtime: ScriptRuntime ) => void,
+	install: ( runtime: CSScriptRuntime ) => void,
 ): Promise<void> {
 	try {
 		if ( !CSharpPart ) {

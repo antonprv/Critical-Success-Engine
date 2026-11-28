@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DataStream } from "@cse/datastream";
 import {
-	EScriptHook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
+	EScriptHook, MoreResults, ReadCommands, CSScriptRuntime, TransformStride,
 	WriteResults,
 	type IScriptFastHooks, type FScriptInputSnapshot, type IScriptBackend,
 	type IScriptHostWorld,
@@ -96,7 +96,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 		() => {
 			const { backend, batches, runs } = Backend( 1 );
 			const world = World();
-			const scripts = new ScriptRuntime(
+			const scripts = new CSScriptRuntime(
 				backend,
 				new DataStream(),
 				world,
@@ -124,7 +124,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 		() => {
 			const { backend, More } = Backend( 4 );
 			const world = World();
-			const scripts = new ScriptRuntime(
+			const scripts = new CSScriptRuntime(
 				backend,
 				new DataStream(),
 				world,
@@ -143,7 +143,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 			+ "commands way",
 		() => {
 			const { backend, batches, runs } = Backend( 4 );
-			const scripts = new ScriptRuntime(
+			const scripts = new CSScriptRuntime(
 				backend,
 				new DataStream(),
 				World(),

@@ -94,7 +94,7 @@ export interface FScriptSharedAreas extends FSlotAreas {
  * calling bridge's transport, `Served` the other's - both see the same areas,
  * as the two runtimes share memory. The served bridge runs each call.
  */
-export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
+export function LinkSlots( served: () => CSScriptBridge, depths = 8 ): {
 	Caller: IScriptSlotTransport;
 	Served: IScriptSlotTransport;
 } {
@@ -212,7 +212,7 @@ export type FScriptContractResolver = (
 /** No entity: the game's container on the other side. */
 export const NoEntity = -1;
 
-export class ScriptBridge {
+export class CSScriptBridge {
 	/** Set by the engine: what answers C#'s calls. */
 	public Resolver: FScriptContractResolver = () => null;
 
@@ -459,7 +459,7 @@ export class ScriptBridge {
 }
 
 /** The bridge of the game's C# scripts, for DI. */
-export const IScriptBridge = Contract<ScriptBridge>(
+export const IScriptBridge = Contract<CSScriptBridge>(
 	"IScriptBridge",
 	"it is the engine's CSharpScripting module's, which this project's build "
 		+ "has not: add it to a module's rules file (<Module>.Build.ts: "
@@ -489,7 +489,7 @@ export function FromCSharp<T>( contract: Contract<T> ) {
 	return InjectWith(
 		contract,
 		( container: CSContainer, target: object ): T => {
-			let bridge: ScriptBridge;
+			let bridge: CSScriptBridge;
 
 			try {
 				bridge = container.Resolve( IScriptBridge );
@@ -593,3 +593,6 @@ export type { IScriptFastTransport as FastTransport };
 
 /** @deprecated Use FScriptContractResolver. */
 export type { FScriptContractResolver as ContractResolver };
+
+/** @deprecated Use CSScriptBridge. */
+export { CSScriptBridge as ScriptBridge };
