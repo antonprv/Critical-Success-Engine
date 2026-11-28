@@ -656,7 +656,7 @@ describe( "movement presets", () => {
 					"CSGroundFrictionTrait",
 					"CSRealisticGroundAccelTrait",
 					"CSSmoothStopTrait",
-					"ClampedAirControlTrait",
+					"CSClampedAirControlTrait",
 				],
 			);
 	} );
@@ -907,4 +907,11 @@ it( "preserves the legacy smooth stop trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.SmoothStopTrait ).toBe( api.CSSmoothStopTrait );
+} );
+
+it( "preserves the legacy clamped air control trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.ClampedAirControlTrait ).toBe( api.CSClampedAirControlTrait );
 } );

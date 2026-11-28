@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ClampedAirControlTrait, CSDoom3AccelerateTrait, CSDoom3FrictionTrait,
+	CSClampedAirControlTrait, CSDoom3AccelerateTrait, CSDoom3FrictionTrait,
 	CSDoom3GroundAccelTrait, CSDoom3JumpTrait,
 	CSGravityTrait, CSGroundAccelerationTrait, CSGroundFrictionTrait,
 	CSHybridAirControlTrait, CSHybridGroundTrait,
@@ -107,7 +107,7 @@ class CSRealisticPreset implements IMovementPreset {
 			new CSGravityTrait(), new CSJumpTrait(),
 			new CSGroundFrictionTrait(),
 			new CSRealisticGroundAccelTrait(), new CSSmoothStopTrait(),
-			new ClampedAirControlTrait(),
+			new CSClampedAirControlTrait(),
 		];
 	}
 

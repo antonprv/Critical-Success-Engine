@@ -484,7 +484,7 @@ export class CSSmoothStopTrait extends CSMovementTrait {
 	}
 }
 
-export class ClampedAirControlTrait extends CSLerpAirControlTrait {
+export class CSClampedAirControlTrait extends CSLerpAirControlTrait {
 }
 
 /** Legacy constructor name. Same function as {@link CSGravityTrait}. */
@@ -545,5 +545,10 @@ export { CSRealisticGroundAccelTrait as RealisticGroundAccelTrait };
 
 /** Legacy constructor name. Same function as {@link CSSmoothStopTrait}. */
 export { CSSmoothStopTrait as SmoothStopTrait };
+
+/**
+ * Legacy constructor name. Same function as {@link CSClampedAirControlTrait}.
+ */
+export { CSClampedAirControlTrait as ClampedAirControlTrait };
 
 //#endregion
