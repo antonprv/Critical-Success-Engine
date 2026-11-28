@@ -9,7 +9,7 @@ import type { CSEntity } from "../../Core/Entity";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
 import { Despawn } from "../../Core/EntityPool";
-import { Vec3 } from "../../Math/Vec3";
+import { FVec3 } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import { CPhysicsBody } from "./PhysicsBodies";
 import { DefaultGravity } from "../../../Workers/Common/EngineConstants";
@@ -20,8 +20,8 @@ import { DefaultGravity } from "../../../Workers/Common/EngineConstants";
  */
 export interface IProjectileHitListener {
 	OnProjectileHit(
-		point: Vec3,
-		normal: Vec3,
+		point: FVec3,
+		normal: FVec3,
 		hitEntity: CSEntity | undefined
 	): void;
 }
@@ -54,7 +54,7 @@ export class CProjectile extends CPhysicsBody {
 	 */
 	public Gravity = LegacyToBlenderVector( DefaultGravity )[2];
 
-	public readonly Velocity = new Vec3();
+	public readonly Velocity = new FVec3();
 
 	protected readonly BodyType = EPhysBodyType.Kinematic;
 
@@ -138,7 +138,7 @@ export class CProjectile extends CPhysicsBody {
 					return;
 				}
 
-				this.Transform.Teleport( Vec3.FromTuple( result.position ) );
+				this.Transform.Teleport( FVec3.FromTuple( result.position ) );
 				this.Engine.Physics.SetPose(
 					this.Entity.Id,
 					this.Transform.ToFlat(),
@@ -154,8 +154,8 @@ export class CProjectile extends CPhysicsBody {
 				for ( const component of this.Entity.Components ) {
 					if ( IsHitListener( component ) ) {
 						component.OnProjectileHit(
-							Vec3.FromTuple( result.point ),
-							Vec3.FromTuple( result.normal ),
+							FVec3.FromTuple( result.point ),
+							FVec3.FromTuple( result.normal ),
 							hitEntity,
 						);
 					}

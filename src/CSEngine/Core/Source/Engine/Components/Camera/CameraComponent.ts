@@ -9,8 +9,8 @@ import { CComponent } from "../../Core/Component";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { CSEntity } from "../../Core/Entity";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
-import { Quat } from "../../Math/Quat";
-import { Vec3, type FVec3Tuple } from "../../Math/Vec3";
+import { FQuat } from "../../Math/Quat";
+import { FVec3, type FVec3Tuple } from "../../Math/Vec3";
 import { LegacyToBlenderVector } from "../../Math/WorldBasis";
 import type { CSInputService } from "../../Services/InputService";
 import { FPhysicsSweepHit } from "../../Services/PhysicsService";
@@ -178,16 +178,16 @@ export class CCameraComponent extends CComponent implements ICameraSource {
 			: this.ArmLength;
 	}
 
-	private readonly _pivot = new Vec3();
+	private readonly _pivot = new FVec3();
 
-	private readonly _back = new Vec3();
+	private readonly _back = new FVec3();
 
-	private RotationInternal(): Quat {
-		return Quat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
+	private RotationInternal(): FQuat {
+		return FQuat.FromYawPitch( this.Yaw * DegToRad, this.Pitch * DegToRad );
 	}
 
 	/** The point the camera turns around (the target's eyes), into `out`. */
-	private WritePivotInternal( at: number, out: Vec3 ): Vec3 {
+	private WritePivotInternal( at: number, out: FVec3 ): FVec3 {
 		if ( !this._target ) {
 			return out.CopyFrom( this.Transform.Position );
 		}
@@ -237,17 +237,17 @@ export class CCameraComponent extends CComponent implements ICameraSource {
 		fov: 0,
 	};
 
-	private readonly _rotation = new Quat();
+	private readonly _rotation = new FQuat();
 
-	private readonly _arm = new Vec3();
+	private readonly _arm = new FVec3();
 
 	/** Where the camera looks (world space, unit length, includes pitch). */
-	public GetForwardDirection(): Vec3 {
-		return this.RotationInternal().Rotate( Vec3.Forward() );
+	public GetForwardDirection(): FVec3 {
+		return this.RotationInternal().Rotate( FVec3.Forward() );
 	}
 
-	public GetRightDirection(): Vec3 {
-		return this.RotationInternal().Rotate( new Vec3( 1, 0, 0 ) );
+	public GetRightDirection(): FVec3 {
+		return this.RotationInternal().Rotate( new FVec3( 1, 0, 0 ) );
 	}
 }
 
@@ -288,7 +288,7 @@ export class CFixedCamera extends CComponent implements ICameraSource {
 			&& last.fov === this.FovDegrees * DegToRad ) {
 			return last;
 		}
-		const rotation = Quat.LookAt( p, Vec3.FromTuple( look ) );
+		const rotation = FQuat.LookAt( p, FVec3.FromTuple( look ) );
 		this._from = [p.X, p.Y, p.Z, look[0], look[1], look[2]];
 		this._pose = {
 			basis: "blender",

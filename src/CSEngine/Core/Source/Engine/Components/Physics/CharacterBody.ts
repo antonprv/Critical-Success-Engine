@@ -7,8 +7,8 @@ import {
 } from "../../../Workers/Common/CommonEnums";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { Shapes } from "../../Core/Shapes";
-import { Quat } from "../../Math/Quat";
-import { Vec3 } from "../../Math/Vec3";
+import { FQuat } from "../../Math/Quat";
+import { FVec3 } from "../../Math/Vec3";
 import { CPhysicsBody } from "./PhysicsBodies";
 
 /**
@@ -40,11 +40,11 @@ export class CCharacterBody extends CPhysicsBody {
 	 * Velocity in world space; the character moves by Velocity * dt on
 	 * MoveAndSlide, sliding along what it hits.
 	 */
-	public readonly Velocity = new Vec3();
+	public readonly Velocity = new FVec3();
 
 	public IsOnFloor = false;
 
-	public readonly FloorNormal = Vec3.Up();
+	public readonly FloorNormal = FVec3.Up();
 
 	/** Entity standing under the character (0 / undefined = none). */
 	public GroundEntityId = 0;
@@ -68,7 +68,7 @@ export class CCharacterBody extends CPhysicsBody {
 	}
 
 	/** World gravity in Blender coordinates. */
-	public get Gravity(): Vec3 {
+	public get Gravity(): FVec3 {
 		return this.Engine.Physics.Gravity;
 	}
 
@@ -159,14 +159,14 @@ export class CCharacterBody extends CPhysicsBody {
 	 * BEFORE the mover in the entity's component list (or from a script that
 	 * runs earlier), so the mover starts its tick from the cleared velocity.
 	 */
-	public Teleport( position: Vec3 ): void {
+	public Teleport( position: FVec3 ): void {
 		this.Velocity.Set( 0, 0, 0 );
 		this.Transform.Teleport( position );
 		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
 	}
 
 	/** Version-1 scene fields awaiting migration; new callers use Teleport. */
-	public TeleportLegacy( position: Vec3 ): void {
+	public TeleportLegacy( position: FVec3 ): void {
 		this.Velocity.Set( 0, 0, 0 );
 		this.LegacyTransform.Teleport( position );
 		this.Engine.Physics.SetLegacyPose(
@@ -175,7 +175,7 @@ export class CCharacterBody extends CPhysicsBody {
 		);
 	}
 
-	public Face( rotation: Quat ): void {
+	public Face( rotation: FQuat ): void {
 		this.Transform.Rotation.CopyFrom( rotation );
 	}
 }

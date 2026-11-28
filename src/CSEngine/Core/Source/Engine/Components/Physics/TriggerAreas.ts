@@ -16,7 +16,7 @@ import { ECollisionLayer } from "../../Core/CollisionLayer";
 import type { CSEntity } from "../../Core/Entity";
 import { Shapes } from "../../Core/Shapes";
 import { Clamp } from "../../Math/MathUtils";
-import { Vec3 } from "../../Math/Vec3";
+import { FVec3 } from "../../Math/Vec3";
 import { CPhysicsBody } from "./PhysicsBodies";
 
 /**
@@ -101,7 +101,7 @@ export class CSimpleTriggerArea extends CComponent {
 
 	private _target: CSEntity | undefined;
 
-	private readonly _lastSampled = new Vec3();
+	private readonly _lastSampled = new FVec3();
 
 	private _hasSample = false;
 
@@ -116,7 +116,7 @@ export class CSimpleTriggerArea extends CComponent {
 		}
 
 		const inverse = this.Transform.Rotation.Inverse();
-		const toLocal = ( world: Vec3 ): Vec3 => inverse.Rotate(
+		const toLocal = ( world: FVec3 ): FVec3 => inverse.Rotate(
 			world.Sub( this.Transform.Position ),
 		);
 
@@ -159,7 +159,7 @@ export class CSimpleTriggerArea extends CComponent {
 		/* override */
 	}
 
-	private ContainsInternal( local: Vec3 ): boolean {
+	private ContainsInternal( local: FVec3 ): boolean {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
@@ -178,7 +178,7 @@ export class CSimpleTriggerArea extends CComponent {
 				return local.LengthSq() <= shape.radius * shape.radius;
 			case EPhysShape.Capsule: {
 				const halfSegment = shape.cylinderLength * 0.5;
-				const closest = new Vec3(
+				const closest = new FVec3(
 					0,
 					0,
 					Clamp( local.Z, -halfSegment, halfSegment ),
@@ -196,7 +196,7 @@ export class CSimpleTriggerArea extends CComponent {
 		}
 	}
 
-	private IntersectsInternal( from: Vec3, to: Vec3 ): boolean {
+	private IntersectsInternal( from: FVec3, to: FVec3 ): boolean {
 		const shape = this.Shape;
 
 		switch ( shape.shape ) {
@@ -204,7 +204,7 @@ export class CSimpleTriggerArea extends CComponent {
 				return CSimpleTriggerArea.SegmentIntersectsBoxInternal(
 					from,
 					to,
-					new Vec3(
+					new FVec3(
 						shape.size[0] * 0.5,
 						shape.size[1] * 0.5,
 						shape.size[2] * 0.5,
@@ -218,8 +218,8 @@ export class CSimpleTriggerArea extends CComponent {
 				);
 			case EPhysShape.Capsule:
 				return CSimpleTriggerArea.SegmentSegmentDistanceSquaredInternal(
-					from, to, new Vec3( 0, 0, -shape.cylinderLength * 0.5 ),
-					new Vec3( 0, 0, shape.cylinderLength * 0.5 ),
+					from, to, new FVec3( 0, 0, -shape.cylinderLength * 0.5 ),
+					new FVec3( 0, 0, shape.cylinderLength * 0.5 ),
 				) <= shape.radius * shape.radius;
 			default:
 				return false;
@@ -229,9 +229,9 @@ export class CSimpleTriggerArea extends CComponent {
 	//#region Geometry
 
 	private static SegmentIntersectsBoxInternal(
-		from: Vec3,
-		to: Vec3,
-		halfExtents: Vec3,
+		from: FVec3,
+		to: FVec3,
+		halfExtents: FVec3,
 	): boolean {
 		const direction = to.Sub( from );
 		const range = { enter: 0, exit: 1 };
@@ -286,8 +286,8 @@ export class CSimpleTriggerArea extends CComponent {
 	 * properly here.
 	 */
 	private static SegmentIntersectsSphereInternal(
-		from: Vec3,
-		to: Vec3,
+		from: FVec3,
+		to: FVec3,
 		radius: number,
 	): boolean {
 		const direction = to.Sub( from );
@@ -320,10 +320,10 @@ export class CSimpleTriggerArea extends CComponent {
 	 * against radius^2.
 	 */
 	private static SegmentSegmentDistanceSquaredInternal(
-		p1: Vec3,
-		q1: Vec3,
-		p2: Vec3,
-		q2: Vec3,
+		p1: FVec3,
+		q1: FVec3,
+		p2: FVec3,
+		q2: FVec3,
 	): number {
 		const epsilon = 1e-8;
 		const d1 = q1.Sub( p1 );

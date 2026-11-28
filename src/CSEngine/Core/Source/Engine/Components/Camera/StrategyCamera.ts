@@ -5,8 +5,8 @@ import type {
 	FCameraPose,
 } from "../../../Workers/Protocol/RenderGameLogicProtocol";
 import { Clamp, DegToRad } from "../../Math/MathUtils";
-import { Quat } from "../../Math/Quat";
-import { Vec3 } from "../../Math/Vec3";
+import { FQuat } from "../../Math/Quat";
+import { FVec3 } from "../../Math/Vec3";
 import type { CSInputService } from "../../Services/InputService";
 import { CCameraComponent } from "./CameraComponent";
 
@@ -80,7 +80,7 @@ export class CStrategyCamera extends CCameraComponent {
 	public RotateSpeed = 90;
 
 	/** The point on the ground the camera looks at, in Blender world axes. */
-	public readonly Focus = new Vec3();
+	public readonly Focus = new FVec3();
 
 	/**
 	 * Whether the focus follows the player (until the player moves the view).
@@ -213,13 +213,13 @@ export class CStrategyCamera extends CCameraComponent {
 		if ( this.Following ) {
 			this.FollowTargetInternal( at );
 		}
-		const rotation = Quat.FromYawPitch(
+		const rotation = FQuat.FromYawPitch(
 			this.Yaw * DegToRad,
 			this.Pitch * DegToRad,
 		);
-		const pivot = this.Focus.Add( new Vec3( 0, 0, this.EyeHeight ) );
+		const pivot = this.Focus.Add( new FVec3( 0, 0, this.EyeHeight ) );
 		const position = pivot.Add(
-			rotation.Rotate( new Vec3( 0, -this.Zoom, 0 ) ),
+			rotation.Rotate( new FVec3( 0, -this.Zoom, 0 ) ),
 		);
 		this.Transform.Position.CopyFrom( position );
 		this.Transform.Rotation.CopyFrom( rotation );
@@ -245,16 +245,16 @@ export class CStrategyCamera extends CCameraComponent {
 	}
 
 	/** The view's right and forward along the ground (yaw only). */
-	private GroundAxesInternal(): [Vec3, Vec3] {
-		const yaw = Quat.FromYawPitch( this.Yaw * DegToRad, 0 );
+	private GroundAxesInternal(): [FVec3, FVec3] {
+		const yaw = FQuat.FromYawPitch( this.Yaw * DegToRad, 0 );
 
 		return [
-			yaw.Rotate( new Vec3( 1, 0, 0 ) ),
-			yaw.Rotate( Vec3.Forward() ),
+			yaw.Rotate( new FVec3( 1, 0, 0 ) ),
+			yaw.Rotate( FVec3.Forward() ),
 		];
 	}
 
-	private MoveFocusInternal( by: Vec3 ): void {
+	private MoveFocusInternal( by: FVec3 ): void {
 		this.Focus.CopyFrom( this.Focus.Add( by ) );
 		this.Following = false;
 	}

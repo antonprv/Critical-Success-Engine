@@ -14,8 +14,8 @@ import { CComponent } from "../../Core/Component";
 import type { FComponentManifest } from "../../Core/EntityManifest";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
 import { RoundShapeScale, Shapes } from "../../Core/Shapes";
-import { Quat } from "../../Math/Quat";
-import { Vec3 } from "../../Math/Vec3";
+import { FQuat } from "../../Math/Quat";
+import { FVec3 } from "../../Math/Vec3";
 import { NativePhysicsShape } from "../../Services/PhysicsShapeBasis";
 import type { FBodyState } from "../../Services/PhysicsService";
 import type { CSRenderService } from "../../Services/RenderService";
@@ -313,19 +313,19 @@ export class CRigidBody extends CPhysicsBody {
 	}
 
 	/** Latest simulated linear velocity (as of the last physics step). */
-	public get LinearVelocity(): Vec3 {
-		return this.BodyState?.LinearVelocity ?? new Vec3();
+	public get LinearVelocity(): FVec3 {
+		return this.BodyState?.LinearVelocity ?? new FVec3();
 	}
 
-	public get AngularVelocity(): Vec3 {
-		return this.BodyState?.AngularVelocity ?? new Vec3();
+	public get AngularVelocity(): FVec3 {
+		return this.BodyState?.AngularVelocity ?? new FVec3();
 	}
 
-	public SetLinearVelocity( velocity: Vec3 ): void {
+	public SetLinearVelocity( velocity: FVec3 ): void {
 		this.Engine.Physics.SetLinearVelocity( this.Entity.Id, velocity );
 	}
 
-	public SetAngularVelocity( velocity: Vec3 ): void {
+	public SetAngularVelocity( velocity: FVec3 ): void {
 		this.Engine.Physics.SetAngularVelocity( this.Entity.Id, velocity );
 	}
 
@@ -333,28 +333,28 @@ export class CRigidBody extends CPhysicsBody {
 	 * `worldPoint` is where the impulse is applied (world space); the body
 	 * centre is its transform position.
 	 */
-	public ApplyImpulse( impulse: Vec3, worldPoint?: Vec3 ): void {
+	public ApplyImpulse( impulse: FVec3, worldPoint?: FVec3 ): void {
 		const offset = worldPoint
 			? worldPoint.Sub( this.Transform.Position )
-			: new Vec3();
+			: new FVec3();
 		this.Engine.Physics.ApplyImpulse( this.Entity.Id, impulse, offset );
 	}
 
 	/** Version-1 compatibility for scripts not yet migrated to Blender axes. */
-	public SetLegacyLinearVelocity( velocity: Vec3 ): void {
+	public SetLegacyLinearVelocity( velocity: FVec3 ): void {
 		this.Engine.Physics.SetLegacyLinearVelocity( this.Entity.Id, velocity );
 	}
 
-	public SetLegacyAngularVelocity( velocity: Vec3 ): void {
+	public SetLegacyAngularVelocity( velocity: FVec3 ): void {
 		this.Engine.Physics.SetLegacyAngularVelocity(
 			this.Entity.Id,
 			velocity,
 		);
 	}
 
-	public ApplyLegacyImpulse( impulse: Vec3, worldPoint?: Vec3 ): void {
+	public ApplyLegacyImpulse( impulse: FVec3, worldPoint?: FVec3 ): void {
 		const offset = worldPoint
-			? worldPoint.Sub( this.LegacyTransform.Position ) : new Vec3();
+			? worldPoint.Sub( this.LegacyTransform.Position ) : new FVec3();
 
 		this.Engine.Physics.ApplyLegacyImpulse(
 			this.Entity.Id,
@@ -363,21 +363,21 @@ export class CRigidBody extends CPhysicsBody {
 		);
 	}
 
-	public get LegacyLinearVelocity(): Vec3 {
+	public get LegacyLinearVelocity(): FVec3 {
 		return this.Engine.Physics.GetLegacyBodyState(
 			this.Entity.Id,
-		)?.LinearVelocity ?? new Vec3();
+		)?.LinearVelocity ?? new FVec3();
 	}
 
-	public get LegacyAngularVelocity(): Vec3 {
+	public get LegacyAngularVelocity(): FVec3 {
 		return this.Engine.Physics.GetLegacyBodyState(
 			this.Entity.Id,
-		)?.AngularVelocity ?? new Vec3();
+		)?.AngularVelocity ?? new FVec3();
 	}
 
 	public Teleport(
-		position: Vec3,
-		rotation: Quat = this.Transform.Rotation,
+		position: FVec3,
+		rotation: FQuat = this.Transform.Rotation,
 	): void {
 		this.Transform.Teleport( position, rotation );
 		this.Engine.Physics.SetPose( this.Entity.Id, this.Transform.ToFlat() );
@@ -385,8 +385,8 @@ export class CRigidBody extends CPhysicsBody {
 
 	/** Version-1 compatibility; new callers use Teleport in Blender axes. */
 	public TeleportLegacy(
-		position: Vec3,
-		rotation: Quat = this.LegacyTransform.Rotation,
+		position: FVec3,
+		rotation: FQuat = this.LegacyTransform.Rotation,
 	): void {
 		this.LegacyTransform.Teleport( position, rotation );
 		this.Engine.Physics.SetLegacyPose(
