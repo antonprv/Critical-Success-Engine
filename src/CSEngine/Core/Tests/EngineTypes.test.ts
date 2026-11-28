@@ -36,9 +36,13 @@ describe(
 				expect( at( "@cse/core/Engine/Core/Component.d.ts" ) )
 					.toMatch( /export \{ CComponent as Component \}/ );
 				expect( at( "@cse/core/Engine/Math/Vec3.d.ts" ) )
-					.toMatch( /export declare class Vec3/ );
+					.toMatch( /export declare class FVec3/ );
+				expect( at( "@cse/core/Engine/Math/Vec3.d.ts" ) )
+					.toMatch( /export \{ FVec3 as Vec3 \}/ );
 				expect( at( "@cse/ui/Runtime/GameUi.d.ts" ) )
-					.toMatch( /export declare class GameUi/ );
+					.toMatch( /export declare class CSGameUi/ );
+				expect( at( "@cse/ui/Runtime/GameUi.d.ts" ) )
+					.toMatch( /export \{ CSGameUi as GameUi \}/ );
 				// the common modules a game imports; their entry is "Index.ts":
 				// its declarations take the name an import looks for (the
 				// editor's TypeScript ignores case, so "Index.d.ts" next to

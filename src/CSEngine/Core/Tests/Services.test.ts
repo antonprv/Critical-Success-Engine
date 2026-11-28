@@ -4,7 +4,6 @@
 import { Answer, SentCommands } from "./SentCommands";
 import { describe, expect, it, vi } from "vitest";
 
-import { FQuat } from "../Source/Engine/Math/Quat";
 import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CSAudioService } from "../Source/Engine/Services/AudioService";
 import { CSInputService } from "../Source/Engine/Services/InputService";
