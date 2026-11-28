@@ -1,31 +1,31 @@
-export type NavigationPoint = readonly [number, number, number];
+export type FNavigationPoint = readonly [number, number, number];
 
-export interface NavigationProfile {
+export interface FNavigationProfile {
 	readonly Id: string;
 	readonly Clearance: number;
 }
 
 /** Positions are expressed in the named world space. */
-export interface NavigationRequest {
+export interface FNavigationRequest {
 	readonly ActorId: string;
 	readonly RequestId: number;
 	readonly GoalRevision: number;
 	readonly WorldSpace: string;
 	readonly RegionRevision: number;
-	readonly Start: NavigationPoint;
-	readonly Goal: NavigationPoint;
+	readonly Start: FNavigationPoint;
+	readonly Goal: FNavigationPoint;
 	readonly AcceptanceRadius: number;
-	readonly Profile: NavigationProfile;
+	readonly Profile: FNavigationProfile;
 }
 
-export type NavigationResult =
-	| { readonly State: "Ready" | "Partial"; readonly Points: readonly NavigationPoint[]; }
+export type FNavigationResult =
+	| { readonly State: "Ready" | "Partial"; readonly Points: readonly FNavigationPoint[]; }
 	| { readonly State: "WaitingForData" | "Unreachable"; };
 
 export type NavigationProvider = (
-	request: NavigationRequest,
+	request: FNavigationRequest,
 	signal: AbortSignal,
-) => NavigationResult | Promise<NavigationResult>;
+) => FNavigationResult | Promise<FNavigationResult>;
 
 /** Owns one actor's current query. Cancel it when the actor or region retires. */
 export class CSNavigationQuery {
@@ -39,8 +39,8 @@ export class CSNavigationQuery {
 
 	public async Search(
 		provider: NavigationProvider,
-		request: NavigationRequest,
-	): Promise<NavigationResult | { readonly State: "Cancelled"; }> {
+		request: FNavigationRequest,
+	): Promise<FNavigationResult | { readonly State: "Cancelled"; }> {
 		const previous = this.active;
 		const current = new AbortController();
 		this.active = current;
@@ -69,3 +69,12 @@ export class CSNavigationQuery {
 
 /** Legacy constructor name. Same function as {@link CSNavigationQuery}. */
 export { CSNavigationQuery as NavigationQuery };
+
+/** @deprecated Use FNavigationPoint. */
+export type { FNavigationPoint as NavigationPoint };
+/** @deprecated Use FNavigationProfile. */
+export type { FNavigationProfile as NavigationProfile };
+/** @deprecated Use FNavigationRequest. */
+export type { FNavigationRequest as NavigationRequest };
+/** @deprecated Use FNavigationResult. */
+export type { FNavigationResult as NavigationResult };
