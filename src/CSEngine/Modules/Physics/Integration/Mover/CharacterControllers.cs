@@ -74,7 +74,7 @@ namespace Physics
 		{
 			public BodyHandle Body;
 			public CharacterSetup Setup;
-			public MovementMotor Motor = new MovementMotor( [] );
+			public CSMovementMotor Motor = new CSMovementMotor( [] );
 			public CharacterIntent Intent;
 			public Vector3 Position;
 			public bool IsOnFloor;

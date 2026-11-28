@@ -78,12 +78,12 @@ namespace Physics
 	}
 
 	/// <summary>Runs a trait list over a velocity once a step.</summary>
-	public sealed class MovementMotor
+	public class CSMovementMotor
 	{
 		public Vector3 Velocity;
 		public IMovementTrait[] Traits;
 
-		public MovementMotor( IMovementTrait[] traits ) => Traits = traits;
+		public CSMovementMotor( IMovementTrait[] traits ) => Traits = traits;
 
 		public void Simulate( float delta, ref MovementContext context )
 		{
@@ -100,6 +100,16 @@ namespace Physics
 			{
 				trait.PostProcess( ref context );
 			}
+		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSMovementMotor"/>.</summary>
+	[Obsolete( "Use CSMovementMotor." )]
+	public sealed class MovementMotor : CSMovementMotor
+	{
+		public MovementMotor( IMovementTrait[] traits )
+			: base( traits )
+		{
 		}
 	}
 
