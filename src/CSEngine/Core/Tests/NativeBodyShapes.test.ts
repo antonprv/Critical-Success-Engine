@@ -14,7 +14,7 @@ import {
 	LegacyPhysicsShape,
 } from "../Source/Engine/Services/PhysicsShapeBasis";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { MakeEngine } from "./engine";
 
@@ -165,8 +165,8 @@ describe( "Native body component shapes", () => {
 				Ent( "Platform", [Comp( KinematicBody )] ),
 			);
 			t.world.FlushLifecycle();t.Commands();
-			trigger.Transform.Teleport( new Vec3( 2, 3, 5 ) );
-			platform.Transform.Teleport( new Vec3( 7, 11, 13 ) );
+			trigger.Transform.Teleport( new FVec3( 2, 3, 5 ) );
+			platform.Transform.Teleport( new FVec3( 7, 11, 13 ) );
 			trigger.RequireComponent( TriggerArea ).OnPhysicsUpdate();
 			platform.RequireComponent( KinematicBody ).OnPhysicsUpdate();
 			const commands = t.Commands();

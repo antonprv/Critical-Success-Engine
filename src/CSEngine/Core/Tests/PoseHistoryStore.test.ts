@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { CSPoseHistoryStore } from "../Source/Engine/Core/PoseHistoryStore";
 import { CSTransformStore } from "../Source/Engine/Core/TransformStore";
 import { Transform } from "../Source/Engine/Core/Transform";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
 
 function Put(
 	store: CSPoseHistoryStore, slot: number, step: number, x: number,
@@ -87,12 +87,12 @@ describe( "dense physics pose histories", () => {
 			{ length: 100 }, () => new Transform( store ),
 		);
 		const body = transforms[99]!;
-		const rotation = Quat.Identity();
+		const rotation = FQuat.Identity();
 		const out = new Float64Array( 7 );
 
 		expect( store.History.Capacity ).toBe( 0 );
-		body.PushPhysicsPose( new Vec3( 10, 0, 0 ), rotation, 1 );
-		body.PushPhysicsPose( new Vec3( 12, 0, 0 ), rotation, 2 );
+		body.PushPhysicsPose( new FVec3( 10, 0, 0 ), rotation, 1 );
+		body.PushPhysicsPose( new FVec3( 12, 0, 0 ), rotation, 2 );
 		expect( store.History.Capacity ).toBe( 1 );
 		// growing the entity arrays preserves the link to a compact history
 		for ( let i = 0; i < 100; i++ ) {
@@ -106,8 +106,8 @@ describe( "dense physics pose histories", () => {
 		body.Release();
 		const next = new Transform( store );
 
-		next.PushPhysicsPose( new Vec3( 100, 0, 0 ), rotation, 1 );
-		next.PushPhysicsPose( new Vec3( 200, 0, 0 ), rotation, 2 );
+		next.PushPhysicsPose( new FVec3( 100, 0, 0 ), rotation, 1 );
+		next.PushPhysicsPose( new FVec3( 200, 0, 0 ), rotation, 2 );
 		expect( store.History.Capacity ).toBe( 1 );
 		body.WriteInterpolated( 1.5, out, 0 );
 		expect( out[0] ).toBe( 11 );
@@ -117,7 +117,7 @@ describe( "dense physics pose histories", () => {
 		const retained = transforms[0]!;
 
 		retained.Release();
-		retained.PushPhysicsPose( new Vec3( 7, 0, 0 ), rotation, 1 );
+		retained.PushPhysicsPose( new FVec3( 7, 0, 0 ), rotation, 1 );
 		retained.WriteInterpolated( 1, out, 0 );
 		expect( out[0] ).toBe( 7 );
 		expect( store.History.Capacity ).toBe( 1 );

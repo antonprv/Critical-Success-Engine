@@ -18,8 +18,8 @@ import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	Coin,
 	ECoinHuntState,
@@ -113,7 +113,7 @@ describe( "native component spawn fields", () => {
 			fall.OnPhysicsUpdate();
 			expect( player.Transform.Position.ToTuple() )
 				.toEqual( [7, -100, 2] );
-			player.Transform.Teleport( new Vec3( 7, 20, -10 ) );
+			player.Transform.Teleport( new FVec3( 7, 20, -10 ) );
 			player.RequireComponent( CharacterBody ).Velocity.Set( 1, 2, -40 );
 			fall.OnPhysicsUpdate();
 			expect( player.Transform.Position.ToTuple() ).toEqual( [2, 3, 5] );
@@ -301,7 +301,7 @@ describe( "sample scripts", () => {
 		t.world.FlushLifecycle();
 		t.Frame( 0.5 );
 		// a quarter... half a turn per second: 90 degrees in 0.5 s
-		expect( e.Transform.Rotation.Rotate( Vec3.Forward() ).X )
+		expect( e.Transform.Rotation.Rotate( FVec3.Forward() ).X )
 			.toBeCloseTo( -1 );
 	} );
 
@@ -377,21 +377,21 @@ describe( "sample scripts", () => {
 
 				const hit = bullet.GetComponent( BulletHit )!;
 				hit.OnProjectileHit(
-					new Vec3( 0, -1, 0 ),
-					new Vec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
 					wall,
 				);
 				hit.OnProjectileHit(
-					new Vec3( 0, -1, 0 ),
-					new Vec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
 					undefined,
 				);
 				expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) )
 					.toEqual( [] );
 
 				hit.OnProjectileHit(
-					new Vec3( 0, -1, 0 ),
-					new Vec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
+					new FVec3( 0, -1, 0 ),
 					crate,
 				);
 				expect( find( t.Commands(), EPhysOpType.ApplyImpulse )[0] )
@@ -830,12 +830,12 @@ describe( "recipes", () => {
 			const ctx = (
 				over: Partial<FMovementContext>,
 			): FMovementContext => ( {
-				WishDirection: new Vec3(), JumpRequested: false,
+				WishDirection: new FVec3(), JumpRequested: false,
 				JumpConsumed: false, Delta: 1 / 60,
-				IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
+				IsOnFloor: false, Gravity: new FVec3( 0, 0, -20 ),
 				Profile: new MProfile(), ...over,
 			} );
-			const v = new Vec3();
+			const v = new FVec3();
 
 			// airborne from the start: no budget yet
 			trait.Process( ctx( { JumpRequested: true } ), v, 1 / 60 );
@@ -1091,14 +1091,14 @@ describe( "guide examples", () => {
 	it( "WindTrait pushes only while airborne", () => {
 		const trait = new CSWindTrait();
 		const ctx = ( onFloor: boolean ): FMovementContext => ( {
-			WishDirection: new Vec3(), JumpRequested: false,
+			WishDirection: new FVec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1, IsOnFloor: onFloor,
-			Gravity: new Vec3( 0, -20, 0 ), Profile: new MProfile(),
+			Gravity: new FVec3( 0, -20, 0 ), Profile: new MProfile(),
 		} );
-		const air = new Vec3();
+		const air = new FVec3();
 		trait.Process( ctx( false ), air, 1 );
 		expect( air.X ).toBe( 3 );
-		const ground = new Vec3();
+		const ground = new FVec3();
 		trait.Process( ctx( true ), ground, 1 );
 		expect( ground.X ).toBe( 0 );
 	} );
@@ -1113,7 +1113,7 @@ describe( "scene helpers", () => {
 				.toEqual( ["CMeshRenderer", "CStaticBody"] );
 			expect( plain.rotation ).toBeUndefined();
 
-			const rotation = Quat.FromAxisAngle( Vec3.Right(), 0.25 ).ToTuple();
+			const rotation = FQuat.FromAxisAngle( FVec3.Right(), 0.25 ).ToTuple();
 			const explicit = StaticBox(
 				"Wall", [1, 2, 3], [0, 0, 0], [1, 1, 1],
 				{ rotation, rotationX: 0.5, rotationY: 1 },
@@ -1128,7 +1128,7 @@ describe( "scene helpers", () => {
 				{ rotationX: 0.5 },
 			);
 			// composed rotations agree to the last bit or so, not exactly
-			Quat.FromAxisAngle( Vec3.Right(), 0.5 ).ToTuple()
+			FQuat.FromAxisAngle( FVec3.Right(), 0.5 ).ToTuple()
 				.forEach(
 					( v, i ) => expect( tilted.rotation![i] )
 						.toBeCloseTo( v, 12 ),
@@ -1141,7 +1141,7 @@ describe( "scene helpers", () => {
 				{ rotationY: 0.5 },
 			);
 			// composed rotations agree to the last bit or so, not exactly
-			Quat.FromAxisAngle( Vec3.LegacyUp(), 0.5 ).ToTuple()
+			FQuat.FromAxisAngle( FVec3.LegacyUp(), 0.5 ).ToTuple()
 				.forEach(
 					( v, i ) => expect( yawed.rotation![i] )
 						.toBeCloseTo( v, 12 ),
@@ -1170,12 +1170,12 @@ describe( "scene helpers", () => {
 		() => {
 			const v = WedgeTriangles();
 			expect( v ).toHaveLength( 8 * 9 );
-			const centre = new Vec3( 2, 0.5, 1.5 );
+			const centre = new FVec3( 2, 0.5, 1.5 );
 
 			for ( let i = 0; i < v.length; i += 9 ) {
-				const a = new Vec3( v[i]!, v[i + 1]!, v[i + 2]! ),
-					b = new Vec3( v[i + 3]!, v[i + 4]!, v[i + 5]! ),
-					c = new Vec3( v[i + 6]!, v[i + 7]!, v[i + 8]! );
+				const a = new FVec3( v[i]!, v[i + 1]!, v[i + 2]! ),
+					b = new FVec3( v[i + 3]!, v[i + 4]!, v[i + 5]! ),
+					c = new FVec3( v[i + 6]!, v[i + 7]!, v[i + 8]! );
 				const normal = b.Sub( a ).Cross( c.Sub( a ) );
 				expect( normal.Dot( a.Sub( centre ) ) ).toBeGreaterThan( 0 );
 			}

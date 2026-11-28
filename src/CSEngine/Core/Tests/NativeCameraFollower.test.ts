@@ -11,8 +11,8 @@ import {
 	Ent,
 	type FSceneManifest,
 } from "../Source/Engine/Core/EntityManifest";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { MakeEngine } from "./engine";
 import { MakeWorld } from "./helpers";
@@ -60,13 +60,13 @@ describe( "Native fixed camera and follower properties", () => {
 			);
 			const target = world.Spawn( Ent( "Target", [] ) );
 			target.Transform.PushPhysicsPose(
-				new Vec3( 2, 3, 5 ),
-				Quat.Identity(),
+				new FVec3( 2, 3, 5 ),
+				FQuat.Identity(),
 				1,
 			);
 			target.Transform.PushPhysicsPose(
-				new Vec3( 6, 11, 13 ),
-				Quat.FromYawPitch( Math.PI / 2, 0 ),
+				new FVec3( 6, 11, 13 ),
+				FQuat.FromYawPitch( Math.PI / 2, 0 ),
 				2,
 			);
 			const marker = world.Spawn(
@@ -88,7 +88,7 @@ describe( "Native fixed camera and follower properties", () => {
 			);
 			Close(
 				marker.Transform.Rotation.ToTuple(),
-				Quat.FromYawPitch( Math.PI / 4, 0 ).ToTuple(),
+				FQuat.FromYawPitch( Math.PI / 4, 0 ).ToTuple(),
 			);
 		},
 	);
@@ -155,7 +155,7 @@ describe( "Native fixed camera and follower properties", () => {
 			);
 			const camera = actor.RequireComponent( FixedCamera );
 			const pose = camera.GetPose( 0 );
-			const rotation = Quat.FromTuple(
+			const rotation = FQuat.FromTuple(
 				[
 					pose.transform[3],
 					pose.transform[4],
@@ -163,11 +163,11 @@ describe( "Native fixed camera and follower properties", () => {
 					pose.transform[6],
 				],
 			);
-			const direction = Vec3.FromTuple( camera.LookAt )
+			const direction = FVec3.FromTuple( camera.LookAt )
 				.Sub( actor.Transform.Position )
 				.Normalized();
 			Close(
-				rotation.Rotate( Vec3.Forward() ).ToTuple(),
+				rotation.Rotate( FVec3.Forward() ).ToTuple(),
 				direction.ToTuple(),
 			);
 			expect( camera.LookAt ).toEqual( [2, 3, 5] );
@@ -179,7 +179,7 @@ describe( "Native fixed camera and follower properties", () => {
 			+ "live edits",
 		() => {
 			const t = MakeEngine();
-			const rotation = Quat.FromYawPitch( Math.PI / 2, 0 );
+			const rotation = FQuat.FromYawPitch( Math.PI / 2, 0 );
 			t.world.Spawn(
 				Ent(
 					"Target",

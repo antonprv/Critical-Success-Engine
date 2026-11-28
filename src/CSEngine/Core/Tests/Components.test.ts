@@ -35,8 +35,8 @@ import { ECollisionLayer } from "../Source/Engine/Core/CollisionLayer";
 import type { Entity } from "../Source/Engine/Core/Entity";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { BlenderToLegacyVector } from "../Source/Engine/Math/WorldBasis";
 import {
 	EInputEvtType,
@@ -225,7 +225,7 @@ describe( "Follower", () => {
 			+ "target's pose",
 		() => {
 			const t = MakeEngine();
-			const turn = Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 );
+			const turn = FQuat.FromAxisAngle( FVec3.LegacyUp(), Math.PI / 2 );
 			t.world.Spawn(
 				Ent(
 					"Player",
@@ -280,7 +280,7 @@ describe( "Follower", () => {
 					{
 						coordinateVersion: 1,
 						position: [0, 0, 0],
-						rotation: Quat.FromAxisAngle( Vec3.LegacyUp(), 1 )
+						rotation: FQuat.FromAxisAngle( FVec3.LegacyUp(), 1 )
 							.ToTuple(),
 					},
 				),
@@ -428,14 +428,14 @@ describe( "physics body components", () => {
 			t.Commands();
 			const body = e.GetComponent( RigidBody )!;
 
-			body.SetLegacyLinearVelocity( new Vec3( 1, 2, 3 ) );
-			body.SetLegacyAngularVelocity( new Vec3( 4, 5, 6 ) );
-			body.ApplyLegacyImpulse( new Vec3( 0, 7, 0 ) );
-			body.ApplyLegacyImpulse( new Vec3( 0, 7, 0 ), new Vec3( 2, 1, 1 ) );
-			body.TeleportLegacy( new Vec3( 9, 9, 9 ) );
+			body.SetLegacyLinearVelocity( new FVec3( 1, 2, 3 ) );
+			body.SetLegacyAngularVelocity( new FVec3( 4, 5, 6 ) );
+			body.ApplyLegacyImpulse( new FVec3( 0, 7, 0 ) );
+			body.ApplyLegacyImpulse( new FVec3( 0, 7, 0 ), new FVec3( 2, 1, 1 ) );
+			body.TeleportLegacy( new FVec3( 9, 9, 9 ) );
 			body.TeleportLegacy(
-				new Vec3( 8, 8, 8 ),
-				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
+				new FVec3( 8, 8, 8 ),
+				FQuat.FromAxisAngle( FVec3.LegacyUp(), 1 ),
 			);
 
 			const sent = t.Commands();
@@ -480,7 +480,7 @@ describe( "physics body components", () => {
 			expect( e.LegacyTransform.IsPhysicsDriven ).toBe( true );
 			// A later script rotation must not run ahead of the collider.
 			e.LegacyTransform.Rotation.CopyFrom(
-				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
+				FQuat.FromAxisAngle( FVec3.LegacyUp(), Math.PI / 2 ),
 			);
 			const drawn = new Float64Array( 7 );
 
@@ -576,7 +576,7 @@ describe( "CharacterBody", () => {
 			const body = e.GetComponent( CharacterBody )!;
 
 			body.Velocity.Set( 0, -30, 0 );
-			body.Teleport( new Vec3( 5, 6, 7 ) );
+			body.Teleport( new FVec3( 5, 6, 7 ) );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( e.Transform.Position.ToTuple() ).toEqual( [5, 6, 7] );
 			expect(
@@ -585,7 +585,7 @@ describe( "CharacterBody", () => {
 			).toEqual( [5, 7, -6] );
 
 			body.Velocity.Set( 1, 2, 3 );
-			body.TeleportLegacy( new Vec3( 7, 11, 13 ) );
+			body.TeleportLegacy( new FVec3( 7, 11, 13 ) );
 			expect( body.Velocity.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( e.Transform.Position.ToTuple() ).toEqual( [7, -13, 11] );
 			expect(
@@ -593,7 +593,7 @@ describe( "CharacterBody", () => {
 					.slice( 0, 3 ),
 			).toEqual( [7, 11, 13] );
 
-			body.Face( Quat.FromAxisAngle( Vec3.Up(), 1 ) );
+			body.Face( FQuat.FromAxisAngle( FVec3.Up(), 1 ) );
 			expect( e.Transform.Rotation.Z ).toBeCloseTo( Math.sin( 0.5 ) );
 		},
 	);
@@ -792,12 +792,12 @@ describe( "MoverComponent", () => {
 			const { player, mover, stand, lastMove } = Level( t, {}, false );
 			// Vec3.Forward / Right are the oracle. The wire is their legacy
 			// image (BlenderToLegacyVector), not a second steering formula.
-			const forward = Vec3.Forward();
-			const cases: ReadonlyArray<readonly [string, Vec3]> = [
+			const forward = FVec3.Forward();
+			const cases: ReadonlyArray<readonly [string, FVec3]> = [
 				["KeyW", forward],
-				["KeyS", new Vec3( 0, -1, 0 )],
-				["KeyD", Vec3.Right()],
-				["KeyA", new Vec3( -1, 0, 0 )],
+				["KeyS", new FVec3( 0, -1, 0 )],
+				["KeyD", FVec3.Right()],
+				["KeyA", new FVec3( -1, 0, 0 )],
 			];
 
 			for ( const [key, wish] of cases ) {
@@ -808,7 +808,7 @@ describe( "MoverComponent", () => {
 
 				const velocity = mover.Velocity;
 				expect( velocity.Z ).toBeCloseTo( 0, 5 );
-				const horizontal = new Vec3( velocity.X, velocity.Y, 0 );
+				const horizontal = new FVec3( velocity.X, velocity.Y, 0 );
 				expect( horizontal.Length() ).toBeGreaterThan( 1 );
 				expect( horizontal.Normalized().Dot( wish ) )
 					.toBeGreaterThan( 0.9 );
@@ -820,7 +820,7 @@ describe( "MoverComponent", () => {
 				expect( wire[2] ).toBeCloseTo( legacy[2]!, 5 );
 
 				const facing = player.Transform.Rotation.Rotate( forward );
-				const faced = new Vec3( facing.X, facing.Y, 0 );
+				const faced = new FVec3( facing.X, facing.Y, 0 );
 				expect( facing.Z ).toBeCloseTo( 0, 5 );
 				expect( faced.Normalized().Dot( wish ) )
 					.toBeGreaterThan( 0.9 );
@@ -956,7 +956,7 @@ describe( "MoverComponent", () => {
 			stand();
 		}
 		const facing = player.LegacyTransform.Rotation.Rotate(
-			Vec3.LegacyForward(),
+			FVec3.LegacyForward(),
 		);
 		expect( facing.X ).toBeGreaterThan( 0.95 );
 
@@ -1325,14 +1325,14 @@ describe( "CameraComponent", () => {
 		const pose = camera.GetPose( 0 );
 		expect( pose.fov ).toBeCloseTo( Math.PI / 4 );
 		expect(
-			Quat.FromTuple(
+			FQuat.FromTuple(
 				[
 					pose.transform[3],
 					pose.transform[4],
 					pose.transform[5],
 					pose.transform[6],
 				],
-			).Rotate( Vec3.Forward() ).Y,
+			).Rotate( FVec3.Forward() ).Y,
 		).toBeCloseTo( 1 );
 	} );
 
@@ -1402,8 +1402,8 @@ class HitRecorder extends Component implements IProjectileHitListener {
 	}[] = [];
 
 	public OnProjectileHit(
-		point: Vec3,
-		normal: Vec3,
+		point: FVec3,
+		normal: FVec3,
 		hit: Entity | undefined,
 	): void {
 		this.hits.push(

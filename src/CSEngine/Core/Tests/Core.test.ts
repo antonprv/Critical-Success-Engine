@@ -15,8 +15,8 @@ import { MeshForShape, Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { Transform } from "../Source/Engine/Core/Transform";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { EPhysShape, ERendMesh } from "../Source/Workers/Common/CommonEnums";
 
 function CreateWorld(): CSEntityWorld {
@@ -108,10 +108,10 @@ describe( "Transform", () => {
 			+ "between them",
 		() => {
 			const t = new Transform();
-			t.PushPhysicsPose( new Vec3( 0, 0, 0 ), Quat.Identity() );
+			t.PushPhysicsPose( new FVec3( 0, 0, 0 ), FQuat.Identity() );
 			t.PushPhysicsPose(
-				new Vec3( 10, 0, 0 ),
-				Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
+				new FVec3( 10, 0, 0 ),
+				FQuat.FromAxisAngle( FVec3.LegacyUp(), Math.PI / 2 ),
 			);
 			expect( t.IsPhysicsDriven ).toBe( true );
 
@@ -151,9 +151,9 @@ describe( "Transform", () => {
 		};
 
 		// steps 10, 11, 12 arrived at once: each is still there to draw
-		t.PushPhysicsPose( new Vec3( 0, 0, 0 ), Quat.Identity(), 10 );
-		t.PushPhysicsPose( new Vec3( 1, 0, 0 ), Quat.Identity(), 11 );
-		t.PushPhysicsPose( new Vec3( 3, 0, 0 ), Quat.Identity(), 12 );
+		t.PushPhysicsPose( new FVec3( 0, 0, 0 ), FQuat.Identity(), 10 );
+		t.PushPhysicsPose( new FVec3( 1, 0, 0 ), FQuat.Identity(), 11 );
+		t.PushPhysicsPose( new FVec3( 3, 0, 0 ), FQuat.Identity(), 12 );
 		expect( At( 10.5 ) ).toBeCloseTo( 0.5 );
 		expect( At( 11.5 ) ).toBeCloseTo( 2 );
 		// past the newest: the newest (no guessing ahead); before the oldest:
@@ -163,16 +163,16 @@ describe( "Transform", () => {
 
 		// the same step again replaces it; a step after a gap (it slept)
 		// starts from where it stood
-		t.PushPhysicsPose( new Vec3( 4, 0, 0 ), Quat.Identity(), 12 );
+		t.PushPhysicsPose( new FVec3( 4, 0, 0 ), FQuat.Identity(), 12 );
 		expect( At( 12 ) ).toBe( 4 );
-		t.PushPhysicsPose( new Vec3( 8, 0, 0 ), Quat.Identity(), 20 );
+		t.PushPhysicsPose( new FVec3( 8, 0, 0 ), FQuat.Identity(), 20 );
 		expect( At( 15 ) ).toBe( 4 );
 		expect( At( 19.5 ) ).toBeCloseTo( 6 );
 		// four kept: the oldest went
 		expect( At( 10 ) ).toBe( 1 );
 
 		// a teleport is drawn at once, at any step time
-		t.Teleport( new Vec3( -5, 0, 0 ) );
+		t.Teleport( new FVec3( -5, 0, 0 ) );
 		expect( At( 0 ) ).toBe( -5 );
 		expect( At( 100 ) ).toBe( -5 );
 	} );
@@ -192,12 +192,12 @@ describe( "Transform", () => {
 			+ "exports",
 		() => {
 			const t = new Transform();
-			t.PushPhysicsPose( new Vec3( 5, 5, 5 ), Quat.Identity() );
-			t.Teleport( new Vec3( 1, 2, 3 ) );
+			t.PushPhysicsPose( new FVec3( 5, 5, 5 ), FQuat.Identity() );
+			t.Teleport( new FVec3( 1, 2, 3 ) );
 			expect( t.PreviousPosition.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( t.Rotation.ToTuple() ).toEqual( [0, 0, 0, 1] );
 
-			t.Teleport( new Vec3( 1, 2, 3 ), new Quat( 0, 1, 0, 0 ) );
+			t.Teleport( new FVec3( 1, 2, 3 ), new FQuat( 0, 1, 0, 0 ) );
 			expect( t.PreviousRotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
 			expect( t.ToFlat() ).toEqual( [1, 2, 3, 0, 1, 0, 0] );
 		},
@@ -596,17 +596,17 @@ describe( "Shapes and Meshes", () => {
 			expect( vertices ).toHaveLength( 36 );
 
 			for ( let i = 0; i < vertices.length; i += 9 ) {
-				const a = new Vec3(
+				const a = new FVec3(
 					vertices[i]!,
 					vertices[i + 1]!,
 					vertices[i + 2]!,
 				);
-				const b = new Vec3(
+				const b = new FVec3(
 					vertices[i + 3]!,
 					vertices[i + 4]!,
 					vertices[i + 5]!,
 				);
-				const c = new Vec3(
+				const c = new FVec3(
 					vertices[i + 6]!,
 					vertices[i + 7]!,
 					vertices[i + 8]!,

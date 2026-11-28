@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CSAudioService } from "../Source/Engine/Services/AudioService";
 import { ESoundAction } from "../Source/Workers/Common/CommonEnums";
 
@@ -14,7 +14,7 @@ class Port {
 	}
 }
 
-function Played( position: Vec3 ): unknown {
+function Played( position: FVec3 ): unknown {
 	const port = new Port();
 	const audio = new CSAudioService( port as unknown as MessagePort );
 
@@ -35,12 +35,12 @@ it(
 	() => {
 		// Web Audio's listener looks down -Z with +Y up. The tuples below
 		// are that frame, written out beside the call.
-		expect( Played( Vec3.Forward() ) ).toEqual( At( [0, 0, -1] ) );
-		expect( Played( new Vec3( 0, -1, 0 ) ) ).toEqual( At( [0, 0, 1] ) );
-		expect( Played( Vec3.Up() ) ).toEqual( At( [0, 1, 0] ) );
-		expect( Played( new Vec3( 0, 0, -1 ) ) ).toEqual( At( [0, -1, 0] ) );
-		expect( Played( Vec3.Right() ) ).toEqual( At( [1, 0, 0] ) );
-		expect( Played( new Vec3( -1, 0, 0 ) ) ).toEqual( At( [-1, 0, 0] ) );
-		expect( Played( Vec3.Zero() ) ).toEqual( At( [0, 0, 0] ) );
+		expect( Played( FVec3.Forward() ) ).toEqual( At( [0, 0, -1] ) );
+		expect( Played( new FVec3( 0, -1, 0 ) ) ).toEqual( At( [0, 0, 1] ) );
+		expect( Played( FVec3.Up() ) ).toEqual( At( [0, 1, 0] ) );
+		expect( Played( new FVec3( 0, 0, -1 ) ) ).toEqual( At( [0, -1, 0] ) );
+		expect( Played( FVec3.Right() ) ).toEqual( At( [1, 0, 0] ) );
+		expect( Played( new FVec3( -1, 0, 0 ) ) ).toEqual( At( [-1, 0, 0] ) );
+		expect( Played( FVec3.Zero() ) ).toEqual( At( [0, 0, 0] ) );
 	},
 );

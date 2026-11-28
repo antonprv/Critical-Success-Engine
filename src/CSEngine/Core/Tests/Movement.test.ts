@@ -11,7 +11,7 @@ import {
 	type FMovementContext,
 } from "../Source/Engine/Components/Mover/MovementTypes";
 import * as T from "../Source/Engine/Components/Mover/Traits/Traits";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 
 const dt = 1 / 60;
 
@@ -26,30 +26,30 @@ it( "keeps the movement preset alias and wire ordinals", () => {
 
 function Context( over: Partial<FMovementContext> = {} ): FMovementContext {
 	return {
-		WishDirection: new Vec3(), JumpRequested: false, JumpConsumed: false,
+		WishDirection: new FVec3(), JumpRequested: false, JumpConsumed: false,
 		Delta: dt,
-		IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
+		IsOnFloor: false, Gravity: new FVec3( 0, 0, -20 ),
 		Profile: new MProfile(), ...over,
 	};
 }
 
-const wish = ( x: number, y: number ): Vec3 => new Vec3( x, y, 0 );
+const wish = ( x: number, y: number ): FVec3 => new FVec3( x, y, 0 );
 
 describe( "GravityTrait", () => {
 	const trait = new T.GravityTrait();
 
 	it( "pulls down in the air", () => {
-		const v = new Vec3( 1, 0, 0 );
+		const v = new FVec3( 1, 0, 0 );
 		trait.Process( Context(), v, 0.5 );
 		expect( v.ToTuple() ).toEqual( [1, 0, -10] );
 	} );
 
 	it( "on the floor it only cancels downward speed", () => {
-		const falling = new Vec3( 0, 0, -5 );
+		const falling = new FVec3( 0, 0, -5 );
 		trait.Process( Context( { IsOnFloor: true } ), falling, dt );
 		expect( falling.Z ).toBe( 0 );
 
-		const rising = new Vec3( 0, 0, 5 );
+		const rising = new FVec3( 0, 0, 5 );
 		trait.Process( Context( { IsOnFloor: true } ), rising, dt );
 		expect( rising.Z ).toBe( 5 );
 	} );
@@ -59,7 +59,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 	it( "jumps from the floor when asked", () => {
 		const trait = new T.JumpTrait();
 		const ctx = Context( { IsOnFloor: true, JumpRequested: true } );
-		const v = new Vec3();
+		const v = new FVec3();
 		trait.PreProcess( ctx );
 		trait.Process( ctx, v, dt );
 		expect( v.Z )
@@ -70,7 +70,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 	it( "does not jump without a request", () => {
 		const trait = new T.JumpTrait();
 		const ctx = Context( { IsOnFloor: true } );
-		const v = new Vec3();
+		const v = new FVec3();
 		trait.PreProcess( ctx );
 		trait.Process( ctx, v, dt );
 		expect( v.Z ).toBe( 0 );
@@ -82,7 +82,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 			+ "works, a late one does not",
 		() => {
 			const trait = new T.JumpTrait();
-			const v = new Vec3();
+			const v = new FVec3();
 
 			// standing: coyote window refilled
 			trait.PreProcess( Context( { IsOnFloor: true } ) );
@@ -97,7 +97,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 				late.PreProcess( Context() );
 			} // 20 ticks airborne = 0.33 s > 0.12 s
 			const ctx = Context( { JumpRequested: true } );
-			const w = new Vec3();
+			const w = new FVec3();
 			late.PreProcess( ctx );
 			late.Process( ctx, w, dt );
 			expect( w.Z ).toBe( 0 );
@@ -106,7 +106,7 @@ describe( "JumpTrait (jump buffer + coyote time)", () => {
 
 	it( "jump buffer: a press shortly BEFORE landing jumps on landing", () => {
 		const trait = new T.JumpTrait();
-		const v = new Vec3();
+		const v = new FVec3();
 
 		const press = Context( { JumpRequested: true } );
 		trait.PreProcess( press );
@@ -130,15 +130,15 @@ describe( "Quake traits", () => {
 				{ IsOnFloor: true, WishDirection: wish( 1, 0 ) },
 			);
 
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process( ctx, v, dt );
 			expect( v.X ).toBeCloseTo( ctx.Profile.GroundAcceleration * dt );
 
-			const nearly = new Vec3( ctx.Profile.MaxSpeed - 0.01, 0, 0 );
+			const nearly = new FVec3( ctx.Profile.MaxSpeed - 0.01, 0, 0 );
 			trait.Process( ctx, nearly, 1 ); // would overshoot: clamped
 			expect( nearly.X ).toBeCloseTo( ctx.Profile.MaxSpeed );
 
-			const there = new Vec3( ctx.Profile.MaxSpeed, 0, 0 );
+			const there = new FVec3( ctx.Profile.MaxSpeed, 0, 0 );
 			trait.Process( ctx, there, dt ); // already there: no change
 			expect( there.X ).toBe( ctx.Profile.MaxSpeed );
 		},
@@ -148,13 +148,13 @@ describe( "Quake traits", () => {
 		"GroundAccelerationTrait does nothing in the air or without input",
 		() => {
 			const trait = new T.GroundAccelerationTrait();
-			const air = new Vec3();
+			const air = new FVec3();
 			trait.Process(
 				Context( { WishDirection: wish( 1, 0 ) } ),
 				air,
 				dt,
 			);
-			const idle = new Vec3();
+			const idle = new FVec3();
 			trait.Process( Context( { IsOnFloor: true } ), idle, dt );
 			expect( air.ToTuple() ).toEqual( [0, 0, 0] );
 			expect( idle.ToTuple() ).toEqual( [0, 0, 0] );
@@ -163,13 +163,13 @@ describe( "Quake traits", () => {
 
 	it( "NoFrictionTrait damps only on the floor without input", () => {
 		const trait = new T.NoFrictionTrait();
-		const v = new Vec3( 10, 10, 3 );
+		const v = new FVec3( 10, 10, 3 );
 		trait.Process( Context( { IsOnFloor: true } ), v, dt );
 		expect( v.ToTuple() ).toEqual( [9.8, 9.8, 3] );
 
-		const air = new Vec3( 10, 0, 0 );
+		const air = new FVec3( 10, 0, 0 );
 		trait.Process( Context(), air, dt );
-		const steering = new Vec3( 10, 0, 0 );
+		const steering = new FVec3( 10, 0, 0 );
 		trait.Process(
 			Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 			steering,
@@ -186,25 +186,25 @@ describe( "Quake traits", () => {
 			const trait = new T.QuakeAirStrafeTrait();
 			const ctx = Context( { WishDirection: wish( 1, 0 ) } );
 
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process( ctx, v, dt );
 			expect( v.X ).toBeCloseTo( ctx.Profile.AirAcceleration * dt );
 
-			const capped = new Vec3( ctx.Profile.AirMaxSpeed + 1, 0, 0 );
+			const capped = new FVec3( ctx.Profile.AirMaxSpeed + 1, 0, 0 );
 			trait.Process( ctx, capped, dt );
 			expect( capped.X ).toBe( ctx.Profile.AirMaxSpeed + 1 );
 
-			const nearCap = new Vec3( ctx.Profile.AirMaxSpeed - 0.001, 0, 0 );
+			const nearCap = new FVec3( ctx.Profile.AirMaxSpeed - 0.001, 0, 0 );
 			trait.Process( ctx, nearCap, 1 );
 			expect( nearCap.X ).toBeCloseTo( ctx.Profile.AirMaxSpeed );
 
-			const grounded = new Vec3();
+			const grounded = new FVec3();
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				grounded,
 				dt,
 			);
-			const idle = new Vec3();
+			const idle = new FVec3();
 			trait.Process( Context(), idle, dt );
 			expect( grounded.X ).toBe( 0 );
 			expect( idle.X ).toBe( 0 );
@@ -218,13 +218,13 @@ describe( "Doom 3 traits", () => {
 		() => {
 			const trait = new T.Doom3AccelerateTrait();
 
-			const ground = new Vec3();
+			const ground = new FVec3();
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				ground,
 				dt,
 			);
-			const air = new Vec3();
+			const air = new FVec3();
 			trait.Process(
 				Context( { WishDirection: wish( 1, 0 ) } ),
 				air,
@@ -234,7 +234,7 @@ describe( "Doom 3 traits", () => {
 			expect( air.X )
 				.toBeCloseTo( Doom3Constants.PM_AIRACCELERATE * dt * 7 );
 
-			const full = new Vec3( 7, 0, 0 );
+			const full = new FVec3( 7, 0, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				full,
@@ -242,7 +242,7 @@ describe( "Doom 3 traits", () => {
 			);
 			expect( full.X ).toBe( 7 );
 
-			const clamped = new Vec3( 6.9, 0, 0 );
+			const clamped = new FVec3( 6.9, 0, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				clamped,
@@ -250,7 +250,7 @@ describe( "Doom 3 traits", () => {
 			);
 			expect( clamped.X ).toBeCloseTo( 7 );
 
-			const idle = new Vec3();
+			const idle = new FVec3();
 			trait.Process( Context( { IsOnFloor: true } ), idle, dt );
 			expect( idle.X ).toBe( 0 );
 		},
@@ -262,23 +262,23 @@ describe( "Doom 3 traits", () => {
 		() => {
 			const trait = new T.Doom3FrictionTrait();
 
-			const crawl = new Vec3( 0.01, 0, 0 );
+			const crawl = new FVec3( 0.01, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), crawl, dt );
 			expect( crawl.ToTuple() ).toEqual( [0, 0, 0] );
 
 			// on the floor the vertical part is ignored for the speed check,
 			// but kept
-			const fallingSlowly = new Vec3( 0.01, 0, -3 );
+			const fallingSlowly = new FVec3( 0.01, 0, -3 );
 			trait.Process( Context( { IsOnFloor: true } ), fallingSlowly, dt );
 			expect( fallingSlowly.ToTuple() ).toEqual( [0, 0, -3] );
 
-			const slide = new Vec3( 5, 0, 0 );
+			const slide = new FVec3( 5, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), slide, dt );
 			expect( slide.X ).toBeLessThan( 5 );
 			expect( slide.X ).toBeGreaterThan( 4 );
 
 			// below the stop speed: friction acts on the stop speed instead
-			const slow = new Vec3( 0.5, 0, 0 );
+			const slow = new FVec3( 0.5, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), slow, dt );
 			expect( slow.X )
 				.toBeCloseTo(
@@ -288,12 +288,12 @@ describe( "Doom 3 traits", () => {
 					* dt,
 				);
 
-			const stopped = new Vec3( 0.5, 0, 0 );
+			const stopped = new FVec3( 0.5, 0, 0 );
 			// would brake below zero: clamped
 			trait.Process( Context( { IsOnFloor: true } ), stopped, 1 );
 			expect( stopped.X ).toBe( 0 );
 
-			const air = new Vec3( 5, 0, 0 );
+			const air = new FVec3( 5, 0, 0 );
 			trait.Process( Context(), air, dt );
 			expect( air.X ).toBe( 5 ); // PM_AIRFRICTION is 0
 		},
@@ -307,7 +307,7 @@ describe( "Doom 3 traits", () => {
 			trait.MaxJumpHeightInches = 48;
 
 			const ctx = Context( { IsOnFloor: true, JumpRequested: true } );
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process( ctx, v, dt );
 			expect( v.Z )
 				.toBeCloseTo(
@@ -320,7 +320,7 @@ describe( "Doom 3 traits", () => {
 				{ JumpRequested: true },
 			] ) {
 				const c = Context( over );
-				const w = new Vec3();
+				const w = new FVec3();
 				trait.Process( c, w, dt );
 				expect( w.Z ).toBe( 0 );
 				expect( c.JumpConsumed ).toBe( false );
@@ -333,7 +333,7 @@ describe( "Doom 3 traits", () => {
 			+ "the Doom 3 curve",
 		() => {
 			const trait = new T.Doom3GroundAccelTrait();
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 0, 1 ) } ),
 				v,
@@ -341,7 +341,7 @@ describe( "Doom 3 traits", () => {
 			);
 			expect( v.Y ).toBeCloseTo( Doom3Constants.PM_ACCELERATE * dt * 7 );
 
-			const clamped = new Vec3( 0, 6.99, 0 );
+			const clamped = new FVec3( 0, 6.99, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 0, 1 ) } ),
 				clamped,
@@ -349,7 +349,7 @@ describe( "Doom 3 traits", () => {
 			);
 			expect( clamped.Y ).toBeCloseTo( 7 );
 
-			const full = new Vec3( 0, 8, 0 );
+			const full = new FVec3( 0, 8, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 0, 1 ) } ),
 				full,
@@ -361,7 +361,7 @@ describe( "Doom 3 traits", () => {
 				{ WishDirection: wish( 0, 1 ) },
 				{ IsOnFloor: true },
 			] ) {
-				const w = new Vec3();
+				const w = new FVec3();
 				trait.Process( Context( over ), w, dt );
 				expect( w.Y ).toBe( 0 );
 			}
@@ -374,18 +374,18 @@ describe( "Doom 3 traits", () => {
 		() => {
 			const trait = new T.StrafeAirControlTrait();
 			const ctx = Context( { WishDirection: wish( 1, 0 ) } );
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process( ctx, v, dt );
 			expect( v.X )
 				.toBeCloseTo(
 					ctx.Profile.AirAcceleration * dt * ctx.Profile.AirMaxSpeed,
 				);
 
-			const clamped = new Vec3( ctx.Profile.AirMaxSpeed - 0.001, 0, 0 );
+			const clamped = new FVec3( ctx.Profile.AirMaxSpeed - 0.001, 0, 0 );
 			trait.Process( ctx, clamped, 1 );
 			expect( clamped.X ).toBeCloseTo( ctx.Profile.AirMaxSpeed );
 
-			const capped = new Vec3( ctx.Profile.AirMaxSpeed + 1, 0, 0 );
+			const capped = new FVec3( ctx.Profile.AirMaxSpeed + 1, 0, 0 );
 			trait.Process( ctx, capped, dt );
 			expect( capped.X ).toBe( ctx.Profile.AirMaxSpeed + 1 );
 
@@ -393,7 +393,7 @@ describe( "Doom 3 traits", () => {
 				{ IsOnFloor: true, WishDirection: wish( 1, 0 ) },
 				{},
 			] ) {
-				const w = new Vec3();
+				const w = new FVec3();
 				trait.Process( Context( over ), w, dt );
 				expect( w.X ).toBe( 0 );
 			}
@@ -407,7 +407,7 @@ describe( "Hybrid traits", () => {
 			+ "(floor only)",
 		() => {
 			const trait = new T.HybridGroundTrait();
-			const v = new Vec3( 0, 0, 4 );
+			const v = new FVec3( 0, 0, 4 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				v,
@@ -416,7 +416,7 @@ describe( "Hybrid traits", () => {
 			expect( v.X ).toBeCloseTo( 7 * 20 * dt );
 			expect( v.Z ).toBe( 4 );
 
-			const air = new Vec3();
+			const air = new FVec3();
 			trait.Process(
 				Context( { WishDirection: wish( 1, 0 ) } ),
 				air,
@@ -428,7 +428,7 @@ describe( "Hybrid traits", () => {
 
 	it( "HybridAirControlTrait steers in the air only with input", () => {
 		const trait = new T.HybridAirControlTrait();
-		const v = new Vec3();
+		const v = new FVec3();
 		trait.Process( Context( { WishDirection: wish( 0, -1 ) } ), v, dt );
 		expect( v.Y ).toBeCloseTo( -5 * 3 * dt );
 
@@ -436,7 +436,7 @@ describe( "Hybrid traits", () => {
 			{ IsOnFloor: true, WishDirection: wish( 0, -1 ) },
 			{},
 		] ) {
-			const w = new Vec3();
+			const w = new FVec3();
 			trait.Process( Context( over ), w, dt );
 			expect( w.Y ).toBe( 0 );
 		}
@@ -449,20 +449,20 @@ describe( "Realistic traits", () => {
 			+ "and the air",
 		() => {
 			const trait = new T.GroundFrictionTrait();
-			const v = new Vec3( 6, 0, 2 );
+			const v = new FVec3( 6, 0, 2 );
 			trait.Process( Context( { IsOnFloor: true } ), v, dt );
 			expect( v.X ).toBeCloseTo( 6 * ( 1 - 12 * dt ) );
 			expect( v.Z ).toBe( 2 );
 
-			const crawl = new Vec3( 0.0005, 0, 0 );
+			const crawl = new FVec3( 0.0005, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), crawl, dt );
 			expect( crawl.X ).toBe( 0.0005 );
 
-			const air = new Vec3( 6, 0, 0 );
+			const air = new FVec3( 6, 0, 0 );
 			trait.Process( Context(), air, dt );
 			expect( air.X ).toBe( 6 );
 
-			const stopped = new Vec3( 0.5, 0, 0 );
+			const stopped = new FVec3( 0.5, 0, 0 );
 			trait.Process( Context( { IsOnFloor: true } ), stopped, 1 );
 			expect( stopped.X ).toBe( 0 );
 		},
@@ -473,7 +473,7 @@ describe( "Realistic traits", () => {
 			+ "the floor with input",
 		() => {
 			const trait = new T.RealisticGroundAccelTrait();
-			const v = new Vec3();
+			const v = new FVec3();
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				v,
@@ -481,7 +481,7 @@ describe( "Realistic traits", () => {
 			);
 			expect( v.X ).toBeCloseTo( 20 * dt );
 
-			const clamped = new Vec3( 6.99, 0, 0 );
+			const clamped = new FVec3( 6.99, 0, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				clamped,
@@ -489,7 +489,7 @@ describe( "Realistic traits", () => {
 			);
 			expect( clamped.X ).toBeCloseTo( 7 );
 
-			const full = new Vec3( 9, 0, 0 );
+			const full = new FVec3( 9, 0, 0 );
 			trait.Process(
 				Context( { IsOnFloor: true, WishDirection: wish( 1, 0 ) } ),
 				full,
@@ -501,7 +501,7 @@ describe( "Realistic traits", () => {
 				{ WishDirection: wish( 1, 0 ) },
 				{ IsOnFloor: true },
 			] ) {
-				const w = new Vec3();
+				const w = new FVec3();
 				trait.Process( Context( over ), w, dt );
 				expect( w.X ).toBe( 0 );
 			}
@@ -511,7 +511,7 @@ describe( "Realistic traits", () => {
 	it( "SmoothStopTrait eases to a stop on the floor without input", () => {
 		const trait = new T.SmoothStopTrait();
 		expect( trait.StopLerpSpeed ).toBe( 10 );
-		const v = new Vec3( 6, 0, 1 );
+		const v = new FVec3( 6, 0, 1 );
 		trait.Process( Context( { IsOnFloor: true } ), v, dt );
 		expect( v.X ).toBeCloseTo( 6 * ( 1 - 10 * dt ) );
 		expect( v.Z ).toBe( 1 );
@@ -520,7 +520,7 @@ describe( "Realistic traits", () => {
 			{ IsOnFloor: true, WishDirection: wish( 1, 0 ) },
 			{},
 		] ) {
-			const w = new Vec3( 6, 0, 0 );
+			const w = new FVec3( 6, 0, 0 );
 			trait.Process( Context( over ), w, dt );
 			expect( w.X ).toBe( 6 );
 		}
@@ -528,7 +528,7 @@ describe( "Realistic traits", () => {
 
 	it( "ClampedAirControlTrait steers in the air only with input", () => {
 		const trait = new T.ClampedAirControlTrait();
-		const v = new Vec3();
+		const v = new FVec3();
 		trait.Process( Context( { WishDirection: wish( 1, 0 ) } ), v, dt );
 		expect( v.X ).toBeCloseTo( 5 * 3 * dt );
 
@@ -536,7 +536,7 @@ describe( "Realistic traits", () => {
 			{ IsOnFloor: true, WishDirection: wish( 1, 0 ) },
 			{},
 		] ) {
-			const w = new Vec3();
+			const w = new FVec3();
 			trait.Process( Context( over ), w, dt );
 			expect( w.X ).toBe( 0 );
 		}
@@ -568,7 +568,7 @@ describe( "MovementMotor", () => {
 				PreProcess: ( ctx: FMovementContext ) => log.push(
 					`${ name }.pre(delta=${ ctx.Delta })`,
 				),
-				Process: ( _ctx: FMovementContext, velocity: Vec3 ) => {
+				Process: ( _ctx: FMovementContext, velocity: FVec3 ) => {
 					velocity.X += 1;
 					log.push( `${ name }.process(x=${ velocity.X })` );
 				},

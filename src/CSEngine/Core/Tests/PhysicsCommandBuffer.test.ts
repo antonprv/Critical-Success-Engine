@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	CSPhysicsService,
 	FPhysicsSweepHit,
@@ -274,7 +274,7 @@ describe( "PhysicsService - commands and answers in buffers", () => {
 	};
 	const sweep = ( service: CSPhysicsService, into: FPhysicsSweepHit ): void => (
 		service.SweepSphereInto(
-			into, new Vec3( 0, 1, 0 ), new Vec3( 0, 0, 1 ), 4, 0.2, 1, 2, 9,
+			into, new FVec3( 0, 1, 0 ), new FVec3( 0, 0, 1 ), 4, 0.2, 1, 2, 9,
 		)
 	);
 

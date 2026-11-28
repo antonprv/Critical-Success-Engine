@@ -7,8 +7,8 @@ import { SdfBody } from "../Source/Engine/Components/Sdf/SdfBody";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
 import { CSSdfService } from "../Source/Engine/Services/SdfService";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { MakeEngine } from "./engine";
 
 describe( "Native SdfBody", () => {
@@ -75,7 +75,7 @@ describe( "Native SdfBody", () => {
 					expect( wire.Params ).not.toBe( body.Params );
 					e.Transform.Position.Set( 17,19,23 );
 					e.Transform.Rotation.CopyFrom(
-						Quat.FromAxisAngle( Vec3.Up(),Math.PI/3 ),
+						FQuat.FromAxisAngle( FVec3.Up(),Math.PI/3 ),
 					);
 					body.Update();
 					expect( sdf.Dynamic.Edits[0]!.Position )

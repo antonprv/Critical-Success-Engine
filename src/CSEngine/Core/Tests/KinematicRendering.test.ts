@@ -7,8 +7,8 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import {
 	KinematicBody,
 } from "../Source/Engine/Components/Physics/PhysicsBodies";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { PlatformMover } from "../Source/Engine/Gameplay/Scripts";
 import { Door } from "../Source/Engine/Gameplay/Recipes";
 
@@ -56,14 +56,14 @@ describe( "kinematic collision/render alignment", () => {
 					t.time.PhysicsStepCount = step;
 					t.physics.HandleMessage( StepMessage( [{
 						id: entity.Id, pos: [( step - 10 ) * 2, 0, 0],
-						quat: Quat.FromAxisAngle(
-							Vec3.LegacyUp(), ( step - 10 ) * 0.2,
+						quat: FQuat.FromAxisAngle(
+							FVec3.LegacyUp(), ( step - 10 ) * 0.2,
 						).ToTuple(),
 					}] ) );
 					body.OnPhysicsSync();
 					entity.LegacyTransform.Position.Set( 20, 0, 0 );
 					entity.LegacyTransform.Rotation.CopyFrom(
-						Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
+						FQuat.FromAxisAngle( FVec3.LegacyUp(), 1 ),
 					);
 					body.OnPhysicsUpdate();
 				}

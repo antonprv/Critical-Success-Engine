@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import * as AnswerApi from "../Source/Workers/Physics/PhysicsAnswerBuffer";
 import * as RenderPosesApi from "../Source/Workers/Physics/PhysicsRenderPoseStore";
 import * as SnapshotsApi from "../Source/Workers/Physics/PhysicsSnapshotSender";
@@ -433,7 +433,7 @@ describe( "sampling a pinned complete physics pose", () => {
 				for ( const alpha of [0.125, 0.375, 0.5, 0.875] ) {
 					const expected = new Float64Array( 9 ).fill( 123 );
 					const actual = new Float64Array( 9 ).fill( 123 );
-					Quat.NlerpInto( [...a!, ...b!], 0, 4, alpha, expected, 4 );
+					FQuat.NlerpInto( [...a!, ...b!], 0, 4, alpha, expected, 4 );
 					expected.set(
 						[1 + 3 * alpha, 2 + 3 * alpha, 3 + 3 * alpha],
 						1,

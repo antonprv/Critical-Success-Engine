@@ -13,8 +13,8 @@ import {
 	CSTransformVectorProxy,
 	CSTransformStore,
 } from "../Source/Engine/Core/TransformStore";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { ERendMesh } from "../Source/Workers/Common/CommonEnums";
@@ -58,8 +58,8 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			store.Interpolated[slot]!,
 		);
 		transform.IsPhysicsDriven = true; // Still no history.
-		transform.PushPhysicsPose( new Vec3(), Quat.Identity(), 1 );
-		transform.PushPhysicsPose( new Vec3(), Quat.Identity(), 2 );
+		transform.PushPhysicsPose( new FVec3(), FQuat.Identity(), 1 );
+		transform.PushPhysicsPose( new FVec3(), FQuat.Identity(), 2 );
 		transform.IsPhysicsDriven = false;
 		transform.IsPhysicsDriven = false;
 		transform.IsPhysicsDriven = true;
@@ -78,15 +78,15 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
 				.toEqual( [ 0, 0, 0, 0, 0, 0, 1 ] );
 			transform.Position.Set( 1, 2, 3 );
-			transform.Position.AddInPlace( new Vec3( 1, 1, 1 ) );
-			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
+			transform.Position.AddInPlace( new FVec3( 1, 1, 1 ) );
+			transform.Rotation.CopyFrom( new FQuat( 0, 1, 0, 0 ) );
 			expect( [ ...store.Poses.subarray( at, at + 7 ) ] )
 				.toEqual( [ 2, 3, 4, 0, 1, 0, 0 ] );
 			expect( transform.Position.ToTuple() ).toEqual( [ 2, 3, 4 ] );
 			expect( transform.Rotation.ToTuple() ).toEqual( [ 0, 1, 0, 0 ] );
 			// a vector made from it is a plain one
-			expect( transform.Position.Clone?.() ?? new Vec3() )
-				.toBeInstanceOf( Vec3 );
+			expect( transform.Position.Clone?.() ?? new FVec3() )
+				.toBeInstanceOf( FVec3 );
 		},
 	);
 
@@ -142,7 +142,7 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			.toEqual( [ 0, false ] );
 		transform.IsPhysicsDriven = true;
 		expect( store.Interpolated[transform.Slot] ).toBe( 0 );
-		transform.PushPhysicsPose( new Vec3( 1, 0, 0 ), Quat.Identity(), 1 );
+		transform.PushPhysicsPose( new FVec3( 1, 0, 0 ), FQuat.Identity(), 1 );
 		expect( [ store.Interpolated[transform.Slot], transform.Interpolates ] )
 			.toEqual( [ 1, true ] );
 		expect( store.HistorySlots[transform.Slot] ).toBe( 0 );
@@ -171,13 +171,13 @@ describe( "TransformStore - the poses in dense arrays", () => {
 			const out = new Float64Array( 7 );
 
 			transform.PushPhysicsPose(
-				new Vec3( 2, 3, 4 ),
-				Quat.Identity(),
+				new FVec3( 2, 3, 4 ),
+				FQuat.Identity(),
 				1,
 			);
 			store.History.WriteInterpolated( store.HistorySlots[transform.Slot]!, 1, out, 0 );
 			expect( [ ...out ] ).toEqual( [ 2, 3, 4, 0, 0, 0, 1 ] );
-			transform.Rotation.CopyFrom( new Quat( 0, 1, 0, 0 ) );
+			transform.Rotation.CopyFrom( new FQuat( 0, 1, 0, 0 ) );
 			transform.DrawScriptRotation = true;
 			transform.WriteInterpolated( 1, out, 0 );
 			expect( [ ...out ] ).toEqual( [ 2, 3, 4, 0, 1, 0, 0 ] );

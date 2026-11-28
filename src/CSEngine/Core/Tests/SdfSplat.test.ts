@@ -8,7 +8,7 @@ import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSSdfService } from "../Source/Engine/Services/SdfService";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import type { FromSdfWorker, ToSdfWorker } from "@cse/sdf";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import type {
@@ -43,8 +43,8 @@ describe( "SdfSplat", () => {
 		const { sdf, splat } = Thrown();
 
 		splat.OnDisable();
-		splat.OnProjectileHit( new Vec3( 0, 1, 1 ),
-			new Vec3( 0, -1, 0 ), undefined );
+		splat.OnProjectileHit( new FVec3( 0, 1, 1 ),
+			new FVec3( 0, -1, 0 ), undefined );
 		expect( sdf.Dynamic.Count ).toBe( 0 );
 		expect( sdf.Edits.Count ).toBe( 1 );
 	} );
@@ -61,8 +61,8 @@ describe( "SdfSplat", () => {
 			sdf.Load( { Base: { Url: "world.sdf" } } );
 			splat.OnDisable();
 			splat.OnEnable();
-			splat.OnProjectileHit( new Vec3( 0, 1, 1 ),
-				new Vec3( 0, -1, 0 ), undefined );
+			splat.OnProjectileHit( new FVec3( 0, 1, 1 ),
+				new FVec3( 0, -1, 0 ), undefined );
 			splat.OnDisable();
 			splat.OnDestroy();
 			expect( sdf.Dynamic.Count ).toBe( 1 );

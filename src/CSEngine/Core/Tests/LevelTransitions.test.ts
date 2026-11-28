@@ -3,7 +3,7 @@ import {
 	PreparePlayerSceneTransition,
 } from "@cse/level-transitions";
 import { expect, it, vi } from "vitest";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 
 const link = {
 	Id: "next", From: { LocationId: "hall", AnchorId: "exit" },
@@ -24,7 +24,7 @@ it( "holds an arrival reservation until loading settles and releases on failure"
 	const clearance = Deferred<boolean>();
 	const canArrive = vi.fn().mockReturnValueOnce( clearance.promise )
 		.mockResolvedValue( true );
-	const player = { Position: new Vec3(), Teleport: vi.fn() };
+	const player = { Position: new FVec3(), Teleport: vi.fn() };
 	const scenes = {
 		CurrentSceneId: "hall", IsLoading: false,
 		TryLoad: vi.fn().mockReturnValueOnce( load.promise )
@@ -56,12 +56,12 @@ it( "holds an arrival reservation until loading settles and releases on failure"
 	load.resolve( false );
 	await expect( first ).rejects.toThrow( "Could not load" );
 	await transitions.Traverse( "second", "next", prepare, signal );
-	expect( player.Teleport ).toHaveBeenCalledExactlyOnceWith( new Vec3( 2, 0, 0 ) );
+	expect( player.Teleport ).toHaveBeenCalledExactlyOnceWith( new FVec3( 2, 0, 0 ) );
 } );
 
 it( "places the newly loaded player at the authored destination anchor", async () => {
-	const source = { Position: new Vec3( 0, 0, 0 ), Teleport: vi.fn() };
-	const destination = { Position: new Vec3(), Teleport: vi.fn() };
+	const source = { Position: new FVec3( 0, 0, 0 ), Teleport: vi.fn() };
+	const destination = { Position: new FVec3(), Teleport: vi.fn() };
 	const canArrive = vi.fn().mockReturnValueOnce( false )
 		.mockReturnValue( true );
 	const scenes = {
@@ -93,7 +93,7 @@ it( "places the newly loaded player at the authored destination anchor", async (
 	expect( scenes.TryLoad ).not.toHaveBeenCalled();
 	await transitions.Traverse( "player", "next", prepare, signal );
 	expect( source.Teleport ).not.toHaveBeenCalled();
-	expect( destination.Teleport ).toHaveBeenCalledExactlyOnceWith( new Vec3( 3, -5, 4 ) );
+	expect( destination.Teleport ).toHaveBeenCalledExactlyOnceWith( new FVec3( 3, -5, 4 ) );
 } );
 
 it( "rechecks departure at commit before capturing state or loading", async () => {

@@ -19,7 +19,7 @@ import {
 } from "../Source/Engine/Core/EntityPool";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { Shooter } from "../Source/Engine/Gameplay/Scripts";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CBallGun, CLifetime } from "../Source/Examples/ComponentExamples";
 import {
 	EInputEvtType,
@@ -189,7 +189,7 @@ describe( "entity activation", () => {
 			ball.Active = false;
 			expect( operations( t ) ).toEqual( [EPhysOpType.RemoveBody] );
 
-			ball.LegacyTransform.Teleport( new Vec3( 7, 8, 9 ) );
+			ball.LegacyTransform.Teleport( new FVec3( 7, 8, 9 ) );
 			ball.Active = true;
 			const spawn = t.Commands()
 				.find( ( c ) => c.operation === EPhysOpType.SpawnBody ) as {
@@ -243,7 +243,7 @@ describe( "EntityPool", () => {
 			const t = MakeEngine();
 			const pool = new CSEntityPool( t.world, Bullet, { MaxSize: 4 } );
 
-			const first = pool.Acquire( new Vec3( 1, 2, 3 ) );
+			const first = pool.Acquire( new FVec3( 1, 2, 3 ) );
 			expect( first.Transform.Position.ToTuple() ).toEqual( [1, 2, 3] );
 			expect( first.GetComponent( PooledEntity )?.Pool ).toBe( pool );
 			expect( [pool.ActiveCount, pool.AvailableCount, pool.TotalCount] )
@@ -255,7 +255,7 @@ describe( "EntityPool", () => {
 			expect( [pool.ActiveCount, pool.AvailableCount, pool.TotalCount] )
 				.toEqual( [0, 1, 1] );
 
-			const again = pool.Acquire( new Vec3( 4, 5, 6 ) );
+			const again = pool.Acquire( new FVec3( 4, 5, 6 ) );
 			expect( again ).toBe( first );
 			expect( again.Active ).toBe( true );
 			expect( again.Transform.Position.ToTuple() ).toEqual( [4, 5, 6] );
@@ -272,7 +272,7 @@ describe( "EntityPool", () => {
 			const pool = new CSEntityPool( t.world, Bullet );
 			const order: string[] = [];
 			const fresh = pool.Acquire(
-				new Vec3(),
+				new FVec3(),
 				( e ) => order.push(
 					`prepare ${ e.Name }, enabled `
 					+ `log: ${ e.RequireComponent( Probe ).log.join( "," ) }`,
@@ -281,7 +281,7 @@ describe( "EntityPool", () => {
 			t.world.FlushLifecycle();
 			pool.Release( fresh );
 			pool.Acquire(
-				new Vec3(),
+				new FVec3(),
 				( e ) => order.push(
 					"prepare again, enabled "
 					+ `log: ${ e.RequireComponent( Probe ).log.join( "," ) }`,
@@ -300,15 +300,15 @@ describe( "EntityPool", () => {
 	it( "at MaxSize it recycles the oldest active entity", () => {
 		const t = MakeEngine();
 		const pool = new CSEntityPool( t.world, Bullet, { MaxSize: 2 } );
-		const a = pool.Acquire( new Vec3() );
-		const b = pool.Acquire( new Vec3() );
+		const a = pool.Acquire( new FVec3() );
+		const b = pool.Acquire( new FVec3() );
 		t.world.FlushLifecycle();
 
-		const c = pool.Acquire( new Vec3( 9, 9, 9 ) );
+		const c = pool.Acquire( new FVec3( 9, 9, 9 ) );
 		expect( c ).toBe( a );
 		expect( c.Transform.Position.ToTuple() ).toEqual( [9, 9, 9] );
 		expect( [pool.ActiveCount, pool.TotalCount] ).toEqual( [2, 2] );
-		expect( pool.Acquire( new Vec3() ) ).toBe( b );
+		expect( pool.Acquire( new FVec3() ) ).toBe( b );
 	} );
 
 	it(
@@ -317,7 +317,7 @@ describe( "EntityPool", () => {
 		() => {
 			const t = MakeEngine();
 			const pool = new CSEntityPool( t.world, Bullet );
-			const a = pool.Acquire( new Vec3() );
+			const a = pool.Acquire( new FVec3() );
 			t.world.FlushLifecycle();
 			pool.Release( a );
 			pool.Release( a );
@@ -326,14 +326,14 @@ describe( "EntityPool", () => {
 
 			a.Destroy();
 			t.world.FlushDestroyed();
-			const b = pool.Acquire( new Vec3() );
+			const b = pool.Acquire( new FVec3() );
 			expect( b ).not.toBe( a );
 			expect( pool.TotalCount ).toBe( 1 );
 
 			b.Destroy();
 			t.world.FlushDestroyed();
 			// a destroyed ACTIVE entity is not recycled either
-			expect( pool.Acquire( new Vec3() ) ).not.toBe( b );
+			expect( pool.Acquire( new FVec3() ) ).not.toBe( b );
 		},
 	);
 
@@ -342,7 +342,7 @@ describe( "EntityPool", () => {
 		const pool = new CSEntityPool( t.world, Bullet );
 
 		for ( let i = 0; i < 70; i++ ) {
-			pool.Acquire( new Vec3() );
+			pool.Acquire( new FVec3() );
 		}
 		expect( pool.TotalCount ).toBe( 64 );
 	} );
@@ -352,7 +352,7 @@ describe( "EntityPool", () => {
 		() => {
 			const t = MakeEngine();
 			const pool = new CSEntityPool( t.world, Bullet );
-			const pooled = pool.Acquire( new Vec3() );
+			const pooled = pool.Acquire( new FVec3() );
 			const plain = t.world.Spawn( Ent( "Plain", [] ) );
 			t.world.FlushLifecycle();
 
@@ -378,7 +378,7 @@ describe( "projectiles from a pool", () => {
 		);
 		const shoot = () => {
 			const bullet = pool.Acquire(
-				new Vec3( 0, 0, 1 ),
+				new FVec3( 0, 0, 1 ),
 				( e ) => e.RequireComponent( Projectile ).Velocity
 					.Set( 0, 50, 0 ),
 			);

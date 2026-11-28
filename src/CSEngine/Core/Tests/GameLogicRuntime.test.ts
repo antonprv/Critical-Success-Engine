@@ -14,8 +14,8 @@ import { ESdfDynamicFlags, ESdfShape, type SdfAppliedState } from "@cse/sdf";
 
 import { CreateRegistry, Harness } from "./Harness";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import { TRANSFORM_STRIDE } from "../Source/Workers/Protocol/TransformProtocol";
 import { Component } from "../Source/Engine/Core/Component";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
@@ -439,7 +439,7 @@ describe( "GameLogicRuntime", () => {
 		async () => {
 			await harness.BootToScene();
 			const context = harness.runtime.Context;
-			const rotation = Quat.FromYawPitch( 0.7, -0.4 );
+			const rotation = FQuat.FromYawPitch( 0.7, -0.4 );
 			const pose = {
 				basis: "blender" as const,
 				transform: [2, 3, 5, ...rotation.ToTuple()] as [
@@ -585,7 +585,7 @@ describe( "GameLogicRuntime", () => {
 			const one = [
 				...harness.runtime.Context.World.Renderables.values(),
 			][0]!;
-			one.LegacyTransform.Teleport( new Vec3( 3, 4, 5 ) );
+			one.LegacyTransform.Teleport( new FVec3( 3, 4, 5 ) );
 			// the renderer gave the first buffer back: it is used again
 			// (a buffer too small for every renderable is not)
 			expect( frame( 3, [ new ArrayBuffer( 8 ), first ] ) )
@@ -598,7 +598,7 @@ describe( "GameLogicRuntime", () => {
 				( _, i ) => new ArrayBuffer( 4096 * ( i + 1 ) ),
 			);
 
-			one.LegacyTransform.Teleport( new Vec3( 1, 1, 1 ) );
+			one.LegacyTransform.Teleport( new FVec3( 1, 1, 1 ) );
 			frame( 5, many );
 			expect( last!.byteLength ).toBe( 4096 * 3 );
 		},
@@ -839,7 +839,7 @@ describe( "GameLogicRuntime", () => {
 			frame();
 			expect( allowed( firstVersion ) ).toBe( true );
 
-			body.Teleport( new Vec3( 30, 5, 0 ) );
+			body.Teleport( new FVec3( 30, 5, 0 ) );
 			const nextVersion = physics.GetRenderBinding( ball.Id )!.Version;
 
 			frame();
@@ -884,18 +884,18 @@ describe( "GameLogicRuntime", () => {
 			const transform = world.FindByName( "Ball" )!.LegacyTransform;
 
 			transform.PushPhysicsPose(
-				new Vec3( 10, 0, 0 ),
-				Quat.Identity(),
+				new FVec3( 10, 0, 0 ),
+				FQuat.Identity(),
 				10,
 			);
 			transform.PushPhysicsPose(
-				new Vec3( 12, 0, 0 ),
-				Quat.Identity(),
+				new FVec3( 12, 0, 0 ),
+				FQuat.Identity(),
 				11,
 			);
 			transform.DrawScriptRotation = true;
 			transform.Rotation.CopyFrom(
-				Quat.FromAxisAngle( Vec3.LegacyUp(), 1 ),
+				FQuat.FromAxisAngle( FVec3.LegacyUp(), 1 ),
 			);
 			time.PhysicsStepCount = 11;
 			time.RenderStep = 10.5;
@@ -931,12 +931,12 @@ describe( "GameLogicRuntime", () => {
 		const time = harness.runtime.Context.Time;
 
 		transform.PushPhysicsPose(
-			new Vec3( 10, 0, 0 ),
+			new FVec3( 10, 0, 0 ),
 			transform.Rotation,
 			10,
 		);
 		transform.PushPhysicsPose(
-			new Vec3( 12, 0, 0 ),
+			new FVec3( 12, 0, 0 ),
 			transform.Rotation,
 			11,
 		);

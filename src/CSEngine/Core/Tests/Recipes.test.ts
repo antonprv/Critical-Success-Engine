@@ -16,7 +16,7 @@ import {
 import {
 	KinematicBody,
 } from "../Source/Engine/Components/Physics/PhysicsBodies";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	CrateSpawner,
 	CSDoubleJumpTrait,
@@ -162,9 +162,9 @@ describe( "recipes (guide 08)", () => {
 		const context = (
 			over: Partial<FMovementContext>,
 		): FMovementContext => ( {
-			WishDirection: new Vec3(), JumpRequested: false,
+			WishDirection: new FVec3(), JumpRequested: false,
 			JumpConsumed: false, Delta: 1 / 60,
-			IsOnFloor: false, Gravity: new Vec3( 0, 0, -20 ),
+			IsOnFloor: false, Gravity: new FVec3( 0, 0, -20 ),
 			Profile: new MProfile(), ...over,
 		} );
 
@@ -173,7 +173,7 @@ describe( "recipes (guide 08)", () => {
 				+ "ground",
 			() => {
 				const trait = new CSDoubleJumpTrait();
-				const velocity = new Vec3();
+				const velocity = new FVec3();
 
 				// landed: refill
 				trait.Process(
@@ -221,11 +221,11 @@ describe( "recipes (guide 08)", () => {
 				const trait = new CSDoubleJumpTrait();
 				trait.Process(
 					context( { IsOnFloor: true } ),
-					new Vec3(),
+					new FVec3(),
 					1 / 60,
 				);
 
-				const velocity = new Vec3( 0, 0, 8 );
+				const velocity = new FVec3( 0, 0, 8 );
 				trait.Process(
 					context( { JumpRequested: true, JumpConsumed: true } ),
 					velocity,

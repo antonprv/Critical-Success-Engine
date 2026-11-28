@@ -7,8 +7,8 @@ import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Component } from "../Source/Engine/Core/Component";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { MakeEngine } from "./engine";
 
@@ -26,9 +26,9 @@ describe( "Native entity pool placement", () => {
 			() => {
 				const t = MakeEngine();
 				const rotation = coordinateVersion === 1
-					? Quat.FromLegacyYawPitch( .7, .3 )
-					: Quat.FromYawPitch( .7, .3 );
-				const expected = Quat.FromYawPitch( .7, .3 ).ToTuple();
+					? FQuat.FromLegacyYawPitch( .7, .3 )
+					: FQuat.FromYawPitch( .7, .3 );
+				const expected = FQuat.FromYawPitch( .7, .3 ).ToTuple();
 				const source = Ent(
 					"Body",
 					[Comp( RigidBody, { Shape: Shapes.Box( 2, 3, 5 ) } )],
@@ -46,7 +46,7 @@ describe( "Native entity pool placement", () => {
 				);
 				const prepared: number[][] = [];
 				const a = pool.Acquire(
-					new Vec3( 2, 3, 5 ),
+					new FVec3( 2, 3, 5 ),
 					e => prepared.push( e.Transform.Position.ToTuple() ),
 				);
 				Close( a.Transform.Rotation.ToTuple(), expected );
@@ -55,12 +55,12 @@ describe( "Native entity pool placement", () => {
 				t.world.FlushLifecycle();
 				pool.Release( a );
 				const b = pool.Acquire(
-					new Vec3( 7, 11, 13 ),
+					new FVec3( 7, 11, 13 ),
 					e => prepared.push( e.Transform.Position.ToTuple() ),
 				);
 				expect( b ).toBe( a );
 				Close( b.Transform.Rotation.ToTuple(), expected );
-				const c = pool.Acquire( new Vec3( 17, 19, 23 ) );
+				const c = pool.Acquire( new FVec3( 17, 19, 23 ) );
 				expect( c ).toBe( a );
 				expect( c.Transform.Position.ToTuple() )
 					.toEqual( [17, 19, 23] );
@@ -80,7 +80,7 @@ describe( "Native entity pool placement", () => {
 		() => {
 			const t = MakeEngine();
 			const pool = new CSEntityPool( t.world, () => Ent( "Old", [] ) );
-			const point = new Vec3( 2, 3, 5 );
+			const point = new FVec3( 2, 3, 5 );
 			const actor = pool.AcquireLegacy(
 				point,
 				e => expect( e.Transform.Position.ToTuple() )
@@ -112,21 +112,21 @@ describe( "Native entity pool placement", () => {
 				t.world,
 				() => Ent( "Body", [Comp( RigidBody ), Comp( Observe )] ),
 			);
-			const actor = pool.Acquire( new Vec3( 2, 3, 5 ) );
+			const actor = pool.Acquire( new FVec3( 2, 3, 5 ) );
 			t.world.FlushLifecycle();t.Commands();
 			actor.Transform.PushPhysicsPose(
-				new Vec3( 20, 30, 50 ),
-				Quat.Identity(),
+				new FVec3( 20, 30, 50 ),
+				FQuat.Identity(),
 				1,
 			);
 			actor.Transform.PushPhysicsPose(
-				new Vec3( 40, 60, 90 ),
-				Quat.Identity(),
+				new FVec3( 40, 60, 90 ),
+				FQuat.Identity(),
 				2,
 			);
 			pool.Release( actor );
 			pool.Acquire(
-				new Vec3( 7, 11, 13 ),
+				new FVec3( 7, 11, 13 ),
 				e => e.RequireComponent( RigidBody ).Mass = 4,
 			);
 			const pose = new Float64Array( 7 );
@@ -154,7 +154,7 @@ describe( "Native entity pool placement", () => {
 					coordinateVersion: 9,
 				} as never ),
 			);
-			expect( () => pool.Acquire( new Vec3( 2, 3, 5 ) ) )
+			expect( () => pool.Acquire( new FVec3( 2, 3, 5 ) ) )
 				.toThrow( "unsupported coordinate version" );
 			expect( pool.TotalCount ).toBe( 0 );
 			expect( t.world.Count ).toBe( 0 );

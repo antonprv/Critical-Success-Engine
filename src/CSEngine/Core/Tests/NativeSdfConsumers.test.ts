@@ -7,8 +7,8 @@ import { SdfWorm } from "../Source/Engine/Components/Sdf/SdfWorm";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { ToRuntimeScene } from "../Source/Engine/Scenes/SceneCoordinates";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import { BlenderToLegacyVector } from "../Source/Engine/Math/WorldBasis";
 import { ESdfOp } from "@cse/sdf";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
@@ -66,8 +66,8 @@ describe( "Native procedural SDF consumers", () => {
 				expect( edit.Position[0] ).toBeCloseTo( 2.5,5 );
 				expect( edit.Position[1] ).toBeCloseTo( ( 5+height )/2,5 );
 				expect( edit.Position[2] ).toBeCloseTo( -3,5 );
-				const axis=Quat.FromTuple( edit.Rotation )
-						.Rotate( Vec3.LegacyUp() ),
+				const axis=FQuat.FromTuple( edit.Rotation )
+						.Rotate( FVec3.LegacyUp() ),
 					half=edit.Params[0];
 				expect( edit.Position[0]+axis.X*half ).toBeCloseTo( 3,5 );
 				expect( edit.Position[1]+axis.Y*half ).toBeCloseTo( height,5 );
@@ -121,8 +121,8 @@ describe( "Native procedural SDF consumers", () => {
 								velocity.Z/velocity.Length(),
 							],
 						),
-						axis=Quat.FromTuple( wire.Rotation )
-							.Rotate( Vec3.LegacyUp() )
+						axis=FQuat.FromTuple( wire.Rotation )
+							.Rotate( FVec3.LegacyUp() )
 							.ToTuple();
 					axis.forEach(
 						( v,i )=>expect( v )
@@ -156,8 +156,8 @@ describe( "Native procedural SDF consumers", () => {
 					],
 				),
 			);t.world.FlushLifecycle();
-			const point=new Vec3( 7,11,13 ),
-				normal=new Vec3( 0,1,0 ),
+			const point=new FVec3( 7,11,13 ),
+				normal=new FVec3( 0,1,0 ),
 				splat=e.RequireComponent( SdfSplat );
 			splat.OnProjectileHit( point,normal,undefined );
 			expect( sdf.Edits.Edits[0] )

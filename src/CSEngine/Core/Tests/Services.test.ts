@@ -4,8 +4,8 @@
 import { Answer, SentCommands } from "./SentCommands";
 import { describe, expect, it, vi } from "vitest";
 
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CSAudioService } from "../Source/Engine/Services/AudioService";
 import { CSInputService } from "../Source/Engine/Services/InputService";
 import { CSPhysicsService } from "../Source/Engine/Services/PhysicsService";
@@ -321,7 +321,7 @@ describe( "AudioService", () => {
 			const port = new FakePort();
 			const audio = new CSAudioService( asPort( port ) );
 			audio.PlaySound( "coin" );
-			audio.PlaySound( "coin", new Vec3( 1, 2, 3 ) );
+			audio.PlaySound( "coin", new FVec3( 1, 2, 3 ) );
 			expect( port.sent ).toEqual( [
 				{ action: ESoundAction.PlaySound, soundId: "coin" },
 				{
@@ -1051,7 +1051,7 @@ describe( "PhysicsService", () => {
 		] as const;
 
 		for ( const direction of directions ) {
-			const v = Vec3.FromTuple( direction );
+			const v = FVec3.FromTuple( direction );
 			service.SetCharacterIntent( 9, v, true, true, 10, v );
 			service.Flush();
 			const intent = commands().at( -1 )!;
@@ -1061,7 +1061,7 @@ describe( "PhysicsService", () => {
 				wish: wire, velocity: wire, jump: true, noclip: true,
 			} );
 		}
-		service.SetCharacterIntent( 9, new Vec3(), false, false, 10 );
+		service.SetCharacterIntent( 9, new FVec3(), false, false, 10 );
 		service.Flush();
 		expect( commands().at( -1 ) ).not.toHaveProperty( "velocity" );
 	} );
@@ -1074,7 +1074,7 @@ describe( "PhysicsService", () => {
 		] as const;
 
 		for ( const [id, v] of directions.entries() ) {
-			service.MoveCharacter( id, new Vec3( ...v ), 2, 4,
+			service.MoveCharacter( id, new FVec3( ...v ), 2, 4,
 				{ skinWidth: 0.1 } );
 		}
 		service.Flush();
@@ -1135,15 +1135,15 @@ describe( "PhysicsService", () => {
 		service.RemoveBody( 5 );
 		service.SetLegacyPose( 1, transform );
 		service.SetLegacyKinematicTarget( 1, transform );
-		service.SetLegacyLinearVelocity( 1, new Vec3( 1, 2, 3 ) );
-		service.SetLegacyAngularVelocity( 1, new Vec3( 4, 5, 6 ) );
-		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ) );
-		service.ApplyLegacyImpulse( 1, new Vec3( 0, 1, 0 ), new Vec3( 1, 0, 0 ) );
+		service.SetLegacyLinearVelocity( 1, new FVec3( 1, 2, 3 ) );
+		service.SetLegacyAngularVelocity( 1, new FVec3( 4, 5, 6 ) );
+		service.ApplyLegacyImpulse( 1, new FVec3( 0, 1, 0 ) );
+		service.ApplyLegacyImpulse( 1, new FVec3( 0, 1, 0 ), new FVec3( 1, 0, 0 ) );
 		service.SetAwake( 1, true );
-		service.MoveLegacyCharacter( 1, new Vec3( 0, 0, -1 ), 2, -1 );
+		service.MoveLegacyCharacter( 1, new FVec3( 0, 0, -1 ), 2, -1 );
 		service.MoveLegacyCharacter(
 			1,
-			new Vec3( 0, 0, -1 ),
+			new FVec3( 0, 0, -1 ),
 			2,
 			-1,
 			{ skinWidth: 0.1 },
@@ -1173,16 +1173,16 @@ describe( "PhysicsService", () => {
 		async () => {
 			const { service, commands } = create();
 			const cast = service.SweepSphere(
-				new Vec3( 0, 1, 0 ),
-				new Vec3( 0, 0, -1 ),
+				new FVec3( 0, 1, 0 ),
+				new FVec3( 0, 0, -1 ),
 				10,
 				0.1,
 				-1,
 				1,
 			);
 			const castExcluding = service.SweepSphere(
-				new Vec3( 0, 1, 0 ),
-				new Vec3( 0, 0, -1 ),
+				new FVec3( 0, 1, 0 ),
+				new FVec3( 0, 0, -1 ),
 				10,
 				0.1,
 				-1,
@@ -1191,8 +1191,8 @@ describe( "PhysicsService", () => {
 			);
 			const projectile = service.SweepProjectile(
 				4,
-				new Vec3(),
-				new Vec3( 0, 0, -1 ),
+				new FVec3(),
+				new FVec3( 0, 0, -1 ),
 				0.016,
 				0.1,
 				4,
@@ -1416,8 +1416,8 @@ describe( "PhysicsService", () => {
 			service.RegisterCharacter( 20 );
 			// dropped by the reset
 			service.SweepSphere(
-				new Vec3(),
-				new Vec3( 0, 1, 0 ),
+				new FVec3(),
+				new FVec3( 0, 1, 0 ),
 				1,
 				0.1,
 				1,

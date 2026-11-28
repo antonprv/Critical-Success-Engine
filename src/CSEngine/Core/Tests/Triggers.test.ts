@@ -10,8 +10,8 @@ import {
 	SimpleTriggerArea,
 	TriggerArea,
 } from "../Source/Engine/Components/Physics/TriggerAreas";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	EPhysBodyType,
 	EPhysObjectKind,
@@ -223,7 +223,7 @@ describe( "SimpleTriggerArea", () => {
 		// along world Z.
 		const { probe, moveTo } = Arena(
 			{ Shape: Shapes.Box( 4, 2, 2 ) },
-			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ).ToTuple(),
+			FQuat.FromAxisAngle( FVec3.LegacyUp(), Math.PI / 2 ).ToTuple(),
 		);
 		moveTo( 1.5, 0, 0 );
 		expect( probe.IsInside ).toBe( false );
@@ -359,16 +359,16 @@ describe( "SimpleTriggerArea", () => {
 
 	describe( "segment geometry", () => {
 		type Geometry = {
-			SegmentIntersectsSphereInternal( a: Vec3, b: Vec3, r: number ): boolean;
+			SegmentIntersectsSphereInternal( a: FVec3, b: FVec3, r: number ): boolean;
 			SegmentSegmentDistanceSquaredInternal(
-				p1: Vec3,
-				q1: Vec3,
-				p2: Vec3,
-				q2: Vec3
+				p1: FVec3,
+				q1: FVec3,
+				p2: FVec3,
+				q2: FVec3
 			): number;
 		};
 		const geometry = SimpleTriggerArea as unknown as Geometry;
-		const v = ( x: number, y: number, z: number ): Vec3 => new Vec3(
+		const v = ( x: number, y: number, z: number ): FVec3 => new FVec3(
 			x,
 			y,
 			z,
@@ -426,16 +426,16 @@ describe( "SimpleTriggerArea", () => {
 					seed = ( seed * 1664525 + 1013904223 ) % 4294967296;
 					return seed / 4294967296;
 				};
-				const point = (): Vec3 => v(
+				const point = (): FVec3 => v(
 					random() * 10 - 5,
 					random() * 10 - 5,
 					random() * 10 - 5,
 				);
 				const brute = (
-					p1: Vec3,
-					q1: Vec3,
-					p2: Vec3,
-					q2: Vec3,
+					p1: FVec3,
+					q1: FVec3,
+					p2: FVec3,
+					q2: FVec3,
 				): number => {
 					let best = Infinity;
 
@@ -452,7 +452,7 @@ describe( "SimpleTriggerArea", () => {
 					return best;
 				};
 
-				const pairs: [Vec3, Vec3, Vec3, Vec3][] = [
+				const pairs: [FVec3, FVec3, FVec3, FVec3][] = [
 					// both degenerate
 					[v( 0, 0, 0 ), v( 0, 0, 0 ), v( 3, 4, 0 ), v( 3, 4, 0 )],
 					// first degenerate

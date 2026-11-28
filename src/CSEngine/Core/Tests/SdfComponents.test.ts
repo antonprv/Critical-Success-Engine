@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { SdfBody } from "../Source/Engine/Components/Sdf/SdfBody";
 import { SdfWorm } from "../Source/Engine/Components/Sdf/SdfWorm";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { MakeEngine } from "./engine";
 
@@ -43,7 +43,7 @@ describe( "SdfBody", () => {
 		// moved and turned: the edit too, every frame
 		entity.LegacyTransform.Position.Set( 3, 0.5, 2 );
 		entity.LegacyTransform.Rotation.CopyFrom(
-			Quat.FromAxisAngle( Vec3.LegacyUp(), Math.PI / 2 ),
+			FQuat.FromAxisAngle( FVec3.LegacyUp(), Math.PI / 2 ),
 		);
 		t.Frame();
 		expect( sdf.Dynamic.Edits[0]!.Position ).toEqual( [ 3, 0.5, 2 ] );

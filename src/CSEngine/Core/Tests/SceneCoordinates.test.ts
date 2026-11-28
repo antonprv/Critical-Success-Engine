@@ -21,8 +21,8 @@ import { StaticBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { MeshRenderer } from "../Source/Engine/Components/MeshRenderer";
 import { ERendMesh, EPhysShape } from "../Source/Workers/Common/CommonEnums";
 import { Shapes } from "../Source/Engine/Core/Shapes";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { LegacyToBlenderRotation } from "../Source/Engine/Math/WorldBasis";
 import {
 	ReadSceneGravity,
@@ -77,7 +77,7 @@ describe( "Versioned scene placement", () => {
 		"prepares native poses while preserving old fields, references and "
 			+ "authored source",
 		() => {
-			const rotation = Quat.FromLegacyYawPitch( 0.7, 0.3 ).ToTuple();
+			const rotation = FQuat.FromLegacyYawPitch( 0.7, 0.3 ).ToTuple();
 			const source = Scene( { gravity: [1, 2, 3], entities: [
 				Ent(
 					"Body",
@@ -118,7 +118,7 @@ describe( "Versioned scene placement", () => {
 						[Comp( StaticBody, { Shape: Shapes.Box( 2, 3, 5 ) } )],
 						{
 							position: [7, 11, 13],
-							rotation: Quat.FromYawPitch( 0.7, 0.3 ).ToTuple(),
+							rotation: FQuat.FromYawPitch( 0.7, 0.3 ).ToTuple(),
 						},
 					),
 				] },
@@ -204,7 +204,7 @@ describe( "Versioned scene placement", () => {
 				world,
 				() => Ent( "Spin", [], { rotation: [0, 1, 0, 0] } ),
 			);
-			const spun = pool.Acquire( new Vec3( 0, 0, 0 ) );
+			const spun = pool.Acquire( new FVec3( 0, 0, 0 ) );
 			expect( spun.Transform.Rotation.ToTuple() ).toEqual( [0, 1, 0, 0] );
 			const oldPool = new CSEntityPool(
 				world,
@@ -212,7 +212,7 @@ describe( "Versioned scene placement", () => {
 					coordinateVersion: 1, rotation: [0, 1, 0, 0],
 				} ),
 			);
-			const oldSpin = oldPool.Acquire( new Vec3( 0, 0, 0 ) );
+			const oldSpin = oldPool.Acquire( new FVec3( 0, 0, 0 ) );
 			expect( oldSpin.Transform.Rotation.ToTuple() )
 				.toEqual( [0, 0, 1, 0] );
 			const count = world.Count;
@@ -269,10 +269,10 @@ describe( "Versioned scene placement", () => {
 			+ "poses",
 		async ( coordinateVersion ) => {
 			const { world } = MakeWorld();
-			const localPosition = new Vec3( 2, 3, 5 );
-			const localRotation = Quat.FromYawPitch( 0.3, -0.2 );
-			const parentPosition = new Vec3( 7, 11, 13 );
-			const parentRotation = Quat.FromYawPitch( 0.7, 0.4 );
+			const localPosition = new FVec3( 2, 3, 5 );
+			const localRotation = FQuat.FromYawPitch( 0.3, -0.2 );
+			const parentPosition = new FVec3( 7, 11, 13 );
+			const parentRotation = FQuat.FromYawPitch( 0.7, 0.4 );
 			const scene = Scene(
 				{ coordinateVersion: 2, entities: [Ent( "Door", [], {
 					position: localPosition.ToTuple(),
