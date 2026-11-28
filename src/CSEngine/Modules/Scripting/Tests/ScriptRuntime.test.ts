@@ -11,7 +11,7 @@ import {
 	LoadScriptsWasm,
 	LocalAreas, ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl,
 	SlotWriter, TransformStride, WriteResults, WriteValue,
-	type IScriptBackend, type IScriptHostWorld, type SlotTransport,
+	type IScriptBackend, type IScriptHostWorld, type IScriptSlotTransport,
 } from "../Source/Index.ts";
 
 const NoResults = WriteResults( {} );
@@ -200,9 +200,9 @@ describe( "ScriptRuntime", () => {
 			const toCSharp = LinkSlots( () => ref.CSharp! );
 			const fromCSharp = LinkSlots( () => ref.Scripts!.Bridge );
 			const both = (
-				out: SlotTransport,
-				into: SlotTransport,
-			): SlotTransport => ( {
+				out: IScriptSlotTransport,
+				into: IScriptSlotTransport,
+			): IScriptSlotTransport => ( {
 				Depths: 8,
 				Areas: ( way, d ) => ( way === 0 ? out : into ).Areas( way, d ),
 				Call: ( d ) => out.Call( d ),

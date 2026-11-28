@@ -3,7 +3,7 @@
 
 import { Cross, type CSDataStream, type FStreamBatch } from "@cse/datastream";
 import {
-	ScriptBridge, type FastTransport, type SlotTransport,
+	ScriptBridge, type IScriptFastTransport, type IScriptSlotTransport,
 } from "./Bridge.ts";
 import type {
 	IScriptFastServer,
@@ -27,11 +27,11 @@ export interface IScriptBackend {
 	 */
 	Run( commands: CSSlotWriter ): FSlotAreas;
 	/** Calls of contracts through the shared slots (see Bridge.ts). */
-	readonly Slots?: SlotTransport | null;
+	readonly Slots?: IScriptSlotTransport | null;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
 	ServeSlots?( server: IScriptSlotServer ): void;
 	/** Fast calls of methods of numbers alone (see Bridge.ts). */
-	readonly Fast?: FastTransport | null;
+	readonly Fast?: IScriptFastTransport | null;
 	/** Where C#'s fast calls go. */
 	ServeFast?( server: IScriptFastServer ): void;
 	/** Hook runs without commands (ScriptHost.RunHookFast). */

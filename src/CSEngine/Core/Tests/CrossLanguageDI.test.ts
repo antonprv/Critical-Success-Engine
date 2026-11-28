@@ -6,7 +6,7 @@ import { Inject, Installer, type ContainerBuilder } from "@cse/di";
 import {
 	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, ScriptBridge,
 	SlotReader, SlotWriter, WriteResults, type IScriptBackend, type SlotAreas,
-	type SlotTransport,
+	type IScriptSlotTransport,
 } from "@cse/scripting";
 import { Harness } from "./Harness";
 import {
@@ -91,7 +91,10 @@ class FakeHost implements IScriptBackend {
 }
 
 /** A transport calling through one link and serving through another. */
-function Both( out: SlotTransport, into: SlotTransport ): SlotTransport {
+function Both(
+	out: IScriptSlotTransport,
+	into: IScriptSlotTransport,
+): IScriptSlotTransport {
 	return {
 		Depths: out.Depths,
 		Areas: ( way, depth ) => ( way === 0 ? out : into ).Areas( way, depth ),

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	FastTransport, FScriptSharedAreas, SlotTransport,
+	IScriptFastTransport, FScriptSharedAreas, IScriptSlotTransport,
 } from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
 import type { IScriptFastHooks, IScriptBackend } from "./ScriptRuntime.ts";
@@ -166,7 +166,7 @@ const AreaKinds = { Numbers: 0, Chars: 1, Bytes: 2 } as const;
 export function SharedSlotTransport(
 	heap: () => Uint8Array,
 	exports: IScriptSlotExports,
-): SlotTransport {
+): IScriptSlotTransport {
 	const depths = exports.SlotDepths();
 	const slots = [ 0, 1 ].map( ( way ) => Array.from(
 		{ length: depths },
@@ -237,7 +237,7 @@ function SharedSlot(
 export function FastCalls(
 	heap: () => Uint8Array,
 	exports: Partial<IScriptFastExports>,
-): FastTransport | null {
+): IScriptFastTransport | null {
 	// a runtime built before the fast calls: the slots alone
 	if ( !exports.FastAddress ) {
 		return null;

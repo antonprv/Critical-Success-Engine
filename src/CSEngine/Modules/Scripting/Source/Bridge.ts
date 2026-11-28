@@ -32,7 +32,7 @@ export interface IScriptFastCall {
 }
 
 /** How a contract's calls cross (written by the contract compiler). */
-export interface ContractBridge<T> {
+export interface IScriptContractBridge<T> {
 	/**
 	 * An object implementing the contract by calling the other side: the
 	 * fast way when there is one (`fast`) for methods of numbers alone.
@@ -72,7 +72,7 @@ export interface IScriptSlotCall {
  * The slots both runtimes share: per depth of nesting each way (way 0:
  * TypeScript calling C#, 1: C# calling TypeScript) three typed areas.
  */
-export interface SlotTransport {
+export interface IScriptSlotTransport {
 	readonly Depths: number;
 	/** A slot's areas (views of the shared memory). */
 	Areas( way: number, depth: number ): FScriptSharedAreas;
@@ -95,8 +95,8 @@ export interface FScriptSharedAreas extends FSlotAreas {
  * as the two runtimes share memory. The served bridge runs each call.
  */
 export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
-	Caller: SlotTransport;
-	Served: SlotTransport;
+	Caller: IScriptSlotTransport;
+	Served: IScriptSlotTransport;
 } {
 	const slots = Array.from(
 		{ length: depths },
@@ -111,7 +111,7 @@ export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
 
 	// one transport for both: the served side reads its calls from the same
 	// areas (its own calls go through a link of their own)
-	const transport: SlotTransport = {
+	const transport: IScriptSlotTransport = {
 		Depths: depths,
 		Areas: areas,
 		Call: ( depth ) => served().ServeSlot( depth, 0 ),
@@ -122,7 +122,7 @@ export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
 
 interface FScriptContractRegistration {
 	Contract: Contract<unknown>;
-	Bridge: ContractBridge<unknown>;
+	Bridge: IScriptContractBridge<unknown>;
 	Id: number;
 }
 
@@ -146,7 +146,7 @@ export function ContractId( name: string ): number {
 /** Makes a contract callable across (the generated .contract.ts calls it). */
 export function RegisterContract<T>(
 	contract: Contract<T>,
-	bridge: ContractBridge<T>,
+	bridge: IScriptContractBridge<T>,
 ): void {
 	const id = ContractId( contract.Name );
 	const same = ContractsById.get( id );
@@ -159,7 +159,7 @@ export function RegisterContract<T>(
 	}
 	const registered: FScriptContractRegistration = {
 		Contract: contract as Contract<unknown>,
-		Bridge: bridge as ContractBridge<unknown>,
+		Bridge: bridge as IScriptContractBridge<unknown>,
 		Id: id,
 	};
 
@@ -173,7 +173,7 @@ export function RegisterContract<T>(
  * calling C# - first, then outgoing). A slot holds [contract, entity, method,
  * count, arguments...]; the answer goes where the contract was.
  */
-export interface FastTransport {
+export interface IScriptFastTransport {
 	/** The numbers, viewed anew each time (the memory may have grown). */
 	View(): Float64Array;
 	readonly Length: number;
@@ -204,7 +204,7 @@ function Registration( name: string ): FScriptContractRegistration {
  * What implements a contract on the TypeScript side when C# asks: on an entity
  * (a component of it; -1 for none), else the game's container.
  */
-export type ContractResolver = (
+export type FScriptContractResolver = (
 	contract: Contract<unknown>,
 	entity: number,
 ) => object | null;
@@ -214,7 +214,7 @@ export const NoEntity = -1;
 
 export class ScriptBridge {
 	/** Set by the engine: what answers C#'s calls. */
-	public Resolver: ContractResolver = () => null;
+	public Resolver: FScriptContractResolver = () => null;
 
 	/**
 	 * Set by the engine: runs before a fast call goes into C# (the commands
@@ -234,8 +234,8 @@ export class ScriptBridge {
 	private readonly _readers: CSSlotReader[] = [];
 
 	public constructor(
-		private readonly _slots: SlotTransport | null,
-		private readonly _fast: FastTransport | null = null,
+		private readonly _slots: IScriptSlotTransport | null,
+		private readonly _fast: IScriptFastTransport | null = null,
 	) {
 	}
 
@@ -581,3 +581,15 @@ export type { IScriptSlotCall as SlotCall };
 
 /** @deprecated Use FScriptSharedAreas. */
 export type { FScriptSharedAreas as SharedAreas };
+
+/** @deprecated Use IScriptContractBridge. */
+export type { IScriptContractBridge as ContractBridge };
+
+/** @deprecated Use IScriptSlotTransport. */
+export type { IScriptSlotTransport as SlotTransport };
+
+/** @deprecated Use IScriptFastTransport. */
+export type { IScriptFastTransport as FastTransport };
+
+/** @deprecated Use FScriptContractResolver. */
+export type { FScriptContractResolver as ContractResolver };

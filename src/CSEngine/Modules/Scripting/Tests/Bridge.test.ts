@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ContractId, FindContract, FromCSharp, IScriptBridge, Implements,
 	ImplementsContract, LinkSlots, NoEntity, ScriptBridge, SlotReader,
-	SlotWriter, type SlotTransport,
+	SlotWriter, type IScriptSlotTransport,
 } from "../Source/Index.ts";
 import { IArena, IEmpty, type Hit } from "./Contracts/Arena.contract.ts";
 import { Team, type Place } from "./Contracts/Shared/Geometry.contract.ts";
@@ -250,9 +250,9 @@ describe(
 				// each bridge calls through one link and serves through the
 				// other
 				const both = (
-					out: SlotTransport,
-					into: SlotTransport,
-				): SlotTransport => ( {
+					out: IScriptSlotTransport,
+					into: IScriptSlotTransport,
+				): IScriptSlotTransport => ( {
 					Depths: 3,
 					Areas: ( way, d ) => ( way === 0
 						? out

@@ -4,7 +4,7 @@
 import { Contract } from "@cse/di";
 import { describe, expect, it } from "vitest";
 import {
-	ContractId, RegisterContract, ScriptBridge, type FastTransport,
+	ContractId, RegisterContract, ScriptBridge, type IScriptFastTransport,
 } from "../Source/Index.ts";
 import { IArena, IEmpty, type Hit } from "./Contracts/Arena.contract.ts";
 import type { Place, Team } from "./Contracts/Shared/Geometry.contract.ts";
@@ -63,7 +63,7 @@ function FastPair( depths = 2 ) {
 		Call: () => 0,
 		TakeError: () => "",
 	} );
-	const transport: FastTransport = {
+	const transport: IScriptFastTransport = {
 		View: () => callerNumbers,
 		Length,
 		Depths: depths,
