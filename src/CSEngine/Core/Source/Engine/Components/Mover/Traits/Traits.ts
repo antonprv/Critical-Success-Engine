@@ -260,7 +260,7 @@ export class CSDoom3FrictionTrait extends CSMovementTrait {
  * Jump straight off the ground at a height given in inches - no buffering, no
  * coyote time (Doom 3 style).
  */
-export class Doom3JumpTrait extends CSMovementTrait {
+export class CSDoom3JumpTrait extends CSMovementTrait {
 	public MaxJumpHeightInches = 48;
 
 	public override Process(
@@ -509,5 +509,8 @@ export { CSDoom3AccelerateTrait as Doom3AccelerateTrait };
 
 /** Legacy constructor name. Same function as {@link CSDoom3FrictionTrait}. */
 export { CSDoom3FrictionTrait as Doom3FrictionTrait };
+
+/** Legacy constructor name. Same function as {@link CSDoom3JumpTrait}. */
+export { CSDoom3JumpTrait as Doom3JumpTrait };
 
 //#endregion

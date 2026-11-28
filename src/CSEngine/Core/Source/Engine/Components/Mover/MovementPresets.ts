@@ -3,7 +3,7 @@
 
 import {
 	ClampedAirControlTrait, CSDoom3AccelerateTrait, CSDoom3FrictionTrait,
-	Doom3GroundAccelTrait, Doom3JumpTrait,
+	Doom3GroundAccelTrait, CSDoom3JumpTrait,
 	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
 	HybridAirControlTrait, HybridGroundTrait,
 	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
@@ -20,7 +20,7 @@ import {
 class CSDoom3Preset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
-			new Doom3JumpTrait(),
+			new CSDoom3JumpTrait(),
 			new CSDoom3FrictionTrait(),
 			new CSDoom3AccelerateTrait(),
 			new CSGravityTrait(),
@@ -79,7 +79,7 @@ class CSQuakeStrafeDoom2016Preset implements IMovementPreset {
 	public Build(): IMovementTrait[] {
 		return [
 			new CSGravityTrait(),
-			// buffered + coyote - swap for Doom3JumpTrait
+			// buffered + coyote - swap for CSDoom3JumpTrait
 			new CSJumpTrait(),
 			// ground stopping friction, PM_FRICTION (air friction = 0, harmless
 			// here)

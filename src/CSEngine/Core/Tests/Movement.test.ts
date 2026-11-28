@@ -613,7 +613,7 @@ describe( "movement presets", () => {
 		expect( names( EMovementPreset.Doom3 ) )
 			.toEqual(
 				[
-					"Doom3JumpTrait",
+					"CSDoom3JumpTrait",
 					"CSDoom3FrictionTrait",
 					"CSDoom3AccelerateTrait",
 					"CSGravityTrait",
@@ -840,4 +840,11 @@ it( "preserves the legacy doom 3 friction trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.Doom3FrictionTrait ).toBe( api.CSDoom3FrictionTrait );
+} );
+
+it( "preserves the legacy doom 3 jump trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.Doom3JumpTrait ).toBe( api.CSDoom3JumpTrait );
 } );

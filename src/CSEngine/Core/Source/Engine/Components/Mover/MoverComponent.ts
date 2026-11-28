@@ -17,7 +17,7 @@ import {
 	type FMovementContext,
 } from "./MovementTypes";
 import {
-	CSDoom3AccelerateTrait, CSDoom3FrictionTrait, Doom3JumpTrait,
+	CSDoom3AccelerateTrait, CSDoom3FrictionTrait, CSDoom3JumpTrait,
 	CSGravityTrait, CSQuakeAirStrafeTrait,
 } from "./Traits/Traits";
 
@@ -483,7 +483,7 @@ export class CMoverComponent extends CCharacterBody {
 
 		if ( mode === EMovementPreset.Doom3 ) {
 			for ( const trait of traits ) {
-				if ( trait instanceof Doom3JumpTrait ) {
+				if ( trait instanceof CSDoom3JumpTrait ) {
 					trait.MaxJumpHeightInches = this.Doom3JumpTraitHeight;
 				}
 			}
@@ -496,7 +496,7 @@ export class CMoverComponent extends CCharacterBody {
 	 * assemble your own trait list - see Game/Scripts/Recipes.ts.
 	 */
 	protected GetCustomTraits(): IMovementTrait[] {
-		const jump = new Doom3JumpTrait();
+		const jump = new CSDoom3JumpTrait();
 		jump.MaxJumpHeightInches = this.Doom3JumpTraitHeight;
 		return [
 			jump,
