@@ -311,7 +311,7 @@ export class Task<T = void> implements Promise<T> {
 	/** Completes on the loop's next frame. */
 	public static NextFrame(
 		token: CancellationToken = CancellationToken.None,
-		loop: PlayerLoop = PlayerLoop.Default,
+		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( 1, 0, token );
 	}
@@ -320,7 +320,7 @@ export class Task<T = void> implements Promise<T> {
 	public static DelayFrames(
 		frames: number,
 		token: CancellationToken = CancellationToken.None,
-		loop: PlayerLoop = PlayerLoop.Default,
+		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( frames, 0, token );
 	}
@@ -329,7 +329,7 @@ export class Task<T = void> implements Promise<T> {
 	public static Delay(
 		seconds: number,
 		token: CancellationToken = CancellationToken.None,
-		loop: PlayerLoop = PlayerLoop.Default,
+		loop: CSPlayerLoop = CSPlayerLoop.Default,
 	): Task {
 		return loop.Wait( 0, seconds, token );
 	}
@@ -464,8 +464,8 @@ interface Waiter {
  * rendered frame advances frames and game time and completes the waits that
  * are due. The game logic runtime ticks the default one.
  */
-export class PlayerLoop {
-	public static readonly Default = new PlayerLoop();
+export class CSPlayerLoop {
+	public static readonly Default = new CSPlayerLoop();
 
 	private _frame = 0;
 
@@ -541,3 +541,6 @@ export class PlayerLoop {
 		return source.Task;
 	}
 }
+
+/** @deprecated Use CSPlayerLoop. */
+export { CSPlayerLoop as PlayerLoop };

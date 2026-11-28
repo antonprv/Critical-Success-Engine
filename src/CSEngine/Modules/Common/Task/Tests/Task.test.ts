@@ -4,9 +4,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	CancellationToken, CancellationTokenSource, OperationCanceledError,
-	PlayerLoop, Task, TaskCompletionSource, ETaskStatus,
+	CSPlayerLoop, PlayerLoop, Task, TaskCompletionSource, ETaskStatus,
 	TaskStatus as LegacyTaskStatus,
 } from "../Source/Index.ts";
+
+it( "uses the canonical name for the frame clock", () => {
+	expect( PlayerLoop ).toBe( CSPlayerLoop );
+	expect( CSPlayerLoop.name ).toBe( "CSPlayerLoop" );
+} );
 
 it( "exports the canonical task status with the established alias", () => {
 	expect( ETaskStatus.Succeeded ).toBe( LegacyTaskStatus.Succeeded );
@@ -233,7 +238,7 @@ describe( "the player loop: waiting in frames and game time", () => {
 		"NextFrame, DelayFrames and Delay complete on the loop's ticks, in "
 			+ "game seconds",
 		() => {
-			const loop = new PlayerLoop();
+			const loop = new CSPlayerLoop();
 			const next = Task.NextFrame( CancellationToken.None, loop );
 			const three = Task.DelayFrames( 3, CancellationToken.None, loop );
 			const second = Task.Delay( 1, CancellationToken.None, loop );
@@ -257,7 +262,7 @@ describe( "the player loop: waiting in frames and game time", () => {
 		"a canceled wait stops waiting and rejects; tasks made during a tick "
 			+ "wait for the next",
 		async () => {
-			const loop = new PlayerLoop();
+			const loop = new CSPlayerLoop();
 			const tokens = new CancellationTokenSource();
 			const wait = Task.Delay( 10, tokens.Token, loop );
 			let chained: Task | null = null;
@@ -286,7 +291,7 @@ describe( "the player loop: waiting in frames and game time", () => {
 
 	it( "the default loop is the one the engine ticks", () => {
 		const next = Task.NextFrame();
-		PlayerLoop.Default.Tick( 1 / 60 );
+		CSPlayerLoop.Default.Tick( 1 / 60 );
 		expect( next.IsCompleted ).toBe( true );
 		expect( Task.Delay( 0 ).IsCompleted ).toBe( true );
 	} );

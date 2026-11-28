@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it, vi } from "vitest";
-import { PlayerLoop, Task, ETaskStatus } from "@cse/task";
+import { CSPlayerLoop, Task, ETaskStatus } from "@cse/task";
 import { CreateRegistry, Harness } from "./Harness";
 import { CSSyncTracker, WithTimeout } from "../Source/Engine/Core/SyncTracker";
 import { ERenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -43,11 +43,11 @@ describe( "the engine's tasks", () => {
 			const harness = new Harness( CreateRegistry() );
 			await harness.BootToScene();
 			const next = Task.NextFrame();
-			const before = PlayerLoop.Default.Frame;
+			const before = CSPlayerLoop.Default.Frame;
 			harness.render.Receive(
 				{ type: ERenderMsg.FrameRequest, frameId: 1 },
 			);
-			expect( PlayerLoop.Default.Frame ).toBe( before + 1 );
+			expect( CSPlayerLoop.Default.Frame ).toBe( before + 1 );
 			expect( next.IsCompleted ).toBe( true );
 		},
 	);

@@ -4,7 +4,7 @@
 import { Crossings } from "@cse/datastream";
 import { FMath } from "@cse/fastmath";
 import { EScriptHook } from "@cse/scripting";
-import { PlayerLoop } from "@cse/task";
+import { CSPlayerLoop } from "@cse/task";
 import { CSLogger } from "../../Logging/Logger";
 import type { IEngineContext } from "../Core/EngineContext";
 import type { CSPerfSamples } from "../Diagnostics/PerfProbe";
@@ -98,7 +98,7 @@ export class CSGameFrameLoop {
 		this._context.Time.Elapsed += dt;
 		this._context.Time.FrameCount++;
 		// frame waits (Task.NextFrame, Task.Delay in game time) complete here
-		PlayerLoop.Default.Tick( dt );
+		CSPlayerLoop.Default.Tick( dt );
 		this._context.Time.RenderStep = this.RenderStepAtInternal( dt );
 
 		this._context.World.FlushLifecycle();
