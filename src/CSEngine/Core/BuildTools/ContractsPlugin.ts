@@ -35,7 +35,7 @@ function Walk( folder: string, root: string, out: string[] = [] ): string[] {
 	return out;
 }
 
-export interface ContractsResult {
+export interface FContractsGenerationResult {
 	/** Generated files written (changed ones only), relative to the project. */
 	Written: string[];
 	/** Generated files of .contract files that are gone. */
@@ -53,7 +53,7 @@ export interface ContractsResult {
 export function GenerateContracts(
 	directory: string,
 	csharp: boolean,
-): ContractsResult {
+): FContractsGenerationResult {
 	const source = join( directory, "Source" );
 	const files = existsSync( source ) ? Walk( source, directory ) : [];
 	const contracts = files.filter( ( path ) => path.endsWith( ".contract" ) );
@@ -64,7 +64,7 @@ export function GenerateContracts(
 		} ) ),
 		{ CSharp: csharp },
 	);
-	const outcome: ContractsResult = {
+	const outcome: FContractsGenerationResult = {
 		Written: [], Removed: [],
 		Errors: result.Diagnostics.map( FormatDiagnostic ),
 	};
@@ -94,7 +94,7 @@ export function GenerateContracts(
 	return outcome;
 }
 
-export interface ContractsPluginOptions {
+export interface FContractsPluginOptions {
 	/** The project's folder. */
 	Directory: string;
 	/** Whether it has C# scripts (a .csproj): the C# side is written too. */
@@ -106,8 +106,8 @@ export interface ContractsPluginOptions {
  * development whenever one changes. A problem fails the build; in
  * development it shows in the browser's overlay.
  */
-export function ContractsPlugin( options: ContractsPluginOptions ): Plugin {
-	const run = (): ContractsResult => GenerateContracts(
+export function ContractsPlugin( options: FContractsPluginOptions ): Plugin {
+	const run = (): FContractsGenerationResult => GenerateContracts(
 		options.Directory,
 		options.CSharp,
 	);
@@ -168,3 +168,9 @@ export function ContractsPlugin( options: ContractsPluginOptions ): Plugin {
 		},
 	};
 }
+
+/** @deprecated Use FContractsGenerationResult. */
+export type { FContractsGenerationResult as ContractsResult };
+
+/** @deprecated Use FContractsPluginOptions. */
+export type { FContractsPluginOptions as ContractsPluginOptions };

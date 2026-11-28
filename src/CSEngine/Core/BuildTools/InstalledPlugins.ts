@@ -8,7 +8,7 @@ import {
 } from "../Source/Engine/Projects/ProjectDescriptor.ts";
 
 /** An installed plugin: its folder and its descriptor. */
-export interface InstalledPlugin {
+export interface FInstalledPlugin {
 	Folder: string;
 	Plugin: FCsePlugin;
 }
@@ -19,8 +19,8 @@ export interface InstalledPlugin {
  */
 export function InstalledPluginsIn(
 	directories: readonly string[],
-): InstalledPlugin[] {
-	const found: InstalledPlugin[] = [];
+): FInstalledPlugin[] {
+	const found: FInstalledPlugin[] = [];
 
 	for ( const directory of directories.filter( ( d ) => existsSync( d ) ) ) {
 		for ( const folder of readdirSync( directory ).sort() ) {
@@ -40,3 +40,6 @@ export function InstalledPluginsIn(
 	}
 	return found;
 }
+
+/** @deprecated Use FInstalledPlugin. */
+export type { FInstalledPlugin as InstalledPlugin };

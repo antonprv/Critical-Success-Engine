@@ -14,7 +14,7 @@ import ts from "typescript";
  * targets: an editor's TypeScript resolves the classic way and doesn't read export maps.
  */
 
-export interface TypesPackage {
+export interface FEngineTypesPackage {
 	/** The package's name ("@cse/core"). */
 	Name: string
 	/** Its folder (where package.json and tsconfig.json are). */
@@ -29,7 +29,7 @@ const Here = dirname( fileURLToPath( import.meta.url ) );
  * The engine's packages: the core, the UI toolkit (with its game runtime), and the common modules a game's code
  * imports (DI, DataStream, FastMath, tasks, the C# scripting bridge and its contracts).
  */
-export function DefaultTypesPackages(): TypesPackage[] {
+export function DefaultTypesPackages(): FEngineTypesPackage[] {
 	const modules = resolve( Here, "../../Modules" );
 
 	return [
@@ -45,7 +45,7 @@ export function DefaultTypesPackages(): TypesPackage[] {
 
 const Slash = ( path: string ): string => path.split( sep ).join( "/" );
 
-function Declarations( pack: TypesPackage ): Record<string, string> {
+function Declarations( pack: FEngineTypesPackage ): Record<string, string> {
 	const configFile = join( pack.Root, "tsconfig.json" );
 	const config = ts.readConfigFile( configFile, ts.sys.readFile ).config as object;
 	const parsed = ts.parseJsonConfigFileContent( config, ts.sys, pack.Root );
@@ -88,7 +88,7 @@ function Declarations( pack: TypesPackage ): Record<string, string> {
 /** "./events": "./Source/Engine/Core/EventHub.ts"
  * makes events.d.ts: export * from "./Engine/Core/EventHub".
  * */
-function ShortNames( pack: TypesPackage, types: Record<string, string> ): void {
+function ShortNames( pack: FEngineTypesPackage, types: Record<string, string> ): void {
 	const exports = ( JSON.parse( readFileSync( join( pack.Root, "package.json" ), "utf8" ) ) as {
 		exports?: Record<string, string>
 	} ).exports ?? {};
@@ -127,7 +127,7 @@ function ShortNames( pack: TypesPackage, types: Record<string, string> ): void {
 	}
 }
 
-export function EngineTypes( packages: TypesPackage[] = DefaultTypesPackages() ): Record<string, string> {
+export function EngineTypes( packages: FEngineTypesPackage[] = DefaultTypesPackages() ): Record<string, string> {
 	const types: Record<string, string> = {};
 
 	for ( const pack of packages ) {
@@ -157,3 +157,6 @@ export function EngineTypesPlugin( make: () => Record<string, string> = EngineTy
 		},
 	};
 }
+
+/** @deprecated Use FEngineTypesPackage. */
+export type { FEngineTypesPackage as TypesPackage };

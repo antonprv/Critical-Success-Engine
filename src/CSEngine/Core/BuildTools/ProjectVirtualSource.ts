@@ -10,7 +10,7 @@ import {
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import { RulesTargetOf, type ModuleRulesOf } from "./ModuleRulesFiles.ts";
 import {
-	InstalledPluginsIn, type InstalledPlugin,
+	InstalledPluginsIn, type FInstalledPlugin,
 } from "./InstalledPlugins.ts";
 import { ProjectComponentImports } from "./ProjectComponentFiles.ts";
 import { DataUrl } from "./ProjectDataAssets.ts";
@@ -117,7 +117,7 @@ function ModuleSource(
  * importable modules; excluded loaders reject without referencing entry files.
  */
 function PluginsSource(
-	installed: readonly InstalledPlugin[],
+	installed: readonly FInstalledPlugin[],
 	project: FCseProject,
 	thread?: string,
 	rules?: ProjectRulesOf,
