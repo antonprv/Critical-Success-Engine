@@ -1,12 +1,12 @@
 import type { RenderMapProbeBake } from "../../../../CSEngine/Modules/Editor/LightBaker/Source/RenderMapProbeBake.ts";
 import type { BakedLightingManifest } from "../../../../CSEngine/Modules/Engine/BakedLighting/Source/Index.ts";
 
-type Assets = Awaited<ReturnType<typeof RenderMapProbeBake>>;
-type Metadata = Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage">;
+type FProjectProbeBakeAssets = Awaited<ReturnType<typeof RenderMapProbeBake>>;
+type FProjectProbeBakeMetadata = Pick<BakedLightingManifest, "solver" | "quality" | "hashes" | "coverage">;
 
 /** Sends the completed bake to the project host for atomic publication. */
 export async function SubmitProjectProbeBake(
-	map: string, metadata: Metadata, assets: Assets,
+	map: string, metadata: FProjectProbeBakeMetadata, assets: FProjectProbeBakeAssets,
 	signal?: AbortSignal, endpoint: string | URL = "/cse-probe-bake",
 ): Promise<BakedLightingManifest> {
 	signal?.throwIfAborted();

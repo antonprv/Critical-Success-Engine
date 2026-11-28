@@ -3,11 +3,11 @@ import { extname, resolve } from "node:path";
 import { PublishLightingBake } from "../../../../CSEngine/Modules/Editor/LightBaker/Source/PublishLightingBake.ts";
 import { InsideProject } from "../../../Modules/ContentBrowser/Source/ProjectStore.ts";
 
-type Publication = Parameters<typeof PublishLightingBake>;
+type FProbeBakePublicationArgs = Parameters<typeof PublishLightingBake>;
 
 /** Publishes renderer-produced probe assets beside their project Content map. */
 export async function PublishProjectProbeBake(
-	root: string, map: string, metadata: Publication[1], textures: Publication[2],
+	root: string, map: string, metadata: FProbeBakePublicationArgs[1], textures: FProbeBakePublicationArgs[2],
 	signal?: AbortSignal,
 ) {
 	signal?.throwIfAborted();

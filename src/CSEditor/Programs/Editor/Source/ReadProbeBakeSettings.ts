@@ -1,4 +1,4 @@
-type Triple = [number, number, number];
+type FProbeBakeSettingsTriple = [number, number, number];
 
 const PresetsV1 = {
 	Preview: { captureSize: 8, gridSize: 2 },
@@ -6,7 +6,7 @@ const PresetsV1 = {
 	Production: { captureSize: 32, gridSize: 4 },
 } as const;
 
-function TripleOf( value: unknown, valid: ( component: number ) => boolean ): Triple {
+function TripleOf( value: unknown, valid: ( component: number ) => boolean ): FProbeBakeSettingsTriple {
 	if ( !Array.isArray( value ) || value.length !== 3
 		|| !value.every( component => typeof component === "number" && valid( component ) ) ) {
 		throw new TypeError( "Invalid probe bake vector" );
@@ -60,7 +60,7 @@ export function ReadProbeBakeSettings( text: string ) {
 	const positive = ( n: number ) => Number.isFinite( n ) && n > 0;
 	const extent = value.extent === undefined ? undefined : TripleOf( value.extent, positive );
 	const count = preset.gridSize;
-	const size: Triple = extent ? [count, count, count]
+	const size: FProbeBakeSettingsTriple = extent ? [count, count, count]
 		: TripleOf( value.size, n => Number.isSafeInteger( n ) && n > 0 );
 	const origin = TripleOf( value.origin, Number.isFinite );
 	const spacing = TripleOf(
