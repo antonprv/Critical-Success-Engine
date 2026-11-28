@@ -17,8 +17,8 @@ import {
 	type FMovementContext,
 } from "./MovementTypes";
 import {
-	CSDoom3AccelerateTrait, Doom3FrictionTrait, Doom3JumpTrait, CSGravityTrait,
-	CSQuakeAirStrafeTrait,
+	CSDoom3AccelerateTrait, CSDoom3FrictionTrait, Doom3JumpTrait,
+	CSGravityTrait, CSQuakeAirStrafeTrait,
 } from "./Traits/Traits";
 
 /**
@@ -500,7 +500,7 @@ export class CMoverComponent extends CCharacterBody {
 		jump.MaxJumpHeightInches = this.Doom3JumpTraitHeight;
 		return [
 			jump,
-			new Doom3FrictionTrait(),
+			new CSDoom3FrictionTrait(),
 			new CSDoom3AccelerateTrait(),
 			new CSGravityTrait(),
 			new CSQuakeAirStrafeTrait(),
