@@ -22,7 +22,7 @@ import {
  * A fast call of a contract on one target: the method, how many arguments,
  * the arguments (numbers; booleans as 0 or 1); its result as a double.
  */
-export interface FastCall {
+export interface IScriptFastCall {
 	Call(
 		method: number, count: number,
 		a0?: number, a1?: number, a2?: number, a3?: number, a4?: number,
@@ -37,7 +37,7 @@ export interface ContractBridge<T> {
 	 * An object implementing the contract by calling the other side: the
 	 * fast way when there is one (`fast`) for methods of numbers alone.
 	 */
-	Proxy( call: SlotCall, fast: FastCall | null ): T;
+	Proxy( call: IScriptSlotCall, fast: IScriptFastCall | null ): T;
 	/**
 	 * Runs a call from the other side on an implementation: reads its
 	 * arguments, writes its result.
@@ -61,7 +61,7 @@ export interface ContractBridge<T> {
 }
 
 /** A call of a contract on one target, written in place. */
-export interface SlotCall {
+export interface IScriptSlotCall {
 	/** Starts a call: the writer for its arguments. */
 	Begin( method: number ): CSSlotWriter;
 	/** Sends it: the reader of its result (read it at once). */
@@ -75,7 +75,7 @@ export interface SlotCall {
 export interface SlotTransport {
 	readonly Depths: number;
 	/** A slot's areas (views of the shared memory). */
-	Areas( way: number, depth: number ): SharedAreas;
+	Areas( way: number, depth: number ): FScriptSharedAreas;
 	/**
 	 * Calls C# with the incoming slot of `depth`: (the slot's version << 1)
 	 * | 1 when it answered, | 0 when it threw (the error's text in the slot).
@@ -84,7 +84,7 @@ export interface SlotTransport {
 }
 
 /** A slot's areas in shared memory: viewed anew when they moved. */
-export interface SharedAreas extends FSlotAreas {
+export interface FScriptSharedAreas extends FSlotAreas {
 	/** The other side says the slot's version: views anew if it changed. */
 	Sync( version: number ): void;
 }
@@ -100,12 +100,14 @@ export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
 } {
 	const slots = Array.from(
 		{ length: depths },
-		(): SharedAreas => Object.assign(
+		(): FScriptSharedAreas => Object.assign(
 			LocalAreas(),
 			{ Sync: () => undefined },
 		),
 	);
-	const areas = ( _way: number, depth: number ): SharedAreas => slots[depth]!;
+	const areas = (
+		_way: number, depth: number,
+	): FScriptSharedAreas => slots[depth]!;
 
 	// one transport for both: the served side reads its calls from the same
 	// areas (its own calls go through a link of their own)
@@ -118,15 +120,15 @@ export function LinkSlots( served: () => ScriptBridge, depths = 8 ): {
 	return { Caller: transport, Served: transport };
 }
 
-interface Registered {
+interface FScriptContractRegistration {
 	Contract: Contract<unknown>;
 	Bridge: ContractBridge<unknown>;
 	Id: number;
 }
 
-const Contracts = new Map<string, Registered>();
+const Contracts = new Map<string, FScriptContractRegistration>();
 
-const ContractsById = new Map<number, Registered>();
+const ContractsById = new Map<number, FScriptContractRegistration>();
 
 /**
  * A contract's number in a fast call: FNV-1a over its name's UTF-16 units,
@@ -155,7 +157,7 @@ export function RegisterContract<T>(
 				+ "the same id: rename one",
 		);
 	}
-	const registered: Registered = {
+	const registered: FScriptContractRegistration = {
 		Contract: contract as Contract<unknown>,
 		Bridge: bridge as ContractBridge<unknown>,
 		Id: id,
@@ -186,7 +188,7 @@ export function FindContract( name: string ): Contract<unknown> | null {
 	return Contracts.get( name )?.Contract ?? null;
 }
 
-function Registration( name: string ): Registered {
+function Registration( name: string ): FScriptContractRegistration {
 	const found = Contracts.get( name );
 
 	if ( !found ) {
@@ -245,7 +247,7 @@ export class ScriptBridge {
 	public CSharp<T>( contract: Contract<T>, entity: number = NoEntity ): T {
 		const { Bridge, Id } = Registration( contract.Name );
 		const fast = this._fast;
-		const call: FastCall | null = fast && {
+		const call: IScriptFastCall | null = fast && {
 			Call: ( method, count, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10,
 				a11 ) => {
 				this.BeforeCall();
@@ -298,7 +300,7 @@ export class ScriptBridge {
 
 		const slots = this._slots;
 		let depth = 0;
-		const slow: SlotCall = {
+		const slow: IScriptSlotCall = {
 			Begin: ( method ) => {
 				if ( !slots ) {
 					throw new Error(
@@ -570,3 +572,12 @@ function Walk( target: object, contract: Contract<unknown> ): boolean {
 	}
 	return false;
 }
+
+/** @deprecated Use IScriptFastCall. */
+export type { IScriptFastCall as FastCall };
+
+/** @deprecated Use IScriptSlotCall. */
+export type { IScriptSlotCall as SlotCall };
+
+/** @deprecated Use FScriptSharedAreas. */
+export type { FScriptSharedAreas as SharedAreas };

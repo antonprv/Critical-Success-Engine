@@ -1,7 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
+import type {
+	FastTransport, FScriptSharedAreas, SlotTransport,
+} from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
 import type { IScriptFastHooks, IScriptBackend } from "./ScriptRuntime.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
@@ -183,7 +185,7 @@ function SharedSlot(
 	exports: IScriptSlotExports,
 	way: number,
 	depth: number,
-): { Current(): SharedAreas; } {
+): { Current(): FScriptSharedAreas; } {
 	let buffer: ArrayBufferLike | null = null;
 	let version = 0;
 	const view = (): void => {
@@ -201,7 +203,7 @@ function SharedSlot(
 		areas.Chars = area( 1, ( b, at, n ) => new Uint16Array( b, at, n ) );
 		areas.Bytes = area( 2, ( b, at, n ) => new Uint8Array( b, at, n ) );
 	};
-	const areas: SharedAreas = {
+	const areas: FScriptSharedAreas = {
 		Numbers: new Float64Array( 0 ),
 		Chars: new Uint16Array( 0 ),
 		Bytes: new Uint8Array( 0 ),
@@ -218,7 +220,7 @@ function SharedSlot(
 	};
 
 	return {
-		Current(): SharedAreas {
+		Current(): FScriptSharedAreas {
 			if ( heap().buffer !== buffer ) {
 				view();
 			}
