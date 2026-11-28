@@ -63,6 +63,19 @@ describe("@cse/core/ui", () => {
 		expect(CSJoystickController).toBe(JoystickController);
 	});
 
+	it("names the canonical control constructors", () => {
+		for (const [name, constructor] of [
+			["CSButtonController", Ui.CSButtonController],
+			["CSCheckBoxController", Ui.CSCheckBoxController],
+			["CSComboBoxController", Ui.CSComboBoxController],
+			["CSDataGridController", Ui.CSDataGridController],
+			["CSDevConsoleController", Ui.CSDevConsoleController],
+			["CSGameButtonController", CSGameButtonController],
+			["CSJoystickController", CSJoystickController],
+			["CSLabelController", Ui.CSLabelController],
+		] as const) expect(constructor.name).toBe(name);
+	});
+
 	it("exposes what games, generated code and editor modules build on", () => {
 		for (const name of [
 			"UiDocument", "UiScript", "UiScriptRegistry", "ParseLayout", "SerializeLayout", "NewLayout", "CreateNode", "BuiltInWidgets",

@@ -19,7 +19,7 @@ export interface TComboBoxOptions<T> extends FControlOptions {
 export type TComboBoxEvents<T> = { change: [index: number, value: T]; "open-change": [open: boolean]; };
 
 /** Drop-down list (CBS_DROPDOWNLIST) with the Windows keyboard: arrows, Alt+arrows, F4, Enter, Escape, type-ahead. */
-export class ComboBoxController<T> extends CSControlBase<TComboBoxEvents<T>> {
+export class CSComboBoxController<T> extends CSControlBase<TComboBoxEvents<T>> {
 	public readonly Options: TComboOption<T>[];
 
 	private _selectedIndex: number;
@@ -123,4 +123,4 @@ export type { TComboBoxOptions as ComboBoxOptions };
 /** @deprecated Use TComboBoxEvents. */
 export type { TComboBoxEvents as ComboBoxEvents };
 
-export { ComboBoxController as CSComboBoxController };
+export { CSComboBoxController as ComboBoxController };

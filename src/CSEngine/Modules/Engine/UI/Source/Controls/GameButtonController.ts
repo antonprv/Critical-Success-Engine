@@ -18,7 +18,7 @@ export type FGameButtonEvents = {
  * A game button (touch controls): pressed while a finger holds it - one finger at a time, so others can press other
  * buttons. Letting go over it is a click.
  */
-export class GameButtonController extends CSControlBase<FGameButtonEvents> {
+export class CSGameButtonController extends CSControlBase<FGameButtonEvents> {
 	public Label: string;
 	private _finger: number | null = null;
 
@@ -51,4 +51,4 @@ export type { FGameButtonEvents as GameButtonEvents };
 /** @deprecated Use FGameButtonOptions. */
 export type { FGameButtonOptions as GameButtonOptions };
 
-export { GameButtonController as CSGameButtonController };
+export { CSGameButtonController as GameButtonController };

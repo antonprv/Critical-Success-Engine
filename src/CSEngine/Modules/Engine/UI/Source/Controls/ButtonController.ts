@@ -12,7 +12,7 @@ export interface FButtonOptions extends FControlOptions {
 export type FButtonEvents = { press: []; release: []; click: []; };
 
 /** Push button: pressed while the mouse button or Space is held, clicked on release over the button. */
-export class ButtonController extends CSControlBase<FButtonEvents> {
+export class CSButtonController extends CSControlBase<FButtonEvents> {
 	public Label: string;
 	public IsDefault: boolean;
 
@@ -69,4 +69,4 @@ export type { FButtonEvents as ButtonEvents };
 /** @deprecated Use FButtonOptions. */
 export type { FButtonOptions as ButtonOptions };
 
-export { ButtonController as CSButtonController };
+export { CSButtonController as ButtonController };

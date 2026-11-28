@@ -21,7 +21,7 @@ export type FJoystickEvents = {
  * A virtual stick (touch controls): the knob follows the finger within its radius; X and Y go -1..1 past a dead zone in
  * the middle. Let go, it springs back to the middle (Returning is set for the animation).
  */
-export class JoystickController extends CSControlBase<FJoystickEvents> {
+export class CSJoystickController extends CSControlBase<FJoystickEvents> {
 	public DeadZone: number;
 	private _radius: number;
 	private _active = false;
@@ -97,4 +97,4 @@ export type { FJoystickEvents as JoystickEvents };
 /** @deprecated Use FJoystickOptions. */
 export type { FJoystickOptions as JoystickOptions };
 
-export { JoystickController as CSJoystickController };
+export { CSJoystickController as JoystickController };

@@ -8,7 +8,7 @@ export interface FLabelOptions extends FControlOptions {
 }
 
 /** A label's live state: scripts change its text (Label) and visibility like any widget's. */
-export class LabelController extends CSControlBase<Record<string, unknown[]>> {
+export class CSLabelController extends CSControlBase<Record<string, unknown[]>> {
 	public Label: string;
 
 	public constructor(options: FLabelOptions = {}) {
@@ -20,4 +20,4 @@ export class LabelController extends CSControlBase<Record<string, unknown[]>> {
 /** @deprecated Use FLabelOptions. */
 export type { FLabelOptions as LabelOptions };
 
-export { LabelController as CSLabelController };
+export { CSLabelController as LabelController };

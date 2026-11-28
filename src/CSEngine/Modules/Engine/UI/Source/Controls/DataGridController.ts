@@ -106,7 +106,7 @@ export function ParseTsv(text: string): string[][] {
  * errors...), copy and paste of blocks (tab-separated, as Excel), and only the rows on screen drawn. It only draws and
  * reports: what an edit does to the data is up to whoever listens.
  */
-export class DataGridController extends CSControlBase<FDataGridEvents> {
+export class CSDataGridController extends CSControlBase<FDataGridEvents> {
 	public Columns: FDataGridColumn[];
 	public Rows: FDataGridRow[];
 	public readonly RowHeight: number;
@@ -376,4 +376,4 @@ export type { FDataGridRow as DataGridRow };
 /** @deprecated Use ESortOrder. */
 export { ESortOrder as SortOrder };
 
-export { DataGridController as CSDataGridController };
+export { CSDataGridController as DataGridController };

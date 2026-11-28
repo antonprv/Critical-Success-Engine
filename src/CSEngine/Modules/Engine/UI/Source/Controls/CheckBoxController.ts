@@ -19,7 +19,7 @@ export interface FCheckBoxOptions extends FControlOptions {
 
 export type FCheckBoxEvents = { change: [state: ECheckState, previous: ECheckState]; };
 
-export class CheckBoxController extends CSControlBase<FCheckBoxEvents> {
+export class CSCheckBoxController extends CSControlBase<FCheckBoxEvents> {
 	public Label: string;
 	public ThreeState: boolean;
 
@@ -66,4 +66,4 @@ export type { FCheckBoxOptions as CheckBoxOptions };
 /** @deprecated Use ECheckState. */
 export { ECheckState as CheckState };
 
-export { CheckBoxController as CSCheckBoxController };
+export { CSCheckBoxController as CheckBoxController };

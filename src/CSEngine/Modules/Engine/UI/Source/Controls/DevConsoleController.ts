@@ -29,7 +29,7 @@ export type FDevConsoleEvents = FControlEvents & {
  * for an empty line), the one picked, the log and how far it is scrolled. The
  * page's console fills the log and the mode and answers the completions.
  */
-export class DevConsoleController extends CSControlBase<FDevConsoleEvents> {
+export class CSDevConsoleController extends CSControlBase<FDevConsoleEvents> {
 	public Mode: FDevConsoleMode = "closed";
 
 	/** The log, oldest first, each line in its color. */
@@ -200,4 +200,4 @@ export type { FDevConsoleCompletion as DevConsoleCompletion };
 /** @deprecated Use FDevConsoleMode. */
 export type { FDevConsoleMode as DevConsoleMode };
 
-export { DevConsoleController as CSDevConsoleController };
+export { CSDevConsoleController as DevConsoleController };
