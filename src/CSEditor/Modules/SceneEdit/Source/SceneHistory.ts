@@ -3,11 +3,11 @@
 
 import type { Json } from "../../Inspector/Source/Expose";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import type { FTextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, FTextEntity } from "./SceneText";
 
-export interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
+export interface HierarchyPose { Position?: NonNullable<FTextEntity["Position"]>; Rotation?: NonNullable<FTextEntity["Rotation"]>; Parent?: string; }
 
-function RemoveAdded(entity: TextEntity, component: FTextComponent): boolean {
+function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
 	for (let index = entity.Components.length - 1; index >= 0; index--) {
 		const current = entity.Components[index];
 		if (current?.Type === component.Type && current.Kind === component.Kind) {
@@ -53,11 +53,11 @@ export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit;
 	After: string;
 } | {
 	Kind: "delete";
-	Entity: TextEntity;
+	Entity: FTextEntity;
 	Index: number;
 } | {
 	Kind: "spawn";
-	Entity: TextEntity;
+	Entity: FTextEntity;
 	Index: number;
 	Previous: string;
 } | {
@@ -79,7 +79,7 @@ export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit;
 };
 
 /** Applies a recorded change and returns the selection after it succeeds. */
-export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forward: boolean): string | undefined {
+export function ApplyHistoryStep(entities: FTextEntity[], step: HistoryStep, forward: boolean): string | undefined {
 	if (step.Kind === "rename") {
 		const current = forward ? step.Before : step.After;
 		const next = forward ? step.After : step.Before;
@@ -99,7 +99,7 @@ export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forw
 		return step.Name;
 	}
 	if (step.Kind === "delete" || step.Kind === "spawn") {
-		const copy = JSON.parse(JSON.stringify(step.Entity)) as TextEntity;
+		const copy = JSON.parse(JSON.stringify(step.Entity)) as FTextEntity;
 		const removing = step.Kind === "delete" ? forward : !forward;
 		if (removing) {
 			const index = entities.findIndex((entry) => entry.Name === step.Entity.Name);

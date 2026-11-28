@@ -5,7 +5,7 @@ import type { Json } from "../../Inspector/Source/Expose";
 import { AddComponent, type ComponentKind } from "./Components";
 import type { InspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
-import type { FTextComponent, TextEntity, TextScene } from "./SceneText";
+import type { FTextComponent, FTextEntity, TextScene } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
@@ -15,7 +15,7 @@ import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects
 export class CSSceneComponentEdits {
 	public constructor(
 		private readonly _scene: TextScene,
-		private readonly _selected: () => TextEntity | undefined,
+		private readonly _selected: () => FTextEntity | undefined,
 		private readonly _rows: () => InspectorRow[],
 		private readonly _history: CSSceneHistory,
 	) {}

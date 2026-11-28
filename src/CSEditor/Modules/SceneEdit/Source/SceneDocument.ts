@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { TextEntity } from "./SceneText";
+import type { FTextEntity } from "./SceneText";
 
-export interface SceneFile { Path: string; Text: string; Entities: TextEntity[]; Preview?: string; }
+export interface SceneFile { Path: string; Text: string; Entities: FTextEntity[]; Preview?: string; }
 
 /** The active scene's disk identity, source version and last saved editor state. */
 export class CSSceneDocument {
@@ -18,9 +18,9 @@ export class CSSceneDocument {
 		this._saved = State(file.Entities);
 	}
 
-	public Changed(entities: readonly TextEntity[]): boolean { return State(entities) !== this._saved; }
+	public Changed(entities: readonly FTextEntity[]): boolean { return State(entities) !== this._saved; }
 
-	public async Save(entities: readonly TextEntity[]): Promise<string> {
+	public async Save(entities: readonly FTextEntity[]): Promise<string> {
 		if (this._saving) return "The scene is still saving.";
 		this._saving = true;
 		const snapshot = JSON.stringify(entities);

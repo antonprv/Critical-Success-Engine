@@ -13,7 +13,7 @@ export interface FTextComponent {
 	PreviewBasis?: 1 | 2;
 }
 
-export interface TextEntity {
+export interface FTextEntity {
 	/** Originates from a map document with explicit render component data. */
 	bMapEntity?: boolean;
 	/** Scene helper that supplies runtime components outside the literal list. */
@@ -37,7 +37,7 @@ export interface TextEntity {
 }
 
 export interface TextScene {
-	Entities: TextEntity[];
+	Entities: FTextEntity[];
 }
 
 export interface SceneRead {
@@ -50,7 +50,7 @@ export interface SceneRead {
  * error and is not rewritten.
  */
 export function ReadScene(text: string): SceneRead {
-	const entities: TextEntity[] = [];
+	const entities: FTextEntity[] = [];
 	const calls = text.matchAll(/\b(Ent|Comp|CSharp)\s*\(/g);
 	const tokens = [...calls];
 	if (tokens.length === 0) return { Error: "No Ent call was found." };
@@ -106,7 +106,7 @@ export function WriteScene(scene: TextScene): string {
 	}).join("\n");
 }
 
-function Place(entity: TextEntity): string {
+function Place(entity: FTextEntity): string {
 	const fields: string[] = [];
 	if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
 	if (entity.Rotation) fields.push(`rotation: [${entity.Rotation.join(", ")}]`);
@@ -255,7 +255,7 @@ function StringLiteral(text: string): string | null {
 	}
 }
 
-function ReadEnt(body: string): TextEntity | string {
+function ReadEnt(body: string): FTextEntity | string {
 	const name = ReadString(body, 0);
 	if (!name) return "An Ent call has no name.";
 	const list = body.slice(name.Next).match(/\[(.*)\]/s);
@@ -321,3 +321,6 @@ function ReadObject(text: string): Record<string, Json> | null {
 
 /** @deprecated Use FTextComponent. */
 export type { FTextComponent as TextComponent };
+
+/** @deprecated Use FTextEntity. */
+export type { FTextEntity as TextEntity };

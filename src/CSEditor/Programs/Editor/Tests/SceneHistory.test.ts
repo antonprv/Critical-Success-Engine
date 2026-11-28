@@ -4,7 +4,7 @@
 import { expect, it } from "vitest";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ApplyHistoryStep } from "../../../Modules/SceneEdit/Source/SceneHistory";
-import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+import type { FTextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 
 it("replays a captured deletion and restores the selection", () => {
 	const original = new CSSceneEditorSession('Ent("First", [])\nEnt("Second", [])');
@@ -29,8 +29,8 @@ it("treats the empty selection after replaying the final deletion as success", (
 });
 
 it("replays saved rename, hierarchy and transform commands", () => {
-	const parent: TextEntity = { Name: "Parent", Components: [] };
-	const child: TextEntity = { Name: "Child", Parent: "Parent", Position: [1, 2, 3], Components: [] };
+	const parent: FTextEntity = { Name: "Parent", Components: [] };
+	const child: FTextEntity = { Name: "Child", Parent: "Parent", Position: [1, 2, 3], Components: [] };
 	const scene = [parent, child];
 	expect(ApplyHistoryStep(scene, { Kind: "rename", Before: "Parent", After: "New" }, true)).toBe("New");
 	expect(child.Parent).toBe("New");
@@ -51,7 +51,10 @@ it("replays saved rename, hierarchy and transform commands", () => {
 it("applies component removal after a reorder and refuses stale history", () => {
 	const component = { Kind: "comp" as const, Type: "MeshRenderer", Props: {} };
 	const other = { Kind: "comp" as const, Type: "FixedCamera", Props: {} };
-	const entity: TextEntity = { Name: "Lamp", Components: [other, component] };
+	const entity: FTextEntity = {
+		Name: "Lamp",
+		Components: [other, component],
+	};
 	const scene = [entity];
 	const removal = { Kind: "remove" as const, Name: "Lamp", Index: 0, Component: component };
 	expect(ApplyHistoryStep(scene, removal, true)).toBe("Lamp");

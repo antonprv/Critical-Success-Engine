@@ -3,7 +3,7 @@
 
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
-import type { TextEntity } from "./SceneText";
+import type { FTextEntity } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import {
@@ -34,7 +34,7 @@ export interface InspectorSource {
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
 export function BuildInspectorRows(
-	entity: TextEntity,
+	entity: FTextEntity,
 	types: ReadonlyMap<string, InspectorSource>,
 	typescript: string,
 	csharp: string,

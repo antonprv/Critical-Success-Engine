@@ -5,7 +5,7 @@ import ts from "typescript";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import { EditorModelUrl } from "./EditorModel";
-import type { FTextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, FTextEntity } from "./SceneText";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import {
@@ -13,11 +13,11 @@ import {
 	LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
-interface Entry { Call: ts.CallExpression; Entity: TextEntity; Components: ts.CallExpression[]; Blender: boolean; }
+interface Entry { Call: ts.CallExpression; Entity: FTextEntity; Components: ts.CallExpression[]; Blender: boolean; }
 interface Change { Start: number; End: number; Text: string; }
 
 /** Static scene data for inspection. No project code is executed. */
-export function ReadSceneSource(text: string): { Entities: TextEntity[]; } | { Error: string; } {
+export function ReadSceneSource(text: string): { Entities: FTextEntity[]; } | { Error: string; } {
 	try { return { Entities: Entries(text).map((entry) => entry.Entity) }; }
 	catch (error) { return { Error: (error as Error).message }; }
 }
@@ -58,7 +58,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 		if (!Array.isArray(current) || current.length < entries.length) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
 		const changes: Change[] = [];
 		for (const [index, entry] of entries.entries()) {
-			const next = current[index] as TextEntity;
+			const next = current[index] as FTextEntity;
 			const before = entry.Entity;
 			if (next?.Parent) throw new Error("Scene hierarchy is available in the editor session only.");
 			if (!next || next.Name !== before.Name || next.LocalId !== before.LocalId || !Array.isArray(next.Components)
@@ -111,7 +111,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 
 /** Appends a literal model to one unambiguous scene. */
 function AppendModel(text: string, value: unknown): string {
-	const entity = value as TextEntity;
+	const entity = value as FTextEntity;
 	if (!entity || typeof entity.Name !== "string" || !entity.Name.trim() || entity.Parent || entity.LocalId || entity.Pending || entity.Size || entity.Color
 		|| (entity.Rotation && !IsUnitQuaternion(entity.Rotation))
 		|| !Triple(entity.Position) || !Array.isArray(entity.Components) || entity.Components.length !== 1) throw new Error("That model cannot be added safely. Edit the scene in Code.");
@@ -295,7 +295,7 @@ function Entries(text: string): Entry[] {
 	return entries;
 }
 
-function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", entity: TextEntity): Json {
+function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", entity: FTextEntity): Json {
 	switch (key) {
 		case "Position": return LegacyToBlenderVector(entity.Position!);
 		case "Rotation": return LegacyToBlenderRotation(entity.Rotation!);

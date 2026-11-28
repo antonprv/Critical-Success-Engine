@@ -7,7 +7,7 @@ import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/En
 import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ScaledViewportShape, type FViewportShape, type FViewportMark } from "./EditorViewport";
-import type { FTextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, FTextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 function verticesColor(value: unknown): [number, number, number] | undefined {
@@ -71,7 +71,7 @@ function PhysicsShape(value: unknown, basis: number): FViewportShape | undefined
 	return undefined;
 }
 
-function CollisionOverlay(entity: TextEntity, basis: number): FViewportShape | undefined {
+function CollisionOverlay(entity: FTextEntity, basis: number): FViewportShape | undefined {
 	const body = entity.Components.find(IsCollisionBody);
 	if (!body || body.Props.ShowCollision !== true) return undefined;
 	if (body.Props.CollisionMode === "Convex") {
@@ -87,7 +87,7 @@ function CollisionOverlay(entity: TextEntity, basis: number): FViewportShape | u
 }
 
 /** Top-view marks in viewport axes. Renderable map entities default to the runtime origin. */
-export function BuildViewportMarks(entities: readonly TextEntity[]): FViewportMark[] {
+export function BuildViewportMarks(entities: readonly FTextEntity[]): FViewportMark[] {
 	const marks: FViewportMark[] = [];
 	for (const entity of entities) {
 		if (!entity.Position && !entity.bMapEntity) continue;

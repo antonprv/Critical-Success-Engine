@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import { CSSceneTransformEdits } from "../../../Modules/SceneEdit/Source/SceneTransformEdits";
-import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+import type { FTextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { DegreesFromQuaternion, QuaternionFromDegrees } from "../../../Modules/SceneEdit/Source/Orientation";
 
@@ -184,7 +184,7 @@ it("preserves other source expressions when resetting a computed rotation", () =
 });
 
 it("rejects stale direct inspector coordinates and non-finite numeric input", () => {
-	let selected: TextEntity | undefined = undefined;
+	let selected: FTextEntity | undefined = undefined;
 	const history = new CSSceneHistory(() => true);
 	const edits = new CSSceneTransformEdits({ Entities: [] }, history, () => selected, () => [], () => {}, () => {});
 	expect(edits.EditPosition("Position", "Transform.Position/0", "1")).toContain("not on");

@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import type { InspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
 import { CSSceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
 import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
-import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+import type { FTextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 it("preserves redo on unchanged and rejected component edits", () => {
@@ -50,7 +50,7 @@ it("edits nested lists reached through both object properties and array indices"
 });
 
 it("rejects stale or read-only rows without recording a change", () => {
-	const entity: TextEntity = {
+	const entity: FTextEntity = {
 		Name: "Lamp",
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: ["lamp"], Empty: null } }],
 	};
@@ -84,7 +84,7 @@ it("rejects stale or read-only rows without recording a change", () => {
 it("rejects an uncopyable sparse list item without changing history", () => {
 	const list = ["lamp"];
 	list.length = 2;
-	const entity: TextEntity = {
+	const entity: FTextEntity = {
 		Name: "Lamp",
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: list } }],
 	};

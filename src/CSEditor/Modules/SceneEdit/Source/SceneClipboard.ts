@@ -2,17 +2,17 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSSceneHistory } from "./SceneHistory";
-import type { TextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
 /** Copies scene entities and inserts copies as undoable spawns. */
 export class CSSceneClipboard {
-	private _clip: TextEntity | null = null;
+	private _clip: FTextEntity | null = null;
 
 	public constructor(
 		private readonly _scene: TextScene,
 		private readonly _history: CSSceneHistory,
-		private readonly _entity: () => TextEntity | undefined,
+		private readonly _entity: () => FTextEntity | undefined,
 		private readonly _selected: () => string,
 		private readonly _select: (name: string) => void,
 	) {}
@@ -25,7 +25,7 @@ export class CSSceneClipboard {
 	public Copy(): string {
 		const entity = this._entity();
 		if (!entity) return "Select an entity first.";
-		this._clip = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		this._clip = JSON.parse(JSON.stringify(entity)) as FTextEntity;
 		if (entity.Parent) {
 			const pose = SceneWorldPose(this._scene.Entities, entity);
 			delete this._clip.Parent;
@@ -42,7 +42,7 @@ export class CSSceneClipboard {
 	/** Inserts the copied entity after the selection, one unit further on X. */
 	public Paste(): string {
 		if (!this._clip) return "Copy an entity first.";
-		const copy = JSON.parse(JSON.stringify(this._clip)) as TextEntity;
+		const copy = JSON.parse(JSON.stringify(this._clip)) as FTextEntity;
 		copy.Name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), copy.Name);
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const selected = this._scene.Entities.findIndex((entry) => entry.Name === this._selected());
@@ -51,7 +51,7 @@ export class CSSceneClipboard {
 		this._scene.Entities.splice(index, 0, copy);
 		this._history.Record({
 			Kind: "spawn",
-			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
+			Entity: JSON.parse(JSON.stringify(copy)) as FTextEntity,
 			Index: index,
 			Previous: previous,
 		});
@@ -63,7 +63,7 @@ export class CSSceneClipboard {
 	public Duplicate(): string {
 		const entity = this._entity();
 		if (!entity) return "Select an entity first.";
-		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		const copy = JSON.parse(JSON.stringify(entity)) as FTextEntity;
 		copy.Name = NextCopyName(this._scene.Entities.map((entry) => entry.Name), entity.Name);
 		delete copy.LocalId;
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
@@ -71,7 +71,7 @@ export class CSSceneClipboard {
 		this._scene.Entities.splice(index, 0, copy);
 		this._history.Record({
 			Kind: "spawn",
-			Entity: JSON.parse(JSON.stringify(copy)) as TextEntity,
+			Entity: JSON.parse(JSON.stringify(copy)) as FTextEntity,
 			Index: index,
 			Previous: entity.Name,
 		});

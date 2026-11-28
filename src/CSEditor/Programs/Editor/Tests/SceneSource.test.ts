@@ -3,10 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
-import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
+import type { FTextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
-function Read(text: string): TextEntity[] {
+function Read(text: string): FTextEntity[] {
 	const result = ReadSceneSource(text);
 	if ("Error" in result) throw new Error(result.Error);
 	return result.Entities;

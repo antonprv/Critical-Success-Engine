@@ -6,7 +6,7 @@ import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { InspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { HierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
-import type { TextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
 import {
@@ -21,7 +21,7 @@ export class CSSceneTransformEdits {
 	public constructor(
 		private readonly _scene: TextScene,
 		private readonly _history: CSSceneHistory,
-		private readonly _entity: () => TextEntity | undefined,
+		private readonly _entity: () => FTextEntity | undefined,
 		private readonly _rows: () => InspectorRow[],
 		private readonly _select: (name: string) => void,
 		private readonly _apply: (step: HistoryStep) => void,

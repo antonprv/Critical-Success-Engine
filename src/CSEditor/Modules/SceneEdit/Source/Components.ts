@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FTextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, FTextEntity } from "./SceneText";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export interface ComponentKind {
@@ -41,11 +41,11 @@ export function ComponentCatalog(typescript: string, csharp: string): ComponentK
 }
 
 export type AddResult =
-	| { Entity: TextEntity; Error?: never }
+	| { Entity: FTextEntity; Error?: never }
 	| { Entity?: never; Error: string };
 
 /** Adds a catalog component to an entity. A name that is not in the catalog is refused. */
-export function AddComponent(entity: TextEntity, catalog: readonly ComponentKind[], name: string): AddResult {
+export function AddComponent(entity: FTextEntity, catalog: readonly ComponentKind[], name: string): AddResult {
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
 	const component: FTextComponent = {

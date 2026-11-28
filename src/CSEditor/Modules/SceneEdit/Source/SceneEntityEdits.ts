@@ -7,7 +7,7 @@ import { EntityPreset, type EEntityPreset } from "./EntityPresets";
 import { EditorModelUrl } from "./EditorModel";
 import { NextFreeName } from "./SceneClipboard";
 import type { CSSceneHistory } from "./SceneHistory";
-import type { TextEntity, TextScene } from "./SceneText";
+import type { FTextEntity, TextScene } from "./SceneText";
 
 /** Applies structural edits to the open scene and records them for undo. */
 export class CSSceneEntityEdits {
@@ -24,7 +24,7 @@ export class CSSceneEntityEdits {
 		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), seed.Name);
 		const index = this._scene.Entities.length;
 		const place: [number, number, number] = [index, 0, 0];
-		const entity: TextEntity = {
+		const entity: FTextEntity = {
 			Name: name, Position: place, Components: seed.Components,
 			...(mapEntity ? { bMapEntity: true } : {}),
 		};
@@ -47,10 +47,10 @@ export class CSSceneEntityEdits {
 		const stem = filename.replace(/\.(gltf|glb)$/i, "");
 		if (!stem.trim() || !EditorModelUrl(root, filename)) return "Choose a model in Content.";
 		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), stem);
-		const entity: TextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: ERendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
+		const entity: FTextEntity = { Name: name, Position: [0, 0, 0], Components: [{ Kind: "comp", Type: "MeshRenderer", Props: { Mesh: { shape: ERendMesh.Gltf, rootUrl: root, sceneFilename: filename } } }] };
 		const index = this._scene.Entities.length;
 		this._scene.Entities.push(entity);
-		this._history.Record({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as TextEntity, Index: index, Previous: this._selected() });
+		this._history.Record({ Kind: "spawn", Entity: JSON.parse(JSON.stringify(entity)) as FTextEntity, Index: index, Previous: this._selected() });
 		this._select(name);
 		return `${name} added`;
 	}
@@ -61,7 +61,7 @@ export class CSSceneEntityEdits {
 		const entity = this._scene.Entities[index];
 		if (!entity) return "Select an entity first.";
 		if (this._scene.Entities.some((row) => row.Parent === entity.Name)) return "Move the children before deleting their parent.";
-		const copy = JSON.parse(JSON.stringify(entity)) as TextEntity;
+		const copy = JSON.parse(JSON.stringify(entity)) as FTextEntity;
 		this._scene.Entities.splice(index, 1);
 		this._history.Record({ Kind: "delete", Entity: copy, Index: index });
 		this._select(this._scene.Entities[Math.min(index, this._scene.Entities.length - 1)]?.Name ?? "");

@@ -7,7 +7,7 @@ import {
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import type { Json } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
-import type { FTextComponent, TextEntity } from "./SceneText";
+import type { FTextComponent, FTextEntity } from "./SceneText";
 
 export function IsMapPath(path: string): boolean {
 	return path.startsWith("Content/") && /\.csemap$/i.test(path);
@@ -39,7 +39,7 @@ function WriteScale(scale: [number, number, number] | undefined, native: boolean
 }
 
 /** Projects the map into the existing inspector and viewport scene model. */
-export function ReadMapSceneSource(text: string): { Entities: TextEntity[] } | { Error: string } {
+export function ReadMapSceneSource(text: string): { Entities: FTextEntity[] } | { Error: string } {
 	try {
 		const map = ReadMapDocument(text);
 		const basis = map.coordinateVersion ?? 1;
@@ -85,7 +85,7 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 		const byId = new Map(map.entities.map((entity) => [entity.localEntityId, entity]));
 		const byName = new Map(map.entities.map((entity) => [entity.name, entity]));
 		const used = new Set(byId.keys());
-		const entities = (current as TextEntity[]).map((entity) => {
+		const entities = (current as FTextEntity[]).map((entity) => {
 			if (!entity || !Array.isArray(entity.Components) || typeof entity.Name !== "string"
 				|| entity.Parent || entity.Helper || entity.Pending || entity.Size || entity.Color) {
 				throw new Error("A scene entity contains fields that cannot be saved to a map.");

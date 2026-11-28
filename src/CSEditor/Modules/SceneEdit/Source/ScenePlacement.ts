@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { TextEntity } from "./SceneText";
+import type { FTextEntity } from "./SceneText";
 
 /** Address context of the placed copy opened by the editor. */
 export class CSScenePlacement {
@@ -44,7 +44,7 @@ export { CSScenePlacement as ScenePlacement };
  * Assigns an explicit id when this entity is placed in a world.
  * An entity that already has one keeps it. This does not run on ordinary load.
  */
-export function AssignLocalId(entities: readonly TextEntity[], entity: TextEntity | undefined, localId: string): string {
+export function AssignLocalId(entities: readonly FTextEntity[], entity: FTextEntity | undefined, localId: string): string {
 	if (!entity) return "Select an entity first.";
 	if (entity.LocalId) return entity.LocalId;
 	if (!localId || localId.trim() !== localId) return "That address needs an explicit id.";

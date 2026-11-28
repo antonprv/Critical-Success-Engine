@@ -3,7 +3,7 @@
 
 import type { EEntityPreset } from "./EntityPresets";
 import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
-import { ReadScene, WriteScene, type TextEntity, type TextScene } from "./SceneText";
+import { ReadScene, WriteScene, type FTextEntity, type TextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
 import { CSSceneComponentEdits } from "./SceneComponentEdits";
@@ -329,7 +329,7 @@ this._clipboard = new CSSceneClipboard(
 		return true;
 	}
 
-	private EntityInternal(): TextEntity | undefined {
+	private EntityInternal(): FTextEntity | undefined {
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
