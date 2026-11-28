@@ -16,7 +16,7 @@ export interface IEditorPluginHost {
 }
 
 /** An editor-only plugin. Game builds do not load these modules yet. */
-export interface EditorPlugin {
+export interface IEditorPlugin {
 	Id: string;
 	Label: string;
 	EnabledByDefault: boolean;
@@ -31,3 +31,6 @@ export type { FPluginTab as PluginTab };
 
 /** @deprecated Use IEditorPluginHost. */
 export type { IEditorPluginHost as EditorPluginHost };
+
+/** @deprecated Use IEditorPlugin. */
+export type { IEditorPlugin as EditorPlugin };

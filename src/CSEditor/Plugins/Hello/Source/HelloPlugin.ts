@@ -1,12 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { IEditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 
 const TabId = "hello";
 
 /** Sample plugin: a live project plugin with an independent palette shortcut. */
-export const HelloPlugin: EditorPlugin = {
+export const HelloPlugin: IEditorPlugin = {
 	Id: "Hello",
 	Label: "Hello",
 	EnabledByDefault: true,

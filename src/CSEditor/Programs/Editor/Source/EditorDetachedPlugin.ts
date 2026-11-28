@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSUiDocument } from "@cse/ui";
-import type { EditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { IEditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 
 /** Runs a plugin with a host that supplies content for a detached tool window. */
 export function OpenDetachedPlugin(
-	plugin: EditorPlugin,
+	plugin: IEditorPlugin,
 	open: (text: string) => CSUiDocument | null,
 	status: (text: string) => void,
 ): void {

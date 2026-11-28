@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
+import type { IEditorPlugin, IEditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 
 /** Tracks attached plugins and applies their lifecycle in catalog order. */
 export class CSEditorPluginLifecycle {
 	private readonly _loaded = new Set<string>();
 
 	public constructor(
-		private readonly _catalog: readonly EditorPlugin[],
+		private readonly _catalog: readonly IEditorPlugin[],
 		private readonly _host: (id: string) => IEditorPluginHost,
 	) {}
 
