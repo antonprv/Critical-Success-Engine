@@ -1,4 +1,4 @@
-import { IsCurrentLighting, type BakedLightingManifest } from "./Index.ts";
+import { IsCurrentLighting, type FBakedLightingManifest } from "./Index.ts";
 
 const Ktx2Identifier = [
 	0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -6,8 +6,8 @@ const Ktx2Identifier = [
 
 /** Returns a complete set of verified payloads, ready for the KTX2 decoder. */
 export async function LoadBakedLightingTextures(
-	manifest: BakedLightingManifest,
-	expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+	manifest: FBakedLightingManifest,
+	expected: Pick<FBakedLightingManifest, "solver" | "quality" | "hashes">,
 	manifestUrl: URL,
 	signal?: AbortSignal,
 ): Promise<ReadonlyMap<string, ArrayBuffer>> {

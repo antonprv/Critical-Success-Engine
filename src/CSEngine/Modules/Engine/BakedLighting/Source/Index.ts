@@ -1,10 +1,10 @@
-export type LightingQuality = "Preview" | "Test" | "Production";
+export type FLightingQuality = "Preview" | "Test" | "Production";
 export const LightingInputs = [
 	"geometry", "materials", "lights", "uv", "settings",
 ] as const;
-export type LightingHashes = Readonly<Record<typeof LightingInputs[number], string>>;
+export type FLightingHashes = Readonly<Record<typeof LightingInputs[number], string>>;
 
-export interface BakedProbeField {
+export interface FBakedProbeField {
 	readonly path: string;
 	readonly size: readonly [number, number, number];
 	readonly origin: readonly [number, number, number];
@@ -14,12 +14,12 @@ export interface BakedProbeField {
 	readonly depth?: { readonly path: string; readonly far: number; };
 }
 
-export interface BakedLightingManifest {
-	readonly probeField?: BakedProbeField;
+export interface FBakedLightingManifest {
+	readonly probeField?: FBakedProbeField;
 	readonly version: 1;
 	readonly solver: string;
-	readonly quality: LightingQuality;
-	readonly hashes: LightingHashes;
+	readonly quality: FLightingQuality;
+	readonly hashes: FLightingHashes;
 	readonly coverage: number;
 	readonly complete: boolean;
 	readonly textures: readonly { path: string; hash: string; }[];
@@ -47,7 +47,7 @@ function ProbeTriple( value: unknown, valid: ( n: number ) => boolean ) {
 	return Object.freeze( [value[0], value[1], value[2]] as [number, number, number] );
 }
 
-function ReadProbeField( value: unknown, paths: ReadonlySet<string> ): BakedProbeField {
+function ReadProbeField( value: unknown, paths: ReadonlySet<string> ): FBakedProbeField {
 	const { path, size, origin, spacing, band, signedRange, depth } = RecordOf( value );
 	if ( typeof path !== "string" || !paths.has( path ) || (band !== 1 && band !== 2)
 		|| typeof signedRange !== "number" || !Number.isFinite( signedRange ) || signedRange <= 0 ) {
@@ -69,7 +69,7 @@ function ReadProbeField( value: unknown, paths: ReadonlySet<string> ): BakedProb
 }
 
 /** Reads the metadata of a generated .cselight file. */
-export function ReadBakedLightingManifest( text: string ): BakedLightingManifest {
+export function ReadBakedLightingManifest( text: string ): FBakedLightingManifest {
 	const { version, solver, quality, hashes, coverage, complete, textures, probeField } =
 		RecordOf( JSON.parse( text ) );
 	if ( version !== 1 || typeof solver !== "string" || !solver.trim()
@@ -106,8 +106,8 @@ export function ReadBakedLightingManifest( text: string ): BakedLightingManifest
 
 /** Checks metadata compatibility before any texture is loaded. */
 export function IsCurrentLighting(
-	bake: BakedLightingManifest,
-	expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+	bake: FBakedLightingManifest,
+	expected: Pick<FBakedLightingManifest, "solver" | "quality" | "hashes">,
 ): boolean {
 	return bake.complete && bake.solver === expected.solver
 		&& bake.quality === expected.quality
@@ -116,3 +116,12 @@ export function IsCurrentLighting(
 export { LoadBakedLightingTextures } from "./LoadTextures.ts";
 export { DecodeBakedLightingTextures } from "./DecodeTextures.ts";
 export { ApplyBakedSurfaceLightmap, ApplyCompiledMapLightmap } from "./SurfaceLightmap.ts";
+
+/** @deprecated Use FLightingQuality. */
+export type { FLightingQuality as LightingQuality };
+/** @deprecated Use FLightingHashes. */
+export type { FLightingHashes as LightingHashes };
+/** @deprecated Use FBakedProbeField. */
+export type { FBakedProbeField as BakedProbeField };
+/** @deprecated Use FBakedLightingManifest. */
+export type { FBakedLightingManifest as BakedLightingManifest };

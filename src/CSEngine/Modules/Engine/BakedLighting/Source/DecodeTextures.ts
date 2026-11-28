@@ -1,5 +1,5 @@
 import { LoadBakedLightingTextures } from "./LoadTextures.ts";
-import type { BakedLightingManifest } from "./Index.ts";
+import type { FBakedLightingManifest } from "./Index.ts";
 
 interface DisposableTexture {
 	dispose(): void;
@@ -11,8 +11,8 @@ export async function DecodeBakedLightingTextures<T extends DisposableTexture>(
 		parse( bytes: ArrayBuffer, ready: ( texture: T ) => void,
 			failed: ( error: unknown ) => void ): unknown;
 	},
-	manifest: BakedLightingManifest,
-	expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+	manifest: FBakedLightingManifest,
+	expected: Pick<FBakedLightingManifest, "solver" | "quality" | "hashes">,
 	manifestUrl: URL,
 	signal?: AbortSignal,
 ): Promise<ReadonlyMap<string, T>> {

@@ -2,7 +2,7 @@ import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector3, type
 import type { CsModels } from "../../CSRender/Source/CsModels";
 import {
 	DecodeBakedLightingTextures, ReadBakedLightingManifest,
-	type BakedLightingManifest,
+	type FBakedLightingManifest,
 } from "./Index.ts";
 
 async function ReadManifest( url: URL, signal: AbortSignal ) {
@@ -26,7 +26,7 @@ export const Part = {
 	async LoadSurface(
 		models: CsModels,
 		manifestUrl: URL,
-		expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+		expected: Pick<FBakedLightingManifest, "solver" | "quality" | "hashes">,
 		path: string,
 		signal: AbortSignal,
 	) {
@@ -45,7 +45,7 @@ export const Part = {
 	},
 	async LoadProbeField(
 		models: Pick<CsModels, "Ktx2Decoder">, manifestUrl: URL,
-		expected: Pick<BakedLightingManifest, "solver" | "quality" | "hashes">,
+		expected: Pick<FBakedLightingManifest, "solver" | "quality" | "hashes">,
 		signal: AbortSignal,
 	) {
 		const manifest = await ReadManifest( manifestUrl, signal );
