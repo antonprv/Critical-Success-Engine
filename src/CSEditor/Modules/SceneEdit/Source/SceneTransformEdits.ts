@@ -5,7 +5,7 @@ import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { InspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import type { HierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
+import type { FHierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
 import type { FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
@@ -117,12 +117,12 @@ export class CSSceneTransformEdits {
 		const world = SceneWorldPose(this._scene.Entities, entity);
 		const basis = SceneWorldPose(this._scene.Entities, parent);
 		const inverse = basis.Rotation.Inverse();
-		const before: HierarchyPose = {
+		const before: FHierarchyPose = {
 			...(entity.Parent ? { Parent: entity.Parent } : {}),
 			...(entity.Position ? { Position: [...entity.Position] } : {}),
 			...(entity.Rotation ? { Rotation: [...entity.Rotation] } : {}),
 		};
-		const after: HierarchyPose = {
+		const after: FHierarchyPose = {
 			...(parent ? { Parent: parent.Name } : {}),
 			Position: inverse.Rotate(world.Position.Sub(basis.Position)).ToTuple(),
 			Rotation: inverse.Mul(world.Rotation).Normalized().ToTuple(),

@@ -5,7 +5,7 @@ import type { Json } from "../../Inspector/Source/Expose";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FTextComponent, FTextEntity } from "./SceneText";
 
-export interface HierarchyPose { Position?: NonNullable<FTextEntity["Position"]>; Rotation?: NonNullable<FTextEntity["Rotation"]>; Parent?: string; }
+export interface FHierarchyPose { Position?: NonNullable<FTextEntity["Position"]>; Rotation?: NonNullable<FTextEntity["Rotation"]>; Parent?: string; }
 
 function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
 	for (let index = entity.Components.length - 1; index >= 0; index--) {
@@ -18,7 +18,7 @@ function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
 	return false;
 }
 
-export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: HierarchyPose; After: HierarchyPose; } | {
+export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: FHierarchyPose; After: FHierarchyPose; } | {
 	Kind: "move";
 	Name: string;
 	X: number;
@@ -208,3 +208,6 @@ export class CSSceneHistory {
 
 /** @deprecated Use CSSceneHistory. */
 export { CSSceneHistory as SceneHistory };
+
+/** @deprecated Use FHierarchyPose. */
+export type { FHierarchyPose as HierarchyPose };
