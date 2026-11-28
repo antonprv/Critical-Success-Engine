@@ -3,7 +3,7 @@
 import { computed, defineComponent, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import { CodeFromLabel, EnglishKey } from "@cse/ui";
 import { PadAxes, PadButtons, type FActionDefinition } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
-import { InputMapsModel, type BindingRow, type InputDraft } from "../Source/InputMapsModel";
+import { CSInputMapsModel, type IBindingRow, type IInputDraft } from "../Source/InputMapsModel";
 import PreferenceText from "./PreferenceText.vue";
 import PreferenceButton from "./PreferenceButton.vue";
 import PreferenceToggle from "./PreferenceToggle.vue";
@@ -17,7 +17,7 @@ export default defineComponent({
 	props: { value: { type: String, default: "[]", ui: "Input documents" }, ready: { type: Boolean, default: false }, errors: { type: String, default: "" } },
 	emits: ["change", "message"],
 	setup(props, { emit }) {
-		const model = shallowRef(reactive(new InputMapsModel([])));
+		const model = shallowRef(reactive(new CSInputMapsModel([])));
 		const filter = ref(""); const eventFilter = ref("");
 		const renaming = ref("");
 		const rename = (action: FActionDefinition): void => {
@@ -30,12 +30,12 @@ export default defineComponent({
 				});
 			}
 		};
-		let recording: { action: FActionDefinition; row: BindingRow; } | null = null;
+		let recording: { action: FActionDefinition; row: IBindingRow; } | null = null;
 		let frame = 0;
 		const keys = new WeakMap<object, string>(); let nextKey = 0;
 		const key = (value: object): string => { let id = keys.get(value); if (!id) { id = String(++nextKey); keys.set(value, id); } return id; };
 		const cancel = (): void => { recording = null; if (frame) cancelAnimationFrame(frame); frame = 0; };
-		watch(() => props.value, (text) => { if (JSON.stringify(model.value.Files) === text) return; cancel(); model.value = reactive(new InputMapsModel(JSON.parse(text) as InputDraft[])); }, { immediate: true });
+		watch(() => props.value, (text) => { if (JSON.stringify(model.value.Files) === text) return; cancel(); model.value = reactive(new CSInputMapsModel(JSON.parse(text) as IInputDraft[])); }, { immediate: true });
 		const notify = (): void => emit("change", JSON.stringify(model.value.Files));
 		const edit = (change: () => void): void => { model.value.Change(change); notify(); };
 		const act = (change: () => void): void => { cancel(); change(); notify(); };
@@ -57,7 +57,7 @@ export default defineComponent({
 			}
 			return codes;
 		};
-		const record = (action: FActionDefinition, row: BindingRow): void => {
+		const record = (action: FActionDefinition, row: IBindingRow): void => {
 			cancel(); recording = { action, row }; say(`Press a key, mouse or gamepad button for ${action.Name}. Escape cancels.`);
 			const held = new Set(pressedPads());
 			const poll = (): void => {

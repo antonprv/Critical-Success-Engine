@@ -8,7 +8,7 @@ import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
 import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, PreferenceFile } from "./PreferencesData";
 import { FocusModal } from "./ModalFocus";
 import type { PluginPreference } from "./ProjectPlugins";
-import type { InputDraft } from "./InputMapsModel";
+import type { IInputDraft } from "./InputMapsModel";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { MapSettingsPath, ParseMapSettings, type FMapSettings } from "../../../../CSEngine/Core/Source/Engine/Projects/MapSettings";
 import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
@@ -200,7 +200,7 @@ export class Preferences {
 			this.SelectCategoryInternal(this.CategoriesInternal().SelectedItems[0]?.text ?? "");
 		});
 		this.Document.On("InputMaps", "change", (value) => {
-			for (const draft of JSON.parse(String(value)) as InputDraft[]) { const file = this._inputs.get(draft.Path); if (file) file.Value = draft.Value; }
+			for (const draft of JSON.parse(String(value)) as IInputDraft[]) { const file = this._inputs.get(draft.Path); if (file) file.Value = draft.Value; }
 			this.HostInternal("InputMaps").SetProp("value", String(value));
 			this.MarkInternal();
 		});

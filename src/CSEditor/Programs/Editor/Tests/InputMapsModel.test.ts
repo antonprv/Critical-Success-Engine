@@ -5,6 +5,12 @@ import { expect, it } from "vitest";
 import { BindingDevice, BindingOptions, Devices } from "../Source/InputBindingOptions";
 import { InputMapsModel, type InputDraft } from "../Source/InputMapsModel";
 
+it("uses the canonical input map constructor", async () => {
+	const api = await import("../Source/InputMapsModel");
+	expect(api.InputMapsModel).toBe(api.CSInputMapsModel);
+	expect(api.CSInputMapsModel.name).toBe("CSInputMapsModel");
+});
+
 function Files(): InputDraft[] {
 	return [{ Path: "Content/Input/Game.input.json", Value: {
 		FileVersion: 1, Name: "Game", DefaultMap: "Walk", ActionMaps: [{ Name: "Walk", Actions: [{ Name: "Jump", Label: "Jump", Category: "Movement", Default: { Keyboard: ["Space", "KeyJ"], Gamepad: "Pad:A" } }] }],
