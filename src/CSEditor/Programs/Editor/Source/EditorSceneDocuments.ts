@@ -6,7 +6,7 @@ import { OpenSceneDocument, CSSceneDocument, type SceneFile } from "../../../Mod
 type OpenSceneResult = Awaited<ReturnType<typeof OpenSceneDocument>>;
 
 /** Owns the active scene document and ignores superseded open operations. */
-export class EditorSceneDocuments {
+export class CSEditorSceneDocuments {
 	private _current: CSSceneDocument | null = null;
 	private _request = 0;
 
@@ -24,3 +24,6 @@ export class EditorSceneDocuments {
 		if (request === this._request) accept(result);
 	}
 }
+
+/** @deprecated Use CSEditorSceneDocuments. */
+export { CSEditorSceneDocuments as EditorSceneDocuments };

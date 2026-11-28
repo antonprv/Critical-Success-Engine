@@ -36,7 +36,7 @@ import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
-import { EditorSceneDocuments } from "./EditorSceneDocuments";
+import { CSEditorSceneDocuments } from "./EditorSceneDocuments";
 import { OpenSceneDocument, WriteMapPreview, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
@@ -134,7 +134,7 @@ export class EditorForm extends CSProgramForm {
 	private _browserMutationRevision = 0;
 	private _cameraRequest = 0;
 	private _snap = false;
-	private readonly _sceneDocuments = new EditorSceneDocuments();
+	private readonly _sceneDocuments = new CSEditorSceneDocuments();
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
