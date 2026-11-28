@@ -15,7 +15,7 @@ export interface IWindowChromeApi {
 
 export interface FWindowBounds { x: number; y: number; width: number;
 	height: number; }
-interface NativeWindow {
+interface IDesktopNativeWindow {
 	getBounds(): FWindowBounds;
 	setBounds( bounds: FWindowBounds ): void;
 	isMaximized(): boolean;
@@ -27,7 +27,7 @@ interface NativeWindow {
 	setBackgroundColor( color: string ): void;
 	setBackgroundMaterial( material: "acrylic" | "none" ): void;
 }
-interface WindowIpc {
+interface IDesktopWindowIpc {
 	handle(
 		channel: string,
 		listener: (
@@ -43,7 +43,7 @@ function BoundsMatch( bounds: FWindowBounds, target: FWindowBounds ): boolean {
 }
 
 function RestoreWindowBounds(
-	window: NativeWindow,
+	window: IDesktopNativeWindow,
 	normal: FWindowBounds,
 ): void {
 	window.setBounds( normal );
@@ -71,7 +71,7 @@ function RestoreWindowBounds(
  * false.
  */
 export function IsWindowFullscreen(
-	window: Pick<NativeWindow, "isFullScreen" | "getBounds">,
+	window: Pick<IDesktopNativeWindow, "isFullScreen" | "getBounds">,
 	display?: FWindowBounds,
 ): boolean {
 	if ( window.isFullScreen() ) {
@@ -92,14 +92,14 @@ const Channel = "cse:window-command";
  * arbitrary method names cross IPC.
  */
 export function RegisterWindowChrome(
-	ipc: WindowIpc,
-	find: ( sender: unknown ) => NativeWindow | null,
+	ipc: IDesktopWindowIpc,
+	find: ( sender: unknown ) => IDesktopNativeWindow | null,
 	platform: string = process.platform,
 	version: string = "0",
-	display?: ( window: NativeWindow ) => FWindowBounds | undefined,
-	workArea?: ( window: NativeWindow ) => FWindowBounds | undefined,
+	display?: ( window: IDesktopNativeWindow ) => FWindowBounds | undefined,
+	workArea?: ( window: IDesktopNativeWindow ) => FWindowBounds | undefined,
 ): void {
-	const normalBounds = new WeakMap<NativeWindow, FWindowBounds>();
+	const normalBounds = new WeakMap<IDesktopNativeWindow, FWindowBounds>();
 
 	ipc.handle( Channel, ( event, command ) => {
 		if ( command !== "state"
