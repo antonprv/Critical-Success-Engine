@@ -393,7 +393,7 @@ export abstract class CSLerpAirControlTrait extends CSMovementTrait {
 	}
 }
 
-export class HybridAirControlTrait extends CSLerpAirControlTrait {
+export class CSHybridAirControlTrait extends CSLerpAirControlTrait {
 }
 
 //#endregion
@@ -528,5 +528,10 @@ export { CSHybridGroundTrait as HybridGroundTrait };
 
 /** Legacy constructor name. Same function as {@link CSLerpAirControlTrait}. */
 export { CSLerpAirControlTrait as LerpAirControlTrait };
+
+/**
+ * Legacy constructor name. Same function as {@link CSHybridAirControlTrait}.
+ */
+export { CSHybridAirControlTrait as HybridAirControlTrait };
 
 //#endregion

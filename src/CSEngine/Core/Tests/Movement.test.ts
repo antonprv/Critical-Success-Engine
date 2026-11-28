@@ -625,7 +625,7 @@ describe( "movement presets", () => {
 					"CSGravityTrait",
 					"CSJumpTrait",
 					"CSHybridGroundTrait",
-					"HybridAirControlTrait",
+					"CSHybridAirControlTrait",
 				],
 			);
 		expect( names( EMovementPreset.Quake ) )
@@ -875,4 +875,11 @@ it( "preserves the legacy lerp air control trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.LerpAirControlTrait ).toBe( api.CSLerpAirControlTrait );
+} );
+
+it( "preserves the legacy hybrid air control trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.HybridAirControlTrait ).toBe( api.CSHybridAirControlTrait );
 } );
