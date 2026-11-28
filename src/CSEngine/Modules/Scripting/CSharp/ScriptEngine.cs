@@ -14,7 +14,9 @@ namespace CSEngine
 
 		internal ScriptEngine()
 		{
+#pragma warning disable CS0618 // Preserve the legacy World property contract.
 			World = new World( this );
+#pragma warning restore CS0618
 			Ui = new Ui( Results );
 			Log = new Log( Results );
 			Stream = new DataStream( error => Log.Error( $"DataStream subscriber failed: {error}" ) );
@@ -28,7 +30,9 @@ namespace CSEngine
 
 		public TimeInfo Time { get; } = new();
 
+#pragma warning disable CS0618 // Preserve the legacy World property contract.
 		public World World { get; }
+#pragma warning restore CS0618
 
 		public Ui Ui { get; }
 

@@ -51,6 +51,7 @@ namespace CSEngine
 			ContainerBuilder builder = new();
 			builder.BindInstance( Engine );
 			builder.BindInstance( Engine.World );
+			builder.BindInstance<CSWorld>( Engine.World );
 			builder.BindInstance( Engine.Ui );
 			builder.BindInstance( Engine.Log );
 			builder.BindInstance( Engine.Time );

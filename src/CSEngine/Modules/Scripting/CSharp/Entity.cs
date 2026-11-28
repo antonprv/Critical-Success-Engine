@@ -106,12 +106,12 @@ namespace CSEngine
 	}
 
 	/// <summary>The entities C# knows: those with C# components and those they met.</summary>
-	public sealed class World
+	public class CSWorld
 	{
 		private readonly ScriptEngine _engine;
 		internal readonly Dictionary<int, CSEntity> Entities = new();
 
-		internal World( ScriptEngine engine )
+		internal CSWorld( ScriptEngine engine )
 		{
 			_engine = engine;
 		}
@@ -141,6 +141,14 @@ namespace CSEngine
 			}
 			entity.Name = name;
 			return entity;
+		}
+	}
+	/// <summary>Legacy world type retained for existing script consumers.</summary>
+	[Obsolete( "Use CSWorld." )]
+	public sealed class World : CSWorld
+	{
+		internal World( ScriptEngine engine ) : base( engine )
+		{
 		}
 	}
 }
