@@ -8,7 +8,7 @@ using System.Numerics;
 namespace CSEngine
 {
 	/// <summary>What a C# component reaches through <see cref="Component.Engine"/>.</summary>
-	public sealed class ScriptEngine
+	public class ScriptEngine
 	{
 		internal readonly FScriptResults Results = new();
 
@@ -40,6 +40,14 @@ namespace CSEngine
 
 		/// <summary>The player's input as of the last input phase.</summary>
 		public Input Input { get; } = new();
+	}
+
+	/// <summary>The canonical scripting engine exposed to managed scripts.</summary>
+	public sealed class CSScriptEngine : ScriptEngine
+	{
+		internal CSScriptEngine()
+		{
+		}
 	}
 
 	public sealed class TimeInfo

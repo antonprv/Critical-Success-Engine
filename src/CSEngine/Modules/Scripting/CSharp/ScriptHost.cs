@@ -27,12 +27,14 @@ namespace CSEngine
 
 		public CSScriptHost()
 		{
-			Engine = new ScriptEngine();
+			ScriptingEngine = new CSScriptEngine();
 			Engine.Stream.Connect( new DelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
 			Bridge.Resolver = ResolveInternal;
 		}
 
-		public ScriptEngine Engine { get; }
+		public ScriptEngine Engine => ScriptingEngine;
+
+		private CSScriptEngine ScriptingEngine { get; }
 
 		public CSScriptRegistry Registry { get; } = new();
 
@@ -50,6 +52,7 @@ namespace CSEngine
 		{
 			ContainerBuilder builder = new();
 			builder.BindInstance( Engine );
+			builder.BindInstance( ScriptingEngine );
 			builder.BindInstance( Engine.World );
 			builder.BindInstance<CSWorld>( Engine.World );
 			builder.BindInstance( Engine.Ui );
