@@ -9,7 +9,7 @@ import {
 	type FRenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
 import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
-import { PhysicsPoseFrame } from "./PhysicsPoseFrame";
+import { CSPhysicsPoseFrame } from "./PhysicsPoseFrame";
 
 interface FSnapshotWindowEntry {
 	Snapshot: FPhysicsRenderSnapshot | null;
@@ -26,7 +26,7 @@ export interface IPhysicsSnapshotLease {
 }
 
 interface ITrackedPhysicsSnapshotLease extends IPhysicsSnapshotLease {
-	Poses: PhysicsPoseFrame;
+	Poses: CSPhysicsPoseFrame;
 	FrameId: number;
 	Epoch: number;
 	FirstStep: number;
@@ -66,7 +66,7 @@ export class PhysicsSnapshotWindow {
 	private readonly _leases: ITrackedPhysicsSnapshotLease[] = Array.from(
 		{ length: PhysicsSnapshotLeaseLimit },
 		() => ( {
-			Poses: new PhysicsPoseFrame(),
+			Poses: new CSPhysicsPoseFrame(),
 			FrameId: 0, Epoch: 0, FirstStep: 0, LastStep: 0, Count: 0,
 			Indices: new Int32Array( PhysicsSnapshotWindowSize ),
 		} ),
@@ -254,7 +254,7 @@ export class PhysicsSnapshotWindow {
 	public PreparePoses(
 		frameId: number, epoch: number, logicalStep: number, rawStep: number,
 		outputBlender = false,
-	): PhysicsPoseFrame | null {
+	): CSPhysicsPoseFrame | null {
 		const lease = this.FindInternal( frameId );
 
 		if ( this._failed || epoch !== this._epoch || !lease

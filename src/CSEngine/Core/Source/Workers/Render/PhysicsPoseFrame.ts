@@ -8,7 +8,7 @@ import type { PhysicsPoseIndex } from "./PhysicsPoseIndex";
 /**
  * A reused reader, valid only until this lease is prepared again or released.
  */
-export class PhysicsPoseFrame {
+export class CSPhysicsPoseFrame {
 	private _a: PhysicsPoseIndex | null = null;
 
 	private _b: PhysicsPoseIndex | null = null;
@@ -129,3 +129,6 @@ export class PhysicsPoseFrame {
 		}
 	}
 }
+
+/** @deprecated Use CSPhysicsPoseFrame. */
+export { CSPhysicsPoseFrame as PhysicsPoseFrame };
