@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OpenSceneDocument, CSSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, CSSceneDocument, SceneDocument, type FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit/Source/SceneStore";
 import { ReadMapPreview, SaveMapPreview } from "../../../Modules/SceneEdit/Source/MapPreviewStore";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
@@ -153,7 +153,7 @@ describe("scene document storage", () => {
 	});
 
 	it("keeps edits made during a save dirty and keeps the previous source version after failure", async () => {
-		const file: SceneFile = { Path: "Source/Scenes/A.ts", Text: "original", Entities: [{ Name: "A", Components: [], Position: [0, 1, 0] }] };
+		const file: FSceneFile = { Path: "Source/Scenes/A.ts", Text: "original", Entities: [{ Name: "A", Components: [], Position: [0, 1, 0] }] };
 		const document = new CSSceneDocument(file);
 		const entities = [{ Position: [0, 1, 0] as [number, number, number], Components: [], Name: "A" }];
 		expect(document.Changed(entities)).toBe(false);
@@ -181,7 +181,7 @@ describe("scene document storage", () => {
 	});
 
 	it("reports open failures and returns an exact source snapshot on success", async () => {
-		const file: SceneFile = { Path: "Source/Scenes/A.ts", Text: "source", Entities: [] };
+		const file: FSceneFile = { Path: "Source/Scenes/A.ts", Text: "source", Entities: [] };
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(file)));
 		expect(await OpenSceneDocument(file.Path)).toEqual(file);
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ Error: "Bad scene" }, { status: 422 })));

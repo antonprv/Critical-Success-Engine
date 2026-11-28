@@ -25,7 +25,7 @@ import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { EditorForm } from "../Source/EditorForm";
 import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
-import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import type { FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
 const Content = join(import.meta.dirname, "../Content/UI");
@@ -83,7 +83,7 @@ const source = JSON.stringify({
 	],
 });
 
-const file: SceneFile = {
+const file: FSceneFile = {
 	Path: "Content/Maps/Axes.csemap",
 	Text: source,
 	Entities: [
@@ -308,7 +308,7 @@ describe("live scene poses", () => {
 		const first = await Open();
 		try {
 			first.form.ShowProject("Blank", [], [], "C:/Blank/Blank.cseproject");
-			const file: SceneFile = { Path: "Content/Maps/BouncingBall.csemap", Text: text, Entities: read.Entities };
+			const file: FSceneFile = { Path: "Content/Maps/BouncingBall.csemap", Text: text, Entities: read.Entities };
 			first.form.LoadSceneFile(file);
 			await first.form.Play();
 			const host = first.doc.Controller<{ Properties: Record<string, unknown>; Events: { Emit(name: string, value?: unknown): void; }; }>("GameHost");

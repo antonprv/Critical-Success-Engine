@@ -3,7 +3,7 @@
 
 import type { FTextEntity } from "./SceneText";
 
-export interface SceneFile { Path: string; Text: string; Entities: FTextEntity[]; Preview?: string; }
+export interface FSceneFile { Path: string; Text: string; Entities: FTextEntity[]; Preview?: string; }
 
 /** The active scene's disk identity, source version and last saved editor state. */
 export class CSSceneDocument {
@@ -12,7 +12,7 @@ export class CSSceneDocument {
 	private _saved: string;
 	private _saving = false;
 
-	public constructor(file: SceneFile) {
+	public constructor(file: FSceneFile) {
 		this.Path = file.Path;
 		this.Text = file.Text;
 		this._saved = State(file.Entities);
@@ -46,12 +46,12 @@ function State(value: unknown): string {
 	});
 }
 
-export async function OpenSceneDocument(path = "", includePreview = false): Promise<SceneFile | { Error: string; }> {
+export async function OpenSceneDocument(path = "", includePreview = false): Promise<FSceneFile | { Error: string; }> {
 	try {
 		const response = await fetch(`/cse-scene.json?path=${encodeURIComponent(path)}${includePreview ? "&preview" : ""}`);
-		const result = await response.json() as Partial<SceneFile> & { Error?: string; };
+		const result = await response.json() as Partial<FSceneFile> & { Error?: string; };
 		if (!response.ok || typeof result.Path !== "string" || typeof result.Text !== "string" || !Array.isArray(result.Entities)) return { Error: result.Error ?? "The scene could not be opened." };
-		return result as SceneFile;
+		return result as FSceneFile;
 	} catch { return { Error: "The scene could not be opened." }; }
 }
 
@@ -68,3 +68,6 @@ export async function WriteMapPreview(path: string, image: string): Promise<bool
 
 /** @deprecated Use CSSceneDocument. */
 export { CSSceneDocument as SceneDocument };
+
+/** @deprecated Use FSceneFile. */
+export type { FSceneFile as SceneFile };

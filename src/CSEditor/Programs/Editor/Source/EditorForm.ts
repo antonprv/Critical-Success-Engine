@@ -37,7 +37,7 @@ import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizm
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { CSEditorSceneDocuments } from "./EditorSceneDocuments";
-import { OpenSceneDocument, WriteMapPreview, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, WriteMapPreview, type FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
@@ -1452,7 +1452,7 @@ export class EditorForm extends CSProgramForm {
 		});
 	}
 
-	public LoadSceneFile(file: SceneFile): void {
+	public LoadSceneFile(file: FSceneFile): void {
 		this._sceneDocuments.Switch(file);
 		this._session = new CSSceneEditorSession({ Entities: structuredClone(file.Entities) }, "", "");
 		this._session.SetTypes(this._types);

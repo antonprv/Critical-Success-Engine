@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { OpenSceneDocument, CSSceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, CSSceneDocument, type FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
 type OpenSceneResult = Awaited<ReturnType<typeof OpenSceneDocument>>;
 
@@ -12,7 +12,7 @@ export class CSEditorSceneDocuments {
 
 	public get Current(): CSSceneDocument | null { return this._current; }
 
-	public Switch(file?: SceneFile): void {
+	public Switch(file?: FSceneFile): void {
 		this._request++;
 		this._current = file ? new CSSceneDocument(file) : null;
 	}

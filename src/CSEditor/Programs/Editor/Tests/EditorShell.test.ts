@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
-import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import type { FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, CSUiDocument, UiManifest, WindowController } from "@cse/ui";
@@ -2201,7 +2201,7 @@ describe("editor shell", () => {
 			"Content/Maps/A.csemap": JSON.stringify({ ...map, entities: [{ name: "A", localEntityId: "a", position: [0, 1, 0], components: [] }] }),
 			"Content/Maps/B.csemap": JSON.stringify(map),
 		};
-		const read = (path: string): SceneFile => {
+		const read = (path: string): FSceneFile => {
 			const text = sources[path]!;
 			const parsed = ReadMapSceneSource(text);
 			if ("Error" in parsed) throw new Error(parsed.Error);
@@ -2290,7 +2290,7 @@ describe("editor shell", () => {
 
 	it("ignores stale scene loads and late save messages after the active document changes", async () => {
 		const first = await Open(new KeepingBackend({}));
-		const file: SceneFile = { Path: "Source/Scenes/A.ts", Text: 'Ent("A", [])', Entities: [{ Name: "A", Components: [] }] };
+		const file: FSceneFile = { Path: "Source/Scenes/A.ts", Text: 'Ent("A", [])', Entities: [{ Name: "A", Components: [] }] };
 		let finish!: (response: Response) => void;
 		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
 		try {
