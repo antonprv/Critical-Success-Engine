@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import ts from "typescript";
-import type { Json } from "../../Inspector/Source/Expose";
+import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import { EditorModelUrl } from "./EditorModel";
 import type { FTextComponent, FTextEntity } from "./SceneText";
@@ -65,7 +65,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 				|| next.Components.length !== before.Components.length || !Equal(next.Pending, before.Pending)) {
 				throw new Error("Save entity structure changes in Code until scene structure editing is connected.");
 			}
-			const fields: Record<string, Json> = {};
+			const fields: Record<string, FInspectorJsonValue> = {};
 			for (const [key, field, count] of [["Position", "position", 3], ["Rotation", "rotation", 4], ["Size", "size", 3], ["Color", "color", 3]] as const) {
 				const value = next[key];
 				if (Equal(value, before[key])) continue;
@@ -85,7 +85,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 			for (const [componentIndex, component] of before.Components.entries()) {
 				const updated = next.Components[componentIndex];
 				if (!updated || updated.Kind !== component.Kind || updated.Type !== component.Type || !IsRecord(updated.Props)) throw new Error("Save component structure changes in Code until scene structure editing is connected.");
-				const props: Record<string, Json> = {};
+				const props: Record<string, FInspectorJsonValue> = {};
 				for (const key of Object.keys(component.Props)) {
 					if (!Object.hasOwn(updated.Props, key)) throw new Error("Removing a field is not supported by this source editor.");
 				}
@@ -295,7 +295,7 @@ function Entries(text: string): Entry[] {
 	return entries;
 }
 
-function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", entity: FTextEntity): Json {
+function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", entity: FTextEntity): FInspectorJsonValue {
 	switch (key) {
 		case "Position": return LegacyToBlenderVector(entity.Position!);
 		case "Rotation": return LegacyToBlenderRotation(entity.Rotation!);
@@ -304,7 +304,7 @@ function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", 
 	}
 }
 
-function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, values: Record<string, Json>): void {
+function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, values: Record<string, FInspectorJsonValue>): void {
 	const object = call.arguments[slot];
 	if (object && !ts.isObjectLiteralExpression(object)) throw new Error("That value is an expression. Edit it in Code.");
 	if (object?.properties.some(ts.isSpreadAssignment)) throw new Error("That object uses a spread expression. Edit it in Code.");
@@ -337,7 +337,7 @@ function Key(node: ts.PropertyName): string | undefined {
 	if (ts.isComputedPropertyName(node) && ts.isStringLiteral(node.expression)) return node.expression.text;
 	return undefined;
 }
-function Literal(node: ts.Expression): Json | undefined {
+function Literal(node: ts.Expression): FInspectorJsonValue | undefined {
 	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
 	if (ts.isNumericLiteral(node)) return Number.isFinite(Number(node.text)) ? Number(node.text) : undefined;
 	if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
@@ -346,10 +346,10 @@ function Literal(node: ts.Expression): Json | undefined {
 	if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) return -Number(node.operand.text);
 	if (ts.isArrayLiteralExpression(node)) {
 		const values = node.elements.map((item) => ts.isSpreadElement(item) ? undefined : Literal(item));
-		return values.some((item) => item === undefined) ? undefined : values as Json[];
+		return values.some((item) => item === undefined) ? undefined : values as FInspectorJsonValue[];
 	}
 	if (ts.isObjectLiteralExpression(node)) {
-		const values: Record<string, Json> = {};
+		const values: Record<string, FInspectorJsonValue> = {};
 		for (const prop of node.properties) {
 			if (!ts.isPropertyAssignment(prop)) return undefined;
 			const key = Key(prop.name);
@@ -361,14 +361,14 @@ function Literal(node: ts.Expression): Json | undefined {
 	}
 	return undefined;
 }
-function Triple(value: Json | undefined): value is [number, number, number] {
+function Triple(value: FInspectorJsonValue | undefined): value is [number, number, number] {
 	return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === "number" && Number.isFinite(n));
 }
-function IsRecord(value: unknown): value is Record<string, Json> {
+function IsRecord(value: unknown): value is Record<string, FInspectorJsonValue> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function Equal(a: unknown, b: unknown): boolean { return JSON.stringify(a) === JSON.stringify(b); }
-function Expression(value: Json): string {
+function Expression(value: FInspectorJsonValue): string {
 	if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
 	if (typeof value === "number" && Number.isFinite(value)) return String(value);
 	if (Array.isArray(value)) return `[${value.map(Expression).join(", ")}]`;

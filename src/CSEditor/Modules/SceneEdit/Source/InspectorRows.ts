@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type Json } from "../../Inspector/Source/Expose";
+import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
@@ -157,7 +157,7 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 			const declared = `${head}/${index}`;
 			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
 			else {
-				const row = FieldRow(`${name}[${index}]`, declared, editable, item as Json);
+				const row = FieldRow(`${name}[${index}]`, declared, editable, item as FInspectorJsonValue);
 				if (editable) row.Drop = true;
 				rows.push(row);
 			}
@@ -167,7 +167,7 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 	for (const [key, item] of Object.entries(value)) {
 		const declared = `${head}/${key}`;
 		if (item !== null && typeof item === "object") Flatten(rows, `${name}.${key}`, declared, item, editable);
-		else rows.push(FieldRow(`${name}.${key}`, declared, editable, item as Json));
+		else rows.push(FieldRow(`${name}.${key}`, declared, editable, item as FInspectorJsonValue));
 	}
 }
 
@@ -178,13 +178,13 @@ function ClassBody(source: string, name: string): string {
 	return source.slice(start, next < 0 ? source.length : next);
 }
 
-function FieldRow(name: string, declared: string, editable: boolean, value: Json | undefined): FInspectorRow {
+function FieldRow(name: string, declared: string, editable: boolean, value: FInspectorJsonValue | undefined): FInspectorRow {
 	const row: FInspectorRow = { Name: name, Declared: declared, Editable: editable, Text: TextOf(value) };
 	if (typeof value === "boolean") row.Kind = "bool";
 	return row;
 }
 
-function TextOf(value: Json | undefined): string {
+function TextOf(value: FInspectorJsonValue | undefined): string {
 	return value === undefined ? "" : String(value);
 }
 

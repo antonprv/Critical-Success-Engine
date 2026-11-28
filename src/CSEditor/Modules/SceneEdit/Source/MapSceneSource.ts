@@ -5,7 +5,7 @@ import {
 	BlenderToLegacyExtents, BlenderToLegacyRotation, BlenderToLegacyVector,
 	LegacyToBlenderExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
-import type { Json } from "../../Inspector/Source/Expose";
+import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 import type { FTextComponent, FTextEntity } from "./SceneText";
 
@@ -14,7 +14,7 @@ export function IsMapPath(path: string): boolean {
 }
 
 function ProjectComponent(component: FMapComponent, basis: 1 | 2): FTextComponent {
-	const props = component.props as Record<string, Json>;
+	const props = component.props as Record<string, FInspectorJsonValue>;
 	const fields = props.Fields;
 	if (component.type === "CSharpComponent" && typeof props.Class === "string"
 		&& fields && typeof fields === "object" && !Array.isArray(fields)) {

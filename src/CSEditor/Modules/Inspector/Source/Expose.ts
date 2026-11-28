@@ -84,15 +84,15 @@ function Scan(source: string, read: (line: string) => Mark): FInspectorFieldScan
 	return { Fields: fields, Problems: [] };
 }
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
+export type FInspectorJsonValue = null | boolean | number | string | FInspectorJsonValue[] | { [key: string]: FInspectorJsonValue; };
 
 /**
  * Copies a JSON-like value. A cycle is a problem on that field and is not
  * walked further. Objects, arrays and dictionaries nest without a depth cap.
  */
-export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: FInspectorContractProblem; } {
+export function CopyValue(value: unknown, path = ""): { Value?: FInspectorJsonValue; Problem?: FInspectorContractProblem; } {
 	const seen = new WeakSet<object>();
-	const walk = (current: unknown, at: string): { Value?: Json; Problem?: FInspectorContractProblem; } => {
+	const walk = (current: unknown, at: string): { Value?: FInspectorJsonValue; Problem?: FInspectorContractProblem; } => {
 		if (current === null || typeof current === "boolean" || typeof current === "number" || typeof current === "string") {
 			return { Value: current };
 		}
@@ -100,7 +100,7 @@ export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: 
 		if (seen.has(current)) return { Problem: { Field: at || "(root)", Message: "This value refers to itself." } };
 		seen.add(current);
 		if (Array.isArray(current)) {
-			const copy: Json[] = [];
+			const copy: FInspectorJsonValue[] = [];
 			for (let index = 0; index < current.length; index++) {
 				const item = walk(current[index], `${at}[${index}]`);
 				if (item.Problem) return item;
@@ -108,7 +108,7 @@ export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: 
 			}
 			return { Value: copy };
 		}
-		const copy: { [key: string]: Json; } = {};
+		const copy: { [key: string]: FInspectorJsonValue; } = {};
 		for (const [key, item] of Object.entries(current)) {
 			const next = walk(item, at ? `${at}.${key}` : key);
 			if (next.Problem) return next;
@@ -127,3 +127,6 @@ export type { FInspectorContractProblem as ContractProblem };
 
 /** @deprecated Use FInspectorFieldScan. */
 export type { FInspectorFieldScan as FieldScan };
+
+/** @deprecated Use FInspectorJsonValue. */
+export type { FInspectorJsonValue as Json };

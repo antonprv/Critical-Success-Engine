@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Json } from "../../Inspector/Source/Expose";
+import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { IsUnitQuaternion } from "./Orientation";
 
 /** One component in a scene fixture. CSharp is the script form of Comp. */
 export interface FTextComponent {
 	Kind: "comp" | "csharp";
 	Type: string;
-	Props: Record<string, Json>;
+	Props: Record<string, FInspectorJsonValue>;
 	/** Effective authored component basis; absent if unknown. */
 	PreviewBasis?: 1 | 2;
 }
@@ -302,7 +302,7 @@ function ReadString(text: string, from: number): { Value: string; Next: number; 
 	return { Value: JSON.parse(match[0]) as string, Next: from + match.index + match[0].length };
 }
 
-function ReadObject(text: string): Record<string, Json> | null {
+function ReadObject(text: string): Record<string, FInspectorJsonValue> | null {
 	const start = text.indexOf("{");
 	if (start < 0) return null;
 	let depth = 0;
@@ -311,7 +311,7 @@ function ReadObject(text: string): Record<string, Json> | null {
 		else if (text[index] === "}") {
 			depth--;
 			if (depth === 0) {
-				try { return JSON.parse(text.slice(start, index + 1)) as Record<string, Json>; }
+				try { return JSON.parse(text.slice(start, index + 1)) as Record<string, FInspectorJsonValue>; }
 				catch { return null; }
 			}
 		}

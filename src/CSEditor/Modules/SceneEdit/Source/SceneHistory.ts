@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Json } from "../../Inspector/Source/Expose";
+import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FTextComponent, FTextEntity } from "./SceneText";
 
@@ -74,8 +74,8 @@ export type FSceneHistoryStep = { Kind: "preview"; Name: string; Before: FPrevie
 	Name: string;
 	Type: string;
 	Declared: string;
-	Before: Record<string, Json>;
-	After: Record<string, Json>;
+	Before: Record<string, FInspectorJsonValue>;
+	After: Record<string, FInspectorJsonValue>;
 };
 
 /** Applies a recorded change and returns the selection after it succeeds. */
@@ -162,7 +162,7 @@ export function ApplyHistoryStep(entities: FTextEntity[], step: FSceneHistorySte
 	} else {
 		const component = entity.Components.find((entry) => entry.Type === step.Type);
 		if (!component) return undefined;
-		component.Props = JSON.parse(JSON.stringify(forward ? step.After : step.Before)) as Record<string, Json>;
+		component.Props = JSON.parse(JSON.stringify(forward ? step.After : step.Before)) as Record<string, FInspectorJsonValue>;
 	}
 	return step.Name;
 }

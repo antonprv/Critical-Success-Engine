@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Json } from "../../Inspector/Source/Expose";
+import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { AddComponent, type FSceneComponentKind } from "./Components";
 import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
@@ -54,10 +54,10 @@ export class CSSceneComponentEdits {
 			const root = component.Props[field];
 			if (root === null || typeof root !== "object") return "That field is not on this entity.";
 		}
-		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (rest.length === 0) component.Props[field] = value;
 		else WriteAt(component.Props[field] as object, rest, value);
-		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (JSON.stringify(before) !== JSON.stringify(after)) {
 			this._history.Record({ Kind: "field", Name: entity.Name, Type: type, Declared: declared, Before: before, After: after });
 		}
@@ -68,10 +68,10 @@ export class CSSceneComponentEdits {
 	public Append(declared: string): string {
 		const found = this.ListAtInternal(declared, false);
 		if (typeof found === "string") return found;
-		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
-		let next: Json = "";
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, FInspectorJsonValue>;
+		let next: FInspectorJsonValue = "";
 		if (found.List.length > 0) {
-			try { next = JSON.parse(JSON.stringify(found.List[found.List.length - 1])) as Json; }
+			try { next = JSON.parse(JSON.stringify(found.List[found.List.length - 1])) as FInspectorJsonValue; }
 			catch { return `${found.Name} cannot be extended.`; }
 		}
 		found.List.push(next);
@@ -83,7 +83,7 @@ export class CSSceneComponentEdits {
 	public DropItem(declared: string): string {
 		const found = this.ListAtInternal(declared, true);
 		if (typeof found === "string") return found;
-		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, Json>;
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, FInspectorJsonValue>;
 		found.List.splice(found.Index, 1);
 		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} removed`;
@@ -94,7 +94,7 @@ export class CSSceneComponentEdits {
 		Name: string;
 		Type: string;
 		Component: FTextComponent;
-		List: Json[];
+		List: FInspectorJsonValue[];
 		Index: number;
 	} {
 		if (!this._selected()) return "Select an entity first.";
@@ -121,12 +121,12 @@ export class CSSceneComponentEdits {
 		if (!Array.isArray(cursor)) return "That list is not on this entity.";
 		const index = item ? Number(indexText) : -1;
 		if (item && (index < 0 || index >= cursor.length)) return "That list is not on this entity.";
-		return { Name: row.Name, Type: type, Component: component, List: cursor as Json[], Index: index };
+		return { Name: row.Name, Type: type, Component: component, List: cursor as FInspectorJsonValue[], Index: index };
 	}
 
 	/** Records a list mutation after it succeeds. */
-	private RememberInternal(component: FTextComponent, type: string, declared: string, before: Record<string, Json>): void {
-		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, Json>;
+	private RememberInternal(component: FTextComponent, type: string, declared: string, before: Record<string, FInspectorJsonValue>): void {
+		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
 	}
 
@@ -161,7 +161,7 @@ export class CSSceneComponentEdits {
 	}
 }
 
-function WriteAt(root: object, path: string[], value: Json): void {
+function WriteAt(root: object, path: string[], value: FInspectorJsonValue): void {
 	let cursor: unknown = root;
 	for (let index = 0; index < path.length - 1; index++) {
 		const key = path[index]!;
@@ -169,14 +169,14 @@ function WriteAt(root: object, path: string[], value: Json): void {
 	}
 	const last = path[path.length - 1]!;
 	if (Array.isArray(cursor)) cursor[Number(last)] = value;
-	else (cursor as Record<string, Json>)[last] = value;
+	else (cursor as Record<string, FInspectorJsonValue>)[last] = value;
 }
 
-function ParseText(text: string): Json | undefined {
+function ParseText(text: string): FInspectorJsonValue | undefined {
 	if (text === "true" || text === "false") return text === "true";
 	if (text !== "" && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
 	if (text.startsWith("{") || text.startsWith("[")) {
-		try { return JSON.parse(text) as Json; }
+		try { return JSON.parse(text) as FInspectorJsonValue; }
 		catch { return undefined; }
 	}
 	return text;
