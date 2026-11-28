@@ -654,7 +654,7 @@ describe( "movement presets", () => {
 					"CSGravityTrait",
 					"CSJumpTrait",
 					"CSGroundFrictionTrait",
-					"RealisticGroundAccelTrait",
+					"CSRealisticGroundAccelTrait",
 					"SmoothStopTrait",
 					"ClampedAirControlTrait",
 				],
@@ -890,3 +890,14 @@ it( "preserves the legacy ground friction trait constructor", async () => {
 	);
 	expect( api.GroundFrictionTrait ).toBe( api.CSGroundFrictionTrait );
 } );
+
+it(
+	"preserves the legacy realistic ground accel trait constructor",
+	async () => {
+		const api = await import(
+			"../Source/Engine/Components/Mover/Traits/Traits",
+		);
+		expect( api.RealisticGroundAccelTrait )
+			.toBe( api.CSRealisticGroundAccelTrait );
+	},
+);

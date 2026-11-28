@@ -425,7 +425,7 @@ export class CSGroundFrictionTrait extends CSMovementTrait {
 	}
 }
 
-export class RealisticGroundAccelTrait extends CSMovementTrait {
+export class CSRealisticGroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -536,5 +536,11 @@ export { CSHybridAirControlTrait as HybridAirControlTrait };
 
 /** Legacy constructor name. Same function as {@link CSGroundFrictionTrait}. */
 export { CSGroundFrictionTrait as GroundFrictionTrait };
+
+/**
+ * Legacy constructor name. Same function as
+ * {@link CSRealisticGroundAccelTrait}.
+ */
+export { CSRealisticGroundAccelTrait as RealisticGroundAccelTrait };
 
 //#endregion

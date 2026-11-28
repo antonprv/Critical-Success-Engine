@@ -7,7 +7,7 @@ import {
 	CSGravityTrait, CSGroundAccelerationTrait, CSGroundFrictionTrait,
 	CSHybridAirControlTrait, CSHybridGroundTrait,
 	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
-	RealisticGroundAccelTrait, SmoothStopTrait, CSStrafeAirControlTrait,
+	CSRealisticGroundAccelTrait, SmoothStopTrait, CSStrafeAirControlTrait,
 } from "./Traits/Traits";
 import {
 	Doom3Constants, EMovementPreset, type IMovementPreset,
@@ -106,7 +106,7 @@ class CSRealisticPreset implements IMovementPreset {
 		return [
 			new CSGravityTrait(), new CSJumpTrait(),
 			new CSGroundFrictionTrait(),
-			new RealisticGroundAccelTrait(), new SmoothStopTrait(),
+			new CSRealisticGroundAccelTrait(), new SmoothStopTrait(),
 			new ClampedAirControlTrait(),
 		];
 	}
