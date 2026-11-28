@@ -13,7 +13,7 @@ import {
 } from "../Source/Engine/Core/ComponentCoordinates";
 import { Hazard } from "../Source/Engine/Gameplay/Recipes";
 import { PlatformMover } from "../Source/Engine/Gameplay/Scripts";
-import { InitialVelocity } from "../Source/Examples/ComponentExamples";
+import { CInitialVelocity } from "../Source/Examples/ComponentExamples";
 import {
 	FallRespawn,
 } from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
@@ -329,7 +329,7 @@ describe( "Versioned component properties", () => {
 			const source = Scene( { entities: [Ent( "Actor", [
 				Comp( Hazard, { SpawnPoint: [2, 3, 5] } ),
 				Comp( FallRespawn, { SpawnPoint: [7, 11, 13], KillY: -9 } ),
-				Comp( InitialVelocity, { Velocity: [17, 19, 23] } ),
+				Comp( CInitialVelocity, { Velocity: [17, 19, 23] } ),
 			], { coordinateVersion: 2 } )] } );
 			const before = JSON.stringify( source );
 			const ready = ToRuntimeScene( source );
@@ -348,7 +348,7 @@ describe( "Versioned component properties", () => {
 			expect( actor.RequireComponent( Hazard ).SpawnPoint )
 				.toEqual( [2, -5, 3] );
 			expect( actor.RequireComponent( FallRespawn ).KillZ ).toBe( -9 );
-			expect( actor.RequireComponent( InitialVelocity ).Velocity )
+			expect( actor.RequireComponent( CInitialVelocity ).Velocity )
 				.toEqual( [17, -23, 19] );
 			expect( JSON.stringify( source ) ).toBe( before );
 		},
@@ -362,7 +362,7 @@ describe( "Versioned component properties", () => {
 				{ coordinateVersion: 2, entities: [Ent( "Actor", [
 					Comp( Hazard, { SpawnPoint: [2, 3, 5] } ),
 					Comp(
-						InitialVelocity,
+						CInitialVelocity,
 						{ Velocity: [7, 11, 13] },
 						{ coordinateVersion: 1 },
 					),
@@ -403,7 +403,7 @@ describe( "Versioned component properties", () => {
 					Comp( Hazard, { Enabled: true } ),
 					Comp( FallRespawn ),
 					Comp( PlatformMover, { Distance: 3 } ),
-					Comp( InitialVelocity, { Enabled: false } ),
+					Comp( CInitialVelocity, { Enabled: false } ),
 				] ),
 			);
 			expect( defaults.RequireComponent( Hazard ).SpawnPoint )
@@ -413,7 +413,7 @@ describe( "Versioned component properties", () => {
 			const mover = defaults.RequireComponent( PlatformMover );
 			expect( mover.Axis ).toEqual( [0, 0, 1] );
 			expect( mover.Distance ).toBe( 3 );
-			const velocity = defaults.RequireComponent( InitialVelocity );
+			const velocity = defaults.RequireComponent( CInitialVelocity );
 			expect( velocity.Velocity ).toEqual( [0, 0, 0] );
 			expect( velocity.Enabled ).toBe( false );
 		},

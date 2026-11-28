@@ -25,8 +25,13 @@ import {
 } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
 import { BallPitScene } from "../Source/Examples/BallPitScene";
-import { BallGun, InitialVelocity } from "../Source/Examples/ComponentExamples";
-import { Bumper, RangeFinder } from "../Source/Examples/PhysicsExamples";
+import {
+	CBallGun, CInitialVelocity,
+} from "../Source/Examples/ComponentExamples";
+import * as ComponentExamples from "../Source/Examples/ComponentExamples";
+import * as HealthExample from "../Source/Examples/HealthBar";
+import * as PhysicsExamples from "../Source/Examples/PhysicsExamples";
+import { CBumper, CRangeFinder } from "../Source/Examples/PhysicsExamples";
 import {
 	CSWindTrait,
 	CWindyMover,
@@ -41,6 +46,38 @@ import {
 	EUiMsg,
 } from "../Source/Workers/Common/CommonEnums";
 import { Harness } from "./Harness";
+
+it( "uses canonical names for the tutorial components", () => {
+	const pairs = [
+		[ComponentExamples.Hover, ComponentExamples.CHover, "CHover"],
+		[ComponentExamples.Lifetime, ComponentExamples.CLifetime, "CLifetime"],
+		[
+			ComponentExamples.InitialVelocity,
+			ComponentExamples.CInitialVelocity,
+			"CInitialVelocity",
+		],
+		[ComponentExamples.BallGun, CBallGun, "CBallGun"],
+		[
+			ComponentExamples.FpsCounter,
+			ComponentExamples.CFpsCounter,
+			"CFpsCounter",
+		],
+		[
+			ComponentExamples.CrossingsHud,
+			ComponentExamples.CCrossingsHud,
+			"CCrossingsHud",
+		],
+		[ComponentExamples.Greeter, ComponentExamples.CGreeter, "CGreeter"],
+		[HealthExample.Health, HealthExample.CHealth, "CHealth"],
+		[PhysicsExamples.Bumper, CBumper, "CBumper"],
+		[PhysicsExamples.RangeFinder, CRangeFinder, "CRangeFinder"],
+	] as const;
+
+	for ( const [legacy, canonical, name] of pairs ) {
+		expect( legacy ).toBe( canonical );
+		expect( canonical.name ).toBe( name );
+	}
+} );
 
 async function Boot(
 	...entities: Parameters<SceneRegistry["Register"]>[0]["entities"]
@@ -85,7 +122,7 @@ describe( "guide 03: components", () => {
 			const loaded = new Harness( new SceneRegistry().Register( {
 				id: "t", name: "T", description: "", entities: [Ent( "Ball", [
 					Comp( RigidBody, { Shape: Shapes.Sphere( 0.5 ) } ),
-					Comp( InitialVelocity, { Velocity: [1, 2, 3] } ),
+					Comp( CInitialVelocity, { Velocity: [1, 2, 3] } ),
 				] )],
 			} ) );
 			await loaded.BootToScene();
@@ -109,7 +146,7 @@ describe( "guide 03: components", () => {
 					[Comp( CameraComponent, { TargetName: "Nobody" } )],
 					{ position: [0, 2, 0] },
 				),
-				Ent( "Gun", [Comp( BallGun, { Speed: 20 } )] ),
+				Ent( "Gun", [Comp( CBallGun, { Speed: 20 } )] ),
 			);
 
 			// EInputEvtType.PointerDown
@@ -154,7 +191,7 @@ describe( "guide 04: physics", () => {
 					"Bumper",
 					[
 						Comp( StaticBody, { Shape: Shapes.Box( 1, 1, 1 ) } ),
-						Comp( Bumper, { Strength: 10 } ),
+						Comp( CBumper, { Strength: 10 } ),
 					],
 					{ position: [0, 0, 0] },
 				),
@@ -199,7 +236,9 @@ describe( "guide 04: physics", () => {
 			+ "on the HUD",
 		async () => {
 			const harness = await Boot(
-				Ent( "Finder", [Comp( RangeFinder )], { position: [0, 1, 0] } ),
+				Ent(
+					"Finder", [Comp( CRangeFinder )], { position: [0, 1, 0] },
+				),
 			);
 			const finder = harness.runtime.Context.World.FindByName(
 				"Finder",

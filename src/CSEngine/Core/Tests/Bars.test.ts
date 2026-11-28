@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
-import { Health } from "../Source/Examples/HealthBar";
+import { CHealth } from "../Source/Examples/HealthBar";
 import { CSUiController } from "../Source/Workers/Ui/UiController";
 import { Harness } from "./Harness";
 import { EUiMsg, ERenderMsg } from "../Source/Workers/Common/CommonEnums";
@@ -13,7 +13,7 @@ describe( "HUD bars (guide 06)", () => {
 	it( "script -> UiService -> message -> UiController state", async () => {
 		const harness = new Harness( new SceneRegistry().Register( {
 			id: "t", name: "T", description: "",
-			entities: [Ent( "Hero", [Comp( Health, { Current: 40 } )] )],
+			entities: [Ent( "Hero", [Comp( CHealth, { Current: 40 } )] )],
 		} ) );
 		await harness.BootToScene();
 		harness.render.Receive( { type: ERenderMsg.FrameRequest, frameId: 1 } );

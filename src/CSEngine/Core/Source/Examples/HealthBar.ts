@@ -12,7 +12,7 @@ import type { CSUiService } from "../Engine/Services/UiService";
  * Hit points with a bar on the HUD. Anything that wants to hurt this entity
  * calls `Damage`.
  */
-export class Health extends CComponent {
+export class CHealth extends CComponent {
 	public Max = 100;
 
 	public Current = 100;
@@ -30,3 +30,6 @@ export class Health extends CComponent {
 	}
 }
 // >>
+
+/** @deprecated Use CHealth. */
+export { CHealth as Health };

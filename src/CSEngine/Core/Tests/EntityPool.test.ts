@@ -20,7 +20,7 @@ import {
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
 import { Shooter } from "../Source/Engine/Gameplay/Scripts";
 import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { BallGun, Lifetime } from "../Source/Examples/ComponentExamples";
+import { CBallGun, CLifetime } from "../Source/Examples/ComponentExamples";
 import {
 	EInputEvtType,
 	EPhysOpType,
@@ -464,7 +464,7 @@ describe( "projectiles from a pool", () => {
 
 describe( "sample shooters use pools", () => {
 	function Player(
-		component: typeof Shooter | typeof BallGun,
+		component: typeof Shooter | typeof CBallGun,
 		props: Record<string, unknown> = {},
 	) {
 		const t = MakeEngine();
@@ -526,10 +526,10 @@ describe( "sample shooters use pools", () => {
 		"BallGun reuses a ball whose lifetime ran out, and throws it again "
 			+ "from the camera",
 		() => {
-			const { t, click, named } = Player( BallGun );
+			const { t, click, named } = Player( CBallGun );
 			click();
 			const ball = named( "Thrown Ball" )[0]!;
-			ball.RequireComponent( Lifetime ).Seconds = 0.5;
+			ball.RequireComponent( CLifetime ).Seconds = 0.5;
 			t.Frame( 1 );
 			expect( ball.Active ).toBe( false );
 
@@ -549,7 +549,7 @@ describe( "sample shooters use pools", () => {
 	it( "Lifetime starts over when its entity comes back", () => {
 		const t = MakeEngine();
 		const entity = t.world.Spawn(
-			Ent( "Puff", [Comp( Lifetime, { Seconds: 1 } )] ),
+			Ent( "Puff", [Comp( CLifetime, { Seconds: 1 } )] ),
 		);
 		t.world.FlushLifecycle();
 		t.Frame( 0.8 );

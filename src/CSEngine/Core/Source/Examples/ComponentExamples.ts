@@ -25,7 +25,7 @@ import type { CSUiService } from "../Engine/Services/UiService";
  * Bobs up and down forever. A purely script-driven entity: no physics, just a
  * Transform written every frame.
  */
-export class Hover extends CComponent {
+export class CHover extends CComponent {
 	public Amplitude = 0.5;
 
 	public Speed = 2;
@@ -48,7 +48,7 @@ export class Hover extends CComponent {
 /**
  * Removes its entity after `Seconds` - back to its pool if it came from one.
  */
-export class Lifetime extends CComponent {
+export class CLifetime extends CComponent {
 	public Seconds = 3;
 
 	private _age = 0;
@@ -71,7 +71,7 @@ export class Lifetime extends CComponent {
  * Gives the rigid body a starting velocity once the body exists - and again
  * each time the entity is reused.
  */
-export class InitialVelocity extends CComponent {
+export class CInitialVelocity extends CComponent {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -104,7 +104,7 @@ export class InitialVelocity extends CComponent {
  * Click to throw a ball where the camera looks. Balls come from a pool and go
  * back to it after 10 seconds.
  */
-export class BallGun extends CComponent {
+export class CBallGun extends CComponent {
 	public Speed = 15;
 
 	public MaxBalls = 16;
@@ -126,13 +126,13 @@ export class BallGun extends CComponent {
 		const forward = camera.GetForwardDirection();
 		this._balls ??= new CSEntityPool(
 			this.Engine.World,
-			BallGun.BallInternal,
+			CBallGun.BallInternal,
 			{ MaxSize: this.MaxBalls },
 		);
 		this._balls.Acquire(
 			camera.Transform.Position.Add( forward.Mul( 1.5 ) ),
 			( ball ) => {
-				ball.RequireComponent( InitialVelocity ).Velocity =
+				ball.RequireComponent( CInitialVelocity ).Velocity =
 					forward.Mul( this.Speed ).ToTuple();
 			},
 		);
@@ -150,8 +150,8 @@ export class BallGun extends CComponent {
 				RigidBody,
 				{ Shape: shape, Mass: 1, Layer: ECollisionLayer.Prop },
 			),
-			Comp( InitialVelocity ),
-			Comp( Lifetime, { Seconds: 10 } ),
+			Comp( CInitialVelocity ),
+			Comp( CLifetime, { Seconds: 10 } ),
 		] );
 	}
 }
@@ -159,7 +159,7 @@ export class BallGun extends CComponent {
 
 // <<fps-counter
 /** HUD line with the frame rate. */
-export class FpsCounter extends CComponent {
+export class CFpsCounter extends CComponent {
 	public override OnUIUpdate( ui: CSUiService, dt: number ): void {
 		if ( dt > 0 ) {
 			ui.SetHud( "fps", `FPS: ${ ( 1 / dt ).toFixed( 0 ) }` );
@@ -170,7 +170,7 @@ export class FpsCounter extends CComponent {
 
 // <<crossings-hud
 /** HUD line with what crossed to C# and back in the last frame. */
-export class CrossingsHud extends CComponent {
+export class CCrossingsHud extends CComponent {
 	private _last = Crossings.Count;
 
 	public override OnUIUpdate( ui: CSUiService ): void {
@@ -184,7 +184,7 @@ export class CrossingsHud extends CComponent {
 
 // <<follow-name
 /** Finding other entities: by name, and talking to their components. */
-export class Greeter extends CComponent {
+export class CGreeter extends CComponent {
 	public TargetName = "Player";
 
 	public override Start(): void {
@@ -204,3 +204,24 @@ export class Greeter extends CComponent {
 	}
 }
 // >>
+
+/** @deprecated Use CHover. */
+export { CHover as Hover };
+
+/** @deprecated Use CLifetime. */
+export { CLifetime as Lifetime };
+
+/** @deprecated Use CInitialVelocity. */
+export { CInitialVelocity as InitialVelocity };
+
+/** @deprecated Use CBallGun. */
+export { CBallGun as BallGun };
+
+/** @deprecated Use CFpsCounter. */
+export { CFpsCounter as FpsCounter };
+
+/** @deprecated Use CCrossingsHud. */
+export { CCrossingsHud as CrossingsHud };
+
+/** @deprecated Use CGreeter. */
+export { CGreeter as Greeter };

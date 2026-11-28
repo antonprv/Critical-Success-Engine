@@ -50,16 +50,16 @@ import {
 	WedgeTriangles,
 } from "../Source/Engine/Scenes/SceneHelpers";
 import {
-	BallGun,
-	CrossingsHud,
-	FpsCounter,
-	Greeter,
-	Hover,
-	InitialVelocity,
-	Lifetime,
+	CBallGun,
+	CCrossingsHud,
+	CFpsCounter,
+	CGreeter,
+	CHover,
+	CInitialVelocity,
+	CLifetime,
 } from "../Source/Examples/ComponentExamples";
-import { Health } from "../Source/Examples/HealthBar";
-import { Bumper, RangeFinder } from "../Source/Examples/PhysicsExamples";
+import { CHealth } from "../Source/Examples/HealthBar";
+import { CBumper, CRangeFinder } from "../Source/Examples/PhysicsExamples";
 import { CSWindTrait } from "../Source/Examples/PlayerExamples";
 import {
 	MProfile,
@@ -134,7 +134,7 @@ describe( "native component spawn fields", () => {
 		const ball = t.world.Spawn( Ent( "Ball", [
 			Comp( RigidBody, { Shape: Shapes.Sphere( 1 ) } ),
 			Comp(
-				InitialVelocity,
+				CInitialVelocity,
 				{ Velocity: [2, 3, 5] },
 				{ coordinateVersion: 2 },
 			),
@@ -143,7 +143,7 @@ describe( "native component spawn fields", () => {
 		expect( find( t.Commands(), EPhysOpType.SetLinearVelocity )[0] )
 			.toMatchObject( { velocity: [2, 5, -3] } );
 		ball.Active = false;
-		ball.RequireComponent( InitialVelocity ).Velocity = [7, 11, 13];
+		ball.RequireComponent( CInitialVelocity ).Velocity = [7, 11, 13];
 		ball.Active = true;
 		expect( find( t.Commands(), EPhysOpType.SetLinearVelocity ).at( -1 ) )
 			.toMatchObject( { velocity: [7, 13, -11] } );
@@ -869,7 +869,7 @@ describe( "guide examples", () => {
 		const e = t.world.Spawn(
 			Ent(
 				"Crystal",
-				[Comp( Hover, { Amplitude: 1, Speed: 1 } )],
+				[Comp( CHover, { Amplitude: 1, Speed: 1 } )],
 				{ coordinateVersion: 1, position: [0, 3, 0] },
 			),
 		);
@@ -882,7 +882,7 @@ describe( "guide examples", () => {
 	it( "Lifetime destroys its entity after the given time", () => {
 		const t = MakeEngine();
 		const e = t.world.Spawn(
-			Ent( "Puff", [Comp( Lifetime, { Seconds: 1 } )] ),
+			Ent( "Puff", [Comp( CLifetime, { Seconds: 1 } )] ),
 		);
 		t.world.FlushLifecycle();
 		t.Frame( 0.6 );
@@ -901,7 +901,7 @@ describe( "guide examples", () => {
 					"Ball",
 					[
 						Comp( RigidBody, { Shape: Shapes.Sphere( 1 ) } ),
-						Comp( InitialVelocity, { Velocity: [1, 2, 3] } ),
+						Comp( CInitialVelocity, { Velocity: [1, 2, 3] } ),
 					],
 				),
 			);
@@ -918,7 +918,7 @@ describe( "guide examples", () => {
 			+ "without a camera",
 		() => {
 			const t = MakeEngine();
-			t.world.Spawn( Ent( "Gun", [Comp( BallGun, { Speed: 10 } )] ) );
+			t.world.Spawn( Ent( "Gun", [Comp( CBallGun, { Speed: 10 } )] ) );
 			t.world.FlushLifecycle();
 			t.input.CapturePlayerInput = true;
 			t.input.Handle( { kind: 3, button: 0 } );
@@ -946,7 +946,7 @@ describe( "guide examples", () => {
 		"FpsCounter shows the frame rate, and skips a zero-length frame",
 		() => {
 			const t = MakeEngine();
-			t.world.Spawn( Ent( "Fps", [Comp( FpsCounter )] ) );
+			t.world.Spawn( Ent( "Fps", [Comp( CFpsCounter )] ) );
 			t.world.FlushLifecycle();
 			t.Frame( 0 );
 			t.engine.Ui.Flush( 1000 );
@@ -962,7 +962,7 @@ describe( "guide examples", () => {
 
 	it( "CrossingsHud shows what crossed to C# in the last frame", () => {
 		const t = MakeEngine();
-		t.world.Spawn( Ent( "Crossings", [Comp( CrossingsHud )] ) );
+		t.world.Spawn( Ent( "Crossings", [Comp( CCrossingsHud )] ) );
 		t.world.FlushLifecycle();
 		Cross( 10 );
 		Cross( 10 );
@@ -978,7 +978,7 @@ describe( "guide examples", () => {
 	it( "Greeter greets its target, or complains that there is none", () => {
 		const t = MakeEngine();
 		t.world.Spawn(
-			Ent( "Greeter", [Comp( Greeter, { TargetName: "Nobody" } )] ),
+			Ent( "Greeter", [Comp( CGreeter, { TargetName: "Nobody" } )] ),
 		);
 		t.world.FlushLifecycle();
 		expect( t.uiMessages( EUiMsg.Toast )[0]!["message"] )
@@ -987,7 +987,7 @@ describe( "guide examples", () => {
 		t.world.Spawn(
 			Ent( "Player", [], { coordinateVersion: 1, position: [1, 2, 3] } ),
 		);
-		t.world.Spawn( Ent( "Greeter 2", [Comp( Greeter )] ) );
+		t.world.Spawn( Ent( "Greeter 2", [Comp( CGreeter )] ) );
 		t.world.FlushLifecycle();
 		expect( t.uiMessages( EUiMsg.Toast )[1]!["message"] )
 			.toBe( "Greeter 2 sees Player at (1.00, -3.00, 2.00)" );
@@ -996,10 +996,10 @@ describe( "guide examples", () => {
 	it( "Health shows a bar and cannot go below zero", () => {
 		const t = MakeEngine();
 		const e = t.world.Spawn(
-			Ent( "Hero", [Comp( Health, { Current: 30 } )] ),
+			Ent( "Hero", [Comp( CHealth, { Current: 30 } )] ),
 		);
 		t.world.FlushLifecycle();
-		const health = e.GetComponent( Health )!;
+		const health = e.GetComponent( CHealth )!;
 		health.Damage( 20 );
 		health.Damage( 50 );
 		expect( health.Current ).toBe( 0 );
@@ -1019,7 +1019,7 @@ describe( "guide examples", () => {
 		const bumper = t.world.Spawn(
 			Ent(
 				"Bumper",
-				[Comp( Bumper, { Strength: 4 } )],
+				[Comp( CBumper, { Strength: 4 } )],
 				{ coordinateVersion: 1, position: [0, 0, 0] },
 			),
 		);
@@ -1034,9 +1034,9 @@ describe( "guide examples", () => {
 		t.world.FlushLifecycle();
 		t.Commands();
 
-		bumper.GetComponent( Bumper )!.OnCollisionEnter( wall );
+		bumper.GetComponent( CBumper )!.OnCollisionEnter( wall );
 		expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) ).toEqual( [] );
-		bumper.GetComponent( Bumper )!.OnCollisionEnter( ball );
+		bumper.GetComponent( CBumper )!.OnCollisionEnter( ball );
 		const impulse = find( t.Commands(), EPhysOpType.ApplyImpulse )[0]!;
 		expect( impulse.entityId ).toBe( ball.Id );
 		expect( impulse.impulse[0] ).toBeGreaterThan( 3.5 );
@@ -1050,7 +1050,7 @@ describe( "guide examples", () => {
 			t.world.Spawn(
 				Ent(
 					"Finder",
-					[Comp( RangeFinder, { MaxDistance: 20 } )],
+					[Comp( CRangeFinder, { MaxDistance: 20 } )],
 					{ coordinateVersion: 1, position: [0, 1, 0] },
 				),
 			);
