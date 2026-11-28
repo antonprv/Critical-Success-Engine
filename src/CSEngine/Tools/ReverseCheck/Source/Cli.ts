@@ -7,7 +7,7 @@
 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Inspect, OwnNames, Problems, type Findings } from "./Check.ts";
+import { Inspect, OwnNames, Problems, type FReverseCheckFindings } from "./Check.ts";
 
 /** The engine's sources the check knows the names of. */
 export function SourceRoots( engine: string ): string[] {
@@ -15,7 +15,7 @@ export function SourceRoots( engine: string ): string[] {
 }
 
 /** One build's lines of the report, and whether it passed. */
-export function Report( findings: Findings, readable: boolean ): { Lines: string[]; Passed: boolean; } {
+export function Report( findings: FReverseCheckFindings, readable: boolean ): { Lines: string[]; Passed: boolean; } {
 	const problems = Problems( findings );
 	const lines = [
 		`== ${ findings.Build }`,

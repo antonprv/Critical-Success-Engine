@@ -12,7 +12,7 @@ export function ReaScript(): string {
 }
 
 /** How a command is run (a test stands in for it): its arguments, where its stdout goes; resolves to its exit code. */
-export type RunCommand = ( args: string[], stdout: string ) => Promise<number>;
+export type FReaRunCommand = ( args: string[], stdout: string ) => Promise<number>;
 
 /** Runs REA in a Node of its own (a large analysis needs a large heap), its JSON result written to `stdout`. */
 export const RunRea = ( args: string[], stdout: string, start: typeof spawn = spawn ): Promise<number> => new Promise( ( resolve, reject ) => {
@@ -30,7 +30,7 @@ export const RunRea = ( args: string[], stdout: string, start: typeof spawn = sp
 } );
 
 /** Runs a REA command for JSON; its parsed result (a failure says what it was). */
-export async function Rea( args: string[], output: string, run: RunCommand = RunRea ): Promise<unknown> {
+export async function Rea( args: string[], output: string, run: FReaRunCommand = RunRea ): Promise<unknown> {
 	const code = await run( [...args, "--json"], output );
 	const text = await readFile( output, "utf8" );
 
@@ -39,3 +39,6 @@ export async function Rea( args: string[], output: string, run: RunCommand = Run
 	}
 	return JSON.parse( text ) as unknown;
 }
+
+/** @deprecated Use FReaRunCommand. */
+export type { FReaRunCommand as RunCommand };

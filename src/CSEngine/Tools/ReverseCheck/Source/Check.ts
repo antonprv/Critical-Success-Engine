@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { ReadJsEvidence, ReadManagedEvidence } from "./Evidence.ts";
-import { Rea, RunRea, type RunCommand } from "./Rea.ts";
+import { Rea, RunRea, type FReaRunCommand } from "./Rea.ts";
 import { WebcilToPe } from "./Webcil.ts";
 
 /** Every file under a folder (relative, with forward slashes), skipping what `skip` names. */
@@ -44,7 +44,7 @@ export async function OwnNames( roots: readonly string[] ): Promise<Set<string>>
 }
 
 /** What a reverse engineering pass got out of one build. */
-export interface Findings {
+export interface FReverseCheckFindings {
 	Build: string;
 	/** Source maps in the build itself. */
 	MapFiles: string[];
@@ -73,7 +73,7 @@ export const IsOwnAssembly = ( file: string ): boolean => /_framework\/[^/]+\.wa
 export const IsEngineAssembly = ( file: string ): boolean => /\/(?:CSEngine\.|CSPhysics|Physics|FastMath)[^/]*$/u.test( file );
 
 /** Runs the pass on a build folder: its files, REA's JavaScript analysis, REA's managed inspection of each assembly. */
-export async function Inspect( build: string, own: ReadonlySet<string>, run: RunCommand = RunRea ): Promise<Findings> {
+export async function Inspect( build: string, own: ReadonlySet<string>, run: FReaRunCommand = RunRea ): Promise<FReverseCheckFindings> {
 	const work = await mkdtemp( join( tmpdir(), "cse-reverse-" ) );
 
 	try {
@@ -87,7 +87,7 @@ export async function Inspect( build: string, own: ReadonlySet<string>, run: Run
 			}
 		}
 		const js = ReadJsEvidence( await Rea( ["analyze-javascript-application", build, "--integrity-policy", "record-and-continue"], join( work, "js.json" ), run ) );
-		const assemblies: Findings["Assemblies"] = [];
+		const assemblies: FReverseCheckFindings["Assemblies"] = [];
 
 		for ( const file of files.filter( IsOwnAssembly ) ) {
 			const dll = join( work, basename( file ).replace( /\.wasm(?:\.gz)?$/u, ".dll" ) );
@@ -119,7 +119,7 @@ export async function Inspect( build: string, own: ReadonlySet<string>, run: Run
 }
 
 /** What keeps a hardened (Test, Prod) build from passing; nothing for one that resists. */
-export function Problems( findings: Findings ): string[] {
+export function Problems( findings: FReverseCheckFindings ): string[] {
 	const problems: string[] = [];
 	const list = ( what: string, items: readonly string[] ) => {
 		if ( items.length > 0 ) {
@@ -135,3 +135,6 @@ export function Problems( findings: Findings ): string[] {
 	list( "the game's assemblies with IL to decompile", findings.Assemblies.filter( ( assembly ) => !assembly.Engine && assembly.WithIl > 0 ).map( ( assembly ) => `${ assembly.Name } (${ assembly.WithIl }/${ assembly.Methods } methods)` ) );
 	return problems;
 }
+
+/** @deprecated Use FReverseCheckFindings. */
+export type { FReverseCheckFindings as Findings };

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { Files, Inspect, IsEngineAssembly, IsOwnAssembly, OwnNames, Problems, type Findings } from "../Source/Check.ts";
+import { Files, Inspect, IsEngineAssembly, IsOwnAssembly, OwnNames, Problems, type FReverseCheckFindings } from "../Source/Check.ts";
 import { Main, Report, SourceRoots } from "../Source/Cli.ts";
 import { ReadJsEvidence, ReadManagedEvidence } from "../Source/Evidence.ts";
 import { Rea, ReaScript, RunRea } from "../Source/Rea.ts";
@@ -210,7 +210,7 @@ describe( "the check", () => {
 		} ) ).rejects.toThrow( "rea analyze-javascript-application failed (3): no" );
 	} );
 
-	const Clean = ( build = "C:/b" ): Findings => ( {
+	const Clean = ( build = "C:/b" ): FReverseCheckFindings => ( {
 		Build: build, MapFiles: [], MapComments: [], ScriptsWithMaps: [], NamedFiles: [], Declared: [], Exported: ["Draw"],
 		Assemblies: [{ Name: "Game.wasm", Methods: 3, WithIl: 0, Engine: false }, { Name: "CSEngine.DI.wasm", Methods: 4, WithIl: 2, Engine: true }],
 	} );

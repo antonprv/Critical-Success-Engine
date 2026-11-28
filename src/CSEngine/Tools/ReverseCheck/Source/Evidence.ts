@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** What REA's JavaScript application analysis recovered from a build (analyze-javascript-application's Evidence). */
-export interface JsRecovery {
+export interface FJsRecovery {
 	/** The scripts it read. */
 	Files: string[];
 	/** Scripts it found a source map for (a sourceMappingURL, a map beside them). */
@@ -20,8 +20,8 @@ type Node = Record<string, unknown>;
 const Text = ( value: unknown ): string | null => ( typeof value === "string" && value !== "" ? value : null );
 
 /** Walks REA's Evidence for what it says it recovered (it is large: an iterative walk, no recursion). */
-export function ReadJsEvidence( evidence: unknown ): JsRecovery {
-	const recovery: JsRecovery = { Files: [], SourceMaps: [], Declared: new Set(), Properties: new Set(), Exports: new Set() };
+export function ReadJsEvidence( evidence: unknown ): FJsRecovery {
+	const recovery: FJsRecovery = { Files: [], SourceMaps: [], Declared: new Set(), Properties: new Set(), Exports: new Set() };
 	const stack: unknown[] = [evidence];
 
 	while ( stack.length > 0 ) {
@@ -86,10 +86,10 @@ export function ReadJsEvidence( evidence: unknown ): JsRecovery {
 }
 
 /** One method of REA's managed member inspection, as far as the check needs it. */
-export interface ManagedMethod { Type: string; Name: string; IlBytes: number; }
+export interface FManagedMethod { Type: string; Name: string; IlBytes: number; }
 
 /** The methods of an assembly (inspect-managed-members' Evidence) with how much IL each still has. */
-export function ReadManagedEvidence( evidence: unknown ): ManagedMethod[] {
+export function ReadManagedEvidence( evidence: unknown ): FManagedMethod[] {
 	const result = ( evidence as { normalized_result: { methods: Node[]; }; } ).normalized_result;
 
 	return result.methods.map( ( method ) => ( {
@@ -98,3 +98,9 @@ export function ReadManagedEvidence( evidence: unknown ): ManagedMethod[] {
 		IlBytes: Number( ( method["body"] as Node | null )?.["il_size"] ?? 0 ),
 	} ) );
 }
+
+/** @deprecated Use FJsRecovery. */
+export type { FJsRecovery as JsRecovery };
+
+/** @deprecated Use FManagedMethod. */
+export type { FManagedMethod as ManagedMethod };
