@@ -12,7 +12,7 @@ import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapsho
 import { CSSceneTransformEdits } from "./SceneTransformEdits";
 import type { FViewportMark } from "./EditorViewport";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import { BuildInspectorRows, type FInspectorRow, type InspectorSource } from "./InspectorRows";
+import { BuildInspectorRows, type FInspectorRow, type FInspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
@@ -58,7 +58,7 @@ export class CSSceneEditorSession {
 	public Selected = "";
 	private readonly _typescript: string;
 	private readonly _csharp: string;
-	private readonly _types = new Map<string, InspectorSource>();
+	private readonly _types = new Map<string, FInspectorSource>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
 	private readonly _placement = new CSScenePlacement();
@@ -89,7 +89,7 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly (InspectorSource & { Name: string; Selectable?: boolean; })[]): void {
+	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; })[]): void {
 		this._types.clear();
 		const typescript: string[] = [];
 		const csharp: string[] = [];

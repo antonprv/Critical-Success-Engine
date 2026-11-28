@@ -26,7 +26,7 @@ export interface FInspectorRow {
 	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
 }
 
-export interface InspectorSource {
+export interface FInspectorSource {
 	Language: "ts" | "csharp";
 	Text: string;
 	DisplayName?: string;
@@ -35,7 +35,7 @@ export interface InspectorSource {
 /** Projects the selected entity and its exposed component fields into inspector rows. */
 export function BuildInspectorRows(
 	entity: FTextEntity,
-	types: ReadonlyMap<string, InspectorSource>,
+	types: ReadonlyMap<string, FInspectorSource>,
 	typescript: string,
 	csharp: string,
 ): FInspectorRow[] {
@@ -190,3 +190,6 @@ function TextOf(value: Json | undefined): string {
 
 /** @deprecated Use FInspectorRow. */
 export type { FInspectorRow as InspectorRow };
+
+/** @deprecated Use FInspectorSource. */
+export type InspectorSource = FInspectorSource;
