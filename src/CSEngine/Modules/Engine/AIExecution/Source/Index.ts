@@ -11,7 +11,7 @@ export interface ActionContext {
 export type ActionProvider = ( context: ActionContext ) => void | Promise<void>;
 
 /** Resolves project actions by stable ID for scripts and planners. */
-export class ActionRegistry {
+export class CSActionRegistry {
 	private readonly providers = new Map<string, ActionProvider>();
 
 	public Register( id: string, provider: ActionProvider ): void {
@@ -31,3 +31,6 @@ export class ActionRegistry {
 		await provider( context );
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSActionRegistry}. */
+export { CSActionRegistry as ActionRegistry };

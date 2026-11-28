@@ -25,3 +25,8 @@ it( "dispatches script actions with actor facts and revision", async () => {
 		.toHaveProperty( "name", "AbortError" );
 	expect( provider ).toHaveBeenCalledTimes( 1 );
 } );
+
+it( "preserves the legacy action registry constructor", async () => {
+	const api = await import( "@cse/ai-execution" );
+	expect( api.ActionRegistry ).toBe( api.CSActionRegistry );
+} );
