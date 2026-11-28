@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-interface PreviewHost {
+interface IEditorProjectPreviewHost {
 	PrepareGamePreview?(file: string): Promise<string>;
 }
 
@@ -17,7 +17,7 @@ export class CSEditorProjectPreview {
 		this._file = typeof file === "string" && file.length > 0 ? file : null;
 	}
 
-	public async Prepare(host?: PreviewHost): Promise<string> {
+	public async Prepare(host?: IEditorProjectPreviewHost): Promise<string> {
 		const file = this._file;
 		const version = this._version;
 		if (!file) throw new Error("Open a project before starting the game.");

@@ -3,7 +3,7 @@
 
 import { OpenSceneDocument, CSSceneDocument, type FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 
-type OpenSceneResult = Awaited<ReturnType<typeof OpenSceneDocument>>;
+type FEditorOpenSceneResult = Awaited<ReturnType<typeof OpenSceneDocument>>;
 
 /** Owns the active scene document and ignores superseded open operations. */
 export class CSEditorSceneDocuments {
@@ -17,7 +17,7 @@ export class CSEditorSceneDocuments {
 		this._current = file ? new CSSceneDocument(file) : null;
 	}
 
-	public async Open(path: string, opening: () => void, accept: (result: OpenSceneResult) => void): Promise<void> {
+	public async Open(path: string, opening: () => void, accept: (result: FEditorOpenSceneResult) => void): Promise<void> {
 		const request = ++this._request;
 		opening();
 		const result = await OpenSceneDocument(path);

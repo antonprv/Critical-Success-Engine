@@ -85,7 +85,7 @@ interface CodeSurface {
 	Properties: Record<string, unknown>;
 }
 
-interface ProjectProp {
+interface IEditorWidgetProps {
 	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | null): void;
 	readonly Properties: Record<string, unknown>;
 }
@@ -156,9 +156,9 @@ export class EditorForm extends CSProgramForm {
 		this._keymap = ReadKeymap(this.Settings.Get("Editor.Keymap", ""));
 		this.ApplyFontSizeInternal();
 		this.ApplyUiScaleInternal();
-		this.Widget<ProjectProp>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
 		this._default = this.CaptureInternal("Default");
-		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(theme));
+		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("themeIndex", String(theme));
 		this.SetConsoleVisibleInternal(false);
 		this.On("DesignerHost", "theme", (value) => this.ChooseThemeInternal(Number(value)));
 		this.On("DesignerHost", "command", (id) => { const item = this.Menu.Find(String(id)); if (item) this.OnMenuInternal(item); });
@@ -201,7 +201,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("BtnBackground", "click", () => {
 			const button = this.Widget<CSButtonController>("BtnBackground");
 			button.IsDefault = !button.IsDefault;
-			this.Widget<ProjectProp>("ViewportHost").SetProp("editorBackground", button.IsDefault);
+			this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("editorBackground", button.IsDefault);
 		});
 		this.On("BtnRotate", "click", () => this.SetTool("rotate"));
 		this.On("BtnScale", "click", () => this.SetTool("scale"));
@@ -210,7 +210,7 @@ export class EditorForm extends CSProgramForm {
 		const toggleSnap = (): void => {
 			this._snap = !this._snap;
 			this.Widget<CSButtonController>("BtnSnap").IsDefault = this._snap;
-			this.Widget<ProjectProp>("ViewportHost").SetProp("snap", this._snap);
+			this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("snap", this._snap);
 		};
 		this.On("BtnSnap", "click", toggleSnap);
 		this.On("ViewportHost", "toggleSnap", toggleSnap);
@@ -332,7 +332,7 @@ export class EditorForm extends CSProgramForm {
 			return true;
 		};
 		if (run("content-browser", () => this.SummonContentBrowserInternal())) return;
-		if (run("save", () => { if (this._space === "edit") void this.SaveScene(); else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest)); })) return;
+		if (run("save", () => { if (this._space === "edit") void this.SaveScene(); else this.Widget<IEditorWidgetProps>("CodeHost").SetProp("saveRequest", String(++this._saveRequest)); })) return;
 		if (run("undo", () => this.Undo())) return;
 		if (run("redo", () => this.Redo())) return;
 		if (run("duplicate", () => this.DuplicateEntity())) return;
@@ -494,7 +494,7 @@ export class EditorForm extends CSProgramForm {
 			Theme: theme,
 		}, (id) => this._keymap[id]!.Primary);
 		this.Menu.Items.splice(0, this.Menu.Items.length, ...items);
-		this.Widget<ProjectProp>("DesignerHost").SetProp("shellMenus", JSON.stringify([
+		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("shellMenus", JSON.stringify([
 			{ Id: "edit", Label: "&Edit", Items: this.Menu.Find("edit")!.Items!.filter((item) => item.Id.includes("preferences")) },
 			this.Menu.Find("tools"),
 		]));
@@ -505,7 +505,7 @@ export class EditorForm extends CSProgramForm {
 		else if (item.Id === "scene-text") this.ShowSceneText();
 		else if (item.Id === "save-code") {
 			if (this._space === "edit") void this.SaveScene();
-			else this.Widget<ProjectProp>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
+			else this.Widget<IEditorWidgetProps>("CodeHost").SetProp("saveRequest", String(++this._saveRequest));
 		}
 		else if (item.Id === "bake-lighting") void this.BakeLightingInternal();
 		else if (item.Id === "continuous-lighting") this.ToggleContinuousLightingInternal();
@@ -526,7 +526,7 @@ export class EditorForm extends CSProgramForm {
 		else if (item.Id === "layout-default") this.ApplyLayout("Default");
 		else if (item.Id === "layout-save") this.SaveLayout();
 		else if (item.Id.startsWith("layout-")) this.ApplyLayout(item.Id.slice("layout-".length));
-		else if (item.Id === "scene-map") this.Widget<ProjectProp>("SceneMap").SetProp("shown", item.Checked === true);
+		else if (item.Id === "scene-map") this.Widget<IEditorWidgetProps>("SceneMap").SetProp("shown", item.Checked === true);
 		else if (item.Id.startsWith("panel-")) this.TogglePanelInternal(item.Id.slice("panel-".length));
 	}
 
@@ -534,11 +534,11 @@ export class EditorForm extends CSProgramForm {
 		const chosen = Themes[index];
 		if (!chosen) return;
 		SetProgramTheme(chosen.Theme);
-		this.Widget<ProjectProp>("DesignerHost").SetProp("themeIndex", String(index));
+		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("themeIndex", String(index));
 		this.Settings.Set("Editor.Theme", chosen.Label);
 		for (const item of this.Menu.Find("theme")!.Items!) item.Checked = item.Id === `theme-${index}`;
 		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		this.StatusInternal(chosen.Label);
 	}
 
@@ -552,9 +552,9 @@ export class EditorForm extends CSProgramForm {
 		}
 		for (const name of SceneTools) this.Widget<CSButtonController>(name).SetVisible(state.Scene);
 		for (const name of Transport) this.Widget<CSButtonController>(name).SetVisible(state.Game);
-		this.Widget<ProjectProp>("SceneMap").SetProp("active", state.Scene);
-		this.Widget<ProjectProp>("ViewportHost").SetProp("active", state.Scene);
-		this.Widget<ProjectProp>("GameHost").SetProp("active", state.Game);
+		this.Widget<IEditorWidgetProps>("SceneMap").SetProp("active", state.Scene);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("active", state.Scene);
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("active", state.Game);
 		this.Widget<CSWindowController>("WorkWindow").Title = state.Title;
 		this.SyncPlayInternal();
 	}
@@ -567,7 +567,7 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<CSButtonController>("BtnMove").IsDefault = tool === "move";
 		this.Widget<CSButtonController>("BtnRotate").IsDefault = tool === "rotate";
 		this.Widget<CSButtonController>("BtnScale").IsDefault = tool === "scale";
-		this.Widget<ProjectProp>("ViewportHost").SetProp("tool", tool);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("tool", tool);
 		this.StatusInternal(tool === "freeflow" ? "Freeflow" : tool[0]!.toUpperCase() + tool.slice(1));
 	}
 
@@ -576,12 +576,12 @@ export class EditorForm extends CSProgramForm {
 		if (space !== "world" && space !== "local") return;
 		this.Widget<CSButtonController>("BtnWorld").IsDefault = space === "world";
 		this.Widget<CSButtonController>("BtnLocal").IsDefault = space === "local";
-		this.Widget<ProjectProp>("ViewportHost").SetProp("space", space);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("space", space);
 		this.StatusInternal(space === "world" ? "World" : "Local");
 	}
 
 	private FramePreviewInternal(target: "selection" | "scene"): void {
-		this.Widget<ProjectProp>("ViewportHost").SetProp("cameraRequest", `${target}:${++this._cameraRequest}`);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("cameraRequest", `${target}:${++this._cameraRequest}`);
 	}
 
 	private RunSceneCommandInternal(command: SceneCommand): void {
@@ -621,7 +621,7 @@ export class EditorForm extends CSProgramForm {
 			if (!this._previewRun.IsCurrent(request)) return;
 			const address = new URL(url);
 			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
-			this.Widget<ProjectProp>("GameHost").SetProp("url", address.href);
+			this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", address.href);
 			this._previewRun.Open();
 			this.SyncPlayInternal();
 		} catch (error) {
@@ -636,7 +636,7 @@ export class EditorForm extends CSProgramForm {
 		if (this._previewRun.State !== "open") return;
 		const request = this._previewPause.Begin();
 		if (!request) return;
-		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", request);
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("pauseRequest", request);
 		this.SyncPlayInternal();
 		this.StatusInternal(request.paused ? "Pausing game..." : "Resuming game...");
 	}
@@ -653,17 +653,17 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private ClearPausePropInternal(): void {
-		this.Widget<ProjectProp>("GameHost").SetProp("pauseRequest", null);
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("pauseRequest", null);
 	}
 
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePosesInternal(immediate = false): void {
-		this._poseRequests.Request(immediate, (request) => this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", request));
+		this._poseRequests.Request(immediate, (request) => this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", request));
 	}
 
 	private FinishLivePosesInternal(result: { id: number; snapshot: unknown }): void {
 		if (!this._poseRequests.Accept(result.id)) return;
-		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", null);
 		this.AcceptLivePosesInternal(result.snapshot);
 		this.RequestLivePosesInternal();
 	}
@@ -682,9 +682,9 @@ export class EditorForm extends CSProgramForm {
 
 	/** Shows one verified pose list on the viewport, the scene map, and the hierarchy. */
 	private SetLivePosesInternal(value: string): void {
-		this.Widget<ProjectProp>("ViewportHost").SetProp("livePoses", value);
-		this.Widget<ProjectProp>("SceneMap").SetProp("livePoses", value);
-		this.Widget<ProjectProp>("GraphList").SetProp("livePoses", value);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("livePoses", value);
+		this.Widget<IEditorWidgetProps>("SceneMap").SetProp("livePoses", value);
+		this.Widget<IEditorWidgetProps>("GraphList").SetProp("livePoses", value);
 	}
 
 	private ClearLiveOverlayInternal(): void {
@@ -695,7 +695,7 @@ export class EditorForm extends CSProgramForm {
 	private ClearLiveSceneInternal(): void {
 		this._poseRequests.Reset();
 		this._liveScene.Reset();
-		this.Widget<ProjectProp>("GameHost").SetProp("poseRequest", null);
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", null);
 		this.ClearLiveOverlayInternal();
 	}
 
@@ -705,7 +705,7 @@ export class EditorForm extends CSProgramForm {
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
 		this.ClearLiveSceneInternal();
-		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this.SyncPlayInternal();
 	}
 
@@ -744,9 +744,9 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<CSButtonController>("BtnPlugin").SetVisible(this.PluginTabPinnedInternal());
 		this.CodeInternal().SetProp("active", false);
 		this.CodeInternal().SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
-		this.Widget<ProjectProp>("DesignerHost").SetProp("shown", id === "design");
-		this.Widget<ProjectProp>("CodeHost").SetProp("shown", id === "code");
-		this.Widget<ProjectProp>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
+		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("shown", id === "design");
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("shown", id === "code");
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("dark", ProgramLook().Kit !== EWinKit.Classic && ProgramLook().Tailwind?.Dark === true);
 		const save = this.Menu.Find("save-code");
 		if (save) save.Disabled = id !== "code" && !(id === "edit" && this._sceneDocuments.Current);
 		this.StatusInternal(plugin?.Label ?? selected!.Label);
@@ -795,7 +795,7 @@ export class EditorForm extends CSProgramForm {
 				this.Settings.Set("Editor.Workspace.Code", palette["Code"] === true);
 				for (const plugin of PluginCatalog) this.Settings.Set(`Editor.ToolPalette.${plugin.Id}`, palette[plugin.Id] === true);
 				this.ApplyFontSizeInternal(); this.ApplyUiScaleInternal(); this.ApplyWorkspacesInternal();
-				this.Widget<ProjectProp>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
+				this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("keymap", JSON.stringify(this._keymap));
 				this.BuildMenuInternal(this.ThemeIndexInternal());
 				await this.Settings.Flush();
 			},
@@ -805,7 +805,7 @@ export class EditorForm extends CSProgramForm {
 	private ApplyFontSizeInternal(): void {
 		const size = Math.max(11, Math.min(24, Number(this.Settings.Get("Editor.FontSize", 14)) || 14));
 		document.documentElement.style.setProperty("--editor-font-size", `${size}px`);
-		this.Widget<ProjectProp>("CodeHost").SetProp("fontSize", String(size));
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("fontSize", String(size));
 	}
 
 	private ApplyUiScaleInternal(): void {
@@ -856,7 +856,7 @@ export class EditorForm extends CSProgramForm {
 			this._toolPluginId = "";
 		});
 		// Host-only properties intentionally stay out of the designer's public schema.
-		for (const [key, value] of Object.entries(props)) tool.Controller<ProjectProp>(name).SetProp(key, value);
+		for (const [key, value] of Object.entries(props)) tool.Controller<IEditorWidgetProps>(name).SetProp(key, value);
 		GuardToolWindowClose(tool, name, async () =>
 			await this.MessageBox("Discard unsaved changes and close this tool?", title, EMessageBoxButtons.YesNo) === EMessageBoxResult.Yes,
 		);
@@ -902,7 +902,7 @@ export class EditorForm extends CSProgramForm {
 		return {
 			AddTab: (tab) => {
 				this._pluginTabs.Set(tab, owner);
-				this.Widget<ProjectProp>("PluginSurface").SetProp("text", tab.Text);
+				this.Widget<IEditorWidgetProps>("PluginSurface").SetProp("text", tab.Text);
 				this.Widget<CSButtonController>("BtnPlugin").Label = tab.Label;
 				this.Widget<CSButtonController>("BtnPlugin").SetVisible(true);
 				this.ApplyWorkspacesInternal();
@@ -911,7 +911,7 @@ export class EditorForm extends CSProgramForm {
 				if (!this._pluginTabs.Matches(id)) return;
 				if (this._space === id) this.ShowWorkspace("edit");
 				this._pluginTabs.Clear();
-				this.Widget<ProjectProp>("PluginSurface").SetProp("text", "");
+				this.Widget<IEditorWidgetProps>("PluginSurface").SetProp("text", "");
 				this.Widget<CSWindowController>("PluginSpace").SetVisible(false);
 				this.Widget<CSButtonController>("BtnPlugin").SetVisible(false);
 				this.ApplyWorkspacesInternal();
@@ -928,7 +928,7 @@ export class EditorForm extends CSProgramForm {
 			this.Widget<CSLabelController>(tab.Page).SetVisible(tab.Id === id);
 			this.Widget<CSButtonController>(tab.Button).IsDefault = tab.Id === id;
 		}
-		this.Widget<ProjectProp>("BrowserList").SetProp("mode", id);
+		this.Widget<IEditorWidgetProps>("BrowserList").SetProp("mode", id);
 		this._browser = selected.Id;
 		this.StatusInternal(selected.Label);
 	}
@@ -1029,7 +1029,7 @@ export class EditorForm extends CSProgramForm {
 		this.Menu.Find("cut-entity")!.Disabled = this._session.Selected === "";
 		this.Menu.Find("paste-entity")!.Disabled = !this._session.CanPaste();
 		for (const widget of ["GraphList", "ViewportHost"]) {
-			this.Widget<ProjectProp>(widget).SetProp("canPaste", this._session.CanPaste());
+			this.Widget<IEditorWidgetProps>(widget).SetProp("canPaste", this._session.CanPaste());
 		}
 		this.Menu.Find("delete-entity")!.Disabled = this._session.Selected === "";
 	}
@@ -1073,7 +1073,7 @@ export class EditorForm extends CSProgramForm {
 	private async InspectMapInternal(path: string): Promise<void> {
 		if (!IsMapPath(path) || !this._content.includes(path)) return;
 		const request = ++this._mapInspectionRequest;
-		const pane = this.Widget<ProjectProp>("InspectorPane");
+		const pane = this.Widget<IEditorWidgetProps>("InspectorPane");
 		pane.SetProp("mapPreview", JSON.stringify({ path, loading: true }));
 		const file = await OpenSceneDocument(path, true);
 		if (request !== this._mapInspectionRequest || !this._content.includes(path)) return;
@@ -1113,7 +1113,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private ShowMapStatsInternal(path: string, entities: readonly { Components: readonly unknown[] }[], error?: string): void {
-		this.Widget<ProjectProp>("InspectorPane").SetProp("mapPreview", JSON.stringify({
+		this.Widget<IEditorWidgetProps>("InspectorPane").SetProp("mapPreview", JSON.stringify({
 			path, stats: { entities: entities.length, components: entities.reduce((total, entity) => total + entity.Components.length, 0) },
 			image: this._mapPreviews.get(path), error,
 		}));
@@ -1125,13 +1125,13 @@ export class EditorForm extends CSProgramForm {
 		this._pendingMapCapture = undefined;
 		if (this._sceneDocuments.Current?.Path !== path || this._space !== "edit") {
 			const error = "Open this map in the Scene viewport before updating its preview.";
-			const pane = this.Widget<ProjectProp>("InspectorPane");
+			const pane = this.Widget<IEditorWidgetProps>("InspectorPane");
 			const current = JSON.parse(String(pane.Properties["mapPreview"] || "{}")) as { path?: string };
 			pane.SetProp("mapPreview", JSON.stringify({ ...(current.path === path ? current : {}), path, error }));
 			return;
 		}
 		this._pendingMapCapture = { request, path };
-		this.Widget<ProjectProp>("ViewportHost").SetProp("mapCaptureRequest", request);
+		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("mapCaptureRequest", request);
 	}
 
 	/** Loads a UI document into the designer workspace. */
@@ -1152,9 +1152,9 @@ export class EditorForm extends CSProgramForm {
 	private ShowDesignTextInternal(path: string, text: string): void {
 		const props = BuildDesignerPreview(path, text);
 		if (!props) return;
-		const preview = this.Widget<ProjectProp>("DesignPreview");
+		const preview = this.Widget<IEditorWidgetProps>("DesignPreview");
 		for (const [key, value] of Object.entries(props)) preview.SetProp(key, value);
-		this.Widget<ProjectProp>("DesignerHost").SetProp("path", path);
+		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("path", path);
 		this._designPath = path;
 		this.Menu.Find("design-window")!.Disabled = false;
 		this.StatusInternal(props.title);
@@ -1166,7 +1166,7 @@ export class EditorForm extends CSProgramForm {
 		if (!this.WorkspaceOnInternal("code")) { this.OpenToolDialogInternal("Scene text", "CodeSurface", "project:CodeSurface", { path: "Scene", text, language: "typescript", active: true, dark: true }); return; }
 		this._codeOpenRequest++;
 		this.OpenTool("code");
-		this.Widget<ProjectProp>("CodeHost").SetProp("shown", false);
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("shown", false);
 		this.Menu.Find("save-code")!.Disabled = true;
 		this.CodeInternal().SetProp("path", "Scene");
 		this.CodeInternal().SetProp("text", text);
@@ -1304,8 +1304,8 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	private ShowCodeTextInternal(path: string, text: string): void {
-		this.Widget<ProjectProp>("CodeHost").SetProp("shown", true);
-		this.Widget<ProjectProp>("CodeHost").SetProp("path", path);
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("shown", true);
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("path", path);
 		const props = BuildCodeSurfaceProps(path, text, ProgramLook());
 		const code = this.CodeInternal();
 		for (const [key, value] of Object.entries(props)) code.SetProp(key, value);
@@ -1342,7 +1342,7 @@ export class EditorForm extends CSProgramForm {
 
 	private async RenameBrowserEntryInternal(request: { Path: string; Name: string; }): Promise<void> {
 		const revision = this._browserMutationRevision;
-		const browser = this.Widget<ProjectProp>("BrowserList");
+		const browser = this.Widget<IEditorWidgetProps>("BrowserList");
 		const openPaths = [this._sceneDocuments.Current?.Path ?? "", this._designPath, String(this.CodeInternal().Properties["path"] ?? "")];
 		const result = await RenameEditorBrowserEntry(request, openPaths);
 		if (revision !== this._browserMutationRevision) return;
@@ -1486,7 +1486,7 @@ export class EditorForm extends CSProgramForm {
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
 		this.ClearLiveSceneInternal();
-		this.Widget<ProjectProp>("GameHost").SetProp("url", "");
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
@@ -1595,14 +1595,14 @@ export class EditorForm extends CSProgramForm {
 		const { graph, preview, inspector } = BuildSceneWidgetProps(this._session, this._types);
 		for (const [key, value] of Object.entries(graph)) this.ListInternal().SetProp(key, value);
 		for (const name of ["SceneMap", "ViewportHost"]) {
-			const widget = this.Widget<ProjectProp>(name);
+			const widget = this.Widget<IEditorWidgetProps>(name);
 			for (const [key, value] of Object.entries(preview)) widget.SetProp(key, value);
 		}
-		const pane = this.Widget<ProjectProp>("InspectorPane");
+		const pane = this.Widget<IEditorWidgetProps>("InspectorPane");
 		pane.SetProp("mapPreview", "");
 		for (const [key, value] of Object.entries(inspector)) pane.SetProp(key, value);
 		pane.SetProp("models", JSON.stringify(this._content.filter((path) => /\.gltf$/i.test(path))));
-		const browser = this.Widget<ProjectProp>("BrowserList");
+		const browser = this.Widget<IEditorWidgetProps>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));
 		browser.SetProp("colors", JSON.stringify(this._folders.Rows()));
@@ -1637,7 +1637,7 @@ export class EditorForm extends CSProgramForm {
 		return this._projectPreview.Prepare(host?.projects);
 	}
 
-	private ListInternal(): ProjectProp { return this.Widget<ProjectProp>("GraphList"); }
+	private ListInternal(): IEditorWidgetProps { return this.Widget<IEditorWidgetProps>("GraphList"); }
 
 	/** The console tab lives under the scene, between Graph and Inspector. */
 	public ToggleConsole(): void {
