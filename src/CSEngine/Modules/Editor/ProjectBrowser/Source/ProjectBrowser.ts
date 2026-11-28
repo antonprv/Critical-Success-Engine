@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { CSButtonController, CSComboBoxController, CSLabelController, CSListViewController, CSTextBoxController, CSUiDocument, CSUiManager } from "@cse/ui";
-import type { BuildConfiguration, BuildPlatform, FProjectRow, IProjectsApi, RunMode, FTemplateRow } from "./Api";
+import type { FProjectBrowserBuildConfiguration, FProjectBrowserBuildPlatform, FProjectRow, IProjectsApi, FProjectBrowserRunMode, FTemplateRow } from "./Api";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
 export const BrowserId = "ProjectBrowser";
@@ -19,7 +19,7 @@ type FProjectBrowserPlatformChoice = typeof PlatformChoices[number];
 const OsChoices = ["Windows", "Linux"] as const;
 type FProjectBrowserOsChoice = typeof OsChoices[number];
 /** The modes: dev (the dev server: runs only) and the three builds. */
-const ModeChoices: readonly { Label: string; Configuration: BuildConfiguration | null; }[] = [
+const ModeChoices: readonly { Label: string; Configuration: FProjectBrowserBuildConfiguration | null; }[] = [
 	{ Label: "dev", Configuration: null },
 	{ Label: "build:dev", Configuration: "Dev" },
 	{ Label: "build:test", Configuration: "Test" },
@@ -29,9 +29,9 @@ const ModeChoices: readonly { Label: string; Configuration: BuildConfiguration |
 const BuildModeChoices = ModeChoices.filter((choice) => choice.Configuration !== null);
 
 /** A platform, a system and a configuration as a build's platform ("Browser" builds for the Web). */
-const BuildPlatformOf = (platform: FProjectBrowserPlatformChoice, os: FProjectBrowserOsChoice): BuildPlatform => (platform === "Browser" ? "Web" : os);
+const BuildPlatformOf = (platform: FProjectBrowserPlatformChoice, os: FProjectBrowserOsChoice): FProjectBrowserBuildPlatform => (platform === "Browser" ? "Web" : os);
 /** The run mode of a platform, a system and a mode (dev: null configuration). */
-function RunModeOf(platform: FProjectBrowserPlatformChoice, os: FProjectBrowserOsChoice, configuration: BuildConfiguration | null): RunMode {
+function RunModeOf(platform: FProjectBrowserPlatformChoice, os: FProjectBrowserOsChoice, configuration: FProjectBrowserBuildConfiguration | null): FProjectBrowserRunMode {
 	return configuration === null ? "dev" : `${BuildPlatformOf(platform, os).toLowerCase() as "web" | "windows" | "linux"}:${configuration.toLowerCase() as "dev" | "test" | "prod"}`;
 }
 
@@ -49,7 +49,7 @@ export class CSProjectBrowser {
 	private _templates: FTemplateRow[] = [];
 	private _shown: FTemplateRow[] = [];
 	private _template = -1;
-	private _availability: Record<RunMode, boolean> | null = null;
+	private _availability: Record<FProjectBrowserRunMode, boolean> | null = null;
 	private _building = false;
 
 	/** theme: the index (in ThemeChoices) of the theme the tools start in. */
@@ -111,7 +111,7 @@ export class CSProjectBrowser {
 	}
 
 	/** The platform, mode and system picked in a section (Run or Build). */
-	private PickedInternal(browser: CSUiDocument, action: "Run" | "Build"): { Platform: FProjectBrowserPlatformChoice; Os: FProjectBrowserOsChoice; Configuration: BuildConfiguration | null; } {
+	private PickedInternal(browser: CSUiDocument, action: "Run" | "Build"): { Platform: FProjectBrowserPlatformChoice; Os: FProjectBrowserOsChoice; Configuration: FProjectBrowserBuildConfiguration | null; } {
 		const modes = action === "Run" ? ModeChoices : BuildModeChoices;
 		return {
 			Platform: PlatformChoices[browser.Controller<CProjectBrowserCombo>(`${action}Platform`).SelectedIndex]!,
@@ -306,7 +306,7 @@ function Fill(combo: CProjectBrowserCombo, labels: readonly string[]): void {
 }
 
 /** A pick as the status line says it: "Desktop (Windows) - build:test". */
-function Label(picked: { Platform: FProjectBrowserPlatformChoice; Os: FProjectBrowserOsChoice; Configuration: BuildConfiguration | null; }): string {
+function Label(picked: { Platform: FProjectBrowserPlatformChoice; Os: FProjectBrowserOsChoice; Configuration: FProjectBrowserBuildConfiguration | null; }): string {
 	const where = picked.Platform === "Desktop" ? `Desktop (${picked.Os})` : picked.Platform;
 	return `${where} - ${picked.Configuration === null ? "dev" : `build:${picked.Configuration.toLowerCase()}`}`;
 }

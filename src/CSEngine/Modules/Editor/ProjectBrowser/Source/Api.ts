@@ -20,17 +20,17 @@ export interface FTemplateRow {
 }
 
 /** How a project runs: the dev server, or a finished build of a platform and configuration (Binaries/<Web|Windows|Linux>/<Dev|Test|Prod>). */
-export type RunMode = "dev" | `${"web" | "windows" | "linux"}:${"dev" | "test" | "prod"}`;
+export type FProjectBrowserRunMode = "dev" | `${"web" | "windows" | "linux"}:${"dev" | "test" | "prod"}`;
 /** Dev: readable; Test: hardened, with the developer console; Prod: hardened, without it. */
-export type BuildConfiguration = "Dev" | "Test" | "Prod";
+export type FProjectBrowserBuildConfiguration = "Dev" | "Test" | "Prod";
 /**
  * Web: the static site, for a browser. Windows, Linux: the desktop game - one executable with its site in Data/ beside
  * it, and Logs/ but in a Prod build. Each goes to Binaries/<platform>/<configuration>.
  */
-export type BuildPlatform = "Web" | "Windows" | "Linux";
+export type FProjectBrowserBuildPlatform = "Web" | "Windows" | "Linux";
 
 /** Every run mode, in order. */
-export const RunModes: readonly RunMode[] = ["dev", ...(["web", "windows", "linux"] as const).flatMap((platform) => (["dev", "test", "prod"] as const).map((configuration) => `${platform}:${configuration}` as const))];
+export const RunModes: readonly FProjectBrowserRunMode[] = ["dev", ...(["web", "windows", "linux"] as const).flatMap((platform) => (["dev", "test", "prod"] as const).map((configuration) => `${platform}:${configuration}` as const))];
 
 /** What the project browser asks of its host: the desktop app (over IPC), or the memory (a browser, tests). */
 export interface IProjectsApi {
@@ -53,11 +53,11 @@ export interface IProjectsApi {
 	/** Starts the editor on this project and shows it. */
 	OpenInEditor(file: string): Promise<void>;
 	/** Which run modes a project can use now (a build mode needs that build in Binaries/<platform>/<configuration>). */
-	RunModes(file: string): Promise<Record<RunMode, boolean>>;
+	RunModes(file: string): Promise<Record<FProjectBrowserRunMode, boolean>>;
 	/** dev starts the dev server (a game in the browser, a program in its window); web:* opens the finished build in the browser, windows:* and linux:* run its executable (on its own system). */
-	Run(file: string, mode: RunMode): Promise<void>;
+	Run(file: string, mode: FProjectBrowserRunMode): Promise<void>;
 	/** Builds into the project's Binaries/<platform>/<configuration>; resolves with that folder. */
-	Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }>;
+	Build(file: string, platform: FProjectBrowserBuildPlatform, configuration: FProjectBrowserBuildConfiguration): Promise<{ Directory: string; Executable?: string; }>;
 }
 
 /** The desktop app's preload puts its API here. */
@@ -71,8 +71,8 @@ const Identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export class CSMemoryProjectsApi implements IProjectsApi {
 	public readonly Opened: string[] = [];
 	public readonly Edited: string[] = [];
-	public readonly Ran: { File: string; Mode: RunMode; }[] = [];
-	public readonly Built: { File: string; Platform: BuildPlatform; Configuration: BuildConfiguration; }[] = [];
+	public readonly Ran: { File: string; Mode: FProjectBrowserRunMode; }[] = [];
+	public readonly Built: { File: string; Platform: FProjectBrowserBuildPlatform; Configuration: FProjectBrowserBuildConfiguration; }[] = [];
 	private readonly _builds = new Set<string>();
 	/** What the "system dialog" answers next. */
 	public NextFolder: string | null = null;
@@ -120,17 +120,17 @@ export class CSMemoryProjectsApi implements IProjectsApi {
 	public async OpenInDesigner(file: string): Promise<void> { this.Opened.push(file); }
 	public async OpenInEditor(file: string): Promise<void> { this.Edited.push(file); }
 
-	public async RunModes(file: string): Promise<Record<RunMode, boolean>> {
-		const has = (mode: RunMode): boolean => mode === "dev" || [...this._builds].some((build) => build.startsWith(`${file}|`) && build.endsWith(`|${mode}`));
-		return Object.fromEntries(RunModes.map((mode) => [mode, has(mode)])) as Record<RunMode, boolean>;
+	public async RunModes(file: string): Promise<Record<FProjectBrowserRunMode, boolean>> {
+		const has = (mode: FProjectBrowserRunMode): boolean => mode === "dev" || [...this._builds].some((build) => build.startsWith(`${file}|`) && build.endsWith(`|${mode}`));
+		return Object.fromEntries(RunModes.map((mode) => [mode, has(mode)])) as Record<FProjectBrowserRunMode, boolean>;
 	}
 
-	public async Run(file: string, mode: RunMode): Promise<void> {
+	public async Run(file: string, mode: FProjectBrowserRunMode): Promise<void> {
 		if (!(await this.RunModes(file))[mode]) throw new Error(`There is no build for ${mode}`);
 		this.Ran.push({ File: file, Mode: mode });
 	}
 
-	public async Build(file: string, platform: BuildPlatform, configuration: BuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
+	public async Build(file: string, platform: FProjectBrowserBuildPlatform, configuration: FProjectBrowserBuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		this._builds.add(`${file}|${platform.toLowerCase()}:${configuration.toLowerCase()}`);
 		this.Built.push({ File: file, Platform: platform, Configuration: configuration });
 		return { Directory: `${file.slice(0, file.lastIndexOf("/"))}/Binaries/${platform}/${configuration}` };
@@ -148,3 +148,12 @@ export type { IProjectsApi as ProjectsApi };
 
 /** @deprecated Use CSMemoryProjectsApi. */
 export { CSMemoryProjectsApi as MemoryProjectsApi };
+
+/** @deprecated Use FProjectBrowserRunMode. */
+export type { FProjectBrowserRunMode as RunMode };
+
+/** @deprecated Use FProjectBrowserBuildConfiguration. */
+export type { FProjectBrowserBuildConfiguration as BuildConfiguration };
+
+/** @deprecated Use FProjectBrowserBuildPlatform. */
+export type { FProjectBrowserBuildPlatform as BuildPlatform };
