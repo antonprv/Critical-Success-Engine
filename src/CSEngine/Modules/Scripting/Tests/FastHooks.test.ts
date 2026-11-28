@@ -6,7 +6,7 @@ import { DataStream } from "@cse/datastream";
 import {
 	EScriptHook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
 	WriteResults,
-	type IScriptFastHooks, type InputSnapshot, type IScriptBackend,
+	type IScriptFastHooks, type FScriptInputSnapshot, type IScriptBackend,
 	type IScriptHostWorld,
 } from "../Source/Index.ts";
 
@@ -148,7 +148,7 @@ describe( "hook runs without commands (FastHooks)", () => {
 				new DataStream(),
 				World(),
 			);
-			const inputPhase = ( input: InputSnapshot ) => (
+			const inputPhase = ( input: FScriptInputSnapshot ) => (
 				scripts.RunHook(
 					EScriptHook.InputUpdate,
 					0.1,

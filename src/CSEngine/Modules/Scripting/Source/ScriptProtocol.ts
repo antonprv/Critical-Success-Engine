@@ -55,7 +55,7 @@ export const enum EScriptLogLevel {
 export const TransformStride = 8;
 
 /** The input state C# components see in OnInputUpdate. */
-export interface InputSnapshot {
+export interface FScriptInputSnapshot {
 	Down: string[];
 	JustPressed: string[];
 	Values: Record<string, number>;
@@ -210,7 +210,7 @@ export class CommandWriter {
 		return this;
 	}
 
-	public Input( input: InputSnapshot ): this {
+	public Input( input: FScriptInputSnapshot ): this {
 		const w = this.BeginInternal( EScriptCommand.Input );
 		const values = Object.entries( input.Values );
 
@@ -284,7 +284,7 @@ export function CopyBatch( batch: CSSlotWriter, into: FSlotAreas ): void {
 }
 
 /** What a phase gave back. */
-export interface ScriptResults {
+export interface FScriptResults {
 	/** Transform records of the entities C# moved. */
 	Transforms: Float64Array;
 	/** CSDataStream batches from C#. */
@@ -299,7 +299,7 @@ export interface ScriptResults {
 }
 
 /** Reads a phase's results out of a slot's areas. */
-export function ReadResults( areas: FSlotAreas ): ScriptResults {
+export function ReadResults( areas: FSlotAreas ): FScriptResults {
 	const r = new CSSlotReader( areas );
 
 	return {
@@ -316,7 +316,7 @@ export function ReadResults( areas: FSlotAreas ): ScriptResults {
 
 /** Results written the way C# writes them (tests and fakes of the host). */
 export function WriteResults(
-	results: Partial<ScriptResults>,
+	results: Partial<FScriptResults>,
 	areas: FSlotAreas = LocalAreas(),
 ): FSlotAreas {
 	const w = new CSSlotWriter( areas );
@@ -370,3 +370,9 @@ export { EScriptOverlapEvent as OverlapEvent };
 
 /** @deprecated Use EScriptLogLevel. */
 export { EScriptLogLevel as LogLevel };
+
+/** @deprecated Use FScriptInputSnapshot. */
+export type { FScriptInputSnapshot as InputSnapshot };
+
+/** @deprecated Use FScriptResults. */
+export type { FScriptResults as ScriptResults };

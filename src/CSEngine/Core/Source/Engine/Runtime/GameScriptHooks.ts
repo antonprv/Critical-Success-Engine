@@ -3,7 +3,7 @@
 
 import {
 	EScriptHook,
-	type InputSnapshot,
+	type FScriptInputSnapshot,
 	type FScriptPhaseInfo,
 	type ScriptRuntime,
 } from "@cse/scripting";
@@ -14,7 +14,7 @@ import type { CSPerfSamples } from "../Diagnostics/PerfProbe";
 export function CreateGameScriptHooks(
 	runtime: () => Pick<ScriptRuntime, "RunHook"> | null,
 	time: () => Pick<FTimeInfo, "Elapsed" | "FrameCount" | "PhysicsStepCount">,
-	takeInput: () => InputSnapshot, perf: () => CSPerfSamples,
+	takeInput: () => FScriptInputSnapshot, perf: () => CSPerfSamples,
 ): ( hook: EScriptHook, dt: number ) => void {
 	const phase: FScriptPhaseInfo = {
 		Elapsed: 0,

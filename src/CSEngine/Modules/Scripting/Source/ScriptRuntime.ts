@@ -11,7 +11,7 @@ import type {
 } from "./ScriptsWasmLoader.ts";
 import {
 	CommandWriter, EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
-	type InputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
+	type FScriptInputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
 } from "./ScriptProtocol.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
@@ -64,7 +64,10 @@ export interface IScriptFastHooks {
 export const MoreResults = 1 << 30;
 
 /** Whether two inputs are the same (nothing to send again). */
-function SameInput( a: InputSnapshot, b: InputSnapshot | null ): boolean {
+function SameInput(
+	a: FScriptInputSnapshot,
+	b: FScriptInputSnapshot | null,
+): boolean {
 	if ( !b || a.Move[0] !== b.Move[0] || a.Move[1] !== b.Move[1]
 		|| !SameStrings( a.Down, b.Down )
 		|| !SameStrings( a.JustPressed, b.JustPressed ) ) {
@@ -98,7 +101,7 @@ function SameStrings( a: string[], b: string[] ): boolean {
 }
 
 /** The input as it was sent (the snapshot's arrays may be reused). */
-function CopyInput( input: InputSnapshot ): InputSnapshot {
+function CopyInput( input: FScriptInputSnapshot ): FScriptInputSnapshot {
 	return {
 		Down: [ ...input.Down ],
 		JustPressed: [ ...input.JustPressed ],
@@ -137,7 +140,7 @@ export interface FScriptPhaseInfo {
 	 * The player's input (the input phase sends it); a function is asked only
 	 * when there are C# components to send it to.
 	 */
-	Input?: InputSnapshot | ( () => InputSnapshot ) | undefined;
+	Input?: FScriptInputSnapshot | ( () => FScriptInputSnapshot ) | undefined;
 }
 
 /**
@@ -316,7 +319,7 @@ export class ScriptRuntime {
 	}
 
 	/** The input C# has (the last sent). */
-	private _input: InputSnapshot | null = null;
+	private _input: FScriptInputSnapshot | null = null;
 
 	/** A hook run the fast way (FastHooks). */
 	private RunFastInternal(

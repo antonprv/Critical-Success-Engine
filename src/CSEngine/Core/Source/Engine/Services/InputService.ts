@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { InputSnapshot } from "@cse/scripting";
+import type { FScriptInputSnapshot } from "@cse/scripting";
 import { EInputEvtType } from "../../Workers/Common/CommonEnums";
 import type { FInputEvent } from "../../Workers/Protocol/GameLogicProtocol";
 import {
@@ -334,7 +334,7 @@ export class CSInputService {
 	 * Every action's state at once: what C# components see in OnInputUpdate
 	 * (pressed, just pressed, values above 0, the move vector).
 	 */
-	public Snapshot(): InputSnapshot {
+	public Snapshot(): FScriptInputSnapshot {
 		// asked every frame: the same snapshot written again (whoever keeps
 		// it copies it - ScriptRuntime does), nothing made while nothing is
 		// held
@@ -371,7 +371,7 @@ export class CSInputService {
 		return snapshot;
 	}
 
-	private readonly _snapshot: InputSnapshot = {
+	private readonly _snapshot: FScriptInputSnapshot = {
 		Down: [], JustPressed: [], Values: {}, Move: [ 0, 0 ],
 	};
 
