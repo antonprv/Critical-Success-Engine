@@ -13,7 +13,7 @@ import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { MapSettingsPath, ParseMapSettings, type FMapSettings } from "../../../../CSEngine/Core/Source/Engine/Projects/MapSettings";
 import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
-export interface PreferencesHost {
+export interface IPreferencesHost {
 	FontSize: number;
 	UiScale: number;
 	Keymap: string;
@@ -25,7 +25,7 @@ export interface PreferencesHost {
 }
 
 /** Code behind the two designer documents. No second rendering implementation. */
-export class Preferences {
+export class CSPreferences {
 	public readonly Document: CSUiDocument;
 	private _busy = false;
 	private _ready = false;
@@ -46,7 +46,7 @@ export class Preferences {
 	private _savedPalette: Record<string, boolean> = {};
 	private readonly _notice;
 
-	public constructor(owner: CSUiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: PreferencesHost) {
+	public constructor(owner: CSUiDocument, private readonly _kind: "Editor" | "Project", private readonly _host: IPreferencesHost) {
 		this._notice = owner.Dialogs!;
 		const layout = ParseLayout(_kind === "Editor" ? editorText : projectText, owner.Widgets);
 		layout.Root.Width = Math.min(_kind === "Project" ? 840 : 680, window.innerWidth - 32);
@@ -321,3 +321,9 @@ export class Preferences {
 		finally { this._busy = false; this.Document.Controller<CSButtonController>("SavePreferences").SetEnabled(true); }
 	}
 }
+
+/** @deprecated Use IPreferencesHost. */
+export type { IPreferencesHost as PreferencesHost };
+
+/** @deprecated Use CSPreferences. */
+export { CSPreferences as Preferences };

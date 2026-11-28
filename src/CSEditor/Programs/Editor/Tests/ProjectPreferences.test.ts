@@ -8,6 +8,12 @@ import KeymapPanel from "../UIComponents/KeymapPanel.vue";
 import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 
+it("uses the canonical preferences constructor", async () => {
+	const api = await import("../Source/Preferences");
+	expect(api.Preferences).toBe(api.CSPreferences);
+	expect(api.CSPreferences.name).toBe("CSPreferences");
+});
+
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it("renames a discovered map without changing its ID or entities", async () => {

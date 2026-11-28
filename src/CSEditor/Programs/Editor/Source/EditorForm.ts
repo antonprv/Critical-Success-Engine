@@ -42,7 +42,7 @@ import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type KeyBinding } from "./EditorKeymap";
-import { Preferences } from "./Preferences";
+import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { ContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
@@ -773,8 +773,8 @@ export class EditorForm extends CSProgramForm {
 		return WorkspaceEnabled(id, (key) => this.Settings.Get(key, true) === true);
 	}
 
-	public OpenPreferences(kind: "Editor" | "Project"): Preferences {
-		return new Preferences(this.Document, kind, {
+	public OpenPreferences(kind: "Editor" | "Project"): CSPreferences {
+		return new CSPreferences(this.Document, kind, {
 			FontSize: Number(this.Settings.Get("Editor.FontSize", 14)),
 			UiScale: Number(this.Settings.Get("Editor.UiScale", 100)) || 100,
 			Keymap: JSON.stringify(this._keymap),
