@@ -4,6 +4,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { EditorPluginsPath, ProjectPluginState } from "../Source/ProjectPlugins";
 
+it("uses the canonical project plugin constructor", async () => {
+	const api = await import("../Source/ProjectPlugins");
+	expect(api.ProjectPluginState).toBe(api.CSProjectPluginState);
+	expect(api.CSProjectPluginState.name).toBe("CSProjectPluginState");
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 it("rejects invalid changes and restores defaults after a failed first save", async () => {

@@ -3,18 +3,18 @@
 
 import { PreferenceFile } from "./PreferencesData";
 export const EditorPluginsPath = "Content/EditorPlugins.json";
-export interface ProjectPluginSettings { FileVersion: 1; Enabled: Record<string, boolean>; }
-export interface PluginPreference { Id: string; Label: string; Version: string; Author: string; Enabled: boolean; }
+export interface FProjectPluginSettings { FileVersion: 1; Enabled: Record<string, boolean>; }
+export interface FPluginPreference { Id: string; Label: string; Version: string; Author: string; Enabled: boolean; }
 
-export function PluginSettingsFile(): PreferenceFile<ProjectPluginSettings> {
+export function PluginSettingsFile(): PreferenceFile<FProjectPluginSettings> {
 	return new PreferenceFile(EditorPluginsPath, { FileVersion: 1, Enabled: {} }, (text) => {
-		const value = JSON.parse(text) as ProjectPluginSettings;
+		const value = JSON.parse(text) as FProjectPluginSettings;
 		if (!value || value.FileVersion !== 1 || !value.Enabled || typeof value.Enabled !== "object" || Array.isArray(value.Enabled) || !Object.values(value.Enabled).every((enabled) => typeof enabled === "boolean")) throw new Error("The editor plugin settings are damaged. Repair Content/EditorPlugins.json before changing plugins.");
 	});
 }
 
 /** Owns the enabled flags stored with the current project. */
-export class ProjectPluginState {
+export class CSProjectPluginState {
 	private _settings = PluginSettingsFile();
 	private _loaded = false;
 	private _loadRevision = 0;
@@ -68,3 +68,12 @@ export class ProjectPluginState {
 		return settings === this._settings;
 	}
 }
+
+/** @deprecated Use FProjectPluginSettings. */
+export type { FProjectPluginSettings as ProjectPluginSettings };
+
+/** @deprecated Use FPluginPreference. */
+export type { FPluginPreference as PluginPreference };
+
+/** @deprecated Use CSProjectPluginState. */
+export { CSProjectPluginState as ProjectPluginState };

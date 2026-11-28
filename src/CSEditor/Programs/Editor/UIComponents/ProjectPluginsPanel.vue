@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { computed, defineComponent } from "vue";
-import type { PluginPreference } from "../Source/ProjectPlugins";
+import type { FPluginPreference } from "../Source/ProjectPlugins";
 import PreferenceToggle from "./PreferenceToggle.vue";
 export default defineComponent({
 	name: "ProjectPluginsPanel", inheritAttrs: false,
@@ -9,7 +9,7 @@ export default defineComponent({
 	components: { PreferenceToggle },
 	props: { value: { type: String, default: "[]", ui: "Installed plugins" }, busy: { type: Boolean, default: false }, ready: { type: Boolean, default: false } },
 	emits: ["toggle"],
-	setup(props) { return { plugins: computed(() => JSON.parse(props.value) as PluginPreference[]) }; },
+	setup(props) { return { plugins: computed(() => JSON.parse(props.value) as FPluginPreference[]) }; },
 });
 </script>
 <template>

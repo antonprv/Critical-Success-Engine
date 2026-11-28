@@ -48,7 +48,7 @@ import { ContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
-import { ProjectPluginState, type PluginPreference } from "./ProjectPlugins";
+import { CSProjectPluginState, type FPluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
 import { BuildToolWindowLayout } from "./EditorToolWindowLayout";
@@ -139,7 +139,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
 	private get _pluginTab(): PluginTab | null { return this._pluginTabs.Current; }
-	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
+	private readonly _projectPlugins = new CSProjectPluginState(PluginCatalog);
 	private readonly _pluginLifecycle = new CSEditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private _keymap: Record<string, KeyBinding> = DefaultKeymap();
@@ -883,7 +883,7 @@ export class EditorForm extends CSProgramForm {
 	}
 	private PluginTabPinnedInternal(): boolean { return this._pluginTabs.IsPinned((owner) => this.PluginPinned(owner)); }
 
-	public PluginPreferences(): PluginPreference[] {
+	public PluginPreferences(): FPluginPreference[] {
 		return PluginCatalog.map((plugin) => ({ Id: plugin.Id, Label: plugin.Label, Version: plugin.Version ?? "", Author: plugin.Author ?? "", Enabled: this.PluginOn(plugin.Id) }));
 	}
 

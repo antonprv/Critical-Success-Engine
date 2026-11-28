@@ -7,7 +7,7 @@ import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
 import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, PreferenceFile } from "./PreferencesData";
 import { FocusModal } from "./ModalFocus";
-import type { PluginPreference } from "./ProjectPlugins";
+import type { FPluginPreference } from "./ProjectPlugins";
 import type { IInputDraft } from "./InputMapsModel";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { MapSettingsPath, ParseMapSettings, type FMapSettings } from "../../../../CSEngine/Core/Source/Engine/Projects/MapSettings";
@@ -20,7 +20,7 @@ export interface IPreferencesHost {
 	Palette: { Id: string; Label: string; On: boolean; }[];
 	SaveEditor(font: number, scale: number, palette: Readonly<Record<string, boolean>>, keymap: string): Promise<void>;
 	LoadPlugins(content: readonly string[]): Promise<void>;
-	Plugins(): PluginPreference[];
+	Plugins(): FPluginPreference[];
 	TogglePlugin(id: string, enabled: boolean): Promise<void>;
 }
 
