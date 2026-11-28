@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SceneHistory } from "./SceneHistory";
+import type { CSSceneHistory } from "./SceneHistory";
 import type { TextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
@@ -11,7 +11,7 @@ export class SceneClipboard {
 
 	public constructor(
 		private readonly _scene: TextScene,
-		private readonly _history: SceneHistory,
+		private readonly _history: CSSceneHistory,
 		private readonly _entity: () => TextEntity | undefined,
 		private readonly _selected: () => string,
 		private readonly _select: (name: string) => void,

@@ -4,7 +4,7 @@
 import type { Json } from "../../Inspector/Source/Expose";
 import { AddComponent, type ComponentKind } from "./Components";
 import type { InspectorRow } from "./InspectorRows";
-import type { SceneHistory } from "./SceneHistory";
+import type { CSSceneHistory } from "./SceneHistory";
 import type { TextComponent, TextEntity, TextScene } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
@@ -17,7 +17,7 @@ export class SceneComponentEdits {
 		private readonly _scene: TextScene,
 		private readonly _selected: () => TextEntity | undefined,
 		private readonly _rows: () => InspectorRow[],
-		private readonly _history: SceneHistory,
+		private readonly _history: CSSceneHistory,
 	) {}
 
 	public Edit(declared: string, text: string, label: string): string {

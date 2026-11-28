@@ -3,10 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
-import { SceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
+import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import { SceneTransformEdits } from "../../../Modules/SceneEdit/Source/SceneTransformEdits";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { DegreesFromQuaternion, QuaternionFromDegrees } from "../../../Modules/SceneEdit/Source/Orientation";
 
 const Scene = [
@@ -17,7 +17,7 @@ const Scene = [
 
 describe("transform section", () => {
 	it("applies Inspector fields together and rejects invalid drafts without changing the scene", () => {
-		const session = new EditorSession(Scene);
+		const session = new CSSceneEditorSession(Scene);
 		const position = "Transform.Position/0";
 		const rotation = "Transform.Rotation/2";
 		expect(session.ApplyInspectorTransform({ [position]: "4", [rotation]: " " })).toBe("Rotation.z needs a number.");
@@ -32,7 +32,7 @@ describe("transform section", () => {
 	});
 
 	it("restores an implicit position after undoing an Inspector change", () => {
-		const session = new EditorSession('Ent("Empty", [])');
+		const session = new CSSceneEditorSession('Ent("Empty", [])');
 		expect(session.ApplyInspectorTransform({ "Transform.Position/0": "3" })).toBe("Empty transformed");
 		expect(session.Write()).toContain("position: [3, 0, 0]");
 		expect(session.Undo()).toBe("Empty undone");
@@ -40,7 +40,7 @@ describe("transform section", () => {
 	});
 
 	it("commits a viewport gesture as one undo step and restores absent rotation", () => {
-		const session = new EditorSession(Scene);
+		const session = new CSSceneEditorSession(Scene);
 		expect(session.EditPreview({ Name: "Camera", Position: [2, 3, 4] })).toBe("Select an object in Preview.");
 		const rotation = [...QuaternionFromDegrees([0, 90, 0])] as [number, number, number, number];
 		expect(session.EditPreview({ Name: "Lamp", Position: [4, 3, 2], Rotation: [...rotation] })).toBe("Lamp transformed");
@@ -56,13 +56,13 @@ describe("transform section", () => {
 	it("keeps a quaternion through degrees, reset, undo and a second copy", () => {
 		const yaw = QuaternionFromDegrees([0, 90, 0]);
 		expect(DegreesFromQuaternion(yaw)[1]).toBe(90);
-		const session = new EditorSession(Scene);
+		const session = new CSSceneEditorSession(Scene);
 		expect(session.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("0");
 		expect(session.Rows().find((row) => row.Kind === "reset")?.Name).toBe("Reset transform");
 		expect(session.Edit("Transform.Rotation/2", "90")).toBe("Rotation.z set to 90");
 		expect(session.Write()).toContain(`rotation: [${yaw.join(", ")}]`);
 		expect(session.Write()).not.toContain("rotation: [0, 90, 0]");
-		const reopened = new EditorSession(session.Write());
+		const reopened = new CSSceneEditorSession(session.Write());
 		reopened.Select("Lamp");
 		expect(reopened.Rows().find((row) => row.Declared === "Transform.Rotation/2")?.Text).toBe("90");
 		expect(session.Undo()).toBe("Lamp undone");
@@ -87,11 +87,11 @@ describe("transform section", () => {
 		expect(session.ResetTransform()).toBe("Transform is already reset.");
 
 		const copies = new CSSceneCopyStore();
-		const east = new EditorSession(Scene);
+		const east = new CSSceneEditorSession(Scene);
 		east.Select("Lamp");
 		east.Edit("Transform.Rotation/2", "15");
 		expect(copies.Unload(east, "town", "east")).toBe(true);
-		const west = new EditorSession(Scene);
+		const west = new CSSceneEditorSession(Scene);
 		west.Select("Lamp");
 		west.Edit("Transform.Rotation/2", "40");
 		expect(copies.Unload(west, "town", "west")).toBe(true);
@@ -106,7 +106,7 @@ describe("transform section", () => {
 
 it("converts a world-space child edit to local pose and undoes it", () => {
 	const quarterTurn = QuaternionFromDegrees([0, 90, 0]);
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Parent", Position: [5, 0, 0], Rotation: [...quarterTurn], Components: [] },
 		{ Name: "Child", Parent: "Parent", Position: [2, 0, 0], Components: [] },
 	] });
@@ -129,7 +129,7 @@ it("converts a world-space child edit to local pose and undoes it", () => {
 });
 
 it("rejects an invalid size and records a valid inspector size edit", () => {
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Platform", Position: [0, 0, 0], Size: [2, 1, 4], Components: [] },
 	] });
 	const field = "Transform.Size/1";
@@ -143,7 +143,7 @@ it("rejects an invalid size and records a valid inspector size edit", () => {
 });
 
 it("keeps computed transforms and restores an authored rotation", () => {
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Computed", Position: [1, 0, 0], Pending: [{ Key: "rotation", Text: "rotation()" }], Components: [] },
 		{ Name: "Authored", Position: [0, 0, 0], Rotation: [0, 0, 0, 1], Components: [] },
 	] });
@@ -158,7 +158,7 @@ it("keeps computed transforms and restores an authored rotation", () => {
 });
 
 it("validates moves and keeps no-op or rejected drafts out of history", () => {
-	const session = new EditorSession(Scene);
+	const session = new CSSceneEditorSession(Scene);
 	expect(session.Move("Missing", 0, 0)).toBe("That entity has no position.");
 	expect(session.Move("Lamp", NaN, 0)).toBe("That position is not a number.");
 	expect(session.Move("Lamp", 0, Infinity)).toBe("That position is not a number.");
@@ -174,7 +174,7 @@ it("validates moves and keeps no-op or rejected drafts out of history", () => {
 });
 
 it("preserves other source expressions when resetting a computed rotation", () => {
-	const session = new EditorSession({ Entities: [{
+	const session = new CSSceneEditorSession({ Entities: [{
 		Name: "Box", Components: [], Rotation: [...QuaternionFromDegrees([0, 90, 0])],
 		Pending: [{ Key: "rotation", Text: "rotation()" }, { Key: "scale", Text: "size()" }],
 	}] });
@@ -185,7 +185,7 @@ it("preserves other source expressions when resetting a computed rotation", () =
 
 it("rejects stale direct inspector coordinates and non-finite numeric input", () => {
 	let selected: TextEntity | undefined = undefined;
-	const history = new SceneHistory(() => true);
+	const history = new CSSceneHistory(() => true);
 	const edits = new SceneTransformEdits({ Entities: [] }, history, () => selected, () => [], () => {}, () => {});
 	expect(edits.EditPosition("Position", "Transform.Position/0", "1")).toContain("not on");
 	expect(edits.EditRotation("Rotation", "Transform.Rotation/0", "1")).toContain("not on");
@@ -209,7 +209,7 @@ it("rejects stale direct inspector coordinates and non-finite numeric input", ()
 });
 
 it("replays rotation-only child edits and restores implicit local coordinates", () => {
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Parent", Position: [5, 0, 0], Components: [] },
 		{ Name: "Child", Parent: "Parent", Components: [] },
 	] });

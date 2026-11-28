@@ -2,10 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 it("pastes a child in world space and selects the remaining neighbor on undo", () => {
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Parent", Components: [], Position: [10, 0, 0] },
 		{ Name: "Child", Components: [], Parent: "Parent", Position: [2, 0, 0] },
 	] });
@@ -24,7 +24,7 @@ it("pastes a child in world space and selects the remaining neighbor on undo", (
 });
 
 it("duplicates and pastes entities without an authored position", () => {
-	const session = new EditorSession({ Entities: [{ Name: "Marker", Components: [] }] });
+	const session = new CSSceneEditorSession({ Entities: [{ Name: "Marker", Components: [] }] });
 	expect(session.Duplicate()).toBe("Marker 2 duplicated");
 	expect(session.Copy()).toBe("Marker 2 copied");
 	expect(session.Paste()).toBe("Marker 3 pasted");

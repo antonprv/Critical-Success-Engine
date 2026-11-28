@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CSLevelSession, LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
 import { CSSceneAssetStore, SceneAssets } from "../../../Modules/SceneEdit/Source/SceneAssets";
 import { CSSceneCopyStore, SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 const Manifest = [
 	`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`,
@@ -55,11 +55,11 @@ describe("versioned location documents", () => {
 		expect(level.SelectInstance("east")).toBe(true);
 		expect(level.Address()).toEqual({ LocationId: "town", InstanceId: "east" });
 
-		const session = new EditorSession(Manifest);
+		const session = new CSSceneEditorSession(Manifest);
 		const copies = new CSSceneCopyStore();
 		session.Rename("Torch");
 		expect(copies.Unload(session, "town", "east")).toBe(true);
-		const live = new EditorSession(Manifest);
+		const live = new CSSceneEditorSession(Manifest);
 		expect(level.OpenCopy(copies, live)).toBe(true);
 		expect(live.Selected).toBe("Torch");
 		expect(live.Address()).toEqual({ LocationId: "town", InstanceId: "east", LocalId: "lamp" });
@@ -117,11 +117,11 @@ describe("versioned location documents", () => {
 		expect(assets.Put(sceneId, "nope")).toBe(false);
 		expect(assets.Put(sceneId, shared)).toBe(true);
 
-		const placed = new EditorSession(shared);
+		const placed = new CSSceneEditorSession(shared);
 		expect(placed.Rename("Torch")).toBe("Name set to Torch");
 		const copies = new CSSceneCopyStore();
 		expect(copies.Unload(placed, "town", "east")).toBe(true);
-		const session = new EditorSession(shared);
+		const session = new CSSceneEditorSession(shared);
 		session.Rename("Temp");
 		expect(assets.Open(session, "missing")).toBe(false);
 		expect(session.Selected).toBe("Temp");
@@ -163,7 +163,7 @@ describe("versioned location documents", () => {
 		const assets = new CSSceneAssetStore();
 		expect(assets.Put("square", shared)).toBe(true);
 		const copies = new CSSceneCopyStore();
-		const session = new EditorSession(shared);
+		const session = new CSSceneEditorSession(shared);
 		expect(session.Rename("Temp")).toBe("Name set to Temp");
 		const listed = level.Outline(copies, assets);
 		expect(listed?.map((row) => row.Source)).toEqual(["asset", "asset", "missing"]);
@@ -172,7 +172,7 @@ describe("versioned location documents", () => {
 		expect(session.CanUndo()).toBe(true);
 		expect(level.SelectedInstance).toBe("");
 
-		const placed = new EditorSession(shared);
+		const placed = new CSSceneEditorSession(shared);
 		expect(placed.Rename("Torch")).toBe("Name set to Torch");
 		expect(copies.Unload(placed, "town", "east")).toBe(true);
 		const overridden = level.Outline(copies, assets);
@@ -182,7 +182,7 @@ describe("versioned location documents", () => {
 		expect(overridden?.[2]?.Entities).toEqual([]);
 		expect(session.Selected).toBe("Temp");
 
-		const editor = new EditorSession(shared);
+		const editor = new CSSceneEditorSession(shared);
 		expect(assets.Open(editor, "square")).toBe(true);
 		expect(editor.Rename("Lantern")).toBe("Name set to Lantern");
 		expect(assets.Save(editor, "square")).toBe(true);

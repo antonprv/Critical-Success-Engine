@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { SceneOutline } from "../ProjectServe";
 
@@ -19,9 +19,9 @@ describe("explicit local entity ids", () => {
 		expect(outlined.find((entity) => entity.Name === "Legacy")?.LocalId).toBeUndefined();
 		expect(outlined.find((entity) => entity.Name === "Lamp")?.Pending).toEqual([{ Key: "note", Text: "MeshForShape(Lamp)" }]);
 
-		const first = new EditorSession(Manifest);
+		const first = new CSSceneEditorSession(Manifest);
 		expect(first.KeptText()).toEqual(["Lamp.note was kept as text and was not evaluated."]);
-		const second = new EditorSession(Manifest);
+		const second = new CSSceneEditorSession(Manifest);
 		expect(first.Select("Lamp")).toBe(true);
 		expect(first.Address()).toEqual({ LocalId: "lamp" });
 		expect(first.Rename("Torch")).toBe("Name set to Torch");
@@ -36,7 +36,7 @@ describe("explicit local entity ids", () => {
 
 		const saved = first.Write();
 		expect(saved).toContain("note: MeshForShape(Lamp)");
-		const reopened = new EditorSession(saved);
+		const reopened = new CSSceneEditorSession(saved);
 		expect(reopened.KeptText()).toEqual(["Torch.note was kept as text and was not evaluated."]);
 		expect(reopened.SelectLocal("lamp")).toBe(true);
 		expect(reopened.Selected).toBe("Torch");
@@ -55,7 +55,7 @@ describe("explicit local entity ids", () => {
 		const copies = new CSSceneCopyStore();
 		expect(copies.Unload(first, " ", "east")).toBe(false);
 		expect(copies.Unload(first, "town", "east")).toBe(true);
-		const other = new EditorSession(Manifest);
+		const other = new CSSceneEditorSession(Manifest);
 		other.SelectLocal("camera");
 		other.Rename("Eye");
 		expect(copies.Unload(other, "town", "west")).toBe(true);
@@ -103,7 +103,7 @@ describe("explicit local entity ids", () => {
 	});
 
 	it("keeps the current address when a replacement placement is invalid", () => {
-		const session = new EditorSession(Manifest);
+		const session = new CSSceneEditorSession(Manifest);
 		expect(session.BindPlacement("town", "east")).toBe(true);
 		expect(session.BindPlacement("", "west")).toBe(false);
 		expect(session.BindPlacement("town", "")).toBe(false);

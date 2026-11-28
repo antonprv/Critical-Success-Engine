@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript } from "../../../Modules/Inspector/Source/Expose";
 import { ClassifyProject, DocumentWidgets, ProjectDescriptorPath, SceneEntities, SceneOutline, TypeBodies } from "../ProjectServe";
 import { AddComponent, ComponentCatalog } from "../../../Modules/SceneEdit/Source/Components";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadScene, WriteScene } from "../../../Modules/SceneEdit/Source/SceneText";
 
 const typescript = `
@@ -80,7 +80,7 @@ describe("component catalog", () => {
 
 describe("editor session", () => {
 	it("keeps world pose on reparent, inherits parent rotation, and supports undo", () => {
-		const session = new EditorSession({ Entities: [
+		const session = new CSSceneEditorSession({ Entities: [
 			{ Name: "Parent", Position: [5, 0, 0], Components: [] },
 			{ Name: "Child", Position: [7, 0, 0], Components: [] },
 		] });
@@ -103,7 +103,7 @@ describe("editor session", () => {
 	});
 
 	it("selects an entity, edits a public field, and refuses a private one", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		expect(session.Names()).toEqual(["Lamp", "Camera"]);
 		expect(session.Select("missing")).toBe(false);
 		expect(session.Select("Camera")).toBe(true);
@@ -125,7 +125,7 @@ describe("editor session", () => {
 		expect(session.Undo()).toBe("Tags[1] undone");
 		expect(session.Undo()).toBe("Tags undone");
 		expect(session.DropItem("MeshRenderer.note")).toBe("That list is not on this entity.");
-		expect(new EditorSession("Helper()").Append("MeshRenderer.Tags")).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Append("MeshRenderer.Tags")).toBe("Select an entity first.");
 		expect(session.Add("Helper")).toContain("does not inherit");
 		expect(session.Add("FixedCamera")).toBe("FixedCamera added");
 		const lamp = session.Scene.Entities.find((entity) => entity.Name === "Lamp");
@@ -146,7 +146,7 @@ describe("editor session", () => {
 		loop.Self = loop;
 		session.Scene.Entities[0]!.Components[0]!.Props["Color"] = loop as never;
 		expect(session.Rows().find((row) => row.Name === "Color")?.Text).toContain("itself");
-		const empty = new EditorSession("Helper()");
+		const empty = new CSSceneEditorSession("Helper()");
 		expect(empty.Rows()).toEqual([]);
 		expect(empty.Add("MeshRenderer")).toBe("Select an entity first.");
 		expect(empty.Remove("MeshRenderer")).toBe("Select an entity first.");
@@ -185,7 +185,7 @@ describe("editor session", () => {
 
 describe("inspector history", () => {
 	it("undoes a nested field and a later move in that order", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		session.Select("Camera");
 		expect(session.Edit("FixedCamera.Fov", "60")).toBe("Fov set to 60");
 		expect(session.CanUndo()).toBe(false);
@@ -206,19 +206,19 @@ describe("inspector history", () => {
 		expect(session.Write()).toContain("40");
 		session.Scene.Entities.splice(0, session.Scene.Entities.length);
 		expect(session.Undo()).toBe("Nothing to undo.");
-		const dropped = new EditorSession();
+		const dropped = new CSSceneEditorSession();
 		dropped.Select("Camera");
 		dropped.Edit("FixedCamera.Fov", "40");
 		dropped.Scene.Entities[1]!.Components.splice(0, 1);
 		expect(dropped.Undo()).toBe("Nothing to undo.");
-		const parked = new EditorSession();
+		const parked = new CSSceneEditorSession();
 		parked.Move("Lamp", 3, 1);
 		delete parked.Scene.Entities[0]!.Position;
 		expect(parked.Undo()).toBe("Nothing to undo.");
 	});
 
 	it("edits Position axes from the inspector and undoes the triple", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		session.Select("Lamp");
 		expect(session.Rows().find((row) => row.Declared === "Transform.Position/2")?.Editable).toBe(true);
 		expect(session.Edit("Transform.Position/2", "1")).toBe("Position.z set to 1");
@@ -234,7 +234,7 @@ describe("inspector history", () => {
 		expect(session.Scene.Entities[0]?.Position).toEqual([0, 1, 0]);
 		expect(session.Redo()).toBe("Lamp redone");
 		expect(session.Scene.Entities[0]?.Position).toEqual([0, 3.5, 0]);
-		const cleared = new EditorSession();
+		const cleared = new CSSceneEditorSession();
 		cleared.Select("Lamp");
 		cleared.Edit("Transform.Position/0", "5");
 		delete cleared.Scene.Entities[0]!.Position;
@@ -242,7 +242,7 @@ describe("inspector history", () => {
 	});
 
 	it("renames the selected entity and undoes the name", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		session.Select("Lamp");
 		expect(session.Edit("Entity.Name", "Lamp")).toBe("Name set to Lamp");
 		expect(session.CanUndo()).toBe(false);
@@ -259,11 +259,11 @@ describe("inspector history", () => {
 		expect(session.Selected).toBe("Torch");
 		session.Scene.Entities.splice(0, session.Scene.Entities.length);
 		expect(session.Undo()).toBe("Nothing to undo.");
-		expect(new EditorSession("Helper()").Rename("X")).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Rename("X")).toBe("Select an entity first.");
 	});
 
 	it("deletes the selected entity and undoes the removal", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		session.Select("Lamp");
 		expect(session.Delete()).toBe("Lamp deleted");
 		expect(session.Names()).toEqual(["Camera"]);
@@ -278,12 +278,12 @@ describe("inspector history", () => {
 		expect(session.Selected).toBe("");
 		expect(session.Delete()).toBe("Select an entity first.");
 		expect(session.Undo()).toBe("Camera undone");
-		expect(new EditorSession("Helper()").Delete()).toBe("Select an entity first.");
-		expect(new EditorSession("Helper()").Duplicate()).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Delete()).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Duplicate()).toBe("Select an entity first.");
 	});
 
 	it("duplicates the selected entity under the next free name", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		session.Select("Lamp");
 		expect(session.Duplicate()).toBe("Lamp 2 duplicated");
 		expect(session.Selected).toBe("Lamp 2");
@@ -312,8 +312,8 @@ describe("inspector history", () => {
 		expect(session.Redo()).toBe("Camera redone");
 		session.Scene.Entities.splice(0, 1);
 		expect(session.Undo()).toBe("Nothing to undo.");
-		expect(new EditorSession("Helper()").Reorder(-1)).toBe("Select an entity first.");
-		const plain = new EditorSession("Ent(\"Marker\", [])");
+		expect(new CSSceneEditorSession("Helper()").Reorder(-1)).toBe("Select an entity first.");
+		const plain = new CSSceneEditorSession("Ent(\"Marker\", [])");
 		plain.Select("Marker");
 		expect(plain.Duplicate()).toBe("Marker 2 duplicated");
 		expect(plain.Scene.Entities[1]?.Position).toBeUndefined();
@@ -332,13 +332,13 @@ describe("inspector history", () => {
 		expect(plain.Names()).toEqual(["Marker", "Marker 2"]);
 		expect(plain.Copy()).toBe("Marker copied");
 		expect(plain.Paste()).toBe("Marker 3 pasted");
-		expect(new EditorSession("Helper()").Copy()).toBe("Select an entity first.");
-		expect(new EditorSession("Helper()").Cut()).toBe("Select an entity first.");
-		expect(new EditorSession("Helper()").Paste()).toBe("Copy an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Copy()).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Cut()).toBe("Select an entity first.");
+		expect(new CSSceneEditorSession("Helper()").Paste()).toBe("Copy an entity first.");
 	});
 
 	it("adds an empty entity and undoes it", () => {
-		const session = new EditorSession();
+		const session = new CSSceneEditorSession();
 		expect(session.Create()).toBe("Entity added");
 		expect(session.Selected).toBe("Entity");
 		expect(session.Scene.Entities.at(-1)?.Position).toEqual([2, 0, 0]);
@@ -350,7 +350,7 @@ describe("inspector history", () => {
 		expect(session.Names()).not.toContain("Entity 2");
 		expect(session.Redo()).toBe("Entity 2 redone");
 		expect(session.Selected).toBe("Entity 2");
-		const bare = new EditorSession("Helper()");
+		const bare = new CSSceneEditorSession("Helper()");
 		expect(bare.Create()).toBe("Entity added");
 		expect(bare.Scene.Entities[0]?.Position).toEqual([0, 0, 0]);
 		expect(bare.Undo()).toBe("Entity undone");
@@ -358,7 +358,7 @@ describe("inspector history", () => {
 	});
 
 	it("edits a boolean field", () => {
-		const session = new EditorSession(
+		const session = new CSSceneEditorSession(
 			`Ent("Lamp", [Comp("MeshRenderer", {"On":true,"Flags":[false]})])`,
 			"class MeshRenderer extends Component {\n  @Expose\n  public On = true\n  @Expose\n  public Flags = [false]\n}",
 			"",
@@ -388,7 +388,7 @@ describe("scene fixture text", () => {
 		expect(ReadScene("Ent(\"Bare\", [])").Scene?.Entities[0]?.Name).toBe("Bare");
 		const sized = ReadScene("Ent(\"Floor\", [], { position: [0, -0.5, 0], size: [26, 1, 26], color: [1, 1, 1] })");
 		expect(sized.Scene?.Entities[0]).toMatchObject({ Size: [26, 1, 26], Color: [1, 1, 1] });
-		expect(new EditorSession(WriteScene(sized.Scene!)).Marks()[0]).toMatchObject({ Size: [26, 1, 26], Color: [1, 1, 1] });
+		expect(new CSSceneEditorSession(WriteScene(sized.Scene!)).Marks()[0]).toMatchObject({ Size: [26, 1, 26], Color: [1, 1, 1] });
 		expect(ReadScene("Helper()").Error).toBe("No Ent call was found.");
 		expect(ReadScene("Ent(\"Lamp\", []) Other()").Error).toContain("does not rewrite");
 		expect(ReadScene("Ent(\"Lamp\"").Error).toBe("An Ent call is not closed.");

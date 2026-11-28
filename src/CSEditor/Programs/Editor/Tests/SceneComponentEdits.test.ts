@@ -4,12 +4,12 @@
 import { expect, it } from "vitest";
 import type { InspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
 import { SceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
-import { SceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
+import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 it("preserves redo on unchanged and rejected component edits", () => {
-	const session = new EditorSession();
+	const session = new CSSceneEditorSession();
 	expect(session.Edit("MeshRenderer.Power", "4")).toBe("Power set to 4");
 	expect(session.Undo()).toBe("Power undone");
 
@@ -21,7 +21,7 @@ it("preserves redo on unchanged and rejected component edits", () => {
 });
 
 it("replays an append to an empty component list", () => {
-	const session = new EditorSession();
+	const session = new CSSceneEditorSession();
 	expect(session.DropItem("MeshRenderer.Tags/0")).toContain(" removed");
 	expect(session.Append("MeshRenderer.Tags")).toBe("Tags extended");
 	expect(session.Write()).toContain('"Tags":[""]');
@@ -32,7 +32,7 @@ it("replays an append to an empty component list", () => {
 });
 
 it("edits nested lists reached through both object properties and array indices", () => {
-	const session = new EditorSession(
+	const session = new CSSceneEditorSession(
 		'Ent("Lamp", [Comp("MeshRenderer", {"Tags":{"nested":[["lamp"]]}})])',
 	);
 	expect(session.Append("MeshRenderer.Tags/nested/0")).toContain("extended");
@@ -55,7 +55,7 @@ it("rejects stale or read-only rows without recording a change", () => {
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: ["lamp"], Empty: null } }],
 	};
 	const rows: InspectorRow[] = [];
-	const history = new SceneHistory(() => true);
+	const history = new CSSceneHistory(() => true);
 	const edits = new SceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
 	const addRow = (declared: string, permissions: Pick<InspectorRow, "Append" | "Drop"> = {}) => {
 		rows.push({ Name: "List", Declared: declared, Editable: false, Text: "", ...permissions });
@@ -88,7 +88,7 @@ it("rejects an uncopyable sparse list item without changing history", () => {
 		Name: "Lamp",
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: list } }],
 	};
-	const history = new SceneHistory(() => true);
+	const history = new CSSceneHistory(() => true);
 	const rows: InspectorRow[] = [{
 		Name: "Tags", Declared: "MeshRenderer.Tags", Text: "2", Editable: false, Append: true,
 	}];

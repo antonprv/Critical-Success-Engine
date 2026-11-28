@@ -14,7 +14,7 @@ import type { ViewportMark } from "./EditorViewport";
 import type { PreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
-import { ApplyHistoryStep, SceneHistory, type HistoryStep } from "./SceneHistory";
+import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
 import { SceneEntityEdits } from "./SceneEntityEdits";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
@@ -52,14 +52,14 @@ export const SampleSource = ["Source/Lamp.ts", "Source/Lamp.cs"];
 export type { InspectorRow } from "./InspectorRows";
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
-export class EditorSession {
+export class CSSceneEditorSession {
 	public readonly Scene: TextScene;
 	public Catalog: ComponentKind[];
 	public Selected = "";
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, InspectorSource>();
-	private readonly _history = new SceneHistory((step, forward) => this.ApplyInternal(step, forward));
+	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: SceneClipboard;
 	private readonly _placement = new ScenePlacement();
 	private readonly _components: SceneComponentEdits;
@@ -349,3 +349,6 @@ export class EditorSession {
 		return `${name} ${done}`;
 	}
 }
+
+/** @deprecated Use CSSceneEditorSession. */
+export { CSSceneEditorSession as EditorSession };

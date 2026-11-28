@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ApplyHistoryStep } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
 
 it("replays a captured deletion and restores the selection", () => {
-	const original = new EditorSession('Ent("First", [])\nEnt("Second", [])');
+	const original = new CSSceneEditorSession('Ent("First", [])\nEnt("Second", [])');
 	original.Delete();
-	const reopened = new EditorSession();
+	const reopened = new CSSceneEditorSession();
 	expect(reopened.RestoreState(original.CaptureState())).toBe(true);
 	expect(reopened.Undo()).toBe("First undone");
 	expect(reopened.Names()).toEqual(["First", "Second"]);
@@ -20,7 +20,7 @@ it("replays a captured deletion and restores the selection", () => {
 });
 
 it("treats the empty selection after replaying the final deletion as success", () => {
-	const session = new EditorSession('Ent("Only", [])');
+	const session = new CSSceneEditorSession('Ent("Only", [])');
 	session.Delete();
 	expect(session.Undo()).toBe("Only undone");
 	expect(session.Redo()).toBe("Only redone");
@@ -62,11 +62,11 @@ it("applies component removal after a reorder and refuses stale history", () => 
 });
 
 it("restores the redo stack and clears it when a new edit is recorded", () => {
-	const original = new EditorSession('Ent("First", [])');
+	const original = new CSSceneEditorSession('Ent("First", [])');
 	original.Rename("Second");
 	original.Undo();
 
-	const reopened = new EditorSession();
+	const reopened = new CSSceneEditorSession();
 	expect(reopened.RestoreState(original.CaptureState())).toBe(true);
 	expect(reopened.CanRedo()).toBe(true);
 	expect(reopened.Redo()).toBe("Second redone");
@@ -78,7 +78,7 @@ it("restores the redo stack and clears it when a new edit is recorded", () => {
 });
 
 it("refuses invalid snapshots without replacing the active scene or history", () => {
-	const session = new EditorSession('Ent("First", [])');
+	const session = new CSSceneEditorSession('Ent("First", [])');
 	session.Rename("Renamed");
 	const before = session.CaptureState();
 	for (const invalid of [
@@ -94,7 +94,7 @@ it("refuses invalid snapshots without replacing the active scene or history", ()
 });
 
 it("restores snapshots without selection metadata and prefers a saved local id", () => {
-	const session = new EditorSession();
+	const session = new CSSceneEditorSession();
 	const data = { Text: 'Ent("First", [])\nEnt("Second", [], { localEntityId: "second" })', Undo: [], Redo: [] };
 	expect(session.RestoreState(JSON.stringify(data))).toBe(true);
 	expect(session.Selected).toBe("First");
@@ -103,7 +103,7 @@ it("restores snapshots without selection metadata and prefers a saved local id",
 });
 
 it("protects parents from deletion and replays their children's parent links on rename", () => {
-	const session = new EditorSession({ Entities: [
+	const session = new CSSceneEditorSession({ Entities: [
 		{ Name: "Parent", Components: [] },
 		{ Name: "Child", Parent: "Parent", Components: [] },
 	] });
@@ -118,7 +118,7 @@ it("protects parents from deletion and replays their children's parent links on 
 });
 
 it("uses a free name for a placed model and restores the previous selection on undo", () => {
-	const session = new EditorSession('Ent("model", [])');
+	const session = new CSSceneEditorSession('Ent("model", [])');
 	expect(session.PlaceModel("Content/Models/model.gltf")).toBe("model 2 added");
 	expect(session.Names()).toEqual(["model", "model 2"]);
 	expect(session.Undo()).toBe("model 2 undone");

@@ -5,17 +5,27 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OpenSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
+import { OpenSceneDocument, CSSceneDocument, SceneDocument, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadSceneDocument, SaveSceneDocument } from "../../../Modules/SceneEdit/Source/SceneStore";
 import { ReadMapPreview, SaveMapPreview } from "../../../Modules/SceneEdit/Source/MapPreviewStore";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { BuildViewportMarks } from "../../../Modules/SceneEdit/Source/ViewportMarks";
 import { BuildInspectorRows } from "../../../Modules/SceneEdit/Source/InspectorRows";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession, EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneHistory, SceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scene document storage", () => {
+	it("uses canonical document, history and session constructors", () => {
+		expect(SceneDocument).toBe(CSSceneDocument);
+		expect(SceneHistory).toBe(CSSceneHistory);
+		expect(EditorSession).toBe(CSSceneEditorSession);
+		expect(CSSceneDocument.name).toBe("CSSceneDocument");
+		expect(CSSceneHistory.name).toBe("CSSceneHistory");
+		expect(CSSceneEditorSession.name).toBe("CSSceneEditorSession");
+	});
+
 	it("keeps a saved preview after an invalid replacement and rejects a redirected Saved directory", () => {
 		const root = mkdtempSync(join(tmpdir(), "cse-preview-"));
 		const unrelated = mkdtempSync(join(tmpdir(), "cse-preview-other-"));
@@ -72,7 +82,7 @@ describe("scene document storage", () => {
 			Name: "Colored sphere", X: 0, Y: 2, Z: -1,
 			Shape: { Kind: "Sphere", Diameter: 1 }, Color: [0.3, 0.5, 0.7],
 		}]);
-		const session = new EditorSession(scene);
+		const session = new CSSceneEditorSession(scene);
 		expect(session.Edit("CMaterial.Color", "[2,0,0]")).toBe("Choose a valid material color.");
 		expect(session.Edit("MeshRenderer.Model", "Content/Models/Prop.glb")).toContain(".gltf");
 		session.Edit("CMaterial.Color", "[1,0,0]");
@@ -144,7 +154,7 @@ describe("scene document storage", () => {
 
 	it("keeps edits made during a save dirty and keeps the previous source version after failure", async () => {
 		const file: SceneFile = { Path: "Source/Scenes/A.ts", Text: "original", Entities: [{ Name: "A", Components: [], Position: [0, 1, 0] }] };
-		const document = new SceneDocument(file);
+		const document = new CSSceneDocument(file);
 		const entities = [{ Position: [0, 1, 0] as [number, number, number], Components: [], Name: "A" }];
 		expect(document.Changed(entities)).toBe(false);
 		entities[0]!.Position[0] = 3;

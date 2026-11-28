@@ -1,12 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import type { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import type { TypeBody } from "../ProjectServe";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export function BuildSceneWidgetProps(
-	session: Pick<EditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
+	session: Pick<CSSceneEditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
 	types: readonly TypeBody[],
 ) {
 	const selected = session.Selected;

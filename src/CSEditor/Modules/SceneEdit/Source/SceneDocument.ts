@@ -6,7 +6,7 @@ import type { TextEntity } from "./SceneText";
 export interface SceneFile { Path: string; Text: string; Entities: TextEntity[]; Preview?: string; }
 
 /** The active scene's disk identity, source version and last saved editor state. */
-export class SceneDocument {
+export class CSSceneDocument {
 	public readonly Path: string;
 	public Text: string;
 	private _saved: string;
@@ -65,3 +65,6 @@ export async function WriteMapPreview(path: string, image: string): Promise<bool
 		return false;
 	}
 }
+
+/** @deprecated Use CSSceneDocument. */
+export { CSSceneDocument as SceneDocument };

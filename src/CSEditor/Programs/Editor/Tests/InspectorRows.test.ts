@@ -4,7 +4,7 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
@@ -19,7 +19,7 @@ it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (t
 	});
 	const scene = ReadMapSceneSource(source);
 	if ("Error" in scene) throw new Error(scene.Error);
-	const session = new EditorSession(scene);
+	const session = new CSSceneEditorSession(scene);
 	const field = (name: string) => session.Rows().find((row) => row.Declared === type + "." + name);
 	expect(field("CollisionMode")?.Text).toBe("Simple");
 	expect(field("ShowCollision")).toMatchObject({ Kind: "bool", Text: "false" });
@@ -55,7 +55,7 @@ it("matches FirstPerson ramp and wall pick bounds to their visible boxes", () =>
 	const path = resolve(import.meta.dirname, "../../../../Templates/FirstPerson/Content/Maps/CharacterTest.csemap");
 	const scene = ReadMapSceneSource(readFileSync(path, "utf8"));
 	if ("Error" in scene) throw new Error(scene.Error);
-	const session = new EditorSession(scene);
+	const session = new CSSceneEditorSession(scene);
 	for (const name of ["Ramp", "Wall North", "Wall South", "Wall East", "Wall West"]) {
 		const mark = session.Marks().find((entry) => entry.Name === name);
 		expect(mark?.Shape?.Kind).toBe("Box");
@@ -69,7 +69,7 @@ it("matches FirstPerson ramp and wall pick bounds to their visible boxes", () =>
 });
 
 it("projects the current project class instead of the fixture class and uses those rows for edits", () => {
-	const session = new EditorSession('Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Lights":[{"On":true}]})])');
+	const session = new CSSceneEditorSession('Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Lights":[{"On":true}]})])');
 	expect(session.Rows().some((row) => row.Declared === "MeshRenderer.Power")).toBe(true);
 	session.SetTypes([{
 		Name: "MeshRenderer",
@@ -88,7 +88,7 @@ it("projects the current project class instead of the fixture class and uses tho
 });
 
 it("projects read-only nested values and built-in fields without offering unsupported edits", () => {
-	const session = new EditorSession({
+	const session = new CSSceneEditorSession({
 		Entities: [{
 			Name: "Box",
 			Helper: "StaticBox",
@@ -108,7 +108,7 @@ it("projects read-only nested values and built-in fields without offering unsupp
 });
 
 it("keeps existing fields readable while excluding unavailable components from new additions", () => {
-	const session = new EditorSession('Ent("Lamp", [Comp("RigidBody", {"Mass":2})])');
+	const session = new CSSceneEditorSession('Ent("Lamp", [Comp("RigidBody", {"Mass":2})])');
 	const core = { Name: "Follower", Language: "ts" as const, Text: "class Follower extends Component {}" };
 	const physics = {
 		Name: "RigidBody", Language: "ts" as const,
@@ -133,7 +133,7 @@ it("shows declared component names and writes authored TypeScript display keys",
 	});
 	const scene = ReadMapSceneSource(source);
 	if ("Error" in scene) throw new Error(scene.Error);
-	const session = new EditorSession(scene);
+	const session = new CSSceneEditorSession(scene);
 	session.SetTypes(types);
 	expect(session.Add("CTaskComponent")).toBe("CTaskComponent added");
 	expect(session.Add("CManagedTask")).toBe("CManagedTask added");
@@ -147,13 +147,13 @@ it("shows declared component names and writes authored TypeScript display keys",
 	]);
 	const reopened = ReadMapSceneSource(saved.Text);
 	if ("Error" in reopened) throw new Error(reopened.Error);
-	const reopenedSession = new EditorSession(reopened);
+	const reopenedSession = new CSSceneEditorSession(reopened);
 	reopenedSession.SetTypes(types);
 	expect(reopenedSession.Rows().some((row) => row.Declared === "Tasker.Power")).toBe(true);
 });
 
 it("discovers a component inheriting the previous renderer export", () => {
-	const session = new EditorSession();
+	const session = new CSSceneEditorSession();
 	session.SetTypes([
 		...TypeBodies("export class CMeshRenderer extends Component {}\nexport { CMeshRenderer as MeshRenderer };", "ts"),
 		...TypeBodies("export class CProjectRenderer extends MeshRenderer {}", "ts"),
@@ -173,7 +173,7 @@ it("keeps scale editable on a default map entity", () => {
 	});
 	const scene = ReadMapSceneSource(source);
 	if ("Error" in scene) throw new Error(scene.Error);
-	const session = new EditorSession(scene);
+	const session = new CSSceneEditorSession(scene);
 	const untouched = PatchMapSceneSource(source, session.Scene.Entities);
 	expect(untouched).toEqual({ Text: source });
 	expect(session.Rows().filter((row) => row.Declared.startsWith("Transform.Scale/")).map((row) => [row.Text, row.Editable]))
@@ -195,7 +195,7 @@ it("shows exposed fields for a legacy map key after a component rename", () => {
 		entities: [{ localEntityId: "camera", name: "Camera", components: [{ type: "CameraComponent", props: { Fov: 65 } }] }],
 	}));
 	if ("Error" in scene) throw new Error(scene.Error);
-	const session = new EditorSession(scene);
+	const session = new CSSceneEditorSession(scene);
 	session.SetTypes(TypeBodies("export class CCameraComponent extends Component {\n @Expose\n public Fov = 60;\n}\nexport { CCameraComponent as CameraComponent };", "ts"));
 	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "CameraComponent.Fov", Text: "65" }));
 });

@@ -25,7 +25,7 @@ import { EditorPluginTab } from "./EditorPluginTab";
 import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
-import { EditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { EditorFolderColors } from "./EditorFolderColors";
 import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
@@ -113,7 +113,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _consoleLines: string[] = [];
 	private _consoleScrollFrame: number | undefined;
 	private _layout = "Default";
-	private _session = new EditorSession();
+	private _session = new CSSceneEditorSession();
 	private _content = SampleContent;
 	private _mapInspectionRequest = 0;
 	private _pendingMapCapture: { request: number; path: string } | undefined;
@@ -1409,7 +1409,7 @@ export class EditorForm extends CSProgramForm {
 	public UseScene(names: readonly string[]): void {
 		if (names.length === 0) return;
 		const text = names.map((name) => `Ent(${JSON.stringify(name)}, [])`).join("\n");
-		this._session = new EditorSession(text);
+		this._session = new CSSceneEditorSession(text);
 		this.ShowEntityInternal();
 		this.StatusInternal(this._session.Selected);
 		this.SyncHistoryInternal();
@@ -1432,7 +1432,7 @@ export class EditorForm extends CSProgramForm {
 			const place = fields.length === 0 ? "" : `, { ${fields.join(", ")} }`;
 			return `Ent(${JSON.stringify(entity.Name)}, [${components}]${place})`;
 		}).join("\n");
-		this._session = new EditorSession(text, "", "");
+		this._session = new CSSceneEditorSession(text, "", "");
 		this._session.SetTypes(this._types);
 		this.ShowEntityInternal();
 		this.StatusInternal(this._session.Selected || "Scene is empty.");
@@ -1454,7 +1454,7 @@ export class EditorForm extends CSProgramForm {
 
 	public LoadSceneFile(file: SceneFile): void {
 		this._sceneDocuments.Switch(file);
-		this._session = new EditorSession({ Entities: structuredClone(file.Entities) }, "", "");
+		this._session = new CSSceneEditorSession({ Entities: structuredClone(file.Entities) }, "", "");
 		this._session.SetTypes(this._types);
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();

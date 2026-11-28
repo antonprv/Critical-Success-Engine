@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { ReadSceneSource, PatchSceneSource } from "../../../Modules/SceneEdit/Source/SceneSource";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
-import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 function Read(text: string): TextEntity[] {
 	const result = ReadSceneSource(text);
@@ -22,21 +22,21 @@ describe("TypeScript scene source editing", () => {
 		] as const) {
 			const source = `export const scene = { coordinateVersion: ${sceneVersion}, entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] }, Color: [1,0,1] }${componentOption})], { coordinateVersion: ${entityVersion}, position: [0,0,0] })] };`;
 			const entities = Read(source);
-			expect(new EditorSession({ Entities: entities }).Marks()[0]).toMatchObject({ Triangles: expected, Color: [1, 0, 1] });
+			expect(new CSSceneEditorSession({ Entities: entities }).Marks()[0]).toMatchObject({ Triangles: expected, Color: [1, 0, 1] });
 			expect(PatchSceneSource(source, entities)).toEqual({ Text: source });
 			const mesh = entities[0]!.Components[0]!.Props.Mesh as { vertices: number[] };
 			mesh.vertices[0] = 42;
-			expect(new EditorSession({ Entities: entities }).Marks()[0]?.Triangles?.[0]).toBe(42);
+			expect(new CSSceneEditorSession({ Entities: entities }).Marks()[0]?.Triangles?.[0]).toBe(42);
 		}
 		const ambiguous = Read('export const scene = { entities: [Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [1,2,3,4,5,6,7,8,9] } }, { ...options })], { position: [0,0,0] })] };');
-		expect(new EditorSession({ Entities: ambiguous }).Marks()[0]?.Triangles).toBeUndefined();
+		expect(new CSSceneEditorSession({ Entities: ambiguous }).Marks()[0]?.Triangles).toBeUndefined();
 	});
 	it("updates triangle selection bounds from the current vertices", () => {
 		const text = `export const scene = { coordinateVersion: 2, entities: [
 			Ent("A", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [0,0,0,-4,0,-2,0,6,-4] } })], { position: [1,0,2] })
 		] };`;
 		const entities = Read(text);
-		const session = new EditorSession({ Entities: entities });
+		const session = new CSSceneEditorSession({ Entities: entities });
 		expect(session.Marks()[0]?.ModelBounds).toEqual({ Center: [-2, -2, -3], Size: [4, 4, 6] });
 		const mesh = entities[0]!.Components[0]!.Props.Mesh as { vertices: number[] };
 		mesh.vertices[3] = -8;
@@ -47,19 +47,19 @@ describe("TypeScript scene source editing", () => {
 		const source = `export const scene = { coordinateVersion: 1, entities: [
   Ent("Mixed", [Comp(MeshRenderer, { Mesh: { shape: 4, vertices: [0,0,0,-4,0,-2,0,6,-4] } }, { coordinateVersion: 2 })], { coordinateVersion: 2, position: [0,0,2] })
 ] };`;
-		const session = new EditorSession({ Entities: Read(source) });
+		const session = new CSSceneEditorSession({ Entities: Read(source) });
 		expect(session.ApplyInspectorTransform({ "Transform.Position/0": "1" })).toBe("Mixed transformed");
 		const saved = PatchSceneSource(source, session.Scene.Entities);
 		if (!("Text" in saved)) throw new Error(saved.Error);
 		expect(saved.Text).toContain("coordinateVersion: 1");
 		expect(saved.Text).toContain("coordinateVersion: 2");
-		const reopened = new EditorSession({ Entities: Read(saved.Text) });
+		const reopened = new CSSceneEditorSession({ Entities: Read(saved.Text) });
 		expect(reopened.Marks()[0]).toMatchObject({ X: 1, Y: 2, Z: 0, Triangles: [0,0,0,-4,-2,0,0,-4,-6] });
 		expect(PatchSceneSource(saved.Text, reopened.Scene.Entities)).toEqual({ Text: saved.Text });
 	});
 
 	it("places an imported model and restores it through undo and redo", () => {
-		const session = new EditorSession({ Entities: [] });
+		const session = new CSSceneEditorSession({ Entities: [] });
 		expect(session.PlaceModel("Source/not.glb")).toBe("Choose a model in Content.");
 		expect(session.PlaceModel("Content/Models/model.gltf")).toBe("model added");
 		expect(session.Marks()[0]).toMatchObject({ X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/Models/", Filename: "model.gltf" } });
@@ -100,13 +100,13 @@ export const scene = { entities: [
 		const text = `export const scene = { coordinateVersion: 2, entities: [
   Ent("Model", [Comp(MeshRenderer, { Mesh: { shape: 5, rootUrl: "Content/Models/", sceneFilename: "asymmetric.gltf" } })], { position: [2, 3, 4] }),
 ] };`;
-		const session = new EditorSession({ Entities: Read(text) });
+		const session = new CSSceneEditorSession({ Entities: Read(text) });
 		expect(session.Marks()[0]).toMatchObject({ Model: { RootUrl: "Content/Models/", Filename: "asymmetric.gltf" } });
 		expect(session.ApplyInspectorTransform({ "Transform.Position/1": "7" })).toBe("Model transformed");
 		const saved = PatchSceneSource(text, session.Scene.Entities);
 		expect(saved).toHaveProperty("Text");
 		if ("Text" in saved) {
-			const reopened = new EditorSession({ Entities: Read(saved.Text) });
+			const reopened = new CSSceneEditorSession({ Entities: Read(saved.Text) });
 			expect(reopened.Marks()[0]).toMatchObject({ Model: { RootUrl: "Content/Models/", Filename: "asymmetric.gltf" }, X: 2, Y: 4, Z: -7 });
 		}
 	});
@@ -119,7 +119,7 @@ export const scene = { entities: [
 			const entities = Read(text);
 			expect(entities[0]!.Position).toEqual(entityVersion === 2 ? [2, 5, -3] : [2, 3, 5]);
 			expect(PatchSceneSource(text, entities)).toEqual({ Text: text });
-			const session = new EditorSession({ Entities: entities });
+			const session = new CSSceneEditorSession({ Entities: entities });
 			expect(session.ApplyInspectorTransform({ "Transform.Position/1": "9" })).toBe("Mixed transformed");
 			const saved = PatchSceneSource(text, session.Scene.Entities);
 			expect(saved).toHaveProperty("Text");
@@ -153,7 +153,7 @@ export const scene = { entities: [
 		const entities = Read(text);
 		expect(entities[0]).toMatchObject({ Position: [3, 7, -5], Size: [2, 1, 4] });
 		expect(PatchSceneSource(text, entities)).toEqual({ Text: text });
-		const session = new EditorSession({ Entities: entities });
+		const session = new CSSceneEditorSession({ Entities: entities });
 		const field = (name: string) => session.Rows().find((row) => row.Name === name)?.Text;
 		expect(field("Position.y")).toBe("5");
 		expect(field("Position.z")).toBe("7");

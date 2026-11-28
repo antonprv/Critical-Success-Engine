@@ -6,14 +6,14 @@ import { ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/Commo
 import { EntityPreset, type EEntityPreset } from "./EntityPresets";
 import { EditorModelUrl } from "./EditorModel";
 import { NextFreeName } from "./SceneClipboard";
-import type { SceneHistory } from "./SceneHistory";
+import type { CSSceneHistory } from "./SceneHistory";
 import type { TextEntity, TextScene } from "./SceneText";
 
 /** Applies structural edits to the open scene and records them for undo. */
 export class SceneEntityEdits {
 	public constructor(
 		private readonly _scene: TextScene,
-		private readonly _history: SceneHistory,
+		private readonly _history: CSSceneHistory,
 		private readonly _selected: () => string,
 		private readonly _select: (name: string) => void,
 	) {}

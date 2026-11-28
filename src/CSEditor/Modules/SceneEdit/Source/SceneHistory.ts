@@ -168,7 +168,7 @@ export function ApplyHistoryStep(entities: TextEntity[], step: HistoryStep, forw
 }
 
 /** Keeps the undo and redo journal for the open scene. */
-export class SceneHistory {
+export class CSSceneHistory {
 	private _undo: HistoryStep[] = [];
 	private _redo: HistoryStep[] = [];
 
@@ -205,3 +205,6 @@ export class SceneHistory {
 		this._redo = [...redo];
 	}
 }
+
+/** @deprecated Use CSSceneHistory. */
+export { CSSceneHistory as SceneHistory };

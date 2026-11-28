@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ReadScene } from "./SceneText";
-import type { EditorSession } from "./Session";
+import type { CSSceneEditorSession } from "./Session";
 
 /** One entity row from a scene that is not open. */
 export interface FSceneOutlineEntity {
@@ -37,14 +37,14 @@ export class CSSceneAssetStore {
 	}
 
 	/** Loads the shared scene and clears any instance placement on the session. */
-	public Open(session: EditorSession, sceneId: string): boolean {
+	public Open(session: CSSceneEditorSession, sceneId: string): boolean {
 		const text = this._text.get(sceneId);
 		if (text === undefined) return false;
 		return session.OpenText(text);
 	}
 
 	/** Stores the open session only when it is editing the shared scene. */
-	public Save(session: EditorSession, sceneId: string): boolean {
+	public Save(session: CSSceneEditorSession, sceneId: string): boolean {
 		if (!SceneId(sceneId) || session.Placement()) return false;
 		const text = session.Write();
 		if (!ReadScene(text).Scene) return false;

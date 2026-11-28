@@ -3,7 +3,7 @@
 
 import { CSSceneAssetStore, type FSceneOutlineEntity } from "./SceneAssets";
 import { CSSceneCopyStore } from "./SceneCopies";
-import type { EditorSession } from "./Session";
+import type { CSSceneEditorSession } from "./Session";
 
 /** One scene placed in a location. The same scene may appear more than once. */
 export interface FScenePlacementRecord {
@@ -82,7 +82,7 @@ export class CSLevelSession {
 	}
 
 	/** Restores the scene copy for the selected instance. A missing copy leaves the session. */
-	public OpenCopy(copies: CSSceneCopyStore, session: EditorSession): boolean {
+	public OpenCopy(copies: CSSceneCopyStore, session: CSSceneEditorSession): boolean {
 		const address = this.Address();
 		if (!address) return false;
 		return copies.Load(session, address.LocationId, address.InstanceId);
