@@ -6,7 +6,7 @@ using System;
 namespace CSEngine.Messaging
 {
 	/// <summary>A subscription that runs its teardown once.</summary>
-	public sealed class Subscription : IDisposable
+	public class Subscription : IDisposable
 	{
 		private Action? _teardown;
 
@@ -29,7 +29,7 @@ namespace CSEngine.Messaging
 	/// A stream of values in the manner of R3 (the twin of Source/Observable.ts): operators build a chain of delegates on
 	/// Subscribe, values arrive synchronously.
 	/// </summary>
-	public sealed class Observable<TValue>
+	public class Observable<TValue>
 	{
 		private readonly Func<Action<TValue>, Action<Exception>, Action> _produce;
 
@@ -42,7 +42,7 @@ namespace CSEngine.Messaging
 		public IDisposable Subscribe( Action<TValue> next, Action<Exception>? error = null )
 		{
 			Action<Exception> fail = error ?? RethrowInternal;
-			return new Subscription( _produce( value =>
+			return new CSSubscription( _produce( value =>
 			{
 				try
 				{
@@ -66,7 +66,7 @@ namespace CSEngine.Messaging
 		public Observable<TResult> Select<TResult>( Func<TValue, TResult> selector ) => PipeInternal<TResult>( ( value, next ) => next( selector( value ) ) );
 
 		/// <summary>Drops values equal to the one before.</summary>
-		public Observable<TValue> DistinctUntilChanged() => new Observable<TValue>( ( next, error ) =>
+		public Observable<TValue> DistinctUntilChanged() => new CSObservable<TValue>( ( next, error ) =>
 		{
 			bool has = false;
 			TValue last = default!;
@@ -81,7 +81,7 @@ namespace CSEngine.Messaging
 			}, error );
 		} );
 
-		public Observable<TValue> Skip( int count ) => new Observable<TValue>( ( next, error ) =>
+		public Observable<TValue> Skip( int count ) => new CSObservable<TValue>( ( next, error ) =>
 		{
 			int skipped = 0;
 			return _produce( value =>
@@ -98,7 +98,7 @@ namespace CSEngine.Messaging
 		} );
 
 		/// <summary>The first <paramref name="count"/> values, then lets go of the source.</summary>
-		public Observable<TValue> Take( int count ) => new Observable<TValue>( ( next, error ) =>
+		public Observable<TValue> Take( int count ) => new CSObservable<TValue>( ( next, error ) =>
 		{
 			if ( count <= 0 )
 			{
@@ -139,7 +139,7 @@ namespace CSEngine.Messaging
 
 		internal Action Produce( Action<TValue> next, Action<Exception> error ) => _produce( next, error );
 
-		private Observable<TResult> PipeInternal<TResult>( Action<TValue, Action<TResult>> step ) => new Observable<TResult>( ( next, error ) => _produce( value =>
+		private Observable<TResult> PipeInternal<TResult>( Action<TValue, Action<TResult>> step ) => new CSObservable<TResult>( ( next, error ) => _produce( value =>
 		{
 			try
 			{
@@ -157,13 +157,29 @@ namespace CSEngine.Messaging
 	public static class Observable
 	{
 		/// <summary>Values from any source: <paramref name="subscribe"/> starts it and returns what stops it.</summary>
-		public static Observable<TValue> From<TValue>( Func<Action<TValue>, Action> subscribe ) => new Observable<TValue>( ( next, _ ) => subscribe( next ) );
+		public static Observable<TValue> From<TValue>( Func<Action<TValue>, Action> subscribe ) => new CSObservable<TValue>( ( next, _ ) => subscribe( next ) );
 
 		/// <summary>Every value of every source, as they come.</summary>
-		public static Observable<TValue> Merge<TValue>( params Observable<TValue>[] sources ) => new Observable<TValue>( ( next, error ) =>
+		public static Observable<TValue> Merge<TValue>( params Observable<TValue>[] sources ) => new CSObservable<TValue>( ( next, error ) =>
 		{
 			Action[] teardowns = Array.ConvertAll( sources, source => source.Produce( next, error ) );
 			return () => Array.ForEach( teardowns, teardown => teardown() );
 		} );
+	}
+
+	/// <summary>A subscription whose teardown runs at most once.</summary>
+	public sealed class CSSubscription : Subscription
+	{
+		public CSSubscription( Action teardown ) : base( teardown )
+		{
+		}
+	}
+
+	/// <summary>A synchronous stream of observable values.</summary>
+	public sealed class CSObservable<TValue> : Observable<TValue>
+	{
+		internal CSObservable( Func<Action<TValue>, Action<Exception>, Action> produce ) : base( produce )
+		{
+		}
 	}
 }

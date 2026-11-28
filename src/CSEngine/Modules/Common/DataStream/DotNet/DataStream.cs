@@ -186,7 +186,7 @@ namespace CSEngine.Messaging
 				EnqueueInternal( Announce, tag.Name, null );
 			}
 			// (a Subscription runs this once)
-			return new Subscription( () =>
+			return new CSSubscription( () =>
 			{
 				int index = listeners.Items.IndexOf( listener );
 				listeners.Live--;
