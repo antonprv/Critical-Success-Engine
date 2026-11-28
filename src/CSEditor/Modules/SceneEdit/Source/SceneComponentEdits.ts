@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Json } from "../../Inspector/Source/Expose";
-import { AddComponent, type ComponentKind } from "./Components";
+import { AddComponent, type FSceneComponentKind } from "./Components";
 import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
 import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
@@ -130,7 +130,7 @@ export class CSSceneComponentEdits {
 		this._history.Record({ Kind: "field", Name: this._selected()!.Name, Type: type, Declared: declared, Before: before, After: after });
 	}
 
-	public Add(name: string, catalog: ComponentKind[]): string {
+	public Add(name: string, catalog: FSceneComponentKind[]): string {
 		const entity = this._selected();
 		if (!entity) return "Select an entity first.";
 		const added = AddComponent(entity, catalog, name);

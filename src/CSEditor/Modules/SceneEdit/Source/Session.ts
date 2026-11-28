@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { EEntityPreset } from "./EntityPresets";
-import { ComponentCatalog, ComponentExportAliases, type ComponentKind } from "./Components";
+import { ComponentCatalog, ComponentExportAliases, type FSceneComponentKind } from "./Components";
 import { ReadScene, WriteScene, type FTextEntity, type FTextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
@@ -54,7 +54,7 @@ export type { FInspectorRow, InspectorRow } from "./InspectorRows";
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
 export class CSSceneEditorSession {
 	public readonly Scene: FTextScene;
-	public Catalog: ComponentKind[];
+	public Catalog: FSceneComponentKind[];
 	public Selected = "";
 	private readonly _typescript: string;
 	private readonly _csharp: string;

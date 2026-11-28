@@ -4,7 +4,7 @@
 import type { FTextComponent, FTextEntity } from "./SceneText";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
-export interface ComponentKind {
+export interface FSceneComponentKind {
 	Name: string;
 	Language: "ts" | "csharp";
 	DisplayName?: string;
@@ -17,8 +17,8 @@ export function ComponentExportAliases(source: string): [string, string][] {
 }
 
 /** Classes that extend the engine component. A class that does not is absent. */
-export function ComponentCatalog(typescript: string, csharp: string): ComponentKind[] {
-	const collect = (text: string, language: ComponentKind["Language"], declaration: RegExp): ComponentKind[] => {
+export function ComponentCatalog(typescript: string, csharp: string): FSceneComponentKind[] {
+	const collect = (text: string, language: FSceneComponentKind["Language"], declaration: RegExp): FSceneComponentKind[] => {
 		const classes = [...text.matchAll(declaration)];
 		const aliases = language === "ts" ? ComponentExportAliases(text) : [];
 		const known = new Set(language === "csharp" ? ["Component", "CScriptComponent"] : ["Component"]);
@@ -40,12 +40,12 @@ export function ComponentCatalog(typescript: string, csharp: string): ComponentK
 	];
 }
 
-export type AddResult =
+export type FSceneComponentAddResult =
 	| { Entity: FTextEntity; Error?: never }
 	| { Entity?: never; Error: string };
 
 /** Adds a catalog component to an entity. A name that is not in the catalog is refused. */
-export function AddComponent(entity: FTextEntity, catalog: readonly ComponentKind[], name: string): AddResult {
+export function AddComponent(entity: FTextEntity, catalog: readonly FSceneComponentKind[], name: string): FSceneComponentAddResult {
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
 	const component: FTextComponent = {
@@ -56,3 +56,9 @@ export function AddComponent(entity: FTextEntity, catalog: readonly ComponentKin
 	};
 	return { Entity: { ...entity, Components: [...entity.Components, component] } };
 }
+
+/** @deprecated Use FSceneComponentKind. */
+export type { FSceneComponentKind as ComponentKind };
+
+/** @deprecated Use FSceneComponentAddResult. */
+export type { FSceneComponentAddResult as AddResult };
