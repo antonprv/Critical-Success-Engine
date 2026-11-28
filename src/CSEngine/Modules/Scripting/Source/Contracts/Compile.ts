@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Check, ContractModel } from "./Check.ts";
+import { Check, CSContractModel } from "./Check.ts";
 import { CSharpPath, GenerateCSharp } from "./CSharp.ts";
 import { Parse } from "./Parser.ts";
 import type { FContractFile, FContractDiagnostic } from "./Syntax.ts";
@@ -55,7 +55,7 @@ export function CompileContracts(
 	if ( diagnostics.length > 0 ) {
 		return { Diagnostics: diagnostics, Outputs: [] };
 	}
-	const model = new ContractModel( files );
+	const model = new CSContractModel( files );
 	const problems = Check( model );
 
 	if ( problems.length > 0 ) {

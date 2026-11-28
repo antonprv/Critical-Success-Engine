@@ -34,7 +34,7 @@ const Reserved = new Set( [
 	"yield", "contract", "bytes", "vec3", "quat", "constructor", "prototype",
 ] );
 
-class ParseError extends Error {
+class CSContractParseError extends Error {
 	public constructor(
 		message: string, public readonly At: FContractPosition,
 	) {
@@ -84,7 +84,7 @@ function Tokenize( text: string ): FContractToken[] {
 			const end = text.indexOf( "*/", i + 2 );
 
 			if ( end < 0 ) {
-				throw new ParseError(
+				throw new CSContractParseError(
 					"A comment that never ends (*/ is missing)",
 					{ Line: line, Column: column },
 				);
@@ -100,7 +100,7 @@ function Tokenize( text: string ): FContractToken[] {
 		const value = match?.[0] ?? c;
 
 		if ( kind === "symbol" && !"{}():;,?[]=.".includes( c ) ) {
-			throw new ParseError( `Unexpected "${ c }"`, at );
+			throw new CSContractParseError( `Unexpected "${ c }"`, at );
 		}
 		tokens.push(
 			{ Kind: kind, Text: value, Doc: doc.join( "\n" ), ...at },
@@ -114,7 +114,7 @@ function Tokenize( text: string ): FContractToken[] {
 	return tokens;
 }
 
-class Parser {
+class CSContractParser {
 	private _at = 0;
 
 	public constructor( private readonly _tokens: FContractToken[] ) {
@@ -154,7 +154,7 @@ class Parser {
 			case "struct": return this.StructInternal( start );
 			case "enum": return this.EnumInternal( start );
 			default:
-				throw new ParseError(
+				throw new CSContractParseError(
 					`Expected contract, struct or enum, found ${
 						Describe( keyword ) }`,
 					keyword,
@@ -182,7 +182,7 @@ class Parser {
 			if ( this.Next.Kind === "name"
 				&& ( Primitives as readonly string[] )
 					.includes( this.Next.Text ) ) {
-				throw new ParseError(
+				throw new CSContractParseError(
 					`Expected ":" before the return type, found ${
 						Describe( this.Next ) }`,
 					this.Next,
@@ -235,7 +235,7 @@ class Parser {
 				const number = this.TakeInternal();
 
 				if ( number.Kind !== "number" ) {
-					throw new ParseError(
+					throw new CSContractParseError(
 						"Expected a whole number, "
 							+ `found ${ Describe( number ) }`,
 						number,
@@ -274,7 +274,7 @@ class Parser {
 		const token = this.TakeInternal();
 
 		if ( token.Kind !== "name" ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`Expected a type, found ${ Describe( token ) }`,
 				token,
 			);
@@ -306,27 +306,27 @@ class Parser {
 		const token = this.TakeInternal();
 
 		if ( token.Kind !== "name" ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`Expected ${ what }, found ${ Describe( token ) }`,
 				token,
 			);
 		}
 		if ( token.Text.endsWith( "_" ) ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`"${ token.Text }": names ending with "_" are kept for the `
 					+ "generated code",
 				token,
 			);
 		}
 		if ( what === "a parameter name" && !/^[a-z]/.test( token.Text ) ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`Parameter "${ token.Text }" must start with a small letter `
 					+ "(points, not Points)",
 				token,
 			);
 		}
 		if ( Reserved.has( token.Text ) ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`"${ token.Text }" is a reserved word, it can't be ${ what }`,
 				token,
 			);
@@ -338,7 +338,7 @@ class Parser {
 		const token = this.TakeInternal();
 
 		if ( token.Text !== symbol || token.Kind !== "symbol" ) {
-			throw new ParseError(
+			throw new CSContractParseError(
 				`Expected "${ symbol }", found ${ Describe( token ) }`,
 				token,
 			);
@@ -373,9 +373,9 @@ export function Parse(
 	text: string,
 ): FContractFile | FContractDiagnostic {
 	try {
-		return new Parser( Tokenize( text ) ).File( path );
+		return new CSContractParser( Tokenize( text ) ).File( path );
 	} catch ( error ) {
-		const { At, message } = error as ParseError;
+		const { At, message } = error as CSContractParseError;
 
 		return { Path: path, Message: message, ...At };
 	}

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ContractModel } from "./Check.ts";
+import type { CSContractModel } from "./Check.ts";
 import {
 	IsFast, QualifiedName,
 	type FContractFile, type FContractDeclaration,
@@ -46,9 +46,9 @@ function PathName( path: string ): string {
 	return path.replace( /\.contract$/, "" ).replace( /[^A-Za-z0-9_]/g, "_" );
 }
 
-class Writer {
+class CSCSharpContractWriter {
 	public constructor(
-		private readonly _model: ContractModel,
+		private readonly _model: CSContractModel,
 		private readonly _file: FContractFile,
 	) {
 	}
@@ -225,7 +225,10 @@ class Writer {
 	}
 }
 
-function Signature( writer: Writer, method: FContractMethod ): string {
+function Signature(
+	writer: CSCSharpContractWriter,
+	method: FContractMethod,
+): string {
 	const params = method.Params.map(
 		( p ) => `${ writer.Type( p.Type ) } ${ p.Name }`,
 	);
@@ -237,7 +240,7 @@ function Signature( writer: Writer, method: FContractMethod ): string {
 }
 
 function Contract(
-	writer: Writer,
+	writer: CSCSharpContractWriter,
 	declaration: Extract<FContractDeclaration, { Kind: "contract"; }>,
 ): {
 	Interface: string[];
@@ -422,10 +425,10 @@ function FastDispatch( name: string, methods: FContractMethod[] ): string[] {
 
 /** The C# of one checked file. */
 export function GenerateCSharp(
-	model: ContractModel,
+	model: CSContractModel,
 	file: FContractFile,
 ): string {
-	const writer = new Writer( model, file );
+	const writer = new CSCSharpContractWriter( model, file );
 	const types: string[][] = [];
 	const bridges: string[][] = [];
 	const registrations: string[] = [];

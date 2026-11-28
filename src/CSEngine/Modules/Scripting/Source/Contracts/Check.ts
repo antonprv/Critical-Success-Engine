@@ -14,7 +14,7 @@ export interface FContractSymbol {
 }
 
 /** A project's checked files: what each type name in each file means. */
-export class ContractModel {
+export class CSContractModel {
 	private readonly _byName = new Map<string, FContractSymbol[]>();
 
 	public constructor( public readonly Files: readonly FContractFile[] ) {
@@ -50,7 +50,7 @@ export class ContractModel {
 }
 
 /** Checks a project's files together; returns the problems (none: fine). */
-export function Check( model: ContractModel ): FContractDiagnostic[] {
+export function Check( model: CSContractModel ): FContractDiagnostic[] {
 	const problems: FContractDiagnostic[] = [];
 	const seen = new Map<string, string>();
 
@@ -164,7 +164,7 @@ export function Check( model: ContractModel ): FContractDiagnostic[] {
  * A struct can't hold itself, even through others, by fields that always have
  * a value (a nullable field or an array breaks the cycle).
  */
-function Cycles( model: ContractModel ): FContractDiagnostic[] {
+function Cycles( model: CSContractModel ): FContractDiagnostic[] {
 	const problems: FContractDiagnostic[] = [];
 	const done = new Set<FContractDeclaration>();
 	const visit = (
@@ -209,3 +209,6 @@ function Cycles( model: ContractModel ): FContractDiagnostic[] {
 
 /** @deprecated Use FContractSymbol. */
 export type { FContractSymbol as Symbol };
+
+/** @deprecated Use CSContractModel. */
+export { CSContractModel as ContractModel };

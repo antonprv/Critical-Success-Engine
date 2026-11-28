@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ContractModel } from "./Check.ts";
+import type { CSContractModel } from "./Check.ts";
 import {
 	IsFast, QualifiedName,
 	type FContractFile, type FContractDeclaration,
@@ -62,14 +62,14 @@ function Relative( from: string, to: string ): string {
 	return `${ up.length === 0 ? `./${ path }` : path }.ts`;
 }
 
-class Writer {
+class CSTypeScriptContractWriter {
 	public readonly Lines: string[] = [];
 
 	/** Names used from other files: module -> names (and type-only ones). */
 	private readonly _imports = new Map<string, Map<string, boolean>>();
 
 	public constructor(
-		private readonly _model: ContractModel,
+		private readonly _model: CSContractModel,
 		private readonly _file: FContractFile,
 	) {
 	}
@@ -261,7 +261,7 @@ function Params( items: string[] ): string {
 }
 
 function Struct(
-	writer: Writer,
+	writer: CSTypeScriptContractWriter,
 	name: string,
 	fields: FContractField[],
 ): string[] {
@@ -343,10 +343,10 @@ function FastDispatch( methods: FContractMethod[] ): string[] {
 }
 
 export function GenerateTypeScript(
-	model: ContractModel,
+	model: CSContractModel,
 	file: FContractFile,
 ): string {
-	const writer = new Writer( model, file );
+	const writer = new CSTypeScriptContractWriter( model, file );
 	const body: string[] = [];
 
 	for ( const declaration of file.Declarations ) {
