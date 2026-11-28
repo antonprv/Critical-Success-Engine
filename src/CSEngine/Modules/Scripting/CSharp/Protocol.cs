@@ -3,6 +3,7 @@
 
 using CSEngine.Bridge;
 using CSEngine.Messaging;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -70,17 +71,17 @@ namespace CSEngine
 	}
 
 	/// <summary>Writes a command batch (what the TypeScript runtime sends; tests and tools use it too).</summary>
-	public sealed class CommandWriter
+	public class CSScriptCommandWriter
 	{
 		private readonly SlotWriter _writer = new( new SlotAreas() );
 		private int _count;
 
-		public CommandWriter()
+		public CSScriptCommandWriter()
 		{
 			_writer.Number( 0 );
 		}
 
-		public CommandWriter Create( int component, int entity, string entityName, string className, IDictionary<string, object?>? fields )
+		public CSScriptCommandWriter Create( int component, int entity, string entityName, string className, IDictionary<string, object?>? fields )
 		{
 			BeginInternal( EScriptCommand.Create );
 			_writer.Number( component );
@@ -91,7 +92,7 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Lifecycle( int component, Lifecycle kind )
+		public CSScriptCommandWriter Lifecycle( int component, Lifecycle kind )
 		{
 			BeginInternal( EScriptCommand.Lifecycle );
 			_writer.Number( component );
@@ -99,7 +100,7 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Hook( Hook hook, float dt )
+		public CSScriptCommandWriter Hook( Hook hook, float dt )
 		{
 			BeginInternal( EScriptCommand.Hook );
 			_writer.Number( (int)hook );
@@ -107,7 +108,7 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Event( int component, OverlapEvent kind, int other, string otherName )
+		public CSScriptCommandWriter Event( int component, OverlapEvent kind, int other, string otherName )
 		{
 			BeginInternal( EScriptCommand.Event );
 			_writer.Number( component );
@@ -117,7 +118,7 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Enabled( int component, bool enabled )
+		public CSScriptCommandWriter Enabled( int component, bool enabled )
 		{
 			BeginInternal( EScriptCommand.Enabled );
 			_writer.Number( component );
@@ -125,14 +126,14 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Destroy( int component )
+		public CSScriptCommandWriter Destroy( int component )
 		{
 			BeginInternal( EScriptCommand.Destroy );
 			_writer.Number( component );
 			return this;
 		}
 
-		public CommandWriter Transforms( params (int Entity, Vector3 Position, Quaternion Rotation)[] transforms )
+		public CSScriptCommandWriter Transforms( params (int Entity, Vector3 Position, Quaternion Rotation)[] transforms )
 		{
 			BeginInternal( EScriptCommand.Transforms );
 			_writer.Number( transforms.Length );
@@ -146,14 +147,14 @@ namespace CSEngine
 		}
 
 		/// <summary>A DataStream batch on its own (SlotWriter.ToBatch), embedded.</summary>
-		public CommandWriter Stream( SlotAreas batch )
+		public CSScriptCommandWriter Stream( SlotAreas batch )
 		{
 			BeginInternal( EScriptCommand.Stream );
 			_writer.Append( batch );
 			return this;
 		}
 
-		public CommandWriter Input( string[] down, string[] justPressed, Dictionary<string, double> values, double moveX, double moveY )
+		public CSScriptCommandWriter Input( string[] down, string[] justPressed, Dictionary<string, double> values, double moveX, double moveY )
 		{
 			BeginInternal( EScriptCommand.Input );
 			StringsInternal( down );
@@ -169,7 +170,7 @@ namespace CSEngine
 			return this;
 		}
 
-		public CommandWriter Time( double elapsed, long frameCount, long physicsStepCount )
+		public CSScriptCommandWriter Time( double elapsed, long frameCount, long physicsStepCount )
 		{
 			BeginInternal( EScriptCommand.Time );
 			_writer.Number( elapsed );
@@ -199,6 +200,12 @@ namespace CSEngine
 				_writer.String( item );
 			}
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSScriptCommandWriter"/>.</summary>
+	[Obsolete( "Use CSScriptCommandWriter." )]
+	public sealed class CommandWriter : CSScriptCommandWriter
+	{
 	}
 
 	/// <summary>What a phase gave back: written by the host, read by the TypeScript runtime (and by tests).</summary>
