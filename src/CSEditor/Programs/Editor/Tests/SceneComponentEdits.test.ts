@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it } from "vitest";
-import type { InspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
+import type { FInspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
 import { CSSceneComponentEdits } from "../../../Modules/SceneEdit/Source/SceneComponentEdits";
 import { CSSceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import type { FTextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -54,10 +54,10 @@ it("rejects stale or read-only rows without recording a change", () => {
 		Name: "Lamp",
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: ["lamp"], Empty: null } }],
 	};
-	const rows: InspectorRow[] = [];
+	const rows: FInspectorRow[] = [];
 	const history = new CSSceneHistory(() => true);
 	const edits = new CSSceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);
-	const addRow = (declared: string, permissions: Pick<InspectorRow, "Append" | "Drop"> = {}) => {
+	const addRow = (declared: string, permissions: Pick<FInspectorRow, "Append" | "Drop"> = {}) => {
 		rows.push({ Name: "List", Declared: declared, Editable: false, Text: "", ...permissions });
 	};
 
@@ -89,7 +89,7 @@ it("rejects an uncopyable sparse list item without changing history", () => {
 		Components: [{ Type: "MeshRenderer", Kind: "comp", Props: { Tags: list } }],
 	};
 	const history = new CSSceneHistory(() => true);
-	const rows: InspectorRow[] = [{
+	const rows: FInspectorRow[] = [{
 		Name: "Tags", Declared: "MeshRenderer.Tags", Text: "2", Editable: false, Append: true,
 	}];
 	const edits = new CSSceneComponentEdits({ Entities: [entity] }, () => entity, () => rows, history);

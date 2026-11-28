@@ -3,7 +3,7 @@
 
 import type { Json } from "../../Inspector/Source/Expose";
 import { AddComponent, type ComponentKind } from "./Components";
-import type { InspectorRow } from "./InspectorRows";
+import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
 import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
@@ -16,7 +16,7 @@ export class CSSceneComponentEdits {
 	public constructor(
 		private readonly _scene: FTextScene,
 		private readonly _selected: () => FTextEntity | undefined,
-		private readonly _rows: () => InspectorRow[],
+		private readonly _rows: () => FInspectorRow[],
 		private readonly _history: CSSceneHistory,
 	) {}
 

@@ -6,7 +6,7 @@ import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Componen
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 import { UseEntityPresetMenu } from "./EntityPresetMenu";
 import ContentModelDialog from "./ContentModelDialog.vue";
-import type { InspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
+import type { FInspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
 interface ComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
 

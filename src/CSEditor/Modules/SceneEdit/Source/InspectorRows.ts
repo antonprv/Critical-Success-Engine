@@ -10,7 +10,7 @@ import {
 	BlenderToLegacyExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
-export interface InspectorRow {
+export interface FInspectorRow {
 	Name: string;
 	Declared: string;
 	Editable: boolean;
@@ -38,8 +38,8 @@ export function BuildInspectorRows(
 	types: ReadonlyMap<string, InspectorSource>,
 	typescript: string,
 	csharp: string,
-): InspectorRow[] {
-	const rows: InspectorRow[] = [
+): FInspectorRow[] {
+	const rows: FInspectorRow[] = [
 		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
 	];
 	const position = LegacyToBlenderVector(entity.Position ?? [0, 0, 0]);
@@ -150,7 +150,7 @@ export function BuildInspectorRows(
 	return rows;
 }
 
-function Flatten(rows: InspectorRow[], name: string, head: string, value: object, editable: boolean): void {
+function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean): void {
 	if (Array.isArray(value)) {
 		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable });
 		value.forEach((item, index) => {
@@ -178,8 +178,8 @@ function ClassBody(source: string, name: string): string {
 	return source.slice(start, next < 0 ? source.length : next);
 }
 
-function FieldRow(name: string, declared: string, editable: boolean, value: Json | undefined): InspectorRow {
-	const row: InspectorRow = { Name: name, Declared: declared, Editable: editable, Text: TextOf(value) };
+function FieldRow(name: string, declared: string, editable: boolean, value: Json | undefined): FInspectorRow {
+	const row: FInspectorRow = { Name: name, Declared: declared, Editable: editable, Text: TextOf(value) };
 	if (typeof value === "boolean") row.Kind = "bool";
 	return row;
 }
@@ -187,3 +187,6 @@ function FieldRow(name: string, declared: string, editable: boolean, value: Json
 function TextOf(value: Json | undefined): string {
 	return value === undefined ? "" : String(value);
 }
+
+/** @deprecated Use FInspectorRow. */
+export type { FInspectorRow as InspectorRow };

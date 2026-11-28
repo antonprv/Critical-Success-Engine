@@ -3,7 +3,7 @@
 
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
-import type { InspectorRow } from "./InspectorRows";
+import type { FInspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FHierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
 import type { FTextEntity, FTextScene } from "./SceneText";
@@ -22,7 +22,7 @@ export class CSSceneTransformEdits {
 		private readonly _scene: FTextScene,
 		private readonly _history: CSSceneHistory,
 		private readonly _entity: () => FTextEntity | undefined,
-		private readonly _rows: () => InspectorRow[],
+		private readonly _rows: () => FInspectorRow[],
 		private readonly _select: (name: string) => void,
 		private readonly _apply: (step: HistoryStep) => void,
 	) {}

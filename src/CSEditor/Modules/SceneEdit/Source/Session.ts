@@ -12,7 +12,7 @@ import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapsho
 import { CSSceneTransformEdits } from "./SceneTransformEdits";
 import type { FViewportMark } from "./EditorViewport";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
+import { BuildInspectorRows, type FInspectorRow, type InspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
@@ -49,7 +49,7 @@ class Lamp : Component {
 export const SampleContent = ["Content/Meshes/Lamp.mesh", "Content/UI/Menu.ui.json"];
 export const SampleSource = ["Source/Lamp.ts", "Source/Lamp.cs"];
 
-export type { InspectorRow } from "./InspectorRows";
+export type { FInspectorRow, InspectorRow } from "./InspectorRows";
 
 /** The open fixture: graph selection, inspector rows, and writing a public field. */
 export class CSSceneEditorSession {
@@ -203,7 +203,7 @@ this._clipboard = new CSSceneClipboard(
 		return AssignLocalId(this.Scene.Entities, this.EntityInternal(), localId);
 	}
 
-	public Rows(): InspectorRow[] {
+	public Rows(): FInspectorRow[] {
 		const entity = this.EntityInternal();
 		return entity ? BuildInspectorRows(entity, this._types, this._typescript, this._csharp) : [];
 	}
