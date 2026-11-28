@@ -5,7 +5,7 @@ import { ESoundAction } from "../../Workers/Common/CommonEnums";
 import type {
 	FGameLogicToAudioMessage,
 } from "../../Workers/Protocol/GameLogicAudioProtocol";
-import type { Vec3 } from "../Math/Vec3";
+import type { FVec3 } from "../Math/Vec3";
 import { BlenderToLegacyVector } from "../Math/WorldBasis";
 
 export class CSAudioService {
@@ -20,7 +20,7 @@ export class CSAudioService {
 	 * uses the legacy frame (+Y up, -Z forward), matching the Web Audio
 	 * listener. The tuple is converted once, here.
 	 */
-	public PlaySound( soundId: string, position?: Vec3 ): void {
+	public PlaySound( soundId: string, position?: FVec3 ): void {
 		const message: FGameLogicToAudioMessage = position
 			? {
 				action: ESoundAction.PlaySound,

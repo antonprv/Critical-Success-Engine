@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
-import type { Vec3, FVec3Tuple } from "../Math/Vec3";
+import type { FVec3, FVec3Tuple } from "../Math/Vec3";
 
 /** Encode sphere sweeps in the physics worker's legacy basis without temporary vectors. */
 export function WriteSphereSweep(
-	writer: CSPhysicsCommandWriter, queryId: number, origin: Vec3, direction: Vec3,
+	writer: CSPhysicsCommandWriter, queryId: number, origin: FVec3, direction: FVec3,
 	maxDistance: number, radius: number, layer: number, mask: number,
 	legacy: boolean, excludeEntityId?: number,
 ): void {
@@ -21,7 +21,7 @@ export function WriteSphereSweep(
 
 export function WriteProjectileSweep(
 	writer: CSPhysicsCommandWriter, queryId: number, entityId: number,
-	position: Vec3, velocity: Vec3, dt: number, radius: number, layer: number, mask: number,
+	position: FVec3, velocity: FVec3, dt: number, radius: number, layer: number, mask: number,
 	legacy: boolean,
 ): void {
 	writer.SweepProjectile(
@@ -32,6 +32,6 @@ export function WriteProjectileSweep(
 	);
 }
 
-function LegacyVector( vector: Vec3 ): FVec3Tuple {
+function LegacyVector( vector: FVec3 ): FVec3Tuple {
 	return [vector.X, vector.Z, vector.Y === 0 ? 0 : -vector.Y];
 }

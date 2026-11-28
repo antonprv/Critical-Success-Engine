@@ -3,7 +3,7 @@
 
 import { CSTask } from "@cse/task";
 import { DefaultGravity } from "../../Workers/Common/EngineConstants";
-import { Vec3 } from "../Math/Vec3";
+import { FVec3 } from "../Math/Vec3";
 import { MissingModule } from "../Modules/MissingModule";
 import type { CSPhysicsService } from "./PhysicsService";
 
@@ -15,7 +15,7 @@ import type { CSPhysicsService } from "./PhysicsService";
  */
 export function MissingPhysics(): CSPhysicsService {
 	return MissingModule<CSPhysicsService>( "Physics", {
-		Gravity: new Vec3( ...DefaultGravity ),
+		Gravity: new FVec3( ...DefaultGravity ),
 		Ready: true,
 		Failed: false,
 		FailureMessage: "",

@@ -8,8 +8,8 @@ import {
 	BODY_STRIDE, CHARACTER_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
 import { CSTransformQuaternionProxy, CSTransformVectorProxy } from "../Core/TransformStore";
-import type { Quat } from "../Math/Quat";
-import type { Vec3 } from "../Math/Vec3";
+import type { FQuat } from "../Math/Quat";
+import type { FVec3 } from "../Math/Vec3";
 import { WriteBlenderPose } from "../Math/WorldBasis";
 import type { FSpawnBodyArgs } from "./PhysicsBodyCommands";
 import type {
@@ -23,20 +23,20 @@ import type {
  * explicitly named version-1 view for code still awaiting migration.
  */
 export interface FBodyState {
-	readonly Position: Vec3;
-	readonly Rotation: Quat;
-	readonly LinearVelocity: Vec3;
-	readonly AngularVelocity: Vec3;
+	readonly Position: FVec3;
+	readonly Rotation: FQuat;
+	readonly LinearVelocity: FVec3;
+	readonly AngularVelocity: FVec3;
 }
 
 /** Latest character result in Blender world coordinates. */
 export interface FCharacterState {
 	IsOnFloor: boolean;
-	readonly FloorNormal: Vec3;
+	readonly FloorNormal: FVec3;
 	/** Entity id of whatever the character stood on (0 = nothing). */
 	GroundEntityId: number;
 	/** Plane-clipped velocity after sliding. */
-	readonly Velocity: Vec3;
+	readonly Velocity: FVec3;
 }
 
 interface FTrackedCharacterState extends FCharacterState {

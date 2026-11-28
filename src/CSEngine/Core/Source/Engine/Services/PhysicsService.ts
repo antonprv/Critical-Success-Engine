@@ -23,7 +23,7 @@ import {
 	type FFlatTransform,
 } from "../../Workers/Protocol/TransformProtocol";
 import { CSPhysicsWorldSync } from "./PhysicsWorldSync";
-import type { Vec3, FVec3Tuple } from "../Math/Vec3";
+import type { FVec3, FVec3Tuple } from "../Math/Vec3";
 import { CSTransformVectorProxy } from "../Core/TransformStore";
 import {
 	BlenderToLegacyVector,
@@ -88,10 +88,10 @@ export class CSPhysicsService {
 	private readonly _gravity = { Poses: new Float64Array( 3 ) };
 
 	/** Gravity of the loaded world in Blender coordinates (m/s²). */
-	public readonly Gravity: Vec3 = new CSTransformVectorProxy( this._gravity, 0 );
+	public readonly Gravity: FVec3 = new CSTransformVectorProxy( this._gravity, 0 );
 
 	/** Version-1 view retained for character motors awaiting migration. */
-	public readonly LegacyGravity: Vec3 = new CSTransformVectorProxy(
+	public readonly LegacyGravity: FVec3 = new CSTransformVectorProxy(
 		this._gravity, 0, true,
 	);
 
@@ -248,7 +248,7 @@ export class CSPhysicsService {
 	}
 
 	/** Blender world-space velocity (+X right, +Y forward, +Z up). */
-	public SetLinearVelocity( entityId: number, velocity: Vec3 ): void {
+	public SetLinearVelocity( entityId: number, velocity: FVec3 ): void {
 		WriteBodyVelocity(
 			this._transport.Writer, EPhysOpType.SetLinearVelocity,
 			entityId, velocity, false,
@@ -256,7 +256,7 @@ export class CSPhysicsService {
 	}
 
 	/** Angular velocity about the Blender world axes, in radians per second. */
-	public SetAngularVelocity( entityId: number, velocity: Vec3 ): void {
+	public SetAngularVelocity( entityId: number, velocity: FVec3 ): void {
 		WriteBodyVelocity(
 			this._transport.Writer, EPhysOpType.SetAngularVelocity,
 			entityId, velocity, false,
@@ -267,7 +267,7 @@ export class CSPhysicsService {
 	 * Impulse and world-space offset from the body's centre, in Blender axes.
 	 */
 	public ApplyImpulse(
-		entityId: number, impulse: Vec3, worldOffsetFromCenterOfMass?: Vec3,
+		entityId: number, impulse: FVec3, worldOffsetFromCenterOfMass?: FVec3,
 	): void {
 		WriteBodyImpulse(
 			this._transport.Writer, entityId, impulse, false, worldOffsetFromCenterOfMass,
@@ -275,7 +275,7 @@ export class CSPhysicsService {
 	}
 
 	/** Version-1 compatibility; new callers use SetLinearVelocity. */
-	public SetLegacyLinearVelocity( entityId: number, velocity: Vec3 ): void {
+	public SetLegacyLinearVelocity( entityId: number, velocity: FVec3 ): void {
 		WriteBodyVelocity(
 			this._transport.Writer, EPhysOpType.SetLinearVelocity,
 			entityId, velocity, true,
@@ -283,7 +283,7 @@ export class CSPhysicsService {
 	}
 
 	/** Version-1 compatibility; new callers use SetAngularVelocity. */
-	public SetLegacyAngularVelocity( entityId: number, velocity: Vec3 ): void {
+	public SetLegacyAngularVelocity( entityId: number, velocity: FVec3 ): void {
 		WriteBodyVelocity(
 			this._transport.Writer, EPhysOpType.SetAngularVelocity,
 			entityId, velocity, true,
@@ -296,8 +296,8 @@ export class CSPhysicsService {
 	 */
 	public ApplyLegacyImpulse(
 		entityId: number,
-		impulse: Vec3,
-		worldOffsetFromCenterOfMass?: Vec3,
+		impulse: FVec3,
+		worldOffsetFromCenterOfMass?: FVec3,
 	): void {
 		WriteBodyImpulse(
 			this._transport.Writer, entityId, impulse, true, worldOffsetFromCenterOfMass,
@@ -314,7 +314,7 @@ export class CSPhysicsService {
 	 */
 	public MoveCharacter(
 		entityId: number,
-		velocity: Vec3,
+		velocity: FVec3,
 		layer: number,
 		mask: number,
 		options?: FCharacterMoveOptionsDescriptor,
@@ -325,7 +325,7 @@ export class CSPhysicsService {
 	/** Version-1 velocity for character motors awaiting migration. */
 	public MoveLegacyCharacter(
 		entityId: number,
-		velocity: Vec3,
+		velocity: FVec3,
 		layer: number,
 		mask: number,
 		options?: FCharacterMoveOptionsDescriptor,
@@ -355,11 +355,11 @@ export class CSPhysicsService {
 	 */
 	public SetCharacterIntent(
 		entityId: number,
-		wish: Vec3,
+		wish: FVec3,
 		jump: boolean,
 		noclip: boolean,
 		noclipSpeed: number,
-		velocity?: Vec3,
+		velocity?: FVec3,
 	): void {
 		this._characterCommands.Intent( entityId, wish, jump, noclip, noclipSpeed, velocity );
 	}
@@ -373,7 +373,7 @@ export class CSPhysicsService {
 	 * in Blender world coordinates, returning Blender position/point/normal.
 	 */
 	public SweepSphere(
-		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
+		origin: FVec3, direction: FVec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
 	): CSTask<FShapeCastResult> {
 		const [queryId, task] = this._pendingQueries.Ask<FShapeCastResult>(
@@ -393,7 +393,7 @@ export class CSPhysicsService {
 	 */
 	public SweepSphereInto(
 		into: FPhysicsSweepHit,
-		origin: Vec3, direction: Vec3, maxDistance: number, radius: number,
+		origin: FVec3, direction: FVec3, maxDistance: number, radius: number,
 		layer: number, mask: number, excludeEntityId?: number,
 	): void {
 		if ( this.Failed ) {
@@ -414,7 +414,7 @@ export class CSPhysicsService {
 	 * Inputs and position/point/normal results use Blender world coordinates.
 	 */
 	public SweepProjectile(
-		entityId: number, position: Vec3, velocity: Vec3, dt: number,
+		entityId: number, position: FVec3, velocity: FVec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): CSTask<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
@@ -424,7 +424,7 @@ export class CSPhysicsService {
 
 	/** Version-1 projectile consumers awaiting their component migration. */
 	public SweepLegacyProjectile(
-		entityId: number, position: Vec3, velocity: Vec3, dt: number,
+		entityId: number, position: FVec3, velocity: FVec3, dt: number,
 		radius: number, layer: number, mask: number,
 	): CSTask<FProjectileSweepResult> {
 		return this.ProjectileQueryInternal(
@@ -433,7 +433,7 @@ export class CSPhysicsService {
 	}
 
 	private ProjectileQueryInternal(
-		entityId: number, position: Vec3, velocity: Vec3, dt: number,
+		entityId: number, position: FVec3, velocity: FVec3, dt: number,
 		radius: number, layer: number, mask: number, legacy: boolean,
 	): CSTask<FProjectileSweepResult> {
 		const [queryId, task] = this._pendingQueries.Ask<FProjectileSweepResult>(

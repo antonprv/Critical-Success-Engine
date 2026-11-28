@@ -3,7 +3,7 @@
 
 import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { FCharacterMoveOptionsDescriptor } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import type { Vec3 } from "../Math/Vec3";
+import type { FVec3 } from "../Math/Vec3";
 
 /** Encodes character movement for the physics worker's legacy basis. */
 export class CSPhysicsCharacterCommands {
@@ -13,7 +13,7 @@ export class CSPhysicsCharacterCommands {
 	}
 
 	public Move(
-		entityId: number, velocity: Vec3, layer: number, mask: number,
+		entityId: number, velocity: FVec3, layer: number, mask: number,
 		legacy: boolean, options?: FCharacterMoveOptionsDescriptor,
 	): void {
 		this._writer.MoveCharacter(
@@ -24,8 +24,8 @@ export class CSPhysicsCharacterCommands {
 	}
 
 	public Intent(
-		entityId: number, wish: Vec3, jump: boolean, noclip: boolean,
-		noclipSpeed: number, velocity?: Vec3,
+		entityId: number, wish: FVec3, jump: boolean, noclip: boolean,
+		noclipSpeed: number, velocity?: FVec3,
 	): void {
 		const v = this._intentVelocity;
 

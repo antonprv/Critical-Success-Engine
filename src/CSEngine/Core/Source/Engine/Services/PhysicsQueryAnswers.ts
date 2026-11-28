@@ -5,7 +5,7 @@ import { EPhysQueryType } from "../../Workers/Common/CommonEnums";
 import type {
 	FPhysicsQueryResult,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
-import { Vec3, type FVec3Tuple } from "../Math/Vec3";
+import { FVec3, type FVec3Tuple } from "../Math/Vec3";
 
 /**
  * A sphere sweep's answer (SweepSphereInto), written into the same object every
@@ -16,7 +16,7 @@ export class FPhysicsSweepHit {
 	public constructor(
 		public readonly Basis: "blender" | "legacy" = "blender",
 	) {
-		this.Normal = Basis === "blender" ? Vec3.Up() : Vec3.LegacyUp();
+		this.Normal = Basis === "blender" ? FVec3.Up() : FVec3.LegacyUp();
 	}
 
 	public Pending = false;
@@ -24,11 +24,11 @@ export class FPhysicsSweepHit {
 	public Hit = false;
 
 	/** Where the sphere's centre stops (the end of the sweep without a hit). */
-	public readonly Position = new Vec3();
+	public readonly Position = new FVec3();
 
-	public readonly Point = new Vec3();
+	public readonly Point = new FVec3();
 
-	public readonly Normal: Vec3;
+	public readonly Normal: FVec3;
 
 	public Distance = 0;
 
@@ -57,7 +57,7 @@ export function ReadSweepHit(
 }
 
 function ReadVectorInto(
-	into: Vec3, r: Float64Array, at: number, legacy: boolean,
+	into: FVec3, r: Float64Array, at: number, legacy: boolean,
 ): void {
 	into.Set(
 		r[at]!, legacy ? r[at + 1]! : r[at + 2] === 0 ? 0 : -r[at + 2]!,

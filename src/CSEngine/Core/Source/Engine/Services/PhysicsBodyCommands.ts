@@ -9,7 +9,7 @@ import type {
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
 import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
-import type { Vec3 } from "../Math/Vec3";
+import type { FVec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
 import type { FPhysicsRenderBinding } from "./PhysicsRenderBindings";
 import { LegacyPhysicsShape } from "./PhysicsShapeBasis";
@@ -65,7 +65,7 @@ export function SpawnBodyCommand(
 export function WriteBodyVelocity(
 	writer: CSPhysicsCommandWriter,
 	operation: EPhysOpType.SetLinearVelocity | EPhysOpType.SetAngularVelocity,
-	entityId: number, velocity: Vec3, legacy: boolean,
+	entityId: number, velocity: FVec3, legacy: boolean,
 ): void {
 	writer.Velocity(
 		operation, entityId, velocity.X, legacy ? velocity.Y : velocity.Z,
@@ -74,8 +74,8 @@ export function WriteBodyVelocity(
 }
 
 export function WriteBodyImpulse(
-	writer: CSPhysicsCommandWriter, entityId: number, impulse: Vec3,
-	legacy: boolean, offset?: Vec3,
+	writer: CSPhysicsCommandWriter, entityId: number, impulse: FVec3,
+	legacy: boolean, offset?: FVec3,
 ): void {
 	const y = offset?.Y ?? 0;
 	const z = offset?.Z ?? 0;
