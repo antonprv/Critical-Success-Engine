@@ -3,9 +3,9 @@ import type { CSTransform } from "../../../../Core/Source/Engine/Core/Transform"
 import { Vec3 } from "../../../../Core/Source/Engine/Math/Vec3";
 import { LegacyToBlenderVector } from "../../../../Core/Source/Engine/Math/WorldBasis";
 import type { FLevelSource } from "../../WorldData/Source/Index.ts";
-import type { PreparedTransition, PrepareTransition, FTransitionEndpoint } from "./Index.ts";
+import type { IPreparedTransition, PrepareTransition, FTransitionEndpoint } from "./Index.ts";
 
-export interface PlayerSceneState<T> {
+export interface IPlayerSceneState<T> {
 	/** Capture detached state while the source scene is still loaded. */
 	Capture( actorId: string, source: FTransitionEndpoint ): T | Promise<T>;
 	/** Apply saved state to the actor at the destination anchor. */
@@ -97,9 +97,9 @@ export function PrepareAnchoredPlayerSceneTransition(
 export function PreparePlayerSceneTransition<T>(
 	scenes: Pick<CSSceneManager, "CurrentSceneId" | "IsLoading" | "TryLoad">,
 	sceneFor: ( endpoint: FTransitionEndpoint ) => string | undefined,
-	state?: PlayerSceneState<T>,
+	state?: IPlayerSceneState<T>,
 	canDepart?: ( actorId: string, source: FTransitionEndpoint ) => boolean,
-): ( ...args: Parameters<PrepareTransition> ) => PreparedTransition {
+): ( ...args: Parameters<PrepareTransition> ) => IPreparedTransition {
 	return ( actorId, link, signal ) => {
 		signal.throwIfAborted();
 		const source = sceneFor( link.From );
@@ -134,3 +134,6 @@ export function PreparePlayerSceneTransition<T>(
 		};
 	};
 }
+
+/** @deprecated Use IPlayerSceneState. */
+export type { IPlayerSceneState as PlayerSceneState };

@@ -1,6 +1,7 @@
 export {
 	PrepareAnchoredPlayerSceneTransition,
 	PreparePlayerSceneTransition,
+	type IPlayerSceneState,
 	type PlayerSceneState,
 } from "./SceneTransition.ts";
 
@@ -16,7 +17,7 @@ export interface FLevelTransition {
 	readonly To: FTransitionEndpoint;
 }
 
-export interface PreparedTransition {
+export interface IPreparedTransition {
 	/** Transfers ownership. The host owns recovery after this call starts. */
 	Commit(): void | Promise<void>;
 	/** Releases the preparation when cancelled before commit. */
@@ -25,7 +26,7 @@ export interface PreparedTransition {
 
 export type PrepareTransition = (
 	actorId: string, link: FLevelTransition, signal: AbortSignal,
-) => PreparedTransition | Promise<PreparedTransition>;
+) => IPreparedTransition | Promise<IPreparedTransition>;
 
 export class CSLevelTransitions {
 	private readonly links = new Map<string, FLevelTransition>();
@@ -78,3 +79,5 @@ export { CSLevelTransitions as LevelTransitions };
 export type { FTransitionEndpoint as TransitionEndpoint };
 /** @deprecated Use FLevelTransition. */
 export type { FLevelTransition as LevelTransition };
+/** @deprecated Use IPreparedTransition. */
+export type { IPreparedTransition as PreparedTransition };
