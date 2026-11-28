@@ -56,9 +56,13 @@ namespace CSEngine
 			builder.BindInstance( Engine.World );
 			builder.BindInstance<CSWorld>( Engine.World );
 			builder.BindInstance( Engine.Ui );
+			builder.BindInstance( Engine.ScriptUi );
 			builder.BindInstance( Engine.Log );
+			builder.BindInstance( Engine.ScriptLog );
 			builder.BindInstance( Engine.Time );
+			builder.BindInstance( Engine.ScriptTime );
 			builder.BindInstance( Engine.Input );
+			builder.BindInstance( Engine.ScriptInput );
 			builder.BindInstance( Engine.Stream );
 			builder.BindInstance( Bridge );
 			foreach ( Installer installer in Registry.Installers() )

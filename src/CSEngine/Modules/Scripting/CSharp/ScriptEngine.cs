@@ -17,8 +17,8 @@ namespace CSEngine
 #pragma warning disable CS0618 // Preserve the legacy World property contract.
 			World = new World( this );
 #pragma warning restore CS0618
-			Ui = new Ui( Results );
-			Log = new Log( Results );
+			ScriptUi = new CSScriptUi( Results );
+			ScriptLog = new CSScriptLog( Results );
 			Stream = new DataStream( error => Log.Error( $"DataStream subscriber failed: {error}" ) );
 		}
 
@@ -28,18 +28,22 @@ namespace CSEngine
 		/// </summary>
 		public DataStream Stream { get; }
 
-		public TimeInfo Time { get; } = new();
+		public TimeInfo Time => ScriptTime;
+		internal CSScriptTimeInfo ScriptTime { get; } = new();
 
 #pragma warning disable CS0618 // Preserve the legacy World property contract.
 		public World World { get; }
 #pragma warning restore CS0618
 
-		public Ui Ui { get; }
+		public Ui Ui => ScriptUi;
+		internal CSScriptUi ScriptUi { get; }
 
-		public Log Log { get; }
+		public Log Log => ScriptLog;
+		internal CSScriptLog ScriptLog { get; }
 
 		/// <summary>The player's input as of the last input phase.</summary>
-		public Input Input { get; } = new();
+		public Input Input => ScriptInput;
+		internal CSScriptInput ScriptInput { get; } = new();
 	}
 
 	/// <summary>The canonical scripting engine exposed to managed scripts.</summary>
@@ -50,7 +54,7 @@ namespace CSEngine
 		}
 	}
 
-	public sealed class TimeInfo
+	public class TimeInfo
 	{
 		/// <summary>Seconds of the current phase (frame or physics step).</summary>
 		public float Delta { get; internal set; }
@@ -64,7 +68,7 @@ namespace CSEngine
 	}
 
 	/// <summary>The game's HUD and toasts (the engine's UI shows them).</summary>
-	public sealed class Ui
+	public class Ui
 	{
 		private readonly FScriptResults _results;
 
@@ -88,7 +92,7 @@ namespace CSEngine
 	}
 
 	/// <summary>The engine's log (the browser console and the log server).</summary>
-	public sealed class Log
+	public class Log
 	{
 		private readonly FScriptResults _results;
 
@@ -105,7 +109,7 @@ namespace CSEngine
 	}
 
 	/// <summary>The player's input: actions of the project's input manifest, as in TypeScript's InputService.</summary>
-	public sealed class Input
+	public class Input
 	{
 		internal HashSet<string> Down = new();
 		internal HashSet<string> Pressed = new();
@@ -120,5 +124,37 @@ namespace CSEngine
 
 		/// <summary>The movement actions as a vector (x right, y forward).</summary>
 		public Vector2 MoveVector { get; internal set; }
+	}
+
+	/// <summary>The managed scripting time service.</summary>
+	public sealed class CSScriptTimeInfo : TimeInfo
+	{
+		internal CSScriptTimeInfo()
+		{
+		}
+	}
+
+	/// <summary>The managed scripting ui service.</summary>
+	public sealed class CSScriptUi : Ui
+	{
+		internal CSScriptUi( FScriptResults results ) : base( results )
+		{
+		}
+	}
+
+	/// <summary>The managed scripting log service.</summary>
+	public sealed class CSScriptLog : Log
+	{
+		internal CSScriptLog( FScriptResults results ) : base( results )
+		{
+		}
+	}
+
+	/// <summary>The managed scripting input service.</summary>
+	public sealed class CSScriptInput : Input
+	{
+		internal CSScriptInput()
+		{
+		}
 	}
 }
