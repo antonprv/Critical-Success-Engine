@@ -54,9 +54,9 @@ import { FocusModal } from "./ModalFocus";
 import { BuildToolWindowLayout } from "./EditorToolWindowLayout";
 
 /** The shell that is on screen, so the page can hand it a project after startup. */
-export let ActiveEditor: EditorForm | null = null;
+export let ActiveEditor: CSEditorForm | null = null;
 
-function RememberEditor(form: EditorForm): void {
+function RememberEditor(form: CSEditorForm): void {
 	ActiveEditor = form;
 }
 
@@ -95,7 +95,7 @@ interface IEditorWidgetProps {
  * The editor shell. Workspace buttons sit in the center of the menu.
  * The console dock is the bottom of the center column. Layouts can be saved.
  */
-export class EditorForm extends CSProgramForm {
+export class CSEditorForm extends CSProgramForm {
 	private _space = "edit";
 	private _toolDocument: CSUiDocument | null = null;
 	private _toolPluginId = "";
@@ -1811,3 +1811,6 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<CSTextBoxController>("PageConsole").SetValue(this._consoleLines.join("\n"));
 	}
 }
+
+/** @deprecated Use CSEditorForm. */
+export { CSEditorForm as EditorForm };

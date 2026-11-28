@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { GApplication } from "@cse/program";
-import { EditorForm, ActiveEditor } from "./EditorForm";
+import { CSEditorForm, ActiveEditor } from "./EditorForm";
 import type { FProjectTypeBody } from "../ProjectServe";
 import type { FEditorProjectModules } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
-	await GApplication.Run(EditorForm, "EditorShell");
+	await GApplication.Run(CSEditorForm, "EditorShell");
 	ActiveEditor?.ClearProject();
 	try {
 		const response = await fetch("/cse-project.json");
