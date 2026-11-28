@@ -6,7 +6,7 @@ import { CoreModuleName } from "../../../../CSEngine/Core/Source/Engine/Modules/
 import { ReadProjectText, WriteProjectText } from "../../../Modules/ContentBrowser/Source/ProjectStore.ts";
 import { ReadModuleSelection, UpdateModuleSelection } from "./ProjectModuleSelection.ts";
 
-export interface ModuleSelection {
+export interface FModuleSelection {
 	Path: string;
 	Expected: string;
 	Choices: { Name: string; Direct: boolean; Required: boolean }[];
@@ -15,7 +15,7 @@ export interface ModuleSelection {
 export interface ProjectModuleOptions {
 	Modules: string[];
 	Active: string;
-	Selection?: ModuleSelection;
+	Selection?: FModuleSelection;
 	Message?: string;
 }
 
@@ -74,3 +74,6 @@ export async function WriteProjectModuleSelection(file: string | undefined, plug
 	if (next === undefined) return useCode;
 	return WriteProjectText(dirname(file), selection.Path, next, selection.Expected);
 }
+
+/** @deprecated Use FModuleSelection. */
+export type { FModuleSelection as ModuleSelection };
