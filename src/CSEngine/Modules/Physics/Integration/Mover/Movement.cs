@@ -130,11 +130,11 @@ namespace Physics
 		/// <summary>The traits of <paramref name="preset"/> (none for Custom: the caller brings its own).</summary>
 		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
-			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new CSDoom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
-			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Doom3 => [ new CSDoom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new CSDoom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
+			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new CSHybridGroundTrait(), new CSLerpAirControlTrait() ],
 			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new CSQuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
 			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new CSDoom3FrictionTrait(), new CSDoom3GroundAccelerationTrait(), new CSStrafeAirControlTrait() ],
-			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundFrictionTrait(), new CSRealisticGroundAccelTrait(), new CSSmoothStopTrait(), new CSLerpAirControlTrait() ],
 			_ => [],
 		};
 
@@ -391,7 +391,13 @@ namespace Physics
 	}
 
 	/// <summary>A jump straight off the ground at a height in inches: no buffer, no coyote time (Doom 3).</summary>
-	public sealed class Doom3JumpTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSDoom3JumpTrait"/>.</summary>
+	[Obsolete( "Use CSDoom3JumpTrait." )]
+	public sealed class Doom3JumpTrait : CSDoom3JumpTrait
+	{
+	}
+
+	public class CSDoom3JumpTrait : IMovementTrait
 	{
 		public float MaxJumpHeightInches = 48;
 
@@ -450,7 +456,13 @@ namespace Physics
 		}
 	}
 
-	public sealed class HybridGroundTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSHybridGroundTrait"/>.</summary>
+	[Obsolete( "Use CSHybridGroundTrait." )]
+	public sealed class HybridGroundTrait : CSHybridGroundTrait
+	{
+	}
+
+	public class CSHybridGroundTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -462,7 +474,13 @@ namespace Physics
 	}
 
 	/// <summary>Eases the horizontal velocity towards AirMaxSpeed along the wish, AirControl a second, in the air (Hybrid's and Realistic's).</summary>
-	public sealed class LerpAirControlTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSLerpAirControlTrait"/>.</summary>
+	[Obsolete( "Use CSLerpAirControlTrait." )]
+	public sealed class LerpAirControlTrait : CSLerpAirControlTrait
+	{
+	}
+
+	public class CSLerpAirControlTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -474,7 +492,13 @@ namespace Physics
 		}
 	}
 
-	public sealed class GroundFrictionTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSGroundFrictionTrait"/>.</summary>
+	[Obsolete( "Use CSGroundFrictionTrait." )]
+	public sealed class GroundFrictionTrait : CSGroundFrictionTrait
+	{
+	}
+
+	public class CSGroundFrictionTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -493,7 +517,13 @@ namespace Physics
 		}
 	}
 
-	public sealed class RealisticGroundAccelTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSRealisticGroundAccelTrait"/>.</summary>
+	[Obsolete( "Use CSRealisticGroundAccelTrait." )]
+	public sealed class RealisticGroundAccelTrait : CSRealisticGroundAccelTrait
+	{
+	}
+
+	public class CSRealisticGroundAccelTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -512,7 +542,13 @@ namespace Physics
 		}
 	}
 
-	public sealed class SmoothStopTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSSmoothStopTrait"/>.</summary>
+	[Obsolete( "Use CSSmoothStopTrait." )]
+	public sealed class SmoothStopTrait : CSSmoothStopTrait
+	{
+	}
+
+	public class CSSmoothStopTrait : IMovementTrait
 	{
 		public float StopLerpSpeed = 10;
 
