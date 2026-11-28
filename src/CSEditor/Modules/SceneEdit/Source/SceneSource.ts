@@ -13,8 +13,8 @@ import {
 	LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 
-interface Entry { Call: ts.CallExpression; Entity: FTextEntity; Components: ts.CallExpression[]; Blender: boolean; }
-interface Change { Start: number; End: number; Text: string; }
+interface FSceneSourceEntry { Call: ts.CallExpression; Entity: FTextEntity; Components: ts.CallExpression[]; Blender: boolean; }
+interface FSceneSourcePatch { Start: number; End: number; Text: string; }
 
 /** Static scene data for inspection. No project code is executed. */
 export function ReadSceneSource(text: string): { Entities: FTextEntity[]; } | { Error: string; } {
@@ -56,7 +56,7 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 	try {
 		const entries = Entries(text);
 		if (!Array.isArray(current) || current.length < entries.length) throw new Error("Save entity creation or deletion in Code until scene structure editing is connected.");
-		const changes: Change[] = [];
+		const changes: FSceneSourcePatch[] = [];
 		for (const [index, entry] of entries.entries()) {
 			const next = current[index] as FTextEntity;
 			const before = entry.Entity;
@@ -165,11 +165,11 @@ function AppendModel(text: string, value: unknown): string {
 	return result;
 }
 
-function Entries(text: string): Entry[] {
+function Entries(text: string): FSceneSourceEntry[] {
 	const diagnostics = ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ESNext }, reportDiagnostics: true }).diagnostics ?? [];
 	if (diagnostics.some((item) => item.category === ts.DiagnosticCategory.Error)) throw new Error("The scene contains TypeScript syntax errors. Fix them in Code before editing the scene.");
 	const source = ts.createSourceFile("scene.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-	const entries: Entry[] = [];
+	const entries: FSceneSourceEntry[] = [];
 	const names = new Set<string>();
 	const visit = (node: ts.Node, blender: boolean): void => {
 		if (ts.isObjectLiteralExpression(node)) {
@@ -208,7 +208,7 @@ function Entries(text: string): Entry[] {
 				}
 				if (names.has(name.text)) throw new Error("This scene has duplicate entity names. Use Code until selection by entity ID is connected.");
 				names.add(name.text);
-				const entry: Entry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [], Blender: blender };
+				const entry: FSceneSourceEntry = { Call: node, Entity: { Name: name.text, Components: [] }, Components: [], Blender: blender };
 				if (node.expression.text === "StaticBox") {
 					entry.Entity.Helper = "StaticBox";
 					for (const [key, slot] of [["Size", 1], ["Position", 2], ["Color", 3]] as const) {
@@ -304,7 +304,7 @@ function SerializeBlenderField(key: "Position" | "Rotation" | "Size" | "Color", 
 	}
 }
 
-function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, values: Record<string, FInspectorJsonValue>): void {
+function PatchObject(changes: FSceneSourcePatch[], call: ts.CallExpression, slot: number, values: Record<string, FInspectorJsonValue>): void {
 	const object = call.arguments[slot];
 	if (object && !ts.isObjectLiteralExpression(object)) throw new Error("That value is an expression. Edit it in Code.");
 	if (object?.properties.some(ts.isSpreadAssignment)) throw new Error("That object uses a spread expression. Edit it in Code.");
@@ -329,7 +329,7 @@ function PatchObject(changes: Change[], call: ts.CallExpression, slot: number, v
 	}
 }
 
-function Replace(changes: Change[], node: ts.Node, text: string): void {
+function Replace(changes: FSceneSourcePatch[], node: ts.Node, text: string): void {
 	changes.push({ Start: node.getStart(), End: node.end, Text: text });
 }
 function Key(node: ts.PropertyName): string | undefined {

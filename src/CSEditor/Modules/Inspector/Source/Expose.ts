@@ -61,11 +61,11 @@ export function FieldsFromCSharp(source: string): FInspectorFieldScan {
 	});
 }
 
-type Mark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "other"; } | { Kind: "none"; } | {
+type FInspectorScanMark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "other"; } | { Kind: "none"; } | {
 	Kind: "field"; Access: "public" | "private" | "protected"; Static: boolean; Hash: boolean; Name: string; Call: boolean;
 };
 
-function Scan(source: string, read: (line: string) => Mark): FInspectorFieldScan {
+function Scan(source: string, read: (line: string) => FInspectorScanMark): FInspectorFieldScan {
 	const fields: FInspectorFieldContract[] = [];
 	let expose = false;
 	let alias = "";

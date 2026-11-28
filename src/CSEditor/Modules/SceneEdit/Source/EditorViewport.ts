@@ -134,7 +134,7 @@ export function PoseAt(x: number, y: number, z: number): CsPose {
 	return [x, y, z, 0, 0, 0, 1];
 }
 
-interface CameraRig {
+interface FViewportCameraRig {
 	targetX: number;
 	targetY: number;
 	targetZ: number;
@@ -148,7 +148,7 @@ export function CameraPose(marks: readonly FViewportMark[]): CsPose {
 	return PoseOf(Frame(marks));
 }
 
-function Frame(marks: readonly FViewportMark[]): CameraRig {
+function Frame(marks: readonly FViewportMark[]): FViewportCameraRig {
 	const center = Centroid(marks);
 	let radius = 2;
 	for (const mark of marks) {
@@ -178,7 +178,7 @@ function Centroid(marks: readonly FViewportMark[]): { x: number; y: number; z: n
 	return { x: x / count, y: y / count, z: z / count };
 }
 
-function PoseOf(rig: CameraRig): CsPose {
+function PoseOf(rig: FViewportCameraRig): CsPose {
 	const cp = Math.cos(rig.pitch);
 	const sp = Math.sin(rig.pitch);
 	const cy = Math.cos(rig.yaw);

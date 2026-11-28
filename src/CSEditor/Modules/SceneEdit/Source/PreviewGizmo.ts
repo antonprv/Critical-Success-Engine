@@ -7,11 +7,11 @@ import type { FViewportMark } from "./EditorViewport";
 import { SnapPoint } from "./PreviewSnap";
 import type { FPreviewSnapOptions } from "./PreviewSnapOptions";
 
-type Triple = [number, number, number];
-type Rotation = [number, number, number, number];
-type TransformMode = "move" | "rotate" | "scale";
-export type FPreviewGizmoMode = TransformMode | "select" | "freeflow";
-export interface FPreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; Scale?: Triple; }
+type FPreviewVectorTuple = [number, number, number];
+type FPreviewRotationTuple = [number, number, number, number];
+type FPreviewTransformMode = "move" | "rotate" | "scale";
+export type FPreviewGizmoMode = FPreviewTransformMode | "select" | "freeflow";
+export interface FPreviewEdit { Name: string; Position?: FPreviewVectorTuple; Rotation?: FPreviewRotationTuple; Size?: FPreviewVectorTuple; Scale?: FPreviewVectorTuple; }
 export interface IPreviewControls {
 	Overlay: SVGSVGElement;
 	Select(name: string): void;
@@ -57,7 +57,7 @@ export class CSPreviewGizmo {
 	private _snap = false;
 	private _snapOptions: FPreviewSnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
 	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
-	private _free: { mark: FViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
+	private _free: { mark: FViewportMark; mode: FPreviewTransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
 	private _drag: { mark: FViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: FPreviewEdit } | undefined;
 
 	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: IPreviewControls, private readonly _preview: (edit?: FPreviewEdit) => void) {}
@@ -211,7 +211,7 @@ export class CSPreviewGizmo {
 				if (local || axis < 0) return length * runtimeFactors.getComponent(index);
 				const worldAxis = new Vector3().setComponent(index, 1).applyQuaternion(orientation);
 				return length * worldAxis.multiply(runtimeFactors).length();
-			}) as Triple;
+			}) as FPreviewVectorTuple;
 			free.edit = mark.Size ? { Name: mark.Name, Size: size } : { Name: mark.Name, Scale: size };
 		}
 		this._preview(free.edit);
@@ -303,7 +303,7 @@ export class CSPreviewGizmo {
 		} else {
 			const current = drag.mark.Size ?? drag.mark.Scale;
 			if (!current) return;
-			const size: Triple = [...current];
+			const size: FPreviewVectorTuple = [...current];
 			const original = size[extentAxis];
 			size[extentAxis] = Number(Math.max(Math.min(0.1, original), original + amount).toFixed(6));
 			drag.edit = drag.mark.Size ? { Name: drag.mark.Name, Size: size } : { Name: drag.mark.Name, Scale: size };
