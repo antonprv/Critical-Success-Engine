@@ -14,7 +14,7 @@ import { MeshForShape, Shapes } from "../Core/Shapes";
 import { MeshRenderer } from "../Components/MeshRenderer";
 import { CMoverComponent } from "../Components/Mover/MoverComponent";
 import {
-	Doom3FrictionTrait, Doom3GroundAccelTrait, CSGravityTrait, JumpTrait,
+	Doom3FrictionTrait, Doom3GroundAccelTrait, CSGravityTrait, CSJumpTrait,
 	StrafeAirControlTrait,
 } from "../Components/Mover/Traits/Traits";
 import {
@@ -209,7 +209,7 @@ export class CDoubleJumpMover extends CMoverComponent {
 	protected override GetCustomTraits(): IMovementTrait[] {
 		return [
 			new CSGravityTrait(),
-			new JumpTrait(),
+			new CSJumpTrait(),
 			new DoubleJumpTrait(),
 			new Doom3FrictionTrait(),
 			new Doom3GroundAccelTrait(),

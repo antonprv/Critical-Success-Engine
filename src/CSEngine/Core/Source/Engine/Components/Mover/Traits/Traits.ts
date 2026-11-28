@@ -56,7 +56,7 @@ export class CSGravityTrait extends CSMovementTrait {
  * Jump with a "buffer" (press slightly before landing still jumps) and "coyote
  * time" (slightly after leaving a ledge).
  */
-export class JumpTrait extends CSMovementTrait {
+export class CSJumpTrait extends CSMovementTrait {
 	private _jumpBuffer = 0; // seconds remaining in the jump buffer window
 
 	private _coyote = 0;     // seconds remaining in the coyote window
@@ -489,5 +489,8 @@ export class ClampedAirControlTrait extends LerpAirControlTrait {
 
 /** Legacy constructor name. Same function as {@link CSGravityTrait}. */
 export { CSGravityTrait as GravityTrait };
+
+/** Legacy constructor name. Same function as {@link CSJumpTrait}. */
+export { CSJumpTrait as JumpTrait };
 
 //#endregion

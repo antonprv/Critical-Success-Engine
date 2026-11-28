@@ -623,7 +623,7 @@ describe( "movement presets", () => {
 			.toEqual(
 				[
 					"CSGravityTrait",
-					"JumpTrait",
+					"CSJumpTrait",
 					"HybridGroundTrait",
 					"HybridAirControlTrait",
 				],
@@ -632,7 +632,7 @@ describe( "movement presets", () => {
 			.toEqual(
 				[
 					"CSGravityTrait",
-					"JumpTrait",
+					"CSJumpTrait",
 					"GroundAccelerationTrait",
 					"QuakeAirStrafeTrait",
 					"NoFrictionTrait",
@@ -642,7 +642,7 @@ describe( "movement presets", () => {
 			.toEqual(
 				[
 					"CSGravityTrait",
-					"JumpTrait",
+					"CSJumpTrait",
 					"Doom3FrictionTrait",
 					"Doom3GroundAccelTrait",
 					"StrafeAirControlTrait",
@@ -652,7 +652,7 @@ describe( "movement presets", () => {
 			.toEqual(
 				[
 					"CSGravityTrait",
-					"JumpTrait",
+					"CSJumpTrait",
 					"GroundFrictionTrait",
 					"RealisticGroundAccelTrait",
 					"SmoothStopTrait",
@@ -798,4 +798,11 @@ it( "preserves the legacy gravity trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.GravityTrait ).toBe( api.CSGravityTrait );
+} );
+
+it( "preserves the legacy jump trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.JumpTrait ).toBe( api.CSJumpTrait );
 } );
