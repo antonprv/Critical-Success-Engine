@@ -130,10 +130,10 @@ namespace Physics
 		/// <summary>The traits of <paramref name="preset"/> (none for Custom: the caller brings its own).</summary>
 		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
-			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
+			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new CSDoom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
 			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new CSQuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
-			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
+			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new CSDoom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
 			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
 		};
@@ -354,7 +354,13 @@ namespace Physics
 	{
 	}
 
-	public sealed class Doom3FrictionTrait : IMovementTrait
+	/// <summary>Legacy construction name for <see cref="CSDoom3FrictionTrait"/>.</summary>
+	[Obsolete( "Use CSDoom3FrictionTrait." )]
+	public sealed class Doom3FrictionTrait : CSDoom3FrictionTrait
+	{
+	}
+
+	public class CSDoom3FrictionTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
