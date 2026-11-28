@@ -27,7 +27,7 @@ import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
-import { EditorFolderColors } from "./EditorFolderColors";
+import { CSEditorFolderColors } from "./EditorFolderColors";
 import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { CSEditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
@@ -125,7 +125,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _modelImports = new CSEditorModelImports(
 		() => this._content, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);
-	private readonly _folderColors = new EditorFolderColors(
+	private readonly _folderColors = new CSEditorFolderColors(
 		this._folders, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);
 	private _designPath = "";

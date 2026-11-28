@@ -5,7 +5,7 @@ import type { CSContentFolderIndex, FContentFolderSnapshot } from "../../../Modu
 import { LoadFolderStore, SaveFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 
 /** Updates folder colors and restores the previous index when saving fails. */
-export class EditorFolderColors {
+export class CSEditorFolderColors {
 	private _projectRevision = 0;
 	private _metadataQueue: Promise<void> = Promise.resolve();
 
@@ -104,3 +104,6 @@ export class EditorFolderColors {
 		this._status("Error" in stored ? stored.Error : success);
 	}
 }
+
+/** @deprecated Use CSEditorFolderColors. */
+export { CSEditorFolderColors as EditorFolderColors };

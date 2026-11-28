@@ -7,6 +7,12 @@ import { EditorFolderColors } from "../Source/EditorFolderColors";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("uses the canonical folder color constructor", async () => {
+	const api = await import("../Source/EditorFolderColors");
+	expect(api.EditorFolderColors).toBe(api.CSEditorFolderColors);
+	expect(api.CSEditorFolderColors.name).toBe("CSEditorFolderColors");
+});
+
 it.each(["current", "replacement"] as const)("orders folder writes within the %s project lifetime", async (lifetime) => {
 	const folders = new CSContentFolderIndex();
 	const status = vi.fn();
