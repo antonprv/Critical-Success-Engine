@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSWorldRuntimeModule extends CSModule {}
+export default class WorldRuntimeModule extends Module {
+}
 
-/** @deprecated Use CSWorldRuntimeModule. */
-export { CSWorldRuntimeModule as WorldRuntimeModule };
+export { WorldRuntimeModule };
+
+/** @deprecated Use WorldRuntimeModule. */
+export { WorldRuntimeModule as CSWorldRuntimeModule };

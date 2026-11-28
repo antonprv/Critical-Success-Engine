@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSBakedLightingModule from
+import type BakedLightingModule from
 	"../../Modules/Engine/BakedLighting/Source/BakedLightingModule.ts";
-import type { BakedLightingModule } from
+import type { CSBakedLightingModule } from
 	"../../Modules/Engine/BakedLighting/Source/BakedLightingModule.ts";
 
 type Equal<A, B> =

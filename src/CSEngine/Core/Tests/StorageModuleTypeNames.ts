@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSStorageModule from
+import type StorageModule from
 	"../../Modules/Engine/Storage/Source/StorageModule.ts";
-import type { StorageModule } from
+import type { CSStorageModule } from
 	"../../Modules/Engine/Storage/Source/StorageModule.ts";
 
 type Equal<A, B> =

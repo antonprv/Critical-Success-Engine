@@ -1,9 +1,11 @@
 import {
-	CSModule,
+	Module,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSWorldPersistenceModule extends CSModule {
+export default class WorldPersistenceModule extends Module {
 }
 
-/** @deprecated Use CSWorldPersistenceModule. */
-export { CSWorldPersistenceModule as WorldPersistenceModule };
+export { WorldPersistenceModule };
+
+/** @deprecated Use WorldPersistenceModule. */
+export { WorldPersistenceModule as CSWorldPersistenceModule };

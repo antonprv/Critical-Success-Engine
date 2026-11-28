@@ -1,9 +1,9 @@
 import {
-	CSModule,
+	Module,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 import type { CSSaveSubsystem } from "./Index.ts";
 
-export default class CSSaveModule extends CSModule {
+export default class SaveModule extends Module {
 	private stopAutosave:
 		ReturnType<CSSaveSubsystem["StartAutosave"]> | undefined;
 
@@ -36,5 +36,7 @@ export default class CSSaveModule extends CSModule {
 	}
 }
 
-/** @deprecated Use CSSaveModule. */
-export { CSSaveModule as SaveModule };
+export { SaveModule };
+
+/** @deprecated Use SaveModule. */
+export { SaveModule as CSSaveModule };

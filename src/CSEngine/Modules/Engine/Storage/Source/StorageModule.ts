@@ -1,9 +1,11 @@
 import {
-	CSModule,
+	Module,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSStorageModule extends CSModule {
+export default class StorageModule extends Module {
 }
 
-/** @deprecated Use CSStorageModule. */
-export { CSStorageModule as StorageModule };
+export { StorageModule };
+
+/** @deprecated Use StorageModule. */
+export { StorageModule as CSStorageModule };

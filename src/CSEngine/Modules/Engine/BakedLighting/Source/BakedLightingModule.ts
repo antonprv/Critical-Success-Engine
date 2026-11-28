@@ -1,9 +1,11 @@
 import {
-	CSModule,
+	Module,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSBakedLightingModule extends CSModule {
+export default class BakedLightingModule extends Module {
 }
 
-/** @deprecated Use CSBakedLightingModule. */
-export { CSBakedLightingModule as BakedLightingModule };
+export { BakedLightingModule };
+
+/** @deprecated Use BakedLightingModule. */
+export { BakedLightingModule as CSBakedLightingModule };

@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSWorldRuntimeModule
+import type WorldRuntimeModule
 	from "../../Modules/Engine/WorldRuntime/Source/WorldRuntimeModule.ts";
-import type { WorldRuntimeModule }
+import type { CSWorldRuntimeModule }
 	from "../../Modules/Engine/WorldRuntime/Source/WorldRuntimeModule.ts";
 
 type Equal<A, B> =

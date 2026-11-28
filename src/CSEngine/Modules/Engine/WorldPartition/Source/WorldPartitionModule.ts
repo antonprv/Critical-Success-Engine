@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSWorldPartitionModule extends CSModule {}
+export default class WorldPartitionModule extends Module {
+}
 
-/** @deprecated Use CSWorldPartitionModule. */
-export { CSWorldPartitionModule as WorldPartitionModule };
+export { WorldPartitionModule };
+
+/** @deprecated Use WorldPartitionModule. */
+export { WorldPartitionModule as CSWorldPartitionModule };

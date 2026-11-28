@@ -1,8 +1,8 @@
 import {
-	CSModule,
+	Module,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class LevelTransitionsModule extends CSModule {
+export default class LevelTransitionsModule extends Module {
 }
 
 export { LevelTransitionsModule };

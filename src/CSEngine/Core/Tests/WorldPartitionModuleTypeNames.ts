@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSWorldPartitionModule
+import type WorldPartitionModule
 	from "../../Modules/Engine/WorldPartition/Source/WorldPartitionModule.ts";
-import type { WorldPartitionModule }
+import type { CSWorldPartitionModule }
 	from "../../Modules/Engine/WorldPartition/Source/WorldPartitionModule.ts";
 
 type Equal<A, B> =

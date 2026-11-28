@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSSaveModule from
+import type SaveModule from
 	"../../Modules/Engine/Save/Source/SaveModule.ts";
-import type { SaveModule } from
+import type { CSSaveModule } from
 	"../../Modules/Engine/Save/Source/SaveModule.ts";
 
 type Equal<A, B> =

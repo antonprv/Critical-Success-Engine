@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSWorldDataModule extends CSModule {}
+export default class WorldDataModule extends Module {
+}
 
-/** @deprecated Use CSWorldDataModule. */
-export { CSWorldDataModule as WorldDataModule };
+export { WorldDataModule };
+
+/** @deprecated Use WorldDataModule. */
+export { WorldDataModule as CSWorldDataModule };
