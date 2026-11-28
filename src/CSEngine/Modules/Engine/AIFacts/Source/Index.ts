@@ -6,7 +6,7 @@ export interface FactSnapshot {
 }
 
 /** Mutable facts owned by one actor. A missing fact reads as undefined. */
-export class AgentFacts {
+export class CSAgentFacts {
 	private readonly values = new Map<string, FactValue>();
 
 	public Set( key: string, value: FactValue ): void {
@@ -25,3 +25,6 @@ export class AgentFacts {
 		} );
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSAgentFacts}. */
+export { CSAgentFacts as AgentFacts };

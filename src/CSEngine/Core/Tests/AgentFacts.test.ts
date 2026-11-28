@@ -13,3 +13,8 @@ it( "captures independent snapshots and preserves false", () => {
 	expect( before.Get( "doorOpen" ) ).toBe( false );
 	expect( second.Snapshot().Get( "doorOpen" ) ).toBe( true );
 } );
+
+it( "preserves the legacy actor fact constructor", async () => {
+	const api = await import( "@cse/ai-facts" );
+	expect( api.AgentFacts ).toBe( api.CSAgentFacts );
+} );
