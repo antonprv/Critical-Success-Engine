@@ -35,7 +35,7 @@ namespace CSEngine.Messaging
 		// annotations on the public entry points, and game script assemblies are not trimmed (TrimMode partial).
 		private const string Justification = "Message types are rooted: see MessageMapper's remarks.";
 
-		private static readonly ConcurrentDictionary<Type, TypeShape> _shapes = new();
+		private static readonly ConcurrentDictionary<Type, CSMessageTypeShape> _shapes = new();
 
 		[ThreadStatic]
 		private static MessagePackWriter? _writer;
@@ -110,9 +110,9 @@ namespace CSEngine.Messaging
 				}
 				return;
 			default:
-				TypeShape shape = GetTypeShapeInternal( value.GetType() );
+				CSMessageTypeShape shape = GetTypeShapeInternal( value.GetType() );
 				writer.WriteMapHeader( shape.Members.Length );
-				foreach ( MemberShape member in shape.Members )
+				foreach ( FMessageMemberShape member in shape.Members )
 				{
 					writer.WriteString( member.Name );
 					WriteValue( writer, member.Get( value ) );
@@ -175,10 +175,10 @@ namespace CSEngine.Messaging
 				}
 				return;
 			default:
-				TypeShape shape = GetTypeShapeInternal( value.GetType() );
+				CSMessageTypeShape shape = GetTypeShapeInternal( value.GetType() );
 				writer.Number( MapKind );
 				writer.Number( shape.Members.Length );
-				foreach ( MemberShape member in shape.Members )
+				foreach ( FMessageMemberShape member in shape.Members )
 				{
 					writer.String( member.Name );
 					WriteValue( writer, member.Get( value ) );
@@ -297,9 +297,9 @@ namespace CSEngine.Messaging
 			return arguments[ ^1 ];
 		}
 
-		private static TypeShape GetTypeShapeInternal( [DynamicallyAccessedMembers( Members )] Type type ) => _shapes.GetOrAdd( type, static ( t ) => new TypeShape( t ) );
+		private static CSMessageTypeShape GetTypeShapeInternal( [DynamicallyAccessedMembers( Members )] Type type ) => _shapes.GetOrAdd( type, static ( t ) => new CSMessageTypeShape( t ) );
 
-		private sealed class MemberShape
+		private sealed class FMessageMemberShape
 		{
 			public required string Name;
 			public required Type Type;
@@ -308,22 +308,22 @@ namespace CSEngine.Messaging
 		}
 
 		/// <summary>How a type's members are read and written, found once per type.</summary>
-		private sealed class TypeShape
+		private sealed class CSMessageTypeShape
 		{
-			public readonly MemberShape[] Members;
+			public readonly FMessageMemberShape[] Members;
 			private readonly Type _type;
 			private readonly ConstructorInfo? _constructor;
 			private readonly ParameterInfo[] _parameters;
 
 			[UnconditionalSuppressMessage( "Trimming", "IL2070", Justification = Justification )]
 			[UnconditionalSuppressMessage( "Trimming", "IL2075", Justification = Justification )]
-			public TypeShape( Type type )
+			public CSMessageTypeShape( Type type )
 			{
 				_type = type;
-				List<MemberShape> members = new();
+				List<FMessageMemberShape> members = new();
 				foreach ( FieldInfo field in type.GetFields( BindingFlags.Public | BindingFlags.Instance ) )
 				{
-					members.Add( new MemberShape
+					members.Add( new FMessageMemberShape
 					{
 						Name = field.Name,
 						Type = field.FieldType,
@@ -337,7 +337,7 @@ namespace CSEngine.Messaging
 					{
 						continue;
 					}
-					members.Add( new MemberShape
+					members.Add( new FMessageMemberShape
 					{
 						Name = property.Name,
 						Type = property.PropertyType,
@@ -383,7 +383,7 @@ namespace CSEngine.Messaging
 			[UnconditionalSuppressMessage( "Trimming", "IL2077", Justification = Justification )]
 			public void Populate( object instance, IDictionary<string, object?> map )
 			{
-				foreach ( MemberShape member in Members )
+				foreach ( FMessageMemberShape member in Members )
 				{
 					if ( member.Set is not null && TryFindMemberValueInternal( map, member.Name, out object? value ) )
 					{

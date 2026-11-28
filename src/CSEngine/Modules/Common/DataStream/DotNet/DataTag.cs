@@ -33,7 +33,7 @@ namespace CSEngine.Messaging
 		private static readonly object _lock = new();
 
 		/// <summary>The tag of this name read as <typeparamref name="TValue"/>.</summary>
-		public static DataTag<TValue> For<TValue>( string name ) => Cache<TValue>.For( name );
+		public static DataTag<TValue> For<TValue>( string name ) => CSDataTagCache<TValue>.For( name );
 
 		/// <summary>The id of this name (made on first use).</summary>
 		public static int IdOf( string name )
@@ -58,7 +58,7 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private static class Cache<TValue>
+		private static class CSDataTagCache<TValue>
 		{
 			private static readonly Dictionary<string, DataTag<TValue>> _tags = new();
 
