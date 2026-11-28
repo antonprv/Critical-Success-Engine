@@ -1,17 +1,17 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-export type PreviewPoseRequest = { id: number };
+export type FPreviewPoseRequest = { id: number };
 
 /** Schedules one live pose request at a time and rejects stale replies. */
-export class EditorLivePoseRequests {
+export class CSEditorLivePoseRequests {
 	private _id = 0;
-	private _pending: PreviewPoseRequest | null = null;
+	private _pending: FPreviewPoseRequest | null = null;
 	private _timer: ReturnType<typeof setTimeout> | undefined;
 
 	public constructor(private readonly _isOpen: () => boolean) {}
 
-	public Request(immediate: boolean, publish: (request: PreviewPoseRequest) => void): void {
+	public Request(immediate: boolean, publish: (request: FPreviewPoseRequest) => void): void {
 		if (!this._isOpen() || this._pending || this._timer !== undefined) return;
 		const send = (): void => {
 			this._timer = undefined;
@@ -37,3 +37,9 @@ export class EditorLivePoseRequests {
 		this._pending = null;
 	}
 }
+
+/** @deprecated Use FPreviewPoseRequest. */
+export type { FPreviewPoseRequest as PreviewPoseRequest };
+
+/** @deprecated Use CSEditorLivePoseRequests. */
+export { CSEditorLivePoseRequests as EditorLivePoseRequests };

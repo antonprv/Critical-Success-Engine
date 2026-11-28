@@ -4,6 +4,12 @@
 import { expect, it } from "vitest";
 import { EditorLivePoseScene } from "../Source/EditorLivePoseScene";
 
+it("uses the canonical live pose scene constructor", async () => {
+	const api = await import("../Source/EditorLivePoseScene");
+	expect(api.EditorLivePoseScene).toBe(api.CSEditorLivePoseScene);
+	expect(api.CSEditorLivePoseScene.name).toBe("CSEditorLivePoseScene");
+});
+
 it("matches only the captured scene until reset", () => {
 	const scene = new EditorLivePoseScene();
 	const text = JSON.stringify({ version: 1, id: "first", name: "First", description: "", entities: [{ localEntityId: "lamp", name: "Lamp", components: [] }] });

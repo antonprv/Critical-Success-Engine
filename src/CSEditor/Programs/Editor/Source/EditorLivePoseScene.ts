@@ -10,7 +10,7 @@ function ReadScene(text: string): FMapDocument | null {
 }
 
 /** Captures the authored entity order once for each preview. */
-export class EditorLivePoseScene {
+export class CSEditorLivePoseScene {
 	private _scene: { Id: string; Order: FLiveSceneEntity[] } | null = null;
 
 	public Remember(text: string | undefined): void {
@@ -37,3 +37,6 @@ export class EditorLivePoseScene {
 
 	public Reset(): void { this._scene = null; }
 }
+
+/** @deprecated Use CSEditorLivePoseScene. */
+export { CSEditorLivePoseScene as EditorLivePoseScene };

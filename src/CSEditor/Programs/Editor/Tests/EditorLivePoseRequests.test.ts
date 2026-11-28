@@ -4,6 +4,12 @@
 import { expect, it, vi } from "vitest";
 import { EditorLivePoseRequests, type PreviewPoseRequest } from "../Source/EditorLivePoseRequests";
 
+it("uses the canonical live pose request constructor", async () => {
+	const api = await import("../Source/EditorLivePoseRequests");
+	expect(api.EditorLivePoseRequests).toBe(api.CSEditorLivePoseRequests);
+	expect(api.CSEditorLivePoseRequests.name).toBe("CSEditorLivePoseRequests");
+});
+
 it("deduplicates polling, cancels timers, and ignores old replies", () => {
 	vi.useFakeTimers();
 	try {

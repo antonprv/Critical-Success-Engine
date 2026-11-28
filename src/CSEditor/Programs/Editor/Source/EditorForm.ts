@@ -39,11 +39,11 @@ import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
 import { OpenSceneDocument, WriteMapPreview, type SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
-import { EditorLivePoseScene } from "./EditorLivePoseScene";
+import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type KeyBinding } from "./EditorKeymap";
 import { Preferences } from "./Preferences";
-import { EditorLivePoseRequests, type PreviewPoseRequest } from "./EditorLivePoseRequests";
+import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { ContinuousProbeBake } from "./ContinuousProbeBake";
 import { EditorPreviewRun } from "./EditorPreviewRun";
 import { EditorPreviewPause, type PreviewPauseRequest } from "./EditorPreviewPause";
@@ -86,7 +86,7 @@ interface CodeSurface {
 }
 
 interface ProjectProp {
-	SetProp(key: string, value: string | number | boolean | PreviewPauseRequest | PreviewPoseRequest | null): void;
+	SetProp(key: string, value: string | number | boolean | PreviewPauseRequest | FPreviewPoseRequest | null): void;
 	readonly Properties: Record<string, unknown>;
 }
 
@@ -104,8 +104,8 @@ export class EditorForm extends CSProgramForm {
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new EditorPreviewRun();
 	private readonly _previewPause = new EditorPreviewPause();
-	private readonly _poseRequests = new EditorLivePoseRequests(() => this._previewRun.State === "open");
-	private readonly _liveScene = new EditorLivePoseScene();
+	private readonly _poseRequests = new CSEditorLivePoseRequests(() => this._previewRun.State === "open");
+	private readonly _liveScene = new CSEditorLivePoseScene();
 	private _liveOverlay = false;
 	private readonly _projectPreview = new EditorProjectPreview();
 	private _console = false;
