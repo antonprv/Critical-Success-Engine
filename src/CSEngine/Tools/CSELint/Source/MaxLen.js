@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CommentFix } from "./Comments.js";
-import { LineBreaker } from "./Breaks.js";
+import { CSLineBreaker } from "./Breaks.js";
 import {
 	DetectEol,
 	DirectivePattern,
@@ -72,7 +72,7 @@ export default {
 				const text = sourceCode.text;
 				const eol = DetectEol( text );
 				const comments = sourceCode.getAllComments();
-				const breaker = new LineBreaker(
+				const breaker = new CSLineBreaker(
 					sourceCode,
 					eol,
 					options.tabWidth,

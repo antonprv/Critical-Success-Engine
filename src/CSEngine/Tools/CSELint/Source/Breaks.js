@@ -88,7 +88,7 @@ const Rank = {
 const IsPunctuator = ( token, value ) => token?.type === "Punctuator"
 	&& token.value === value;
 
-export class LineBreaker {
+export class CSLineBreaker {
 	#sourceCode;
 
 	#eol;
@@ -928,3 +928,6 @@ export class LineBreaker {
 
 	//#endregion
 }
+
+/** @deprecated Use CSLineBreaker. */
+export { CSLineBreaker as LineBreaker };
