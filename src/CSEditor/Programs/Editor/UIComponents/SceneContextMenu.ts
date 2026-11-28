@@ -6,9 +6,9 @@ import { h, nextTick, onBeforeUnmount, ref, Teleport } from "vue";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import { UseEntityPresetMenu } from "./EntityPresetMenu";
 
-export type SceneCommand = "create" | `preset:${EEntityPreset}` | "focus" | "frame-all" | "duplicate" | "copy" | "cut" | "paste" | "delete" | "unparent";
+export type FEditorSceneCommand = "create" | `preset:${EEntityPreset}` | "focus" | "frame-all" | "duplicate" | "copy" | "cut" | "paste" | "delete" | "unparent";
 
-export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
+export function UseSceneContextMenu(run: (command: FEditorSceneCommand) => void) {
 	const menu = ref<{ x: number; y: number; entity: boolean; paste: boolean; unparent: boolean; }>();
 	const popup = ref<HTMLElement>();
 	let trigger: HTMLElement | undefined;
@@ -47,7 +47,7 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 		Render() {
 			const state = menu.value;
 			if (!state) return null;
-			const items: [SceneCommand, string, boolean?][] = state.entity
+			const items: [FEditorSceneCommand, string, boolean?][] = state.entity
 				? [["focus", "Focus"], ["duplicate", "Clone"], ["copy", "Copy"], ["cut", "Cut"], ["paste", "Paste", !state.paste], ["delete", "Remove"]]
 				: [["paste", "Paste", !state.paste], ["frame-all", "Frame All"]];
 			if (state.unparent) items.splice(1, 0, ["unparent", "Move to scene root"]);
@@ -69,3 +69,6 @@ export function UseSceneContextMenu(run: (command: SceneCommand) => void) {
 		},
 	};
 }
+
+/** @deprecated Use FEditorSceneCommand. */
+export type { FEditorSceneCommand as SceneCommand };

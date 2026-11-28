@@ -35,7 +35,7 @@ import type { FProjectTypeBody } from "../ProjectServe";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
-import type { SceneCommand } from "../UIComponents/SceneContextMenu";
+import type { FEditorSceneCommand } from "../UIComponents/SceneContextMenu";
 import { CSEditorSceneDocuments } from "./EditorSceneDocuments";
 import { OpenSceneDocument, WriteMapPreview, type FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
@@ -235,7 +235,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("ViewportHost", "undo", () => this.Undo());
 		this.On("ViewportHost", "redo", () => this.Redo());
 		for (const widget of ["GraphList", "ViewportHost"]) {
-			this.On(widget, "sceneCommand", (command) => this.RunSceneCommandInternal(command as SceneCommand));
+			this.On(widget, "sceneCommand", (command) => this.RunSceneCommandInternal(command as FEditorSceneCommand));
 		}
 		this.On("SceneMap", "nudge", (payload) => {
 			if (this._liveOverlay) return;
@@ -259,7 +259,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("SceneMap", "cut", () => this.CutEntity());
 		this.On("GraphList", "paste", () => this.PasteEntity());
 		this.On("SceneMap", "paste", () => this.PasteEntity());
-		this.On("InspectorPane", "sceneCommand", (command) => this.RunSceneCommandInternal(command as SceneCommand));
+		this.On("InspectorPane", "sceneCommand", (command) => this.RunSceneCommandInternal(command as FEditorSceneCommand));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "applyTransform", (payload) => {
 			this.StatusInternal(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));
@@ -584,7 +584,7 @@ export class EditorForm extends CSProgramForm {
 		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("cameraRequest", `${target}:${++this._cameraRequest}`);
 	}
 
-	private RunSceneCommandInternal(command: SceneCommand): void {
+	private RunSceneCommandInternal(command: FEditorSceneCommand): void {
 		switch (command) {
 			case "create": this.AddEntity(); break;
 			case "focus": this.FramePreviewInternal("selection"); break;
