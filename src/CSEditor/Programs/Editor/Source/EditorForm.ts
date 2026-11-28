@@ -29,7 +29,7 @@ import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modu
 import { CreateEditorBrowserItem } from "./EditorBrowserCreation";
 import { EditorFolderColors } from "./EditorFolderColors";
 import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
-import { EditorModelImports } from "./EditorModelImports";
+import { CSEditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { TypeBody } from "../ProjectServe";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
@@ -122,7 +122,7 @@ export class EditorForm extends CSProgramForm {
 	private _source = SampleSource;
 	private _browser: "content" | "source" = "content";
 	private readonly _folders = new CSContentFolderIndex();
-	private readonly _modelImports = new EditorModelImports(
+	private readonly _modelImports = new CSEditorModelImports(
 		() => this._content, (text) => this.StatusInternal(text), () => this.ShowEntityInternal(),
 	);
 	private readonly _folderColors = new EditorFolderColors(

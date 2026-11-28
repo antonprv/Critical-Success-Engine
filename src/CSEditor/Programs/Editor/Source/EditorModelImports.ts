@@ -5,7 +5,7 @@ import { DiagnoseImport } from "../../../Modules/ContentBrowser/Source/ImportDia
 import { ImportModel, ImportModelFolder } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 
 /** Imports models and publishes only the files successfully written. */
-export class EditorModelImports {
+export class CSEditorModelImports {
 	private _projectVersion = 0;
 
 	public constructor(
@@ -49,3 +49,6 @@ export class EditorModelImports {
 		this._status(`Imported ${result.Path}`);
 	}
 }
+
+/** @deprecated Use CSEditorModelImports. */
+export { CSEditorModelImports as EditorModelImports };

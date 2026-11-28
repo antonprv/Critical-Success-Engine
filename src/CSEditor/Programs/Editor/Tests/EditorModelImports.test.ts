@@ -10,6 +10,12 @@ vi.mock("../../../Modules/ContentBrowser/Source/ProjectClient", () => ({
 	ImportModelFolder: vi.fn(),
 }));
 
+it("uses the canonical model import constructor", async () => {
+	const api = await import("../Source/EditorModelImports");
+	expect(api.EditorModelImports).toBe(api.CSEditorModelImports);
+	expect(api.CSEditorModelImports.name).toBe("CSEditorModelImports");
+});
+
 it("validates import payloads and publishes only successful writes", async () => {
 	const content = ["Content/existing.glb"];
 	const status = vi.fn();
