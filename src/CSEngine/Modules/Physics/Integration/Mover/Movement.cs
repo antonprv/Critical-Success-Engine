@@ -131,10 +131,10 @@ namespace Physics
 		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
 			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
-			EMovementPreset.Hybrid => [ new CSGravityTrait(), new JumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			EMovementPreset.Quake => [ new CSGravityTrait(), new JumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
-			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new JumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
-			EMovementPreset.Realistic => [ new CSGravityTrait(), new JumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
+			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
+			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
+			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
 		};
 
@@ -236,7 +236,7 @@ namespace Physics
 	}
 
 	/// <summary>A jump with a buffer (pressed just before landing) and coyote time (just after leaving a ledge).</summary>
-	public sealed class JumpTrait : IMovementTrait
+	public class CSJumpTrait : IMovementTrait
 	{
 		private float _jumpBuffer;
 		private float _coyote;
@@ -262,6 +262,12 @@ namespace Physics
 				context.JumpConsumed = true;
 			}
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSJumpTrait"/>.</summary>
+	[Obsolete( "Use CSJumpTrait." )]
+	public sealed class JumpTrait : CSJumpTrait
+	{
 	}
 
 	public sealed class GroundAccelerationTrait : IMovementTrait
