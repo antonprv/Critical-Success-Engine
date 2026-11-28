@@ -4,8 +4,8 @@
 import { FMath } from "@cse/fastmath";
 import { CSLogger } from "../../../Logging/Logger";
 import { ECollisionLayer } from "../../Core/CollisionLayer";
-import { Quat } from "../../Math/Quat";
-import { Vec3 } from "../../Math/Vec3";
+import { FQuat } from "../../Math/Quat";
+import { FVec3 } from "../../Math/Vec3";
 import type { CSInputService } from "../../Services/InputService";
 import type { CSUiService } from "../../Services/UiService";
 import { CCameraComponent } from "../Camera/CameraComponent";
@@ -65,12 +65,12 @@ export class CMoverComponent extends CCharacterBody {
 	private _motor!: CSMovementMotor;
 
 	private readonly _context: FMovementContext = {
-		WishDirection: new Vec3(),
+		WishDirection: new FVec3(),
 		JumpRequested: false,
 		JumpConsumed: false,
 		Delta: 0,
 		IsOnFloor: false,
-		Gravity: new Vec3(),
+		Gravity: new FVec3(),
 		Profile: new FMovementProfile(),
 	};
 
@@ -78,11 +78,11 @@ export class CMoverComponent extends CCharacterBody {
 
 	private _camera: CCameraComponent | undefined;
 
-	private readonly _inputDirection = new Vec3();
+	private readonly _inputDirection = new FVec3();
 
 	private bJumpRequested = false;
 
-	private readonly _facing = Quat.Identity();
+	private readonly _facing = FQuat.Identity();
 
 	private bNoclipEnabled = false;
 
@@ -98,7 +98,7 @@ export class CMoverComponent extends CCharacterBody {
 	 * The velocity the physics gave in the last snapshot: when Velocity is
 	 * not that any more, a script set it (a launch pad) and it is sent.
 	 */
-	private readonly _physicsVelocity = new Vec3();
+	private readonly _physicsVelocity = new FVec3();
 
 	public get IsNoclip(): boolean {
 		return this.bNoclipEnabled;
@@ -372,8 +372,8 @@ export class CMoverComponent extends CCharacterBody {
 			-this._inputDirection.X,
 			this._inputDirection.Y,
 		);
-		const target = Quat.FromAxisAngle( Vec3.Up(), targetAngle );
-		const smooth = Quat.Slerp(
+		const target = FQuat.FromAxisAngle( FVec3.Up(), targetAngle );
+		const smooth = FQuat.Slerp(
 			this._facing,
 			target,
 			FMath.Min( 1, this.RotationSpeed * dt ),

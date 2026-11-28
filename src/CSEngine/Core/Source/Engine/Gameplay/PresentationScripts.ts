@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CComponent } from "../Core/Component";
-import { Quat } from "../Math/Quat";
+import { FQuat } from "../Math/Quat";
 import type { CSUiService } from "../Services/UiService";
 
 /** Static text lines on the HUD. */
@@ -38,7 +38,7 @@ export class CSpinner extends CComponent {
 
 	// this frame's turn, kept: an Update that makes nothing has nothing for
 	// the garbage collector (whose pauses are the frames that stutter)
-	private readonly _turn = new Quat();
+	private readonly _turn = new FQuat();
 
 	public override Update( dt: number ): void {
 		this.Transform.Rotation.Premultiply(

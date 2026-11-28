@@ -20,7 +20,7 @@ import {
 } from "../Components/Physics/Projectile";
 import { CRigidBody } from "../Components/Physics/PhysicsBodies";
 import { CTriggerArea } from "../Components/Physics/TriggerAreas";
-import { Vec3, type FVec3Tuple } from "../Math/Vec3";
+import { FVec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { CSInputService } from "../Services/InputService";
 
@@ -33,7 +33,7 @@ export class CJumpOnSpace extends CComponent {
 	public override OnInputUpdate( input: CSInputService ): void {
 		if ( input.ActionJustPressed( "Jump" ) ) {
 			this.Entity.RequireComponent( CRigidBody )
-				.ApplyLegacyImpulse( new Vec3( 0, this.Impulse, 0 ) );
+				.ApplyLegacyImpulse( new FVec3( 0, this.Impulse, 0 ) );
 		}
 	}
 }
@@ -84,7 +84,7 @@ export class CPlatformMover extends CComponent {
 
 	public PeriodSeconds = 4;
 
-	private _origin = new Vec3();
+	private _origin = new FVec3();
 
 	private _time = 0;
 
@@ -98,7 +98,7 @@ export class CPlatformMover extends CComponent {
 			( this._time / this.PeriodSeconds ) * FMath.PI * 2,
 		) * this.Distance;
 		const position = this._origin.Add(
-			Vec3.FromTuple( this.Axis ).Normalized()
+			FVec3.FromTuple( this.Axis ).Normalized()
 				.Mul( offset ),
 		);
 		this.Transform.Position.CopyFrom( position );
@@ -182,8 +182,8 @@ export class CBulletHit extends CComponent implements IProjectileHitListener {
 	public PushStrength = 4;
 
 	public OnProjectileHit(
-		point: Vec3,
-		_normal: Vec3,
+		point: FVec3,
+		_normal: FVec3,
 		hit: CSEntity | undefined,
 	): void {
 		const body = hit?.GetComponent( CRigidBody );

@@ -7,7 +7,7 @@
 // version.
 
 import { FMath } from "@cse/fastmath";
-import { Vec3 } from "../../../Math/Vec3";
+import { FVec3 } from "../../../Math/Vec3";
 import {
 	Doom3Constants,
 	CSMovementTrait,
@@ -19,8 +19,8 @@ import {
  * `wishSpeed` in that direction.
  */
 function AccelerateAlong(
-	velocity: Vec3,
-	wishDir: Vec3,
+	velocity: FVec3,
+	wishDir: FVec3,
 	wishSpeed: number,
 	accelSpeed: number,
 ): void {
@@ -37,7 +37,7 @@ function AccelerateAlong(
 export class CSGravityTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {
@@ -76,7 +76,7 @@ export class CSJumpTrait extends CSMovementTrait {
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		this._jumpBuffer -= delta;
@@ -98,7 +98,7 @@ export class CSJumpTrait extends CSMovementTrait {
 export class CSGroundAccelerationTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -140,7 +140,7 @@ export class CSNoFrictionTrait extends CSMovementTrait {
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		_delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -158,7 +158,7 @@ export class CSNoFrictionTrait extends CSMovementTrait {
 export class CSQuakeAirStrafeTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {
@@ -187,7 +187,7 @@ export class CSQuakeAirStrafeTrait extends CSMovementTrait {
 export class CSDoom3AccelerateTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		const inputMag = FMath.Min( ctx.WishDirection.Length(), 1 );
@@ -214,7 +214,7 @@ export class CSDoom3AccelerateTrait extends CSMovementTrait {
 export class CSDoom3FrictionTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		const vel = velocity.Clone();
@@ -265,7 +265,7 @@ export class CSDoom3JumpTrait extends CSMovementTrait {
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		_delta: number,
 	): void {
 		if ( !ctx.IsOnFloor || !ctx.JumpRequested ) {
@@ -286,7 +286,7 @@ export class CSDoom3JumpTrait extends CSMovementTrait {
 export class CSDoom3GroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -314,7 +314,7 @@ export class CSDoom3GroundAccelTrait extends CSMovementTrait {
 export class CSStrafeAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {
@@ -344,7 +344,7 @@ export class CSStrafeAirControlTrait extends CSMovementTrait {
 export class CSHybridGroundTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -352,7 +352,7 @@ export class CSHybridGroundTrait extends CSMovementTrait {
 		}
 
 		const target = ctx.WishDirection.Mul( ctx.Profile.MaxSpeed );
-		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
+		const horizontal = new FVec3( velocity.X, velocity.Y, 0 ).Lerp(
 			target,
 			ctx.Profile.GroundAcceleration * delta,
 		);
@@ -369,7 +369,7 @@ export class CSHybridGroundTrait extends CSMovementTrait {
 export abstract class CSLerpAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {
@@ -383,7 +383,7 @@ export abstract class CSLerpAirControlTrait extends CSMovementTrait {
 		}
 
 		const target = wishDir.Mul( ctx.Profile.AirMaxSpeed );
-		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
+		const horizontal = new FVec3( velocity.X, velocity.Y, 0 ).Lerp(
 			target,
 			ctx.Profile.AirControl * delta,
 		);
@@ -403,14 +403,14 @@ export class CSHybridAirControlTrait extends CSLerpAirControlTrait {
 export class CSGroundFrictionTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
 			return;
 		}
 
-		const speed = new Vec3( velocity.X, velocity.Y, 0 ).Length();
+		const speed = new FVec3( velocity.X, velocity.Y, 0 ).Length();
 
 		if ( speed < 0.001 ) {
 			return;
@@ -428,7 +428,7 @@ export class CSGroundFrictionTrait extends CSMovementTrait {
 export class CSRealisticGroundAccelTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -441,7 +441,7 @@ export class CSRealisticGroundAccelTrait extends CSMovementTrait {
 			return;
 		}
 
-		const horizontal = new Vec3( velocity.X, velocity.Y, 0 );
+		const horizontal = new FVec3( velocity.X, velocity.Y, 0 );
 		const currentSpeed = horizontal.Dot( wishDir );
 		const addSpeed = ctx.Profile.MaxSpeed - currentSpeed;
 
@@ -465,7 +465,7 @@ export class CSSmoothStopTrait extends CSMovementTrait {
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number,
 	): void {
 		if ( !ctx.IsOnFloor ) {
@@ -475,8 +475,8 @@ export class CSSmoothStopTrait extends CSMovementTrait {
 			return;
 		}
 
-		const horizontal = new Vec3( velocity.X, velocity.Y, 0 ).Lerp(
-			new Vec3(),
+		const horizontal = new FVec3( velocity.X, velocity.Y, 0 ).Lerp(
+			new FVec3(),
 			this.StopLerpSpeed * delta,
 		);
 		velocity.X = horizontal.X;

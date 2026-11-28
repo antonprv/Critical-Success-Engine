@@ -25,7 +25,7 @@ import {
 import { CCharacterBody } from "../Components/Physics/CharacterBody";
 import { CRigidBody } from "../Components/Physics/PhysicsBodies";
 import { CTriggerArea } from "../Components/Physics/TriggerAreas";
-import { Vec3, type FVec3Tuple } from "../Math/Vec3";
+import { FVec3, type FVec3Tuple } from "../Math/Vec3";
 import { LegacyToBlenderVector } from "../Math/WorldBasis";
 import type { CSInputService } from "../Services/InputService";
 
@@ -163,7 +163,7 @@ export class CHazard extends CComponent {
 		}
 
 		player.GetComponent( CCharacterBody )
-			?.Teleport( Vec3.FromTuple( this.SpawnPoint ) );
+			?.Teleport( FVec3.FromTuple( this.SpawnPoint ) );
 		this.Engine.Ui.Toast( "Ouch!" );
 	}
 }
@@ -180,7 +180,7 @@ export class CSDoubleJumpTrait extends CSMovementTrait {
 
 	public override Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		_delta: number,
 	): void {
 		if ( ctx.IsOnFloor ) {

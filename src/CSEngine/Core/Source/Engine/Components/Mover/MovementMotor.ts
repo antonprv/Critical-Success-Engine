@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Vec3 } from "../../Math/Vec3";
+import { FVec3 } from "../../Math/Vec3";
 import type { IMovementTrait, FMovementContext } from "./MovementTypes";
 
 /**
@@ -10,7 +10,7 @@ import type { IMovementTrait, FMovementContext } from "./MovementTypes";
  * PreProcess, then every Process, then every PostProcess.
  */
 export class CSMovementMotor {
-	public readonly Velocity = new Vec3();
+	public readonly Velocity = new FVec3();
 
 	private _traits: IMovementTrait[];
 

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { Vec3 } from "../../Math/Vec3";
+import type { FVec3 } from "../../Math/Vec3";
 
 /**
  * Port of Framework.Components.Mover.Core.Doom3Constants (units: inches,
@@ -89,13 +89,13 @@ export { FMovementProfile as MProfile };
  * WishDirection, Gravity and motor velocity use Blender XYZ (Z up, +Y forward).
  */
 export interface FMovementContext {
-	WishDirection: Vec3;
+	WishDirection: FVec3;
 	JumpRequested: boolean;
 	/** Set by whichever trait actually fires the jump. */
 	JumpConsumed: boolean;
 	Delta: number;
 	IsOnFloor: boolean;
-	Gravity: Vec3;
+	Gravity: FVec3;
 	Profile: IMovementProfile;
 }
 
@@ -107,7 +107,7 @@ export interface FMovementContext {
  */
 export interface IMovementTrait {
 	PreProcess( ctx: FMovementContext ): void;
-	Process( ctx: FMovementContext, velocity: Vec3, delta: number ): void;
+	Process( ctx: FMovementContext, velocity: FVec3, delta: number ): void;
 	PostProcess( ctx: FMovementContext ): void;
 }
 
@@ -127,7 +127,7 @@ export abstract class CSMovementTrait implements IMovementTrait {
 
 	public abstract Process(
 		ctx: FMovementContext,
-		velocity: Vec3,
+		velocity: FVec3,
 		delta: number
 	): void;
 	public PostProcess( _ctx: FMovementContext ): void {
