@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager } from "../Documents/UiManager";
 import { EngineSettingsId } from "./EngineScreens";
-import type { UiChannels } from "./GameUi";
+import type { IUiChannels } from "./GameUi";
 
 export { EngineSettingsId } from "./EngineScreens";
 
@@ -40,7 +40,7 @@ export class CSSettingsScreen {
 	private _picked = -1;
 	private readonly _off: () => void;
 
-	public constructor(private readonly _manager: CSUiManager, private readonly _channels: UiChannels, private readonly _openControls: () => void = () => undefined) {
+	public constructor(private readonly _manager: CSUiManager, private readonly _channels: IUiChannels, private readonly _openControls: () => void = () => undefined) {
 		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.WireInternal(document); });
 	}

@@ -10,8 +10,8 @@ import WinThemeProvider from "../Components/WinThemeProvider.vue";
 import { ThemeOfProject } from "../Core/ThemeMemory";
 import { CSUiManager, type FUiManagerOptions } from "../Documents/UiManager";
 import WinUiHost from "../Documents/WinUiHost.vue";
-import type { UiChannels } from "./GameUi";
-import { EngineScreens, EngineTouchId, LoadDocument, WithEngineDocuments, type EnginePage } from "./EngineScreens";
+import type { IUiChannels } from "./GameUi";
+import { EngineScreens, EngineTouchId, LoadDocument, WithEngineDocuments, type IEnginePage } from "./EngineScreens";
 import { ControlsScreen, EngineControlsId } from "./ControlsScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { TouchControls } from "./TouchControls";
@@ -25,9 +25,9 @@ export const QuasarStorageDatabase = "cse-ui-quasar";
 
 /** What the page's Engine module offers this module: its channels and the project's UI documents. */
 type PageEngine = CSModule & {
-	Channels: UiChannels;
+	Channels: IUiChannels;
 	ProjectUi: Pick<FUiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
-	PageUi?: EnginePage | null;
+	PageUi?: IEnginePage | null;
 };
 
 /** The UI plugin's page module: draws the project's UI documents over the game and runs the game's commands on them. */

@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { GameUi } from "./GameUi";
 
 /** Which widgets of the document show the progress and the status (Progress and Status unless named otherwise). */
-export interface LoadingScreenParts {
+export interface FLoadingScreenParts {
 	Bar?: string;
 	Label?: string;
 }
@@ -26,7 +26,7 @@ export class CSLoadingScreen {
 	private _shownPercent = -1;
 	private _shownLabel: string | null = null;
 
-	public constructor(private readonly _ui: GameUi, private readonly _id: string, parts: LoadingScreenParts = {}) {
+	public constructor(private readonly _ui: GameUi, private readonly _id: string, parts: FLoadingScreenParts = {}) {
 		this._bar = parts.Bar ?? "Progress";
 		this._label = parts.Label ?? "Status";
 	}
@@ -60,3 +60,6 @@ export class CSLoadingScreen {
 }
 
 export { CSLoadingScreen as LoadingScreen };
+
+/** @deprecated Use FLoadingScreenParts. */
+export type { FLoadingScreenParts as LoadingScreenParts };

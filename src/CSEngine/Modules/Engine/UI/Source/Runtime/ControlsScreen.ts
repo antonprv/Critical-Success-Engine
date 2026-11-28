@@ -6,7 +6,7 @@ import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager } from "../Documents/UiManager";
 import { BindingName } from "./BindingNames";
 import { EngineControlsId } from "./EngineScreens";
-import type { UiChannels } from "./GameUi";
+import type { IUiChannels } from "./GameUi";
 
 export { EngineControlsId } from "./EngineScreens";
 
@@ -18,7 +18,7 @@ type FromGame =
 	| { op: "error"; message: string; };
 
 /** Where the screen hears the player while it waits for a binding (the browser's window and gamepads by default). */
-export interface ControlsInput {
+export interface IControlsInput {
 	Target: Pick<EventTarget, "addEventListener" | "removeEventListener">;
 	Gamepads: () => ({ connected: boolean; buttons: readonly { value: number; }[]; axes: readonly number[]; } | null)[];
 	Frame: (callback: () => void) => void;
@@ -29,7 +29,7 @@ const Idle = "Pick an action, then the binding to change.";
 const PadButtons = ["Pad:A", "Pad:B", "Pad:X", "Pad:Y", "Pad:LB", "Pad:RB", "Pad:LT", "Pad:RT", "Pad:Back", "Pad:Start", "Pad:LS", "Pad:RS", "Pad:DUp", "Pad:DDown", "Pad:DLeft", "Pad:DRight", "Pad:Home"];
 const Sticks = ["Pad:LeftStickLeft", "Pad:LeftStickRight", "Pad:LeftStickUp", "Pad:LeftStickDown", "Pad:RightStickLeft", "Pad:RightStickRight", "Pad:RightStickUp", "Pad:RightStickDown"];
 
-const BrowserInput = (): ControlsInput => ({
+const BrowserInput = (): IControlsInput => ({
 	Target: window,
 	Gamepads: () => [...(navigator.getGamepads?.() ?? [])],
 	Frame: (callback) => { requestAnimationFrame(callback); },
@@ -50,8 +50,8 @@ export class CSControlsScreen {
 	/** arrange: hands over to the touch controls' arranging. */
 	public constructor(
 		private readonly _manager: CSUiManager,
-		private readonly _channels: UiChannels,
-		private readonly _input: ControlsInput = BrowserInput(),
+		private readonly _channels: IUiChannels,
+		private readonly _input: IControlsInput = BrowserInput(),
 		private readonly _arrange: () => void = () => undefined,
 	) {
 		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as FromGame));
@@ -172,3 +172,6 @@ export class CSControlsScreen {
 }
 
 export { CSControlsScreen as ControlsScreen };
+
+/** @deprecated Use IControlsInput. */
+export type { IControlsInput as ControlsInput };

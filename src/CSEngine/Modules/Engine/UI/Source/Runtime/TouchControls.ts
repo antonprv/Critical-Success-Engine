@@ -7,10 +7,10 @@ import { CSButtonController } from "../Controls/ButtonController";
 import { CSGameButtonController } from "../Controls/GameButtonController";
 import { CSJoystickController } from "../Controls/JoystickController";
 import type { FUiLayout } from "../Documents/Layout";
-import type { UiChannels } from "./GameUi";
+import type { IUiChannels } from "./GameUi";
 
 /** What the page offers the touch scheme (Core's PageUi). */
-export interface TouchPage {
+export interface ITouchPage {
 	readonly State: { loading: { visible: boolean; }; menu: { visible: boolean; }; };
 	Pause(): void;
 	SetTouchMode(enabled: boolean): void;
@@ -66,7 +66,7 @@ export class CSTouchControls {
 
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];
 
-	public constructor(private readonly _channels: UiChannels, private readonly _page: TouchPage) {
+	public constructor(private readonly _channels: IUiChannels, private readonly _page: ITouchPage) {
 		this._stops.push(_channels.On("settings", (payload) => {
 			const message = payload as { op: string; values?: Record<string, unknown>; };
 			if (message.op !== "definitions") return;
@@ -201,3 +201,6 @@ export class CSTouchControls {
 }
 
 export { CSTouchControls as TouchControls };
+
+/** @deprecated Use ITouchPage. */
+export type { ITouchPage as TouchPage };

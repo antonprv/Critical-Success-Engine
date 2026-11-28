@@ -5,7 +5,7 @@ import type { CSControlBase } from "../Core/ControlBase";
 import { Actions } from "../Documents/Graph";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager } from "../Documents/UiManager";
-import { UiChannel, type UiChannels, type UiCommand } from "./GameUi";
+import { UiChannel, type IUiChannels, type FUiCommand } from "./GameUi";
 import { CSTask } from "@cse/task";
 import type { JsonValue } from "../Documents/Json";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
@@ -23,7 +23,7 @@ function Portable(value: unknown): unknown {
 }
 
 /** A change of a widget (or a variable): the same key twice means the second replaces the first. */
-function ChangeKey(command: UiCommand): string | null {
+function ChangeKey(command: FUiCommand): string | null {
 	switch (command.op) {
 		case "set-text": case "set-visible": case "set-enabled": case "set-value": case "set-items":
 			return `${command.op}\u0000${command.id}\u0000${command.widget}`;
@@ -46,14 +46,14 @@ function ChangeKey(command: UiCommand): string | null {
  */
 export class CSUiHostBridge {
 	private _queue: CSTask = CSTask.CompletedTask;
-	private readonly _changes = new Map<string, UiCommand>();
+	private readonly _changes = new Map<string, FUiCommand>();
 	private _frameRequested = false;
 	private readonly _listens: Listen[] = [];
 	private readonly _subscriptions: (() => void)[] = [];
 	private _disposed = false;
 
-	public constructor(private readonly _manager: CSUiManager, private readonly _channels: UiChannels) {
-		this._subscriptions.push(_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as UiCommand)));
+	public constructor(private readonly _manager: CSUiManager, private readonly _channels: IUiChannels) {
+		this._subscriptions.push(_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as FUiCommand)));
 		this._subscriptions.push(_manager.Events.On("shown", (id, document) => {
 			for (const listen of this._listens) if (listen.id === id) this.AttachInternal(listen, document);
 		}));
@@ -64,7 +64,7 @@ export class CSUiHostBridge {
 		for (const off of this._subscriptions.splice(0)) off();
 	}
 
-	private ReceiveInternal(command: UiCommand): void {
+	private ReceiveInternal(command: FUiCommand): void {
 		const key = ChangeKey(command);
 		if (key === null) {
 			this.FlushChangesInternal();
@@ -85,13 +85,13 @@ export class CSUiHostBridge {
 		this._changes.clear();
 	}
 
-	private EnqueueInternal(command: UiCommand): void {
+	private EnqueueInternal(command: FUiCommand): void {
 		this._queue = this._queue.then(() => this.RunInternal(command).catch((error: Error) => {
 			this._channels.Post(UiChannel, { op: "error", message: error.message });
 		}));
 	}
 
-	private async RunInternal(command: UiCommand): Promise<void> {
+	private async RunInternal(command: FUiCommand): Promise<void> {
 		if (this._disposed) return;
 		switch (command.op) {
 			case "show": await this._manager.Show(command.id); break;

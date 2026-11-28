@@ -14,7 +14,7 @@ import type { FDialogOutcome, FQuasarOptions } from "../Quasar/QuasarServices";
 
 export const UiChannel = "ui";
 
-export type UiCommand =
+export type FUiCommand =
 	| { op: "show" | "hide" | "toggle"; id: string; }
 	| { op: "set-text"; id: string; widget: string; text: string; }
 	| { op: "set-visible"; id: string; widget: string; visible: boolean; }
@@ -30,13 +30,13 @@ export type UiCommand =
 	| { op: "set-variable"; id: string; name: string; value: GraphValue; }
 	| { op: "listen"; id: string; widget: string; event: string; };
 
-export type UiReport =
+export type FUiReport =
 	| { op: "event"; id: string; widget: string; event: string; args: unknown[]; }
 	| { op: "reply"; request: number; ok: boolean; data: JsonValue; }
 	| { op: "error"; message: string; };
 
 /** What a thread's channels offer (the engine's CSChannelHub). */
-export interface UiChannels {
+export interface IUiChannels {
 	Post(channel: string, payload: unknown): void;
 	/** A value replacing the last one of its key not sent yet (CSChannelHub.PostLatest); without it, Post. */
 	PostLatest?(channel: string, key: string, payload: unknown): void;
@@ -54,8 +54,8 @@ export class CSGameUi {
 		new Map<number, CSTaskCompletionSource<FDialogOutcome>>();
 	private _nextRequest = 1;
 
-	public constructor(private readonly _channels: UiChannels) {
-		_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as UiReport));
+	public constructor(private readonly _channels: IUiChannels) {
+		_channels.On(UiChannel, (payload) => this.ReceiveInternal(payload as FUiReport));
 	}
 
 	/** Shows a UI document by its manifest Id. */
@@ -126,7 +126,7 @@ export class CSGameUi {
 		return () => handlers.delete(handler);
 	}
 
-	private PostInternal(command: UiCommand): void {
+	private PostInternal(command: FUiCommand): void {
 		this._channels.Post(UiChannel, command);
 	}
 
@@ -134,12 +134,12 @@ export class CSGameUi {
 	 * A widget's state: while the page hasn't taken the last batch (a game far faster than the page draws), only
 	 * the newest of each widget's text, value... waits, instead of every frame's.
 	 */
-	private LatestInternal(key: string, command: UiCommand): void {
+	private LatestInternal(key: string, command: FUiCommand): void {
 		if (this._channels.PostLatest) this._channels.PostLatest(UiChannel, key, command);
 		else this._channels.Post(UiChannel, command);
 	}
 
-	private ReceiveInternal(report: UiReport): void {
+	private ReceiveInternal(report: FUiReport): void {
 		if (report.op === "error") {
 			this.Events.Emit("error", report.message);
 			return;
@@ -155,3 +155,12 @@ export class CSGameUi {
 }
 
 export { CSGameUi as GameUi };
+
+/** @deprecated Use FUiCommand. */
+export type { FUiCommand as UiCommand };
+
+/** @deprecated Use FUiReport. */
+export type { FUiReport as UiReport };
+
+/** @deprecated Use IUiChannels. */
+export type { IUiChannels as UiChannels };

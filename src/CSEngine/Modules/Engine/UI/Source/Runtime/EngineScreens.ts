@@ -45,7 +45,7 @@ export const EngineDocuments: Record<string, string> = {
 export const StatsEveryMs = 250;
 
 /** The page's developer console (Core's DevConsole), as far as its screens need it. */
-export interface EngineConsole {
+export interface IEngineConsole {
 	readonly Mode: FDevConsoleMode;
 	readonly Lines: readonly { Text: string; Color: string; }[];
 	readonly Shown: ReadonlySet<string>;
@@ -77,7 +77,7 @@ export async function LoadDocument(documents: Pick<FUiManagerOptions, "Manifest"
 type Scene = { id: string; name: string; description: string; };
 
 /** What the page offers (Core's PageUi): its menu and loading state, the game's title, the player's actions. */
-export interface EnginePage {
+export interface IEnginePage {
 	readonly State: {
 		loading: { visible: boolean; label: string; fraction: number; };
 		menu: { visible: boolean; mode: unknown; scenes: Scene[]; currentSceneId: string | null; };
@@ -90,7 +90,7 @@ export interface EnginePage {
 	IsStartMenu(): boolean;
 	UseDocumentScreens(): void;
 	/** Calls back with the developer console once the page has one (a dev build). */
-	OnConsole?(listener: (console: EngineConsole) => void): void;
+	OnConsole?(listener: (console: IEngineConsole) => void): void;
 	/** The touch scheme's pause, and the scheme on or off (the game doesn't take the mouse then). */
 	Pause(): void;
 	SetTouchMode(enabled: boolean): void;
@@ -107,7 +107,7 @@ export class CSEngineScreens {
 	private _closingMenu = false;
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];
 
-	public constructor(private readonly _manager: CSUiManager, private readonly _page: EnginePage, private readonly _openSettings: () => void = () => undefined) {
+	public constructor(private readonly _manager: CSUiManager, private readonly _page: IEnginePage, private readonly _openSettings: () => void = () => undefined) {
 		_page.UseDocumentScreens();
 		this._stops.push(_manager.Events.On("shown", (id, document) => { if (id === EngineMenuId) this.WireMenuInternal(document); }));
 		// The menu window's close box: the player closed the menu, back to the game (not when the page closed it).
@@ -121,7 +121,7 @@ export class CSEngineScreens {
 	}
 
 	/** The console's screens follow it: its document while it is up, the stat overlays while any is on. */
-	private WireConsoleInternal(console: EngineConsole): void {
+	private WireConsoleInternal(console: IEngineConsole): void {
 		// the document wired last: a closed console is disposed, the next ~ shows a new one to wire
 		let wired: CSUiDocument | null = null;
 		let timer: ReturnType<typeof setInterval> | null = null;
@@ -157,7 +157,7 @@ export class CSEngineScreens {
 		draw();
 	}
 
-	private async DrawStatsInternal(console: EngineConsole): Promise<void> {
+	private async DrawStatsInternal(console: IEngineConsole): Promise<void> {
 		if (console.Shown.size === 0) {
 			this._manager.Hide(EngineStatsId);
 			return;
@@ -242,3 +242,9 @@ export class CSEngineScreens {
 }
 
 export { CSEngineScreens as EngineScreens };
+
+/** @deprecated Use IEngineConsole. */
+export type { IEngineConsole as EngineConsole };
+
+/** @deprecated Use IEnginePage. */
+export type { IEnginePage as EnginePage };
