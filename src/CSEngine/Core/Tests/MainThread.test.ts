@@ -1948,7 +1948,7 @@ describe( "App.ts (page bootstrap)", () => {
 					modules.GetModuleChecked<
 					{ Channels: unknown; }
 						& InstanceType<
-							typeof import( "../Source/Engine/Modules/ModuleManager" ).CSModule
+							typeof import( "../Source/Engine/Modules/ModuleManager" ).Module
 						>
 					>( "Engine" ).Channels,
 				);

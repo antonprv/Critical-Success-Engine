@@ -4,7 +4,7 @@
 import { CSChannelHub } from "../Source/Engine/Core/Channels";
 import {
 	EModuleLoadingPhase,
-	CSModule,
+	Module,
 	CSModuleManager,
 	EModuleThread,
 	EModuleType,
@@ -17,7 +17,7 @@ import {
  */
 export const UiCommands: unknown[] = [];
 
-class TestEngine extends CSModule {
+class TestEngine extends Module {
 	public readonly Channels = new CSChannelHub();
 }
 
