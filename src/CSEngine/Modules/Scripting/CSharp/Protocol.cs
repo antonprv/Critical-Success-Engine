@@ -87,7 +87,7 @@ namespace CSEngine
 	}
 
 	/// <summary>Numbers per transform record: entity, position (3), rotation (4).</summary>
-	internal static class TransformRecord
+	internal static class CSScriptTransformRecord
 	{
 		public const int Stride = 8;
 	}
