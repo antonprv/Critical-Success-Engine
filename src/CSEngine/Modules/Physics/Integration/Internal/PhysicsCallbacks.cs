@@ -22,26 +22,26 @@ namespace Physics.Internal
 	/// </summary>
 	internal sealed class CSPhysicsContactPairSink
 	{
-		private readonly List<ContactPairKey>[] _workers;
-		private readonly List<ContactPairKey> _drained = new List<ContactPairKey>( 256 );
+		private readonly List<FPhysicsContactPairKey>[] _workers;
+		private readonly List<FPhysicsContactPairKey> _drained = new List<FPhysicsContactPairKey>( 256 );
 
 		public CSPhysicsContactPairSink( int workerCount )
 		{
-			_workers = new List<ContactPairKey>[ workerCount ];
+			_workers = new List<FPhysicsContactPairKey>[ workerCount ];
 			for ( int i = 0; i < workerCount; i++ )
 			{
-				_workers[ i ] = new List<ContactPairKey>( 256 );
+				_workers[ i ] = new List<FPhysicsContactPairKey>( 256 );
 			}
 		}
 
 		[MethodImpl( MethodImplOptions.AggressiveInlining )]
-		public void Report( int workerIndex, ContactPairKey key ) => _workers[ workerIndex ].Add( key );
+		public void Report( int workerIndex, FPhysicsContactPairKey key ) => _workers[ workerIndex ].Add( key );
 
 		/// <summary>The pairs reported since the last call. The lists are reused, so nothing is allocated per step.</summary>
-		public List<ContactPairKey> DrainAndReset()
+		public List<FPhysicsContactPairKey> DrainAndReset()
 		{
 			_drained.Clear();
-			foreach ( List<ContactPairKey> worker in _workers )
+			foreach ( List<FPhysicsContactPairKey> worker in _workers )
 			{
 				_drained.AddRange( worker );
 				worker.Clear();
@@ -176,7 +176,7 @@ namespace Physics.Internal
 
 			if ( manifold.Count > 0 )
 			{
-				Sink.Report( workerIndex, new ContactPairKey( pair.A.Packed, pair.B.Packed ) );
+				Sink.Report( workerIndex, new FPhysicsContactPairKey( pair.A.Packed, pair.B.Packed ) );
 			}
 
 			return true;

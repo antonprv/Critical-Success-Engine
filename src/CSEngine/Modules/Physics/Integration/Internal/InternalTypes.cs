@@ -40,19 +40,19 @@ namespace Physics.Internal
 	/// "currently touching" sets between frames in order to raise Entered/Exited events.
 	/// Symmetric: (a,b) == (b,a).
 	/// </summary>
-	internal readonly struct ContactPairKey : IEquatable<ContactPairKey>
+	internal readonly struct FPhysicsContactPairKey : IEquatable<FPhysicsContactPairKey>
 	{
 		public readonly uint PackedA;
 		public readonly uint PackedB;
 
-		public ContactPairKey( uint packedA, uint packedB )
+		public FPhysicsContactPairKey( uint packedA, uint packedB )
 		{
 			if ( packedA <= packedB ) { PackedA = packedA; PackedB = packedB; }
 			else { PackedA = packedB; PackedB = packedA; }
 		}
 
-		public bool Equals( ContactPairKey other ) => PackedA == other.PackedA && PackedB == other.PackedB;
-		public override bool Equals( object? obj ) => obj is ContactPairKey other && Equals( other );
+		public bool Equals( FPhysicsContactPairKey other ) => PackedA == other.PackedA && PackedB == other.PackedB;
+		public override bool Equals( object? obj ) => obj is FPhysicsContactPairKey other && Equals( other );
 		// Cheap and good enough for packed references (a mobility in the top bits, a handle below): this runs for every
 		// touching pair every step.
 		public override int GetHashCode() => (int)( ( PackedA * 0x9E3779B1u ) ^ PackedB );

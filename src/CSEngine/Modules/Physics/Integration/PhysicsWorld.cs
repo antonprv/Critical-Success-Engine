@@ -45,7 +45,7 @@ namespace Physics
 		private readonly CSPhysicsCollidableView _view;
 		private readonly CSPhysicsContactEvents _contacts = new CSPhysicsContactEvents();
 		private readonly CSPhysicsKinematicTargets _kinematics = new CSPhysicsKinematicTargets();
-		private readonly CharacterMover _mover;
+		private readonly CSPhysicsCharacterMover _mover;
 		private readonly CSCharacterControllers _controllers;
 		private readonly CSPhysicsSurfacePushOut _surfaces;
 		private readonly Vector3 _gravity;
@@ -99,7 +99,7 @@ namespace Physics
 				DefaultTypes.RegisterContactTypes
 			);
 			_view = new CSPhysicsCollidableView( _simulation, _callbacks );
-			_mover = new CharacterMover( _simulation, _callbacks, _pool );
+			_mover = new CSPhysicsCharacterMover( _simulation, _callbacks, _pool );
 			_surfaces = new CSPhysicsSurfacePushOut( _simulation );
 			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
 			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
@@ -744,7 +744,7 @@ namespace Physics
 
 		/// <summary>
 		/// Moves a capsule from <paramref name="position"/> by <paramref name="velocity"/> * dt as Box3D's mover does
-		/// (<see cref="CharacterMover"/>): the planes of everything it touches are gathered and the move is solved
+		/// (<see cref="CSPhysicsCharacterMover"/>): the planes of everything it touches are gathered and the move is solved
 		/// against all of them at once - out of what it is inside, along the rest - then cast to stop at anything new;
 		/// up to <see cref="CharacterMoveOptions.MaxSlideIterations"/> + 1 rounds. The velocity is clipped by the planes
 		/// that pushed (no speed into a wall, none gained from getting out of one). Not moving up, it stays on a floor
@@ -778,7 +778,7 @@ namespace Physics
 			for ( int round = 0; round < rounds; round++ )
 			{
 				_mover.CollidePlanes( capsule, position, orientation, layer, mask, self );
-				Vector3 delta = CharacterMover.SolvePlanes( target - position, _mover.Planes, out _ );
+				Vector3 delta = CSPhysicsCharacterMover.SolvePlanes( target - position, _mover.Planes, out _ );
 				delta *= _mover.Cast( capsule, position, orientation, delta, layer, mask, self );
 				position += delta;
 				if ( delta.LengthSquared() < 1e-6f )
@@ -789,12 +789,12 @@ namespace Physics
 
 			// where it ended: what it touches clips the velocity and tells the floor
 			_mover.CollidePlanes( capsule, position, orientation, layer, mask, self );
-			CharacterMover.SolvePlanes( Vector3.Zero, _mover.Planes, out _ );
+			CSPhysicsCharacterMover.SolvePlanes( Vector3.Zero, _mover.Planes, out _ );
 			bool grounded = false;
 			Vector3 groundNormal = up;
 			int groundOwnerId = 0;
 			float floorGap = float.MaxValue;
-			foreach ( CollisionPlane plane in _mover.Planes )
+			foreach ( FPhysicsCollisionPlane plane in _mover.Planes )
 			{
 				// a floor it stands on or hovers just above (offset = -gap)
 				if ( Vector3.Dot( plane.Normal, up ) >= maxFloorDot && -plane.Offset <= options.FloorProbeDistance && -plane.Offset < floorGap )
@@ -805,11 +805,11 @@ namespace Physics
 					groundOwnerId = _callbacks.GetData( plane.Other ).OwnerId;
 				}
 			}
-			Vector3 finalVelocity = CharacterMover.ClipVector( velocity, _mover.Planes );
-			if ( grounded && Vector3.Dot( velocity, up ) <= 0 && floorGap > CharacterMover.Slop )
+			Vector3 finalVelocity = CSPhysicsCharacterMover.ClipVector( velocity, _mover.Planes );
+			if ( grounded && Vector3.Dot( velocity, up ) <= 0 && floorGap > CSPhysicsCharacterMover.Slop )
 			{
 				// walking down a slope or off a step: down onto the floor (Box3D's pogo spring, stiff)
-				position -= up * ( ( floorGap - CharacterMover.Slop ) / Vector3.Dot( groundNormal, up ) );
+				position -= up * ( ( floorGap - CSPhysicsCharacterMover.Slop ) / Vector3.Dot( groundNormal, up ) );
 			}
 			if ( dt > 0 )
 			{

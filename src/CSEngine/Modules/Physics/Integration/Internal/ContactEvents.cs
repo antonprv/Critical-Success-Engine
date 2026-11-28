@@ -87,7 +87,7 @@ namespace Physics.Internal
 		/// <param name="removals">Whether a body or static was removed since the last update. A handle can only be taken by
 		/// a new collidable after one was removed, so without removals a pair that touched before is the same pair, and
 		/// its record is reused without reading either side's data.</param>
-		public void Update( List<ContactPairKey> reported, CSPhysicsCollidableView view, List<OverlapEvent> events, bool removals )
+		public void Update( List<FPhysicsContactPairKey> reported, CSPhysicsCollidableView view, List<OverlapEvent> events, bool removals )
 		{
 			int reportedCount = Sorted( reported );
 			int capacity = _previousCount + reportedCount;
@@ -145,7 +145,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>The reported pairs as sorted, distinct keys in <see cref="_reported"/>; returns how many.</summary>
-		private int Sorted( List<ContactPairKey> reported )
+		private int Sorted( List<FPhysicsContactPairKey> reported )
 		{
 			Grow( ref _reported, reported.Count );
 			for ( int k = 0; k < reported.Count; k++ )

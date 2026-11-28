@@ -24,7 +24,7 @@ namespace Physics.Internal
 	/// A plane the mover touches: <c>dot(Normal, delta) - Offset</c> is how far the mover is from it after moving by
 	/// delta (negative: inside). The solver pushes along the normal, at most <see cref="PushLimit"/>.
 	/// </summary>
-	internal struct CollisionPlane
+	internal struct FPhysicsCollisionPlane
 	{
 		public Vector3 Normal;
 		public float Offset;
@@ -41,7 +41,7 @@ namespace Physics.Internal
 	/// solved move to stop at anything new. Corners and seams resolve together, so it neither sticks in creases nor
 	/// jitters on mesh seams.
 	/// </summary>
-	internal sealed class CharacterMover
+	internal sealed class CSPhysicsCharacterMover
 	{
 		/// <summary>Box3D's linear slop: planes closer than this count as touching, it keeps the mover off them.</summary>
 		public const float Slop = 0.005f;
@@ -53,13 +53,13 @@ namespace Physics.Internal
 		private readonly NarrowPhaseCallbacks _callbacks;
 		private readonly BufferPool _pool;
 		private readonly List<CollidableReference> _found = new List<CollidableReference>();
-		private CollisionPlane[] _planes = new CollisionPlane[ 16 ];
+		private FPhysicsCollisionPlane[] _planes = new FPhysicsCollisionPlane[ 16 ];
 
 		public int PlaneCount { get; private set; }
 
-		public Span<CollisionPlane> Planes => _planes.AsSpan( 0, PlaneCount );
+		public Span<FPhysicsCollisionPlane> Planes => _planes.AsSpan( 0, PlaneCount );
 
-		public CharacterMover( Simulation simulation, NarrowPhaseCallbacks callbacks, BufferPool pool )
+		public CSPhysicsCharacterMover( Simulation simulation, NarrowPhaseCallbacks callbacks, BufferPool pool )
 		{
 			_simulation = simulation;
 			_callbacks = callbacks;
@@ -67,7 +67,7 @@ namespace Physics.Internal
 		}
 
 		/// <summary>b3SolvePlanes: the move closest to <paramref name="targetDelta"/> that stays out of every plane.</summary>
-		public static Vector3 SolvePlanes( Vector3 targetDelta, Span<CollisionPlane> planes, out int iterations )
+		public static Vector3 SolvePlanes( Vector3 targetDelta, Span<FPhysicsCollisionPlane> planes, out int iterations )
 		{
 			for ( int i = 0; i < planes.Length; i++ )
 			{
@@ -79,7 +79,7 @@ namespace Physics.Internal
 				float totalPush = 0;
 				for ( int i = 0; i < planes.Length; i++ )
 				{
-					ref CollisionPlane plane = ref planes[ i ];
+					ref FPhysicsCollisionPlane plane = ref planes[ i ];
 					// the slop keeps it a hair off the plane: no jitter between touching and not
 					float separation = Vector3.Dot( plane.Normal, delta ) - plane.Offset + Slop;
 					float accumulated = plane.Push;
@@ -97,10 +97,10 @@ namespace Physics.Internal
 		}
 
 		/// <summary>b3ClipVector: removes from <paramref name="vector"/> what runs into the planes that pushed.</summary>
-		public static Vector3 ClipVector( Vector3 vector, ReadOnlySpan<CollisionPlane> planes )
+		public static Vector3 ClipVector( Vector3 vector, ReadOnlySpan<FPhysicsCollisionPlane> planes )
 		{
 			Vector3 v = vector;
-			foreach ( CollisionPlane plane in planes )
+			foreach ( FPhysicsCollisionPlane plane in planes )
 			{
 				if ( plane.Push == 0 || !plane.ClipVelocity )
 				{
@@ -176,7 +176,7 @@ namespace Physics.Internal
 		{
 			for ( int i = 0; i < PlaneCount; i++ )
 			{
-				ref CollisionPlane plane = ref _planes[ i ];
+				ref FPhysicsCollisionPlane plane = ref _planes[ i ];
 				if ( plane.Other.Mobility != CollidableMobility.Dynamic || !_simulation.Bodies.BodyExists( plane.Other.BodyHandle ) )
 				{
 					continue;
@@ -208,7 +208,7 @@ namespace Physics.Internal
 			// a few contacts of one manifold lie on one plane: keep the deepest
 			for ( int i = 0; i < PlaneCount; i++ )
 			{
-				ref CollisionPlane existing = ref _planes[ i ];
+				ref FPhysicsCollisionPlane existing = ref _planes[ i ];
 				if ( existing.Other.Packed == other.Packed && Vector3.Dot( existing.Normal, normal ) > 0.999f )
 				{
 					if ( depth > existing.Offset )
@@ -223,7 +223,7 @@ namespace Physics.Internal
 			{
 				Array.Resize( ref _planes, _planes.Length * 2 );
 			}
-			_planes[ PlaneCount++ ] = new CollisionPlane
+			_planes[ PlaneCount++ ] = new FPhysicsCollisionPlane
 			{
 				Normal = normal,
 				Offset = depth,
@@ -295,7 +295,7 @@ namespace Physics.Internal
 		/// <summary>Turns the batcher's contact manifolds into planes (the mover is shape A: normals push it out).</summary>
 		private struct PlaneCollector : ICollisionCallbacks
 		{
-			public CharacterMover Mover;
+			public CSPhysicsCharacterMover Mover;
 			public List<CollidableReference> Found;
 			public Vector3 Origin;
 
