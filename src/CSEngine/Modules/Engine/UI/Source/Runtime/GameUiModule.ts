@@ -9,7 +9,7 @@ export { CSGameUi, GameUi, UiChannel } from "./GameUi";
 export { CSLoadingScreen, LoadingScreen, type LoadingScreenParts } from "./LoadingScreen";
 
 /** The UI plugin's game-thread module: it gives game scripts their GameUi (through GetGameUi). */
-export default class GameUiModule extends CSModule {
+export default class CSGameUiModule extends CSModule {
 	public Ui!: GameUi;
 
 	public override StartupModule(): void {
@@ -19,7 +19,7 @@ export default class GameUiModule extends CSModule {
 
 /** The game's UI: show documents by their manifest Id, change their widgets, hear their events. */
 export function GetGameUi(): GameUi {
-	return CSModuleManager.Get().GetModuleChecked<GameUiModule>("UIGame").Ui;
+	return CSModuleManager.Get().GetModuleChecked<CSGameUiModule>("UIGame").Ui;
 }
 
 /** The game's UI as a contract: `@Inject( IGameUi ) private readonly _ui!: IGameUi;` in a component. */
@@ -34,3 +34,4 @@ export class CSGameUiInstaller extends CSInstaller {
 }
 
 export { CSGameUiInstaller as GameUiInstaller };
+export { CSGameUiModule as GameUiModule };

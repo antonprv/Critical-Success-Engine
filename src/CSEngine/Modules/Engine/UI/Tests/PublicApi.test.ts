@@ -9,7 +9,8 @@ import { CSToastController } from "../Source/Controls/ToastController";
 import { ControlsScreen } from "../Source/Runtime/ControlsScreen";
 import { EngineScreens } from "../Source/Runtime/EngineScreens";
 import { GameUi } from "../Source/Runtime/GameUi";
-import { GameUiInstaller } from "../Source/Runtime/GameUiModule";
+import GameUiModule, { GameUiInstaller, GameUiModule as NamedGameUiModule } from "../Source/Runtime/GameUiModule";
+import UiHostModule, { UiHostModule as NamedUiHostModule } from "../Source/Runtime/UiHostModule";
 import { LoadingScreen } from "../Source/Runtime/LoadingScreen";
 import { SettingsScreen } from "../Source/Runtime/SettingsScreen";
 import { TouchControls } from "../Source/Runtime/TouchControls";
@@ -97,6 +98,13 @@ describe("@cse/core/ui", () => {
 			["CSLoadingScreen", LoadingScreen],
 			["CSControlsScreen", ControlsScreen],
 		] as const) expect(constructor.name).toBe(name);
+	});
+
+	it("names the canonical UI module constructors", () => {
+		expect(GameUiModule.name).toBe("CSGameUiModule");
+		expect(UiHostModule.name).toBe("CSUiHostModule");
+		expect(NamedGameUiModule).toBe(GameUiModule);
+		expect(NamedUiHostModule).toBe(UiHostModule);
 	});
 
 	it("exposes the same control constructors under both sets of names", () => {

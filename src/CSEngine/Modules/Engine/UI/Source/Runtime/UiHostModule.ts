@@ -31,7 +31,7 @@ type PageEngine = CSModule & {
 };
 
 /** The UI plugin's page module: draws the project's UI documents over the game and runs the game's commands on them. */
-export default class UiHostModule extends CSModule {
+export default class CSUiHostModule extends CSModule {
 	public Manager!: CSUiManager;
 	private _bridge!: UiHostBridge;
 	private _screens: EngineScreens | null = null;
@@ -96,3 +96,5 @@ export default class UiHostModule extends CSModule {
 		this._element.remove();
 	}
 }
+
+export { CSUiHostModule as UiHostModule };
