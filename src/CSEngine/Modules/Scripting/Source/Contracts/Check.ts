@@ -2,22 +2,22 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	QualifiedName, type ContractFile, type Declaration,
+	QualifiedName, type FContractFile, type FContractDeclaration,
 	type FContractDiagnostic,
-	type Position, type TypeRef,
+	type FContractPosition, type FContractTypeRef,
 } from "./Syntax.ts";
 
 /** A declaration and the file it is in. */
 export interface Symbol {
-	File: ContractFile;
-	Declaration: Declaration;
+	File: FContractFile;
+	Declaration: FContractDeclaration;
 }
 
 /** A project's checked files: what each type name in each file means. */
 export class ContractModel {
 	private readonly _byName = new Map<string, Symbol[]>();
 
-	public constructor( public readonly Files: readonly ContractFile[] ) {
+	public constructor( public readonly Files: readonly FContractFile[] ) {
 		for ( const file of Files ) {
 			for ( const declaration of file.Declarations ) {
 				const list = this._byName.get( declaration.Name ) ?? [];
@@ -31,7 +31,7 @@ export class ContractModel {
 	 * What a type name in a file refers to: its own namespace's declaration,
 	 * else the only one of that name; null when there is none (or several).
 	 */
-	public Resolve( file: ContractFile, name: string ): Symbol | null {
+	public Resolve( file: FContractFile, name: string ): Symbol | null {
 		const all = this._byName.get( name ) ?? [];
 		const near = all.filter( ( s ) => s.File.Namespace === file.Namespace );
 
@@ -53,14 +53,14 @@ export function Check( model: ContractModel ): FContractDiagnostic[] {
 	const seen = new Map<string, string>();
 
 	for ( const file of model.Files ) {
-		const report = ( at: Position, message: string ): void => {
+		const report = ( at: FContractPosition, message: string ): void => {
 			problems.push( {
 				Path: file.Path, Line: at.Line, Column: at.Column,
 				Message: message,
 			} );
 		};
 		const unique = (
-			items: readonly ( Position & { Name: string; } )[],
+			items: readonly ( FContractPosition & { Name: string; } )[],
 			what: string,
 		): void => {
 			const names = new Set<string>();
@@ -75,7 +75,7 @@ export function Check( model: ContractModel ): FContractDiagnostic[] {
 				names.add( item.Name );
 			}
 		};
-		const type = ( at: Position, ref: TypeRef ): void => {
+		const type = ( at: FContractPosition, ref: FContractTypeRef ): void => {
 			if ( ref.Kind === "array" ) {
 				type( at, ref.Element );
 				return;
@@ -164,7 +164,7 @@ export function Check( model: ContractModel ): FContractDiagnostic[] {
  */
 function Cycles( model: ContractModel ): FContractDiagnostic[] {
 	const problems: FContractDiagnostic[] = [];
-	const done = new Set<Declaration>();
+	const done = new Set<FContractDeclaration>();
 	const visit = ( symbol: Symbol, path: Symbol[] ): void => {
 		if ( path.some( ( s ) => s.Declaration === symbol.Declaration ) ) {
 			const start = path[0]!;

@@ -3,8 +3,8 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	IsFast, QualifiedName, type ContractFile, type Declaration, type Field,
-	type Method, type TypeRef,
+	IsFast, QualifiedName, type FContractFile, type FContractDeclaration, type FContractField,
+	type FContractMethod, type FContractTypeRef,
 } from "./Syntax.ts";
 
 // The TypeScript side of a .contract file: interfaces, enums, a Contract for
@@ -68,7 +68,7 @@ class Writer {
 
 	public constructor(
 		private readonly _model: ContractModel,
-		private readonly _file: ContractFile,
+		private readonly _file: FContractFile,
 	) {
 	}
 
@@ -91,7 +91,7 @@ class Writer {
 	}
 
 	/** A named type: imported when another file declares it. */
-	public Named( name: string, typeOnly: boolean ): Declaration {
+	public Named( name: string, typeOnly: boolean ): FContractDeclaration {
 		const found = this._model.Resolve( this._file, name )!;
 
 		if ( found.File !== this._file ) {
@@ -123,7 +123,7 @@ class Writer {
 		return true;
 	}
 
-	public Type( type: TypeRef ): string {
+	public Type( type: FContractTypeRef ): string {
 		let text: string;
 
 		switch ( type.Kind ) {
@@ -162,7 +162,7 @@ class Writer {
 	 * order, no tags: SlotCodec.ts).
 	 */
 	public Write(
-		type: TypeRef,
+		type: FContractTypeRef,
 		value: string,
 		w: string,
 		depth = 0,
@@ -171,7 +171,7 @@ class Writer {
 			return [
 				`if ( ${ w }.Present( ${ value } ) ) {`,
 				...this.Write(
-					{ ...type, Nullable: false } as TypeRef,
+					{ ...type, Nullable: false } as FContractTypeRef,
 					`${ value }!`,
 					w,
 					depth,
@@ -209,13 +209,13 @@ class Writer {
 	}
 
 	/** An expression reading the type with the SlotReader `r`. */
-	public Read( type: TypeRef, r: string, depth = 0 ): string {
+	public Read( type: FContractTypeRef, r: string, depth = 0 ): string {
 		const plain = this.ReadPlainInternal( type, r, depth );
 
 		return type.Nullable ? `( ${ r }.Bool() ? ${ plain } : null )` : plain;
 	}
 
-	private ReadPlainInternal( type: TypeRef, r: string, depth: number ): string {
+	private ReadPlainInternal( type: FContractTypeRef, r: string, depth: number ): string {
 		switch ( type.Kind ) {
 			case "array":
 				return `${ r }.Array( () => ${
@@ -254,7 +254,7 @@ function Params( items: string[] ): string {
 	return items.length === 0 ? "()" : `( ${ items.join( ", " ) } )`;
 }
 
-function Struct( writer: Writer, name: string, fields: Field[] ): string[] {
+function Struct( writer: Writer, name: string, fields: FContractField[] ): string[] {
 	writer.Import( TypeScriptImports.Scripting, "SlotReader", true );
 	writer.Import( TypeScriptImports.Scripting, "SlotWriter", true );
 
@@ -286,7 +286,7 @@ function Struct( writer: Writer, name: string, fields: Field[] ): string[] {
  * A fast call of a method (its arguments as numbers, booleans as 0 or 1),
  * its result as its type.
  */
-function FastCall( method: Method, index: number ): string {
+function FastCall( method: FContractMethod, index: number ): string {
 	const args = method.Params.map( ( p ) => (
 		IsBool( p.Type ) ? `, ${ p.Name } ? 1 : 0` : `, ${ p.Name }`
 	) );
@@ -298,12 +298,12 @@ function FastCall( method: Method, index: number ): string {
 		: call;
 }
 
-function IsBool( type: TypeRef ): boolean {
+function IsBool( type: FContractTypeRef ): boolean {
 	return type.Kind === "primitive" && type.Name === "bool";
 }
 
 /** Runs C#'s fast calls: the methods of numbers alone. */
-function FastDispatch( methods: Method[] ): string[] {
+function FastDispatch( methods: FContractMethod[] ): string[] {
 	return [
 		"\tDispatchFast: ( target_, method_, n_, at_ ) => {",
 		"\t\tswitch ( method_ ) {",
@@ -334,7 +334,7 @@ function FastDispatch( methods: Method[] ): string[] {
 
 export function GenerateTypeScript(
 	model: ContractModel,
-	file: ContractFile,
+	file: FContractFile,
 ): string {
 	const writer = new Writer( model, file );
 	const body: string[] = [];

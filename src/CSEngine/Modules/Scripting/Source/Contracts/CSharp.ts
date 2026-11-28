@@ -3,8 +3,8 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	IsFast, QualifiedName, type ContractFile, type Declaration, type Method,
-	type Primitive, type TypeRef,
+	IsFast, QualifiedName, type FContractFile, type FContractDeclaration, type FContractMethod,
+	type FContractPrimitive, type FContractTypeRef,
 } from "./Syntax.ts";
 
 // The C# side of a .contract file: interfaces, enums, structs (as classes
@@ -47,14 +47,14 @@ function PathName( path: string ): string {
 class Writer {
 	public constructor(
 		private readonly _model: ContractModel,
-		private readonly _file: ContractFile,
+		private readonly _file: FContractFile,
 	) {
 	}
 
 	/** Namespaces of other files whose types this file uses. */
 	public readonly Usings = new Set<string>();
 
-	private DeclarationInternal( name: string ): Declaration {
+	private DeclarationInternal( name: string ): FContractDeclaration {
 		const found = this._model.Resolve( this._file, name )!;
 
 		if ( found.File.Namespace !== this._file.Namespace
@@ -64,7 +64,7 @@ class Writer {
 		return found.Declaration;
 	}
 
-	private IsValueInternal( type: TypeRef ): boolean {
+	private IsValueInternal( type: FContractTypeRef ): boolean {
 		if ( type.Kind === "primitive" ) {
 			return ValueTypes.has( type.Name );
 		}
@@ -72,7 +72,7 @@ class Writer {
 			&& this.DeclarationInternal( type.Name ).Kind === "enum";
 	}
 
-	public Type( type: TypeRef ): string {
+	public Type( type: FContractTypeRef ): string {
 		let text: string;
 
 		switch ( type.Kind ) {
@@ -96,7 +96,7 @@ class Writer {
 	 * What a struct's property starts as (so it is never null when it can't
 	 * be).
 	 */
-	public Initial( type: TypeRef ): string {
+	public Initial( type: FContractTypeRef ): string {
 		if ( type.Nullable ) {
 			return "";
 		}
@@ -118,7 +118,7 @@ class Writer {
 
 	/** Statements writing `value` with `writer`. */
 	public Write(
-		type: TypeRef,
+		type: FContractTypeRef,
 		value: string,
 		writer: string,
 		depth = 0,
@@ -135,7 +135,7 @@ class Writer {
 				"{",
 				`\t${ writer }.Bool( true );`,
 				...this.Write(
-					{ ...type, Nullable: false } as TypeRef,
+					{ ...type, Nullable: false } as FContractTypeRef,
 					inner,
 					writer,
 					depth,
@@ -181,7 +181,7 @@ class Writer {
 	}
 
 	/** An expression reading the type from `reader` (a ref SlotReader). */
-	public Read( type: TypeRef, reader: string, depth = 0 ): string {
+	public Read( type: FContractTypeRef, reader: string, depth = 0 ): string {
 		const plain = this.ReadPlainInternal( type, reader, depth );
 
 		return type.Nullable
@@ -190,7 +190,7 @@ class Writer {
 			: plain;
 	}
 
-	private ReadPlainInternal( type: TypeRef, reader: string, depth: number ): string {
+	private ReadPlainInternal( type: FContractTypeRef, reader: string, depth: number ): string {
 		switch ( type.Kind ) {
 			case "array": {
 				const inner = `r${ depth }_`;
@@ -219,7 +219,7 @@ class Writer {
 	}
 }
 
-function Signature( writer: Writer, method: Method ): string {
+function Signature( writer: Writer, method: FContractMethod ): string {
 	const params = method.Params.map(
 		( p ) => `${ writer.Type( p.Type ) } ${ p.Name }`,
 	);
@@ -232,7 +232,7 @@ function Signature( writer: Writer, method: Method ): string {
 
 function Contract(
 	writer: Writer,
-	declaration: Extract<Declaration, { Kind: "contract"; }>,
+	declaration: Extract<FContractDeclaration, { Kind: "contract"; }>,
 ): {
 	Interface: string[];
 	Bridge: string[];
@@ -333,8 +333,8 @@ function Contract(
 }
 
 /** A number of a fast call as its C# type (from the double `value`). */
-function FromDouble( type: TypeRef, value: string ): string {
-	const name = ( type as { Name: Primitive; } ).Name;
+function FromDouble( type: FContractTypeRef, value: string ): string {
+	const name = ( type as { Name: FContractPrimitive; } ).Name;
 
 	return name === "bool"
 		? `${ value } != 0`
@@ -342,8 +342,8 @@ function FromDouble( type: TypeRef, value: string ): string {
 }
 
 /** A C# value of a fast call as a double. */
-function ToDouble( type: TypeRef, value: string ): string {
-	return ( type as { Name: Primitive; } ).Name === "bool"
+function ToDouble( type: FContractTypeRef, value: string ): string {
+	return ( type as { Name: FContractPrimitive; } ).Name === "bool"
 		? `${ value } ? 1 : 0`
 		: value;
 }
@@ -352,7 +352,7 @@ function ToDouble( type: TypeRef, value: string ): string {
  * A proxy method's fast way, first (when TypeScript takes fast calls): its
  * arguments as doubles in the outgoing fast slot.
  */
-function FastProxy( method: Method, index: number ): string[] {
+function FastProxy( method: FContractMethod, index: number ): string[] {
 	const count = method.Params.length;
 	const call = "_target.CallFast()";
 
@@ -376,7 +376,7 @@ function FastProxy( method: Method, index: number ): string[] {
 }
 
 /** Runs TypeScript's fast calls: the methods of numbers alone. */
-function FastDispatch( name: string, methods: Method[] ): string[] {
+function FastDispatch( name: string, methods: FContractMethod[] ): string[] {
 	return [
 		`/// <summary>Runs TypeScript's fast calls of <see cref="${ name }"/> `
 			+ "(its methods of numbers alone).</summary>",
@@ -417,7 +417,7 @@ function FastDispatch( name: string, methods: Method[] ): string[] {
 /** The C# of one checked file. */
 export function GenerateCSharp(
 	model: ContractModel,
-	file: ContractFile,
+	file: FContractFile,
 ): string {
 	const writer = new Writer( model, file );
 	const types: string[][] = [];

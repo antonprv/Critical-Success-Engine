@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Primitives, type ContractFile, type Declaration, type FContractDiagnostic,
-	type EnumMember, type Field, type Method, type Position, type Primitive,
-	type TypeRef,
+	Primitives, type FContractFile, type FContractDeclaration, type FContractDiagnostic,
+	type FContractEnumMember, type FContractField, type FContractMethod, type FContractPosition, type FContractPrimitive,
+	type FContractTypeRef,
 } from "./Syntax.ts";
 
-interface Token extends Position {
+interface Token extends FContractPosition {
 	Kind: "name" | "number" | "symbol" | "end";
 	Text: string;
 	/** The /// lines right before it. */
@@ -32,7 +32,7 @@ const Reserved = new Set( [
 ] );
 
 class ParseError extends Error {
-	public constructor( message: string, public readonly At: Position ) {
+	public constructor( message: string, public readonly At: FContractPosition ) {
 		super( message );
 	}
 }
@@ -119,7 +119,7 @@ class Parser {
 		return this._tokens[this._at]!;
 	}
 
-	public File( path: string ): ContractFile {
+	public File( path: string ): FContractFile {
 		let namespace = "";
 
 		if ( this.Next.Text === "namespace" && this.Next.Kind === "name" ) {
@@ -132,7 +132,7 @@ class Parser {
 			this.ExpectInternal( ";" );
 			namespace = parts.join( "." );
 		}
-		const declarations: Declaration[] = [];
+		const declarations: FContractDeclaration[] = [];
 
 		while ( this.Next.Kind !== "end" ) {
 			declarations.push( this.DeclarationInternal() );
@@ -140,7 +140,7 @@ class Parser {
 		return { Path: path, Namespace: namespace, Declarations: declarations };
 	}
 
-	private DeclarationInternal(): Declaration {
+	private DeclarationInternal(): FContractDeclaration {
 		const start = this.Next;
 		const keyword = this.TakeInternal();
 
@@ -157,15 +157,15 @@ class Parser {
 		}
 	}
 
-	private ContractInternal( start: Token ): Declaration {
+	private ContractInternal( start: Token ): FContractDeclaration {
 		const name = this.NameInternal( "a contract name" );
-		const methods: Method[] = [];
+		const methods: FContractMethod[] = [];
 
 		this.ExpectInternal( "{" );
 		while ( !this.AcceptInternal( "}" ) ) {
 			const token = this.Next;
 			const method = this.NameInternal( "a method name" );
-			const params: Field[] = [];
+			const params: FContractField[] = [];
 
 			this.ExpectInternal( "(" );
 			while ( !this.AcceptInternal( ")" ) ) {
@@ -199,9 +199,9 @@ class Parser {
 		};
 	}
 
-	private StructInternal( start: Token ): Declaration {
+	private StructInternal( start: Token ): FContractDeclaration {
 		const name = this.NameInternal( "a struct name" );
-		const fields: Field[] = [];
+		const fields: FContractField[] = [];
 
 		this.ExpectInternal( "{" );
 		while ( !this.AcceptInternal( "}" ) ) {
@@ -216,9 +216,9 @@ class Parser {
 		};
 	}
 
-	private EnumInternal( start: Token ): Declaration {
+	private EnumInternal( start: Token ): FContractDeclaration {
 		const name = this.NameInternal( "an enum name" );
-		const members: EnumMember[] = [];
+		const members: FContractEnumMember[] = [];
 		let value = 0;
 
 		this.ExpectInternal( "{" );
@@ -253,7 +253,7 @@ class Parser {
 		};
 	}
 
-	private FieldInternal( what: string ): Field {
+	private FieldInternal( what: string ): FContractField {
 		const token = this.Next;
 		const name = this.NameInternal( what );
 
@@ -265,7 +265,7 @@ class Parser {
 	}
 
 	/** int, Hit, string?, int[], Hit?[]? */
-	private TypeInternal(): TypeRef {
+	private TypeInternal(): FContractTypeRef {
 		const token = this.TakeInternal();
 
 		if ( token.Kind !== "name" ) {
@@ -274,12 +274,12 @@ class Parser {
 				token,
 			);
 		}
-		let type: TypeRef = ( Primitives as readonly string[] ).includes(
+		let type: FContractTypeRef = ( Primitives as readonly string[] ).includes(
 			token.Text,
 		)
 			? {
 				Kind: "primitive",
-				Name: token.Text as Primitive,
+				Name: token.Text as FContractPrimitive,
 				Nullable: false,
 			}
 			: { Kind: "named", Name: token.Text, Nullable: false };
@@ -365,7 +365,7 @@ function Describe( token: Token ): string {
 export function Parse(
 	path: string,
 	text: string,
-): ContractFile | FContractDiagnostic {
+): FContractFile | FContractDiagnostic {
 	try {
 		return new Parser( Tokenize( text ) ).File( path );
 	} catch ( error ) {

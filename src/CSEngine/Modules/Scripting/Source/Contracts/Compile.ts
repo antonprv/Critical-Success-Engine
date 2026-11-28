@@ -4,7 +4,7 @@
 import { Check, ContractModel } from "./Check.ts";
 import { CSharpPath, GenerateCSharp } from "./CSharp.ts";
 import { Parse } from "./Parser.ts";
-import type { ContractFile, FContractDiagnostic } from "./Syntax.ts";
+import type { FContractFile, FContractDiagnostic } from "./Syntax.ts";
 import { GenerateTypeScript, TypeScriptPath } from "./TypeScript.ts";
 
 export interface FContractSourceFile {
@@ -39,7 +39,7 @@ export function CompileContracts(
 	sources: readonly FContractSourceFile[],
 	options: FContractCompileOptions,
 ): FContractCompileResult {
-	const files: ContractFile[] = [];
+	const files: FContractFile[] = [];
 	const diagnostics: FContractDiagnostic[] = [];
 
 	for ( const source of sources ) {

@@ -23,63 +23,63 @@ export const Primitives = [
 	"bool", "int", "float", "double", "string", "bytes", "vec3", "quat",
 ] as const;
 
-export type Primitive = typeof Primitives[number];
+export type FContractPrimitive = typeof Primitives[number];
 
-export type TypeRef =
-	| { Kind: "primitive"; Name: Primitive; Nullable: boolean; }
+export type FContractTypeRef =
+	| { Kind: "primitive"; Name: FContractPrimitive; Nullable: boolean; }
 	| { Kind: "named"; Name: string; Nullable: boolean; }
-	| { Kind: "array"; Element: TypeRef; Nullable: boolean; };
+	| { Kind: "array"; Element: FContractTypeRef; Nullable: boolean; };
 
 /** Where something is in its file (1-based). */
-export interface Position {
+export interface FContractPosition {
 	Line: number;
 	Column: number;
 }
 
-export interface Field extends Position {
+export interface FContractField extends FContractPosition {
 	Name: string;
-	Type: TypeRef;
+	Type: FContractTypeRef;
 	Doc: string;
 }
 
-export interface Method extends Position {
+export interface FContractMethod extends FContractPosition {
 	Name: string;
-	Params: Field[];
+	Params: FContractField[];
 	/** null: void. */
-	Returns: TypeRef | null;
+	Returns: FContractTypeRef | null;
 	Doc: string;
 }
 
-export interface EnumMember extends Position {
+export interface FContractEnumMember extends FContractPosition {
 	Name: string;
 	Value: number;
 	Doc: string;
 }
 
-export type Declaration =
-	| { Kind: "contract"; Name: string; Methods: Method[]; Doc: string; }
-		& Position
-	| { Kind: "struct"; Name: string; Fields: Field[]; Doc: string; }
-		& Position
-	| { Kind: "enum"; Name: string; Members: EnumMember[]; Doc: string; }
-		& Position;
+export type FContractDeclaration =
+	| { Kind: "contract"; Name: string; Methods: FContractMethod[]; Doc: string; }
+		& FContractPosition
+	| { Kind: "struct"; Name: string; Fields: FContractField[]; Doc: string; }
+		& FContractPosition
+	| { Kind: "enum"; Name: string; Members: FContractEnumMember[]; Doc: string; }
+		& FContractPosition;
 
-export interface ContractFile {
+export interface FContractFile {
 	/** The file's path (relative to the project, with forward slashes). */
 	Path: string;
 	/** "" for none. */
 	Namespace: string;
-	Declarations: Declaration[];
+	Declarations: FContractDeclaration[];
 }
 
 /** A problem in a file, with where it is. */
-export interface FContractDiagnostic extends Position {
+export interface FContractDiagnostic extends FContractPosition {
 	Path: string;
 	Message: string;
 }
 
 /** The types a fast call carries as doubles (Bridge.ts, ScriptBridge.cs). */
-export const FastTypes = new Set<Primitive>(
+export const FastTypes = new Set<FContractPrimitive>(
 	[ "bool", "int", "float", "double" ],
 );
 
@@ -91,8 +91,8 @@ export const FastArguments = 12;
  * numbers and booleans alone, not nullable, at most FastArguments of them -
  * then a call is doubles in place, no MessagePack.
  */
-export function IsFast( method: Method ): boolean {
-	const fast = ( type: TypeRef ): boolean => type.Kind === "primitive"
+export function IsFast( method: FContractMethod ): boolean {
+	const fast = ( type: FContractTypeRef ): boolean => type.Kind === "primitive"
 		&& !type.Nullable
 		&& FastTypes.has( type.Name );
 
@@ -102,9 +102,33 @@ export function IsFast( method: Method ): boolean {
 }
 
 /** "Game.IRound": what both languages call a declaration at run time. */
-export function QualifiedName( file: ContractFile, name: string ): string {
+export function QualifiedName( file: FContractFile, name: string ): string {
 	return file.Namespace === "" ? name : `${ file.Namespace }.${ name }`;
 }
 
 /** @deprecated Use FContractDiagnostic. */
 export type { FContractDiagnostic as Diagnostic };
+
+/** @deprecated Use FContractPrimitive. */
+export type { FContractPrimitive as Primitive };
+
+/** @deprecated Use FContractTypeRef. */
+export type { FContractTypeRef as TypeRef };
+
+/** @deprecated Use FContractPosition. */
+export type { FContractPosition as Position };
+
+/** @deprecated Use FContractField. */
+export type { FContractField as Field };
+
+/** @deprecated Use FContractMethod. */
+export type { FContractMethod as Method };
+
+/** @deprecated Use FContractEnumMember. */
+export type { FContractEnumMember as EnumMember };
+
+/** @deprecated Use FContractDeclaration. */
+export type { FContractDeclaration as Declaration };
+
+/** @deprecated Use FContractFile. */
+export type { FContractFile as ContractFile };
