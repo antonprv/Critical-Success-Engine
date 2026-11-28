@@ -4,24 +4,24 @@
 import type { FSceneHistoryStep } from "./SceneHistory";
 import { ReadScene, type FTextScene } from "./SceneText";
 
-interface SnapshotHistory {
+interface FSceneSnapshotHistory {
 	Undo: readonly FSceneHistoryStep[];
 	Redo: readonly FSceneHistoryStep[];
 }
 
-interface SessionSnapshot extends SnapshotHistory {
+interface FSceneSessionSnapshot extends FSceneSnapshotHistory {
 	Scene: FTextScene;
 	SelectedLocalId: string | undefined;
 	SelectedName: string | undefined;
 }
 
 export function WriteSessionSnapshot(
-	text: string, localId: string | null, name: string, history: SnapshotHistory,
+	text: string, localId: string | null, name: string, history: FSceneSnapshotHistory,
 ): string {
 	return JSON.stringify({ Text: text, SelectedLocalId: localId, SelectedName: name, ...history });
 }
 
-export function ReadSessionSnapshot(serialized: string): SessionSnapshot | undefined {
+export function ReadSessionSnapshot(serialized: string): FSceneSessionSnapshot | undefined {
 	let parsed: unknown;
 	try { parsed = JSON.parse(serialized); }
 	catch { return undefined; }
