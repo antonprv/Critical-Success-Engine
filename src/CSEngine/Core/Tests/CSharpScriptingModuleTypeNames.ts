@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSCSharpScriptingModule
+import type CSharpScriptingModule
 	from "../Source/Modules/CSharpScripting/CSharpScriptingModule";
-import type { CSharpScriptingModule }
+import type { CSCSharpScriptingModule }
 	from "../Source/Modules/CSharpScripting/CSharpScriptingModule";
 
 type Equal<A, B> =

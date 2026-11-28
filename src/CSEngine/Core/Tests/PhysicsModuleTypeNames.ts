@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSPhysicsModule from "../Source/Modules/Physics/PhysicsModule";
-import type { PhysicsModule } from "../Source/Modules/Physics/PhysicsModule";
+import type PhysicsModule from "../Source/Modules/Physics/PhysicsModule";
+import type { CSPhysicsModule } from "../Source/Modules/Physics/PhysicsModule";
 
 type Equal<A, B> =
 	( <T>() => T extends A ? 1 : 2 ) extends

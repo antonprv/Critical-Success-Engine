@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSAudioModule from "../Source/Modules/Audio/AudioModule";
-import type { AudioModule } from "../Source/Modules/Audio/AudioModule";
+import type AudioModule from "../Source/Modules/Audio/AudioModule";
+import type { CSAudioModule } from "../Source/Modules/Audio/AudioModule";
 
 type Equal<A, B> =
 	( <T>() => T extends A ? 1 : 2 ) extends
