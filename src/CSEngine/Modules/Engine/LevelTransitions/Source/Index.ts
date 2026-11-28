@@ -27,7 +27,7 @@ export type PrepareTransition = (
 	actorId: string, link: LevelTransition, signal: AbortSignal,
 ) => PreparedTransition | Promise<PreparedTransition>;
 
-export class LevelTransitions {
+export class CSLevelTransitions {
 	private readonly links = new Map<string, LevelTransition>();
 	private readonly active = new Set<string>();
 
@@ -70,3 +70,6 @@ export class LevelTransitions {
 		}
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSLevelTransitions}. */
+export { CSLevelTransitions as LevelTransitions };

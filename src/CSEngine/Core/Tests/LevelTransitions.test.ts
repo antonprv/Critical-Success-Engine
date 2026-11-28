@@ -198,3 +198,8 @@ it( "releases a late preparation when cancellation precedes commit", async () =>
 	);
 	expect( prepared.Commit ).toHaveBeenCalledTimes( 1 );
 } );
+
+it( "preserves the legacy level transition constructor", async () => {
+	const api = await import( "@cse/level-transitions" );
+	expect( api.LevelTransitions ).toBe( api.CSLevelTransitions );
+} );
