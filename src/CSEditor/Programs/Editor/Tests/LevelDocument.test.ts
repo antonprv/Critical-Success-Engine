@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
+import { CSLevelSession, LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
 import { SceneAssets } from "../../../Modules/SceneEdit/Source/SceneAssets";
 import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
@@ -25,8 +25,13 @@ function Level(extra = ""): string {
 }
 
 describe("versioned location documents", () => {
+	it("uses the canonical level session constructor", () => {
+		expect(LevelSession).toBe(CSLevelSession);
+		expect(CSLevelSession.name).toBe("CSLevelSession");
+	});
+
 	it("keeps a bad file from replacing the open location and binds a stored copy", () => {
-		const level = new LevelSession();
+		const level = new CSLevelSession();
 		expect(level.OpenLevel("{")).toBe(false);
 		expect(level.Diagnostic).toBe(".cselevel: invalid JSON");
 		expect(level.Document).toBeNull();
@@ -92,7 +97,7 @@ describe("versioned location documents", () => {
 	});
 
 	it("edits the shared scene without changing a placed copy", () => {
-		const level = new LevelSession();
+		const level = new CSLevelSession();
 		expect(level.OpenLevel(Level())).toBe(true);
 		expect(level.SelectInstance("east")).toBe(true);
 		const sceneId = level.Document?.Instances.find((instance) => instance.Id === "east")?.SceneId ?? "";
@@ -136,7 +141,7 @@ describe("versioned location documents", () => {
 	});
 
 	it("lists placed copies and the shared scene without opening either", () => {
-		const level = new LevelSession();
+		const level = new CSLevelSession();
 		expect(level.Outline(new SceneCopies(), new SceneAssets())).toBeNull();
 		expect(level.OpenLevel(JSON.stringify({
 			version: 1,

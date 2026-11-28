@@ -6,7 +6,7 @@ import { SceneCopies } from "./SceneCopies";
 import type { EditorSession } from "./Session";
 
 /** One scene placed in a location. The same scene may appear more than once. */
-export interface PlacementRecord {
+export interface FScenePlacementRecord {
 	Id: string;
 	SceneId: string;
 	Position: readonly [number, number, number];
@@ -14,24 +14,24 @@ export interface PlacementRecord {
 }
 
 /** Version 1 location text. This reader does not load the referenced scene. */
-export interface LevelDocument {
+export interface FLevelDocument {
 	Version: 1;
 	Id: string;
-	Instances: readonly PlacementRecord[];
+	Instances: readonly FScenePlacementRecord[];
 }
 
 /** Version 1 world text. Level ids are references, not opened documents. */
-export interface WorldDocument extends LevelDocument {
+export interface FWorldDocument extends FLevelDocument {
 	LevelIds: readonly string[];
 }
 
-export type DocumentRead<T> = { Document: T; } | { Diagnostic: string; };
+export type TLocationDocumentReadResult<T> = { Document: T; } | { Diagnostic: string; };
 
 const LevelFields = ["version", "id", "instances"];
 const PlacementFields = ["id", "sceneId", "position", "rotation"];
 
 /** Read a level file. Unknown fields and any version other than 1 are refused. */
-export function ReadLevelDocument(text: string, path = ".cselevel"): DocumentRead<LevelDocument> {
+export function ReadLevelDocument(text: string, path = ".cselevel"): TLocationDocumentReadResult<FLevelDocument> {
 	const source = ReadObject(text, path, LevelFields);
 	if (typeof source === "string") return { Diagnostic: source };
 	const location = ReadLocation(source, path);
@@ -40,7 +40,7 @@ export function ReadLevelDocument(text: string, path = ".cselevel"): DocumentRea
 }
 
 /** Read a world file. A level file that carries levelIds is not a world. */
-export function ReadWorldDocument(text: string, path = ".cseworld"): DocumentRead<WorldDocument> {
+export function ReadWorldDocument(text: string, path = ".cseworld"): TLocationDocumentReadResult<FWorldDocument> {
 	const source = ReadObject(text, path, [...LevelFields, "levelIds"]);
 	if (typeof source === "string") return { Diagnostic: source };
 	const location = ReadLocation(source, path);
@@ -51,8 +51,8 @@ export function ReadWorldDocument(text: string, path = ".cseworld"): DocumentRea
 }
 
 /** The open location. Selecting an instance does not load its scene. */
-export class LevelSession {
-	public Document: LevelDocument | WorldDocument | null = null;
+export class CSLevelSession {
+	public Document: FLevelDocument | FWorldDocument | null = null;
 	public Diagnostic = "";
 	public SelectedInstance = "";
 
@@ -101,7 +101,7 @@ export class LevelSession {
 		});
 	}
 
-	private StoreInternal(read: DocumentRead<LevelDocument>): boolean {
+	private StoreInternal(read: TLocationDocumentReadResult<FLevelDocument>): boolean {
 		if ("Diagnostic" in read) {
 			this.Diagnostic = read.Diagnostic;
 			return false;
@@ -126,7 +126,7 @@ function ReadObject(text: string, path: string, fields: readonly string[]): Reco
 	return source;
 }
 
-function ReadLocation(source: Record<string, unknown>, path: string): LevelDocument | string {
+function ReadLocation(source: Record<string, unknown>, path: string): FLevelDocument | string {
 	const id = ReadId(source["id"], `${path}.id`);
 	if ("Diagnostic" in id) return id.Diagnostic;
 	const instances = ReadInstances(source["instances"], `${path}.instances`);
@@ -155,9 +155,9 @@ function ReadIds(value: unknown, path: string): readonly string[] | string {
 	return ids;
 }
 
-function ReadInstances(value: unknown, path: string): readonly PlacementRecord[] | string {
+function ReadInstances(value: unknown, path: string): readonly FScenePlacementRecord[] | string {
 	if (!Array.isArray(value)) return `${path}: expected an array`;
-	const instances: PlacementRecord[] = [];
+	const instances: FScenePlacementRecord[] = [];
 	const seen = new Set<string>();
 	for (let index = 0; index < value.length; index += 1) {
 		const placement = ReadPlacement(value[index], `${path}[${index}]`);
@@ -169,7 +169,7 @@ function ReadInstances(value: unknown, path: string): readonly PlacementRecord[]
 	return instances;
 }
 
-function ReadPlacement(value: unknown, path: string): PlacementRecord | string {
+function ReadPlacement(value: unknown, path: string): FScenePlacementRecord | string {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return `${path}: expected an object`;
 	const record = value as Record<string, unknown>;
 	for (const key of Object.keys(record)) {
@@ -211,3 +211,18 @@ function ReadNumbers(value: unknown, length: number, path: string): readonly num
 	}
 	return numbers;
 }
+
+/** @deprecated Use FScenePlacementRecord. */
+export type { FScenePlacementRecord as PlacementRecord };
+
+/** @deprecated Use FLevelDocument. */
+export type { FLevelDocument as LevelDocument };
+
+/** @deprecated Use FWorldDocument. */
+export type { FWorldDocument as WorldDocument };
+
+/** @deprecated Use TLocationDocumentReadResult. */
+export type { TLocationDocumentReadResult as DocumentRead };
+
+/** @deprecated Use CSLevelSession. */
+export { CSLevelSession as LevelSession };
