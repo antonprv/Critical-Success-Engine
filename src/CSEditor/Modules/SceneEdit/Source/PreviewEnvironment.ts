@@ -9,12 +9,12 @@ const Spacing = [0.01, 0.1, 1, 10, 100, 1000];
 const Radius = 32;
 
 /** Editor-only background and ground-plane grid. All sizes are in meters. */
-export class PreviewEnvironment {
+export class CSPreviewEnvironment {
 	private readonly _original: Scene["background"];
 	private readonly _lines = new Group();
 	private readonly _fadeDistance = uniform(1);
-	private readonly _layers: ReturnType<PreviewEnvironment["MakeLinesInternal"]>[];
-	private readonly _axes: ReturnType<PreviewEnvironment["MakeLinesInternal"]>;
+	private readonly _layers: ReturnType<CSPreviewEnvironment["MakeLinesInternal"]>[];
+	private readonly _axes: ReturnType<CSPreviewEnvironment["MakeLinesInternal"]>;
 	private _texture?: CanvasTexture;
 	private _colors = "";
 
@@ -82,7 +82,7 @@ export class PreviewEnvironment {
 		}
 	}
 
-	private LayerInternal(step: number): ReturnType<PreviewEnvironment["MakeLinesInternal"]> {
+	private LayerInternal(step: number): ReturnType<CSPreviewEnvironment["MakeLinesInternal"]> {
 		const position: number[] = [], colors: number[] = [];
 		for (let i = -Radius; i <= Radius; i++) {
 			if (i % 10 === 0 && step !== Spacing.at(-1)) continue;
@@ -106,3 +106,6 @@ export class PreviewEnvironment {
 		return new LineSegments(geometry, new LineBasicNodeMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
 	}
 }
+
+/** @deprecated Use CSPreviewEnvironment. */
+export { CSPreviewEnvironment as PreviewEnvironment };

@@ -2,7 +2,15 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { PreviewGizmo } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import { CSPreviewGizmo, PreviewGizmo } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import { CSPreviewEnvironment, PreviewEnvironment } from "../../../Modules/SceneEdit/Source/PreviewEnvironment";
+
+it("uses canonical preview constructors", () => {
+	expect(CSPreviewGizmo.name).toBe("CSPreviewGizmo");
+	expect(PreviewGizmo).toBe(CSPreviewGizmo);
+	expect(CSPreviewEnvironment.name).toBe("CSPreviewEnvironment");
+	expect(PreviewEnvironment).toBe(CSPreviewEnvironment);
+});
 
 it("picks offset model bounds after entity rotation instead of the origin proxy", () => {
 	const canvas = document.createElement("canvas");
@@ -10,7 +18,7 @@ it("picks offset model bounds after entity rotation instead of the origin proxy"
 	canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON() {} });
 	const overlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	const select = vi.fn();
-	const gizmo = new PreviewGizmo(canvas, { Overlay: overlay, Select: select, Commit() {} }, () => {});
+	const gizmo = new CSPreviewGizmo(canvas, { Overlay: overlay, Select: select, Commit() {} }, () => {});
 	const half = Math.SQRT1_2;
 	gizmo.Sync([{ Name: "Model", X: 0, Y: 0, Z: 0, Rotation: [0, 0, half, half], ModelBounds: { Center: [0, 2, 0], Size: [1, 1, 1] } }]);
 	gizmo.Camera([0, 0, 10, 0, 0, 0, 1]);

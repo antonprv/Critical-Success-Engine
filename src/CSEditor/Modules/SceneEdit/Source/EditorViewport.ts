@@ -246,7 +246,7 @@ export async function MountEditorViewport(
 	},
 	controls?: PreviewControls,
 ): Promise<EditorView> {
-	const Gizmo = controls ? (await import("./PreviewGizmo")).PreviewGizmo : undefined;
+	const Gizmo = controls ? (await import("./PreviewGizmo")).CSPreviewGizmo : undefined;
 	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<ViewportRenderer> => {
 		const { CsRenderer } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsRenderer");
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
@@ -283,8 +283,8 @@ export async function MountEditorViewport(
 		if (!controls) return scene;
 		scene.Camera.far = 15000;
 		scene.Camera.updateProjectionMatrix();
-		const { PreviewEnvironment } = await import("./PreviewEnvironment.ts");
-		const environment = new PreviewEnvironment(scene.Scene);
+		const { CSPreviewEnvironment } = await import("./PreviewEnvironment.ts");
+		const environment = new CSPreviewEnvironment(scene.Scene);
 		return Object.assign(scene, {
 			EditorBackground: (colors?: readonly [string, string, string]) => environment.Configure(colors),
 			UpdateGrid: (pose: CsPose) => environment.Update(pose),
@@ -622,7 +622,7 @@ function listen(
 		Fly(forward: number, right: number, up: number, localUp?: number): void;
 		Look(yaw: number, pitch: number): void; Fov(delta: number): void;
 	},
-	gizmo?: import("./PreviewGizmo").PreviewGizmo,
+	gizmo?: import("./PreviewGizmo").CSPreviewGizmo,
 ): { Disconnect(): void; Orbit(yaw: number, pitch: number): void; Pan(right: number, up: number): void; Zoom(factor: number): void; } {
 	const api = {
 		Disconnect(): void {},

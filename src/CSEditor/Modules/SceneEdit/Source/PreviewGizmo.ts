@@ -47,7 +47,7 @@ function Hull(points: Vector2[]): Vector2[] {
 }
 
 /** Pointer rays and a screen-space overlay share the viewport's current pose and projection. */
-export class PreviewGizmo {
+export class CSPreviewGizmo {
 	private readonly _camera = new PerspectiveCamera(60, 1, 0.05, 15000);
 	private readonly _caster = new Raycaster();
 	private _marks: readonly ViewportMark[] = [];
@@ -466,3 +466,6 @@ export class PreviewGizmo {
 		return projected.every((point) => point !== undefined) ? Hull(projected as Vector2[]) : [];
 	}
 }
+
+/** @deprecated Use CSPreviewGizmo. */
+export { CSPreviewGizmo as PreviewGizmo };
