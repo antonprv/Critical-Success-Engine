@@ -4,7 +4,7 @@
 type PlayState = "stopped" | "starting" | "open";
 
 /** Tracks preview launch and invalidates requests when the preview stops. */
-export class EditorPreviewRun {
+export class CSEditorPreviewRun {
 	private _state: PlayState = "stopped";
 	private _request = 0;
 
@@ -24,3 +24,6 @@ export class EditorPreviewRun {
 		this._state = "stopped";
 	}
 }
+
+/** @deprecated Use CSEditorPreviewRun. */
+export { CSEditorPreviewRun as EditorPreviewRun };

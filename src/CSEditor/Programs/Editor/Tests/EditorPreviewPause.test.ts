@@ -4,6 +4,12 @@
 import { expect, it } from "vitest";
 import { EditorPreviewPause } from "../Source/EditorPreviewPause";
 
+it("uses the canonical preview pause constructor", async () => {
+	const api = await import("../Source/EditorPreviewPause");
+	expect(api.EditorPreviewPause).toBe(api.CSEditorPreviewPause);
+	expect(api.CSEditorPreviewPause.name).toBe("CSEditorPreviewPause");
+});
+
 it("serializes requests and ignores stale replies across previews", () => {
 	const pause = new EditorPreviewPause();
 	expect(pause.Begin()).toBeNull();
