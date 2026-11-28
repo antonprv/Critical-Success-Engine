@@ -3,7 +3,7 @@
 
 import { CSLogger } from "../../Logging/Logger";
 import { EPhysOpType, EPhysQueryType, EPhysState } from "../Common/CommonEnums";
-import { PhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
+import { CSPhysicsCommandWriter } from "../Protocol/PhysicsCommandBuffer";
 import type {
 	FPhysicsCommand,
 	FPhysicsToGameLogicMessage,
@@ -44,7 +44,7 @@ export class CSPhysicsCommandDispatcher {
 		commands: FPhysicsCommand[],
 		reply: ( message: FPhysicsToGameLogicMessage ) => void,
 	): void {
-		const writer = new PhysicsCommandWriter();
+		const writer = new CSPhysicsCommandWriter();
 
 		for ( const command of commands ) {
 			writer.Write( command );

@@ -74,6 +74,13 @@ describe( "BufferPool", () => {
 } );
 
 describe( "PhysicsCommandWriter", () => {
+	it( "preserves the legacy command writer constructor", async () => {
+		const api = await import(
+			"../Source/Workers/Protocol/PhysicsCommandBuffer",
+		);
+		expect( api.PhysicsCommandWriter ).toBe( api.CSPhysicsCommandWriter );
+	} );
+
 	const spawn: FPhysicsCommand = {
 		operation: EPhysOpType.SpawnBody,
 		entityId: 3,

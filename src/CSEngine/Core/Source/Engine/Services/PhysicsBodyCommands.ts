@@ -8,7 +8,7 @@ import type {
 	FPhysicsCommand, FPhysicsShapeDescriptor,
 } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
-import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
+import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { Vec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
 import type { FPhysicsRenderBinding } from "./PhysicsRenderBindings";
@@ -63,7 +63,7 @@ export function SpawnBodyCommand(
 
 /** Write linear or angular velocity in the worker's legacy basis. */
 export function WriteBodyVelocity(
-	writer: PhysicsCommandWriter,
+	writer: CSPhysicsCommandWriter,
 	operation: EPhysOpType.SetLinearVelocity | EPhysOpType.SetAngularVelocity,
 	entityId: number, velocity: Vec3, legacy: boolean,
 ): void {
@@ -74,7 +74,7 @@ export function WriteBodyVelocity(
 }
 
 export function WriteBodyImpulse(
-	writer: PhysicsCommandWriter, entityId: number, impulse: Vec3,
+	writer: CSPhysicsCommandWriter, entityId: number, impulse: Vec3,
 	legacy: boolean, offset?: Vec3,
 ): void {
 	const y = offset?.Y ?? 0;
@@ -91,7 +91,7 @@ export function WriteBodyImpulse(
 export class CSPhysicsBodyPoseCommands {
 	private readonly _scratch: FFlatTransform = [0, 0, 0, 0, 0, 0, 1];
 
-	public constructor( private readonly _writer: PhysicsCommandWriter ) {
+	public constructor( private readonly _writer: CSPhysicsCommandWriter ) {
 	}
 
 	public Write(

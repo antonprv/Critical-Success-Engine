@@ -58,7 +58,7 @@ function Optional( value: number | undefined ): number {
  * Writes the commands of a frame (see the layout above) into a buffer from a
  * pool; once it is sent, Detach goes on in another buffer.
  */
-export class PhysicsCommandWriter {
+export class CSPhysicsCommandWriter {
 	private _data: Float64Array<ArrayBuffer>;
 
 	private _length = 0;
@@ -558,3 +558,6 @@ export function ReadPhysicsCommands(
 	}
 	return commands;
 }
+
+/** Legacy constructor name. Same function as {@link CSPhysicsCommandWriter}. */
+export { CSPhysicsCommandWriter as PhysicsCommandWriter };

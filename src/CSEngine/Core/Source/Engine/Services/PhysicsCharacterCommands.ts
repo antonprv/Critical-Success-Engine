@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
+import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { FCharacterMoveOptionsDescriptor } from "../../Workers/Protocol/PhysicsGameLogicProtocol";
 import type { Vec3 } from "../Math/Vec3";
 
@@ -9,7 +9,7 @@ import type { Vec3 } from "../Math/Vec3";
 export class CSPhysicsCharacterCommands {
 	private readonly _intentVelocity = new Float64Array( 3 );
 
-	public constructor( private readonly _writer: PhysicsCommandWriter ) {
+	public constructor( private readonly _writer: CSPhysicsCommandWriter ) {
 	}
 
 	public Move(

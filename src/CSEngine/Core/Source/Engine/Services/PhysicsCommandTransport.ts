@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	PhysicsCommandWriter,
+	CSPhysicsCommandWriter,
 } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type {
 	FGameLogicToPhysicsMessage,
@@ -10,7 +10,7 @@ import type {
 
 /** Owns command batches and the buffers exchanged with physics. */
 export class CSPhysicsCommandTransport {
-	public readonly Writer = new PhysicsCommandWriter();
+	public readonly Writer = new CSPhysicsCommandWriter();
 
 	public constructor(
 		private readonly _port: MessagePort,

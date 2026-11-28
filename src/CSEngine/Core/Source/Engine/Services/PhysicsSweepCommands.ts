@@ -1,12 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
+import type { CSPhysicsCommandWriter } from "../../Workers/Protocol/PhysicsCommandBuffer";
 import type { Vec3, FVec3Tuple } from "../Math/Vec3";
 
 /** Encode sphere sweeps in the physics worker's legacy basis without temporary vectors. */
 export function WriteSphereSweep(
-	writer: PhysicsCommandWriter, queryId: number, origin: Vec3, direction: Vec3,
+	writer: CSPhysicsCommandWriter, queryId: number, origin: Vec3, direction: Vec3,
 	maxDistance: number, radius: number, layer: number, mask: number,
 	legacy: boolean, excludeEntityId?: number,
 ): void {
@@ -20,7 +20,7 @@ export function WriteSphereSweep(
 }
 
 export function WriteProjectileSweep(
-	writer: PhysicsCommandWriter, queryId: number, entityId: number,
+	writer: CSPhysicsCommandWriter, queryId: number, entityId: number,
 	position: Vec3, velocity: Vec3, dt: number, radius: number, layer: number, mask: number,
 	legacy: boolean,
 ): void {
