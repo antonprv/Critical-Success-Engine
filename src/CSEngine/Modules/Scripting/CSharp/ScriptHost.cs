@@ -28,7 +28,7 @@ namespace CSEngine
 		public CSScriptHost()
 		{
 			ScriptingEngine = new CSScriptEngine();
-			Engine.Stream.Connect( new DelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
+			Engine.Stream.Connect( new CSDataStreamDelegateLink( Engine.Results.AddStream, receive => _fromTypeScript = receive ) );
 			Bridge.Resolver = ResolveInternal;
 		}
 

@@ -25,7 +25,7 @@ namespace CSEngine.Messaging
 	}
 
 	/// <summary>A link made of two delegates.</summary>
-	public sealed class DelegateLink : IStreamLink
+	public class DelegateLink : IStreamLink
 	{
 		private readonly Action<SlotWriter> _send;
 		private readonly Action<BatchReceiver> _onReceive;
@@ -58,16 +58,16 @@ namespace CSEngine.Messaging
 		private const int Withdraw = 1;
 		private const int Message = 2;
 
-		private abstract class Listener
+		private abstract class CSDataStreamListener
 		{
 			public abstract void InvokeBoxed( object? value );
 		}
 
-		private sealed class Listener<T> : Listener
+		private sealed class CSDataStreamListener<T> : CSDataStreamListener
 		{
 			public readonly Action<T> Handler;
 
-			public Listener( Action<T> handler )
+			public CSDataStreamListener( Action<T> handler )
 			{
 				Handler = handler;
 			}
@@ -76,16 +76,16 @@ namespace CSEngine.Messaging
 			public override void InvokeBoxed( object? value ) => Handler( value is T typed ? typed : MessageMapper.Convert<T>( value ) );
 		}
 
-		private sealed class Listeners
+		private sealed class CSDataStreamListeners
 		{
-			public readonly List<Listener?> Items = new();
+			public readonly List<CSDataStreamListener?> Items = new();
 			public int Live;
 			public bool Dirty;
 		}
 
-		private Listeners?[] _listeners = new Listeners?[ 16 ];
+		private CSDataStreamListeners?[] _listeners = new CSDataStreamListeners?[ 16 ];
 		private int _delivering;
-		private readonly List<Listeners> _dirty = new();
+		private readonly List<CSDataStreamListeners> _dirty = new();
 		private readonly Action<Exception> _onError;
 
 		private int[] _queueTags;
@@ -117,7 +117,7 @@ namespace CSEngine.Messaging
 		/// <summary>Delivers <paramref name="value"/> now to the tag's subscribers (and, at the next Flush, to the other side's).</summary>
 		public void Publish<T>( DataTag<T> tag, T value )
 		{
-			Listeners? listeners = ListenersOfInternal( tag.Id );
+			CSDataStreamListeners? listeners = ListenersOfInternal( tag.Id );
 			if ( listeners is not null && listeners.Live > 0 )
 			{
 				DeliverInternal( listeners, value );
@@ -153,7 +153,7 @@ namespace CSEngine.Messaging
 				_queueValues[ _head ] = null;
 				_head = ( _head + 1 ) % _queueTags.Length;
 				_count--;
-				Listeners? listeners = ListenersOfInternal( id );
+				CSDataStreamListeners? listeners = ListenersOfInternal( id );
 				if ( listeners is not null && listeners.Live > 0 )
 				{
 					DeliverBoxedInternal( listeners, value );
@@ -177,8 +177,8 @@ namespace CSEngine.Messaging
 			{
 				Array.Resize( ref _listeners, Math.Max( tag.Id + 1, _listeners.Length * 2 ) );
 			}
-			Listeners listeners = _listeners[ tag.Id ] ??= new Listeners();
-			Listener<T> listener = new Listener<T>( handler );
+			CSDataStreamListeners listeners = _listeners[ tag.Id ] ??= new CSDataStreamListeners();
+			CSDataStreamListener<T> listener = new CSDataStreamListener<T>( handler );
 			listeners.Items.Add( listener );
 			listeners.Live++;
 			if ( listeners.Live == 1 && _link is not null )
@@ -261,37 +261,37 @@ namespace CSEngine.Messaging
 		{
 			BatchReceiver toA = null!;
 			BatchReceiver toB = null!;
-			a.Connect( new DelegateLink( batch =>
+			a.Connect( new CSDataStreamDelegateLink( batch =>
 			{
 				spy?.Invoke( batch );
 				toB( new SlotReader( batch.Areas ) );
 			}, receive => toA = receive ) );
-			b.Connect( new DelegateLink( batch =>
+			b.Connect( new CSDataStreamDelegateLink( batch =>
 			{
 				spy?.Invoke( batch );
 				toA( new SlotReader( batch.Areas ) );
 			}, receive => toB = receive ) );
 		}
 
-		private Listeners? ListenersOfInternal( int id ) => id < _listeners.Length ? _listeners[ id ] : null;
+		private CSDataStreamListeners? ListenersOfInternal( int id ) => id < _listeners.Length ? _listeners[ id ] : null;
 
-		private void DeliverInternal<T>( Listeners listeners, T value )
+		private void DeliverInternal<T>( CSDataStreamListeners listeners, T value )
 		{
-			List<Listener?> items = listeners.Items;
+			List<CSDataStreamListener?> items = listeners.Items;
 			int length = items.Count;
 			_delivering++;
 			try
 			{
 				for ( int i = 0; i < length; i++ )
 				{
-					Listener? listener = items[ i ];
+					CSDataStreamListener? listener = items[ i ];
 					if ( listener is null )
 					{
 						continue;
 					}
 					try
 					{
-						if ( listener is Listener<T> typed )
+						if ( listener is CSDataStreamListener<T> typed )
 						{
 							typed.Handler( value );
 						}
@@ -312,9 +312,9 @@ namespace CSEngine.Messaging
 			}
 		}
 
-		private void DeliverBoxedInternal( Listeners listeners, object? value )
+		private void DeliverBoxedInternal( CSDataStreamListeners listeners, object? value )
 		{
-			List<Listener?> items = listeners.Items;
+			List<CSDataStreamListener?> items = listeners.Items;
 			int length = items.Count;
 			_delivering++;
 			try
@@ -342,7 +342,7 @@ namespace CSEngine.Messaging
 			_delivering--;
 			if ( _delivering == 0 && _dirty.Count > 0 )
 			{
-				foreach ( Listeners dirty in _dirty )
+				foreach ( CSDataStreamListeners dirty in _dirty )
 				{
 					dirty.Items.RemoveAll( item => item is null );
 					dirty.Dirty = false;
@@ -382,7 +382,7 @@ namespace CSEngine.Messaging
 					case Message:
 						// from the other side: delivered here, never sent back
 						object? value = MessageMapper.ReadValue( ref reader );
-						Listeners? listeners = ListenersOfInternal( id );
+						CSDataStreamListeners? listeners = ListenersOfInternal( id );
 						if ( listeners is not null && listeners.Live > 0 )
 						{
 							DeliverBoxedInternal( listeners, value );
@@ -421,6 +421,15 @@ namespace CSEngine.Messaging
 	{
 		public CSDataStream( Action<Exception>? onError = null, int queueCapacity = 64 )
 			: base( onError, queueCapacity )
+		{
+		}
+	}
+
+	/// <summary>A data stream connection backed by send and receive callbacks.</summary>
+	public sealed class CSDataStreamDelegateLink : DelegateLink
+	{
+		public CSDataStreamDelegateLink( Action<SlotWriter> send, Action<BatchReceiver> onReceive )
+			: base( send, onReceive )
 		{
 		}
 	}
