@@ -51,7 +51,7 @@ export class CSFormClosingEvent extends CSCancelableEvent {
  * One validation run (WinForms' ValidateChildren): which container is checked, what triggered it, data validators can
  * share, and the errors they found.
  */
-export class ValidationContext {
+export class CSValidationContext {
 	public readonly Errors: { Widget: string; Message: string; }[] = [];
 
 	public constructor(
@@ -79,11 +79,11 @@ export class ValidationContext {
 	}
 }
 
-export type Validator = (context: ValidationContext, widget: UiWidget) => void;
+export type Validator = (context: CSValidationContext, widget: UiWidget) => void;
 
 export type UiDocumentEvents = {
 	"widget-event": [name: string, event: string, args: unknown[]];
-	validated: [context: ValidationContext];
+	validated: [context: CSValidationContext];
 	closing: [event: CSFormClosingEvent];
 	closed: [result: EDialogResult];
 };
@@ -280,8 +280,8 @@ export class CSUiDocument {
 	 * Validates every widget inside a container (WinForms' ValidateChildren): the script's OnValidating prepares the
 	 * context, each widget's validators run in tree order, then OnValidated. Errors are shown on the widgets.
 	 */
-	public ValidateChildren(container: string = this.Layout.Root.Name, data: Record<string, unknown> = {}, trigger: string | null = null): ValidationContext {
-		const context = new ValidationContext(container, trigger, { ...data });
+	public ValidateChildren(container: string = this.Layout.Root.Name, data: Record<string, unknown> = {}, trigger: string | null = null): CSValidationContext {
+		const context = new CSValidationContext(container, trigger, { ...data });
 		const inside = this.DescendantsInternal(container);
 		this._script?.OnValidating(context);
 		for (const name of inside) {
@@ -491,4 +491,4 @@ export type { FUiDocumentOptions as UiDocumentOptions };
 /** @deprecated Use IUiNavigator. */
 export type { IUiNavigator as UiNavigator };
 
-export { CSUiDocument as UiDocument, ValidationContext as CSValidationContext, CSFormClosingEvent as FormClosingEvent };
+export { CSUiDocument as UiDocument, CSValidationContext as ValidationContext, CSFormClosingEvent as FormClosingEvent };

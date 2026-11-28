@@ -13,7 +13,7 @@ export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
 
 type UiProp = { label?: string; kind?: EPropKind; choices?: string[]; };
 type ProjectVue = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | UiProp | boolean; }>; emits?: string[] | Record<string, unknown>; };
-export class ProjectComponentController {
+export class CSProjectComponentController {
 	public readonly Events = new CSEventHub<Record<string, unknown[]>>();
 	public constructor(public readonly Properties: Record<string, PropValue>) {}
 	public SetProp(key: string, value: PropValue): void {
@@ -53,7 +53,7 @@ export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string
 			const ready = ref(!quasar);
 			if (quasar) void EnsureQuasar(getCurrentInstance()!.appContext.app).then(() => { ready.value = true; });
 			return () => {
-				const controller = props["controller"] as ProjectComponentController;
+				const controller = props["controller"] as CSProjectComponentController;
 				const listeners = Object.fromEntries(events.map((event) => ["on" + event.charAt(0).toUpperCase() + event.slice(1), (...args: unknown[]) => {
 					if ((event === "update:modelValue" || event === "update:model-value") && IsJson(args[0])) { controller.SetValue(args[0]); controller.Events.Emit("change", args[0]); }
 					controller.Events.Emit(event, ...args);
@@ -62,7 +62,7 @@ export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string
 			};
 		},
 	});
-	widgets.Register({ Type: "project:" + path.replace(/\.vue$/, ""), Label: ui.name, Group: ui.category, Size: size, Container: true, Props: Properties(component), Events: events, Component: view, CreateController: (node) => UseControl(new ProjectComponentController({ ...node.Props })) });
+	widgets.Register({ Type: "project:" + path.replace(/\.vue$/, ""), Label: ui.name, Group: ui.category, Size: size, Container: true, Props: Properties(component), Events: events, Component: view, CreateController: (node) => UseControl(new CSProjectComponentController({ ...node.Props })) });
 }
 
 /** Used by ordinary production imports; project components share the application's Vue runtime. */
@@ -102,4 +102,4 @@ export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ W
 	} catch (error) { styles.forEach((style) => style.remove()); throw error; }
 }
 
-export { ProjectComponentController as CSProjectComponentController };
+export { CSProjectComponentController as ProjectComponentController };

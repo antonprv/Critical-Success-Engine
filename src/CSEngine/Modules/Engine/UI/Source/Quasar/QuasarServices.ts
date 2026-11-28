@@ -29,7 +29,7 @@ export interface IKeyValueStore {
 }
 
 /** A store that lives as long as the page (a session's). */
-export class MemoryStore implements IKeyValueStore {
+export class CSMemoryStore implements IKeyValueStore {
 	private readonly _values = new Map<string, JsonValue>();
 
 	public get Keys(): string[] { return [...this._values.keys()]; }
@@ -98,7 +98,7 @@ export function WebStorageOver(store: IKeyValueStore, prefix = "quasar."): Recor
  * Where Quasar's LocalStorage and SessionStorage keep their data: the engine's stores (the host's SettingsStorage for
  * local, the page's memory for session by default). Set before the first Quasar widget, or at any time after.
  */
-export async function ConfigureQuasarStorage(local: IKeyValueStore, session: IKeyValueStore = new MemoryStore()): Promise<void> {
+export async function ConfigureQuasarStorage(local: IKeyValueStore, session: IKeyValueStore = new CSMemoryStore()): Promise<void> {
 	const [{ default: localPlugin }, { default: sessionPlugin }] = await Promise.all([import("quasar/src/plugins/storage/LocalStorage.js"), import("quasar/src/plugins/storage/SessionStorage.js")]);
 	// Quasar's own plugin objects are what `import { LocalStorage } from "quasar"` gives: they work through ours now.
 	// An app that installs the plugin gets the same as $q.localStorage / $q.sessionStorage.
@@ -134,7 +134,7 @@ export type FQuasarOptions = string | Record<string, JsonValue>;
 const Options = (options: FQuasarOptions): Record<string, JsonValue> => (typeof options === "string" ? { message: options } : options);
 
 /** The page's Quasar services: one app of their own, Quasar and the plugins installed into it on first use. */
-export class QuasarServices {
+export class CSQuasarServices {
 	private readonly _app: App = createApp({});
 	private _ready: Promise<Q> | null = null;
 	private _dark = false;
@@ -232,11 +232,11 @@ export class QuasarServices {
 	}
 }
 
-let services: QuasarServices | null = null;
+let services: CSQuasarServices | null = null;
 
 /** The page's Quasar services (made on first use). */
-export function GetQuasarServices(): QuasarServices {
-	return services ??= new QuasarServices();
+export function GetQuasarServices(): CSQuasarServices {
+	return services ??= new CSQuasarServices();
 }
 
 //#endregion
@@ -250,4 +250,4 @@ export type { FDialogOutcome as DialogOutcome };
 /** @deprecated Use FQuasarOptions. */
 export type { FQuasarOptions as QuasarOptions };
 
-export { MemoryStore as CSMemoryStore, QuasarServices as CSQuasarServices };
+export { CSMemoryStore as MemoryStore, CSQuasarServices as QuasarServices };

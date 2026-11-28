@@ -55,6 +55,16 @@ describe("@cse/core/ui", () => {
 		] as const) expect(constructor.name).toBe(name);
 	});
 
+	it("names the canonical document and Quasar constructors", () => {
+		for (const [name, constructor] of [
+			["CSMemoryStore", Ui.CSMemoryStore],
+			["CSProjectComponentController", Ui.CSProjectComponentController],
+			["CSQuasarController", Ui.CSQuasarController],
+			["CSQuasarServices", Ui.CSQuasarServices],
+			["CSValidationContext", Ui.CSValidationContext],
+		] as const) expect(constructor.name).toBe(name);
+	});
+
 	it("exports the same script constructors under the established and canonical names", () => {
 		expect(Ui.CSUiScript).toBe(Ui.UiScript);
 		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);
