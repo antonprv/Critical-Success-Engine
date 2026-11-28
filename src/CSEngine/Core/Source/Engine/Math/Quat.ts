@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { Vec3 } from "./Vec3";
+import { FVec3 } from "./Vec3";
 
 export type FQuatTuple = [number, number, number, number];
 
@@ -10,7 +10,7 @@ export type FQuatTuple = [number, number, number, number];
  * Unit quaternion (x, y, z, w), same layout as System.Numerics.Quaternion and
  * three.js's Quaternion.
  */
-export class Quat {
+export class FQuat {
 	public X: number;
 
 	public Y: number;
@@ -31,29 +31,29 @@ export class Quat {
 		this.W = w;
 	}
 
-	public static Identity(): Quat {
-		return new Quat( 0, 0, 0, 1 );
+	public static Identity(): FQuat {
+		return new FQuat( 0, 0, 0, 1 );
 	}
 
-	public static FromTuple( tuple: Readonly<FQuatTuple> ): Quat {
-		return new Quat( tuple[0], tuple[1], tuple[2], tuple[3] );
+	public static FromTuple( tuple: Readonly<FQuatTuple> ): FQuat {
+		return new FQuat( tuple[0], tuple[1], tuple[2], tuple[3] );
 	}
 
 	public ToTuple(): FQuatTuple {
 		return [this.X, this.Y, this.Z, this.W];
 	}
 
-	public static FromAxisAngle( axis: Vec3, angleRadians: number ): Quat {
+	public static FromAxisAngle( axis: FVec3, angleRadians: number ): FQuat {
 		const length = axis.Length();
 
 		return length > 1e-12
-			? new Quat().SetAxisAngle(
+			? new FQuat().SetAxisAngle(
 				axis.X / length,
 				axis.Y / length,
 				axis.Z / length,
 				angleRadians,
 			)
-			: new Quat().SetAxisAngle( 0, 0, 0, angleRadians );
+			: new FQuat().SetAxisAngle( 0, 0, 0, angleRadians );
 	}
 
 	/**
@@ -73,8 +73,8 @@ export class Quat {
 	}
 
 	/** Yaw about +Z, then pitch about the yawed +X axis; radians. */
-	public static FromYawPitch( yaw: number, pitch: number ): Quat {
-		return new Quat().SetYawPitch( yaw, pitch );
+	public static FromYawPitch( yaw: number, pitch: number ): FQuat {
+		return new FQuat().SetYawPitch( yaw, pitch );
 	}
 
 	/** Blender world orientation: identity faces +Y with +Z up. */
@@ -88,22 +88,22 @@ export class Quat {
 	}
 
 	/** Aim local +Y at the target, using +Z as the default up hint. */
-	public static LookAt( from: Vec3, to: Vec3, up: Vec3 = Vec3.Up() ): Quat {
-		const legacy = Quat.LegacyLookAt(
-			new Vec3( from.X, from.Z, -from.Y ),
-			new Vec3( to.X, to.Z, -to.Y ),
-			new Vec3( up.X, up.Z, -up.Y ),
+	public static LookAt( from: FVec3, to: FVec3, up: FVec3 = FVec3.Up() ): FQuat {
+		const legacy = FQuat.LegacyLookAt(
+			new FVec3( from.X, from.Z, -from.Y ),
+			new FVec3( to.X, to.Z, -to.Y ),
+			new FVec3( up.X, up.Z, -up.Y ),
 		);
 
-		return new Quat( legacy.X, -legacy.Z, legacy.Y, legacy.W );
+		return new FQuat( legacy.X, -legacy.Z, legacy.Y, legacy.W );
 	}
 
 	/**
 	 * Version-1 compatibility: yaw about +Y then pitch about the yawed X axis.
 	 * Angles in radians; native world callers use FromYawPitch.
 	 */
-	public static FromLegacyYawPitch( yaw: number, pitch: number ): Quat {
-		return new Quat().SetLegacyYawPitch( yaw, pitch );
+	public static FromLegacyYawPitch( yaw: number, pitch: number ): FQuat {
+		return new FQuat().SetLegacyYawPitch( yaw, pitch );
 	}
 
 	/** This rotation becomes FromLegacyYawPitch( yaw, pitch ), in place. */
@@ -122,20 +122,20 @@ export class Quat {
 	 * +Y as the up hint. Version-1 compatibility; native callers use LookAt.
 	 */
 	public static LegacyLookAt(
-		from: Vec3,
-		to: Vec3,
-		up: Vec3 = new Vec3( 0, 1, 0 ),
-	): Quat {
+		from: FVec3,
+		to: FVec3,
+		up: FVec3 = new FVec3( 0, 1, 0 ),
+	): FQuat {
 		const back = from.Sub( to ).Normalized();
 
 		if ( back.LengthSq() < 1e-12 ) {
-			return Quat.Identity();
+			return FQuat.Identity();
 		}
 
 		let right = up.Cross( back );
 
 		if ( right.LengthSq() < 1e-12 ) {
-			right = new Vec3( 1, 0, 0 );
+			right = new FVec3( 1, 0, 0 );
 		}
 		right = right.Normalized();
 		const trueUp = back.Cross( right );
@@ -152,11 +152,11 @@ export class Quat {
 			m22 = back.Z;
 		const trace = m00 + m11 + m22;
 
-		let result: Quat;
+		let result: FQuat;
 
 		if ( trace > 0 ) {
 			const s = FMath.Sqrt( trace + 1 ) * 2;
-			result = new Quat(
+			result = new FQuat(
 				( m21 - m12 ) / s,
 				( m02 - m20 ) / s,
 				( m10 - m01 ) / s,
@@ -164,7 +164,7 @@ export class Quat {
 			);
 		} else if ( m00 > m11 && m00 > m22 ) {
 			const s = FMath.Sqrt( 1 + m00 - m11 - m22 ) * 2;
-			result = new Quat(
+			result = new FQuat(
 				0.25 * s,
 				( m01 + m10 ) / s,
 				( m02 + m20 ) / s,
@@ -172,7 +172,7 @@ export class Quat {
 			);
 		} else if ( m11 > m22 ) {
 			const s = FMath.Sqrt( 1 + m11 - m00 - m22 ) * 2;
-			result = new Quat(
+			result = new FQuat(
 				( m01 + m10 ) / s,
 				0.25 * s,
 				( m12 + m21 ) / s,
@@ -180,7 +180,7 @@ export class Quat {
 			);
 		} else {
 			const s = FMath.Sqrt( 1 + m22 - m00 - m11 ) * 2;
-			result = new Quat(
+			result = new FQuat(
 				( m02 + m20 ) / s,
 				( m12 + m21 ) / s,
 				0.25 * s,
@@ -190,11 +190,11 @@ export class Quat {
 		return result.Normalized();
 	}
 
-	public Clone(): Quat {
-		return new Quat( this.X, this.Y, this.Z, this.W );
+	public Clone(): FQuat {
+		return new FQuat( this.X, this.Y, this.Z, this.W );
 	}
 
-	public CopyFrom( other: Quat ): this {
+	public CopyFrom( other: FQuat ): this {
 		this.X = other.X;
 		this.Y = other.Y;
 		this.Z = other.Z;
@@ -211,8 +211,8 @@ export class Quat {
 	}
 
 	/** Hamilton product: the result applies `other` first, then `this`. */
-	public Mul( other: Quat ): Quat {
-		return new Quat(
+	public Mul( other: FQuat ): FQuat {
+		return new FQuat(
 			this.W * other.X
 				+ this.X * other.W
 				+ this.Y * other.Z
@@ -236,7 +236,7 @@ export class Quat {
 	 * This becomes `after` * this, in place: this rotation, then `after` (a
 	 * spin added to a pose each frame without making anything).
 	 */
-	public Premultiply( after: Quat ): this {
+	public Premultiply( after: FQuat ): this {
 		const { X: x, Y: y, Z: z, W: w } = this;
 
 		return this.Set(
@@ -247,16 +247,16 @@ export class Quat {
 		);
 	}
 
-	public Inverse(): Quat {
+	public Inverse(): FQuat {
 		const lengthSq = this.X * this.X
 			+ this.Y * this.Y
 			+ this.Z * this.Z
 			+ this.W * this.W;
 
 		if ( lengthSq < 1e-12 ) {
-			return Quat.Identity();
+			return FQuat.Identity();
 		}
-		return new Quat(
+		return new FQuat(
 			-this.X / lengthSq,
 			-this.Y / lengthSq,
 			-this.Z / lengthSq,
@@ -264,7 +264,7 @@ export class Quat {
 		);
 	}
 
-	public Normalized(): Quat {
+	public Normalized(): FQuat {
 		const length = FMath.Sqrt(
 			this.X * this.X
 				+ this.Y * this.Y
@@ -273,17 +273,17 @@ export class Quat {
 		);
 
 		return length > 1e-12
-			? new Quat(
+			? new FQuat(
 				this.X / length,
 				this.Y / length,
 				this.Z / length,
 				this.W / length,
 			)
-			: Quat.Identity();
+			: FQuat.Identity();
 	}
 
 	/** The vector (x, y, z) rotated, written into `out` (nothing made). */
-	public RotateInto( x: number, y: number, z: number, out: Vec3 ): Vec3 {
+	public RotateInto( x: number, y: number, z: number, out: FVec3 ): FVec3 {
 		const qx = this.X,
 			qy = this.Y,
 			qz = this.Z,
@@ -299,7 +299,7 @@ export class Quat {
 		);
 	}
 
-	public Rotate( v: Vec3 ): Vec3 {
+	public Rotate( v: FVec3 ): FVec3 {
 		// v' = v + 2w(q x v) + 2 q x (q x v)
 		const qx = this.X,
 			qy = this.Y,
@@ -309,7 +309,7 @@ export class Quat {
 		const ty = 2 * ( qz * v.X - qx * v.Z );
 		const tz = 2 * ( qx * v.Y - qy * v.X );
 
-		return new Vec3(
+		return new FVec3(
 			v.X + qw * tx + ( qy * tz - qz * ty ),
 			v.Y + qw * ty + ( qz * tx - qx * tz ),
 			v.Z + qw * tz + ( qx * ty - qy * tx ),
@@ -416,7 +416,7 @@ export class Quat {
 		out[offset + 3] = w;
 	}
 
-	public static Slerp( from: Quat, to: Quat, t: number ): Quat {
+	public static Slerp( from: FQuat, to: FQuat, t: number ): FQuat {
 		let cosHalfTheta = from.X * to.X
 			+ from.Y * to.Y
 			+ from.Z * to.Z
@@ -425,13 +425,13 @@ export class Quat {
 
 		if ( cosHalfTheta < 0 ) {
 			// Take the short way round.
-			target = new Quat( -to.X, -to.Y, -to.Z, -to.W );
+			target = new FQuat( -to.X, -to.Y, -to.Z, -to.W );
 			cosHalfTheta = -cosHalfTheta;
 		}
 
 		if ( cosHalfTheta > 0.9995 ) {
 			// Nearly identical: lerp + renormalise avoids dividing by sin(~0).
-			return new Quat(
+			return new FQuat(
 				from.X + ( target.X - from.X ) * t,
 				from.Y + ( target.Y - from.Y ) * t,
 				from.Z + ( target.Z - from.Z ) * t,
@@ -444,7 +444,7 @@ export class Quat {
 		const ratioA = FMath.FastSin( ( 1 - t ) * halfTheta ) / sinHalfTheta;
 		const ratioB = FMath.FastSin( t * halfTheta ) / sinHalfTheta;
 
-		return new Quat(
+		return new FQuat(
 			from.X * ratioA + target.X * ratioB,
 			from.Y * ratioA + target.Y * ratioB,
 			from.Z * ratioA + target.Z * ratioB,
@@ -455,3 +455,6 @@ export class Quat {
 
 /** @deprecated Use FQuatTuple. */
 export type { FQuatTuple as QuatTuple };
+
+/** @deprecated Use FQuat. */
+export { FQuat as Quat };

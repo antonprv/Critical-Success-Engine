@@ -15,7 +15,7 @@ export const KindaSmallNumber = 0.001;
  * Mutable 3D vector, named like System.Numerics / Godot. Right-handed Blender
  * world axes: +X right, +Y forward, +Z up.
  */
-export class Vec3 {
+export class FVec3 {
 	public X: number;
 
 	public Y: number;
@@ -28,46 +28,46 @@ export class Vec3 {
 		this.Z = z;
 	}
 
-	public static Zero(): Vec3 {
-		return new Vec3( 0, 0, 0 );
+	public static Zero(): FVec3 {
+		return new FVec3( 0, 0, 0 );
 	}
 
-	public static One(): Vec3 {
-		return new Vec3( 1, 1, 1 );
+	public static One(): FVec3 {
+		return new FVec3( 1, 1, 1 );
 	}
 
-	public static Up(): Vec3 {
-		return new Vec3( 0, 0, 1 );
+	public static Up(): FVec3 {
+		return new FVec3( 0, 0, 1 );
 	}
 
-	public static Forward(): Vec3 {
-		return new Vec3( 0, 1, 0 );
+	public static Forward(): FVec3 {
+		return new FVec3( 0, 1, 0 );
 	}
 
 	/** Version-1 game/asset coordinates only; prefer Up for world code. */
-	public static LegacyUp(): Vec3 {
-		return new Vec3( 0, 1, 0 );
+	public static LegacyUp(): FVec3 {
+		return new FVec3( 0, 1, 0 );
 	}
 
 	/** Version-1 game/asset coordinates only; prefer Forward for world code. */
-	public static LegacyForward(): Vec3 {
-		return new Vec3( 0, 0, -1 );
+	public static LegacyForward(): FVec3 {
+		return new FVec3( 0, 0, -1 );
 	}
 
-	public static Right(): Vec3 {
-		return new Vec3( 1, 0, 0 );
+	public static Right(): FVec3 {
+		return new FVec3( 1, 0, 0 );
 	}
 
-	public static FromTuple( tuple: Readonly<FVec3Tuple> ): Vec3 {
-		return new Vec3( tuple[0], tuple[1], tuple[2] );
+	public static FromTuple( tuple: Readonly<FVec3Tuple> ): FVec3 {
+		return new FVec3( tuple[0], tuple[1], tuple[2] );
 	}
 
 	public ToTuple(): FVec3Tuple {
 		return [this.X, this.Y, this.Z];
 	}
 
-	public Clone(): Vec3 {
-		return new Vec3( this.X, this.Y, this.Z );
+	public Clone(): FVec3 {
+		return new FVec3( this.X, this.Y, this.Z );
 	}
 
 	public Set( x: number, y: number, z: number ): this {
@@ -77,30 +77,30 @@ export class Vec3 {
 		return this;
 	}
 
-	public CopyFrom( other: Vec3 ): this {
+	public CopyFrom( other: FVec3 ): this {
 		this.X = other.X;
 		this.Y = other.Y;
 		this.Z = other.Z;
 		return this;
 	}
 
-	public Add( other: Vec3 ): Vec3 {
-		return new Vec3( this.X + other.X, this.Y + other.Y, this.Z + other.Z );
+	public Add( other: FVec3 ): FVec3 {
+		return new FVec3( this.X + other.X, this.Y + other.Y, this.Z + other.Z );
 	}
 
-	public Sub( other: Vec3 ): Vec3 {
-		return new Vec3( this.X - other.X, this.Y - other.Y, this.Z - other.Z );
+	public Sub( other: FVec3 ): FVec3 {
+		return new FVec3( this.X - other.X, this.Y - other.Y, this.Z - other.Z );
 	}
 
-	public Mul( scalar: number ): Vec3 {
-		return new Vec3( this.X * scalar, this.Y * scalar, this.Z * scalar );
+	public Mul( scalar: number ): FVec3 {
+		return new FVec3( this.X * scalar, this.Y * scalar, this.Z * scalar );
 	}
 
-	public Negated(): Vec3 {
-		return new Vec3( -this.X, -this.Y, -this.Z );
+	public Negated(): FVec3 {
+		return new FVec3( -this.X, -this.Y, -this.Z );
 	}
 
-	public AddInPlace( other: Vec3 ): this {
+	public AddInPlace( other: FVec3 ): this {
 		this.X += other.X;
 		this.Y += other.Y;
 		this.Z += other.Z;
@@ -114,12 +114,12 @@ export class Vec3 {
 		return this;
 	}
 
-	public Dot( other: Vec3 ): number {
+	public Dot( other: FVec3 ): number {
 		return this.X * other.X + this.Y * other.Y + this.Z * other.Z;
 	}
 
-	public Cross( other: Vec3 ): Vec3 {
-		return new Vec3(
+	public Cross( other: FVec3 ): FVec3 {
+		return new FVec3(
 			this.Y * other.Z - this.Z * other.Y,
 			this.Z * other.X - this.X * other.Z,
 			this.X * other.Y - this.Y * other.X,
@@ -138,12 +138,12 @@ export class Vec3 {
 	 * Zero vector in -> zero vector out (matches FMath.Normalized's behaviour
 	 * closely enough for movement code).
 	 */
-	public Normalized(): Vec3 {
+	public Normalized(): FVec3 {
 		const length = this.Length();
 
 		return length > 1e-12
-			? new Vec3( this.X / length, this.Y / length, this.Z / length )
-			: new Vec3();
+			? new FVec3( this.X / length, this.Y / length, this.Z / length )
+			: new FVec3();
 	}
 
 	public NormalizeInPlace(): this {
@@ -157,8 +157,8 @@ export class Vec3 {
 		return this;
 	}
 
-	public Lerp( to: Vec3, t: number ): Vec3 {
-		return new Vec3(
+	public Lerp( to: FVec3, t: number ): FVec3 {
+		return new FVec3(
 			this.X + ( to.X - this.X ) * t,
 			this.Y + ( to.Y - this.Y ) * t,
 			this.Z + ( to.Z - this.Z ) * t,
@@ -171,7 +171,7 @@ export class Vec3 {
 			&& FMath.Abs( this.Z ) < epsilon;
 	}
 
-	public DistanceTo( other: Vec3 ): number {
+	public DistanceTo( other: FVec3 ): number {
 		return this.Sub( other ).Length();
 	}
 
@@ -184,3 +184,6 @@ export class Vec3 {
 
 /** @deprecated Use FVec3Tuple. */
 export type { FVec3Tuple as Vec3Tuple };
+
+/** @deprecated Use FVec3. */
+export { FVec3 as Vec3 };
