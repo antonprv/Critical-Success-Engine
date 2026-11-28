@@ -67,7 +67,7 @@ function ParseSave( id: string, file: FJsonValue ) {
 }
 
 /** Collects registered pieces and persists each save with one storage write. */
-export class SaveSubsystem {
+export class CSSaveSubsystem {
 	private readonly storage: Required<IStorageBackend>;
 	private readonly captures = new Map<string, SavePieceOptions & { capture: Capture; }>();
 	private loaded = new Map<string, FJsonValue>();
@@ -208,3 +208,6 @@ export class SaveSubsystem {
 		return structuredClone( this.loaded.get( key ) );
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSSaveSubsystem}. */
+export { CSSaveSubsystem as SaveSubsystem };

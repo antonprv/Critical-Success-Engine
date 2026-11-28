@@ -1,15 +1,15 @@
 import {
 	CSModule,
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
-import type { SaveSubsystem } from "./Index.ts";
+import type { CSSaveSubsystem } from "./Index.ts";
 
 export default class SaveModule extends CSModule {
-	private stopAutosave: ReturnType<SaveSubsystem["StartAutosave"]> | undefined;
+	private stopAutosave: ReturnType<CSSaveSubsystem["StartAutosave"]> | undefined;
 	private saveOnExit = false;
 
 	/** Starts the project's checkpoint timer and opts into the exit checkpoint. */
 	public StartAutosave(
-		save: SaveSubsystem,
+		save: CSSaveSubsystem,
 		id: string,
 		intervalMs: number,
 		onError: ( error: unknown ) => void,

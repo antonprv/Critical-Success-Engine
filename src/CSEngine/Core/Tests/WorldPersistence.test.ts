@@ -327,3 +327,8 @@ it( "exports the existing constructor under its canonical name", () => {
 	expect( CSWorldPositionStore ).toBe( WorldPositionStore );
 	expect( CSWorldPositionStore.name ).toBe( "CSWorldPositionStore" );
 } );
+
+it( "preserves the legacy save constructor", async () => {
+	const api = await import( "@cse/save" );
+	expect( api.SaveSubsystem ).toBe( api.CSSaveSubsystem );
+} );
