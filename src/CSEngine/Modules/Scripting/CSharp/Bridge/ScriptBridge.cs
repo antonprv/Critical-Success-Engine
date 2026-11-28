@@ -63,7 +63,7 @@ namespace CSEngine.Bridge
 		public object TypeScript( Type type, int entity = NoEntity )
 		{
 			CSBridgeContract contract = Contracts.Of( type );
-			return contract.Proxy( new RemoteTarget( this, contract.Name, entity ) );
+			return contract.Proxy( new CSRemoteTarget( this, contract.Name, entity ) );
 		}
 
 		/// <summary>

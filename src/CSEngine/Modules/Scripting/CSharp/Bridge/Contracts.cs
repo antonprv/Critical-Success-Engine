@@ -107,7 +107,7 @@ namespace CSEngine.Bridge
 	}
 
 	/// <summary>What a generated proxy calls through: a contract on the TypeScript side (of an entity, or the game's).</summary>
-	public sealed class RemoteTarget
+	public class RemoteTarget
 	{
 		private readonly CSScriptBridge _bridge;
 		private readonly string _contract;
@@ -136,6 +136,15 @@ namespace CSEngine.Bridge
 
 		/// <summary>Sends the call; returns the reader of its result, or throws the other side's error.</summary>
 		public SlotReader Call() => _bridge.Call( _contract );
+	}
+
+	/// <summary>The remote contract target constructed by the scripting bridge.</summary>
+	public sealed class CSRemoteTarget : RemoteTarget
+	{
+		internal CSRemoteTarget( CSScriptBridge bridge, string contract, int entity )
+			: base( bridge, contract, entity )
+		{
+		}
 	}
 
 	/// <summary>Helpers of the generated code: how values cross.</summary>
