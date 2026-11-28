@@ -107,4 +107,5 @@ it( "rejects malformed bounds and invalid source snapshots", async () => {
 
 it( "exports the existing constructor under its canonical name", () => {
 	expect( CSWorldPartition ).toBe( WorldPartition );
+	expect( CSWorldPartition.name ).toBe( "CSWorldPartition" );
 } );

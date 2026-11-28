@@ -27,7 +27,7 @@ export interface FCellDemand {
 }
 
 /** Reconciles demand from the current set of sources against a cell budget. */
-export class WorldPartition {
+export class CSWorldPartition {
 	private readonly cells = new Map<string, readonly FWorldInstanceAddress[]>();
 
 	private readonly bounds = new Map<string, FPartitionBounds>();
@@ -165,7 +165,8 @@ export class WorldPartition {
 	}
 }
 
-export { WorldPartition as CSWorldPartition };
+/** Legacy constructor name. Same function as {@link CSWorldPartition}. */
+export { CSWorldPartition as WorldPartition };
 
 /** @deprecated Use FPartitionCell. */
 export type { FPartitionCell as PartitionCell };
