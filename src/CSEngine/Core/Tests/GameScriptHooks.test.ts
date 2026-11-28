@@ -8,7 +8,9 @@ import { CreateGameScriptHooks } from "../Source/Engine/Runtime/GameScriptHooks"
 
 it( "reuses the script phase and supplies input only to InputUpdate", () => {
 	const takeInput = vi.fn();
-	const runHook = vi.fn<( hook: EScriptHook, dt: number, phase: FScriptPhaseInfo ) => void>();
+	const runHook = vi.fn<
+		( hook: EScriptHook, dt: number, phase: FScriptPhaseInfo ) => void
+	>();
 	const time = { Elapsed: 1, FrameCount: 2, PhysicsStepCount: 3 };
 	const perf = new PerfSamples();
 	let attached = false;

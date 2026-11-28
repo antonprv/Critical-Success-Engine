@@ -279,7 +279,11 @@ export class ScriptRuntime {
 	}
 
 	/** Runs a hook on the C# components (and everything queued before it). */
-	public RunHook( hook: EScriptHook, dt: number, phase: FScriptPhaseInfo ): void {
+	public RunHook(
+		hook: EScriptHook,
+		dt: number,
+		phase: FScriptPhaseInfo,
+	): void {
 		this._stream.Flush();
 		if ( this._live === 0 && this._commands.Count === 0 ) {
 			return;
