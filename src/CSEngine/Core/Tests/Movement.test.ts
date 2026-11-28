@@ -869,3 +869,10 @@ it( "preserves the legacy hybrid ground trait constructor", async () => {
 	);
 	expect( api.HybridGroundTrait ).toBe( api.CSHybridGroundTrait );
 } );
+
+it( "preserves the legacy lerp air control trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.LerpAirControlTrait ).toBe( api.CSLerpAirControlTrait );
+} );

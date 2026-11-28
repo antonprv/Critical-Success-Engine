@@ -366,7 +366,7 @@ export class CSHybridGroundTrait extends CSMovementTrait {
  * Pulls horizontal velocity towards `AirMaxSpeed` along the wish direction,
  * `AirControl` per second, in the air only.
  */
-export abstract class LerpAirControlTrait extends CSMovementTrait {
+export abstract class CSLerpAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -393,7 +393,7 @@ export abstract class LerpAirControlTrait extends CSMovementTrait {
 	}
 }
 
-export class HybridAirControlTrait extends LerpAirControlTrait {
+export class HybridAirControlTrait extends CSLerpAirControlTrait {
 }
 
 //#endregion
@@ -484,7 +484,7 @@ export class SmoothStopTrait extends CSMovementTrait {
 	}
 }
 
-export class ClampedAirControlTrait extends LerpAirControlTrait {
+export class ClampedAirControlTrait extends CSLerpAirControlTrait {
 }
 
 /** Legacy constructor name. Same function as {@link CSGravityTrait}. */
@@ -525,5 +525,8 @@ export { CSStrafeAirControlTrait as StrafeAirControlTrait };
 
 /** Legacy constructor name. Same function as {@link CSHybridGroundTrait}. */
 export { CSHybridGroundTrait as HybridGroundTrait };
+
+/** Legacy constructor name. Same function as {@link CSLerpAirControlTrait}. */
+export { CSLerpAirControlTrait as LerpAirControlTrait };
 
 //#endregion
