@@ -21,7 +21,7 @@ import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidation
  *   OnClosing / OnClosed   the form is closing (cancelable) / closed, with its EDialogResult
  *   OnDestruct / OnDisposed   the UI goes away
  */
-export abstract class UiScript {
+export abstract class CSUiScript {
 	private _document: CSUiDocument | null = null;
 	private readonly _subscriptions: (() => void)[] = [];
 
@@ -128,21 +128,21 @@ export abstract class UiScript {
 }
 
 /** Script classes by name: layouts refer to their script by this name. */
-export class UiScriptRegistry {
-	private readonly _scripts = new Map<string, new () => UiScript>();
+export class CSUiScriptRegistry {
+	private readonly _scripts = new Map<string, new () => CSUiScript>();
 
 	public get Names(): string[] { return [...this._scripts.keys()]; }
 
-	public Register(name: string, script: new () => UiScript): this {
+	public Register(name: string, script: new () => CSUiScript): this {
 		if (this._scripts.has(name)) throw new Error(`A UI script named "${name}" is already registered.`);
 		this._scripts.set(name, script);
 		return this;
 	}
 
-	public Create(name: string): UiScript | null {
+	public Create(name: string): CSUiScript | null {
 		const script = this._scripts.get(name);
 		return script ? new script() : null;
 	}
 }
 
-export { UiScript as CSUiScript, UiScriptRegistry as CSUiScriptRegistry };
+export { CSUiScript as UiScript, CSUiScriptRegistry as UiScriptRegistry };

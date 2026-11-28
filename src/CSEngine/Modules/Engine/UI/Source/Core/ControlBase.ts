@@ -19,7 +19,7 @@ export type FControlEvents = {
  * State and events every control shares. Controllers hold all of a control's state as plain fields and flags, so
  * code can read and change it directly; the Vue components only draw it and forward DOM input.
  */
-export abstract class ControlBase<E extends FEventMap = FControlEvents> {
+export abstract class CSControlBase<E extends FEventMap = FControlEvents> {
 	public readonly Events = new CSEventHub<E & FControlEvents>();
 
 	private _enabled: boolean;
@@ -104,4 +104,4 @@ export type { FControlOptions as ControlOptions };
 /** @deprecated Use FControlEvents. */
 export type { FControlEvents as ControlEvents };
 
-export { ControlBase as CSControlBase };
+export { CSControlBase as ControlBase };

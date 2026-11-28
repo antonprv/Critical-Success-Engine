@@ -70,6 +70,14 @@ describe("@cse/core/ui", () => {
 		expect(Ui.CSUiScriptRegistry).toBe(Ui.UiScriptRegistry);
 	});
 
+	it("names the canonical script and control-base constructors", () => {
+		for (const [name, constructor] of [
+			["CSControlBase", Ui.CSControlBase],
+			["CSUiScript", Ui.CSUiScript],
+			["CSUiScriptRegistry", Ui.CSUiScriptRegistry],
+		] as const) expect(constructor.name).toBe(name);
+	});
+
 	it("exposes the same control constructors under both sets of names", () => {
 		for (const name of [
 			"ButtonController", "CheckBoxController", "ComboBoxController", "DataGridController",
