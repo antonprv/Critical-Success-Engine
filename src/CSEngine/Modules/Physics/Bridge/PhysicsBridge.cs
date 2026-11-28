@@ -640,7 +640,7 @@ namespace Physics.Wasm
 				Mask = (uint)mask,
 				Options = new CharacterMoveOptions( maxSlideIterations, (float)skinWidth, (float)maxFloorAngleDegrees, (float)floorProbeDistance ),
 				Preset = (EMovementPreset)preset,
-				Profile = new MovementProfile
+				Profile = new FMovementProfile
 				{
 					GroundAcceleration = (float)groundAcceleration,
 					MaxSpeed = (float)maxSpeed,

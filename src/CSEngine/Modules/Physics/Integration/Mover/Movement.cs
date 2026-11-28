@@ -20,7 +20,7 @@ namespace Physics
 	}
 
 	/// <summary>The tunables every preset reads (the TypeScript IMovementProfile).</summary>
-	public struct MovementProfile
+	public struct FMovementProfile
 	{
 		public float GroundAcceleration;
 		public float MaxSpeed;
@@ -33,7 +33,7 @@ namespace Physics
 		public float CoyoteTime;
 
 		/// <summary>MProfile's defaults.</summary>
-		public static MovementProfile Default => new MovementProfile
+		public static FMovementProfile Default => new FMovementProfile
 		{
 			GroundAcceleration = 20,
 			MaxSpeed = 7,
@@ -60,7 +60,7 @@ namespace Physics
 		public Vector3 Gravity;
 		public bool ZUp;
 		public readonly Vector3 Up => ZUp ? Vector3.UnitZ : Vector3.UnitY;
-		public MovementProfile Profile;
+		public FMovementProfile Profile;
 	}
 
 	/// <summary>
@@ -139,7 +139,7 @@ namespace Physics
 		};
 
 		/// <summary>The preset's own defaults over <paramref name="profile"/> (the TypeScript SetDefaultProfile).</summary>
-		public static void SetDefaultProfile( EMovementPreset preset, ref MovementProfile profile )
+		public static void SetDefaultProfile( EMovementPreset preset, ref FMovementProfile profile )
 		{
 			switch ( preset )
 			{
