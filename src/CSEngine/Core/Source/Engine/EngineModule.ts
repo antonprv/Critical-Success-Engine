@@ -15,7 +15,7 @@ import { CSChannelHub } from "./Core/Channels";
 import type { IEngineContext } from "./Core/EngineContext";
 import type { FProjectInput } from "./Input/InputActions";
 import { GetPageUi, type IPageUi } from "./Core/PageUi";
-import { CSModule } from "./Modules/ModuleManager";
+import { Module } from "./Modules/ModuleManager";
 import { CCameraComponent, CFixedCamera } from "./Components/Camera/CameraComponent";
 import { CStrategyCamera } from "./Components/Camera/StrategyCamera";
 import { CFollower } from "./Components/Follower";
@@ -29,7 +29,7 @@ import { CSSceneRegistry } from "./Scenes/SceneRegistry";
  * The engine's own module: the services game modules reach through
  * ModuleManager.Get().GetModuleChecked("Engine").
  */
-export default class CSEngineModule extends CSModule {
+export default class EngineModule extends Module {
 	/**
 	 * The scenes the game offers (the pause menu lists them; the first loads at
 	 * startup).
@@ -105,5 +105,7 @@ export default class CSEngineModule extends CSModule {
 	}
 }
 
-/** @deprecated Use CSEngineModule. */
-export { CSEngineModule as EngineModule };
+export { EngineModule };
+
+/** @deprecated Use EngineModule. */
+export { EngineModule as CSEngineModule };

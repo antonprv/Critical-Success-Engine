@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSDataAssets } from "../Engine/Data/DataAsset";
-import type CSEngineModule from "../Engine/EngineModule";
+import type EngineModule from "../Engine/EngineModule";
 import { CSModuleManager } from "../Engine/Modules/ModuleManager";
 import { InitEngine } from "../Engine/Modules/Plugins";
 import {
@@ -65,7 +65,7 @@ const started = CSTask.WhenAll(
 				+ `(${ storage.Problem })`,
 		);
 	}
-	return modules.GetModuleChecked<CSEngineModule>( "Engine" );
+	return modules.GetModuleChecked<EngineModule>( "Engine" );
 } );
 
 let runtime: CSGameLogicRuntime | null = null;

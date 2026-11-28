@@ -646,6 +646,8 @@ describe( "plugin dependency chains and the engine module", () => {
 		async () => {
 			const {
 				default: EngineModule,
+				EngineModule: NamedEngineModule,
+				CSEngineModule: LegacyEngineModule,
 			} = await import( "../Source/Engine/EngineModule" );
 			const manager = new CSModuleManager();
 			manager.Register(
@@ -659,6 +661,13 @@ describe( "plugin dependency chains and the engine module", () => {
 			const engine = await manager.LoadModuleChecked<
 				InstanceType<typeof EngineModule>
 			>( "Engine" );
+			expect( EngineModule.name ).toBe( "EngineModule" );
+			expect( NamedEngineModule ).toBe( EngineModule );
+			expect( LegacyEngineModule ).toBe( EngineModule );
+			const { Module: CurrentModule } = await import(
+				"../Source/Engine/Modules/ModuleManager",
+			);
+			expect( engine ).toBeInstanceOf( CurrentModule );
 			expect( engine.Scenes ).toBeDefined();
 			expect( manager.UnloadModule( "Engine" ) ).toBe( false );
 		},
