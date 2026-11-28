@@ -6,7 +6,7 @@ interface PreviewHost {
 }
 
 /** Rejects preview responses after the editor has changed projects. */
-export class EditorProjectPreview {
+export class CSEditorProjectPreview {
 	private _file: string | null = null;
 	private _version = 0;
 
@@ -27,3 +27,6 @@ export class EditorProjectPreview {
 		return url;
 	}
 }
+
+/** @deprecated Use CSEditorProjectPreview. */
+export { CSEditorProjectPreview as EditorProjectPreview };

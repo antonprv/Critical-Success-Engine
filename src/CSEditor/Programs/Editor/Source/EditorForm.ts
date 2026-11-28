@@ -47,7 +47,7 @@ import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLive
 import { ContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
-import { EditorProjectPreview } from "./EditorProjectPreview";
+import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { ProjectPluginState, type PluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
@@ -107,7 +107,7 @@ export class EditorForm extends CSProgramForm {
 	private readonly _poseRequests = new CSEditorLivePoseRequests(() => this._previewRun.State === "open");
 	private readonly _liveScene = new CSEditorLivePoseScene();
 	private _liveOverlay = false;
-	private readonly _projectPreview = new EditorProjectPreview();
+	private readonly _projectPreview = new CSEditorProjectPreview();
 	private _console = false;
 	private _consoleWeight = 0.24;
 	private readonly _consoleLines: string[] = [];
