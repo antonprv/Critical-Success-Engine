@@ -32,7 +32,7 @@ import {
  */
 export const TemplateToken = "TemplateProject";
 
-export interface RegisteredProject {
+export interface FRegisteredProject {
 	Name: string;
 	/** The project's .cseproject (absolute). */
 	File: string;
@@ -42,9 +42,9 @@ export interface RegisteredProject {
 	LastOpened: string;
 }
 
-export interface ProjectRegistry { Projects: RegisteredProject[]; }
+export interface FProjectRegistry { Projects: FRegisteredProject[]; }
 
-export interface TemplateInfo {
+export interface FTemplateInfo {
 	Name: string;
 	Title: string;
 	Description: string;
@@ -55,7 +55,7 @@ export interface TemplateInfo {
 	Directory: string;
 }
 
-export interface CreateProjectOptions {
+export interface FCreateProjectOptions {
 	TemplatesDirectory: string;
 	Template: string;
 	Name: string;
@@ -121,7 +121,7 @@ export function RegistryPath(
  * The registry; a missing file is an empty registry, a damaged one is an error
  * (never silently replaced).
  */
-export function ReadRegistry( registry: string ): ProjectRegistry {
+export function ReadRegistry( registry: string ): FProjectRegistry {
 	if ( !existsSync( registry ) ) {
 		return { Projects: [] };
 	}
@@ -152,7 +152,7 @@ export function ReadRegistry( registry: string ): ProjectRegistry {
 	};
 }
 
-function WriteRegistry( registry: string, contents: ProjectRegistry ): void {
+function WriteRegistry( registry: string, contents: FProjectRegistry ): void {
 	mkdirSync( dirname( registry ), { recursive: true } );
 	writeFileSync( registry, `${ JSON.stringify( contents, null, 2 ) }\n` );
 }
@@ -165,11 +165,11 @@ export function RegisterProject(
 	registry: string,
 	projectFile: string,
 	now = new Date(),
-): RegisteredProject {
+): FRegisteredProject {
 	const contents = ReadRegistry( registry );
 	const file = resolve( projectFile );
 	const project = ParseProject( readFileSync( file, "utf8" ) );
-	const entry: RegisteredProject = {
+	const entry: FRegisteredProject = {
 		Name: project.Name,
 		File: file,
 		Template: project.Template,
@@ -192,7 +192,7 @@ export function RegisterProject(
 export function FindProject(
 	registry: string,
 	nameOrFile: string,
-): RegisteredProject | undefined {
+): FRegisteredProject | undefined {
 	const file = resolve( nameOrFile );
 
 	return ReadRegistry( registry ).Projects
@@ -200,7 +200,7 @@ export function FindProject(
 }
 
 /** Every registered project, and whether its file is still there. */
-export function ListProjects( registry: string ): ( RegisteredProject
+export function ListProjects( registry: string ): ( FRegisteredProject
 	& { Exists: boolean; } )[] {
 	return ReadRegistry( registry ).Projects
 		.map( ( p ) => ( { ...p, Exists: existsSync( p.File ) } ) );
@@ -233,11 +233,11 @@ export function UnregisterProject(
  * The templates in a folder (each has a Template.json), by their Order, then
  * title.
  */
-export function ListTemplates( templatesDirectory: string ): TemplateInfo[] {
+export function ListTemplates( templatesDirectory: string ): FTemplateInfo[] {
 	if ( !existsSync( templatesDirectory ) ) {
 		return [];
 	}
-	const templates: TemplateInfo[] = [];
+	const templates: FTemplateInfo[] = [];
 
 	for ( const name of readdirSync( templatesDirectory ) ) {
 		const descriptor = join( templatesDirectory, name, "Template.json" );
@@ -425,7 +425,7 @@ export function SyncEngineProps(
  * A new project from a template, registered so the engine and the tools know
  * it.
  */
-export function CreateProject( options: CreateProjectOptions ): {
+export function CreateProject( options: FCreateProjectOptions ): {
 	Directory: string;
 	File: string;
 } {
@@ -467,3 +467,15 @@ export function CreateProject( options: CreateProjectOptions ): {
 }
 
 //#endregion
+
+/** @deprecated Use FRegisteredProject. */
+export type { FRegisteredProject as RegisteredProject };
+
+/** @deprecated Use FProjectRegistry. */
+export type { FProjectRegistry as ProjectRegistry };
+
+/** @deprecated Use FTemplateInfo. */
+export type { FTemplateInfo as TemplateInfo };
+
+/** @deprecated Use FCreateProjectOptions. */
+export type { FCreateProjectOptions as CreateProjectOptions };
