@@ -744,6 +744,9 @@ it( "preserves the module manager constructor and singleton", () => {
 } );
 
 it( "preserves legacy module base constructors", () => {
+	expect( Modules.Module.name ).toBe( "Module" );
+	expect( Modules.CSModule ).toBe( Modules.Module );
+	expect( Modules.GameModule.name ).toBe( "GameModule" );
 	expect( Modules.ModuleInterface ).toBe( Modules.CSModule );
 	expect( Modules.GameModule ).toBe( Modules.CSGameModule );
 	expect( Modules.CSGameModule.prototype ).toBeInstanceOf( Modules.CSModule );

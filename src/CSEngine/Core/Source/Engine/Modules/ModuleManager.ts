@@ -92,7 +92,7 @@ export const enum EModuleChangeReason {
 }
 
 /** IModuleInterface: override what the module needs. */
-export class CSModule {
+export class Module {
 	/** The module was loaded: register what it provides. */
 	public StartupModule(): void {
 		/* hook */
@@ -127,7 +127,7 @@ export class CSModule {
 }
 
 /** FDefaultGameModuleImpl: the base of game modules. */
-export class CSGameModule extends CSModule {
+export class GameModule extends Module {
 	public override IsGameModule(): boolean {
 		return true;
 	}
@@ -154,12 +154,12 @@ export interface FModuleDescriptor {
 	 * Fetches the module's code: `() => import("./MyModule")`, whose default
 	 * export is the module class.
 	 */
-	Load: () => Promise<{ default: new () => CSModule; }>;
+	Load: () => Promise<{ default: new () => Module; }>;
 }
 
 export interface FModuleStatus { Name: string; Type: EModuleType;
 	LoadingPhase: EModuleLoadingPhase; IsLoaded: boolean; }
-export interface FModuleLoadOutcome { Module: CSModule | null;
+export interface FModuleLoadOutcome { Module: Module | null;
 	Result: EModuleLoadResult; Reason: string; }
 export interface FModuleFailure { Name: string; Result: EModuleLoadResult;
 	Reason: string; }
@@ -210,7 +210,7 @@ export class CSModuleManager {
 
 	private readonly _descriptors = new Map<string, FModuleDescriptor>();
 
-	private readonly _loaded = new Map<string, CSModule>();
+	private readonly _loaded = new Map<string, Module>();
 
 	private readonly _loading = new Map<string, Promise<FModuleLoadOutcome>>();
 
@@ -246,7 +246,7 @@ export class CSModuleManager {
 		return this;
 	}
 
-	public get PrimaryGameModule(): CSModule | null {
+	public get PrimaryGameModule(): Module | null {
 		return this._primary === null ? null : this._loaded.get( this._primary )
 			?? null;
 	}
@@ -275,13 +275,13 @@ export class CSModuleManager {
 	}
 
 	/** The loaded module, or null (never loads: use LoadModule for that). */
-	public GetModule<T extends CSModule = CSModule>(
+	public GetModule<T extends Module = Module>(
 		name: string,
 	): T | null {
 		return ( this._loaded.get( name ) as T | undefined ) ?? null;
 	}
 
-	public GetModuleChecked<T extends CSModule = CSModule>(
+	public GetModuleChecked<T extends Module = Module>(
 		name: string,
 	): T {
 		const module = this.GetModule<T>( name );
@@ -292,14 +292,14 @@ export class CSModuleManager {
 		return module;
 	}
 
-	public async LoadModule<T extends CSModule = CSModule>(
+	public async LoadModule<T extends Module = Module>(
 		name: string,
 	): Promise<T | null> {
 		return ( await this.LoadModuleWithFailureReason( name ) ).Module as T
 			| null;
 	}
 
-	public async LoadModuleChecked<T extends CSModule = CSModule>(
+	public async LoadModuleChecked<T extends Module = Module>(
 		name: string,
 	): Promise<T> {
 		const outcome = await this.LoadModuleWithFailureReason( name );
@@ -422,7 +422,7 @@ export class CSModuleManager {
 		);
 	}
 
-	private ShutdownInternal( name: string, module: CSModule ): void {
+	private ShutdownInternal( name: string, module: Module ): void {
 		module.PreUnloadCallback();
 		module.ShutdownModule();
 		this._loaded.delete( name );
@@ -500,7 +500,7 @@ export class CSModuleManager {
 				);
 		}
 
-		let ModuleClass: new () => CSModule;
+		let ModuleClass: new () => Module;
 
 		try {
 			ModuleClass = ( await descriptor.Load() ).default;
@@ -580,8 +580,11 @@ export type { FModuleManagerEvents as ModuleManagerEvents };
 /** @deprecated Use CSModuleManager. */
 export { CSModuleManager as ModuleManager };
 
-/** @deprecated Use CSModule. */
-export { CSModule as ModuleInterface };
+/** @deprecated Use Module. */
+export { Module as ModuleInterface };
 
-/** @deprecated Use CSGameModule. */
-export { CSGameModule as GameModule };
+/** @deprecated Use GameModule. */
+export { GameModule as CSGameModule };
+
+/** @deprecated Use Module. */
+export { Module as CSModule };
