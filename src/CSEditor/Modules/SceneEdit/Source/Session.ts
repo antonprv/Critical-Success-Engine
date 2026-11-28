@@ -11,7 +11,7 @@ import { AssignLocalId, CSScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
 import { CSSceneTransformEdits } from "./SceneTransformEdits";
 import type { ViewportMark } from "./EditorViewport";
-import type { PreviewEdit } from "./PreviewGizmo";
+import type { FPreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
@@ -122,7 +122,7 @@ this._clipboard = new CSSceneClipboard(
 		return this._transforms.Move(name, x, z);
 	}
 
-	public EditPreview(edit: PreviewEdit): string {
+	public EditPreview(edit: FPreviewEdit): string {
 		return this._transforms.EditPreview(edit);
 	}
 
@@ -157,7 +157,7 @@ this._clipboard = new CSSceneClipboard(
 		return this._transforms.Reparent(name, parentName);
 	}
 
-	public EditWorldPreview(edit: PreviewEdit): string {
+	public EditWorldPreview(edit: FPreviewEdit): string {
 		return this._transforms.EditWorldPreview(edit);
 	}
 

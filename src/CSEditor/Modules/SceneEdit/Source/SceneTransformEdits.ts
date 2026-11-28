@@ -4,7 +4,7 @@
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { InspectorRow } from "./InspectorRows";
-import type { PreviewEdit } from "./PreviewGizmo";
+import type { FPreviewEdit } from "./PreviewGizmo";
 import type { HierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
 import type { TextEntity, TextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
@@ -45,12 +45,12 @@ export class CSSceneTransformEdits {
 	}
 
 	/** One gesture contributes one undo entry, regardless of pointer updates. */
-	public EditPreview(edit: PreviewEdit): string {
+	public EditPreview(edit: FPreviewEdit): string {
 		return this.ApplyTransformInternal(edit);
 	}
 
 	public ApplyInspectorTransform(fields: Readonly<Record<string, string>>): string {
-		const edit: PreviewEdit = { Name: this._entity()?.Name ?? "" };
+		const edit: FPreviewEdit = { Name: this._entity()?.Name ?? "" };
 		for (const axis of ["Position", "Rotation", "Size", "Scale"] as const) {
 			const rows = this._rows().filter((row) => row.Editable && row.Declared.startsWith(`Transform.${axis}/`));
 			if (rows.length !== 3 || !rows.some((row) => Object.hasOwn(fields, row.Declared))) continue;
@@ -70,11 +70,11 @@ export class CSSceneTransformEdits {
 		return this.ApplyTransformInternal(edit, true);
 	}
 
-	private ApplyTransformInternal(edit: PreviewEdit, inspector = false): string {
+	private ApplyTransformInternal(edit: FPreviewEdit, inspector = false): string {
 		const entity = this._entity();
 		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
-		const before: PreviewEdit = { Name: entity.Name };
-		const after: PreviewEdit = { Name: entity.Name };
+		const before: FPreviewEdit = { Name: entity.Name };
+		const after: FPreviewEdit = { Name: entity.Name };
 		if (edit.Position && edit.Position.length === 3 && edit.Position.every(Number.isFinite)
 			&& !sameTriple(entity.Position ?? EmptyPosition, edit.Position)) {
 			if (entity.Position) before.Position = [...entity.Position];
@@ -133,7 +133,7 @@ export class CSSceneTransformEdits {
 		return parent ? `${name} parented to ${parent.Name}` : `${name} moved to scene root`;
 	}
 
-	public EditWorldPreview(edit: PreviewEdit): string {
+	public EditWorldPreview(edit: FPreviewEdit): string {
 		const entity = this._scene.Entities.find((row) => row.Name === edit.Name);
 		if (!entity?.Parent) return this.EditPreview(edit);
 		const basis = SceneWorldPose(this._scene.Entities, this._scene.Entities.find((row) => row.Name === entity.Parent));

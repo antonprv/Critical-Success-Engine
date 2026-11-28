@@ -6,7 +6,7 @@ import type { CsPose, CsShape } from "../../../../CSEngine/Modules/Engine/CSRend
 import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
 import { DisposeEditorModel, EditorModelUrl } from "./EditorModel";
 import { CSViewportModelLoads } from "./ViewportModelLoads";
-import type { GizmoMode, PreviewControls, PreviewEdit } from "./PreviewGizmo";
+import type { FPreviewGizmoMode, IPreviewControls, FPreviewEdit } from "./PreviewGizmo";
 import type { SnapOptions } from "./PreviewSnapOptions";
 import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
@@ -100,7 +100,7 @@ export interface EditorView {
 	AnimationDuration?(name: string, clip: string): number | null;
 	/** Preview a loaded clip at a time in seconds. */
 	PoseAnimation?(name: string, clip: string, time: number): boolean;
-	Configure?(name: string, mode: GizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
+	Configure?(name: string, mode: FPreviewGizmoMode, local: boolean, snap?: boolean, options?: SnapOptions): void;
 	Background?(colors?: readonly [string, string, string]): void;
 	Frame?(selectionOnly: boolean): void;
 	Pick?(event: MouseEvent): string;
@@ -244,7 +244,7 @@ export async function MountEditorViewport(
 		cancelFrame?: (id: number) => void;
 		ratio?: () => number;
 	},
-	controls?: PreviewControls,
+	controls?: IPreviewControls,
 ): Promise<EditorView> {
 	const Gizmo = controls ? (await import("./PreviewGizmo")).CSPreviewGizmo : undefined;
 	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<ViewportRenderer> => {
@@ -357,7 +357,7 @@ export async function MountEditorViewport(
 	const pose = (mark: ViewportMark): CsPose => [mark.X, mark.Y, mark.Z, ...(mark.Rotation ?? [0, 0, 0, 1] as const)];
 	const colorOf = (mark: ViewportMark, index: number): [number, number, number] =>
 		mark.Color ?? Colors[index % Colors.length]!;
-	function showEdit(edit?: PreviewEdit): void {
+	function showEdit(edit?: FPreviewEdit): void {
 		const edited = edit && currentMarks.find((mark) => mark.Name === edit.Name);
 		const moved = new Set<string>();
 		if (edited && (edit.Position || edit.Rotation)) {

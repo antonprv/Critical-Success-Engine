@@ -10,12 +10,12 @@ import type { SnapOptions } from "./PreviewSnapOptions";
 type Triple = [number, number, number];
 type Rotation = [number, number, number, number];
 type TransformMode = "move" | "rotate" | "scale";
-export type GizmoMode = TransformMode | "select" | "freeflow";
-export interface PreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; Scale?: Triple; }
-export interface PreviewControls {
+export type FPreviewGizmoMode = TransformMode | "select" | "freeflow";
+export interface FPreviewEdit { Name: string; Position?: Triple; Rotation?: Rotation; Size?: Triple; Scale?: Triple; }
+export interface IPreviewControls {
 	Overlay: SVGSVGElement;
 	Select(name: string): void;
-	Commit(edit: PreviewEdit): void;
+	Commit(edit: FPreviewEdit): void;
 	Feedback?(message: string): void;
 	AnimationsChanged?(): void;
 }
@@ -52,15 +52,15 @@ export class CSPreviewGizmo {
 	private readonly _caster = new Raycaster();
 	private _marks: readonly ViewportMark[] = [];
 	private _selected = "";
-	private _mode: GizmoMode = "move";
+	private _mode: FPreviewGizmoMode = "move";
 	private _local = false;
 	private _snap = false;
 	private _snapOptions: SnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
 	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
-	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: PreviewEdit } | undefined;
-	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: PreviewEdit } | undefined;
+	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
+	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: FPreviewEdit } | undefined;
 
-	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: PreviewControls, private readonly _preview: (edit?: PreviewEdit) => void) {}
+	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: IPreviewControls, private readonly _preview: (edit?: FPreviewEdit) => void) {}
 
 	public Camera(pose: CsPose, fov = Math.PI / 3): void {
 		this._camera.position.set(pose[0], pose[1], pose[2]);
@@ -77,7 +77,7 @@ export class CSPreviewGizmo {
 		this.Cancel();
 	}
 
-	public Configure(name: string, mode: GizmoMode, local: boolean, snap = false, options?: SnapOptions): void {
+	public Configure(name: string, mode: FPreviewGizmoMode, local: boolean, snap = false, options?: SnapOptions): void {
 		const changed = name !== this._selected || mode !== this._mode || local !== this._local;
 		this._selected = name;
 		this._mode = mode;
@@ -394,7 +394,7 @@ export class CSPreviewGizmo {
 		return new Vector2(event.clientX - rect.left, event.clientY - rect.top);
 	}
 
-	private DrawInternal(edit?: PreviewEdit): void {
+	private DrawInternal(edit?: FPreviewEdit): void {
 		const overlay = this._controls.Overlay;
 		const index = this._marks.findIndex((item) => item.Name === this._selected);
 		const mark = this._marks[index];
@@ -469,3 +469,12 @@ export class CSPreviewGizmo {
 
 /** @deprecated Use CSPreviewGizmo. */
 export { CSPreviewGizmo as PreviewGizmo };
+
+/** @deprecated Use FPreviewGizmoMode. */
+export type { FPreviewGizmoMode as GizmoMode };
+
+/** @deprecated Use FPreviewEdit. */
+export type { FPreviewEdit as PreviewEdit };
+
+/** @deprecated Use IPreviewControls. */
+export type { IPreviewControls as PreviewControls };

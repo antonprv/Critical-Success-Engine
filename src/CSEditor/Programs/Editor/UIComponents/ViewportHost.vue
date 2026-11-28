@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
-import type { GizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import type { FPreviewGizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
 import { PhysicalCode, Pressed, ReadKeymap } from "../Source/EditorKeymap";
@@ -138,7 +138,7 @@ const ViewportHost = defineComponent({
 			const model = marks().find((mark) => mark.Name === props.selected)?.Model;
 			return JSON.stringify([props.selected, model?.RootUrl, model?.Filename]);
 		};
-		const configure = (): void => view?.Configure?.(props.selected, props.tool as GizmoMode, props.space === "local", props.snap, snapOptions.value);
+		const configure = (): void => view?.Configure?.(props.selected, props.tool as FPreviewGizmoMode, props.space === "local", props.snap, snapOptions.value);
 		const background = (): void => {
 			if (!view || !canvas.value) return;
 			if (!props.editorBackground) { view.Background?.(); return; }
@@ -278,7 +278,7 @@ const ViewportHost = defineComponent({
 					const map = ReadKeymap(props.keymap);
 					if (Pressed(map, "toggle-snap", event)) { event.preventDefault(); emit("toggleSnap"); return; }
 					if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-						const digits: Record<string, GizmoMode> = { Digit1: "select", Digit2: "move", Digit3: "rotate", Digit4: "scale", Digit5: "freeflow" };
+						const digits: Record<string, FPreviewGizmoMode> = { Digit1: "select", Digit2: "move", Digit3: "rotate", Digit4: "scale", Digit5: "freeflow" };
 						const named = (["select", "move", "rotate", "scale", "freeflow"] as const).find((id) => Pressed(map, id, event));
 						const tool = named ?? digits[code];
 						if (tool && (props.tool !== "freeflow" || code.startsWith("Digit"))) {

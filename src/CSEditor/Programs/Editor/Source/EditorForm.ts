@@ -33,7 +33,7 @@ import { EditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { TypeBody } from "../ProjectServe";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
-import type { PreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
+import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
 import type { SceneCommand } from "../UIComponents/SceneContextMenu";
 import { EditorSceneDocuments } from "./EditorSceneDocuments";
@@ -230,7 +230,7 @@ export class EditorForm extends CSProgramForm {
 		this.On("ViewportHost", "select", (name) => this.SelectEntity(String(name)));
 		this.On("ViewportHost", "transform", (payload) => {
 			if (this._liveOverlay) return;
-			this.EditPreview(JSON.parse(String(payload)) as PreviewEdit);
+			this.EditPreview(JSON.parse(String(payload)) as FPreviewEdit);
 		});
 		this.On("ViewportHost", "undo", () => this.Undo());
 		this.On("ViewportHost", "redo", () => this.Redo());
@@ -941,7 +941,7 @@ export class EditorForm extends CSProgramForm {
 		this.StatusInternal(name || "Selection cleared");
 	}
 
-	public EditPreview(edit: PreviewEdit): void {
+	public EditPreview(edit: FPreviewEdit): void {
 		this.StatusInternal(this._session.EditWorldPreview(edit));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();

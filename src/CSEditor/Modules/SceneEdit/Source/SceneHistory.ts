@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Json } from "../../Inspector/Source/Expose";
-import type { PreviewEdit } from "./PreviewGizmo";
+import type { FPreviewEdit } from "./PreviewGizmo";
 import type { TextComponent, TextEntity } from "./SceneText";
 
 export interface HierarchyPose { Position?: NonNullable<TextEntity["Position"]>; Rotation?: NonNullable<TextEntity["Rotation"]>; Parent?: string; }
@@ -18,7 +18,7 @@ function RemoveAdded(entity: TextEntity, component: TextComponent): boolean {
 	return false;
 }
 
-export type HistoryStep = { Kind: "preview"; Name: string; Before: PreviewEdit; After: PreviewEdit; } | { Kind: "parent"; Name: string; Before: HierarchyPose; After: HierarchyPose; } | {
+export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: HierarchyPose; After: HierarchyPose; } | {
 	Kind: "move";
 	Name: string;
 	X: number;
