@@ -13,7 +13,7 @@ import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 export const ScriptsWasmUrl = "/scripts-wasm/_framework/dotnet.js";
 
 /** What C# offers for the shared slots (CSharp/Bridge/SharedSlots.cs). */
-export interface SlotExports {
+export interface IScriptSlotExports {
 	SlotDepths(): number;
 	AreaAddress( way: number, depth: number, kind: number ): number;
 	AreaLength( way: number, depth: number, kind: number ): number;
@@ -22,7 +22,7 @@ export interface SlotExports {
 }
 
 /** What C# offers for hook runs without commands (ScriptExports). */
-export interface HookExports extends SlotExports {
+export interface IScriptHookExports extends IScriptSlotExports {
 	PosesAddress(): number;
 	PoseCapacity(): number;
 	GrowPoses( count: number ): void;
@@ -52,7 +52,7 @@ const PhaseWay = 2;
  */
 export function FastHookRuns(
 	heap: () => Uint8Array,
-	exports: Partial<HookExports>,
+	exports: Partial<IScriptHookExports>,
 ): FastHooks | null {
 	if ( !exports.RunHookFast ) {
 		return null;
@@ -60,7 +60,12 @@ export function FastHookRuns(
 	let view: Float64Array | null = null;
 	let moved = true;
 	let args: Float64Array | null = null;
-	const phase = SharedSlot( heap, exports as SlotExports, PhaseWay, 0 );
+	const phase = SharedSlot(
+		heap,
+		exports as IScriptSlotExports,
+		PhaseWay,
+		0,
+	);
 
 	return {
 		Poses(): Float64Array {
@@ -112,7 +117,7 @@ export function FastHookRuns(
 }
 
 /** What C# offers for the fast calls (CSharp/Bridge/SharedSlots.cs). */
-export interface FastExports {
+export interface IScriptFastExports {
 	FastAddress(): number;
 	FastLength(): number;
 	SlotDepths(): number;
@@ -120,7 +125,8 @@ export interface FastExports {
 	TakeError(): string;
 }
 
-interface ScriptExports extends SlotExports, FastExports, HookExports {
+interface IManagedScriptExports
+	extends IScriptSlotExports, IScriptFastExports, IScriptHookExports {
 	Start( assemblyName: string ): string;
 	CoordinateVersion?(): 1 | 2;
 	/** One phase in the phase slot; its version. */
@@ -133,7 +139,7 @@ interface ScriptExports extends SlotExports, FastExports, HookExports {
  */
 export function PhaseRuns(
 	heap: () => Uint8Array,
-	exports: SlotExports & { Run(): number; },
+	exports: IScriptSlotExports & { Run(): number; },
 ): ( commands: CSSlotWriter ) => FSlotAreas {
 	const phase = SharedSlot( heap, exports, PhaseWay, 0 );
 
@@ -157,7 +163,7 @@ const AreaKinds = { Numbers: 0, Chars: 1, Bytes: 2 } as const;
  */
 export function SharedSlotTransport(
 	heap: () => Uint8Array,
-	exports: SlotExports,
+	exports: IScriptSlotExports,
 ): SlotTransport {
 	const depths = exports.SlotDepths();
 	const slots = [ 0, 1 ].map( ( way ) => Array.from(
@@ -174,7 +180,7 @@ export function SharedSlotTransport(
 
 function SharedSlot(
 	heap: () => Uint8Array,
-	exports: SlotExports,
+	exports: IScriptSlotExports,
 	way: number,
 	depth: number,
 ): { Current(): SharedAreas; } {
@@ -228,7 +234,7 @@ function SharedSlot(
  */
 export function FastCalls(
 	heap: () => Uint8Array,
-	exports: Partial<FastExports>,
+	exports: Partial<IScriptFastExports>,
 ): FastTransport | null {
 	// a runtime built before the fast calls: the slots alone
 	if ( !exports.FastAddress ) {
@@ -271,7 +277,11 @@ interface DotnetBuilder {
 		localHeapViewU8(): Uint8Array;
 		setModuleImports( name: string, imports: object ): void;
 		getAssemblyExports( assembly: string ): Promise<
-			{ CSEngine: { Browser: { ScriptExports: ScriptExports; }; }; }
+			{
+				CSEngine: {
+					Browser: { ScriptExports: IManagedScriptExports; };
+				};
+			}
 		>;
 	}>;
 }
@@ -402,3 +412,12 @@ export interface FastServer {
 	ServeFast( depth: number ): number;
 	TakeError(): string;
 }
+
+/** @deprecated Use IScriptSlotExports. */
+export type { IScriptSlotExports as SlotExports };
+
+/** @deprecated Use IScriptHookExports. */
+export type { IScriptHookExports as HookExports };
+
+/** @deprecated Use IScriptFastExports. */
+export type { IScriptFastExports as FastExports };
