@@ -7,7 +7,7 @@ import { CSProjectCodeHost } from "../../../Modules/ContentBrowser/Source/Projec
 export { GraphicsPath, DefaultGraphics, ParseGraphicsPreferences as CheckGraphics, type FGraphicsPreferences } from "../../../../CSEngine/Core/Source/Engine/Projects/GraphicsPreferences";
 
 /** Keeps the original JSON object so fields owned by plugins survive editing. */
-export class PreferenceFile<T extends object> {
+export class CSPreferenceFile<T extends object> {
 	private _expected: string | undefined;
 	public constructor(public readonly Path: string, public Value: T, private readonly _check: (text: string) => unknown) {}
 	public async Load(): Promise<void> {
@@ -39,8 +39,8 @@ export class PreferenceFile<T extends object> {
 	}
 }
 
-export function InputFile(path: string): PreferenceFile<FInputManifest> {
-	return new PreferenceFile(path, { FileVersion: 1, Name: "Input", DefaultMap: "Default", ActionMaps: [{ Name: "Default", Actions: [] }] }, CheckInput);
+export function InputFile(path: string): CSPreferenceFile<FInputManifest> {
+	return new CSPreferenceFile(path, { FileVersion: 1, Name: "Input", DefaultMap: "Default", ActionMaps: [{ Name: "Default", Actions: [] }] }, CheckInput);
 }
 
 /** Rejects invalid authoring rather than silently accepting a normalized runtime copy. */
@@ -52,3 +52,6 @@ export function CheckInput(text: string): FInputManifest {
 	}
 	return manifest;
 }
+
+/** @deprecated Use CSPreferenceFile. */
+export { CSPreferenceFile as PreferenceFile };

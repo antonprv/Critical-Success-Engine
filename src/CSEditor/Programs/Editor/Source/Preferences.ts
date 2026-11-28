@@ -5,7 +5,7 @@ import { EDialogResult, EMessageBoxButtons, EMessageBoxResult, ParseLayout, type
 import { type FInputManifest } from "../../../../CSEngine/Core/Source/Engine/Input/InputActions";
 import editorText from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectText from "../Content/UI/ProjectPreferences.ui.json?raw";
-import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, PreferenceFile } from "./PreferencesData";
+import { CheckGraphics, DefaultGraphics, GraphicsPath, InputFile, CSPreferenceFile } from "./PreferencesData";
 import { FocusModal } from "./ModalFocus";
 import type { FPluginPreference } from "./ProjectPlugins";
 import type { IInputDraft } from "./InputMapsModel";
@@ -31,10 +31,10 @@ export class CSPreferences {
 	private _ready = false;
 	private _dirty = false;
 	private _loading = false;
-	private readonly _graphics = new PreferenceFile(GraphicsPath, { ...DefaultGraphics }, CheckGraphics);
-	private readonly _inputs = new Map<string, PreferenceFile<FInputManifest>>();
-	private readonly _mapSettings = new PreferenceFile<FMapSettings>(MapSettingsPath, { FileVersion: 1, LoadFirst: "" }, ParseMapSettings);
-	private readonly _maps: PreferenceFile<FMapDocument>[] = [];
+	private readonly _graphics = new CSPreferenceFile(GraphicsPath, { ...DefaultGraphics }, CheckGraphics);
+	private readonly _inputs = new Map<string, CSPreferenceFile<FInputManifest>>();
+	private readonly _mapSettings = new CSPreferenceFile<FMapSettings>(MapSettingsPath, { FileVersion: 1, LoadFirst: "" }, ParseMapSettings);
+	private readonly _maps: CSPreferenceFile<FMapDocument>[] = [];
 	private _changingMap = false;
 	private _projectTab = "General";
 	private readonly _events = new AbortController();
@@ -207,7 +207,7 @@ export class CSPreferences {
 		this.Document.On("ProjectPlugins", "toggle", (value) => { void this.TogglePluginInternal(String(value)); });
 		void this.LoadProjectInternal();
 	}
-	private SelectedMapInternal(): PreferenceFile<FMapDocument> | undefined {
+	private SelectedMapInternal(): CSPreferenceFile<FMapDocument> | undefined {
 		const [index] = this.Document.Controller<CSListViewController<{ text: string }>>("MapFiles").SelectedIndices;
 		return index === undefined ? undefined : this._maps[index];
 	}
@@ -221,7 +221,7 @@ export class CSPreferences {
 	}
 	private async LoadMapsInternal(paths: string[]): Promise<void> {
 		const maps = await Promise.all(paths.filter(IsMapPath).map(async (path) => {
-			const file = new PreferenceFile<FMapDocument>(path, {
+			const file = new CSPreferenceFile<FMapDocument>(path, {
 				version: 1, id: "", name: "", description: "", entities: [],
 			}, ReadMapDocument);
 			try { await file.Load(); return file; }

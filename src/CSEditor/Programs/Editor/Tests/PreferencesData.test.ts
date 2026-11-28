@@ -12,6 +12,12 @@ import KeymapPanel from "../UIComponents/KeymapPanel.vue";
 import editorPreferences from "../Content/UI/EditorPreferences.ui.json?raw";
 import projectPreferences from "../Content/UI/ProjectPreferences.ui.json?raw";
 
+it("uses the canonical preference file constructor", async () => {
+	const api = await import("../Source/PreferencesData");
+	expect(api.PreferenceFile).toBe(api.CSPreferenceFile);
+	expect(api.CSPreferenceFile.name).toBe("CSPreferenceFile");
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 it("loads both preference documents through the shared designer parser", () => {
