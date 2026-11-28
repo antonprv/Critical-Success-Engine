@@ -94,10 +94,12 @@
 		<CseAotProfileFile Condition="'$(CseNoSimd)' != 'true'">$(MSBuildThisFileDirectory)Profiling\aot.profile</CseAotProfileFile>
 		<!-- Without SIMD, Vector<T> runs .NET's managed code instead of SIMD instructions: other methods, its own profile. -->
 		<CseAotProfileFile Condition="'$(CseNoSimd)' == 'true'">$(MSBuildThisFileDirectory)Profiling\aot.nosimd.profile</CseAotProfileFile>
+		<CseFunctionalAotProfileFile Condition="'$(CseNoSimd)' != 'true'">$(MSBuildThisFileDirectory)Profiling\aot.functional.profile</CseFunctionalAotProfileFile>
+		<CseFunctionalAotProfileFile Condition="'$(CseNoSimd)' == 'true'">$(MSBuildThisFileDirectory)Profiling\aot.nosimd.functional.profile</CseFunctionalAotProfileFile>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)'=='Release' and '$(CseAotProfile)' != 'true'">
-		<WasmAotProfilePath>$(CseAotProfileFile)</WasmAotProfilePath>
+		<WasmAotProfilePath>$(CseAotProfileFile);$(CseFunctionalAotProfileFile)</WasmAotProfilePath>
 	</PropertyGroup>
 
 	<!-- dotnet publish -c Release -p:CseAotProfile=true : interpreted build with the AOT profiler, used to record the profile. -->
@@ -107,20 +109,20 @@
 		<DefineConstants>$(DefineConstants);CSE_AOT_PROFILE</DefineConstants>
 	</PropertyGroup>
 
-	<!-- The SDK's AOT up-to-date check compares assemblies with their .bc outputs only and ignores the profile, so a new
-	     profile would silently be skipped. Drop the bitcode whenever aot.profile is newer than the last AOT run. -->
+	<!-- The SDK's AOT up-to-date check ignores profile timestamps. Invalidate bitcode when either input changes. -->
 	<Target Name="CseInvalidateAotOnProfileChange" BeforeTargets="_WasmAotCompileApp"
 			Condition="'$(RunAOTCompilation)' == 'true' and Exists('$(CseAotProfileFile)')"
-			Inputs="$(CseAotProfileFile)" Outputs="$(_WasmIntermediateOutputPath)cse-aot-profile.stamp">
+			Inputs="$(WasmAotProfilePath)" Outputs="$(_WasmIntermediateOutputPath)cse-aot-profiles.stamp">
 		<ItemGroup>
 			<_CseStaleAotBitcode Include="$(_WasmIntermediateOutputPath)*.dll.bc" />
 		</ItemGroup>
 		<Delete Files="@(_CseStaleAotBitcode)" />
-		<Touch Files="$(_WasmIntermediateOutputPath)cse-aot-profile.stamp" AlwaysCreate="true" />
+		<Touch Files="$(_WasmIntermediateOutputPath)cse-aot-profiles.stamp" AlwaysCreate="true" />
 	</Target>
 
-	<Target Name="CseRequireAotProfile" BeforeTargets="Build" Condition="'$(RunAOTCompilation)' == 'true' and !Exists('$(CseAotProfileFile)')">
-		<Error Text="AOT-сборка без профиля: $(CseAotProfileFile) не найден. Без него CSPhysics падает в рантайме на первом Step. Запишите профиль: src/CSEngine/Physics/Bridge/Profiling/record-aot-profile.sh" />
+	<Target Name="CseRequireAotProfile" BeforeTargets="Build" Condition="'$(RunAOTCompilation)' == 'true'">
+		<Error Condition="!Exists('$(CseAotProfileFile)')" Text="Missing AOT profile $(CseAotProfileFile). Run Profiling/record-aot-profile.sh." />
+		<Error Condition="!Exists('$(CseFunctionalAotProfileFile)')" Text="Missing functional AOT profile $(CseFunctionalAotProfileFile). Run Profiling/record-aot-profile.sh --functional-only." />
 	</Target>
 
 	<ItemGroup>

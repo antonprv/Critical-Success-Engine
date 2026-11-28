@@ -7,7 +7,10 @@
 import fs from "node:fs";
 import { loadBridge, runFeatureScenario, runBenchmark, runStirredBenchmark, runChunkBenchmark, runDenseMeshScenario, runCapacityScenario, runMeshSweepScenario } from "./scenario.mjs";
 
-const [bundle, output] = process.argv.slice(2);
+const [bundle, output, mode] = process.argv.slice(2);
+if (!bundle || !output || (mode !== undefined && mode !== "--functional-only")) {
+	throw new Error("Usage: node record-aot-profile.mjs <AppBundle> <output> [--functional-only]");
+}
 const P = await loadBridge(bundle, {
 	aotProfilerOptions: {
 		writeAt: "Physics.Wasm.PhysicsBridge::StopAotProfile",
@@ -21,12 +24,15 @@ runDenseMeshScenario(P);
 runCapacityScenario(P);
 const failed = checks.filter(c => !c.ok);
 for (const c of failed) console.error(`FAIL ${c.name} ${c.info}`);
-// A big pile fills every SIMD lane and splits constraints over many solver batches - paths the small scene misses.
-runBenchmark(P, 2000, 60);
-// The perf stand's physics-2000 (a kinematic paddle stirring balls, the continuous pass busy) and sdf-digging's chunk
-// rebuilds: their hot paths compiled, not interpreted.
-runStirredBenchmark(P, true, 60);
-runChunkBenchmark(P, 16, 20);
+if (failed.length > 0) process.exit(1);
+
+if (mode !== "--functional-only") {
+	// A big pile fills SIMD lanes and splits constraints over solver batches the small scene misses.
+	runBenchmark(P, 2000, 60);
+	// The stirred balls and chunk rebuilds exercise additional CCD and mesh paths.
+	runStirredBenchmark(P, true, 60);
+	runChunkBenchmark(P, 16, 20);
+}
 
 P.StopAotProfile();
 const profile = Uint8Array.from(P.GetAotProfile());
@@ -36,4 +42,3 @@ if (profile.length === 0) {
 }
 fs.writeFileSync(output, profile);
 console.log(`AOT profile: ${output} (${profile.length} bytes), scenario checks failed: ${failed.length}`);
-process.exit(failed.length ? 1 : 0);

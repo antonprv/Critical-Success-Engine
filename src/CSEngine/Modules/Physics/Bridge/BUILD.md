@@ -51,9 +51,10 @@ without the Z-up export use Y-up in this compatibility mode.
 
 ## AOT profile
 
-The Release publish is AOT-compiled from `Profiling/aot.profile`. Without it the AOT build crashes on the first
-`Step()`, so the build refuses to run. After changing physics code, re-record the profile with
-`Profiling/record-aot-profile.sh`, and smoke-test or benchmark any build with `Profiling/check-physics.sh`. Both are
+The Release publish uses the base and functional profiles for the selected SIMD mode. Without the profiles an AOT
+build can crash on the first `Step()`, so the build refuses to run. After changing physics code, use
+`Profiling/record-aot-profile.sh` to refresh the base profiles, or pass `--functional-only` to refresh the functional
+profiles without running the timed workloads. Check the published build with `Profiling/check-physics.sh`. Both scripts are
 explained in `Profiling/README.md`.
 
 ## Hosts without WebAssembly SIMD
@@ -71,7 +72,7 @@ dotnet publish Bridge.csproj -c Release -p:CseNoSimd=true   # -> Binaries/Physic
 `obj/nosimd`, `bin/nosimd`). Without SIMD .NET runs `Vector<T>` as generic per-element code; in this build the wide math
 of CSPhysics (`FMathWide`: Max/Min/Abs/Floor/Sqrt, `MathHelper` Sin/Cos/Acos/reciprocals) goes through FastMath per
 lane instead (the `*Precise` functions: full float precision, no runtime math calls). It has its own AOT profile
-(`Profiling/aot.nosimd.profile`, recorded by the same script).
+pair (`Profiling/aot.nosimd.profile` and `Profiling/aot.nosimd.functional.profile`, recorded by the same script).
 
 `PhysicsWasmLoader.ts` checks SIMD with the very bytes `dotnet.js` validates and loads `/physics-wasm-nosimd/` when it
 is missing; `PhysicsWasmPlugin.ts` serves and copies both folders (`PHYSICS_WASM_NOSIMD_DIR` overrides the fallback's).

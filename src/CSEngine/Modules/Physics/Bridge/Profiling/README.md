@@ -1,6 +1,6 @@
 # Profile-guided AOT for PhysicsBridge
 
-The Release build of PhysicsBridge is AOT-compiled **from a profile** (`aot.profile` in this folder). Without it the
+The Release build of PhysicsBridge uses the base and functional AOT profiles for its SIMD mode. Without profiles the
 AOT build compiles fine but crashes on the first `Step()`:
 
 ```
@@ -37,14 +37,18 @@ case below must pass on the actual published runtime.
 src/CSEngine/Modules/Physics/Bridge/Profiling/record-aot-profile.sh
 ```
 
+Pass `--functional-only` to refresh `aot.functional.profile` and `aot.nosimd.functional.profile` using the feature,
+mesh sweep, dense mesh and capacity scenarios. This mode skips the timed workloads and retains both base profiles.
+Use the full recorder when those workloads need to cover newly changed code.
+
 The script:
 1. builds the interpreted profiling variant (`dotnet publish -c Release -p:CseAotProfile=true`: AOT profiler on,
    `AotProfiling.cs` compiled in);
 2. runs `scenario.mjs` on it in Node, writes `aot.profile`;
-3. rebuilds the normal Release bundle with the new profile. `Bridge.csproj` drops the stale AOT bitcode when
-   `aot.profile` changes, because the SDK's own up-to-date check ignores it.
+3. rebuilds the normal Release bundle with both inputs. `Bridge.csproj` drops stale AOT bitcode when either input
+   changes because the SDK's own up-to-date check ignores the profiles.
 
-Commit `aot.profile` together with the code change.
+Commit the refreshed profiles together with the code change.
 
 `scenario.mjs` is the whole coverage: every shape on the ground, on a mesh and on every other shape, a 2000-body pile,
 triggers, CCD, kinematics, sleep/wake, all sweeps, character moves, removal. If you add a PhysicsBridge feature, add it
