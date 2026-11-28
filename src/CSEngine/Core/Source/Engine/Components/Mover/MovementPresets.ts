@@ -7,7 +7,7 @@ import {
 	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
 	HybridAirControlTrait, HybridGroundTrait,
 	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
-	RealisticGroundAccelTrait, SmoothStopTrait, StrafeAirControlTrait,
+	RealisticGroundAccelTrait, SmoothStopTrait, CSStrafeAirControlTrait,
 } from "./Traits/Traits";
 import {
 	Doom3Constants, EMovementPreset, type IMovementPreset,
@@ -87,7 +87,7 @@ class CSQuakeStrafeDoom2016Preset implements IMovementPreset {
 			// ground accel, PM_ACCELERATE curve
 			new CSDoom3GroundAccelTrait(),
 			// air: Quake strafe mechanic + Doom3 curve + generous cap
-			new StrafeAirControlTrait(),
+			new CSStrafeAirControlTrait(),
 		];
 	}
 

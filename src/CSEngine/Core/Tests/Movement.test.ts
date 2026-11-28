@@ -645,7 +645,7 @@ describe( "movement presets", () => {
 					"CSJumpTrait",
 					"CSDoom3FrictionTrait",
 					"CSDoom3GroundAccelTrait",
-					"StrafeAirControlTrait",
+					"CSStrafeAirControlTrait",
 				],
 			);
 		expect( names( EMovementPreset.Realistic ) )
@@ -854,4 +854,11 @@ it( "preserves the legacy doom 3 ground accel trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.Doom3GroundAccelTrait ).toBe( api.CSDoom3GroundAccelTrait );
+} );
+
+it( "preserves the legacy strafe air control trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.StrafeAirControlTrait ).toBe( api.CSStrafeAirControlTrait );
 } );

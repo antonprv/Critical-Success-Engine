@@ -311,7 +311,7 @@ export class CSDoom3GroundAccelTrait extends CSMovementTrait {
 	}
 }
 
-export class StrafeAirControlTrait extends CSMovementTrait {
+export class CSStrafeAirControlTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -517,5 +517,10 @@ export { CSDoom3JumpTrait as Doom3JumpTrait };
  * Legacy constructor name. Same function as {@link CSDoom3GroundAccelTrait}.
  */
 export { CSDoom3GroundAccelTrait as Doom3GroundAccelTrait };
+
+/**
+ * Legacy constructor name. Same function as {@link CSStrafeAirControlTrait}.
+ */
+export { CSStrafeAirControlTrait as StrafeAirControlTrait };
 
 //#endregion
