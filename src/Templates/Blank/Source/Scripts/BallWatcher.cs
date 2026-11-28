@@ -26,7 +26,7 @@ public sealed class BallWatcher : Component
 		Engine.Ui.SetHud( HudKey, $"Ball height: {height:0.0} m" );
 	}
 
-	public override void OnCollisionEnter( Entity other )
+	public override void OnCollisionEnter( CSEntity other )
 	{
 		if ( other.Name != "Ground" )
 		{

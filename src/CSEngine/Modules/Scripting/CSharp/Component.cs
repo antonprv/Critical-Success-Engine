@@ -21,7 +21,7 @@ namespace CSEngine
 	public abstract class Component
 	{
 		/// <summary>The entity it is on (set before Awake).</summary>
-		public Entity Entity { get; internal set; } = null!;
+		public CSEntity Entity { get; internal set; } = null!;
 
 		/// <summary>Disabled components get no per-frame or per-step hooks (Awake, Start, OnDestroy still run).</summary>
 		public bool Enabled { get; set; } = true;
@@ -61,19 +61,19 @@ namespace CSEngine
 		{
 		}
 
-		public virtual void OnCollisionEnter( Entity other )
+		public virtual void OnCollisionEnter( CSEntity other )
 		{
 		}
 
-		public virtual void OnCollisionExit( Entity other )
+		public virtual void OnCollisionExit( CSEntity other )
 		{
 		}
 
-		public virtual void OnTriggerEnter( Entity other )
+		public virtual void OnTriggerEnter( CSEntity other )
 		{
 		}
 
-		public virtual void OnTriggerExit( Entity other )
+		public virtual void OnTriggerExit( CSEntity other )
 		{
 		}
 

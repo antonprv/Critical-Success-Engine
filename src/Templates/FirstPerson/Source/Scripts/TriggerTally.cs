@@ -14,7 +14,7 @@ public sealed class TriggerTally : Component
 
 	public override void Start() => ShowInternal();
 
-	public override void OnTriggerEnter( Entity other )
+	public override void OnTriggerEnter( CSEntity other )
 	{
 		_entries++;
 		ShowInternal();

@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -10,11 +11,11 @@ namespace CSEngine
 	/// An entity as C# sees it: its id and name, its transform (kept in step with the TypeScript one around every phase)
 	/// and its C# components. The others it meets (in collisions and triggers) come with their id and name.
 	/// </summary>
-	public sealed class Entity
+	public class CSEntity
 	{
 		internal readonly List<Component> Components = new();
 
-		internal Entity( ScriptEngine engine, int id, string name )
+		internal CSEntity( ScriptEngine engine, int id, string name )
 		{
 			Engine = engine;
 			Id = id;
@@ -47,6 +48,15 @@ namespace CSEngine
 		public void Destroy() => Engine.Results.DestroyedEntities.Add( Id );
 
 		public override string ToString() => $"{Name} #{Id}";
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSEntity"/>.</summary>
+	[Obsolete( "Use CSEntity." )]
+	public sealed class Entity : CSEntity
+	{
+		internal Entity( ScriptEngine engine, int id, string name ) : base( engine, id, name )
+		{
+		}
 	}
 
 	/// <summary>Position and rotation of an entity; what a component changes goes back to the engine after the phase.</summary>
@@ -90,7 +100,7 @@ namespace CSEngine
 	public sealed class World
 	{
 		private readonly ScriptEngine _engine;
-		internal readonly Dictionary<int, Entity> Entities = new();
+		internal readonly Dictionary<int, CSEntity> Entities = new();
 
 		internal World( ScriptEngine engine )
 		{
@@ -98,9 +108,9 @@ namespace CSEngine
 		}
 
 		/// <summary>The entity with this name, or null.</summary>
-		public Entity? Find( string name )
+		public CSEntity? Find( string name )
 		{
-			foreach ( Entity entity in Entities.Values )
+			foreach ( CSEntity entity in Entities.Values )
 			{
 				if ( entity.Name == name )
 				{
@@ -111,13 +121,13 @@ namespace CSEngine
 		}
 
 		/// <summary>The entity with this id, or null.</summary>
-		public Entity? Get( int id ) => Entities.GetValueOrDefault( id );
+		public CSEntity? Get( int id ) => Entities.GetValueOrDefault( id );
 
-		internal Entity Get( int id, string name )
+		internal CSEntity Get( int id, string name )
 		{
-			if ( !Entities.TryGetValue( id, out Entity? entity ) )
+			if ( !Entities.TryGetValue( id, out CSEntity? entity ) )
 			{
-				entity = new Entity( _engine, id, name );
+				entity = new CSEntity( _engine, id, name );
 				Entities[ id ] = entity;
 			}
 			entity.Name = name;

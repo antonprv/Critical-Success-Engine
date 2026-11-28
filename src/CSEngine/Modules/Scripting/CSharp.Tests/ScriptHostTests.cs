@@ -39,13 +39,13 @@ namespace CSEngine.Scripting.Tests
 
 		public override void OnUIUpdate( float dt ) => Engine.Ui.SetHud( "spin", $"{Transform.Position.X}" );
 
-		public override void OnTriggerEnter( Entity other ) => Calls.Add( $"TriggerEnter {other.Name}" );
+		public override void OnTriggerEnter( CSEntity other ) => Calls.Add( $"TriggerEnter {other.Name}" );
 
-		public override void OnTriggerExit( Entity other ) => Calls.Add( $"TriggerExit {other.Name}" );
+		public override void OnTriggerExit( CSEntity other ) => Calls.Add( $"TriggerExit {other.Name}" );
 
-		public override void OnCollisionEnter( Entity other ) => Calls.Add( $"CollisionEnter {other.Id}" );
+		public override void OnCollisionEnter( CSEntity other ) => Calls.Add( $"CollisionEnter {other.Id}" );
 
-		public override void OnCollisionExit( Entity other ) => Calls.Add( $"CollisionExit {other.Id}" );
+		public override void OnCollisionExit( CSEntity other ) => Calls.Add( $"CollisionExit {other.Id}" );
 
 		public override void OnEnable() => Calls.Add( "Enable" );
 
@@ -60,7 +60,7 @@ namespace CSEngine.Scripting.Tests
 
 		public override void Start() => Engine.Stream.Subscribe<Coin>( "Coin.Collected", coin => Collected += coin.Value );
 
-		public override void OnTriggerEnter( Entity other )
+		public override void OnTriggerEnter( CSEntity other )
 		{
 			Engine.Stream.Publish( "Coin.Collected", new Coin( 5, other.Name ) );
 			Engine.Ui.Toast( $"Collected {other.Name}" );

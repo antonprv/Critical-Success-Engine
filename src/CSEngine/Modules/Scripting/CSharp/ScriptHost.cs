@@ -73,7 +73,7 @@ namespace CSEngine
 			{
 				return known;
 			}
-			if ( entity != CSScriptBridge.NoEntity && Engine.World.Get( entity ) is Entity found )
+			if ( entity != CSScriptBridge.NoEntity && Engine.World.Get( entity ) is CSEntity found )
 			{
 				foreach ( Component component in found.Components )
 				{
@@ -102,7 +102,7 @@ namespace CSEngine
 				ExecuteInternal( ref reader );
 			}
 			Engine.Stream.Flush();
-			foreach ( Entity entity in Engine.World.Entities.Values )
+			foreach ( CSEntity entity in Engine.World.Entities.Values )
 			{
 				if ( entity.Transform.Changed )
 				{
@@ -140,7 +140,7 @@ namespace CSEngine
 			bool moved = !ReferenceEquals( poses, Bridge.Slots.Poses );
 			poses = Bridge.Slots.Poses;
 			int changed = 0;
-			foreach ( Entity entity in Engine.World.Entities.Values )
+			foreach ( CSEntity entity in Engine.World.Entities.Values )
 			{
 				if ( !entity.Transform.Changed )
 				{
@@ -211,7 +211,7 @@ namespace CSEngine
 				int listener = reader.Int();
 				OverlapEvent kind = (OverlapEvent)reader.Int();
 				int otherId = reader.Int();
-				Entity other = Engine.World.Get( otherId, reader.String() );
+				CSEntity other = Engine.World.Get( otherId, reader.String() );
 				WithInternal( listener, component =>
 				{
 					switch ( kind )
@@ -305,7 +305,7 @@ namespace CSEngine
 				Engine.Results.Errors.Add( (id, $"There is no C# component \"{className}\" (a public, non-abstract Component with a parameterless constructor)") );
 				return;
 			}
-			Entity entity = Engine.World.Get( entityId, entityName );
+			CSEntity entity = Engine.World.Get( entityId, entityName );
 			Component component = (Component)Activator.CreateInstance( type )!;
 			component.Entity = entity;
 			GuardInternal( id, () =>

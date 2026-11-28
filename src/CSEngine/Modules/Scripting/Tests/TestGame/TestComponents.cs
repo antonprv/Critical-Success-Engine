@@ -30,7 +30,7 @@ public sealed class Mover : Component
 		}
 	}
 
-	public override void OnTriggerEnter( Entity other ) => Engine.Ui.Toast( $"{Entity.Name} entered {other.Name}" );
+	public override void OnTriggerEnter( CSEntity other ) => Engine.Ui.Toast( $"{Entity.Name} entered {other.Name}" );
 
 	public override void OnUIUpdate( float dt ) => Engine.Ui.SetHud( "x", $"{Transform.Position.X:0.00}" );
 }
@@ -49,7 +49,7 @@ public sealed class Faulty : Component
 /// <summary>Destroys its entity when it hits something.</summary>
 public sealed class Fragile : Component
 {
-	public override void OnCollisionEnter( Entity other ) => Entity.Destroy();
+	public override void OnCollisionEnter( CSEntity other ) => Entity.Destroy();
 
 	public override void OnDestroy() => Engine.Log.Warning( $"{Entity.Name} broke" );
 }
