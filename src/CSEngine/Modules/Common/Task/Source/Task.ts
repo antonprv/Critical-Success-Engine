@@ -30,7 +30,7 @@ export class CSOperationCanceledError extends Error {
 	}
 }
 
-type Continuation<T> = ( task: CSTask<T> ) => void;
+type TTaskContinuation<T> = ( task: CSTask<T> ) => void;
 
 function IsThenable( value: unknown ): value is PromiseLike<unknown> {
 	return value !== null
@@ -46,9 +46,9 @@ export class CSTask<T = void> implements Promise<T> {
 	private _error: unknown = undefined;
 
 	// the first continuation needs no array (most tasks have one)
-	private _first: Continuation<T> | null = null;
+	private _first: TTaskContinuation<T> | null = null;
 
-	private _rest: Continuation<T>[] | null = null;
+	private _rest: TTaskContinuation<T>[] | null = null;
 
 	public get [Symbol.toStringTag](): string {
 		return "Task";
@@ -85,7 +85,7 @@ export class CSTask<T = void> implements Promise<T> {
 	 * Runs `continuation` when it completes (now, if it has): synchronously,
 	 * with the task.
 	 */
-	public OnCompleted( continuation: Continuation<T> ): void {
+	public OnCompleted( continuation: TTaskContinuation<T> ): void {
 		if ( this._status !== ETaskStatus.Pending ) {
 			continuation( this );
 		}
@@ -342,9 +342,12 @@ export class CSTask<T = void> implements Promise<T> {
 }
 
 /** Something to stop: a registration. Disposing twice is harmless. */
-export interface Disposable {
+export interface ITaskCancellationRegistration {
 	Dispose(): void;
 }
+
+/** @deprecated Use ITaskCancellationRegistration. */
+export type { ITaskCancellationRegistration as Disposable };
 
 /**
  * Asks an operation to stop; it says whether it was asked, and runs what
@@ -372,7 +375,7 @@ export class CSCancellationToken {
 	 * Runs `callback` when it is canceled (now, if it is); Dispose to stop
 	 * listening.
 	 */
-	public Register( callback: () => void ): Disposable {
+	public Register( callback: () => void ): ITaskCancellationRegistration {
 		if ( this._canceled ) {
 			callback();
 			return { Dispose: () => {
@@ -416,7 +419,7 @@ export class CSCancellationTokenSource {
 export class CSTaskCompletionSource<T = void> {
 	public readonly Task = new CSTask<T>();
 
-	private readonly _registration: Disposable | null = null;
+	private readonly _registration: ITaskCancellationRegistration | null = null;
 
 	/**
 	 * A token that, when canceled, cancels the task (if it is still pending).
@@ -459,7 +462,7 @@ export class CSTaskCompletionSource<T = void> {
 	}
 }
 
-interface Waiter {
+interface FTaskWaiter {
 	Frame: number;
 	Time: number;
 	Source: CSTaskCompletionSource;
@@ -477,7 +480,7 @@ export class CSPlayerLoop {
 
 	private _time = 0;
 
-	private _waiters: Waiter[] = [];
+	private _waiters: FTaskWaiter[] = [];
 
 	/** Frames ticked so far. */
 	public get Frame(): number {
