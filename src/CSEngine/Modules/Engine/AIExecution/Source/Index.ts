@@ -1,6 +1,6 @@
 import type { FactSnapshot } from "../../AIFacts/Source/Index.ts";
 
-export interface ActionContext {
+export interface FActionContext {
 	readonly ActorId: string;
 	readonly GoalRevision: number;
 	readonly Facts: FactSnapshot;
@@ -8,7 +8,7 @@ export interface ActionContext {
 }
 
 /** Providers observe cancellation at safe points and own their cleanup. */
-export type ActionProvider = ( context: ActionContext ) => void | Promise<void>;
+export type ActionProvider = ( context: FActionContext ) => void | Promise<void>;
 
 /** Resolves project actions by stable ID for scripts and planners. */
 export class CSActionRegistry {
@@ -21,7 +21,7 @@ export class CSActionRegistry {
 		this.providers.set( id, provider );
 	}
 
-	public async Execute( id: string, context: ActionContext ): Promise<void> {
+	public async Execute( id: string, context: FActionContext ): Promise<void> {
 		context.Signal.throwIfAborted();
 		const provider = this.providers.get( id );
 
@@ -34,3 +34,6 @@ export class CSActionRegistry {
 
 /** Legacy constructor name. Same function as {@link CSActionRegistry}. */
 export { CSActionRegistry as ActionRegistry };
+
+/** @deprecated Use FActionContext. */
+export type { FActionContext as ActionContext };
