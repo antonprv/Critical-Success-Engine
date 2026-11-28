@@ -43,7 +43,7 @@ namespace CSEngine.Bridge
 		/// </summary>
 		public static void Register<TContract>( string name, Func<RemoteTarget, TContract> proxy, Dispatcher<TContract> dispatch, FastDispatcher<TContract>? fast = null ) where TContract : class
 		{
-			FastDispatcher<object>? fastObject = fast is null
+			FBridgeFastDispatch? fastObject = fast is null
 				? null
 				: ( object target, int method, ReadOnlySpan<double> args, out double result ) => fast( (TContract)target, method, args, out result );
 			CSBridgeContract contract = new( name, typeof( TContract ), target => proxy( target ),
@@ -81,9 +81,15 @@ namespace CSEngine.Bridge
 			?? throw new BridgeException( $"{type.Name} is not a contract both languages know: declare it in a .contract file" );
 	}
 
+	internal delegate void FBridgeDispatch(
+		object target, int method, ref SlotReader args, SlotWriter result );
+
+	internal delegate bool FBridgeFastDispatch(
+		object target, int method, ReadOnlySpan<double> args, out double result );
+
 	internal sealed class CSBridgeContract
 	{
-		public CSBridgeContract( string name, Type type, Func<RemoteTarget, object> proxy, Dispatcher<object> dispatch, FastDispatcher<object>? fast )
+		public CSBridgeContract( string name, Type type, Func<RemoteTarget, object> proxy, FBridgeDispatch dispatch, FBridgeFastDispatch? fast )
 		{
 			Name = name;
 			Id = Contracts.IdOf( name );
@@ -97,13 +103,13 @@ namespace CSEngine.Bridge
 
 		public int Id { get; }
 
-		public FastDispatcher<object>? Fast { get; }
+		public FBridgeFastDispatch? Fast { get; }
 
 		public Type Type { get; }
 
 		public Func<RemoteTarget, object> Proxy { get; }
 
-		public Dispatcher<object> Dispatch { get; }
+		public FBridgeDispatch Dispatch { get; }
 	}
 
 	/// <summary>What a generated proxy calls through: a contract on the TypeScript side (of an entity, or the game's).</summary>
