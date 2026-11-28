@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { CSEntityPool } from "../Source/Engine/Core/EntityPool";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import {
 	FixedCamera,
@@ -35,7 +35,7 @@ describe( "Native PerfSuite motion", () => {
 				+ "native live vector",
 			() => {
 				const props = JSON.parse(
-					JSON.stringify( { Velocity: new Vec3( 2, 3, 5 ) } ),
+					JSON.stringify( { Velocity: new FVec3( 2, 3, 5 ) } ),
 				);
 				const source = {
 					id: "s",
@@ -57,7 +57,7 @@ describe( "Native PerfSuite motion", () => {
 						ready.entities[0]!,
 					),
 					launch = ball.RequireComponent( Launch );
-				expect( launch.Velocity ).toBeInstanceOf( Vec3 );
+				expect( launch.Velocity ).toBeInstanceOf( FVec3 );
 				expect( launch.Velocity.ToTuple() )
 					.toEqual(
 						coordinateVersion === 1 ? [2, -5, 3] : [2, 3, 5],
@@ -77,7 +77,7 @@ describe( "Native PerfSuite motion", () => {
 						},
 					);
 				const retained = launch.Velocity,
-					input = new Vec3( 7, 11, 13 );
+					input = new FVec3( 7, 11, 13 );
 				launch.Velocity = input;input.X = 99;
 				expect( launch.Velocity ).toBe( retained );
 				expect( retained.ToTuple() ).toEqual( [7, 11, 13] );
@@ -143,8 +143,8 @@ describe( "Native PerfSuite motion", () => {
 					{ MaxSize: 1 },
 				);
 			const first = pool.Acquire(
-				new Vec3( 2, 3, 5 ),
-				e => e.RequireComponent( Launch ).Velocity = new Vec3(
+				new FVec3( 2, 3, 5 ),
+				e => e.RequireComponent( Launch ).Velocity = new FVec3(
 					2,
 					3,
 					5,
@@ -156,8 +156,8 @@ describe( "Native PerfSuite motion", () => {
 				);
 			pool.Release( first );
 			const again = pool.Acquire(
-				new Vec3( 7, 11, 13 ),
-				e => e.RequireComponent( Launch ).Velocity = new Vec3(
+				new FVec3( 7, 11, 13 ),
+				e => e.RequireComponent( Launch ).Velocity = new FVec3(
 					-7,
 					11,
 					13,
@@ -172,7 +172,7 @@ describe( "Native PerfSuite motion", () => {
 			expect( again.Active ).toBe( true );
 			again.RequireComponent( Launch ).Update( .06 );
 			expect( again.Active ).toBe( false );
-			pool.Acquire( new Vec3() );
+			pool.Acquire( new FVec3() );
 			again.RequireComponent( Launch ).Update( .05 );
 			expect( again.Active ).toBe( true );
 		},
@@ -241,7 +241,7 @@ describe( "Native PerfSuite motion", () => {
 				Ent( "Spin", [Comp( Spin, { Speed: 1 } )] ),
 			);spinner.RequireComponent( Spin ).Update( Math.PI / 2 );
 			Close(
-				spinner.Transform.Rotation.Rotate( Vec3.Forward() ).ToTuple(),
+				spinner.Transform.Rotation.Rotate( FVec3.Forward() ).ToTuple(),
 				[-1, 0, 0],
 			);
 			const shuttle = t.world.Spawn(

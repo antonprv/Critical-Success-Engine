@@ -21,8 +21,8 @@ import {
 import {
 	KinematicBody,
 } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
-import { Quat } from "@cse/core/Engine/Math/Quat";
-import { Vec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
+import { FQuat } from "@cse/core/Engine/Math/Quat";
+import { FVec3, type FVec3Tuple } from "@cse/core/Engine/Math/Vec3";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
 import { Coin, FallRespawn, GameRules } from "../../../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
 import {
@@ -34,7 +34,7 @@ import { CSharp } from "@cse/core/Engine/Components/CSharp";
 
 // <<coin
 // a cylinder lies along Z; turn it into a coin on its edge
-const StandingUp = Quat.FromAxisAngle( Vec3.Right(), FMath.PI / 2 ).ToTuple();
+const StandingUp = FQuat.FromAxisAngle( FVec3.Right(), FMath.PI / 2 ).ToTuple();
 // pickup radius - a bit generous on purpose
 const CoinShape = Shapes.Sphere( 0.6 );
 const LiftShape = Shapes.Box( 4, 4, 0.4 );
