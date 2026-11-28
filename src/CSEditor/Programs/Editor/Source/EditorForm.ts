@@ -21,8 +21,8 @@ import { ReadLayoutPresets, type LayoutPreset } from "./EditorLayoutPresets";
 export type { LayoutPreset } from "./EditorLayoutPresets";
 import { OpenDetachedPlugin } from "./EditorDetachedPlugin";
 import { ResolveToolRoute } from "./EditorToolRoute";
-import { EditorPluginTab } from "./EditorPluginTab";
-import { EditorPluginLifecycle } from "./EditorPluginLifecycle";
+import { CSEditorPluginTab } from "./EditorPluginTab";
+import { CSEditorPluginLifecycle } from "./EditorPluginLifecycle";
 import { PluginCatalog } from "../../../Modules/Shell/Source/PluginCatalog";
 import type { EditorPluginHost, PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 import { CSSceneEditorSession, SampleContent, SampleSource } from "../../../Modules/SceneEdit/Source/Session";
@@ -137,10 +137,10 @@ export class EditorForm extends CSProgramForm {
 	private readonly _sceneDocuments = new EditorSceneDocuments();
 	private _types: TypeBody[] = [];
 	private readonly _keys = new AbortController();
-	private readonly _pluginTabs = new EditorPluginTab();
+	private readonly _pluginTabs = new CSEditorPluginTab();
 	private get _pluginTab(): PluginTab | null { return this._pluginTabs.Current; }
 	private readonly _projectPlugins = new ProjectPluginState(PluginCatalog);
-	private readonly _pluginLifecycle = new EditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
+	private readonly _pluginLifecycle = new CSEditorPluginLifecycle(PluginCatalog, (id) => this.PluginHost(id));
 	private _default: LayoutPreset = { Name: "Default", Splits: {}, Hidden: [], Console: false };
 	private _keymap: Record<string, KeyBinding> = DefaultKeymap();
 	private _contentDrawer = false;

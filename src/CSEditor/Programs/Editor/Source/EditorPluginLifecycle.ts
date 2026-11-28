@@ -4,7 +4,7 @@
 import type { EditorPlugin, EditorPluginHost } from "../../../Modules/Shell/Source/EditorPlugin";
 
 /** Tracks attached plugins and applies their lifecycle in catalog order. */
-export class EditorPluginLifecycle {
+export class CSEditorPluginLifecycle {
 	private readonly _loaded = new Set<string>();
 
 	public constructor(
@@ -35,3 +35,6 @@ export class EditorPluginLifecycle {
 		this._loaded.clear();
 	}
 }
+
+/** @deprecated Use CSEditorPluginLifecycle. */
+export { CSEditorPluginLifecycle as EditorPluginLifecycle };

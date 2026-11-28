@@ -4,7 +4,7 @@
 import type { PluginTab } from "../../../Modules/Shell/Source/EditorPlugin";
 
 /** Associates the current plugin tab with the plugin that registered it. */
-export class EditorPluginTab {
+export class CSEditorPluginTab {
 	private _entry: { Tab: PluginTab; Owner: string } | null = null;
 
 	public get Current(): PluginTab | null { return this._entry?.Tab ?? null; }
@@ -21,3 +21,6 @@ export class EditorPluginTab {
 
 	public Clear(): void { this._entry = null; }
 }
+
+/** @deprecated Use CSEditorPluginTab. */
+export { CSEditorPluginTab as EditorPluginTab };

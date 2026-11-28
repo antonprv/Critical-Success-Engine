@@ -4,6 +4,12 @@
 import { expect, it, vi } from "vitest";
 import { EditorPluginLifecycle } from "../Source/EditorPluginLifecycle";
 
+it("uses the canonical plugin lifecycle constructor", async () => {
+	const api = await import("../Source/EditorPluginLifecycle");
+	expect(api.EditorPluginLifecycle).toBe(api.CSEditorPluginLifecycle);
+	expect(api.CSEditorPluginLifecycle.name).toBe("CSEditorPluginLifecycle");
+});
+
 it("closes only started plugins and does not close them twice", () => {
 	const first = { Id: "First", Label: "First", EnabledByDefault: true, main: vi.fn(), close: vi.fn() };
 	const second = { ...first, Id: "Second", main: vi.fn(), close: vi.fn() };
