@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { CSContentFolderIndex, FolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
+import type { CSContentFolderIndex, FContentFolderSnapshot } from "../../../Modules/ContentBrowser/Source/Folders";
 import { LoadFolderStore, SaveFolderStore } from "../../../Modules/ContentBrowser/Source/ProjectClient";
 
 /** Updates folder colors and restores the previous index when saving fails. */
@@ -95,7 +95,7 @@ export class EditorFolderColors {
 		return queued;
 	}
 
-	private async PersistFoldersInternal(before: FolderSnapshot, success: string): Promise<void> {
+	private async PersistFoldersInternal(before: FContentFolderSnapshot, success: string): Promise<void> {
 		const revision = this._projectRevision;
 		const stored = await SaveFolderStore(this._folders.Snapshot());
 		if (revision !== this._projectRevision) return;

@@ -2,32 +2,32 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 export const FolderPalette = ["Gold", "Blue", "Green", "Red"] as const;
-export type FolderColor = (typeof FolderPalette)[number];
+export type FContentFolderColor = (typeof FolderPalette)[number];
 
-export interface FolderRecord {
+export interface FContentFolderRecord {
 	Id: string;
 	Path: string;
 	Color: string;
 }
 
-export interface FolderSnapshot {
+export interface FContentFolderSnapshot {
 	Next: number;
-	Folders: FolderRecord[];
+	Folders: FContentFolderRecord[];
 }
 
 /** Folder color stored by a stable id. The snapshot is what the project saves. */
 export class CSContentFolderIndex {
 	private _next = 1;
-	private _rows: FolderRecord[] = [];
+	private _rows: FContentFolderRecord[] = [];
 
-	public Rows(): readonly FolderRecord[] { return this._rows.map((row) => ({ ...row })); }
+	public Rows(): readonly FContentFolderRecord[] { return this._rows.map((row) => ({ ...row })); }
 
-	public Snapshot(): FolderSnapshot {
+	public Snapshot(): FContentFolderSnapshot {
 		return { Next: this._next, Folders: this.Rows().map((row) => ({ ...row })) };
 	}
 
 	/** Replaces the index. An unreadable snapshot leaves the current rows alone. */
-	public Load(snapshot: FolderSnapshot): boolean {
+	public Load(snapshot: FContentFolderSnapshot): boolean {
 		if (!snapshot || typeof snapshot.Next !== "number" || !Array.isArray(snapshot.Folders)) return false;
 		this._next = Math.max(1, snapshot.Next);
 		this._rows = snapshot.Folders.map((row) => ({ Id: row.Id, Path: row.Path, Color: row.Color }));
@@ -39,11 +39,11 @@ export class CSContentFolderIndex {
 	}
 
 	/** Colors a folder. A file path and an unknown color are refused. */
-	public Set(path: string, color: string): FolderRecord | { Error: string } {
+	public Set(path: string, color: string): FContentFolderRecord | { Error: string } {
 		const normal = FolderPath(path);
 		if (!normal) return { Error: "That path is not allowed." };
 		if (!normal.endsWith("/")) return { Error: "Color applies to a folder." };
-		if (color !== "" && !FolderPalette.includes(color as FolderColor)) return { Error: "Choose a folder color." };
+		if (color !== "" && !FolderPalette.includes(color as FContentFolderColor)) return { Error: "Choose a folder color." };
 		const found = this._rows.find((row) => row.Path === normal);
 		if (found) {
 			found.Color = color;
@@ -82,7 +82,7 @@ export class CSContentFolderIndex {
 	}
 
 	/** Copies a color onto a free path with a new id. An occupied path is not changed. */
-	public Copy(from: string, to: string): FolderRecord | { Error: string } {
+	public Copy(from: string, to: string): FContentFolderRecord | { Error: string } {
 		const target = FolderPath(to);
 		if (!target) return { Error: "That path is not allowed." };
 		if (this._rows.some((row) => row.Path === target)) return { Error: "That folder is already there." };
@@ -100,3 +100,12 @@ function FolderPath(path: string): string | null {
 
 /** @deprecated Use CSContentFolderIndex. */
 export { CSContentFolderIndex as FolderIndex };
+
+/** @deprecated Use FContentFolderColor. */
+export type { FContentFolderColor as FolderColor };
+
+/** @deprecated Use FContentFolderRecord. */
+export type { FContentFolderRecord as FolderRecord };
+
+/** @deprecated Use FContentFolderSnapshot. */
+export type { FContentFolderSnapshot as FolderSnapshot };

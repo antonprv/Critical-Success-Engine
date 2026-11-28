@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FolderRead, StoredFolders } from "./ProjectStore";
+import type { FContentFolderReadResult, FStoredContentFolders } from "./ProjectStore";
 import { InspectModelImport } from "./ModelImport";
 
 /** The browser asks the editor host to write. A failed response does not invent a file. */
@@ -54,20 +54,20 @@ export async function ImportModelFolder(folder: string, files: readonly File[]):
 	} catch { return { Error: "The model files could not be read." }; }
 }
 
-export async function LoadFolderStore(): Promise<FolderRead> {
+export async function LoadFolderStore(): Promise<FContentFolderReadResult> {
 	try {
 		const response = await fetch("/cse-folders");
 		const parsed = await response.json() as { Error?: unknown; Next?: unknown; Folders?: unknown; };
 		if (!response.ok) {
 			return { Error: typeof parsed.Error === "string" ? parsed.Error : "The folder list could not be read.", Code: "io" };
 		}
-		return { Store: parsed as StoredFolders };
+		return { Store: parsed as FStoredContentFolders };
 	} catch {
 		return { Error: "The folder list could not be read.", Code: "io" };
 	}
 }
 
-export async function SaveFolderStore(store: StoredFolders): Promise<{ Error: string; } | { Path: string; }> {
+export async function SaveFolderStore(store: FStoredContentFolders): Promise<{ Error: string; } | { Path: string; }> {
 	return Post("/cse-folders", store);
 }
 

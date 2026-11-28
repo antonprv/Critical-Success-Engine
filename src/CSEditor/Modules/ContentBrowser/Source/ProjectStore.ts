@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { FolderPalette } from "./Folders";
 
-export interface StoredFolders {
+export interface FStoredContentFolders {
 	Next: number;
 	Folders: { Id: string; Path: string; Color: string; }[];
 }
@@ -15,7 +15,7 @@ export type WriteCode = "denied" | "conflict" | "io";
 
 export type WriteResult = { Path: string; } | { Error: string; Code: WriteCode; };
 
-export type FolderRead = { Store: StoredFolders; } | { Error: string; Code: "damaged" | "io"; };
+export type FContentFolderReadResult = { Store: FStoredContentFolders; } | { Error: string; Code: "damaged" | "io"; };
 
 const Meta = ".editor/folders.json";
 
@@ -159,7 +159,7 @@ export function WriteProjectText(root: string, path: string, text: string, expec
 }
 
 /** A missing metadata file is an empty list. A damaged file is left on disk. */
-export function ReadFolderStore(root: string): FolderRead {
+export function ReadFolderStore(root: string): FContentFolderReadResult {
 	const placed = Place(root, Meta, "meta");
 	if (!placed) return { Error: "The folder list could not be read.", Code: "io" };
 	if (!existsSync(placed.full)) return { Store: { Next: 1, Folders: [] } };
@@ -190,7 +190,7 @@ export function WriteFolderStore(root: string, store: unknown): WriteResult {
 }
 
 /** Accepts a folder snapshot. Anything else is damaged and must not replace the file. */
-export function ValidateFolderStore(store: unknown): StoredFolders | { Error: string; } {
+export function ValidateFolderStore(store: unknown): FStoredContentFolders | { Error: string; } {
 	if (!store || typeof store !== "object") return { Error: "The folder list is damaged." };
 	const next = (store as { Next?: unknown; }).Next;
 	const folders = (store as { Folders?: unknown; }).Folders;
@@ -198,7 +198,7 @@ export function ValidateFolderStore(store: unknown): StoredFolders | { Error: st
 	if (!Array.isArray(folders)) return { Error: "The folder list is damaged." };
 	const ids = new Set<string>();
 	const paths = new Set<string>();
-	const rows: StoredFolders["Folders"] = [];
+	const rows: FStoredContentFolders["Folders"] = [];
 	for (const row of folders) {
 		if (!row || typeof row !== "object") return { Error: "The folder list is damaged." };
 		const id = (row as { Id?: unknown; }).Id;
@@ -334,3 +334,9 @@ function IoOrConflict(error: unknown): WriteResult {
 }
 
 export { Meta as FolderStorePath };
+
+/** @deprecated Use FStoredContentFolders. */
+export type { FStoredContentFolders as StoredFolders };
+
+/** @deprecated Use FContentFolderReadResult. */
+export type { FContentFolderReadResult as FolderRead };
