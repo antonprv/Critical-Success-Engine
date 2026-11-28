@@ -40,7 +40,7 @@ export interface FTextScene {
 	Entities: FTextEntity[];
 }
 
-export interface SceneRead {
+export interface FSceneRead {
 	Scene?: FTextScene;
 	Error?: string;
 }
@@ -49,7 +49,7 @@ export interface SceneRead {
  * Reads a fixture written with Ent, Comp and CSharp. Anything else is an
  * error and is not rewritten.
  */
-export function ReadScene(text: string): SceneRead {
+export function ReadScene(text: string): FSceneRead {
 	const entities: FTextEntity[] = [];
 	const calls = text.matchAll(/\b(Ent|Comp|CSharp)\s*\(/g);
 	const tokens = [...calls];
@@ -327,3 +327,6 @@ export type { FTextEntity as TextEntity };
 
 /** @deprecated Use FTextScene. */
 export type { FTextScene as TextScene };
+
+/** @deprecated Use FSceneRead. */
+export type { FSceneRead as SceneRead };
