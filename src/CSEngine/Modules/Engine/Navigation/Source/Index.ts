@@ -28,7 +28,7 @@ export type NavigationProvider = (
 ) => NavigationResult | Promise<NavigationResult>;
 
 /** Owns one actor's current query. Cancel it when the actor or region retires. */
-export class NavigationQuery {
+export class CSNavigationQuery {
 	private active: AbortController | undefined;
 
 	public Cancel(): void {
@@ -66,3 +66,6 @@ export class NavigationQuery {
 		}
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSNavigationQuery}. */
+export { CSNavigationQuery as NavigationQuery };

@@ -45,3 +45,8 @@ it( "cancels retired queries and surfaces provider errors", async () => {
 	}, request );
 	await expect( failed ).rejects.toThrow( "failure" );
 } );
+
+it( "preserves the legacy navigation query constructor", async () => {
+	const api = await import( "@cse/navigation" );
+	expect( api.NavigationQuery ).toBe( api.CSNavigationQuery );
+} );
