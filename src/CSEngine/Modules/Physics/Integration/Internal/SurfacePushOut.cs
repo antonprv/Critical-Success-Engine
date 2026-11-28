@@ -21,7 +21,7 @@ namespace Physics.Internal
 	/// <see cref="MaxRiseSpeed"/>, as a solver pushes bodies apart at a bounded speed), until its centre is over the surface,
 	/// where the triangles take it; given up after <see cref="RiseSteps"/>.
 	/// </summary>
-	internal sealed class SurfacePushOut
+	internal sealed class CSPhysicsSurfacePushOut
 	{
 		public const int RiseSteps = 120;
 		public const float MinRiseSpeed = 1;
@@ -46,7 +46,7 @@ namespace Physics.Internal
 		private readonly List<int> _done = new List<int>();
 		private readonly List<int> _triangles = new List<int>();
 
-		public SurfacePushOut( Simulation simulation ) => _simulation = simulation;
+		public CSPhysicsSurfacePushOut( Simulation simulation ) => _simulation = simulation;
 
 		public int RisingCount => _rising.Count;
 

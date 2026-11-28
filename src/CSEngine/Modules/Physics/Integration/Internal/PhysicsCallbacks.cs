@@ -20,12 +20,12 @@ namespace Physics.Internal
 	/// lock per pair - there were thousands a step), merged when <see cref="PhysicsWorld"/> drains it after the timestep
 	/// to diff against the previous step's set and produce <see cref="OverlapEvent"/>s.
 	/// </summary>
-	internal sealed class ContactPairSink
+	internal sealed class CSPhysicsContactPairSink
 	{
 		private readonly List<ContactPairKey>[] _workers;
 		private readonly List<ContactPairKey> _drained = new List<ContactPairKey>( 256 );
 
-		public ContactPairSink( int workerCount )
+		public CSPhysicsContactPairSink( int workerCount )
 		{
 			_workers = new List<ContactPairKey>[ workerCount ];
 			for ( int i = 0; i < workerCount; i++ )
@@ -98,19 +98,19 @@ namespace Physics.Internal
 	/// Narrow phase callbacks implementing:
 	///   - Collision-layer/mask filtering via <see cref="CollidableUserData"/>.
 	///   - Triggers: no contacts at all (they are the physics' sensors, Simulation.Sensors).
-	///   - Overlap reporting for ALL touching pairs into a <see cref="ContactPairSink"/>.
+	///   - Overlap reporting for ALL touching pairs into a <see cref="CSPhysicsContactPairSink"/>.
 	/// </summary>
 	internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
 	{
 		public CollidableProperty<CollidableUserData> Properties;
-		public ContactPairSink Sink;
+		public CSPhysicsContactPairSink Sink;
 		public SpringSettings ContactSpringiness;
 		public float MaximumRecoveryVelocity;
 		public float FrictionCoefficient;
 
 		public NarrowPhaseCallbacks(
 			CollidableProperty<CollidableUserData> properties,
-			ContactPairSink sink,
+			CSPhysicsContactPairSink sink,
 			float frictionCoefficient,
 			float maximumRecoveryVelocity
 		)

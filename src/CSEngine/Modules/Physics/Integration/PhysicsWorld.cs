@@ -34,7 +34,7 @@ namespace Physics
 		private readonly BufferPool _pool;
 		private readonly ThreadDispatcher? _dispatcher;
 		private readonly CollidableProperty<CollidableUserData> _properties;
-		private readonly ContactPairSink _sink;
+		private readonly CSPhysicsContactPairSink _sink;
 		private readonly NarrowPhaseCallbacks _callbacks;
 
 		// Per-shape unit-mass inertia factory, keyed by the shape's packed TypedIndex. Only
@@ -46,8 +46,8 @@ namespace Physics
 		private readonly ContactEvents _contacts = new ContactEvents();
 		private readonly KinematicTargets _kinematics = new KinematicTargets();
 		private readonly CharacterMover _mover;
-		private readonly CharacterControllers _controllers;
-		private readonly SurfacePushOut _surfaces;
+		private readonly CSCharacterControllers _controllers;
+		private readonly CSPhysicsSurfacePushOut _surfaces;
 		private readonly Vector3 _gravity;
 		private Vector3 WorldUp => _controllers.ZUp ? Vector3.UnitZ : Vector3.UnitY;
 
@@ -73,14 +73,14 @@ namespace Physics
 		{
 			_pool = new BufferPool();
 			_gravity = settings.Gravity;
-			_controllers = new CharacterControllers( settings.ZUp );
+			_controllers = new CSCharacterControllers( settings.ZUp );
 			_properties = new CollidableProperty<CollidableUserData>( _pool );
 			if ( settings.UseMultithreading )
 			{
 				int threadCount = settings.ThreadCount > 0 ? settings.ThreadCount : FMath.Max( 1, Environment.ProcessorCount - 1 );
 				_dispatcher = threadCount > 1 ? new ThreadDispatcher( threadCount ) : null;
 			}
-			_sink = new ContactPairSink( _dispatcher?.ThreadCount ?? 1 );
+			_sink = new CSPhysicsContactPairSink( _dispatcher?.ThreadCount ?? 1 );
 
 			_callbacks = new NarrowPhaseCallbacks(
 				_properties,
@@ -100,7 +100,7 @@ namespace Physics
 			);
 			_view = new CollidableView( _simulation, _callbacks );
 			_mover = new CharacterMover( _simulation, _callbacks, _pool );
-			_surfaces = new SurfacePushOut( _simulation );
+			_surfaces = new CSPhysicsSurfacePushOut( _simulation );
 			_simulation.Continuous.Callbacks = new ContinuousCallbacks( _view );
 			_simulation.Sensors.Callbacks = new SensorCallbacks( _view );
 		}
@@ -586,7 +586,7 @@ namespace Physics
 
 		/// <summary>
 		/// A surface chunk (an SDF mesh chunk, a static triangle mesh) was added or rebuilt: the dynamic bodies it closed
-		/// over - inside the solid now - are pushed up out of it over the next steps (<see cref="SurfacePushOut"/>).
+		/// over - inside the solid now - are pushed up out of it over the next steps (<see cref="CSPhysicsSurfacePushOut"/>).
 		/// </summary>
 		public void SurfaceChanged( StaticHandle chunk ) => _surfaces.Changed( new CSPhysics.StaticHandle( chunk.Value ) );
 
@@ -707,7 +707,7 @@ namespace Physics
 		#region Characters moved in the step
 
 		/// <summary>
-		/// Makes a kinematic capsule body a character moved inside the step (<see cref="CharacterControllers"/>): each
+		/// Makes a kinematic capsule body a character moved inside the step (<see cref="CSCharacterControllers"/>): each
 		/// step its movement traits - the preset's, or <paramref name="traits"/> - turn its intent into a velocity, and
 		/// the mover moves it. Called again, it changes the setup (a new preset rebuilds the traits).
 		/// </summary>
@@ -721,7 +721,7 @@ namespace Physics
 
 		public bool TryGetCharacterState( BodyHandle body, out CharacterState state ) => _controllers.TryGet( body, out state );
 
-		/// <summary>Every character's state after the last step, 12 numbers each (see <see cref="CharacterControllers.Write"/>).</summary>
+		/// <summary>Every character's state after the last step, 12 numbers each (see <see cref="CSCharacterControllers.Write"/>).</summary>
 		public int WriteCharacterStates( Span<double> destination ) => _controllers.Write( destination );
 
 		public int CharacterControllerCount => _controllers.Count;
@@ -770,7 +770,7 @@ namespace Physics
 			Capsule capsule = new Capsule( radius, cylinderLength );
 			bool useZ = zUp ?? _controllers.ZUp;
 			Vector3 up = useZ ? Vector3.UnitZ : Vector3.UnitY;
-			Quaternion orientation = CharacterControllers.UprightRotation( useZ );
+			Quaternion orientation = CSCharacterControllers.UprightRotation( useZ );
 			// exact: the fast cosine is 1.0045 at 0°, and no flat floor would be one
 			float maxFloorDot = MathF.Cos( options.MaxFloorAngleDegrees * FMath.PI / 180f );
 			Vector3 target = position + velocity * dt;

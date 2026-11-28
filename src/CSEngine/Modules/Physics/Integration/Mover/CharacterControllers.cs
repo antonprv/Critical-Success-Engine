@@ -68,7 +68,7 @@ namespace Physics
 	/// floor of that very step), then the mover moves the capsule, carried by the body it stands on. The body is a
 	/// kinematic one driven to the result, so the solver sees the character move and it pushes what it walks into.
 	/// </summary>
-	internal sealed class CharacterControllers
+	internal sealed class CSCharacterControllers
 	{
 		private sealed class Controller
 		{
@@ -89,7 +89,7 @@ namespace Physics
 		private readonly Vector3 _up;
 		private readonly Quaternion _orientation;
 
-		public CharacterControllers( bool zUp )
+		public CSCharacterControllers( bool zUp )
 		{
 			ZUp = zUp;
 			_up = zUp ? Vector3.UnitZ : Vector3.UnitY;
