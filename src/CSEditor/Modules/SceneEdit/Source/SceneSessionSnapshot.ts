@@ -1,12 +1,12 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { HistoryStep } from "./SceneHistory";
+import type { FSceneHistoryStep } from "./SceneHistory";
 import { ReadScene, type FTextScene } from "./SceneText";
 
 interface SnapshotHistory {
-	Undo: readonly HistoryStep[];
-	Redo: readonly HistoryStep[];
+	Undo: readonly FSceneHistoryStep[];
+	Redo: readonly FSceneHistoryStep[];
 }
 
 interface SessionSnapshot extends SnapshotHistory {
@@ -36,7 +36,7 @@ export function ReadSessionSnapshot(serialized: string): SessionSnapshot | undef
 		Scene,
 		SelectedLocalId: typeof SelectedLocalId === "string" ? SelectedLocalId : undefined,
 		SelectedName: typeof SelectedName === "string" ? SelectedName : undefined,
-		Undo: Undo as HistoryStep[],
-		Redo: Redo as HistoryStep[],
+		Undo: Undo as FSceneHistoryStep[],
+		Redo: Redo as FSceneHistoryStep[],
 	};
 }

@@ -5,7 +5,7 @@ import { Quat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { FInspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import type { FHierarchyPose, HistoryStep, CSSceneHistory } from "./SceneHistory";
+import type { FHierarchyPose, FSceneHistoryStep, CSSceneHistory } from "./SceneHistory";
 import type { FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
@@ -24,7 +24,7 @@ export class CSSceneTransformEdits {
 		private readonly _entity: () => FTextEntity | undefined,
 		private readonly _rows: () => FInspectorRow[],
 		private readonly _select: (name: string) => void,
-		private readonly _apply: (step: HistoryStep) => void,
+		private readonly _apply: (step: FSceneHistoryStep) => void,
 	) {}
 
 	/** Moves an entity in the ground plane. Y stays as it was. */
@@ -97,7 +97,7 @@ export class CSSceneTransformEdits {
 			after.Scale = [...edit.Scale];
 		}
 		if (!after.Position && !after.Rotation && !after.Size && !after.Scale) return "Transform unchanged.";
-		const step: HistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
+		const step: FSceneHistoryStep = { Kind: "preview", Name: entity.Name, Before: before, After: after };
 		this._apply(step);
 		this._history.Record(step);
 		return `${entity.Name} transformed`;
@@ -127,7 +127,7 @@ export class CSSceneTransformEdits {
 			Position: inverse.Rotate(world.Position.Sub(basis.Position)).ToTuple(),
 			Rotation: inverse.Mul(world.Rotation).Normalized().ToTuple(),
 		};
-		const step: HistoryStep = { Kind: "parent", Name: name, Before: before, After: after };
+		const step: FSceneHistoryStep = { Kind: "parent", Name: name, Before: before, After: after };
 		this._apply(step);
 		this._history.Record(step);
 		return parent ? `${name} parented to ${parent.Name}` : `${name} moved to scene root`;

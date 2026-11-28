@@ -18,7 +18,7 @@ function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
 	return false;
 }
 
-export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: FHierarchyPose; After: FHierarchyPose; } | {
+export type FSceneHistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: FHierarchyPose; After: FHierarchyPose; } | {
 	Kind: "move";
 	Name: string;
 	X: number;
@@ -79,7 +79,7 @@ export type HistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit;
 };
 
 /** Applies a recorded change and returns the selection after it succeeds. */
-export function ApplyHistoryStep(entities: FTextEntity[], step: HistoryStep, forward: boolean): string | undefined {
+export function ApplyHistoryStep(entities: FTextEntity[], step: FSceneHistoryStep, forward: boolean): string | undefined {
 	if (step.Kind === "rename") {
 		const current = forward ? step.Before : step.After;
 		const next = forward ? step.After : step.Before;
@@ -169,12 +169,12 @@ export function ApplyHistoryStep(entities: FTextEntity[], step: HistoryStep, for
 
 /** Keeps the undo and redo journal for the open scene. */
 export class CSSceneHistory {
-	private _undo: HistoryStep[] = [];
-	private _redo: HistoryStep[] = [];
+	private _undo: FSceneHistoryStep[] = [];
+	private _redo: FSceneHistoryStep[] = [];
 
-	public constructor(private readonly _apply: (step: HistoryStep, forward: boolean) => boolean) {}
+	public constructor(private readonly _apply: (step: FSceneHistoryStep, forward: boolean) => boolean) {}
 
-	public Record(step: HistoryStep): void {
+	public Record(step: FSceneHistoryStep): void {
 		this._undo.push(step);
 		this._redo.length = 0;
 	}
@@ -182,25 +182,25 @@ export class CSSceneHistory {
 	public CanUndo(): boolean { return this._undo.length > 0; }
 	public CanRedo(): boolean { return this._redo.length > 0; }
 
-	public Undo(): HistoryStep | undefined {
+	public Undo(): FSceneHistoryStep | undefined {
 		const step = this._undo.pop();
 		if (!step || !this._apply(step, false)) return undefined;
 		this._redo.push(step);
 		return step;
 	}
 
-	public Redo(): HistoryStep | undefined {
+	public Redo(): FSceneHistoryStep | undefined {
 		const step = this._redo.pop();
 		if (!step || !this._apply(step, true)) return undefined;
 		this._undo.push(step);
 		return step;
 	}
 
-	public Snapshot(): { Undo: readonly HistoryStep[]; Redo: readonly HistoryStep[] } {
+	public Snapshot(): { Undo: readonly FSceneHistoryStep[]; Redo: readonly FSceneHistoryStep[] } {
 		return { Undo: this._undo, Redo: this._redo };
 	}
 
-	public Restore(undo: readonly HistoryStep[], redo: readonly HistoryStep[]): void {
+	public Restore(undo: readonly FSceneHistoryStep[], redo: readonly FSceneHistoryStep[]): void {
 		this._undo = [...undo];
 		this._redo = [...redo];
 	}
@@ -211,3 +211,6 @@ export { CSSceneHistory as SceneHistory };
 
 /** @deprecated Use FHierarchyPose. */
 export type { FHierarchyPose as HierarchyPose };
+
+/** @deprecated Use FSceneHistoryStep. */
+export type HistoryStep = FSceneHistoryStep;

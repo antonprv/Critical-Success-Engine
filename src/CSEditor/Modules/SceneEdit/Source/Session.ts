@@ -14,7 +14,7 @@ import type { FViewportMark } from "./EditorViewport";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type FInspectorRow, type FInspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
-import { ApplyHistoryStep, CSSceneHistory, type HistoryStep } from "./SceneHistory";
+import { ApplyHistoryStep, CSSceneHistory, type FSceneHistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
@@ -333,14 +333,14 @@ this._clipboard = new CSSceneClipboard(
 		return this.Scene.Entities.find((entity) => entity.Name === this.Selected);
 	}
 
-	private ApplyInternal(step: HistoryStep, forward: boolean): boolean {
+	private ApplyInternal(step: FSceneHistoryStep, forward: boolean): boolean {
 		const selected = ApplyHistoryStep(this.Scene.Entities, step, forward);
 		if (selected === undefined) return false;
 		this.Selected = selected;
 		return true;
 	}
 
-	private StepTextInternal(step: HistoryStep, done: "undone" | "redone"): string {
+	private StepTextInternal(step: FSceneHistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
 		if (step.Kind === "parent" || step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
