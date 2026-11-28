@@ -71,7 +71,7 @@ export type FSolutionTreeEvents = {
  * renaming in place, a search filter, drag and drop, and the window of rows on screen for big trees. It only draws and
  * reports: what the commands do to files is up to whoever listens (the solution model of a tool).
  */
-export class SolutionTreeController extends CSControlBase<FSolutionTreeEvents> {
+export class CSSolutionTreeController extends CSControlBase<FSolutionTreeEvents> {
 	public Nodes: FSolutionTreeNode[];
 	public readonly RowHeight: number;
 	/** The search box's text: only matching nodes and their ancestors are shown, all expanded. */
@@ -403,4 +403,4 @@ export type { FSolutionTreeNode as SolutionTreeNode };
 /** @deprecated Use FVisibleSolutionNode. */
 export type { FVisibleSolutionNode as VisibleSolutionNode };
 
-export { SolutionTreeController as CSSolutionTreeController };
+export { CSSolutionTreeController as SolutionTreeController };

@@ -4,7 +4,7 @@
 import { CSControlBase } from "../Core/ControlBase";
 
 /** The toasts showing now, oldest first. The page owns their lifetime (it drops each after a while), so no timers here. */
-export class ToastController extends CSControlBase<Record<string, unknown[]>> {
+export class CSToastController extends CSControlBase<Record<string, unknown[]>> {
 	public Items: string[] = [];
 
 	public SetItems(texts: readonly string[]): void {
@@ -12,4 +12,4 @@ export class ToastController extends CSControlBase<Record<string, unknown[]>> {
 	}
 }
 
-export { ToastController as CSToastController };
+export { CSToastController as ToastController };

@@ -18,7 +18,7 @@ export interface FStatPanel {
 }
 
 /** The stat overlays shown now (the developer console's `stat` commands), as the page's console builds them. */
-export class StatOverlayController extends CSControlBase {
+export class CSStatOverlayController extends CSControlBase {
 	public Panels: FStatPanel[] = [];
 
 	/** stat unitgraph's target line (ms): the console's t.TargetFrameTimeThreshold. */
@@ -41,4 +41,4 @@ export type { FStatPanel as StatPanel };
 /** @deprecated Use FStatRow. */
 export type { FStatRow as StatRow };
 
-export { StatOverlayController as CSStatOverlayController };
+export { CSStatOverlayController as StatOverlayController };

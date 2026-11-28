@@ -21,15 +21,15 @@ export interface FKeyModifiers {
 }
 
 /** Cancel() keeps the current tab (e.g. a property page with invalid input). */
-export class TabSelectingEvent extends CSCancelableEvent {
+export class CSTabSelectingEvent extends CSCancelableEvent {
 	public constructor(public readonly To: string, public readonly From: string | null) {
 		super();
 	}
 }
 
-export type FTabsEvents = { selecting: [event: TabSelectingEvent]; change: [id: string, previous: string | null]; };
+export type FTabsEvents = { selecting: [event: CSTabSelectingEvent]; change: [id: string, previous: string | null]; };
 
-export class TabsController extends CSControlBase<FTabsEvents> {
+export class CSTabsController extends CSControlBase<FTabsEvents> {
 	public Tabs: FTabInfo[];
 
 	private _selectedId: string | null;
@@ -47,7 +47,7 @@ export class TabsController extends CSControlBase<FTabsEvents> {
 		const tab = this.Tabs.find((t) => t.Id === id);
 		if (!tab || tab.Disabled) return;
 
-		const selecting = new TabSelectingEvent(id, this._selectedId);
+		const selecting = new CSTabSelectingEvent(id, this._selectedId);
 		this.EmitProtected("selecting", selecting);
 		if (selecting.Canceled) return;
 
@@ -81,6 +81,6 @@ export type { FKeyModifiers as KeyModifiers };
 /** @deprecated Use FTabInfo. */
 export type { FTabInfo as TabInfo };
 
-export { TabSelectingEvent as CSTabSelectingEvent };
+export { CSTabSelectingEvent as TabSelectingEvent };
 
-export { TabsController as CSTabsController };
+export { CSTabsController as TabsController };

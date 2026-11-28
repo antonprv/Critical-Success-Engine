@@ -26,7 +26,7 @@ export type FMenuEvents = {
 };
 
 /** A menu bar with its drop-down menus and submenus, driven by mouse or keyboard like a Win32 menu. */
-export class MenuController extends CSControlBase<FMenuEvents> {
+export class CSMenuController extends CSControlBase<FMenuEvents> {
 	public readonly Items: FMenuItem[];
 
 	private _openPath: string[] = [];
@@ -98,7 +98,7 @@ export class MenuController extends CSControlBase<FMenuEvents> {
 
 		if (this._openPath.length === 0) {
 			if (modifiers.Alt && letter) {
-				const top = this.Items.find((item) => MenuController.Mnemonic(item.Label) === letter);
+				const top = this.Items.find((item) => CSMenuController.Mnemonic(item.Label) === letter);
 				if (top) this.Open(top.Id);
 			}
 			return;
@@ -113,7 +113,7 @@ export class MenuController extends CSControlBase<FMenuEvents> {
 			case "Enter": if (this._highlighted) this.Invoke(this._highlighted); return;
 		}
 
-		const match = letter ? this.CurrentItemsInternal().find((item) => this.SelectableInternal(item) && MenuController.Mnemonic(item.Label) === letter) : undefined;
+		const match = letter ? this.CurrentItemsInternal().find((item) => this.SelectableInternal(item) && CSMenuController.Mnemonic(item.Label) === letter) : undefined;
 		if (match) this.Invoke(match.Id);
 	}
 
@@ -199,4 +199,4 @@ export type { FMenuOptions as MenuOptions };
 /** @deprecated Use FMenuItem. */
 export type { FMenuItem as MenuItem };
 
-export { MenuController as CSMenuController };
+export { CSMenuController as MenuController };

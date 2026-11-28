@@ -20,7 +20,7 @@ export interface FToolbarOptions extends FControlOptions {
 
 export type FToolbarEvents = { click: [id: string]; toggle: [id: string, pressed: boolean]; };
 
-export class ToolbarController extends CSControlBase<FToolbarEvents> {
+export class CSToolbarController extends CSControlBase<FToolbarEvents> {
 	public readonly Buttons: FToolbarButton[];
 
 	public constructor(options: FToolbarOptions) {
@@ -75,4 +75,4 @@ export type { FToolbarOptions as ToolbarOptions };
 /** @deprecated Use FToolbarButton. */
 export type { FToolbarButton as ToolbarButton };
 
-export { ToolbarController as CSToolbarController };
+export { CSToolbarController as ToolbarController };

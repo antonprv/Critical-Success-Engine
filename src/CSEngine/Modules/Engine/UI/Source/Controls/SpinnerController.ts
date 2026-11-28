@@ -16,7 +16,7 @@ export interface FSpinnerOptions extends FControlOptions {
 export type FSpinnerEvents = { change: [value: number]; };
 
 /** Up-down control with its buddy edit box: arrows step, PageUp/PageDown step by ten, typed numbers are checked. */
-export class SpinnerController extends CSControlBase<FSpinnerEvents> {
+export class CSSpinnerController extends CSControlBase<FSpinnerEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;
@@ -89,4 +89,4 @@ export type { FSpinnerEvents as SpinnerEvents };
 /** @deprecated Use FSpinnerOptions. */
 export type { FSpinnerOptions as SpinnerOptions };
 
-export { SpinnerController as CSSpinnerController };
+export { CSSpinnerController as SpinnerController };

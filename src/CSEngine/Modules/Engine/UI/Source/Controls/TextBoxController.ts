@@ -19,7 +19,7 @@ export interface FTextBoxOptions extends FControlOptions {
 export type FTextBoxEvents = { change: [value: string, previous: string]; select: [start: number, end: number]; };
 
 /** Edit control. User input respects ReadOnly and MaxLength; SetValue from code only MaxLength. */
-export class TextBoxController extends CSControlBase<FTextBoxEvents> {
+export class CSTextBoxController extends CSControlBase<FTextBoxEvents> {
 	public readonly MaxLength: number;
 	public ReadOnly: boolean;
 	public Password: boolean;
@@ -85,4 +85,4 @@ export type { FTextBoxEvents as TextBoxEvents };
 /** @deprecated Use FTextBoxOptions. */
 export type { FTextBoxOptions as TextBoxOptions };
 
-export { TextBoxController as CSTextBoxController };
+export { CSTextBoxController as TextBoxController };

@@ -13,7 +13,7 @@ export interface FTooltipOptions extends FControlOptions {
 
 export type FTooltipEvents = { show: []; hide: []; };
 
-export class TooltipController extends CSControlBase<FTooltipEvents> {
+export class CSTooltipController extends CSControlBase<FTooltipEvents> {
 	public Text: string;
 	public Delay: number;
 	public AutoPopDelay: number;
@@ -65,4 +65,4 @@ export type { FTooltipEvents as TooltipEvents };
 /** @deprecated Use FTooltipOptions. */
 export type { FTooltipOptions as TooltipOptions };
 
-export { TooltipController as CSTooltipController };
+export { CSTooltipController as TooltipController };

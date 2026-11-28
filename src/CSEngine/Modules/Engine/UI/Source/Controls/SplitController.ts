@@ -44,7 +44,7 @@ export function DragWeights(weights: readonly number[], left: number, right: num
 }
 
 /** A row or column of panels. Dragging a sash changes only the two sides it touches. */
-export class SplitController extends CSControlBase<FSplitEvents> {
+export class CSSplitController extends CSControlBase<FSplitEvents> {
 	public Axis: FSplitAxis;
 	private _weights: number[];
 
@@ -72,4 +72,4 @@ export type { FSplitEvents as SplitEvents };
 /** @deprecated Use FSplitAxis. */
 export type { FSplitAxis as SplitAxis };
 
-export { SplitController as CSSplitController };
+export { CSSplitController as SplitController };

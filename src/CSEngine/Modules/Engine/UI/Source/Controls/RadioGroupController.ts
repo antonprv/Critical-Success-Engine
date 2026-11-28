@@ -17,7 +17,7 @@ export interface TRadioGroupOptions<T> extends FControlOptions {
 export type TRadioGroupEvents<T> = { change: [value: T, previous: T | null]; };
 
 /** A set of radio buttons: one value at a time; the arrow keys move the selection, as in a Windows dialog. */
-export class RadioGroupController<T> extends CSControlBase<TRadioGroupEvents<T>> {
+export class CSRadioGroupController<T> extends CSControlBase<TRadioGroupEvents<T>> {
 	public Options: TRadioOption<T>[];
 
 	private _value: T | null;
@@ -63,4 +63,4 @@ export type { TRadioGroupOptions as RadioGroupOptions };
 /** @deprecated Use TRadioGroupEvents. */
 export type { TRadioGroupEvents as RadioGroupEvents };
 
-export { RadioGroupController as CSRadioGroupController };
+export { CSRadioGroupController as RadioGroupController };

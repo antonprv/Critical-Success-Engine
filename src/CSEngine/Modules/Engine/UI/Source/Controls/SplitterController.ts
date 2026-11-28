@@ -18,7 +18,7 @@ export interface FSplitterOptions extends FControlOptions {
 export type FSplitterEvents = { resize: [size: number]; "drag-start": []; "drag-end": []; };
 
 /** A sash between two panels: drag it, or use the arrow keys; a double click goes back to the first size. */
-export class SplitterController extends CSControlBase<FSplitterEvents> {
+export class CSSplitterController extends CSControlBase<FSplitterEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public Step: number;
@@ -90,4 +90,4 @@ export type { FSplitterEvents as SplitterEvents };
 /** @deprecated Use FSplitterOptions. */
 export type { FSplitterOptions as SplitterOptions };
 
-export { SplitterController as CSSplitterController };
+export { CSSplitterController as SplitterController };

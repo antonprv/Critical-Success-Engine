@@ -15,7 +15,7 @@ export interface FStatusBarOptions extends FControlOptions {
 
 export type FStatusBarEvents = { change: [index: number, text: string]; };
 
-export class StatusBarController extends CSControlBase<FStatusBarEvents> {
+export class CSStatusBarController extends CSControlBase<FStatusBarEvents> {
 	public readonly Panels: FStatusPanel[];
 
 	public constructor(options: FStatusBarOptions) {
@@ -40,4 +40,4 @@ export type { FStatusBarOptions as StatusBarOptions };
 /** @deprecated Use FStatusPanel. */
 export type { FStatusPanel as StatusPanel };
 
-export { StatusBarController as CSStatusBarController };
+export { CSStatusBarController as StatusBarController };

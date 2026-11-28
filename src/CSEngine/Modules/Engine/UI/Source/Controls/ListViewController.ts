@@ -32,7 +32,7 @@ export type TListViewEvents<T> = {
 };
 
 /** Rows with Explorer's selection rules, keyboard navigation and column sorting. */
-export class ListViewController<T> extends CSControlBase<TListViewEvents<T>> {
+export class CSListViewController<T> extends CSControlBase<TListViewEvents<T>> {
 	public SelectionMode: ESelectionMode;
 	public PageSize = 10;
 
@@ -210,4 +210,4 @@ export { ESelectionMode as SelectionMode };
 /** @deprecated Use ESortDirection. */
 export { ESortDirection as SortDirection };
 
-export { ListViewController as CSListViewController };
+export { CSListViewController as ListViewController };

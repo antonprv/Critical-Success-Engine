@@ -61,7 +61,7 @@ const Labels: Record<EMessageBoxResult, string> = {
 };
 
 /** Modal MessageBox: one of the classic button sets, a result once a button is chosen. */
-export class MessageBoxController extends CSControlBase<FMessageBoxEvents> {
+export class CSMessageBoxController extends CSControlBase<FMessageBoxEvents> {
 	public Title: string;
 	public Text: string;
 	public Icon: EMessageBoxIcon;
@@ -120,4 +120,4 @@ export { EMessageBoxResult as MessageBoxResult };
 /** @deprecated Use EMessageBoxIcon. */
 export { EMessageBoxIcon as MessageBoxIcon };
 
-export { MessageBoxController as CSMessageBoxController };
+export { CSMessageBoxController as MessageBoxController };

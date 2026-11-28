@@ -17,7 +17,7 @@ export interface FSliderOptions extends FControlOptions {
 export type FSliderEvents = { change: [value: number]; };
 
 /** Trackbar: a thumb on a track, snapped to `Step`, moved by mouse or keys. */
-export class SliderController extends CSControlBase<FSliderEvents> {
+export class CSSliderController extends CSControlBase<FSliderEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public readonly Step: number;
@@ -85,4 +85,4 @@ export type { FSliderEvents as SliderEvents };
 /** @deprecated Use FSliderOptions. */
 export type { FSliderOptions as SliderOptions };
 
-export { SliderController as CSSliderController };
+export { CSSliderController as SliderController };

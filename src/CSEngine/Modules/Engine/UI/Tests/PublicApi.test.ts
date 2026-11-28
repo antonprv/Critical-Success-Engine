@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { CSGameButtonController, GameButtonController } from "../Source/Controls/GameButtonController";
 import { CSJoystickController, JoystickController } from "../Source/Controls/JoystickController";
+import { CSToastController } from "../Source/Controls/ToastController";
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
@@ -73,6 +74,31 @@ describe("@cse/core/ui", () => {
 			["CSGameButtonController", CSGameButtonController],
 			["CSJoystickController", CSJoystickController],
 			["CSLabelController", Ui.CSLabelController],
+			["CSFrameTrackController", Ui.CSFrameTrackController],
+			["CSLineChartController", Ui.CSLineChartController],
+			["CSListViewController", Ui.CSListViewController],
+			["CSMenuController", Ui.CSMenuController],
+			["CSMessageBoxController", Ui.CSMessageBoxController],
+			["CSProgressBarController", Ui.CSProgressBarController],
+			["CSRadioGroupController", Ui.CSRadioGroupController],
+			["CSScrollBarController", Ui.CSScrollBarController],
+			["CSSliderController", Ui.CSSliderController],
+			["CSSolutionTreeController", Ui.CSSolutionTreeController],
+			["CSSpinnerController", Ui.CSSpinnerController],
+			["CSSplitController", Ui.CSSplitController],
+			["CSSplitterController", Ui.CSSplitterController],
+			["CSStatOverlayController", Ui.CSStatOverlayController],
+			["CSStatusBarController", Ui.CSStatusBarController],
+			["CSTabSelectingEvent", Ui.CSTabSelectingEvent],
+			["CSTabsController", Ui.CSTabsController],
+			["CSTextBoxController", Ui.CSTextBoxController],
+			["CSTimingViewController", Ui.CSTimingViewController],
+			["CSToastController", CSToastController],
+			["CSToolbarController", Ui.CSToolbarController],
+			["CSTooltipController", Ui.CSTooltipController],
+			["CSTreeViewController", Ui.CSTreeViewController],
+			["CSWindowController", Ui.CSWindowController],
+			["CSWindowManager", Ui.CSWindowManager],
 		] as const) expect(constructor.name).toBe(name);
 	});
 

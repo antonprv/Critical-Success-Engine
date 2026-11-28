@@ -12,7 +12,7 @@ export interface FWindowManagerOptions {
 export type FWindowManagerEvents = { "active-change": [window: CSWindowController | null]; };
 
 /** The desktop's window stack: z-order, the one active window, and who becomes active when it goes away. */
-export class WindowManager {
+export class CSWindowManager {
 	public readonly Events = new CSEventHub<FWindowManagerEvents>();
 
 	private readonly _windows: CSWindowController[] = [];
@@ -94,4 +94,4 @@ export type { FWindowManagerEvents as WindowManagerEvents };
 /** @deprecated Use FWindowManagerOptions. */
 export type { FWindowManagerOptions as WindowManagerOptions };
 
-export { WindowManager as CSWindowManager };
+export { CSWindowManager as WindowManager };

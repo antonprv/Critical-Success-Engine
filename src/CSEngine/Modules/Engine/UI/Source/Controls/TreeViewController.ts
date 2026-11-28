@@ -27,7 +27,7 @@ export type FTreeViewEvents = {
 };
 
 /** Explorer's folder tree: expandable nodes, one selected, the classic tree keys. */
-export class TreeViewController extends CSControlBase<FTreeViewEvents> {
+export class CSTreeViewController extends CSControlBase<FTreeViewEvents> {
 	public readonly Nodes: FTreeNode[];
 
 	private readonly _expanded = new Set<string>();
@@ -158,4 +158,4 @@ export type { FTreeNode as TreeNode };
 /** @deprecated Use FVisibleTreeNode. */
 export type { FVisibleTreeNode as VisibleTreeNode };
 
-export { TreeViewController as CSTreeViewController };
+export { CSTreeViewController as TreeViewController };

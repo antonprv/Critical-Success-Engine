@@ -70,7 +70,7 @@ export interface FFrameBar { X: number; Width: number; Ms: number; Index: number
 export type FFrameTrackEvents = FControlEvents & { select: [index: number]; };
 
 /** Unreal Insights' Frames panel: a bar per frame (its length is its height), the worst 1 % and 0.1 % in color. */
-export class FrameTrackController extends CSControlBase<FFrameTrackEvents> {
+export class CSFrameTrackController extends CSControlBase<FFrameTrackEvents> {
 	public Frames: FTrackFrame[] = [];
 	public Drops = new Map<number, FDropLevel>();
 	public Selected = -1;
@@ -189,7 +189,7 @@ export function PanelRowMetrics(preview: string, size: number): FPanelMetrics {
  * Unreal Insights' Timing view: a track per thread with its spans nested by depth, over a window of time that zooms
  * (around the cursor) and pans; spans narrower than a pixel merge, so a long recording draws as fast as a short one.
  */
-export class TimingViewController extends CSControlBase<FTimingViewEvents> {
+export class CSTimingViewController extends CSControlBase<FTimingViewEvents> {
 	public Tracks: FTimingTrack[] = [];
 	public Markers: FTimingMarker[] = [];
 	public Duration = 1;
@@ -307,7 +307,7 @@ export class TimingViewController extends CSControlBase<FTimingViewEvents> {
 export interface FChartSeries { Name: string; Color: string; Times: number[]; Values: number[]; }
 
 /** Unreal Insights' counter graphs (and Memory Insights'): lines over the same window of time as the timing view. */
-export class LineChartController extends CSControlBase {
+export class CSLineChartController extends CSControlBase {
 	public Series: FChartSeries[] = [];
 	public Markers: FTimingMarker[] = [];
 	public From = 0;
@@ -384,8 +384,8 @@ export type { FTimingTrack as TimingTrack };
 /** @deprecated Use FTrackFrame. */
 export type { FTrackFrame as TrackFrame };
 
-export { FrameTrackController as CSFrameTrackController };
+export { CSFrameTrackController as FrameTrackController };
 
-export { TimingViewController as CSTimingViewController };
+export { CSTimingViewController as TimingViewController };
 
-export { LineChartController as CSLineChartController };
+export { CSLineChartController as LineChartController };

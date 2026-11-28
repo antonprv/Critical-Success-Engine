@@ -29,7 +29,7 @@ export type FProgressBarEvents = {
 	"marquee-change": [marquee: boolean];
 };
 
-export class ProgressBarController extends CSControlBase<FProgressBarEvents> {
+export class CSProgressBarController extends CSControlBase<FProgressBarEvents> {
 	public readonly Min: number;
 	public readonly Max: number;
 	public StepSize: number;
@@ -96,4 +96,4 @@ export type { FProgressBarOptions as ProgressBarOptions };
 /** @deprecated Use EProgressState. */
 export { EProgressState as ProgressState };
 
-export { ProgressBarController as CSProgressBarController };
+export { CSProgressBarController as ProgressBarController };

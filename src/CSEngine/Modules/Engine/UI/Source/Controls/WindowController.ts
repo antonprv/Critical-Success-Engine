@@ -62,7 +62,7 @@ export type FWindowEvents = {
 interface Bounds { X: number; Y: number; Width: number; Height: number; }
 
 /** A top-level window: title bar buttons, moving by the title bar, resizing by the borders, closing with a veto. */
-export class WindowController extends CSControlBase<FWindowEvents> {
+export class CSWindowController extends CSControlBase<FWindowEvents> {
 	public Title: string;
 	public readonly MinWidth: number;
 	public readonly MinHeight: number;
@@ -295,4 +295,4 @@ export { EWindowState as WindowState };
 /** @deprecated Use EResizeEdge. */
 export { EResizeEdge as ResizeEdge };
 
-export { WindowController as CSWindowController };
+export { CSWindowController as WindowController };
