@@ -127,7 +127,7 @@ namespace CSEngine.Scripting.Tests
 		[Fact]
 		public void FindsTheComponentsOfAGameAssembly()
 		{
-			ScriptRegistry registry = new ScriptRegistry();
+			CSScriptRegistry registry = new CSScriptRegistry();
 			registry.Register( typeof( ScriptHostTests ).Assembly );
 			Assert.Equal( typeof( Spinner ), registry.Find( "Spinner" ) );
 			Assert.Equal( typeof( Spinner ), registry.Find( "CSEngine.Scripting.Tests.Spinner" ) );

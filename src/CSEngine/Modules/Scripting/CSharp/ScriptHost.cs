@@ -34,7 +34,7 @@ namespace CSEngine
 
 		public ScriptEngine Engine { get; }
 
-		public ScriptRegistry Registry { get; } = new();
+		public CSScriptRegistry Registry { get; } = new();
 
 		/// <summary>Calls between C# and TypeScript through contracts (.contract files).</summary>
 		public CSScriptBridge Bridge { get; } = new();

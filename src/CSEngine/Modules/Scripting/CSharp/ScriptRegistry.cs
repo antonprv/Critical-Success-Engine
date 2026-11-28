@@ -14,7 +14,7 @@ namespace CSEngine
 	/// What the game's assembly brings: the C# component classes a scene can name (every public, concrete Component),
 	/// its installers (every public, concrete Installer with a parameterless constructor) and its contracts.
 	/// </summary>
-	public sealed class ScriptRegistry
+	public class CSScriptRegistry
 	{
 		private readonly Dictionary<string, Type> _types = new();
 		private readonly List<Type> _installers = new();
@@ -57,5 +57,11 @@ namespace CSEngine
 				yield return (Installer)Activator.CreateInstance( type )!;
 			}
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSScriptRegistry"/>.</summary>
+	[Obsolete( "Use CSScriptRegistry." )]
+	public sealed class ScriptRegistry : CSScriptRegistry
+	{
 	}
 }
