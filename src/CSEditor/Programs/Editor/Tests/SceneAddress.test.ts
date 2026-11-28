@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
-import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { SceneOutline } from "../ProjectServe";
 
 const Manifest = [
@@ -52,7 +52,7 @@ describe("explicit local entity ids", () => {
 		expect(reopened.Address()).toEqual({ LocalId: "legacy" });
 		expect(reopened.PlaceInWorld("other")).toBe("legacy");
 
-		const copies = new SceneCopies();
+		const copies = new CSSceneCopyStore();
 		expect(copies.Unload(first, " ", "east")).toBe(false);
 		expect(copies.Unload(first, "town", "east")).toBe(true);
 		const other = new EditorSession(Manifest);

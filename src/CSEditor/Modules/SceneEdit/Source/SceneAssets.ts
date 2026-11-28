@@ -5,13 +5,13 @@ import { ReadScene } from "./SceneText";
 import type { EditorSession } from "./Session";
 
 /** One entity row from a scene that is not open. */
-export interface OutlineEntity {
+export interface FSceneOutlineEntity {
 	Name: string;
 	LocalId?: string;
 }
 
 /** Shared scene text, addressed by scene id. An instance copy is stored elsewhere. */
-export class SceneAssets {
+export class CSSceneAssetStore {
 	private readonly _text = new Map<string, string>();
 
 	public Put(sceneId: string, text: string): boolean {
@@ -25,7 +25,7 @@ export class SceneAssets {
 	}
 
 	/** Names and explicit ids of a shared scene that is not open. */
-	public Outline(sceneId: string): OutlineEntity[] | null {
+	public Outline(sceneId: string): FSceneOutlineEntity[] | null {
 		const text = this._text.get(sceneId);
 		if (text === undefined) return null;
 		const read = ReadScene(text);
@@ -56,3 +56,9 @@ export class SceneAssets {
 function SceneId(sceneId: string): boolean {
 	return sceneId.length > 0 && sceneId.trim() === sceneId;
 }
+
+/** @deprecated Use CSSceneAssetStore. */
+export { CSSceneAssetStore as SceneAssets };
+
+/** @deprecated Use FSceneOutlineEntity. */
+export type { FSceneOutlineEntity as OutlineEntity };

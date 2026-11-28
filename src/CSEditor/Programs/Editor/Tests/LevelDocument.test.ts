@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import { CSLevelSession, LevelSession } from "../../../Modules/SceneEdit/Source/LevelDocument";
-import { SceneAssets } from "../../../Modules/SceneEdit/Source/SceneAssets";
-import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { CSSceneAssetStore, SceneAssets } from "../../../Modules/SceneEdit/Source/SceneAssets";
+import { CSSceneCopyStore, SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { EditorSession } from "../../../Modules/SceneEdit/Source/Session";
 
 const Manifest = [
@@ -25,6 +25,13 @@ function Level(extra = ""): string {
 }
 
 describe("versioned location documents", () => {
+	it("uses the canonical scene store constructors", () => {
+		expect(SceneAssets).toBe(CSSceneAssetStore);
+		expect(CSSceneAssetStore.name).toBe("CSSceneAssetStore");
+		expect(SceneCopies).toBe(CSSceneCopyStore);
+		expect(CSSceneCopyStore.name).toBe("CSSceneCopyStore");
+	});
+
 	it("uses the canonical level session constructor", () => {
 		expect(LevelSession).toBe(CSLevelSession);
 		expect(CSLevelSession.name).toBe("CSLevelSession");
@@ -49,7 +56,7 @@ describe("versioned location documents", () => {
 		expect(level.Address()).toEqual({ LocationId: "town", InstanceId: "east" });
 
 		const session = new EditorSession(Manifest);
-		const copies = new SceneCopies();
+		const copies = new CSSceneCopyStore();
 		session.Rename("Torch");
 		expect(copies.Unload(session, "town", "east")).toBe(true);
 		const live = new EditorSession(Manifest);
@@ -101,7 +108,7 @@ describe("versioned location documents", () => {
 		expect(level.OpenLevel(Level())).toBe(true);
 		expect(level.SelectInstance("east")).toBe(true);
 		const sceneId = level.Document?.Instances.find((instance) => instance.Id === "east")?.SceneId ?? "";
-		const assets = new SceneAssets();
+		const assets = new CSSceneAssetStore();
 		const shared = [
 			`Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`,
 			`Ent("Camera", [], { position: [0, 2, 4], localEntityId: "camera" })`,
@@ -112,7 +119,7 @@ describe("versioned location documents", () => {
 
 		const placed = new EditorSession(shared);
 		expect(placed.Rename("Torch")).toBe("Name set to Torch");
-		const copies = new SceneCopies();
+		const copies = new CSSceneCopyStore();
 		expect(copies.Unload(placed, "town", "east")).toBe(true);
 		const session = new EditorSession(shared);
 		session.Rename("Temp");
@@ -142,7 +149,7 @@ describe("versioned location documents", () => {
 
 	it("lists placed copies and the shared scene without opening either", () => {
 		const level = new CSLevelSession();
-		expect(level.Outline(new SceneCopies(), new SceneAssets())).toBeNull();
+		expect(level.Outline(new CSSceneCopyStore(), new CSSceneAssetStore())).toBeNull();
 		expect(level.OpenLevel(JSON.stringify({
 			version: 1,
 			id: "town",
@@ -153,9 +160,9 @@ describe("versioned location documents", () => {
 			],
 		}))).toBe(true);
 		const shared = `Ent("Lamp", [Comp("MeshRenderer", {})], { position: [0, 1, 0], localEntityId: "lamp" })`;
-		const assets = new SceneAssets();
+		const assets = new CSSceneAssetStore();
 		expect(assets.Put("square", shared)).toBe(true);
-		const copies = new SceneCopies();
+		const copies = new CSSceneCopyStore();
 		const session = new EditorSession(shared);
 		expect(session.Rename("Temp")).toBe("Name set to Temp");
 		const listed = level.Outline(copies, assets);

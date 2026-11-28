@@ -5,7 +5,7 @@ import { EditorSession } from "./Session";
 import { ReadScene } from "./SceneText";
 
 /** One placed copy of a scene. The pair is the caller's address, not a name. */
-export class SceneCopies {
+export class CSSceneCopyStore {
 	private readonly _copies = new Map<string, { State: string; LocationId: string; InstanceId: string; }>();
 
 	public Unload(session: EditorSession, locationId: string, instanceId: string): boolean {
@@ -52,3 +52,6 @@ function Key(locationId: string, instanceId: string): string | null {
 	if (!instanceId || instanceId.trim() !== instanceId) return null;
 	return `${locationId}\n${instanceId}`;
 }
+
+/** @deprecated Use CSSceneCopyStore. */
+export { CSSceneCopyStore as SceneCopies };

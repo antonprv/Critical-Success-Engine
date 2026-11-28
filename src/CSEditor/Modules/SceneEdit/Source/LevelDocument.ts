@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SceneAssets, type OutlineEntity } from "./SceneAssets";
-import { SceneCopies } from "./SceneCopies";
+import { CSSceneAssetStore, type FSceneOutlineEntity } from "./SceneAssets";
+import { CSSceneCopyStore } from "./SceneCopies";
 import type { EditorSession } from "./Session";
 
 /** One scene placed in a location. The same scene may appear more than once. */
@@ -82,14 +82,14 @@ export class CSLevelSession {
 	}
 
 	/** Restores the scene copy for the selected instance. A missing copy leaves the session. */
-	public OpenCopy(copies: SceneCopies, session: EditorSession): boolean {
+	public OpenCopy(copies: CSSceneCopyStore, session: EditorSession): boolean {
 		const address = this.Address();
 		if (!address) return false;
 		return copies.Load(session, address.LocationId, address.InstanceId);
 	}
 
 	/** Lists every placement without opening it. A stored copy wins over the shared scene. */
-	public Outline(copies: SceneCopies, assets: SceneAssets): { InstanceId: string; SceneId: string; Source: "copy" | "asset" | "missing"; Entities: OutlineEntity[]; }[] | null {
+	public Outline(copies: CSSceneCopyStore, assets: CSSceneAssetStore): { InstanceId: string; SceneId: string; Source: "copy" | "asset" | "missing"; Entities: FSceneOutlineEntity[]; }[] | null {
 		const document = this.Document;
 		if (!document) return null;
 		return document.Instances.map((instance) => {

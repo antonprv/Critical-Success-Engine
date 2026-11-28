@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { SceneCopies } from "../../../Modules/SceneEdit/Source/SceneCopies";
+import { CSSceneCopyStore } from "../../../Modules/SceneEdit/Source/SceneCopies";
 import { SceneHistory } from "../../../Modules/SceneEdit/Source/SceneHistory";
 import { SceneTransformEdits } from "../../../Modules/SceneEdit/Source/SceneTransformEdits";
 import type { TextEntity } from "../../../Modules/SceneEdit/Source/SceneText";
@@ -86,7 +86,7 @@ describe("transform section", () => {
 		expect(session.ResetTransform()).toBe("Transform reset");
 		expect(session.ResetTransform()).toBe("Transform is already reset.");
 
-		const copies = new SceneCopies();
+		const copies = new CSSceneCopyStore();
 		const east = new EditorSession(Scene);
 		east.Select("Lamp");
 		east.Edit("Transform.Rotation/2", "15");
