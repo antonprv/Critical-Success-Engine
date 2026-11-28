@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSCompiledMapsModule extends CSModule {}
+export default class CompiledMapsModule extends Module {
+}
 
-/** @deprecated Use CSCompiledMapsModule. */
-export { CSCompiledMapsModule as CompiledMapsModule };
+export { CompiledMapsModule };
+
+/** @deprecated Use CompiledMapsModule. */
+export { CompiledMapsModule as CSCompiledMapsModule };

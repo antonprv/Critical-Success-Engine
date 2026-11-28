@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSNavigationModule
+import type NavigationModule
 	from "../../Modules/Engine/Navigation/Source/NavigationModule.ts";
-import type { NavigationModule }
+import type { CSNavigationModule }
 	from "../../Modules/Engine/Navigation/Source/NavigationModule.ts";
 
 type Equal<A, B> =

@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSMapPhysicsModule
+import type MapPhysicsModule
 	from "../../Modules/Engine/MapPhysics/Source/MapPhysicsModule.ts";
-import type { MapPhysicsModule }
+import type { CSMapPhysicsModule }
 	from "../../Modules/Engine/MapPhysics/Source/MapPhysicsModule.ts";
 
 type Equal<A, B> =

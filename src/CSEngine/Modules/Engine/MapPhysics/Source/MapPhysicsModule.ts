@@ -1,7 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSMapPhysicsModule extends CSModule {
+export default class MapPhysicsModule extends Module {
 }
 
-/** @deprecated Use CSMapPhysicsModule. */
-export { CSMapPhysicsModule as MapPhysicsModule };
+export { MapPhysicsModule };
+
+/** @deprecated Use MapPhysicsModule. */
+export { MapPhysicsModule as CSMapPhysicsModule };

@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSNavAirModule
+import type NavAirModule
 	from "../../Modules/Engine/NavAir/Source/NavAirModule.ts";
-import type { NavAirModule }
+import type { CSNavAirModule }
 	from "../../Modules/Engine/NavAir/Source/NavAirModule.ts";
 
 type Equal<A, B> =

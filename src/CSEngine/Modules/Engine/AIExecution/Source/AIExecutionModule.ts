@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSAIExecutionModule extends CSModule {}
+export default class AIExecutionModule extends Module {
+}
 
-/** @deprecated Use CSAIExecutionModule. */
-export { CSAIExecutionModule as AIExecutionModule };
+export { AIExecutionModule };
+
+/** @deprecated Use AIExecutionModule. */
+export { AIExecutionModule as CSAIExecutionModule };

@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSAIFactsModule extends CSModule {}
+export default class AIFactsModule extends Module {
+}
 
-/** @deprecated Use CSAIFactsModule. */
-export { CSAIFactsModule as AIFactsModule };
+export { AIFactsModule };
+
+/** @deprecated Use AIFactsModule. */
+export { AIFactsModule as CSAIFactsModule };

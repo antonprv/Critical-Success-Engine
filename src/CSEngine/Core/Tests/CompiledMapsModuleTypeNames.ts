@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSCompiledMapsModule
+import type CompiledMapsModule
 	from "../../Modules/Engine/CompiledMaps/Source/CompiledMapsModule.ts";
-import type { CompiledMapsModule }
+import type { CSCompiledMapsModule }
 	from "../../Modules/Engine/CompiledMaps/Source/CompiledMapsModule.ts";
 
 type Equal<A, B> =

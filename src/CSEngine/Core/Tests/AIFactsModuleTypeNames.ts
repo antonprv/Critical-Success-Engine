@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSAIFactsModule
+import type AIFactsModule
 	from "../../Modules/Engine/AIFacts/Source/AIFactsModule.ts";
-import type { AIFactsModule }
+import type { CSAIFactsModule }
 	from "../../Modules/Engine/AIFacts/Source/AIFactsModule.ts";
 
 type Equal<A, B> =

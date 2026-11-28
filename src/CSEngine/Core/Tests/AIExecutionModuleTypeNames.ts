@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type CSAIExecutionModule
+import type AIExecutionModule
 	from "../../Modules/Engine/AIExecution/Source/AIExecutionModule.ts";
-import type { AIExecutionModule }
+import type { CSAIExecutionModule }
 	from "../../Modules/Engine/AIExecution/Source/AIExecutionModule.ts";
 
 type Equal<A, B> =

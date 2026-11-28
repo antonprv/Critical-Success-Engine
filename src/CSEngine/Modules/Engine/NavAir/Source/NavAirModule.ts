@@ -1,6 +1,11 @@
-import { CSModule } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
+import {
+	Module,
+} from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 
-export default class CSNavAirModule extends CSModule {}
+export default class NavAirModule extends Module {
+}
 
-/** @deprecated Use CSNavAirModule. */
-export { CSNavAirModule as NavAirModule };
+export { NavAirModule };
+
+/** @deprecated Use NavAirModule. */
+export { NavAirModule as CSNavAirModule };
