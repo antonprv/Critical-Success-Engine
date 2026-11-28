@@ -20,7 +20,7 @@ export const enum EAnchorMode {
 
 export const AnchorModes: readonly EAnchorMode[] = [EAnchorMode.Start, EAnchorMode.End, EAnchorMode.Center, EAnchorMode.Stretch];
 
-export interface Rect { Left: number; Top: number; Width: number; Height: number; }
+export interface FRect { Left: number; Top: number; Width: number; Height: number; }
 
 type Axis = { mode: EAnchorMode; offset: number; size: number; far: number | undefined; };
 
@@ -52,7 +52,7 @@ function Resolve(axis: Axis, parent: number): [number, number] {
 }
 
 /** Where the widget is inside a parent of the given size. */
-export function NodeRect(node: FLayoutNode, parentWidth: number, parentHeight: number): Rect {
+export function NodeRect(node: FLayoutNode, parentWidth: number, parentHeight: number): FRect {
 	const [Left, Width] = Resolve(AxisX(node), parentWidth);
 	const [Top, Height] = Resolve(AxisY(node), parentHeight);
 	return { Left, Top, Width, Height };
@@ -87,3 +87,6 @@ export function Reanchor(node: FLayoutNode, anchorX: EAnchorMode, anchorY: EAnch
 
 /** @deprecated Use EAnchorMode. */
 export { EAnchorMode as AnchorMode };
+
+/** @deprecated Use FRect. */
+export type { FRect as Rect };

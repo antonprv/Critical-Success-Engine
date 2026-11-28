@@ -3,7 +3,7 @@
 
 import { camelize, capitalize, defineComponent, getCurrentInstance, h, inject, onBeforeUnmount, onErrorCaptured, ref, shallowRef, withDirectives, type Component, type Directive, type DirectiveArguments, type PropType, type ShallowRef, type VNode } from "vue";
 import { UseKit } from "../Core/KitContext";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 import type { FLayoutNode } from "../Documents/Layout";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSQuasarController } from "./QuasarController";
@@ -111,7 +111,7 @@ export const QuasarView = defineComponent({
 			const attrs: Record<string, unknown> = { ...controller.Props, ref: controller.BindRef, class: ["win-quasar", controller.Props["class"] as string | undefined] };
 			if (row.Model) {
 				if (controller.Value !== undefined) attrs["modelValue"] = controller.Value;
-				attrs["onUpdate:modelValue"] = (value: JsonValue): void => controller.Raise("update:model-value", [value]);
+				attrs["onUpdate:modelValue"] = (value: FJsonValue): void => controller.Raise("update:model-value", [value]);
 			}
 			if (!controller.Enabled) attrs["disable"] = true;
 			// A dark theme gives Quasar's components their dark look, unless the layout says otherwise.

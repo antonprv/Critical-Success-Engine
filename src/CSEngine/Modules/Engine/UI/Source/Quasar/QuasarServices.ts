@@ -5,7 +5,7 @@
 /// <reference path="./QuasarSources.d.ts" />
 import { createApp, customRef, type App, type Ref } from "vue";
 import { OnPortalTheme } from "../Core/KitContext";
-import { CloneJson, IsJson, type JsonValue } from "../Documents/Json";
+import { CloneJson, IsJson, type FJsonValue } from "../Documents/Json";
 import { EnsureQuasar } from "./QuasarRuntime";
 import { QuasarLanguageTable } from "./QuasarTable.generated";
 import type { FQuasarLanguagePack } from "./QuasarTypes";
@@ -23,14 +23,14 @@ import type { FQuasarLanguagePack } from "./QuasarTypes";
 export interface IKeyValueStore {
 	readonly Keys: string[];
 	Has(key: string): boolean;
-	Get<T extends JsonValue>(key: string, fallback: T): T;
-	Set(key: string, value: JsonValue): void;
+	Get<T extends FJsonValue>(key: string, fallback: T): T;
+	Set(key: string, value: FJsonValue): void;
 	Delete(key: string): void;
 }
 
 /** A store that lives as long as the page (a session's). */
 export class CSMemoryStore implements IKeyValueStore {
-	private readonly _values = new Map<string, JsonValue>();
+	private readonly _values = new Map<string, FJsonValue>();
 
 	public get Keys(): string[] { return [...this._values.keys()]; }
 
@@ -38,11 +38,11 @@ export class CSMemoryStore implements IKeyValueStore {
 		return this._values.has(key);
 	}
 
-	public Get<T extends JsonValue>(key: string, fallback: T): T {
+	public Get<T extends FJsonValue>(key: string, fallback: T): T {
 		return this._values.has(key) ? CloneJson(this._values.get(key) as T) : fallback;
 	}
 
-	public Set(key: string, value: JsonValue): void {
+	public Set(key: string, value: FJsonValue): void {
 		this._values.set(key, CloneJson(value));
 	}
 
@@ -52,7 +52,7 @@ export class CSMemoryStore implements IKeyValueStore {
 }
 
 /** A value as a store keeps it: JSON (a date as its ISO text; anything else JSON can't hold as its text). */
-function Storable(value: unknown): JsonValue {
+function Storable(value: unknown): FJsonValue {
 	if (value instanceof Date) return value.toISOString();
 	return IsJson(value) ? value : String(value);
 }
@@ -64,7 +64,7 @@ function Storable(value: unknown): JsonValue {
 export function WebStorageOver(store: IKeyValueStore, prefix = "quasar."): Record<string, unknown> {
 	const keys = (): string[] => store.Keys.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
 	const has = (key: string): boolean => store.Has(prefix + key);
-	const get = (key: string): JsonValue => store.Get(prefix + key, null);
+	const get = (key: string): FJsonValue => store.Get(prefix + key, null);
 	const set = (key: string, value: unknown): void => store.Set(prefix + key, Storable(value));
 	const remove = (key: string): void => store.Delete(prefix + key);
 	return {
@@ -116,7 +116,7 @@ type DialogChain = { onOk: (fn: (data?: unknown) => void) => DialogChain; onCanc
 /** What a dialog ended with: OK (and the prompt's or options' value) or not. */
 export interface FDialogOutcome {
 	Ok: boolean;
-	Data: JsonValue;
+	Data: FJsonValue;
 }
 
 const Plugins = {
@@ -129,9 +129,9 @@ const Plugins = {
 };
 
 /** Options as Quasar takes them: a message alone, or Quasar's own option object (JSON, as a layout or GameUi sends it). */
-export type FQuasarOptions = string | Record<string, JsonValue>;
+export type FQuasarOptions = string | Record<string, FJsonValue>;
 
-const Options = (options: FQuasarOptions): Record<string, JsonValue> => (typeof options === "string" ? { message: options } : options);
+const Options = (options: FQuasarOptions): Record<string, FJsonValue> => (typeof options === "string" ? { message: options } : options);
 
 /** The page's Quasar services: one app of their own, Quasar and the plugins installed into it on first use. */
 export class CSQuasarServices {
@@ -177,7 +177,7 @@ export class CSQuasarServices {
 	}
 
 	/** A bottom sheet of actions (Quasar's BottomSheet): the action picked, or null. */
-	public async BottomSheet(options: FQuasarOptions): Promise<JsonValue> {
+	public async BottomSheet(options: FQuasarOptions): Promise<FJsonValue> {
 		const q = await this.Ready();
 		return new Promise((resolve) => {
 			q.bottomSheet(Options(options))

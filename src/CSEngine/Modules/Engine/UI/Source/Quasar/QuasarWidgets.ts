@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { UseControl } from "../Core/UseControl";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 import type { FPropDefinition, EPropKind, FWidgetDefinition } from "../Documents/Widgets";
 import { CSQuasarController } from "./QuasarController";
 import { QuasarComponentTable } from "./QuasarTable.generated";
@@ -24,7 +24,7 @@ export function PaletteOrder(group: string): number {
 const Spaced = (name: string): string => name.replace(/(?<=[a-z0-9])([A-Z])/g, (letter) => ` ${letter.toLowerCase()}`);
 
 /** The kind a starter value is edited as (the designer's catalog knows every other prop). */
-function KindOfValue(value: JsonValue): EPropKind {
+function KindOfValue(value: FJsonValue): EPropKind {
 	const kind = typeof value === "boolean" ? "boolean" : typeof value === "number" ? "number" : typeof value === "string" ? "text" : "json";
 	return kind as EPropKind;
 }

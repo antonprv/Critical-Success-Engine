@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { Component, Directive } from "vue";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 
 /** A Quasar component as the runtime knows it (QuasarTable.generated.ts). */
 export interface FQuasarComponentRow {
@@ -21,7 +21,7 @@ export interface FQuasarComponentRow {
 	/** Every event it emits: each one is an event of the widget's controller. */
 	Events: string[];
 	/** Props it starts with when dropped from the palette. */
-	Starter: Record<string, JsonValue>;
+	Starter: Record<string, FJsonValue>;
 	/** Text its default slot shows while it holds no widgets. */
 	Text?: string;
 	/** Widgets it starts with when dropped from the palette. */
@@ -33,7 +33,7 @@ export interface FQuasarComponentRow {
 /** A widget a container starts with (a tab of a tab bar): its type, props, text, slot and own children. */
 export interface FChildTemplate {
 	Type: string;
-	Props?: Record<string, JsonValue>;
+	Props?: Record<string, FJsonValue>;
 	Content?: string;
 	Slot?: string;
 	Children?: FChildTemplate[];
@@ -57,7 +57,7 @@ export interface FQuasarPropInfo {
 	/** Quasar's own category of the prop (style, content, behavior, model...): the inspector's sections. */
 	Category: string;
 	Description: string;
-	Default?: JsonValue;
+	Default?: FJsonValue;
 	Choices?: string[];
 	Examples?: string[];
 	Required?: boolean;
@@ -75,7 +75,7 @@ export interface FQuasarComponentInfo {
 	Props: FQuasarPropInfo[];
 	/** Props JSON can't hold (elements, functions): set from scripts. */
 	Unsupported: string[];
-	Starter: Record<string, JsonValue>;
+	Starter: Record<string, FJsonValue>;
 	Text?: string;
 	Children?: FChildTemplate[];
 	Slots: string[];

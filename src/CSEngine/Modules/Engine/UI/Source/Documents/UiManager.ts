@@ -4,7 +4,7 @@
 import { markRaw, reactive } from "vue";
 import { CSEventHub } from "../Core/EventHub";
 import type { EDialogResult } from "./DialogResult";
-import type { GraphValue } from "./Graph";
+import type { FGraphValue } from "./Graph";
 import { CSDialogService } from "./Dialogs";
 import { ParseLayout, type FUiLayout } from "./Layout";
 import type { UiManifest } from "./UiManifest";
@@ -48,7 +48,7 @@ export class CSUiManager {
 	private readonly _showing = new Map<string, CSTask<CSUiDocument>>();
 	/** Whether any document was shown yet (the first is the main one). */
 	private _shownAny = false;
-	private readonly _variables = new Map<string, Record<string, GraphValue>>();
+	private readonly _variables = new Map<string, Record<string, FGraphValue>>();
 	/** The screens an app went through (Navigate), the current one last. */
 	private readonly _history: string[] = reactive([]);
 
@@ -89,12 +89,12 @@ export class CSUiManager {
 	}
 
 	/** The variables the game set for a document (what it starts with when it shows). */
-	public Variables(id: string): Readonly<Record<string, GraphValue>> {
+	public Variables(id: string): Readonly<Record<string, FGraphValue>> {
 		return this._variables.get(id) ?? {};
 	}
 
 	/** Sets a document's variable: kept for when it shows, and put on it now when it is shown. */
-	public SetVariable(id: string, name: string, value: GraphValue): void {
+	public SetVariable(id: string, name: string, value: FGraphValue): void {
 		this._variables.set(id, { ...this.Variables(id), [name]: value });
 		this.Get(id)?.SetVariable(name, value);
 	}

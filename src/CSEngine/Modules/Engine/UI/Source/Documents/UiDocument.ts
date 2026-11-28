@@ -10,7 +10,7 @@ import type { CSWindowController } from "../Controls/WindowController";
 import { CSCancelableEvent, CSEventHub } from "../Core/EventHub";
 import { EDialogResult } from "./DialogResult";
 import type { CSDialogService } from "./Dialogs";
-import { Coerce, CSGraphRunner, type GraphValue, type FGraphVariable, type EVariableKind } from "./Graph";
+import { Coerce, CSGraphRunner, type FGraphValue, type FGraphVariable, type EVariableKind } from "./Graph";
 import type { FLayoutNode, FUiLayout } from "./Layout";
 import type { CSUiScript, CSUiScriptRegistry } from "./UiScript";
 import { BuiltInWidgets, EWidgetType, type CSWidgetRegistry } from "./Widgets";
@@ -23,7 +23,7 @@ export interface FUiDocumentOptions {
 	/** Where ShowDialog / MessageBox calls of this UI's script put their modals. */
 	Dialogs?: CSDialogService;
 	/** Values of its variables to start with instead of their defaults (what the game set before it showed). */
-	Variables?: Readonly<Record<string, GraphValue>>;
+	Variables?: Readonly<Record<string, FGraphValue>>;
 	/** Where Navigate and Back of its graph and script go (the UiManager that shows it). */
 	Navigator?: IUiNavigator;
 }
@@ -113,7 +113,7 @@ export class CSUiDocument {
 	 * The document's variables (its graph declares them): reactive, so the graph, scripts and views follow them at once.
 	 * Write them with SetVariable, which reads a value as the variable's kind.
 	 */
-	public readonly Variables: Record<string, GraphValue>;
+	public readonly Variables: Record<string, FGraphValue>;
 	/** Bumped when panels are docked, so the view builds the tree again. */
 	public readonly Structure = reactive({ Revision: 0 });
 
@@ -155,7 +155,7 @@ export class CSUiDocument {
 	public get Result(): EDialogResult | null { return this._result; }
 
 	/** Sets a variable, read as its kind (an undeclared one keeps the value as it is). */
-	public SetVariable(name: string, value: GraphValue): void {
+	public SetVariable(name: string, value: FGraphValue): void {
 		this.Variables[name] = Coerce(this._kinds.get(name), value);
 	}
 
@@ -168,7 +168,7 @@ export class CSUiDocument {
 	 * Declares a variable (a generated script does, for the graph it came from): its kind, its start value (the given
 	 * one, else its default), the widget it follows. A variable declared already is left as it is.
 	 */
-	public DeclareVariable(variable: FGraphVariable, start?: GraphValue): void {
+	public DeclareVariable(variable: FGraphVariable, start?: FGraphValue): void {
 		if (this._kinds.has(variable.Name)) return;
 		this._kinds.set(variable.Name, variable.Kind);
 		this.SetVariable(variable.Name, start ?? this.Variables[variable.Name] ?? variable.Default);
@@ -176,14 +176,14 @@ export class CSUiDocument {
 		if (controller) this._subscriptions.push(watch(() => WidgetValue(controller), (value) => this.SetVariable(variable.Name, value), { immediate: true, flush: "sync" }));
 	}
 
-	private DeclareVariablesInternal(variables: readonly FGraphVariable[], initial: Readonly<Record<string, GraphValue>>): void {
+	private DeclareVariablesInternal(variables: readonly FGraphVariable[], initial: Readonly<Record<string, FGraphValue>>): void {
 		for (const [name, value] of Object.entries(initial)) this.Variables[name] = value;
 		for (const variable of variables) this.DeclareVariable(variable);
 	}
 
 	/** Props that follow variables (FLayoutNode.Bindings); a widget's value follows back. */
 	private BindInternal(node: FLayoutNode): void {
-		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: GraphValue) => void; SetValue?: (value: GraphValue) => void; Events?: Subscribable["Events"]; } | null;
+		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: FGraphValue) => void; SetValue?: (value: FGraphValue) => void; Events?: Subscribable["Events"]; } | null;
 		for (const [prop, variable] of Object.entries(node.Bindings ?? {})) {
 			if (!control?.SetProp) continue;
 			const value = prop === "model-value";
@@ -192,7 +192,7 @@ export class CSUiDocument {
 				if (value) control.SetValue!(current);
 				else control.SetProp!(prop, current);
 			}, { immediate: true, flush: "sync" }));
-			if (value) this._subscriptions.push(control.Events!.On("change", (changed) => this.SetVariable(variable, changed as GraphValue)));
+			if (value) this._subscriptions.push(control.Events!.On("change", (changed) => this.SetVariable(variable, changed as FGraphValue)));
 		}
 		for (const child of node.Children ?? []) this.BindInternal(child);
 	}
@@ -477,7 +477,7 @@ export class CSUiDocument {
 }
 
 /** What a variable following a widget reads: a check box's checked, a value (text box, slider, combo box's index), else its text. */
-function WidgetValue(controller: object): GraphValue {
+function WidgetValue(controller: object): FGraphValue {
 	const control = controller as { Checked?: boolean; Value?: unknown; SelectedIndex?: number; Label?: string; };
 	if (typeof control.Checked === "boolean") return control.Checked;
 	if (typeof control.Value === "string" || typeof control.Value === "number") return control.Value;

@@ -3,12 +3,12 @@
 
 import { markRaw } from "vue";
 import { CSControlBase } from "../Core/ControlBase";
-import { CloneJson, type JsonValue } from "../Documents/Json";
+import { CloneJson, type FJsonValue } from "../Documents/Json";
 import type { FQuasarComponentRow } from "./QuasarTypes";
 
 export type FQuasarEvents = Record<string, unknown[]> & {
 	/** The value changed (from the component, a script or the game): the new value. */
-	change: [value: JsonValue];
+	change: [value: FJsonValue];
 };
 
 /** What a component instance exposes to scripts: its methods (a table's firstPage, a dialog's show...). */
@@ -26,17 +26,17 @@ const ItemProps: Record<string, string> = {
  */
 export class CSQuasarController extends CSControlBase<FQuasarEvents> {
 	/** The props given to the component (reactive once the document is built: UseControl). */
-	public Props: Record<string, JsonValue>;
+	public Props: Record<string, FJsonValue>;
 	/** The model-value; undefined while the layout gives none (the component's own default stands). */
-	public Value: JsonValue | undefined;
+	public Value: FJsonValue | undefined;
 	/** Text of the default slot while the widget holds no other widgets. */
 	public Content: string;
 
 	private _instance: Instance | null = null;
 
-	public constructor(public readonly Row: FQuasarComponentRow, props: Readonly<Record<string, JsonValue>>, content = "") {
+	public constructor(public readonly Row: FQuasarComponentRow, props: Readonly<Record<string, FJsonValue>>, content = "") {
 		super({ Enabled: props["disable"] !== true });
-		this.Props = CloneJson(props as Record<string, JsonValue>);
+		this.Props = CloneJson(props as Record<string, FJsonValue>);
 		this.Value = this.Props["model-value"];
 		delete this.Props["model-value"];
 		this.Content = content;
@@ -58,29 +58,29 @@ export class CSQuasarController extends CSControlBase<FQuasarEvents> {
 	}
 
 	/** Changes the value; emits change (and Quasar's update:model-value) when it is a new one. */
-	public SetValue(value: JsonValue): void {
+	public SetValue(value: FJsonValue): void {
 		if (JSON.stringify(value) === JSON.stringify(this.Value)) return;
 		this.Value = value;
 		this.EmitProtected("change", value);
 		this.EmitProtected("update:model-value", value);
 	}
 
-	public SetProp(key: string, value: JsonValue): void {
+	public SetProp(key: string, value: FJsonValue): void {
 		this.Props[key] = value;
 	}
 
 	/** Fills the list the component shows (a select's options, a table's rows, a tree's nodes). */
-	public SetItems(items: readonly JsonValue[]): void {
+	public SetItems(items: readonly FJsonValue[]): void {
 		const prop = ItemProps[this.Row.Name];
 		if (!prop) throw new Error(`${this.Row.Name} has no list of items`);
 		const rows = items.map((item) => (this.Row.Name === "QTable" && typeof item !== "object" ? { name: item } : this.Row.Name === "QTree" && typeof item !== "object" ? { label: item } : item));
-		this.Props[prop] = rows as JsonValue[];
+		this.Props[prop] = rows as FJsonValue[];
 	}
 
 	/** Called by the view: the component's events become this controller's. */
 	public Raise(event: string, args: unknown[]): void {
 		if (event === "update:model-value") {
-			this.SetValue(args[0] as JsonValue);
+			this.SetValue(args[0] as FJsonValue);
 			return;
 		}
 		(this.Events as unknown as { Emit(event: string, ...args: unknown[]): void; }).Emit(event, ...args);

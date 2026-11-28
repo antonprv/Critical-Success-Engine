@@ -5,7 +5,7 @@ import { GetQuasarServices, type CSQuasarServices } from "../Quasar/QuasarServic
 import type { EMessageBoxButtons, EMessageBoxIcon, EMessageBoxResult } from "../Controls/MessageBoxController";
 import type { EDialogResult } from "./DialogResult";
 import { watch } from "vue";
-import { Actions, Coerce, Interpolate, Test, type ECompare, type GraphValue, type EVariableKind } from "./Graph";
+import { Actions, Coerce, Interpolate, Test, type ECompare, type FGraphValue, type EVariableKind } from "./Graph";
 import type { CSDialogService } from "./Dialogs";
 import type { FUiLayout } from "./Layout";
 import type { CSFormClosingEvent, CSUiDocument, FUiDocumentOptions, CSValidationContext, Validator } from "./UiDocument";
@@ -77,21 +77,21 @@ export abstract class CSUiScript {
 	protected CopyToClipboard(text: string): void { Actions.CopyToClipboard(text); }
 
 	/** A variable of the document (its graph declares them; the game sets them through GameUi.SetVariable). */
-	protected Variable(name: string): GraphValue | undefined { return this.Document.Variables[name]; }
-	protected SetVariable(name: string, value: GraphValue): void { Actions.SetVariable(this.Document, name, value); }
-	protected AddToVariable(name: string, amount: GraphValue): void { Actions.AddToVariable(this.Document, name, amount); }
+	protected Variable(name: string): FGraphValue | undefined { return this.Document.Variables[name]; }
+	protected SetVariable(name: string, value: FGraphValue): void { Actions.SetVariable(this.Document, name, value); }
+	protected AddToVariable(name: string, amount: FGraphValue): void { Actions.AddToVariable(this.Document, name, amount); }
 	/** Declares a variable of the document (kept as it is when its graph declared it already). */
-	protected DeclareVariable(name: string, kind: `${EVariableKind}`, initial: GraphValue, widget?: string): void {
+	protected DeclareVariable(name: string, kind: `${EVariableKind}`, initial: FGraphValue, widget?: string): void {
 		this.Document.DeclareVariable({ Name: name, Kind: kind as EVariableKind, Default: initial, ...(widget ? { Widget: widget } : {}) });
 	}
 	/** Text read as a variable's kind, with {Name} put in first: what a graph compares the variable with. */
-	protected Read(name: string, text: string): GraphValue { return Coerce(this.Document.KindOf(name), this.Format(text)); }
+	protected Read(name: string, text: string): FGraphValue { return Coerce(this.Document.KindOf(name), this.Format(text)); }
 	/** A graph's variable test: ==, !=, >, <, >=, <= (or any). */
-	protected Test(value: GraphValue, compare: `${ECompare}`, other: GraphValue): boolean { return Test(value, compare as ECompare, other); }
+	protected Test(value: FGraphValue, compare: `${ECompare}`, other: FGraphValue): boolean { return Test(value, compare as ECompare, other); }
 	/** Text with {Name} replaced by each variable's value. */
 	protected Format(text: string): string { return Interpolate(text, this.Document.Variables); }
 	/** Calls the handler with the variable's value now and on every change (until the document ends). */
-	protected OnVariable(name: string, handler: (value: GraphValue) => void): void {
+	protected OnVariable(name: string, handler: (value: FGraphValue) => void): void {
 		this._subscriptions.push(watch(() => this.Document.Variables[name], (value) => { if (value !== undefined) handler(value); }, { immediate: true, flush: "sync" }));
 	}
 

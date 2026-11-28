@@ -3,8 +3,8 @@
 
 import { CSTask, CSTaskCompletionSource } from "@cse/task";
 import { CSEventHub } from "../Core/EventHub";
-import type { GraphValue } from "../Documents/Graph";
-import type { JsonValue } from "../Documents/Json";
+import type { FGraphValue } from "../Documents/Graph";
+import type { FJsonValue } from "../Documents/Json";
 import type { FDialogOutcome, FQuasarOptions } from "../Quasar/QuasarServices";
 
 /**
@@ -19,20 +19,20 @@ export type FUiCommand =
 	| { op: "set-text"; id: string; widget: string; text: string; }
 	| { op: "set-visible"; id: string; widget: string; visible: boolean; }
 	| { op: "set-enabled"; id: string; widget: string; enabled: boolean; }
-	| { op: "set-value"; id: string; widget: string; value: JsonValue; }
-	| { op: "set-items"; id: string; widget: string; items: JsonValue[]; }
-	| { op: "set-prop"; id: string; widget: string; key: string; value: JsonValue | null; }
+	| { op: "set-value"; id: string; widget: string; value: FJsonValue; }
+	| { op: "set-items"; id: string; widget: string; items: FJsonValue[]; }
+	| { op: "set-prop"; id: string; widget: string; key: string; value: FJsonValue | null; }
 	| { op: "notify"; options: FQuasarOptions; }
 	| { op: "dialog" | "bottom-sheet"; request: number; options: FQuasarOptions; }
 	| { op: "loading"; show: boolean; options: FQuasarOptions; }
 	| { op: "loading-bar"; action: "start" | "stop" | "increment"; amount?: number; }
 	| { op: "fullscreen"; }
-	| { op: "set-variable"; id: string; name: string; value: GraphValue; }
+	| { op: "set-variable"; id: string; name: string; value: FGraphValue; }
 	| { op: "listen"; id: string; widget: string; event: string; };
 
 export type FUiReport =
 	| { op: "event"; id: string; widget: string; event: string; args: unknown[]; }
-	| { op: "reply"; request: number; ok: boolean; data: JsonValue; }
+	| { op: "reply"; request: number; ok: boolean; data: FJsonValue; }
 	| { op: "error"; message: string; };
 
 /** What a thread's channels offer (the engine's CSChannelHub). */
@@ -49,7 +49,7 @@ export class CSGameUi {
 	/** "error": what the page could not do (an unknown document or widget). */
 	public readonly Events = new CSEventHub<{ error: [message: string]; }>();
 	private readonly _handlers = new Map<string, Set<(...args: unknown[]) => void>>();
-	private readonly _variables = new Map<string, GraphValue>();
+	private readonly _variables = new Map<string, FGraphValue>();
 	private readonly _replies =
 		new Map<number, CSTaskCompletionSource<FDialogOutcome>>();
 	private _nextRequest = 1;
@@ -70,11 +70,11 @@ export class CSGameUi {
 	 * A widget's value: a progress bar's, slider's or spinner's number (a progress bar runs 0..100 unless its document
 	 * says otherwise); a Quasar widget's model (a toggle's flag, an input's text, a select's option...).
 	 */
-	public SetValue(id: string, widget: string, value: JsonValue): void { this.LatestInternal(Key(id, widget, "value"), { op: "set-value", id, widget, value }); }
+	public SetValue(id: string, widget: string, value: FJsonValue): void { this.LatestInternal(Key(id, widget, "value"), { op: "set-value", id, widget, value }); }
 	/** A list box's items; a Quasar widget's list (a select's options, a table's rows, a tree's nodes). */
-	public SetItems(id: string, widget: string, items: JsonValue[]): void { this.LatestInternal(Key(id, widget, "items"), { op: "set-items", id, widget, items }); }
+	public SetItems(id: string, widget: string, items: FJsonValue[]): void { this.LatestInternal(Key(id, widget, "items"), { op: "set-items", id, widget, items }); }
 	/** A prop of a Quasar widget (its colour, its label, a table's columns...); null takes it off. */
-	public SetProp(id: string, widget: string, key: string, value: JsonValue | null): void { this.LatestInternal(Key(id, widget, `prop ${key}`), { op: "set-prop", id, widget, key, value }); }
+	public SetProp(id: string, widget: string, key: string, value: FJsonValue | null): void { this.LatestInternal(Key(id, widget, `prop ${key}`), { op: "set-prop", id, widget, key, value }); }
 
 	//#region Quasar's services: on the page, over the game
 
@@ -106,7 +106,7 @@ export class CSGameUi {
 	 * A variable of a document (its node graph reads and tests it): how a component hands its parameters to the UI.
 	 * Sent only when the value changes, so a component may set it every frame; kept by the page while the document is hidden.
 	 */
-	public SetVariable(id: string, name: string, value: GraphValue): void {
+	public SetVariable(id: string, name: string, value: FGraphValue): void {
 		const key = Key(id, name, "");
 		if (this._variables.get(key) === value) return;
 		this._variables.set(key, value);

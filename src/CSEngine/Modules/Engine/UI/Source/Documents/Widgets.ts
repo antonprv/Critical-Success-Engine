@@ -51,7 +51,7 @@ import { CSStatOverlayController } from "../Controls/StatOverlayController";
 import { CSFrameTrackController, CSLineChartController, CSTimingViewController } from "../Controls/ProfilerControllers";
 import { UseControl } from "../Core/UseControl";
 import { EDialogResult, DialogResults } from "./DialogResult";
-import { IsJson, type JsonValue } from "./Json";
+import { IsJson, type FJsonValue } from "./Json";
 import { QuasarWidgets } from "../Quasar/QuasarWidgets";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
 import type { FLayoutNode } from "./Layout";
@@ -115,7 +115,7 @@ export const enum EPropKind {
 }
 
 /** What a layout file holds in a prop: JSON. */
-export type PropValue = JsonValue;
+export type PropValue = FJsonValue;
 
 export interface FPropDefinition {
 	Key: string;

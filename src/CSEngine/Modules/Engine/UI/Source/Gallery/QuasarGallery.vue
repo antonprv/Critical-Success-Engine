@@ -9,7 +9,7 @@ import { CSUiDocument } from "../Documents/UiDocument";
 import WinLayoutView from "../Documents/WinLayoutView.vue";
 import { QuasarComponentTable } from "../Quasar/QuasarTable.generated";
 import type { FQuasarComponentRow } from "../Quasar/QuasarTypes";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 
 // Every Quasar component as a widget of a UI document, in each of its states, in the kit and theme picked: what the
 // screenshot tests photograph (?kit=classic|tailwind, &theme=, &dark=1, &only=QBtn,QInput).
@@ -38,7 +38,7 @@ type State = (typeof States)[number];
  * go into and the parent's props. QRouteTab stays alone (it needs Vue Router, which a UI document has not), and so do
  * QHeader and QFooter (a layout in a cell isn't the page's): they show where they go.
  */
-const Parents: Record<string, { Type: string; Slot?: string; Props?: Record<string, JsonValue>; Child?: Record<string, JsonValue>; }> = {
+const Parents: Record<string, { Type: string; Slot?: string; Props?: Record<string, FJsonValue>; Child?: Record<string, FJsonValue>; }> = {
 	QTab: { Type: "q-tabs", Props: { "model-value": "one" }, Child: { name: "one", label: "Tab" } },
 	QStep: { Type: "q-stepper", Props: { "model-value": 1 }, Child: { name: 1, title: "Step" } },
 	QTimelineEntry: { Type: "q-timeline", Child: { title: "Entry", subtitle: "Today" } },

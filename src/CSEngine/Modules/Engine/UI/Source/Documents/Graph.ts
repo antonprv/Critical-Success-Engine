@@ -60,7 +60,7 @@ export const enum EActionType {
 /** The event of a variable node: runs at the start and whenever the variable changes, when its test holds. */
 export const VariableEvent = "variable";
 
-export type GraphValue = string | number | boolean;
+export type FGraphValue = string | number | boolean;
 
 export const enum EVariableKind {
 	Number = "number",
@@ -77,7 +77,7 @@ export const VariableKinds: readonly EVariableKind[] = [EVariableKind.Number, EV
 export interface FGraphVariable {
 	Name: string;
 	Kind: EVariableKind;
-	Default: GraphValue;
+	Default: FGraphValue;
 	/** The widget whose value the variable follows: a check box's checked, a text box's or slider's value, a label's text. */
 	Widget?: string;
 }
@@ -96,7 +96,7 @@ export const enum ECompare {
 export const Compares: readonly ECompare[] = [ECompare.Any, ECompare.Equal, ECompare.NotEqual, ECompare.Greater, ECompare.Less, ECompare.GreaterOrEqual, ECompare.LessOrEqual];
 
 /** A value read as a kind: "3" as 3 (not a number: 0), "true" / 1 as true. */
-export function Coerce(kind: EVariableKind | undefined, value: GraphValue): GraphValue {
+export function Coerce(kind: EVariableKind | undefined, value: FGraphValue): FGraphValue {
 	switch (kind) {
 		case EVariableKind.Number: {
 			const number = Number(value);
@@ -109,12 +109,12 @@ export function Coerce(kind: EVariableKind | undefined, value: GraphValue): Grap
 }
 
 /** Text with each {Name} of a known variable replaced by its value. */
-export function Interpolate(text: string, variables: Readonly<Record<string, GraphValue>>): string {
+export function Interpolate(text: string, variables: Readonly<Record<string, FGraphValue>>): string {
 	return text.replace(/\{([A-Za-z_][\w]*)\}/g, (whole, name: string) => (name in variables ? String(variables[name]) : whole));
 }
 
 /** Whether a variable's value passes a test against another (both read as the variable's kind). */
-export function Test(value: GraphValue, compare: ECompare, other: GraphValue): boolean {
+export function Test(value: FGraphValue, compare: ECompare, other: FGraphValue): boolean {
 	switch (compare) {
 		case ECompare.Equal: return value === other;
 		case ECompare.NotEqual: return value !== other;
@@ -142,12 +142,12 @@ export const enum ECheckCondition {
 export const ChoiceCondition = (index: number): string => `option:${index}`;
 
 /** The option index a "When" param names, or null when it names none. */
-export function ChoiceIndex(when: GraphParam | undefined): number | null {
+export function ChoiceIndex(when: FGraphParam | undefined): number | null {
 	const match = typeof when === "string" ? /^option:(\d+)$/.exec(when) : null;
 	return match ? Number(match[1]) : null;
 }
 
-export type GraphParam = string | boolean;
+export type FGraphParam = string | boolean;
 
 /** @deprecated Use FGraphNode. */
 export type { FGraphNode as GraphNode };
@@ -161,6 +161,15 @@ export type { FGraphVariable as GraphVariable };
 /** @deprecated Use FUiGraph. */
 export type { FUiGraph as UiGraph };
 
+/** @deprecated Use FGraphValue. */
+export type { FGraphValue as GraphValue };
+
+/** @deprecated Use FGraphParam. */
+export type { FGraphParam as GraphParam };
+
+/** @deprecated Use FActionInfo. */
+export type { FActionInfo as ActionInfo };
+
 export interface FGraphNode {
 	Id: string;
 	Kind: EGraphNodeKind;
@@ -169,7 +178,7 @@ export interface FGraphNode {
 	X: number;
 	Y: number;
 	/** Event: Widget, When. Action: its parameters (Widget, Text, Check, Invert, Result, Title). */
-	Params: Record<string, GraphParam>;
+	Params: Record<string, FGraphParam>;
 }
 
 export interface FGraphLink {
@@ -199,7 +208,7 @@ export interface FUiGraph {
 	Variables?: FGraphVariable[];
 }
 
-export interface ActionInfo {
+export interface FActionInfo {
 	Label: string;
 	/** Parameter name and what it holds. */
 	Params: { Key: string; Label: string; Kind: "widget" | "text" | "boolean" | "result" | "variable"; }[];
@@ -207,7 +216,7 @@ export interface ActionInfo {
 
 const WidgetParam = { Key: "Widget", Label: "Widget", Kind: "widget" } as const;
 
-export const ActionInfos: Record<EActionType, ActionInfo> = {
+export const ActionInfos: Record<EActionType, FActionInfo> = {
 	[EActionType.Show]: { Label: "Show", Params: [WidgetParam] },
 	[EActionType.Hide]: { Label: "Hide", Params: [WidgetParam] },
 	[EActionType.ToggleVisible]: { Label: "Show / hide", Params: [WidgetParam] },
@@ -276,9 +285,9 @@ export const Actions = {
 	/** Text to the clipboard (Quasar's copyToClipboard: the browser's API, else the old way). */
 	CopyToClipboard: (text: string): void => { void import("quasar/src/utils/copy-to-clipboard/copy-to-clipboard.js").then(({ default: copy }) => (copy as (text: string) => Promise<void>)(text)).catch(() => undefined); },
 	/** Text has {Name} put in first; the value is read as the variable's kind. */
-	SetVariable: (document: CSUiDocument, name: string, value: GraphValue): void =>
+	SetVariable: (document: CSUiDocument, name: string, value: FGraphValue): void =>
 		document.SetVariable(name, typeof value === "string" ? Interpolate(value, document.Variables) : value),
-	AddToVariable: (document: CSUiDocument, name: string, amount: GraphValue): void => {
+	AddToVariable: (document: CSUiDocument, name: string, amount: FGraphValue): void => {
 		const by = Number(typeof amount === "string" ? Interpolate(amount, document.Variables) : amount);
 		document.SetVariable(name, Number(document.Variables[name] ?? 0) + (Number.isFinite(by) ? by : 0));
 	},
@@ -422,7 +431,7 @@ function ReadNode(raw: unknown): FGraphNode | null {
 	if (raw["Kind"] === EGraphNodeKind.Action && !ActionTypes.includes(raw["Type"] as EActionType)) return null;
 	if (raw["Kind"] === EGraphNodeKind.Group && raw["Type"] !== "group") return null;
 	if (typeof raw["X"] !== "number" || typeof raw["Y"] !== "number") return null;
-	const params: Record<string, GraphParam> = {};
+	const params: Record<string, FGraphParam> = {};
 	for (const [key, value] of Object.entries(IsObject(raw["Params"]) ? raw["Params"] : {})) {
 		if (typeof value === "string" || typeof value === "boolean") params[key] = value;
 	}

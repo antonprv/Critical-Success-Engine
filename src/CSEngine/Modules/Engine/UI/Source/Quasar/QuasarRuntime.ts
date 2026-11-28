@@ -5,7 +5,7 @@
 /// <reference path="./QuasarSources.d.ts" />
 import type { App, Component, Directive } from "vue";
 import { PortalHost } from "../Core/KitContext";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 import { QuasarComponentTable, QuasarDirectiveTable } from "./QuasarTable.generated";
 import type { FQuasarComponentRow } from "./QuasarTypes";
 
@@ -121,7 +121,7 @@ function RuleOf(spec: FRuleSpec): RuleFunction {
 }
 
 /** The rules of a layout file as Quasar takes them: names stay names, specs become functions; anything else is dropped. */
-export function QuasarRules(rules: JsonValue | undefined): (string | RuleFunction)[] {
+export function QuasarRules(rules: FJsonValue | undefined): (string | RuleFunction)[] {
 	if (!Array.isArray(rules)) return [];
 	const out: (string | RuleFunction)[] = [];
 	for (const rule of rules) {

@@ -7,7 +7,7 @@ import type { CSUiDocument } from "../Documents/UiDocument";
 import type { CSUiManager } from "../Documents/UiManager";
 import { UiChannel, type IUiChannels, type FUiCommand } from "./GameUi";
 import { CSTask } from "@cse/task";
-import type { JsonValue } from "../Documents/Json";
+import type { FJsonValue } from "../Documents/Json";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
 
 type Listen = { id: string; widget: string; event: string; };
@@ -101,20 +101,20 @@ export class CSUiHostBridge {
 			case "set-visible": this.ShownInternal(command.id).Controller<CSControlBase>(command.widget).SetVisible(command.visible); break;
 			case "set-enabled": this.ShownInternal(command.id).Controller<CSControlBase>(command.widget).SetEnabled(command.enabled); break;
 			case "set-value": {
-				const control = this.ShownInternal(command.id).Controller<{ SetValue?: (value: JsonValue) => void; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetValue?: (value: FJsonValue) => void; }>(command.widget);
 				if (!control.SetValue) throw new Error(`Widget "${command.widget}" has no value`);
 				control.SetValue(command.value);
 				break;
 			}
 			case "set-items": {
-				const control = this.ShownInternal(command.id).Controller<{ SetItems?: (items: JsonValue[]) => void; Row?: unknown; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetItems?: (items: FJsonValue[]) => void; Row?: unknown; }>(command.widget);
 				if (!control.SetItems) throw new Error(`Widget "${command.widget}" has no items`);
 				// A Quasar widget takes the items as they are; a toolkit list box, as rows of text.
 				control.SetItems(control.Row ? command.items : command.items.map((text) => ({ text: String(text) })));
 				break;
 			}
 			case "set-prop": {
-				const control = this.ShownInternal(command.id).Controller<{ SetProp?: (key: string, value: JsonValue) => void; Props?: Record<string, JsonValue>; }>(command.widget);
+				const control = this.ShownInternal(command.id).Controller<{ SetProp?: (key: string, value: FJsonValue) => void; Props?: Record<string, FJsonValue>; }>(command.widget);
 				if (!control.SetProp) throw new Error(`Widget "${command.widget}" has no props to set (only Quasar's widgets have)`);
 				if (command.value === null) delete control.Props![command.key];
 				else control.SetProp(command.key, command.value);
