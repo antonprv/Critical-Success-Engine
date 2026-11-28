@@ -10,7 +10,7 @@ import {
 } from "./TestGame/Contracts/Game.contract.ts";
 import {
 	EScriptHook, LoadScriptsWasm, EScriptLogLevel, EScriptOverlapEvent, ScriptRuntime,
-	type ScriptBackend, type ScriptHostWorld,
+	type IScriptBackend, type IScriptHostWorld,
 } from "../Source/Index.ts";
 
 // TestGame (C# components) built with the engine's game SDK:
@@ -24,7 +24,7 @@ const Bundle = fileURLToPath( new URL(
 /**
  * A world of entities as plain poses, recording what the runtime does to it.
  */
-class TestWorld implements ScriptHostWorld {
+class TestWorld implements IScriptHostWorld {
 	public readonly Poses = new Map<number, number[]>();
 
 	public readonly Toasts: string[] = [];
@@ -85,7 +85,7 @@ const Phase = { Elapsed: 1, FrameCount: 1, PhysicsStepCount: 1 };
 describe.skipIf( !existsSync( Bundle ) )(
 	"C# components on the real .NET runtime",
 	() => {
-		let backend: ScriptBackend;
+		let backend: IScriptBackend;
 
 		beforeAll( async () => {
 			backend = await LoadScriptsWasm( pathToFileURL( Bundle ).href );

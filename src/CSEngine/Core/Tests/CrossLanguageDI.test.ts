@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Inject, Installer, type ContainerBuilder } from "@cse/di";
 import {
 	ContractId, FromCSharp, Implements, LinkSlots, NoEntity, ScriptBridge,
-	SlotReader, SlotWriter, WriteResults, type ScriptBackend, type SlotAreas,
+	SlotReader, SlotWriter, WriteResults, type IScriptBackend, type SlotAreas,
 	type SlotTransport,
 } from "@cse/scripting";
 import { Harness } from "./Harness";
@@ -30,7 +30,7 @@ import type {
  * The .NET side played by the test: a bridge of its own, the slots linked
  * both ways (as the runtimes share them); it answers calls and records them.
  */
-class FakeHost implements ScriptBackend {
+class FakeHost implements IScriptBackend {
 	public readonly Names = [];
 
 	public readonly Calls: unknown[] = [];

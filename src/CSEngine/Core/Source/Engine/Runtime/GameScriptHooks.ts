@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EScriptHook, type InputSnapshot, type PhaseInfo, type ScriptRuntime } from "@cse/scripting";
+import { EScriptHook, type InputSnapshot, type FScriptPhaseInfo, type ScriptRuntime } from "@cse/scripting";
 import type { FTimeInfo } from "../Core/EngineContext";
 import type { CSPerfSamples } from "../Diagnostics/PerfProbe";
 
@@ -11,7 +11,7 @@ export function CreateGameScriptHooks(
 	time: () => Pick<FTimeInfo, "Elapsed" | "FrameCount" | "PhysicsStepCount">,
 	takeInput: () => InputSnapshot, perf: () => CSPerfSamples,
 ): ( hook: EScriptHook, dt: number ) => void {
-	const phase: PhaseInfo = { Elapsed: 0, FrameCount: 0, PhysicsStepCount: 0 };
+	const phase: FScriptPhaseInfo = { Elapsed: 0, FrameCount: 0, PhysicsStepCount: 0 };
 
 	return ( hook, dt ) => {
 		const scripts = runtime();

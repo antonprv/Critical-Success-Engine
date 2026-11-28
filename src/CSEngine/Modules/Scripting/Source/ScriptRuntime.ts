@@ -16,7 +16,7 @@ import {
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
 /** The .NET side: the game's C# components behind one call per phase. */
-export interface ScriptBackend {
+export interface IScriptBackend {
 	/** Assembly transform basis. Absent or 1 uses legacy Y up. */
 	readonly CoordinateVersion?: 1 | 2;
 	/** The C# component classes it found (simple and full names). */
@@ -35,7 +35,7 @@ export interface ScriptBackend {
 	/** Where C#'s fast calls go. */
 	ServeFast?( server: IScriptFastServer ): void;
 	/** Hook runs without commands (ScriptHost.RunHookFast). */
-	readonly Hooks?: FastHooks | null;
+	readonly Hooks?: IScriptFastHooks | null;
 }
 
 /**
@@ -43,7 +43,7 @@ export interface ScriptBackend {
  * an area of the WebAssembly memory C# keeps pinned (TransformStride doubles
  * each), the ones that changed written back at its start.
  */
-export interface FastHooks {
+export interface IScriptFastHooks {
 	/** The pose area, viewed anew (the memory may grow, the area move). */
 	Poses(): Float64Array;
 	/** Room for at least `count` poses. */
@@ -111,7 +111,7 @@ function CopyInput( input: InputSnapshot ): InputSnapshot {
  * What the runtime needs from the engine around it (the game logic worker's
  * world, or a test's).
  */
-export interface ScriptHostWorld {
+export interface IScriptHostWorld {
 	/**
 	 * Writes the entity's position and rotation (x, y, z, x, y, z, w) at
 	 * `offset`; false when it is gone.
@@ -129,7 +129,7 @@ export interface ScriptHostWorld {
 	ComponentFailed( component: string, message: string ): void;
 }
 
-export interface PhaseInfo {
+export interface FScriptPhaseInfo {
 	Elapsed: number;
 	FrameCount: number;
 	PhysicsStepCount: number;
@@ -151,9 +151,9 @@ export interface PhaseInfo {
 export class ScriptRuntime {
 	private readonly _commands = new CommandWriter();
 
-	private readonly _backend: ScriptBackend;
+	private readonly _backend: IScriptBackend;
 
-	private readonly _world: ScriptHostWorld;
+	private readonly _world: IScriptHostWorld;
 
 	private readonly _stream: CSDataStream;
 
@@ -184,9 +184,9 @@ export class ScriptRuntime {
 	public readonly Bridge: ScriptBridge;
 
 	public constructor(
-		backend: ScriptBackend,
+		backend: IScriptBackend,
 		stream: CSDataStream,
-		world: ScriptHostWorld,
+		world: IScriptHostWorld,
 	) {
 		this._backend = backend;
 		this._world = world;
@@ -279,7 +279,7 @@ export class ScriptRuntime {
 	}
 
 	/** Runs a hook on the C# components (and everything queued before it). */
-	public RunHook( hook: EScriptHook, dt: number, phase: PhaseInfo ): void {
+	public RunHook( hook: EScriptHook, dt: number, phase: FScriptPhaseInfo ): void {
 		this._stream.Flush();
 		if ( this._live === 0 && this._commands.Count === 0 ) {
 			return;
@@ -316,10 +316,10 @@ export class ScriptRuntime {
 
 	/** A hook run the fast way (FastHooks). */
 	private RunFastInternal(
-		hooks: FastHooks,
+		hooks: IScriptFastHooks,
 		hook: EScriptHook,
 		dt: number,
-		phase: PhaseInfo,
+		phase: FScriptPhaseInfo,
 	): void {
 		let poses = hooks.Poses();
 
@@ -435,3 +435,15 @@ export class ScriptRuntime {
 		}
 	}
 }
+
+/** @deprecated Use IScriptBackend. */
+export type { IScriptBackend as ScriptBackend };
+
+/** @deprecated Use IScriptFastHooks. */
+export type { IScriptFastHooks as FastHooks };
+
+/** @deprecated Use IScriptHostWorld. */
+export type { IScriptHostWorld as ScriptHostWorld };
+
+/** @deprecated Use FScriptPhaseInfo. */
+export type { FScriptPhaseInfo as PhaseInfo };

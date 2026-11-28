@@ -11,7 +11,7 @@ import {
 	LoadScriptsWasm,
 	LocalAreas, ReadResults, ScriptBridge, ScriptRuntime, ScriptsWasmUrl,
 	SlotWriter, TransformStride, WriteResults, WriteValue,
-	type ScriptBackend, type ScriptHostWorld, type SlotTransport,
+	type IScriptBackend, type IScriptHostWorld, type SlotTransport,
 } from "../Source/Index.ts";
 
 const NoResults = WriteResults( {} );
@@ -43,7 +43,7 @@ const Batch = {
 };
 
 /** A backend that records the commands and answers with nothing. */
-function Recorder(): ScriptBackend & { Batches: unknown[][]; } {
+function Recorder(): IScriptBackend & { Batches: unknown[][]; } {
 	const batches: unknown[][] = [];
 
 	return {
@@ -56,7 +56,7 @@ function Recorder(): ScriptBackend & { Batches: unknown[][]; } {
 	};
 }
 
-const World = ( poses: boolean ): ScriptHostWorld => ( {
+const World = ( poses: boolean ): IScriptHostWorld => ( {
 	ReadTransform: ( _entity, out, offset ) => {
 		out.fill( 0.5, offset, offset + 7 );
 		return poses;
@@ -212,7 +212,7 @@ describe( "ScriptRuntime", () => {
 				both( fromCSharp.Caller, toCSharp.Served ),
 			);
 			csharp.Resolver = () => ( { Total: () => backend.Batches.length } );
-			const bridged: ScriptBackend = {
+			const bridged: IScriptBackend = {
 				...backend,
 				Run: ( commands ) => {
 					const results = backend.Run( commands );

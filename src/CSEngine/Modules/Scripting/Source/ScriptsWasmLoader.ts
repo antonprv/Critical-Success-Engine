@@ -3,7 +3,7 @@
 
 import type { FastTransport, SharedAreas, SlotTransport } from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
-import type { FastHooks, ScriptBackend } from "./ScriptRuntime.ts";
+import type { IScriptFastHooks, IScriptBackend } from "./ScriptRuntime.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
 /**
@@ -53,7 +53,7 @@ const PhaseWay = 2;
 export function FastHookRuns(
 	heap: () => Uint8Array,
 	exports: Partial<IScriptHookExports>,
-): FastHooks | null {
+): IScriptFastHooks | null {
 	if ( !exports.RunHookFast ) {
 		return null;
 	}
@@ -353,7 +353,7 @@ export async function LoadScriptsWasm(
 	load: ( url: string ) => Promise<unknown> = ( url ) => (
 		import( /* @vite-ignore */ url )
 	),
-): Promise<ScriptBackend> {
+): Promise<IScriptBackend> {
 	const { dotnet } = await load( dotnetJsUrl ) as IDotnetModule;
 	// in Node (a file: URL) the runtime reads its files itself
 	const builder = dotnetJsUrl.startsWith( "file:" )

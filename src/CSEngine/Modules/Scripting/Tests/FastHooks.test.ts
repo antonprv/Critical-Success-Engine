@@ -6,8 +6,8 @@ import { DataStream } from "@cse/datastream";
 import {
 	EScriptHook, MoreResults, ReadCommands, ScriptRuntime, TransformStride,
 	WriteResults,
-	type FastHooks, type InputSnapshot, type ScriptBackend,
-	type ScriptHostWorld,
+	type IScriptFastHooks, type InputSnapshot, type IScriptBackend,
+	type IScriptHostWorld,
 } from "../Source/Index.ts";
 
 const Results = ( logs: [number, string][] ) => WriteResults( { Logs: logs } );
@@ -21,7 +21,7 @@ function Backend( capacity: number ) {
 	const batches: unknown[][] = [];
 	const runs: number[][] = [];
 	let more = false;
-	const hooks: FastHooks = {
+	const hooks: IScriptFastHooks = {
 		Poses: () => area,
 		Grow: ( count ) => {
 			area = new Float64Array( count * TransformStride );
@@ -42,7 +42,7 @@ function Backend( capacity: number ) {
 		},
 		TakeResults: () => Results( [ [ 0, "from C#" ] ] ),
 	};
-	const backend: ScriptBackend = {
+	const backend: IScriptBackend = {
 		Names: [ "A" ],
 		Run: ( commands ) => {
 			batches.push( ReadCommands( commands.Areas ) );
@@ -59,7 +59,7 @@ function Backend( capacity: number ) {
 	};
 }
 
-const World = (): ScriptHostWorld & { Written: number[][]; } => {
+const World = (): IScriptHostWorld & { Written: number[][]; } => {
 	const written: number[][] = [];
 
 	return {

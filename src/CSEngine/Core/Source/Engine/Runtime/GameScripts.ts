@@ -4,7 +4,7 @@
 import type { TContract } from "@cse/di";
 import {
 	ImplementsContract, EScriptLogLevel,
-	type ScriptBackend, type ScriptHostWorld, type ScriptRuntime,
+	type IScriptBackend, type IScriptHostWorld, type ScriptRuntime,
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSLogger } from "../../Logging/Logger";
@@ -12,7 +12,7 @@ import type { IEngineContext } from "../Core/EngineContext";
 import { MissingModuleMessage } from "../Modules/MissingModule";
 
 /** Boots the .NET runtime of the project's C# scripts (when it has some). */
-export type FScriptsLoader = () => Promise<ScriptBackend>;
+export type FScriptsLoader = () => Promise<IScriptBackend>;
 
 /**
  * Boots the project's C# scripts. Non-fatal: without them the C#
@@ -79,7 +79,7 @@ function ImplementationFor(
 /** What the C# components reach of this world. */
 function ScriptWorld(
 	{ World: world, Ui: ui }: IEngineContext, version: 1 | 2,
-): ScriptHostWorld {
+): IScriptHostWorld {
 	const basis = version === 2 ? "Transform" : "LegacyTransform";
 
 	return {

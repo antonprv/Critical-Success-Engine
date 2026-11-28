@@ -13,7 +13,7 @@ import {
 } from "@cse/datastream";
 import {
 	EScriptCommand, EScriptHook, Implements, EScriptLifecycle, EScriptLogLevel, EScriptOverlapEvent, ReadCommands,
-	TransformStride, WriteResults, type ScriptBackend,
+	TransformStride, WriteResults, type IScriptBackend,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
 import {
@@ -55,7 +55,7 @@ interface Answer {
  * The .NET side played by the test: records each batch, answers with what the
  * test queued.
  */
-class FakeHost implements ScriptBackend {
+class FakeHost implements IScriptBackend {
 	public CoordinateVersion?: 1 | 2;
 
 	public readonly Names = ["Mover", "Game.Mover"];
@@ -128,7 +128,7 @@ const Scene: FSceneManifest = {
 	],
 };
 
-async function Boot( load: ( () => Promise<ScriptBackend> ) | null ): Promise<
+async function Boot( load: ( () => Promise<IScriptBackend> ) | null ): Promise<
 	Harness
 > {
 	const harness = new Harness(
