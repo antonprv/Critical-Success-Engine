@@ -29,7 +29,7 @@ namespace CSEngine
 		/// <summary>The engine: the DataStream, time, UI, log, the entities C# knows.</summary>
 		public ScriptEngine Engine => Entity.Engine;
 
-		public Transform Transform => Entity.Transform;
+		public CSTransform Transform => Entity.Transform;
 
 		/// <summary>Once, after the whole batch it was created with exists.</summary>
 		public virtual void Awake()

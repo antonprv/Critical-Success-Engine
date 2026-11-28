@@ -20,14 +20,14 @@ namespace CSEngine
 			Engine = engine;
 			Id = id;
 			Name = name;
-			Transform = new Transform();
+			Transform = new CSTransform();
 		}
 
 		public int Id { get; }
 
 		public string Name { get; internal set; }
 
-		public Transform Transform { get; }
+		public CSTransform Transform { get; }
 
 		public ScriptEngine Engine { get; }
 
@@ -60,7 +60,7 @@ namespace CSEngine
 	}
 
 	/// <summary>Position and rotation of an entity; what a component changes goes back to the engine after the phase.</summary>
-	public sealed class Transform
+	public class CSTransform
 	{
 		private Vector3 _position;
 		private Quaternion _rotation = Quaternion.Identity;
@@ -93,6 +93,15 @@ namespace CSEngine
 		{
 			_position = position;
 			_rotation = rotation;
+		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSTransform"/>.</summary>
+	[Obsolete( "Use CSTransform." )]
+	public sealed class Transform : CSTransform
+	{
+		public Transform()
+		{
 		}
 	}
 
