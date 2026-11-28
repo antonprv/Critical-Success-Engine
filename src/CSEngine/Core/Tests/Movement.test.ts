@@ -615,7 +615,7 @@ describe( "movement presets", () => {
 				[
 					"Doom3JumpTrait",
 					"Doom3FrictionTrait",
-					"Doom3AccelerateTrait",
+					"CSDoom3AccelerateTrait",
 					"CSGravityTrait",
 				],
 			);
@@ -826,4 +826,11 @@ it( "preserves the legacy quake air strafe trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.QuakeAirStrafeTrait ).toBe( api.CSQuakeAirStrafeTrait );
+} );
+
+it( "preserves the legacy doom 3 accelerate trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.Doom3AccelerateTrait ).toBe( api.CSDoom3AccelerateTrait );
 } );

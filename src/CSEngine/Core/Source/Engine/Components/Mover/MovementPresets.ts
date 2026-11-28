@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	ClampedAirControlTrait, Doom3AccelerateTrait, Doom3FrictionTrait,
+	ClampedAirControlTrait, CSDoom3AccelerateTrait, Doom3FrictionTrait,
 	Doom3GroundAccelTrait, Doom3JumpTrait,
 	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
 	HybridAirControlTrait, HybridGroundTrait,
@@ -22,7 +22,7 @@ class CSDoom3Preset implements IMovementPreset {
 		return [
 			new Doom3JumpTrait(),
 			new Doom3FrictionTrait(),
-			new Doom3AccelerateTrait(),
+			new CSDoom3AccelerateTrait(),
 			new CSGravityTrait(),
 		];
 	}

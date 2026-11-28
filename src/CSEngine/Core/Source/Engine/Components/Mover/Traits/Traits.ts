@@ -184,7 +184,7 @@ export class CSQuakeAirStrafeTrait extends CSMovementTrait {
 
 //#region Doom 3
 
-export class Doom3AccelerateTrait extends CSMovementTrait {
+export class CSDoom3AccelerateTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -503,5 +503,8 @@ export { CSNoFrictionTrait as NoFrictionTrait };
 
 /** Legacy constructor name. Same function as {@link CSQuakeAirStrafeTrait}. */
 export { CSQuakeAirStrafeTrait as QuakeAirStrafeTrait };
+
+/** Legacy constructor name. Same function as {@link CSDoom3AccelerateTrait}. */
+export { CSDoom3AccelerateTrait as Doom3AccelerateTrait };
 
 //#endregion
