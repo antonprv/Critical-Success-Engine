@@ -6,7 +6,7 @@ import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Componen
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
-import { ScaledViewportShape, type FViewportShape, type ViewportMark } from "./EditorViewport";
+import { ScaledViewportShape, type FViewportShape, type FViewportMark } from "./EditorViewport";
 import type { TextComponent, TextEntity } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 
@@ -87,8 +87,8 @@ function CollisionOverlay(entity: TextEntity, basis: number): FViewportShape | u
 }
 
 /** Top-view marks in viewport axes. Renderable map entities default to the runtime origin. */
-export function BuildViewportMarks(entities: readonly TextEntity[]): ViewportMark[] {
-	const marks: ViewportMark[] = [];
+export function BuildViewportMarks(entities: readonly TextEntity[]): FViewportMark[] {
+	const marks: FViewportMark[] = [];
 	for (const entity of entities) {
 		if (!entity.Position && !entity.bMapEntity) continue;
 		const world = SceneWorldPose(entities, entity);

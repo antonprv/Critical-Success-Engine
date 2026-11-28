@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { Box3, PerspectiveCamera, Quaternion, Ray, Raycaster, Sphere, Vector2, Vector3 } from "three/webgpu";
-import type { ViewportMark } from "./EditorViewport";
+import type { FViewportMark } from "./EditorViewport";
 
 import type { SnapTarget } from "./PreviewSnapOptions";
 
 /** Finds snap features on the same box and sphere geometry used by Scene Preview picking. */
 export function SnapPoint(
-	target: SnapTarget, marks: readonly ViewportMark[], selected: ViewportMark,
+	target: SnapTarget, marks: readonly FViewportMark[], selected: FViewportMark,
 	camera: PerspectiveCamera, pointer: Vector2, width: number, height: number,
 ): Vector3 | undefined {
 	const caster = new Raycaster();

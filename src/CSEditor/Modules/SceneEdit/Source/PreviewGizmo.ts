@@ -3,7 +3,7 @@
 
 import { Box3, PerspectiveCamera, Quaternion, Ray, Raycaster, Sphere, Vector2, Vector3 } from "three/webgpu";
 import type { CsPose } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene";
-import type { ViewportMark } from "./EditorViewport";
+import type { FViewportMark } from "./EditorViewport";
 import { SnapPoint } from "./PreviewSnap";
 import type { SnapOptions } from "./PreviewSnapOptions";
 
@@ -24,9 +24,9 @@ const Colors = ["#f05e63", "#76dc62", "#519dff"];
 // Axis order is Blender X/Y/Z. The preview renderer still consumes legacy poses.
 const Directions = [new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)];
 const ExtentAxes = [0, 2, 1] as const;
-const Position = (mark: ViewportMark): Vector3 => new Vector3(mark.X, mark.Y, mark.Z);
-const CanScale = (mark: ViewportMark): boolean => mark.Size !== undefined || mark.Scale !== undefined;
-const Orientation = (mark: ViewportMark): Quaternion => new Quaternion(...(mark.Rotation ?? [0, 0, 0, 1]));
+const Position = (mark: FViewportMark): Vector3 => new Vector3(mark.X, mark.Y, mark.Z);
+const CanScale = (mark: FViewportMark): boolean => mark.Size !== undefined || mark.Scale !== undefined;
+const Orientation = (mark: FViewportMark): Quaternion => new Quaternion(...(mark.Rotation ?? [0, 0, 0, 1]));
 
 function Hull(points: Vector2[]): Vector2[] {
 	const sorted = points.sort((a, b) => a.x - b.x || a.y - b.y);
@@ -50,15 +50,15 @@ function Hull(points: Vector2[]): Vector2[] {
 export class CSPreviewGizmo {
 	private readonly _camera = new PerspectiveCamera(60, 1, 0.05, 15000);
 	private readonly _caster = new Raycaster();
-	private _marks: readonly ViewportMark[] = [];
+	private _marks: readonly FViewportMark[] = [];
 	private _selected = "";
 	private _mode: FPreviewGizmoMode = "move";
 	private _local = false;
 	private _snap = false;
 	private _snapOptions: SnapOptions = { Target: "increment", Absolute: false, Rotate: false, Scale: false };
 	private _pointer: { x: number; y: number; precision?: boolean; invertSnap?: boolean } | undefined;
-	private _free: { mark: ViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
-	private _drag: { mark: ViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: FPreviewEdit } | undefined;
+	private _free: { mark: FViewportMark; mode: TransformMode; start: Vector2; last: Vector2; delta: Vector2; axis: number; plane: boolean; local: boolean; input: string; trackball: boolean; edit?: FPreviewEdit } | undefined;
+	private _drag: { mark: FViewportMark; axis: number; direction: Vector3; start: Vector2; tangent: Vector2; gain: number; edit?: FPreviewEdit } | undefined;
 
 	public constructor(private readonly _canvas: HTMLCanvasElement, private readonly _controls: IPreviewControls, private readonly _preview: (edit?: FPreviewEdit) => void) {}
 
@@ -72,7 +72,7 @@ export class CSPreviewGizmo {
 		this.DrawInternal();
 	}
 
-	public Sync(marks: readonly ViewportMark[]): void {
+	public Sync(marks: readonly FViewportMark[]): void {
 		this._marks = marks;
 		this.Cancel();
 	}
@@ -327,14 +327,14 @@ export class CSPreviewGizmo {
 		this.DrawInternal();
 	}
 
-	private EligibleInternal(mark: ViewportMark): boolean {
+	private EligibleInternal(mark: FViewportMark): boolean {
 		if (this._mode === "select" || this._mode === "freeflow") return false;
 		if (this._mode === "scale") return CanScale(mark);
 		if (this._mode === "rotate") return mark.CanRotate !== false;
 		return true;
 	}
 
-	private AxesInternal(mark: ViewportMark): Vector3[] {
+	private AxesInternal(mark: FViewportMark): Vector3[] {
 		return Directions.map((direction) => this._local || this._mode === "scale"
 			? direction.clone().applyQuaternion(Orientation(mark)) : direction.clone());
 	}
@@ -360,12 +360,12 @@ export class CSPreviewGizmo {
 			.addScaledVector(axes[1]!, (a * y - b * x) / determinant);
 	}
 
-	private RadiusInternal(mark: ViewportMark): number {
+	private RadiusInternal(mark: FViewportMark): number {
 		const depth = -Position(mark).applyMatrix4(this._camera.matrixWorldInverse).z;
 		return 81 * 2 * Math.tan(Math.PI / 6) * depth / Math.max(1, this._canvas.clientHeight);
 	}
 
-	private HandleInternal(mark: ViewportMark, axis: Vector3): Vector2[] {
+	private HandleInternal(mark: FViewportMark, axis: Vector3): Vector2[] {
 		const origin = Position(mark);
 		const radius = this.RadiusInternal(mark);
 		const points: Vector3[] = [origin, origin.clone().addScaledVector(axis, radius)];
@@ -447,7 +447,7 @@ export class CSPreviewGizmo {
 		overlay.replaceChildren(...nodes);
 	}
 
-	private BoundsInternal(mark: ViewportMark, index: number): Vector2[] {
+	private BoundsInternal(mark: FViewportMark, index: number): Vector2[] {
 		const origin = Position(mark);
 		const size = mark.ModelBounds?.Size ?? mark.Size ?? (index % 2 === 0 ? [1, 1, 1] : undefined);
 		const points: Vector3[] = [];

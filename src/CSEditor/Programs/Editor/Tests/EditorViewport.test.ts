@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { CsModel } from "../../../../CSEngine/Modules/Engine/CSRender/Source/CsModels";
 import { DisposeEditorModel, EditorModelUrl } from "../../../Modules/SceneEdit/Source/EditorModel";
-import { MountEditorViewport, type ViewportMark, type ViewportRenderer, type ViewportScene } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import { MountEditorViewport, type FViewportMark, type IViewportRenderer, type IViewportScene } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
-const Marks: ViewportMark[] = [
+const Marks: FViewportMark[] = [
 	{ Name: "Lamp", X: 0, Y: 1, Z: 0 },
 	{ Name: "Camera", X: 2, Y: 3, Z: 4 },
 ];
@@ -24,7 +24,7 @@ function Harness(width = 320, height = 180) {
 	const aspects: number[] = [];
 	const seen = { camera: [] as readonly number[] };
 	let rendered = 0;
-	const scene: ViewportScene = {
+	const scene: IViewportScene = {
 		PoseCamera(pose) { seen.camera = pose; },
 		SetAspect(aspect) { aspects.push(aspect); },
 	Spawn(id, shape, pose, color) {
@@ -42,7 +42,7 @@ function Harness(width = 320, height = 180) {
 		Remove(id) { removed.push(id); },
 		Clear() { cleared += 1; },
 	};
-	const renderer: ViewportRenderer = {
+	const renderer: IViewportRenderer = {
 		Resize(w, h, ratio) { resized.push([w, h, ratio]); },
 		Render() { rendered += 1; },
 		Dispose() { disposed += 1; },
@@ -58,7 +58,7 @@ function Harness(width = 320, height = 180) {
 		get rendered() { return rendered; },
 		get disconnected() { return disconnected; },
 		run: () => draw?.(),
-		mount(marks: readonly ViewportMark[] = Marks, cancel?: { cancelled: boolean; }) {
+		mount(marks: readonly FViewportMark[] = Marks, cancel?: { cancelled: boolean; }) {
 			return MountEditorViewport(canvas, marks, {
 				Create: async () => renderer,
 				Scene: () => scene,
@@ -79,11 +79,11 @@ describe("editor viewport", () => {
 		Object.defineProperties(canvas, { clientWidth: { value: 320 }, clientHeight: { value: 180 } });
 		canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 180, right: 320, bottom: 180, x: 0, y: 0, toJSON() {} });
 		const overlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel() {}, Animate() {},
+		const scene: IViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel() {}, Animate() {},
 			LocalBounds: () => ({ Center: [3, 0, 0], Size: [1, 1, 1] }) };
-		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => { resolveModel = resolve; }),
+		const renderer: IViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => { resolveModel = resolve; }),
 			ModelBounds: () => ({ Center: [0, 0, 0], Size: [1, 1, 1] }) };
-		const mark: ViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		const mark: FViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
 		let restoredOutline = "";
 		const view = await MountEditorViewport(canvas, [mark], { Create: async () => renderer, Scene: () => scene }, undefined,
 			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} },
@@ -100,13 +100,13 @@ describe("editor viewport", () => {
 	});
 	it("previews loaded animation clips only on their own live model", async () => {
 		const pending: ((model: CsModel) => void)[] = [];
-		const scene: ViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel: vi.fn(), Animate: vi.fn() };
-		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)) };
+		const scene: IViewportScene = { PoseCamera() {}, SetAspect() {}, Spawn() {}, SetPose() {}, Remove() {}, Clear() {}, SpawnModel: vi.fn(), Animate: vi.fn() };
+		const renderer: IViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)) };
 		const canvas = document.createElement("canvas");
 		Object.defineProperties(canvas, { clientWidth: { value: 320 }, clientHeight: { value: 180 } });
 		const changed = vi.fn();
 		const model = { Root: { traverse() {} }, Animations: [{ name: "Travel", duration: 2 }] } as unknown as CsModel;
-		const mark: ViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		const mark: FViewportMark = { Name: "A", X: 0, Y: 0, Z: 0, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
 		const view = await MountEditorViewport(canvas, [mark, { ...mark, Name: "B" }], { Create: async () => renderer, Scene: () => scene }, undefined,
 			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} },
 			{ Overlay: document.createElementNS("http://www.w3.org/2000/svg", "svg"), Select() {}, Commit() {}, AnimationsChanged: changed });
@@ -151,11 +151,11 @@ describe("editor viewport", () => {
 
 	it("applies the latest pose to a loaded model and discards a removed load", async () => {
 		const pending: ((value: CsModel) => void)[] = [];
-		const scene: ViewportScene = { PoseCamera: vi.fn(), SetAspect() {}, Spawn() {}, SetPose: vi.fn(), Remove: vi.fn(), Clear() {}, SpawnModel: vi.fn(), SetModelScale: vi.fn() };
-		const renderer: ViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)), ModelBounds: () => ({ Center: [0, 5, 0], Size: [2, 10, 2] }) };
+		const scene: IViewportScene = { PoseCamera: vi.fn(), SetAspect() {}, Spawn() {}, SetPose: vi.fn(), Remove: vi.fn(), Clear() {}, SpawnModel: vi.fn(), SetModelScale: vi.fn() };
+		const renderer: IViewportRenderer = { Resize() {}, Render() {}, Dispose() {}, LoadModel: () => new Promise((resolve) => pending.push(resolve)), ModelBounds: () => ({ Center: [0, 5, 0], Size: [2, 10, 2] }) };
 		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
 		const model = { Root: { traverse() {} }, Animations: [] } as unknown as CsModel;
-		const first: ViewportMark = { Name: "Model", X: 1, Y: 2, Z: 3, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
+		const first: FViewportMark = { Name: "Model", X: 1, Y: 2, Z: 3, Model: { RootUrl: "Content/", Filename: "a.gltf" } };
 		const view = await MountEditorViewport(canvas, [first], { Create: async () => renderer, Scene: () => scene }, undefined,
 			{ observe: () => ({ disconnect() {} }), frame: () => 1, cancelFrame() {} });
 		view.Sync([{ ...first, X: 8, Scale: [2, 3, 4] }]);
@@ -198,7 +198,7 @@ describe("editor viewport", () => {
 	it("renders and updates literal triangle geometry", async () => {
 		const rig = Harness();
 		const vertices = [0, 0, 0, 2, 0, 0, 0, 3, 0];
-		const mark: ViewportMark = { Name: "Triangle", X: 0, Y: 0, Z: 0, Triangles: vertices };
+		const mark: FViewportMark = { Name: "Triangle", X: 0, Y: 0, Z: 0, Triangles: vertices };
 		const view = await rig.mount([mark]);
 		expect(rig.spawned[0]).toMatchObject({ kind: "Triangles", size: vertices });
 		view.Sync([{ ...mark, Triangles: [0, 0, 0, 4, 0, 0, 0, 3, 0] }]);
@@ -222,7 +222,7 @@ describe("editor viewport", () => {
 		expect(hidden.rendered).toBe(0);
 		view.Stop();
 		const cancel = { cancelled: false };
-		let release: (renderer: ViewportRenderer) => void = () => {};
+		let release: (renderer: IViewportRenderer) => void = () => {};
 		const pending = MountEditorViewport(hidden.canvas, [], {
 			Create: () => new Promise((resolve) => { release = resolve; }),
 			Scene: () => { throw new Error("scene should not be created"); },
@@ -243,7 +243,7 @@ describe("editor viewport", () => {
 		const canvas = { clientWidth: 320, clientHeight: 180 } as HTMLCanvasElement;
 		let disposed = 0;
 		let cleared = 0;
-		const scene: ViewportScene = {
+		const scene: IViewportScene = {
 			PoseCamera() {},
 			SetAspect() {},
 			Spawn() {},
@@ -271,7 +271,7 @@ describe("editor viewport", () => {
 		expect(disposed).toBe(1);
 		expect(cleared).toBe(1);
 		const cancel = { cancelled: false };
-		let release: (renderer: ViewportRenderer) => void = () => {};
+		let release: (renderer: IViewportRenderer) => void = () => {};
 		let lateDisposed = 0;
 		let lateFrames = 0;
 		const pending = MountEditorViewport(canvas, Marks, {

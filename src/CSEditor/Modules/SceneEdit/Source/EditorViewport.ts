@@ -13,7 +13,7 @@ import { Vec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import { RoundShapeScale, ScaledCapsuleHeight } from "../../../../CSEngine/Core/Source/Engine/Core/Shapes";
 
 /** One entity the editor session already has a position for. */
-export interface ViewportMark {
+export interface FViewportMark {
 	Name: string;
 	Parent?: string;
 	X: number;
@@ -36,15 +36,15 @@ export interface ViewportMark {
 	Scale?: [number, number, number];
 }
 
-export interface ViewportRenderer {
+export interface IViewportRenderer {
 	Resize(width: number, height: number, ratio: number): void;
-	Render(scene: ViewportScene): void;
+	Render(scene: IViewportScene): void;
 	Dispose(): void;
 	LoadModel?(url: string): Promise<CsModel>;
 	ModelBounds?(model: CsModel): { Center: [number, number, number]; Size: [number, number, number]; } | null;
 }
 
-export interface ViewportScene {
+export interface IViewportScene {
 	PoseCamera(pose: CsPose, fov: number): void;
 	SetAspect(aspect: number): void;
 	Spawn(id: number, shape: FViewportShape, pose: CsPose, color: [number, number, number], shading?: "Lambert" | "Basic", surface?: { DoubleSided?: boolean; Wireframe?: boolean }): void;
@@ -83,17 +83,17 @@ export function ScaledViewportShape(shape: FViewportShape, scale: readonly [numb
 	return { ...shape, Vertices: vertices };
 }
 
-export interface ViewportDeps {
-	Create(canvas: HTMLCanvasElement): Promise<ViewportRenderer>;
-	Scene(): ViewportScene;
+export interface IViewportDependencies {
+	Create(canvas: HTMLCanvasElement): Promise<IViewportRenderer>;
+	Scene(): IViewportScene;
 }
 
-export interface ViewportCancel {
+export interface FViewportCancellation {
 	cancelled: boolean;
 }
 
-export interface EditorView {
-	Sync(marks: readonly ViewportMark[]): void;
+export interface IEditorViewport {
+	Sync(marks: readonly FViewportMark[]): void;
 	/** Loaded clip names for an entity; empty while its model is unavailable. */
 	AnimationClips?(name: string): readonly string[];
 	/** Duration in seconds for a loaded clip, or null if it is unavailable. */
@@ -114,7 +114,7 @@ export interface EditorView {
 	Stop(): void;
 }
 
-const IdleView: EditorView = {
+const IdleView: IEditorViewport = {
 	Sync(): void {},
 	Orbit(): void {},
 	Pan(): void {},
@@ -144,11 +144,11 @@ interface CameraRig {
 }
 
 /** A camera looking at the entities, written through PoseCamera. */
-export function CameraPose(marks: readonly ViewportMark[]): CsPose {
+export function CameraPose(marks: readonly FViewportMark[]): CsPose {
 	return PoseOf(Frame(marks));
 }
 
-function Frame(marks: readonly ViewportMark[]): CameraRig {
+function Frame(marks: readonly FViewportMark[]): CameraRig {
 	const center = Centroid(marks);
 	let radius = 2;
 	for (const mark of marks) {
@@ -165,7 +165,7 @@ function Frame(marks: readonly ViewportMark[]): CameraRig {
 	};
 }
 
-function Centroid(marks: readonly ViewportMark[]): { x: number; y: number; z: number; } {
+function Centroid(marks: readonly FViewportMark[]): { x: number; y: number; z: number; } {
 	const count = Math.max(1, marks.length);
 	let x = 0;
 	let y = 0;
@@ -235,9 +235,9 @@ function QuaternionFromBasis(
  */
 export async function MountEditorViewport(
 	canvas: HTMLCanvasElement,
-	marks: readonly ViewportMark[],
-	deps?: ViewportDeps,
-	cancel?: ViewportCancel,
+	marks: readonly FViewportMark[],
+	deps?: IViewportDependencies,
+	cancel?: FViewportCancellation,
 	hooks?: {
 		observe?: (canvas: HTMLCanvasElement, onResize: () => void) => { disconnect(): void; };
 		frame?: (draw: () => void) => number;
@@ -245,9 +245,9 @@ export async function MountEditorViewport(
 		ratio?: () => number;
 	},
 	controls?: IPreviewControls,
-): Promise<EditorView> {
+): Promise<IEditorViewport> {
 	const Gizmo = controls ? (await import("./PreviewGizmo")).CSPreviewGizmo : undefined;
-	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<ViewportRenderer> => {
+	const create = deps?.Create ?? (async (node: HTMLCanvasElement): Promise<IViewportRenderer> => {
 		const { CsRenderer } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsRenderer");
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
 		const { Box3, Vector3 } = await import("three/webgpu");
@@ -269,7 +269,7 @@ export async function MountEditorViewport(
 			Resize(width: number, height: number, ratio: number): void {
 				renderer.Resize(width, height, ratio);
 			},
-			Render(next: ViewportScene): void {
+			Render(next: IViewportScene): void {
 				renderer.Render(next as InstanceType<typeof CsScene>);
 			},
 			Dispose(): void {
@@ -277,7 +277,7 @@ export async function MountEditorViewport(
 			},
 		};
 	});
-	const make = deps?.Scene ?? (async (): Promise<ViewportScene> => {
+	const make = deps?.Scene ?? (async (): Promise<IViewportScene> => {
 		const { CsScene } = await import("../../../../CSEngine/Modules/Engine/CSRender/Source/CsScene");
 		const scene = new CsScene();
 		if (!controls) return scene;
@@ -327,7 +327,7 @@ export async function MountEditorViewport(
 	let selected = "";
 	let rig = Frame(marks);
 	let fov = Math.PI / 3;
-	const scaledBounds = (mark: ViewportMark) => {
+	const scaledBounds = (mark: FViewportMark) => {
 		const id = ids.get(mark.Name);
 		const bounds = id === undefined ? undefined : modelBounds.get(id);
 		const scale = mark.Scale;
@@ -336,17 +336,17 @@ export async function MountEditorViewport(
 			[x * scale[0], y * scale[1], z * scale[2]];
 		return { Center: scaled(bounds.Center), Size: scaled(bounds.Size) };
 	};
-	const interactionMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+	const interactionMarks = (current: readonly FViewportMark[]): FViewportMark[] => current.map((mark) => {
 		const bounds = scaledBounds(mark);
 		return bounds ? { ...mark, ModelBounds: bounds } : mark;
 	});
-	const framingMarks = (current: readonly ViewportMark[]): ViewportMark[] => current.map((mark) => {
+	const framingMarks = (current: readonly FViewportMark[]): FViewportMark[] => current.map((mark) => {
 		const bounds = scaledBounds(mark) ?? mark.ModelBounds;
 		if (!bounds) return mark;
 		const center = Quat.FromTuple(mark.Rotation ?? [0, 0, 0, 1]).Rotate(Vec3.FromTuple(bounds.Center));
 		return { ...mark, X: mark.X + center.X, Y: mark.Y + center.Y, Z: mark.Z + center.Z, Size: bounds.Size };
 	});
-	const aim = (current: readonly ViewportMark[]): void => {
+	const aim = (current: readonly FViewportMark[]): void => {
 		if (!held) rig = Frame(framingMarks(current));
 		else {
 			const center = Centroid(current);
@@ -354,8 +354,8 @@ export async function MountEditorViewport(
 		}
 		scene.PoseCamera(PoseOf(rig), fov);
 	};
-	const pose = (mark: ViewportMark): CsPose => [mark.X, mark.Y, mark.Z, ...(mark.Rotation ?? [0, 0, 0, 1] as const)];
-	const colorOf = (mark: ViewportMark, index: number): [number, number, number] =>
+	const pose = (mark: FViewportMark): CsPose => [mark.X, mark.Y, mark.Z, ...(mark.Rotation ?? [0, 0, 0, 1] as const)];
+	const colorOf = (mark: FViewportMark, index: number): [number, number, number] =>
 		mark.Color ?? Colors[index % Colors.length]!;
 	function showEdit(edit?: FPreviewEdit): void {
 		const edited = edit && currentMarks.find((mark) => mark.Name === edit.Name);
@@ -402,7 +402,7 @@ export async function MountEditorViewport(
 		}
 	}
 	const gizmo = controls && Gizmo ? new Gizmo(canvas, controls, showEdit) : undefined;
-	const place = (current: readonly ViewportMark[]): void => {
+	const place = (current: readonly FViewportMark[]): void => {
 		if (!gizmo || ids.size === 0 || current.length !== ids.size || current.some((mark) => !ids.has(mark.Name))) aim(current);
 		currentMarks = current;
 		const seen = new Set<string>();
@@ -542,7 +542,7 @@ export async function MountEditorViewport(
 	resize();
 	handle = (hooks?.frame ?? requestAnimationFrame)(draw);
 	return {
-		Sync(next: readonly ViewportMark[]): void {
+		Sync(next: readonly FViewportMark[]): void {
 			if (!stopped) place(next);
 		},
 		AnimationClips(name): readonly string[] {
@@ -778,3 +778,13 @@ function observeElement(canvas: HTMLCanvasElement, onResize: () => void): { disc
 	observer.observe(canvas);
 	return { disconnect: () => observer.disconnect() };
 }
+
+// Compatibility exports for existing editor consumers.
+export type {
+	FViewportMark as ViewportMark,
+	IViewportRenderer as ViewportRenderer,
+	IViewportScene as ViewportScene,
+	IViewportDependencies as ViewportDeps,
+	FViewportCancellation as ViewportCancel,
+	IEditorViewport as EditorView,
+};

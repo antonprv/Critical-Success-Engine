@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { ApplyLiveMarks, MatchLivePoses, type LivePoseSnapshot } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { ReadManifestId } from "../../../Modules/SceneEdit/Source/SceneSource";
-import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 
 const saved = [{ Name: "Lamp", LocalId: "lamp" }, { Name: "Box" }];
 
@@ -55,7 +55,7 @@ describe("live pose snapshots", () => {
 	});
 
 	it("overlays only the verified names and leaves the other marks in place", () => {
-		const marks: ViewportMark[] = [
+		const marks: FViewportMark[] = [
 			{ Name: "Lamp", X: 1, Y: 2, Z: 3 },
 			{ Name: "Box", X: 4, Y: 5, Z: 6, Parent: "Lamp" },
 		];

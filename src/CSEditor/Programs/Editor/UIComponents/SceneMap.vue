@@ -2,7 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, type ComponentPublicInstance } from "vue";
 import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
-import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import { PhysicalCode } from "../Source/EditorKeymap";
 
 /** Top view of entity positions. Blender X grows right, Y grows up. This is not the render viewport. */
@@ -21,8 +21,8 @@ const SceneMap = defineComponent({
 	setup(props, { emit }) {
 		const pointerHandlers = new WeakMap<Element, EventListener>();
 		/** Verified poses move the top view. The saved marks string stays unchanged. */
-		const shownMarks = (): ViewportMark[] => {
-			const saved = JSON.parse(props.marks) as ViewportMark[];
+		const shownMarks = (): FViewportMark[] => {
+			const saved = JSON.parse(props.marks) as FViewportMark[];
 			let poses: LiveViewportPose[] | null = null;
 			let hideMissing = false;
 			try {

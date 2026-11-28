@@ -10,7 +10,7 @@ import { CSSceneComponentEdits } from "./SceneComponentEdits";
 import { AssignLocalId, CSScenePlacement } from "./ScenePlacement";
 import { ReadSessionSnapshot, WriteSessionSnapshot } from "./SceneSessionSnapshot";
 import { CSSceneTransformEdits } from "./SceneTransformEdits";
-import type { ViewportMark } from "./EditorViewport";
+import type { FViewportMark } from "./EditorViewport";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type InspectorRow, type InspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
@@ -161,7 +161,7 @@ this._clipboard = new CSSceneClipboard(
 		return this._transforms.EditWorldPreview(edit);
 	}
 
-	public Marks(): ViewportMark[] {
+	public Marks(): FViewportMark[] {
 		return BuildViewportMarks(this.Scene.Entities);
 	}
 

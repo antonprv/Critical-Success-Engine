@@ -4,7 +4,7 @@
 import {
 	BlenderToLegacyRotation, BlenderToLegacyVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
-import type { ViewportMark } from "./EditorViewport";
+import type { FViewportMark } from "./EditorViewport";
 
 /** One authored entity in the order the scene file was saved. */
 export interface LiveSceneEntity {
@@ -81,13 +81,13 @@ export function ReadLiveSnapshot(value: unknown): LivePoseSnapshot | null {
  * hideMissing drops marks the verified snapshot did not include. The saved scene stays intact.
  */
 export function ApplyLiveMarks(
-	marks: readonly ViewportMark[],
+	marks: readonly FViewportMark[],
 	poses: readonly LiveViewportPose[] | null,
 	hideMissing = false,
-): ViewportMark[] {
+): FViewportMark[] {
 	if (!poses || (poses.length === 0 && !hideMissing)) return [...marks];
 	const byName = new Map(poses.map((pose) => [pose.Name, pose]));
-	const shown = marks.map<ViewportMark>((mark) => {
+	const shown = marks.map<FViewportMark>((mark) => {
 		const pose = byName.get(mark.Name);
 		if (!pose) return { ...mark };
 		return {

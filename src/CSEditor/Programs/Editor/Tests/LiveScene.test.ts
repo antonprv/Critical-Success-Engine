@@ -23,7 +23,7 @@ import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
 import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
 import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
 import { EditorForm } from "../Source/EditorForm";
-import type { ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import type { FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import { ApplyLiveMarks, type LiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import type { SceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
@@ -152,7 +152,7 @@ describe("live scene poses", () => {
 			const graph = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string): void; }; }>("GraphList");
 			const viewport = first.doc.Controller<{ Properties: Record<string, string>; }>("ViewportHost");
 			const parent = (name = "Box") => (JSON.parse(graph.Properties["hierarchy"]!) as { Name: string; Parent?: string; }[]).find((row) => row.Name === name)?.Parent;
-			const boxMark = () => (JSON.parse(viewport.Properties["marks"]!) as ViewportMark[]).find((row) => row.Name === "Box")!;
+			const boxMark = () => (JSON.parse(viewport.Properties["marks"]!) as FViewportMark[]).find((row) => row.Name === "Box")!;
 			const position = () => { const { X, Y, Z } = boxMark(); return [X, Y, Z]; };
 			const item = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-graph-list] .editor-graph__item")]
 				.find((button) => button.textContent === name)!;
@@ -349,7 +349,7 @@ describe("live scene poses", () => {
 			expect(marks()).toBe(saved);
 			expect(map.Properties["marks"]).toBe(saved);
 			expect(file.Text).toBe(text);
-			const shown = ApplyLiveMarks(JSON.parse(saved) as ViewportMark[], live().poses ?? [], true);
+			const shown = ApplyLiveMarks(JSON.parse(saved) as FViewportMark[], live().poses ?? [], true);
 			expect(shown.map((mark) => ({ Name: mark.Name, X: mark.X, Y: mark.Y, Z: mark.Z, Rotation: mark.Rotation }))).toEqual([
 				{ Name: "Ground", X: 0, Y: -0.5, Z: 0, Rotation: [0, 0, 0, 1] },
 				{ Name: "Ball", X: 0, Y: 4.727687358856201, Z: 0, Rotation: [0, 0, 0, 0.999999982885729] },
@@ -380,7 +380,7 @@ describe("live scene poses", () => {
 			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
 			expect(graph.Properties["names"]).toBe(savedNames);
 			expect(graph.Properties["hierarchy"]).toBe(savedHierarchy);
-			const mapShown = ApplyLiveMarks(JSON.parse(map.Properties["marks"] ?? "[]") as ViewportMark[], later, true);
+			const mapShown = ApplyLiveMarks(JSON.parse(map.Properties["marks"] ?? "[]") as FViewportMark[], later, true);
 			expect(mapShown.map((mark) => ({ Name: mark.Name, X: mark.X, Z: mark.Z }))).toEqual([
 				{ Name: "Ground", X: 0, Z: 0 },
 				{ Name: "Ball", X: 0, Z: -1.3936157472471677e-7 },

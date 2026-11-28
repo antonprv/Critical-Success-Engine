@@ -1,7 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import type { EditorView, ViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
+import type { IEditorViewport, FViewportMark } from "../../../Modules/SceneEdit/Source/EditorViewport";
 import type { FPreviewGizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { SnapTargets, type SnapOptions, type SnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
@@ -60,7 +60,7 @@ const ViewportHost = defineComponent({
 		let rightDown: { x: number; y: number; } | undefined;
 		let generation = 0;
 		let cancel = { cancelled: false };
-		let view: EditorView | null = null;
+		let view: IEditorViewport | null = null;
 		let pendingCapture: number | undefined;
 		const capture = (request: number): void => {
 			pendingCapture = undefined;
@@ -115,8 +115,8 @@ const ViewportHost = defineComponent({
 			animationFrame = requestAnimationFrame(tick);
 		};
 		let pendingFrame: boolean | undefined;
-		const marks = (): ViewportMark[] => {
-			try { return JSON.parse(props.marks) as ViewportMark[]; }
+		const marks = (): FViewportMark[] => {
+			try { return JSON.parse(props.marks) as FViewportMark[]; }
 			catch { return []; }
 		};
 		const live = (): { poses: LiveViewportPose[] | null; hideMissing: boolean } => {
@@ -130,7 +130,7 @@ const ViewportHost = defineComponent({
 			} catch { /* An unreadable overlay leaves the authored marks in place. */ }
 			return { poses: null, hideMissing: false };
 		};
-		const shown = (): ViewportMark[] => {
+		const shown = (): FViewportMark[] => {
 			const overlay = live();
 			return ApplyLiveMarks(marks(), overlay.poses, overlay.hideMissing);
 		};
