@@ -18,7 +18,7 @@ import {
 } from "./MovementTypes";
 import {
 	Doom3AccelerateTrait, Doom3FrictionTrait, Doom3JumpTrait, CSGravityTrait,
-	QuakeAirStrafeTrait,
+	CSQuakeAirStrafeTrait,
 } from "./Traits/Traits";
 
 /**
@@ -503,7 +503,7 @@ export class CMoverComponent extends CCharacterBody {
 			new Doom3FrictionTrait(),
 			new Doom3AccelerateTrait(),
 			new CSGravityTrait(),
-			new QuakeAirStrafeTrait(),
+			new CSQuakeAirStrafeTrait(),
 		];
 	}
 

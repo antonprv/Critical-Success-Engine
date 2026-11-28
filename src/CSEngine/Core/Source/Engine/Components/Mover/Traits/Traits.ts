@@ -155,7 +155,7 @@ export class CSNoFrictionTrait extends CSMovementTrait {
 	}
 }
 
-export class QuakeAirStrafeTrait extends CSMovementTrait {
+export class CSQuakeAirStrafeTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -500,5 +500,8 @@ export { CSGroundAccelerationTrait as GroundAccelerationTrait };
 
 /** Legacy constructor name. Same function as {@link CSNoFrictionTrait}. */
 export { CSNoFrictionTrait as NoFrictionTrait };
+
+/** Legacy constructor name. Same function as {@link CSQuakeAirStrafeTrait}. */
+export { CSQuakeAirStrafeTrait as QuakeAirStrafeTrait };
 
 //#endregion

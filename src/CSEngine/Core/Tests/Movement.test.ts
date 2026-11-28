@@ -634,7 +634,7 @@ describe( "movement presets", () => {
 					"CSGravityTrait",
 					"CSJumpTrait",
 					"CSGroundAccelerationTrait",
-					"QuakeAirStrafeTrait",
+					"CSQuakeAirStrafeTrait",
 					"CSNoFrictionTrait",
 				],
 			);
@@ -819,4 +819,11 @@ it( "preserves the legacy no-friction trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.NoFrictionTrait ).toBe( api.CSNoFrictionTrait );
+} );
+
+it( "preserves the legacy quake air strafe trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.QuakeAirStrafeTrait ).toBe( api.CSQuakeAirStrafeTrait );
 } );

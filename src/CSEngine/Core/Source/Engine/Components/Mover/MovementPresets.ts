@@ -6,7 +6,7 @@ import {
 	Doom3GroundAccelTrait, Doom3JumpTrait,
 	CSGravityTrait, CSGroundAccelerationTrait, GroundFrictionTrait,
 	HybridAirControlTrait, HybridGroundTrait,
-	CSJumpTrait, CSNoFrictionTrait, QuakeAirStrafeTrait,
+	CSJumpTrait, CSNoFrictionTrait, CSQuakeAirStrafeTrait,
 	RealisticGroundAccelTrait, SmoothStopTrait, StrafeAirControlTrait,
 } from "./Traits/Traits";
 import {
@@ -59,7 +59,7 @@ class CSQuakePreset implements IMovementPreset {
 			new CSGravityTrait(),
 			new CSJumpTrait(),
 			new CSGroundAccelerationTrait(),
-			new QuakeAirStrafeTrait(),
+			new CSQuakeAirStrafeTrait(),
 			new CSNoFrictionTrait(),
 		];
 	}
