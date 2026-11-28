@@ -265,13 +265,13 @@ export function FastCalls(
 	};
 }
 
-type ResourceLoader = (
+type FDotnetResourceLoader = (
 	type: string,
 	name: string,
 	defaultUri: string,
 ) => Promise<Response> | undefined;
 
-interface DotnetBuilder {
+interface IDotnetBuilder {
 	create(): Promise<{
 		getConfig(): { mainAssemblyName: string; };
 		localHeapViewU8(): Uint8Array;
@@ -286,9 +286,9 @@ interface DotnetBuilder {
 	}>;
 }
 
-interface DotnetModule {
-	dotnet: DotnetBuilder & {
-		withResourceLoader( loader: ResourceLoader ): DotnetBuilder;
+interface IDotnetModule {
+	dotnet: IDotnetBuilder & {
+		withResourceLoader( loader: FDotnetResourceLoader ): IDotnetBuilder;
 	};
 }
 
@@ -354,14 +354,14 @@ export async function LoadScriptsWasm(
 		import( /* @vite-ignore */ url )
 	),
 ): Promise<ScriptBackend> {
-	const { dotnet } = await load( dotnetJsUrl ) as DotnetModule;
+	const { dotnet } = await load( dotnetJsUrl ) as IDotnetModule;
 	// in Node (a file: URL) the runtime reads its files itself
 	const builder = dotnetJsUrl.startsWith( "file:" )
 		? dotnet
 		: dotnet.withResourceLoader( WasmResourceLoader );
 	const runtime = await builder.create();
 	// C#'s calls of contracts implemented in TypeScript
-	let serveSlot: SlotServer = {
+	let serveSlot: IScriptSlotServer = {
 		ServeSlot: () => {
 			throw new Error(
 				"C# called TypeScript before the bridge was ready",
@@ -369,7 +369,7 @@ export async function LoadScriptsWasm(
 		},
 	};
 	// C#'s fast calls of contracts implemented in TypeScript
-	let serveFast: FastServer = {
+	let serveFast: IScriptFastServer = {
 		ServeFast: () => 0,
 		TakeError: () => "C# called TypeScript before the bridge was ready",
 	};
@@ -403,12 +403,12 @@ export async function LoadScriptsWasm(
 }
 
 /** What answers C#'s calls (the bridge: ScriptBridge.ServeSlot). */
-export interface SlotServer {
+export interface IScriptSlotServer {
 	ServeSlot( depth: number, version: number ): number;
 }
 
 /** What answers C#'s fast calls (the bridge: ScriptBridge.ServeFast). */
-export interface FastServer {
+export interface IScriptFastServer {
 	ServeFast( depth: number ): number;
 	TakeError(): string;
 }
@@ -421,3 +421,9 @@ export type { IScriptHookExports as HookExports };
 
 /** @deprecated Use IScriptFastExports. */
 export type { IScriptFastExports as FastExports };
+
+/** @deprecated Use IScriptSlotServer. */
+export type { IScriptSlotServer as SlotServer };
+
+/** @deprecated Use IScriptFastServer. */
+export type { IScriptFastServer as FastServer };

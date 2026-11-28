@@ -5,7 +5,10 @@ import { Cross, type CSDataStream, type FStreamBatch } from "@cse/datastream";
 import {
 	ScriptBridge, type FastTransport, type SlotTransport,
 } from "./Bridge.ts";
-import type { FastServer, SlotServer } from "./ScriptsWasmLoader.ts";
+import type {
+	IScriptFastServer,
+	IScriptSlotServer,
+} from "./ScriptsWasmLoader.ts";
 import {
 	CommandWriter, EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
 	type InputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
@@ -26,11 +29,11 @@ export interface ScriptBackend {
 	/** Calls of contracts through the shared slots (see Bridge.ts). */
 	readonly Slots?: SlotTransport | null;
 	/** Where C#'s calls of contracts implemented in TypeScript go. */
-	ServeSlots?( server: SlotServer ): void;
+	ServeSlots?( server: IScriptSlotServer ): void;
 	/** Fast calls of methods of numbers alone (see Bridge.ts). */
 	readonly Fast?: FastTransport | null;
 	/** Where C#'s fast calls go. */
-	ServeFast?( server: FastServer ): void;
+	ServeFast?( server: IScriptFastServer ): void;
 	/** Hook runs without commands (ScriptHost.RunHookFast). */
 	readonly Hooks?: FastHooks | null;
 }
