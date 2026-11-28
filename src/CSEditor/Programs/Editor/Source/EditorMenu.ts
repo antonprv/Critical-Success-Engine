@@ -8,7 +8,7 @@ const DefaultShortcuts = {
 	copy: "Ctrl+C", cut: "Ctrl+X", paste: "Ctrl+V", delete: "Delete",
 };
 
-interface MenuState {
+interface FEditorMenuState {
 	SaveDisabled: boolean;
 	LightingAvailable: boolean;
 	ModulesAvailable?: boolean;
@@ -29,7 +29,7 @@ interface MenuState {
 }
 
 export function BuildEditorMenu(
-	state: MenuState, chord: (id: keyof typeof DefaultShortcuts) => string = (id) => DefaultShortcuts[id],
+	state: FEditorMenuState, chord: (id: keyof typeof DefaultShortcuts) => string = (id) => DefaultShortcuts[id],
 ): FMenuItem[] {
 	return [
 		{ Id: "file", Label: "&File", Items: [

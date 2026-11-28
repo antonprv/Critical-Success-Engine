@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-type PlayState = "stopped" | "starting" | "open";
+type FEditorPreviewPlayState = "stopped" | "starting" | "open";
 
 /** Tracks preview launch and invalidates requests when the preview stops. */
 export class CSEditorPreviewRun {
-	private _state: PlayState = "stopped";
+	private _state: FEditorPreviewPlayState = "stopped";
 	private _request = 0;
 
-	public get State(): PlayState { return this._state; }
+	public get State(): FEditorPreviewPlayState { return this._state; }
 
 	public Start(): number {
 		this._state = "starting";

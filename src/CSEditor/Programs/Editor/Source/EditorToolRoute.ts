@@ -8,7 +8,7 @@ const BuiltInTools = {
 	code: { Title: "Code", Name: "DetachedCode", Type: "project:CodeHost" },
 };
 
-type ToolRoute =
+type FEditorToolRoute =
 	| { Kind: "workspace"; Id: string }
 	| { Kind: "built-in"; Id: keyof typeof BuiltInTools; Window: (typeof BuiltInTools)[keyof typeof BuiltInTools] }
 	| { Kind: "disabled"; Label: string }
@@ -22,7 +22,7 @@ export function ResolveToolRoute(
 	workspaceOn: (id: string) => boolean,
 	pluginOn: (id: string) => boolean,
 	pluginPinned: (id: string) => boolean,
-): ToolRoute | undefined {
+): FEditorToolRoute | undefined {
 	if (id === "design" || id === "code") {
 		return workspaceOn(id) ? { Kind: "workspace", Id: id } : { Kind: "built-in", Id: id, Window: BuiltInTools[id] };
 	}

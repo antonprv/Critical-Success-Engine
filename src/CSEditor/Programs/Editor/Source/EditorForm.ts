@@ -80,7 +80,7 @@ export const BrowserTabs = [
 const Panels = ["GraphWindow", "ContentWindow", "WorkWindow", "InspectorWindow"] as const;
 const Splits = ["EditDock", "CenterSplit", "PreviewSplit", "SpaceSplit"] as const;
 
-interface CodeSurface {
+interface IEditorCodeSurface {
 	SetProp(key: string, value: string | boolean): void;
 	Properties: Record<string, unknown>;
 }
@@ -1791,7 +1791,7 @@ export class EditorForm extends CSProgramForm {
 		this.StatusInternal(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
 	}
 
-	private CodeInternal(): CodeSurface { return this.Widget<CodeSurface>("CodeSurface"); }
+	private CodeInternal(): IEditorCodeSurface { return this.Widget<IEditorCodeSurface>("CodeSurface"); }
 
 	private StatusInternal(text: string): void {
 		this.Widget<CSStatusBarController>("Status").SetText(0, text);
