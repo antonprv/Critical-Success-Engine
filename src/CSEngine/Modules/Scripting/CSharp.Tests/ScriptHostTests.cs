@@ -98,7 +98,7 @@ namespace CSEngine.Scripting.Tests
 			return host;
 		}
 
-		private static ScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
+		private static FScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		[Fact]
 		public void RunsAHookTheFastWayAndSaysWhenThePoseAreaMoved()
@@ -147,7 +147,7 @@ namespace CSEngine.Scripting.Tests
 				.Transforms( (10, new Vector3( 1, 2, 3 ), Quaternion.Identity) )
 				.Hook( Hook.Update, 0.5f )
 				.Hook( Hook.PhysicsUpdate, 0.02f );
-			ScriptResults results = RunInternal( host, commands );
+			FScriptResults results = RunInternal( host, commands );
 
 			Assert.Equal( new[] { "Awake Wheel 2 w", "Start Wheel", "Update 0.5", "Physics 0.02" }, Spinner.Calls );
 			// the transform it moved goes back
@@ -167,7 +167,7 @@ namespace CSEngine.Scripting.Tests
 			RunInternal( host, new CSScriptCommandWriter().Create( 1, 10, "Wheel", "Spinner", null ).Lifecycle( 1, Lifecycle.Awake ) );
 			Spinner.Calls.Clear();
 
-			ScriptResults results = RunInternal( host, new CSScriptCommandWriter()
+			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Event( 1, OverlapEvent.TriggerEnter, 20, "Coin" )
 				.Event( 1, OverlapEvent.TriggerExit, 20, "Coin" )
 				.Event( 1, OverlapEvent.CollisionEnter, 21, "Wall" )
@@ -201,7 +201,7 @@ namespace CSEngine.Scripting.Tests
 			announce.Number( 1 );
 			announce.Number( 0 );
 			announce.String( "Coin.Collected" );
-			ScriptResults results = RunInternal( host, new CSScriptCommandWriter()
+			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Stream( announce.ToBatch() )
 				.Event( 1, OverlapEvent.TriggerEnter, 30, "Gold" ) );
 
@@ -226,7 +226,7 @@ namespace CSEngine.Scripting.Tests
 		public void AFailingComponentIsReportedAndTheOthersRun()
 		{
 			ScriptHost host = NewHostInternal();
-			ScriptResults results = RunInternal( host, new CSScriptCommandWriter()
+			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 10, "Bad", "Faulty", null )
 				.Create( 2, 11, "Good", "Spinner", null )
 				.Create( 3, 12, "Ghost", "NoSuchScript", null )

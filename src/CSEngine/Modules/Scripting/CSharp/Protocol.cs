@@ -209,7 +209,7 @@ namespace CSEngine
 	}
 
 	/// <summary>What a phase gave back: written by the host, read by the TypeScript runtime (and by tests).</summary>
-	public sealed class ScriptResults
+	public class FScriptResults
 	{
 		public List<(int Entity, Vector3 Position, Quaternion Rotation)> Transforms { get; } = new();
 
@@ -291,10 +291,10 @@ namespace CSEngine
 			}
 		}
 
-		public static ScriptResults Read( SlotAreas areas )
+		public static FScriptResults Read( SlotAreas areas )
 		{
 			SlotReader reader = new( areas );
-			ScriptResults results = new();
+			FScriptResults results = new();
 			for ( int count = reader.Int(); count > 0; count-- )
 			{
 				results.Transforms.Add( (reader.Int(), reader.Vector3(), reader.Quaternion()) );
@@ -328,5 +328,11 @@ namespace CSEngine
 			}
 			return results;
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="FScriptResults"/>.</summary>
+	[Obsolete( "Use FScriptResults." )]
+	public sealed class ScriptResults : FScriptResults
+	{
 	}
 }

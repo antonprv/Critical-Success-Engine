@@ -95,7 +95,7 @@ namespace CSEngine
 		/// <summary>Runs a batch of commands written in <paramref name="phase"/> and writes the results there (returned).</summary>
 		public SlotAreas Run( SlotAreas phase )
 		{
-			ScriptResults results = Engine.Results;
+			FScriptResults results = Engine.Results;
 			SlotReader reader = new( phase );
 			for ( int count = reader.Int(); count > 0; count-- )
 			{

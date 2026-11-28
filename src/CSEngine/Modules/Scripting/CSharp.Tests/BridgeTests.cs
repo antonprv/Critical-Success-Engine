@@ -255,7 +255,7 @@ namespace CSEngine.Scripting.Tests
 			ScriptBridge.Connect( typeScript, host.Bridge );
 			ScriptBridge.Connect( host.Bridge, typeScript );
 
-			ScriptResults results = ScriptResults.Read( host.Run( new CSScriptCommandWriter()
+			FScriptResults results = FScriptResults.Read( host.Run( new CSScriptCommandWriter()
 				.Time( 1, 9, 0 )
 				.Create( 1, 20, "Keeper", "ArenaKeeper", null )
 				.Lifecycle( 1, Lifecycle.Awake )
@@ -284,7 +284,7 @@ namespace CSEngine.Scripting.Tests
 		{
 			ScriptHost host = new();
 			host.Registry.Register( typeof( BridgeTests ).Assembly );
-			ScriptResults results = ScriptResults.Read( host.Run( new CSScriptCommandWriter()
+			FScriptResults results = FScriptResults.Read( host.Run( new CSScriptCommandWriter()
 				.Create( 1, 20, "Needy", "NeedyComponent", null )
 				.Lifecycle( 1, Lifecycle.Awake ).ToAreas() ) );
 			Assert.Equal( (1, "InvalidOperationException: NeedyComponent._missing needs IUnbound, and nothing is bound to it"), results.Errors.Single() );

@@ -19,7 +19,7 @@ namespace CSEngine.Scripting.Tests
 			return host;
 		}
 
-		private static ScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => ScriptResults.Read( host.Run( commands.ToAreas() ) );
+		private static FScriptResults RunInternal( ScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
 
 		/// <summary>A TypeScript stream linked to the host: what it publishes, C# gets with the next phase, and back.</summary>
 		private sealed class TypeScript
@@ -34,7 +34,7 @@ namespace CSEngine.Scripting.Tests
 			}
 
 			/// <summary>Takes C#'s batches.</summary>
-			public void Receive( ScriptResults results ) => results.StreamBatches.ForEach( batch => _receive!( new SlotReader( batch ) ) );
+			public void Receive( FScriptResults results ) => results.StreamBatches.ForEach( batch => _receive!( new SlotReader( batch ) ) );
 
 			/// <summary>Adds what TypeScript has for C# to the commands.</summary>
 			public CSScriptCommandWriter Send( CSScriptCommandWriter commands )
@@ -58,7 +58,7 @@ namespace CSEngine.Scripting.Tests
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Lifecycle( 1, Lifecycle.Start ) ) ) );
 
-			ScriptResults results = RunInternal( host, new CSScriptCommandWriter().Transforms( (5, new Vector3( 0, 0, 4.25f ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
+			FScriptResults results = RunInternal( host, new CSScriptCommandWriter().Transforms( (5, new Vector3( 0, 0, 4.25f ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
 			Assert.Equal( "Ball height: 4.3 m", results.Hud[ "h" ] );
 			RunInternal( host, new CSScriptCommandWriter().Transforms( (5, new Vector3( 0, 0, 1 ), Quaternion.Identity) ).Hook( Hook.UIUpdate, 0.1f ) );
 			ts.Receive( RunInternal( host, new CSScriptCommandWriter()
@@ -75,7 +75,7 @@ namespace CSEngine.Scripting.Tests
 		public void TriggerTallyCountsEntriesOnTheHud()
 		{
 			ScriptHost host = NewHostInternal();
-			ScriptResults results = RunInternal( host, new CSScriptCommandWriter()
+			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
 				.Create( 1, 5, "Pad", "TriggerTally", null )
 				.Lifecycle( 1, Lifecycle.Start ) );
 			Assert.Equal( "Trigger pad: entered 0 times", results.Hud[ "pad.tally" ] );
@@ -101,7 +101,7 @@ namespace CSEngine.Scripting.Tests
 			for ( int step = 1; step <= 25; step++ )
 			{
 				// a metre a step along X, bouncing up and down: only X and Y count
-				ScriptResults results = RunInternal( host, new CSScriptCommandWriter().Transforms( (5, new Vector3( 0, step, step % 2 * 3 ), Quaternion.Identity) ).Hook( Hook.PhysicsUpdate, 0.02f ) );
+				FScriptResults results = RunInternal( host, new CSScriptCommandWriter().Transforms( (5, new Vector3( 0, step, step % 2 * 3 ), Quaternion.Identity) ).Hook( Hook.PhysicsUpdate, 0.02f ) );
 				ts.Receive( results );
 				toasts.AddRange( results.Toasts );
 			}
@@ -118,10 +118,10 @@ namespace CSEngine.Scripting.Tests
 			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Rules", "VisitTimer", null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
 
 			ts.Stream.Publish( "Pad.Visited", new Dictionary<string, object?> { [ "Pad" ] = "A", [ "Visited" ] = 1L, [ "Total" ] = 2L } );
-			ScriptResults first = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( 10, 1, 1 ) ) );
+			FScriptResults first = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( 10, 1, 1 ) ) );
 			Assert.Empty( first.Toasts );
 			ts.Stream.Publish( "Pad.Visited", new Dictionary<string, object?> { [ "Pad" ] = "B", [ "Visited" ] = 2L, [ "Total" ] = 2L } );
-			ScriptResults last = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( 22.5, 2, 2 ) ) );
+			FScriptResults last = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( 22.5, 2, 2 ) ) );
 			Assert.Equal( new[] { "All 2 pads in 12.5 s" }, last.Toasts );
 		}
 
@@ -145,7 +145,7 @@ namespace CSEngine.Scripting.Tests
 			{
 				round.Left--;
 				ts.Stream.Publish( "Coin.Collected", new Dictionary<string, object?> { [ "Coin" ] = $"Coin {time}" } );
-				ScriptResults results = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( time, 1, 1 ) ) );
+				FScriptResults results = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( time, 1, 1 ) ) );
 				ts.Receive( results );
 				toasts.AddRange( results.Toasts );
 			}

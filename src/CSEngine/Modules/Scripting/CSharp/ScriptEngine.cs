@@ -10,7 +10,7 @@ namespace CSEngine
 	/// <summary>What a C# component reaches through <see cref="Component.Engine"/>.</summary>
 	public sealed class ScriptEngine
 	{
-		internal readonly ScriptResults Results = new();
+		internal readonly FScriptResults Results = new();
 
 		internal ScriptEngine()
 		{
@@ -54,9 +54,9 @@ namespace CSEngine
 	/// <summary>The game's HUD and toasts (the engine's UI shows them).</summary>
 	public sealed class Ui
 	{
-		private readonly ScriptResults _results;
+		private readonly FScriptResults _results;
 
-		internal Ui( ScriptResults results )
+		internal Ui( FScriptResults results )
 		{
 			_results = results;
 		}
@@ -78,9 +78,9 @@ namespace CSEngine
 	/// <summary>The engine's log (the browser console and the log server).</summary>
 	public sealed class Log
 	{
-		private readonly ScriptResults _results;
+		private readonly FScriptResults _results;
 
-		internal Log( ScriptResults results )
+		internal Log( FScriptResults results )
 		{
 			_results = results;
 		}
