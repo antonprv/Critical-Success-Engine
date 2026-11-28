@@ -14,7 +14,7 @@
  *     export interface IScore { Add( points: number ): void; }
  *     export const IScore = Contract<IScore>( "IScore" );
  */
-export interface Contract<T> {
+export interface TContract<T> {
 	readonly Name: string;
 	readonly Id: number;
 	/**
@@ -32,13 +32,13 @@ let NextContractId = 0;
  * A new contract (every call makes a different one, whatever the name);
  * `unbound`: what to say when nothing is bound to it.
  */
-export function Contract<T>( name: string, unbound?: string ): Contract<T> {
+export function Contract<T>( name: string, unbound?: string ): TContract<T> {
 	return {
 		Name: name,
 		Id: NextContractId++,
 		...unbound === undefined ? {} : { Unbound: unbound },
 		toString: () => name,
-	} as Contract<T>;
+	} as TContract<T>;
 }
 
 type TServiceConstructor<T> = new () => T;
@@ -49,7 +49,7 @@ type IInjectionConstructor = abstract new ( ...args: never[] ) => unknown;
 /** A field of a class that @Inject fills. */
 export interface FInjection {
 	readonly Field: string;
-	readonly Contract: Contract<unknown>;
+	readonly Contract: TContract<unknown>;
 	/**
 	 * Resolves the field its own way (@FromCSharp does); absent: from the
 	 * container.
@@ -67,7 +67,7 @@ const Flattened = new Map<IInjectionConstructor, FInjection[]>();
  * component): `@Inject( IScore ) private readonly _score!: IScore;`. Runs once
  * per class, when the class is defined.
  */
-export function Inject<T>( contract: Contract<T> ) {
+export function Inject<T>( contract: TContract<T> ) {
 	return InjectWith( contract, null );
 }
 
@@ -76,7 +76,7 @@ export function Inject<T>( contract: Contract<T> ) {
  * container and the object): what decorators such as @FromCSharp are made of.
  */
 export function InjectWith<T>(
-	contract: Contract<T>,
+	contract: TContract<T>,
 	resolve: ( ( container: CSContainer, target: object ) => T ) | null,
 ) {
 	return ( prototype: object, field: string | symbol ): void => {
@@ -88,7 +88,7 @@ export function InjectWith<T>(
 		}
 		own.push( {
 			Field: String( field ),
-			Contract: contract as Contract<unknown>,
+			Contract: contract as TContract<unknown>,
 			...( resolve ? { Resolve: resolve } : {} ),
 		} );
 	};
@@ -100,7 +100,10 @@ export function InjectWith<T>(
  */
 export const CSharpBindings: {
 	Resolve:
-		| ( ( container: CSContainer, contract: Contract<unknown> ) => unknown )
+		| ( (
+			container: CSContainer,
+			contract: TContract<unknown>,
+		) => unknown )
 		| null;
 } = { Resolve: null };
 
@@ -133,7 +136,7 @@ const enum ELifetime {
 }
 
 interface FBinding {
-	Contract: Contract<unknown>;
+	Contract: TContract<unknown>;
 	Lifetime: ELifetime;
 	Eager: boolean;
 	Make: ( ( container: CSContainer ) => unknown ) | null;
@@ -238,12 +241,12 @@ export class CSContainerBuilder {
 
 	private readonly _installed = new Set<unknown>();
 
-	public Bind<T>( contract: Contract<T> ): CSBindingBuilder<T> {
+	public Bind<T>( contract: TContract<T> ): CSBindingBuilder<T> {
 		if ( this._bindings.some( ( b ) => b.Contract === contract ) ) {
 			throw new Error( `${ contract.Name } is bound twice` );
 		}
 		const binding: FBinding = {
-			Contract: contract as Contract<unknown>,
+			Contract: contract as TContract<unknown>,
 			Lifetime: ELifetime.Single,
 			Eager: false,
 			Make: null,
@@ -256,7 +259,7 @@ export class CSContainerBuilder {
 
 	/** Shorthand for `Bind( contract ).FromInstance( instance )`. */
 	public BindInstance<T>(
-		contract: Contract<T>,
+		contract: TContract<T>,
 		instance: T,
 	): CSBindingBuilder<T> {
 		return this.Bind( contract ).FromInstance( instance );
@@ -325,11 +328,11 @@ export class CSContainer {
 		}
 	}
 
-	public Has( contract: Contract<unknown> ): boolean {
+	public Has( contract: TContract<unknown> ): boolean {
 		return this.FindBindingInternal( contract ) !== null;
 	}
 
-	public Resolve<T>( contract: Contract<T> ): T {
+	public Resolve<T>( contract: TContract<T> ): T {
 		const found = this.FindBindingInternal( contract );
 
 		if ( !found ) {
@@ -342,7 +345,7 @@ export class CSContainer {
 		return found.container.ResolveBindingInternal( found.binding ) as T;
 	}
 
-	public TryResolve<T>( contract: Contract<T> ): T | null {
+	public TryResolve<T>( contract: TContract<T> ): T | null {
 		return this.Has( contract ) ? this.Resolve( contract ) : null;
 	}
 
@@ -410,7 +413,7 @@ export class CSContainer {
 		}
 	}
 
-	private FindBindingInternal( contract: Contract<unknown> ): {
+	private FindBindingInternal( contract: TContract<unknown> ): {
 		container: CSContainer;
 		binding: FBinding;
 	} | null {
@@ -454,5 +457,5 @@ export { CSBindingBuilder as BindingBuilder };
 /** @deprecated Use FInjection. */
 export type { FInjection as Injection };
 
-/** The type of a runtime contract key. */
-export type TContract<T> = Contract<T>;
+/** @deprecated Use TContract. The function Contract keeps this name. */
+export type Contract<T> = TContract<T>;
