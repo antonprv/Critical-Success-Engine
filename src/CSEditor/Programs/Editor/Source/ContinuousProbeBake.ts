@@ -1,5 +1,5 @@
 /** Serializes dirty bake documents and suspends background work while busy. */
-export class ContinuousProbeBake {
+export class CSContinuousProbeBake {
 	private readonly dirty = new Set<string>();
 	private enabled = false;
 	private busy = false;
@@ -59,3 +59,6 @@ export class ContinuousProbeBake {
 		}
 	}
 }
+
+/** @deprecated Use CSContinuousProbeBake. */
+export { CSContinuousProbeBake as ContinuousProbeBake };

@@ -44,7 +44,7 @@ import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
-import { ContinuousProbeBake } from "./ContinuousProbeBake";
+import { CSContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
@@ -1206,7 +1206,7 @@ export class EditorForm extends CSProgramForm {
 	private _backgroundBake = false;
 	private _viewportBusy = false;
 	private _continuousLighting = !this.LightingPreferenceHostInternal() && globalThis.localStorage?.getItem("cse-editor-continuous-lighting") === "true";
-	private readonly _continuousBake = new ContinuousProbeBake(async (path, signal) => {
+	private readonly _continuousBake = new CSContinuousProbeBake(async (path, signal) => {
 		this._backgroundBake = true;
 		this.BuildMenuInternal(this.ThemeIndexInternal());
 		try {
