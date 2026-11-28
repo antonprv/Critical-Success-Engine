@@ -10,7 +10,7 @@ import { FMath } from "@cse/fastmath";
  * has them - and taking or returning one makes nothing either (the slots are
  * a fixed array with a count: a shrinking array would be re-made by V8).
  */
-export class BufferPool {
+export class CSBufferPool {
 	private readonly _buffers: ( ArrayBuffer | null )[];
 
 	private _count = 0;
@@ -90,3 +90,6 @@ export class BufferPool {
 		}
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSBufferPool}. */
+export { CSBufferPool as BufferPool };

@@ -30,6 +30,11 @@ import { FakePort } from "./Harness";
 import { Answer, SentCommands } from "./SentCommands";
 
 describe( "BufferPool", () => {
+	it( "preserves the legacy buffer pool constructor", async () => {
+		const api = await import( "../Source/Workers/Common/BufferPool" );
+		expect( api.BufferPool ).toBe( api.CSBufferPool );
+	} );
+
 	it(
 		"hands out a new buffer (at least the minimum, room to grow), then the "
 			+ "returned ones big enough",

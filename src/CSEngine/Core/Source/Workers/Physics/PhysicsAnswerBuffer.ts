@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BufferPool } from "../Common/BufferPool";
+import { CSBufferPool } from "../Common/BufferPool";
 import { QUERY_RESULT_STRIDE } from "../Protocol/PhysicsCommandBuffer";
 
 /** Answers copied out of the batch, in a buffer the caller returns. */
@@ -20,7 +20,7 @@ export class CSPhysicsAnswerBuffer {
 	private _count = 0;
 
 	/** Answer buffers the game logic read and gave back. */
-	private readonly _pool = new BufferPool( 8, 1024 );
+	private readonly _pool = new CSBufferPool( 8, 1024 );
 
 	/** A new batch drops answers that were not sent. */
 	public Reset(): void {

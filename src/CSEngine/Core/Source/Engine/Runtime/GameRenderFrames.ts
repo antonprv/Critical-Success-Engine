@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BufferPool } from "../../Workers/Common/BufferPool";
+import { CSBufferPool } from "../../Workers/Common/BufferPool";
 import {
 	CAMERA_STRIDE, TRANSFORM_STRIDE,
 } from "../../Workers/Protocol/TransformProtocol";
@@ -139,13 +139,13 @@ export class CSGameRenderFrames {
 	}
 
 	/** Buffers of the frames where nothing moved: the camera alone. */
-	private readonly _cameraPool = new BufferPool(
+	private readonly _cameraPool = new CSBufferPool(
 		FramePoolSize,
 		CameraFrameBytes,
 	);
 
 	/** Frame buffers the renderer gave back (a few, the larger ones). */
-	private readonly _framePool = new BufferPool( FramePoolSize, FrameBytes );
+	private readonly _framePool = new CSBufferPool( FramePoolSize, FrameBytes );
 }
 
 /** @deprecated Use CSGameRenderFrames. */

@@ -14,7 +14,7 @@ import {
 	type FProbeLightingSource,
 	type FRenderToGameLogicMessage,
 } from "../../Workers/Protocol/RenderGameLogicProtocol";
-import { BufferPool } from "../../Workers/Common/BufferPool";
+import { CSBufferPool } from "../../Workers/Common/BufferPool";
 import {
 	TRANSFORM_STRIDE,
 	type FFlatTransform,
@@ -89,7 +89,7 @@ export class CSRenderService {
 		complete?.( result );
 	}
 
-	private readonly _bindingPool = new BufferPool( 3, 1024 );
+	private readonly _bindingPool = new CSBufferPool( 3, 1024 );
 
 	private _bindings = EmptyBindings;
 

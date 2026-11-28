@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { WriteBlenderPose } from "../../Engine/Math/WorldBasis";
-import { BufferPool } from "../Common/BufferPool";
+import { CSBufferPool } from "../Common/BufferPool";
 import {
 	PhysicsSnapshotBufferLimit,
 	PhysicsRenderPoseStride,
@@ -17,7 +17,10 @@ import { BODY_STRIDE } from "../Protocol/TransformProtocol";
  * ports keep and reuse their source buffer; browser ports get it back.
  */
 export class CSPhysicsSnapshotSender {
-	private readonly _pool = new BufferPool( PhysicsSnapshotBufferLimit, 1024 );
+	private readonly _pool = new CSBufferPool(
+		PhysicsSnapshotBufferLimit,
+		1024,
+	);
 
 	private readonly _ids = new Float64Array( PhysicsSnapshotBufferLimit );
 

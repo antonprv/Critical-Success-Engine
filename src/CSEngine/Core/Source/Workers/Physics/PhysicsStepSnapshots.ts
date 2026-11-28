@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BufferPool } from "../Common/BufferPool";
+import { CSBufferPool } from "../Common/BufferPool";
 
 /** Snapshot buffers kept for reuse: a few steps can be in flight at once. */
 const SnapshotPoolSize = 6;
@@ -11,7 +11,7 @@ const SnapshotPoolSize = 6;
  * PhysicsStepRows fills them. PhysicsWorld still chooses the step.
  */
 export class CSPhysicsStepSnapshots {
-	private readonly _pool = new BufferPool( SnapshotPoolSize, 1024 );
+	private readonly _pool = new CSBufferPool( SnapshotPoolSize, 1024 );
 
 	/**
 	 * A Float64 view of a pooled buffer with room for `count` numbers.

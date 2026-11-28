@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EPhysOpType, EPhysQueryType } from "../Common/CommonEnums";
-import { BufferPool } from "../Common/BufferPool";
+import { CSBufferPool } from "../Common/BufferPool";
 import type {
 	FCharacterMoveOptionsDescriptor,
 	FPhysicsCommand,
@@ -65,12 +65,14 @@ export class PhysicsCommandWriter {
 
 	private _objects: FPhysicsCommand[] | null = null;
 
-	public constructor( private readonly _pool = new BufferPool( 64, 1024 ) ) {
+	public constructor(
+		private readonly _pool = new CSBufferPool( 64, 1024 ),
+	) {
 		this._data = new Float64Array( this._pool.Take( 0 ) );
 	}
 
 	/** Where command buffers given back go (the physics returns them). */
-	public get Pool(): BufferPool {
+	public get Pool(): CSBufferPool {
 		return this._pool;
 	}
 
