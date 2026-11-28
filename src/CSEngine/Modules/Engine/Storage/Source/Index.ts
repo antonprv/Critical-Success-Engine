@@ -3,7 +3,7 @@ import type {
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
 
 /** Sections of a project database with distinct key spaces. */
-export class StorageSubsystem {
+export class CSStorageSubsystem {
 	public constructor( private readonly backend: IStorageBackend ) {}
 
 	public Scope( namespace: string ): Required<IStorageBackend> {
@@ -32,3 +32,6 @@ export class StorageSubsystem {
 		};
 	}
 }
+
+/** Legacy constructor name. Same function as {@link CSStorageSubsystem}. */
+export { CSStorageSubsystem as StorageSubsystem };

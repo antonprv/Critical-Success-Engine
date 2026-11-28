@@ -332,3 +332,8 @@ it( "preserves the legacy save constructor", async () => {
 	const api = await import( "@cse/save" );
 	expect( api.SaveSubsystem ).toBe( api.CSSaveSubsystem );
 } );
+
+it( "preserves the legacy storage constructor", async () => {
+	const api = await import( "@cse/storage" );
+	expect( api.StorageSubsystem ).toBe( api.CSStorageSubsystem );
+} );

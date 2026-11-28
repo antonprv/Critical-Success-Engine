@@ -2,7 +2,7 @@ import type {
 	FJsonValue,
 	IStorageBackend,
 } from "../../../../Core/Source/Engine/Storage/SettingsStorage.ts";
-import type { StorageSubsystem } from "../../Storage/Source/Index.ts";
+import type { CSStorageSubsystem } from "../../Storage/Source/Index.ts";
 
 type Capture = () => FJsonValue | Promise<FJsonValue>;
 const Version = 4;
@@ -72,7 +72,7 @@ export class CSSaveSubsystem {
 	private readonly captures = new Map<string, SavePieceOptions & { capture: Capture; }>();
 	private loaded = new Map<string, FJsonValue>();
 
-	public constructor( storage: StorageSubsystem ) {
+	public constructor( storage: CSStorageSubsystem ) {
 		this.storage = storage.Scope( "game-saves" );
 	}
 
