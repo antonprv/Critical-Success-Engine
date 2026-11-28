@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { RenameAddressed, ReorderAddressed, SameAddress, type AddressedEntity } from "../../../Modules/SceneEdit/Source/StableAddress";
+import { RenameAddressed, ReorderAddressed, SameAddress, type FAddressedEntity } from "../../../Modules/SceneEdit/Source/StableAddress";
 
-const Lamp: AddressedEntity = {
+const Lamp: FAddressedEntity = {
 	Address: { LocationId: "Town", InstanceId: "A", LocalId: "lamp" },
 	Name: "Lamp",
 };
-const Camera: AddressedEntity = {
+const Camera: FAddressedEntity = {
 	Address: { LocationId: "Town", InstanceId: "A", LocalId: "camera" },
 	Name: "Camera",
 };

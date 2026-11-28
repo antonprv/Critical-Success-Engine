@@ -8,7 +8,7 @@ export interface FEntityAddress {
 	LocalId: string;
 }
 
-export interface AddressedEntity {
+export interface FAddressedEntity {
 	Address: FEntityAddress;
 	Name: string;
 }
@@ -20,14 +20,14 @@ export function SameAddress(left: FEntityAddress, right: FEntityAddress): boolea
 }
 
 /** Renames one entity. Its address is copied unchanged. */
-export function RenameAddressed(entities: readonly AddressedEntity[], localId: string, name: string): AddressedEntity[] {
+export function RenameAddressed(entities: readonly FAddressedEntity[], localId: string, name: string): FAddressedEntity[] {
 	return entities.map((entity) => entity.Address.LocalId === localId
 		? { Address: { ...entity.Address }, Name: name }
 		: { Address: { ...entity.Address }, Name: entity.Name });
 }
 
 /** Moves one entity. Addresses stay on the same records. */
-export function ReorderAddressed(entities: readonly AddressedEntity[], localId: string, to: number): AddressedEntity[] {
+export function ReorderAddressed(entities: readonly FAddressedEntity[], localId: string, to: number): FAddressedEntity[] {
 	const index = entities.findIndex((entity) => entity.Address.LocalId === localId);
 	if (index < 0 || to < 0 || to >= entities.length || index === to) {
 		return entities.map((entity) => ({ Address: { ...entity.Address }, Name: entity.Name }));
@@ -41,3 +41,6 @@ export function ReorderAddressed(entities: readonly AddressedEntity[], localId: 
 
 /** @deprecated Use FEntityAddress. */
 export type { FEntityAddress as EntityAddress };
+
+/** @deprecated Use FAddressedEntity. */
+export type { FAddressedEntity as AddressedEntity };
