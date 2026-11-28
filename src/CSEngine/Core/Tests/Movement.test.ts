@@ -915,3 +915,10 @@ it( "preserves the legacy clamped air control trait constructor", async () => {
 	);
 	expect( api.ClampedAirControlTrait ).toBe( api.CSClampedAirControlTrait );
 } );
+
+it( "preserves the legacy movement profile constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/MovementTypes",
+	);
+	expect( api.MProfile ).toBe( api.FMovementProfile );
+} );

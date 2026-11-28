@@ -60,7 +60,7 @@ export interface IMovementProfile {
 }
 
 /** Port of Engine.Components.Mover.Resources.MProfile - same defaults. */
-export class MProfile implements IMovementProfile {
+export class FMovementProfile implements IMovementProfile {
 	public GroundAcceleration = 20;
 
 	public MaxSpeed = 7;
@@ -79,6 +79,9 @@ export class MProfile implements IMovementProfile {
 
 	public CoyoteTime = 0.12;
 }
+
+/** Legacy constructor name. Same function as {@link FMovementProfile}. */
+export { FMovementProfile as MProfile };
 
 /**
  * Per-tick input to the motor (a C# struct in the original; here a plain

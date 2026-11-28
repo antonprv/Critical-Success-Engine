@@ -13,8 +13,8 @@ import { CCharacterBody } from "../Physics/CharacterBody";
 import { CSMovementMotor } from "./MovementMotor";
 import { CreateMovementPreset } from "./MovementPresets";
 import {
-	EMovementPreset, MProfile, type IMovementProfile, type IMovementTrait,
-	type FMovementContext,
+	EMovementPreset, FMovementProfile,
+	type IMovementProfile, type IMovementTrait, type FMovementContext,
 } from "./MovementTypes";
 import {
 	CSDoom3AccelerateTrait, CSDoom3FrictionTrait, CSDoom3JumpTrait,
@@ -71,7 +71,7 @@ export class CMoverComponent extends CCharacterBody {
 		Delta: 0,
 		IsOnFloor: false,
 		Gravity: new Vec3(),
-		Profile: new MProfile(),
+		Profile: new FMovementProfile(),
 	};
 
 	private _currentMode = EMovementPreset.QuakeStrafeDoom2016;
@@ -121,7 +121,7 @@ export class CMoverComponent extends CCharacterBody {
 		if ( !this.Profile ) {
 			// Same as the .tres the Godot Player prefab ships: a stock MProfile
 			// with a slightly higher jump.
-			const profile = new MProfile();
+			const profile = new FMovementProfile();
 			profile.JumpHeight = 1.8;
 			this.Profile = profile;
 		}
