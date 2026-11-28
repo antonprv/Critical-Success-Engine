@@ -95,7 +95,7 @@ export class CSJumpTrait extends CSMovementTrait {
 
 //#region Quake
 
-export class GroundAccelerationTrait extends CSMovementTrait {
+export class CSGroundAccelerationTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -492,5 +492,10 @@ export { CSGravityTrait as GravityTrait };
 
 /** Legacy constructor name. Same function as {@link CSJumpTrait}. */
 export { CSJumpTrait as JumpTrait };
+
+/**
+ * Legacy constructor name. Same function as {@link CSGroundAccelerationTrait}.
+ */
+export { CSGroundAccelerationTrait as GroundAccelerationTrait };
 
 //#endregion

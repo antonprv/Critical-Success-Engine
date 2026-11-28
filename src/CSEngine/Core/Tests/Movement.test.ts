@@ -633,7 +633,7 @@ describe( "movement presets", () => {
 				[
 					"CSGravityTrait",
 					"CSJumpTrait",
-					"GroundAccelerationTrait",
+					"CSGroundAccelerationTrait",
 					"QuakeAirStrafeTrait",
 					"NoFrictionTrait",
 				],
@@ -805,4 +805,11 @@ it( "preserves the legacy jump trait constructor", async () => {
 		"../Source/Engine/Components/Mover/Traits/Traits",
 	);
 	expect( api.JumpTrait ).toBe( api.CSJumpTrait );
+} );
+
+it( "preserves the legacy ground acceleration trait constructor", async () => {
+	const api = await import(
+		"../Source/Engine/Components/Mover/Traits/Traits",
+	);
+	expect( api.GroundAccelerationTrait ).toBe( api.CSGroundAccelerationTrait );
 } );
