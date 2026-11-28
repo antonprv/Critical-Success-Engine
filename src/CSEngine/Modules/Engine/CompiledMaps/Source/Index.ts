@@ -2,13 +2,13 @@ export {
 	CameraSectorMeshRenderer, CreateCompiledLevelMeshRenderer,
 } from "./GeometryMesh.ts";
 
-export { ReadCompiledLevelGeometry, type CompiledLevelGeometry } from "./ReadCompiledLevelGeometry.ts";
+export { ReadCompiledLevelGeometry, type CompiledLevelGeometry, type FCompiledLevelGeometry } from "./ReadCompiledLevelGeometry.ts";
 
-import type { CompiledLevelGeometry } from "./ReadCompiledLevelGeometry.ts";
+import type { FCompiledLevelGeometry } from "./ReadCompiledLevelGeometry.ts";
 
 /** Expand every triangle in Blender axes, independent of camera visibility. */
 export function ExpandCompiledLevelTriangles(
-	{ Positions, Indices }: CompiledLevelGeometry,
+	{ Positions, Indices }: FCompiledLevelGeometry,
 ): number[] {
 	const vertices: number[] = [];
 	for ( const index of Indices ) {

@@ -1,6 +1,6 @@
 type Point = readonly [number, number, number];
 
-export interface SectorBounds {
+export interface FSectorBounds {
 	readonly min: Point;
 	readonly max: Point;
 }
@@ -12,11 +12,11 @@ function IsPoint( value: unknown ): value is Point {
 
 export function ReadSectorBounds(
 	value: unknown, known: Pick<ReadonlyMap<string, unknown>, "has">,
-): ReadonlyMap<string, SectorBounds> {
+): ReadonlyMap<string, FSectorBounds> {
 	if ( typeof value !== "object" || value === null || Array.isArray( value ) ) {
 		throw new TypeError( "Expected bounds indexed by sector ID" );
 	}
-	const entries = new Map<string, SectorBounds>();
+	const entries = new Map<string, FSectorBounds>();
 	for ( const [id, bounds] of Object.entries( value ) ) {
 		const { min, max } = bounds ?? {};
 		if ( !known.has( id ) || !IsPoint( min ) || !IsPoint( max )
@@ -30,7 +30,7 @@ export function ReadSectorBounds(
 
 /** Returns a sector only when the position is strictly inside exactly one box. */
 export function FindViewSector(
-	position: Point, bounds?: ReadonlyMap<string, SectorBounds>,
+	position: Point, bounds?: ReadonlyMap<string, FSectorBounds>,
 ): string | undefined {
 	let match: string | undefined;
 	for ( const [id, { min, max }] of bounds ?? [] ) {
@@ -45,3 +45,6 @@ export function FindViewSector(
 	}
 	return match;
 }
+
+/** @deprecated Use FSectorBounds. */
+export type { FSectorBounds as SectorBounds };

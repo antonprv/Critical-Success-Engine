@@ -1,7 +1,7 @@
 import { Decode } from "../../../Common/DataStream/Source/Index.ts";
-import { ReadSectorBounds, type SectorBounds } from "./SectorBounds.ts";
+import { ReadSectorBounds, type FSectorBounds } from "./SectorBounds.ts";
 
-export interface CompiledLevelGeometry {
+export interface FCompiledLevelGeometry {
 	readonly LevelId: string;
 	readonly Positions: Float32Array;
 	readonly LightmapUvs?: Float32Array;
@@ -9,7 +9,7 @@ export interface CompiledLevelGeometry {
 	readonly Visibility?: ReadonlyMap<string, readonly string[]>;
 	readonly TriangleMaterials?: readonly (string | null)[];
 	readonly TriangleSectors?: readonly (string | null)[];
-	readonly SectorBounds?: ReadonlyMap<string, SectorBounds>;
+	readonly SectorBounds?: ReadonlyMap<string, FSectorBounds>;
 }
 
 function ReadVisibility( value: unknown ): ReadonlyMap<string, readonly string[]> {
@@ -38,7 +38,7 @@ function ReadVisibility( value: unknown ): ReadonlyMap<string, readonly string[]
 /** Reads the version 1 geometry section of a .cselevelbin file. */
 export function ReadCompiledLevelGeometry(
 	bytes: Uint8Array, maximumBytes: number,
-): CompiledLevelGeometry {
+): FCompiledLevelGeometry {
 	if ( !Number.isSafeInteger( maximumBytes ) || maximumBytes < 1
 		|| bytes.byteLength > maximumBytes ) {
 		throw new RangeError( "Compiled level exceeds the file size limit" );
@@ -116,3 +116,6 @@ export function ReadCompiledLevelGeometry(
 			: { TriangleSectors: Object.freeze( triangleSectors ) }),
 	};
 }
+
+/** @deprecated Use FCompiledLevelGeometry. */
+export type { FCompiledLevelGeometry as CompiledLevelGeometry };
