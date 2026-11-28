@@ -31,7 +31,7 @@ import { CSEditorFolderColors } from "./EditorFolderColors";
 import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Folders";
 import { CSEditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
-import type { TypeBody } from "../ProjectServe";
+import type { FProjectTypeBody } from "../ProjectServe";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
@@ -135,7 +135,7 @@ export class EditorForm extends CSProgramForm {
 	private _cameraRequest = 0;
 	private _snap = false;
 	private readonly _sceneDocuments = new CSEditorSceneDocuments();
-	private _types: TypeBody[] = [];
+	private _types: FProjectTypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
 	private get _pluginTab(): FPluginTab | null { return this._pluginTabs.Current; }
@@ -1583,7 +1583,7 @@ export class EditorForm extends CSProgramForm {
 	}
 
 	/** Attaches class source so the inspector can show that component's fields. */
-	public UseTypes(entries: readonly TypeBody[]): void {
+	public UseTypes(entries: readonly FProjectTypeBody[]): void {
 		if (entries.length === 0) return;
 		this._types = [...entries];
 		this._session.SetTypes(entries);
@@ -1664,7 +1664,7 @@ export class EditorForm extends CSProgramForm {
 		try {
 			const response = await fetch("/cse-types.json", { cache: "no-store" });
 			if (!response.ok) throw new Error("The project modules could not be read.");
-			const modules = await response.json() as FEditorProjectModules & { ProjectFile?: string; Types?: TypeBody[]; };
+			const modules = await response.json() as FEditorProjectModules & { ProjectFile?: string; Types?: FProjectTypeBody[]; };
 			if (id !== this._moduleRefreshId || modules.ProjectFile !== file) return;
 			this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 			this._moduleSummary = modules.ModuleSummary;

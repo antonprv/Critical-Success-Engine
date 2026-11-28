@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
-import type { TypeBody } from "../ProjectServe";
+import type { FProjectTypeBody } from "../ProjectServe";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export function BuildSceneWidgetProps(
 	session: Pick<CSSceneEditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
-	types: readonly TypeBody[],
+	types: readonly FProjectTypeBody[],
 ) {
 	const selected = session.Selected;
 	return {

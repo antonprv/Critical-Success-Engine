@@ -249,10 +249,10 @@ function ReadLiteral(text: string): FProjectServeJsonValue | null {
 	return null;
 }
 
-export interface TypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; Path?: string; Category?: string; Selectable?: boolean; }
+export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; Path?: string; Category?: string; Selectable?: boolean; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
-export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[] {
+export function TypeBodies(source: string, language: "ts" | "csharp"): FProjectTypeBody[] {
 	const declarations = [...source.matchAll(/^((?:[ \t]*(?:@[^\r\n]*|\[[^\r\n]*\])[ \t]*\r?\n)*)[ \t]*(?:(?:export|default|declare|public|internal|private|protected|sealed|partial|static)\s+)*(?:abstract\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)/gm)];
 	return declarations.map((entry, index) => {
 		const attributes = entry[1]!;
@@ -274,3 +274,6 @@ export type { FSceneComponentRef as SceneComponentRef };
 
 /** @deprecated Use FSceneEntityRef. */
 export type { FSceneEntityRef as SceneEntityRef };
+
+/** @deprecated Use FProjectTypeBody. */
+export type { FProjectTypeBody as TypeBody };

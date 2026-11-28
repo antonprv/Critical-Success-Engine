@@ -3,7 +3,7 @@
 
 import { GApplication } from "@cse/program";
 import { EditorForm, ActiveEditor } from "./EditorForm";
-import type { TypeBody } from "../ProjectServe";
+import type { FProjectTypeBody } from "../ProjectServe";
 import type { FEditorProjectModules } from "./ProjectModuleSummary";
 
 export async function main(): Promise<void> {
@@ -23,7 +23,7 @@ export async function main(): Promise<void> {
 		if (ActiveEditor) await ActiveEditor.OpenScene();
 		const types = await fetch("/cse-types.json");
 		if (types.ok && ActiveEditor) {
-			const library = await types.json() as { Types?: TypeBody[]; };
+			const library = await types.json() as { Types?: FProjectTypeBody[]; };
 			if (library.Types) ActiveEditor.UseTypes(library.Types);
 		}
 		if (ActiveEditor) await ActiveEditor.LoadFolders();
