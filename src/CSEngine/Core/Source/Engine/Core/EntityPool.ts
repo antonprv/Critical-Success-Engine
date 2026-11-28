@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Vec3 } from "../Math/Vec3";
+import { FVec3 } from "../Math/Vec3";
 import {
 	LegacyToBlenderRotation,
 	LegacyToBlenderVector,
@@ -68,7 +68,7 @@ export class CSEntityPool {
 	 * or is switched back on - set per-use state there (velocity, color...).
 	 */
 	public Acquire(
-		position: Vec3,
+		position: FVec3,
 		prepare?: ( entity: CSEntity ) => void,
 	): CSEntity {
 		this.ForgetInternal();
@@ -92,11 +92,11 @@ export class CSEntityPool {
 	 * APIs.
 	 */
 	public AcquireLegacy(
-		position: Vec3,
+		position: FVec3,
 		prepare?: ( entity: CSEntity ) => void,
 	): CSEntity {
 		return this.Acquire(
-			Vec3.FromTuple( LegacyToBlenderVector( position.ToTuple() ) ),
+			FVec3.FromTuple( LegacyToBlenderVector( position.ToTuple() ) ),
 			prepare,
 		);
 	}
@@ -114,7 +114,7 @@ export class CSEntityPool {
 	}
 
 	private CreateInternal(
-		position: Vec3,
+		position: FVec3,
 		prepare?: ( entity: CSEntity ) => void,
 	): CSEntity {
 		const manifest = this._build();

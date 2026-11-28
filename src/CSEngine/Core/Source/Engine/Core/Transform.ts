@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../Math/Quat";
-import { Vec3 } from "../Math/Vec3";
+import { FQuat } from "../Math/Quat";
+import { FVec3 } from "../Math/Vec3";
 import { WriteLegacyPose } from "../Math/WorldBasis";
 import { CSPoseHistoryStore } from "./PoseHistoryStore";
 import {
@@ -34,9 +34,9 @@ interface FTransformState {
  */
 export class CSTransform {
 	/** In the world's store (a view of its numbers), or a Vec3 of its own. */
-	public readonly Position: Vec3;
+	public readonly Position: FVec3;
 
-	public readonly Rotation: Quat;
+	public readonly Rotation: FQuat;
 
 	/** Its numbers' place in the world's store (-1: none, its own numbers). */
 	public get Slot(): number {
@@ -117,9 +117,9 @@ export class CSTransform {
 		this._state.Slot = -1;
 	}
 
-	public readonly PreviousPosition: Vec3;
+	public readonly PreviousPosition: FVec3;
 
-	public readonly PreviousRotation: Quat;
+	public readonly PreviousRotation: FQuat;
 
 	/**
 	 * True once something (a physics body component) feeds this transform with
@@ -156,8 +156,8 @@ export class CSTransform {
 	 * one after the last).
 	 */
 	public PushPhysicsPose(
-		position: Vec3,
-		rotation: Quat,
+		position: FVec3,
+		rotation: FQuat,
 		step = this.LastStepInternal() + 1,
 	): void {
 		this.PreviousPosition.CopyFrom( this.Position );
@@ -188,7 +188,7 @@ export class CSTransform {
 	 * an older physics step.
 	 */
 	public PushSimulatedPose(
-		position: Vec3, rotation: Quat, step: number,
+		position: FVec3, rotation: FQuat, step: number,
 	): void {
 		this.RememberInternal( step, position, rotation );
 		this.IsPhysicsDriven = true;
@@ -198,7 +198,7 @@ export class CSTransform {
 	 * Snap both poses to the same value (spawn / teleport) so no interpolation
 	 * streak is drawn.
 	 */
-	public Teleport( position: Vec3, rotation?: Quat ): void {
+	public Teleport( position: FVec3, rotation?: FQuat ): void {
 		this.Position.CopyFrom( position );
 		this.PreviousPosition.CopyFrom( position );
 		if ( rotation ) {
@@ -269,7 +269,7 @@ export class CSTransform {
 	 * Keeps a step's pose: the same step again replaces it, a full history
 	 * drops its oldest.
 	 */
-	private RememberInternal( step: number, position: Vec3, rotation: Quat ): void {
+	private RememberInternal( step: number, position: FVec3, rotation: FQuat ): void {
 		if ( !this._state.History ) {
 			this._state.History = this._state.Slot >= 0
 				? this._store!.History : new CSPoseHistoryStore();

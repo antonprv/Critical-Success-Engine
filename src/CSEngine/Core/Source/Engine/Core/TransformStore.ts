@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../Math/Quat";
-import { Vec3 } from "../Math/Vec3";
+import { FQuat } from "../Math/Quat";
+import { FVec3 } from "../Math/Vec3";
 import { CSPoseHistoryStore } from "./PoseHistoryStore";
 
 /** Doubles a pose takes in the store: position (3), rotation (4). */
@@ -124,7 +124,7 @@ const Constructing = OwnPose();
  * A Vec3 that is three numbers of a store (a transform's position): every
  * Vec3 method works on it, writing through to the store.
  */
-export class CSTransformVectorProxy extends Vec3 {
+export class CSTransformVectorProxy extends FVec3 {
 	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;
@@ -160,7 +160,7 @@ export class CSTransformVectorProxy extends Vec3 {
 }
 
 /** A Quat that is four numbers of a store (a transform's rotation). */
-export class CSTransformQuaternionProxy extends Quat {
+export class CSTransformQuaternionProxy extends FQuat {
 	declare private _arrays: FPoseArrays;
 
 	declare private _at: number;

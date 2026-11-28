@@ -2,8 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSLogger } from "../../Logging/Logger";
-import { Quat } from "../Math/Quat";
-import { Vec3 } from "../Math/Vec3";
+import { FQuat } from "../Math/Quat";
+import { FVec3 } from "../Math/Vec3";
 import type { CSInputService } from "../Services/InputService";
 import type { CSUiService } from "../Services/UiService";
 import { CComponent } from "./Component";
@@ -205,12 +205,12 @@ export class CSEntityWorld {
 		}
 
 		if ( manifest.position ) {
-			pose.Teleport( Vec3.FromTuple( manifest.position ) );
+			pose.Teleport( FVec3.FromTuple( manifest.position ) );
 		}
 		if ( manifest.rotation ) {
 			pose.Teleport(
 				pose.Position,
-				Quat.FromTuple( manifest.rotation ),
+				FQuat.FromTuple( manifest.rotation ),
 			);
 		}
 		for ( const tag of manifest.tags ?? [] ) {

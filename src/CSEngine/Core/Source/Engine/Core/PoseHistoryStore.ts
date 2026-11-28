@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { Quat } from "../Math/Quat";
+import { FQuat } from "../Math/Quat";
 
 /** Enough for the two poses around a frame and a burst of physics steps. */
 const HistoryLength = 4;
@@ -123,7 +123,7 @@ export class CSPoseHistoryStore {
 		for ( let k = 1; k <= 3; k++ ) {
 			out[offset + k - 1] = h[a + k]! + ( h[b + k]! - h[a + k]! ) * t;
 		}
-		Quat.NlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
+		FQuat.NlerpInto( h, a + 4, b + 4, t, out, offset + 3 );
 		return true;
 	}
 
