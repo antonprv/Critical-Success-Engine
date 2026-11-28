@@ -77,11 +77,11 @@ function OpenEditorWindow(url: string): void {
 	Window("Editor", url, 1440, 900);
 }
 
-type PlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
+type FDesignerPlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
 
-type PlayerSlot = { view: WebContentsView; loaded: boolean; pending: PlayerLaunch | null; };
+type FDesignerPlayerSlot = { view: WebContentsView; loaded: boolean; pending: FDesignerPlayerLaunch | null; };
 
-const players = new Map<number, PlayerSlot>();
+const players = new Map<number, FDesignerPlayerSlot>();
 
 function DesignerPlayerPage(): string {
 	const custom = process.env["CSE_UI_DESIGNER_URL"];
@@ -105,7 +105,7 @@ async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<TIpcResult<T
 function RegisterDesignerPlayerIpc(): void {
 	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents), process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea);
 	const preload = join(__dirname, "preload.cjs");
-	ipcMain.handle("designer:player-open", (event, payload: PlayerLaunch) => PlayerAnswer(async () => {
+	ipcMain.handle("designer:player-open", (event, payload: FDesignerPlayerLaunch) => PlayerAnswer(async () => {
 		const parent = BrowserWindow.fromWebContents(event.sender);
 		if (parent === null) throw new Error("No designer window");
 		let slot = players.get(parent.id);

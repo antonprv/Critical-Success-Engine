@@ -10,7 +10,7 @@ import { StopDevProcess } from "./Processes";
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
 export const Pnpm = "pnpm";
 
-interface DevServerOptions {
+interface FDesktopDevServerOptions {
 	CoreDirectory: string;
 	DevPollAttempts?: number;
 	DevPollMs?: number;
@@ -23,7 +23,7 @@ export class CSProjectDevServers {
 	private _disposed = false;
 
 	public constructor(
-		private readonly _options: DevServerOptions,
+		private readonly _options: FDesktopDevServerOptions,
 		private readonly _spawn: typeof spawn,
 	) {}
 

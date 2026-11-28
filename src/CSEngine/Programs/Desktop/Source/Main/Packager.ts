@@ -50,7 +50,7 @@ export interface FPackageOptions {
 /** The part of electron-builder's API used (tests replace it). */
 export type IPackageBuilder = (options: { projectDir: string; win?: string[]; linux?: string[]; config: Record<string, unknown>; }) => Promise<string[]>;
 
-type BuilderModule = { build: IPackageBuilder };
+type IDesktopBuilderModule = { build: IPackageBuilder };
 
 /** Folders a packaged program keeps outside the archive, where Node can still resolve tools once asar is off. */
 export function PackagedModuleRoots(resourcesPath = process.resourcesPath): string[] {
@@ -90,9 +90,9 @@ export function RuntimePackageError(specifier: string, last: unknown): Error {
 
 /** Loads electron-builder: the package name when Node can see it, otherwise the copy next to the archive. */
 export async function ImportElectronBuilder(
-	load: (specifier: string) => Promise<BuilderModule> = (specifier) => import(specifier) as Promise<BuilderModule>,
+	load: (specifier: string) => Promise<IDesktopBuilderModule> = (specifier) => import(specifier) as Promise<IDesktopBuilderModule>,
 	resolvePackage: (specifier: string) => string = ResolveRuntimePackage,
-): Promise<BuilderModule> {
+): Promise<IDesktopBuilderModule> {
 	try {
 		return await load("electron-builder");
 	} catch (error) {
