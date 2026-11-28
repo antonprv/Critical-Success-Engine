@@ -132,7 +132,7 @@ namespace Physics
 		{
 			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
-			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new GroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
+			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new QuakeAirStrafeTrait(), new NoFrictionTrait() ],
 			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
 			EMovementPreset.Realistic => [ new CSGravityTrait(), new CSJumpTrait(), new GroundFrictionTrait(), new RealisticGroundAccelTrait(), new SmoothStopTrait(), new LerpAirControlTrait() ],
 			_ => [],
@@ -270,7 +270,7 @@ namespace Physics
 	{
 	}
 
-	public sealed class GroundAccelerationTrait : IMovementTrait
+	public class CSGroundAccelerationTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -286,6 +286,12 @@ namespace Physics
 			}
 			velocity += change / length * FMath.Min( context.Profile.GroundAcceleration * delta, length );
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSGroundAccelerationTrait"/>.</summary>
+	[Obsolete( "Use CSGroundAccelerationTrait." )]
+	public sealed class GroundAccelerationTrait : CSGroundAccelerationTrait
+	{
 	}
 
 	public sealed class NoFrictionTrait : IMovementTrait
