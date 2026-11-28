@@ -2,20 +2,20 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** One instance field the inspector may show. */
-export interface FieldContract {
+export interface FInspectorFieldContract {
 	Name: string;
 	Declared: string;
 	Editable: boolean;
 }
 
-export interface ContractProblem {
+export interface FInspectorContractProblem {
 	Field: string;
 	Message: string;
 }
 
-export interface FieldScan {
-	Fields: FieldContract[];
-	Problems: ContractProblem[];
+export interface FInspectorFieldScan {
+	Fields: FInspectorFieldContract[];
+	Problems: FInspectorContractProblem[];
 }
 
 const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
@@ -23,7 +23,7 @@ const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
 /**
  * Instance fields marked Expose are visible. Public exposed fields are editable.
  */
-export function FieldsFromTypeScript(source: string): FieldScan {
+export function FieldsFromTypeScript(source: string): FInspectorFieldScan {
 	return Scan(source, (line) => {
 		const named = /@ExposeAs\(\s*["']([^"']+)["']\s*\)/.exec(line);
 		if (named) return { Kind: "alias", Name: named[1]! };
@@ -43,7 +43,7 @@ export function FieldsFromTypeScript(source: string): FieldScan {
 }
 
 /** The C# twin of {@link FieldsFromTypeScript}, with [Expose] and [ExposeAs]. */
-export function FieldsFromCSharp(source: string): FieldScan {
+export function FieldsFromCSharp(source: string): FInspectorFieldScan {
 	return Scan(source, (line) => {
 		const named = /\[ExposeAs\(\s*"([^"]+)"\s*\)\]/.exec(line);
 		if (named) return { Kind: "alias", Name: named[1]! };
@@ -65,8 +65,8 @@ type Mark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "ot
 	Kind: "field"; Access: "public" | "private" | "protected"; Static: boolean; Hash: boolean; Name: string; Call: boolean;
 };
 
-function Scan(source: string, read: (line: string) => Mark): FieldScan {
-	const fields: FieldContract[] = [];
+function Scan(source: string, read: (line: string) => Mark): FInspectorFieldScan {
+	const fields: FInspectorFieldContract[] = [];
 	let expose = false;
 	let alias = "";
 	const declarations = source.replace(/(^[ \t]*(?:@Expose(?:As\([^\n]*?\))?|\[Expose(?:As\([^\n]*?\))?\]))[ \t]+(?=(?:public|private|protected)\b)/gm, "$1\n");
@@ -90,9 +90,9 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
  * Copies a JSON-like value. A cycle is a problem on that field and is not
  * walked further. Objects, arrays and dictionaries nest without a depth cap.
  */
-export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: ContractProblem; } {
+export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: FInspectorContractProblem; } {
 	const seen = new WeakSet<object>();
-	const walk = (current: unknown, at: string): { Value?: Json; Problem?: ContractProblem; } => {
+	const walk = (current: unknown, at: string): { Value?: Json; Problem?: FInspectorContractProblem; } => {
 		if (current === null || typeof current === "boolean" || typeof current === "number" || typeof current === "string") {
 			return { Value: current };
 		}
@@ -118,3 +118,12 @@ export function CopyValue(value: unknown, path = ""): { Value?: Json; Problem?: 
 	};
 	return walk(value, path);
 }
+
+/** @deprecated Use FInspectorFieldContract. */
+export type { FInspectorFieldContract as FieldContract };
+
+/** @deprecated Use FInspectorContractProblem. */
+export type { FInspectorContractProblem as ContractProblem };
+
+/** @deprecated Use FInspectorFieldScan. */
+export type { FInspectorFieldScan as FieldScan };
