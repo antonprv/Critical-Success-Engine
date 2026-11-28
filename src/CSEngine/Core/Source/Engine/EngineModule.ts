@@ -29,7 +29,7 @@ import { CSSceneRegistry } from "./Scenes/SceneRegistry";
  * The engine's own module: the services game modules reach through
  * ModuleManager.Get().GetModuleChecked("Engine").
  */
-export default class EngineModule extends CSModule {
+export default class CSEngineModule extends CSModule {
 	/**
 	 * The scenes the game offers (the pause menu lists them; the first loads at
 	 * startup).
@@ -104,3 +104,6 @@ export default class EngineModule extends CSModule {
 		return false;
 	}
 }
+
+/** @deprecated Use CSEngineModule. */
+export { CSEngineModule as EngineModule };

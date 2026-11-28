@@ -6,7 +6,7 @@
 // heavy engine lives in workers, which fetch the renderer and the physics wasm
 // themselves, off this thread, while the loading overlay is already visible.
 
-import type EngineModule from "./Engine/EngineModule";
+import type CSEngineModule from "./Engine/EngineModule";
 import { CSModuleManager, EModuleThread } from "./Engine/Modules/ModuleManager";
 import { InitEngine } from "./Engine/Modules/Plugins";
 import { EngineModules, GameProject, InstalledPlugins } from "./Project";
@@ -86,7 +86,7 @@ async function Boot(): Promise<void> {
 		canvas,
 		__DEV__,
 		store,
-		modules.GetModuleChecked<EngineModule>( "Engine" ).Channels,
+		modules.GetModuleChecked<CSEngineModule>( "Engine" ).Channels,
 		__CSE_CONSOLE__,
 	);
 	LinkEditorPreview( orchestrator );

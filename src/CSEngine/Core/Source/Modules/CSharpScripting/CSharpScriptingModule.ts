@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type EngineModule from "../../Engine/EngineModule";
+import type CSEngineModule from "../../Engine/EngineModule";
 import { CSharpComponent } from "../../Engine/Components/CSharp";
 import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
@@ -15,7 +15,7 @@ import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 export default class CSharpScriptingModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
-			.GetModuleChecked<EngineModule>( "Engine" );
+			.GetModuleChecked<CSEngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
 			CSharpComponent,
