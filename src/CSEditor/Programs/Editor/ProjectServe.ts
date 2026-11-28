@@ -42,11 +42,11 @@ export function SceneEntities(source: string): string[] {
 }
 
 /** A JSON value copied from a scene literal. Expressions such as function calls are left out. */
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json; };
-export interface SceneComponentRef { Kind: "comp" | "csharp"; Type: string; Props: Record<string, Json>; }
-export interface SceneEntityRef {
+type FProjectServeJsonValue = null | boolean | number | string | FProjectServeJsonValue[] | { [key: string]: FProjectServeJsonValue; };
+export interface FSceneComponentRef { Kind: "comp" | "csharp"; Type: string; Props: Record<string, FProjectServeJsonValue>; }
+export interface FSceneEntityRef {
 	Name: string;
-	Components: SceneComponentRef[];
+	Components: FSceneComponentRef[];
 	Position?: [number, number, number];
 	/** Quaternion x, y, z, w. Absent when the call has no unit rotation. */
 	Rotation?: [number, number, number, number];
@@ -60,8 +60,8 @@ export interface SceneEntityRef {
 }
 
 /** Entities with the component calls written inside each Ent. StaticBox has none. */
-export function SceneOutline(source: string): SceneEntityRef[] {
-	const entities: SceneEntityRef[] = [];
+export function SceneOutline(source: string): FSceneEntityRef[] {
+	const entities: FSceneEntityRef[] = [];
 	for (const match of source.matchAll(/\b(Ent|StaticBox)\(\s*"((?:\\.|[^"\\])*)"/g)) {
 		const name = JSON.parse(`"${match[2]}"`) as string;
 		if (match[1] === "StaticBox") {
@@ -118,7 +118,7 @@ function NumberTriples(text: string): [number, number, number][] {
 	return triples;
 }
 
-function CoinEntities(source: string): SceneEntityRef[] {
+function CoinEntities(source: string): FSceneEntityRef[] {
 	const start = source.search(/const\s+CoinPositions\b/);
 	if (start < 0) return [];
 	const equals = source.indexOf("=", start);
@@ -163,8 +163,8 @@ function BracketList(body: string): string {
 	return "";
 }
 
-function ComponentCalls(list: string): SceneComponentRef[] {
-	const found: SceneComponentRef[] = [];
+function ComponentCalls(list: string): FSceneComponentRef[] {
+	const found: FSceneComponentRef[] = [];
 	let depth = 0;
 	let quote = "";
 	for (let index = 0; index < list.length; index++) {
@@ -189,10 +189,10 @@ function ComponentCalls(list: string): SceneComponentRef[] {
 	return found;
 }
 
-function LiteralProps(call: string): Record<string, Json> {
+function LiteralProps(call: string): Record<string, FProjectServeJsonValue> {
 	const brace = call.indexOf("{");
 	if (brace < 0) return {};
-	const props: Record<string, Json> = {};
+	const props: Record<string, FProjectServeJsonValue> = {};
 	let index = brace + 1;
 	let depth = 1;
 	let quote = "";
@@ -229,7 +229,7 @@ function LiteralProps(call: string): Record<string, Json> {
 	return props;
 }
 
-function ReadLiteral(text: string): Json | null {
+function ReadLiteral(text: string): FProjectServeJsonValue | null {
 	if (text === "true" || text === "false") return text === "true";
 	if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
 	if (text.startsWith("\"") && text.endsWith("\"")) {
@@ -238,7 +238,7 @@ function ReadLiteral(text: string): Json | null {
 	}
 	if (text.startsWith("[") && text.endsWith("]")) {
 		const parts = text.slice(1, -1).split(",").map((part) => part.trim()).filter((part) => part.length > 0);
-		const values: Json[] = [];
+		const values: FProjectServeJsonValue[] = [];
 		for (const part of parts) {
 			const value = ReadLiteral(part);
 			if (value === null) return null;
@@ -268,3 +268,9 @@ export function TypeBodies(source: string, language: "ts" | "csharp"): TypeBody[
 		};
 	});
 }
+
+/** @deprecated Use FSceneComponentRef. */
+export type { FSceneComponentRef as SceneComponentRef };
+
+/** @deprecated Use FSceneEntityRef. */
+export type { FSceneEntityRef as SceneEntityRef };
