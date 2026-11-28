@@ -130,7 +130,7 @@ namespace Physics
 		/// <summary>The traits of <paramref name="preset"/> (none for Custom: the caller brings its own).</summary>
 		public static IMovementTrait[] Build( EMovementPreset preset, float doom3JumpHeightInches = 90 ) => preset switch
 		{
-			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new Doom3AccelerateTrait(), new CSGravityTrait() ],
+			EMovementPreset.Doom3 => [ new Doom3JumpTrait { MaxJumpHeightInches = doom3JumpHeightInches }, new Doom3FrictionTrait(), new CSDoom3AccelerateTrait(), new CSGravityTrait() ],
 			EMovementPreset.Hybrid => [ new CSGravityTrait(), new CSJumpTrait(), new HybridGroundTrait(), new LerpAirControlTrait() ],
 			EMovementPreset.Quake => [ new CSGravityTrait(), new CSJumpTrait(), new CSGroundAccelerationTrait(), new CSQuakeAirStrafeTrait(), new CSNoFrictionTrait() ],
 			EMovementPreset.QuakeStrafeDoom2016 => [ new CSGravityTrait(), new CSJumpTrait(), new Doom3FrictionTrait(), new Doom3GroundAccelTrait(), new StrafeAirControlTrait() ],
@@ -333,7 +333,7 @@ namespace Physics
 	{
 	}
 
-	public sealed class Doom3AccelerateTrait : IMovementTrait
+	public class CSDoom3AccelerateTrait : IMovementTrait
 	{
 		public void Process( ref FMovementContext context, ref Vector3 velocity, float delta )
 		{
@@ -346,6 +346,12 @@ namespace Physics
 			float accelerate = context.IsOnFloor ? Doom3Constants.Accelerate : Doom3Constants.AirAccelerate;
 			Accelerate.Along( ref velocity, Accelerate.Normalized( context.WishDirection ), wishSpeed, accelerate * delta * wishSpeed );
 		}
+	}
+
+	/// <summary>Legacy construction name for <see cref="CSDoom3AccelerateTrait"/>.</summary>
+	[Obsolete( "Use CSDoom3AccelerateTrait." )]
+	public sealed class Doom3AccelerateTrait : CSDoom3AccelerateTrait
+	{
 	}
 
 	public sealed class Doom3FrictionTrait : IMovementTrait
