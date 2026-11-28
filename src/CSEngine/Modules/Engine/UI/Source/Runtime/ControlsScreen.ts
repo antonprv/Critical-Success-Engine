@@ -41,7 +41,7 @@ const BrowserInput = (): ControlsInput => ({
  * do it: a key or mouse button for the keyboard slots, a gamepad button or stick for the gamepad one. The game rebinds
  * and keeps it (its SettingsStorage); this screen only shows and asks.
  */
-export class ControlsScreen {
+export class CSControlsScreen {
 	private _rows: Row[] = [];
 	private _picked = -1;
 	private _stopListening: (() => void) | null = null;
@@ -170,3 +170,5 @@ export class ControlsScreen {
 		if (picked >= 0) list.Select([picked]);
 	}
 }
+
+export { CSControlsScreen as ControlsScreen };

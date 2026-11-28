@@ -34,7 +34,7 @@ const Decimals = (step = 1): number => (String(step).split(".")[1] ?? "").length
  * the player picks one and changes it with Less and More. The game is told at once; it keeps the values (in its
  * SettingsStorage) - this screen only shows them.
  */
-export class SettingsScreen {
+export class CSSettingsScreen {
 	private _settings: Setting[] = [];
 	private _values: Record<string, SettingValue> = {};
 	private _picked = -1;
@@ -113,3 +113,5 @@ export class SettingsScreen {
 		if (picked >= 0) list.Select([picked]);
 	}
 }
+
+export { CSSettingsScreen as SettingsScreen };

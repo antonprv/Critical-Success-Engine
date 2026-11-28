@@ -5,8 +5,8 @@ import { CSModule, CSModuleManager } from "@cse/core/modules";
 import { Contract, CSInstaller, type CSContainerBuilder } from "@cse/di";
 import { GameUi, type UiChannels } from "./GameUi";
 
-export { GameUi, UiChannel } from "./GameUi";
-export { LoadingScreen, type LoadingScreenParts } from "./LoadingScreen";
+export { CSGameUi, GameUi, UiChannel } from "./GameUi";
+export { CSLoadingScreen, LoadingScreen, type LoadingScreenParts } from "./LoadingScreen";
 
 /** The UI plugin's game-thread module: it gives game scripts their GameUi (through GetGameUi). */
 export default class GameUiModule extends CSModule {
@@ -27,8 +27,10 @@ export type IGameUi = { [K in keyof GameUi]: GameUi[K] };
 export const IGameUi = Contract<IGameUi>("IGameUi");
 
 /** Binds IGameUi to the UI plugin's GameUi: a game's installer installs it next to the engine's. */
-export class GameUiInstaller extends CSInstaller {
+export class CSGameUiInstaller extends CSInstaller {
 	public InstallBindings(builder: CSContainerBuilder): void {
 		builder.Bind(IGameUi).FromFactory(() => GetGameUi()).AsSingle();
 	}
 }
+
+export { CSGameUiInstaller as GameUiInstaller };

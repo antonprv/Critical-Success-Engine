@@ -44,7 +44,7 @@ function ChangeKey(command: UiCommand): string | null {
  * display's rate (no frame limit) would otherwise redo the page's work hundreds of times a second for nothing. A
  * change still happens before any show, hide or listen that came after it.
  */
-export class UiHostBridge {
+export class CSUiHostBridge {
 	private _queue: CSTask = CSTask.CompletedTask;
 	private readonly _changes = new Map<string, UiCommand>();
 	private _frameRequested = false;
@@ -154,3 +154,5 @@ export class UiHostBridge {
 		});
 	}
 }
+
+export { CSUiHostBridge as UiHostBridge };

@@ -37,7 +37,7 @@ function Push(name: string, x: number, y: number): number {
  * while it plays. On with the "TouchControls" setting - with the keyboard and gamepad, not instead of them - and then
  * the game doesn't take the mouse (a phone has no pointer lock); its pause button stands in for Esc.
  */
-export class TouchControls {
+export class CSTouchControls {
 	// Shallow: what is on screen changes; the controls' own state is followed by their components.
 	public readonly State = shallowReactive({
 		Enabled: false,
@@ -199,3 +199,5 @@ export class TouchControls {
 		this._channels.Post("input", { op: "touch", action, value });
 	}
 }
+
+export { CSTouchControls as TouchControls };

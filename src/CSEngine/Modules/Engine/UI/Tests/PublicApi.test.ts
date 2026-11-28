@@ -6,6 +6,14 @@ import { describe, expect, it } from "vitest";
 import { CSGameButtonController, GameButtonController } from "../Source/Controls/GameButtonController";
 import { CSJoystickController, JoystickController } from "../Source/Controls/JoystickController";
 import { CSToastController } from "../Source/Controls/ToastController";
+import { ControlsScreen } from "../Source/Runtime/ControlsScreen";
+import { EngineScreens } from "../Source/Runtime/EngineScreens";
+import { GameUi } from "../Source/Runtime/GameUi";
+import { GameUiInstaller } from "../Source/Runtime/GameUiModule";
+import { LoadingScreen } from "../Source/Runtime/LoadingScreen";
+import { SettingsScreen } from "../Source/Runtime/SettingsScreen";
+import { TouchControls } from "../Source/Runtime/TouchControls";
+import { UiHostBridge } from "../Source/Runtime/UiHostBridge";
 import * as Ui from "../Source/index";
 
 describe("@cse/core/ui", () => {
@@ -75,6 +83,19 @@ describe("@cse/core/ui", () => {
 			["CSControlBase", Ui.CSControlBase],
 			["CSUiScript", Ui.CSUiScript],
 			["CSUiScriptRegistry", Ui.CSUiScriptRegistry],
+		] as const) expect(constructor.name).toBe(name);
+	});
+
+	it("names the canonical runtime constructors", () => {
+		for (const [name, constructor] of [
+			["CSGameUi", GameUi],
+			["CSGameUiInstaller", GameUiInstaller],
+			["CSEngineScreens", EngineScreens],
+			["CSUiHostBridge", UiHostBridge],
+			["CSTouchControls", TouchControls],
+			["CSSettingsScreen", SettingsScreen],
+			["CSLoadingScreen", LoadingScreen],
+			["CSControlsScreen", ControlsScreen],
 		] as const) expect(constructor.name).toBe(name);
 	});
 

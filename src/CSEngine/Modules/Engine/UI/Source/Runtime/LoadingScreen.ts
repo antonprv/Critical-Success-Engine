@@ -19,7 +19,7 @@ export interface LoadingScreenParts {
  *   loading.SetProgress(0.4);          // 40% on the bar
  *   loading.Hide();
  */
-export class LoadingScreen {
+export class CSLoadingScreen {
 	private readonly _bar: string;
 	private readonly _label: string;
 	private _progress = 0;
@@ -58,3 +58,5 @@ export class LoadingScreen {
 		this._ui.Hide(this._id);
 	}
 }
+
+export { CSLoadingScreen as LoadingScreen };

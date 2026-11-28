@@ -101,7 +101,7 @@ export interface EnginePage {
  * something loads, the menu (Play or Resume, the scenes) while the game waits. The player's clicks call the page's
  * actions from the click itself (taking the mouse needs a user gesture).
  */
-export class EngineScreens {
+export class CSEngineScreens {
 	private _queue: CSTask = CSTask.CompletedTask;
 	private _scenes: Scene[] = [];
 	private _closingMenu = false;
@@ -240,3 +240,5 @@ export class EngineScreens {
 		});
 	}
 }
+
+export { CSEngineScreens as EngineScreens };

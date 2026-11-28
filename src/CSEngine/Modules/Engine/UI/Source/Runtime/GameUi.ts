@@ -45,7 +45,7 @@ export interface UiChannels {
 
 const Key = (id: string, widget: string, event: string): string => `${id}\u0000${widget}\u0000${event}`;
 
-export class GameUi {
+export class CSGameUi {
 	/** "error": what the page could not do (an unknown document or widget). */
 	public readonly Events = new CSEventHub<{ error: [message: string]; }>();
 	private readonly _handlers = new Map<string, Set<(...args: unknown[]) => void>>();
@@ -153,3 +153,5 @@ export class GameUi {
 		for (const handler of [...(this._handlers.get(Key(report.id, report.widget, report.event)) ?? [])]) handler(...report.args);
 	}
 }
+
+export { CSGameUi as GameUi };
