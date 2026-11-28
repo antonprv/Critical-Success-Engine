@@ -3,7 +3,9 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	IsFast, QualifiedName, type FContractFile, type FContractDeclaration, type FContractField,
+	IsFast, QualifiedName,
+	type FContractFile, type FContractDeclaration,
+	type FContractField,
 	type FContractMethod, type FContractTypeRef,
 } from "./Syntax.ts";
 
@@ -215,7 +217,11 @@ class Writer {
 		return type.Nullable ? `( ${ r }.Bool() ? ${ plain } : null )` : plain;
 	}
 
-	private ReadPlainInternal( type: FContractTypeRef, r: string, depth: number ): string {
+	private ReadPlainInternal(
+		type: FContractTypeRef,
+		r: string,
+		depth: number,
+	): string {
 		switch ( type.Kind ) {
 			case "array":
 				return `${ r }.Array( () => ${
@@ -254,7 +260,11 @@ function Params( items: string[] ): string {
 	return items.length === 0 ? "()" : `( ${ items.join( ", " ) } )`;
 }
 
-function Struct( writer: Writer, name: string, fields: FContractField[] ): string[] {
+function Struct(
+	writer: Writer,
+	name: string,
+	fields: FContractField[],
+): string[] {
 	writer.Import( TypeScriptImports.Scripting, "SlotReader", true );
 	writer.Import( TypeScriptImports.Scripting, "SlotWriter", true );
 

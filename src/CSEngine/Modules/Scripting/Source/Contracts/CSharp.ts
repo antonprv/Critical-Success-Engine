@@ -3,7 +3,9 @@
 
 import type { ContractModel } from "./Check.ts";
 import {
-	IsFast, QualifiedName, type FContractFile, type FContractDeclaration, type FContractMethod,
+	IsFast, QualifiedName,
+	type FContractFile, type FContractDeclaration,
+	type FContractMethod,
 	type FContractPrimitive, type FContractTypeRef,
 } from "./Syntax.ts";
 
@@ -190,7 +192,11 @@ class Writer {
 			: plain;
 	}
 
-	private ReadPlainInternal( type: FContractTypeRef, reader: string, depth: number ): string {
+	private ReadPlainInternal(
+		type: FContractTypeRef,
+		reader: string,
+		depth: number,
+	): string {
 		switch ( type.Kind ) {
 			case "array": {
 				const inner = `r${ depth }_`;

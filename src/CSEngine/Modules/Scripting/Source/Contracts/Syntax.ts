@@ -57,11 +57,13 @@ export interface FContractEnumMember extends FContractPosition {
 }
 
 export type FContractDeclaration =
-	| { Kind: "contract"; Name: string; Methods: FContractMethod[]; Doc: string; }
+	| { Kind: "contract"; Name: string; Methods: FContractMethod[];
+		Doc: string; }
 		& FContractPosition
 	| { Kind: "struct"; Name: string; Fields: FContractField[]; Doc: string; }
 		& FContractPosition
-	| { Kind: "enum"; Name: string; Members: FContractEnumMember[]; Doc: string; }
+	| { Kind: "enum"; Name: string; Members: FContractEnumMember[];
+		Doc: string; }
 		& FContractPosition;
 
 export interface FContractFile {
@@ -92,7 +94,9 @@ export const FastArguments = 12;
  * then a call is doubles in place, no MessagePack.
  */
 export function IsFast( method: FContractMethod ): boolean {
-	const fast = ( type: FContractTypeRef ): boolean => type.Kind === "primitive"
+	const fast = (
+		type: FContractTypeRef,
+	): boolean => type.Kind === "primitive"
 		&& !type.Nullable
 		&& FastTypes.has( type.Name );
 

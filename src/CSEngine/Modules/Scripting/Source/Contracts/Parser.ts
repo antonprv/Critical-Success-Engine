@@ -2,12 +2,15 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	Primitives, type FContractFile, type FContractDeclaration, type FContractDiagnostic,
-	type FContractEnumMember, type FContractField, type FContractMethod, type FContractPosition, type FContractPrimitive,
+	Primitives, type FContractFile,
+	type FContractDeclaration, type FContractDiagnostic,
+	type FContractEnumMember, type FContractField,
+	type FContractMethod, type FContractPosition,
+	type FContractPrimitive,
 	type FContractTypeRef,
 } from "./Syntax.ts";
 
-interface Token extends FContractPosition {
+interface FContractToken extends FContractPosition {
 	Kind: "name" | "number" | "symbol" | "end";
 	Text: string;
 	/** The /// lines right before it. */
@@ -32,13 +35,15 @@ const Reserved = new Set( [
 ] );
 
 class ParseError extends Error {
-	public constructor( message: string, public readonly At: FContractPosition ) {
+	public constructor(
+		message: string, public readonly At: FContractPosition,
+	) {
 		super( message );
 	}
 }
 
-function Tokenize( text: string ): Token[] {
-	const tokens: Token[] = [];
+function Tokenize( text: string ): FContractToken[] {
+	const tokens: FContractToken[] = [];
 	let line = 1;
 	let column = 1;
 	let doc: string[] = [];
@@ -112,10 +117,10 @@ function Tokenize( text: string ): Token[] {
 class Parser {
 	private _at = 0;
 
-	public constructor( private readonly _tokens: Token[] ) {
+	public constructor( private readonly _tokens: FContractToken[] ) {
 	}
 
-	private get Next(): Token {
+	private get Next(): FContractToken {
 		return this._tokens[this._at]!;
 	}
 
@@ -157,7 +162,7 @@ class Parser {
 		}
 	}
 
-	private ContractInternal( start: Token ): FContractDeclaration {
+	private ContractInternal( start: FContractToken ): FContractDeclaration {
 		const name = this.NameInternal( "a contract name" );
 		const methods: FContractMethod[] = [];
 
@@ -199,7 +204,7 @@ class Parser {
 		};
 	}
 
-	private StructInternal( start: Token ): FContractDeclaration {
+	private StructInternal( start: FContractToken ): FContractDeclaration {
 		const name = this.NameInternal( "a struct name" );
 		const fields: FContractField[] = [];
 
@@ -216,7 +221,7 @@ class Parser {
 		};
 	}
 
-	private EnumInternal( start: Token ): FContractDeclaration {
+	private EnumInternal( start: FContractToken ): FContractDeclaration {
 		const name = this.NameInternal( "an enum name" );
 		const members: FContractEnumMember[] = [];
 		let value = 0;
@@ -274,7 +279,8 @@ class Parser {
 				token,
 			);
 		}
-		let type: FContractTypeRef = ( Primitives as readonly string[] ).includes(
+		let type:
+		FContractTypeRef = ( Primitives as readonly string[] ).includes(
 			token.Text,
 		)
 			? {
@@ -347,7 +353,7 @@ class Parser {
 		return false;
 	}
 
-	private TakeInternal(): Token {
+	private TakeInternal(): FContractToken {
 		const token = this.Next;
 
 		if ( token.Kind !== "end" ) {
@@ -357,7 +363,7 @@ class Parser {
 	}
 }
 
-function Describe( token: Token ): string {
+function Describe( token: FContractToken ): string {
 	return token.Kind === "end" ? "the end of the file" : `"${ token.Text }"`;
 }
 

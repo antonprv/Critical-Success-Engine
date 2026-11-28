@@ -8,14 +8,14 @@ import {
 } from "./Syntax.ts";
 
 /** A declaration and the file it is in. */
-export interface Symbol {
+export interface FContractSymbol {
 	File: FContractFile;
 	Declaration: FContractDeclaration;
 }
 
 /** A project's checked files: what each type name in each file means. */
 export class ContractModel {
-	private readonly _byName = new Map<string, Symbol[]>();
+	private readonly _byName = new Map<string, FContractSymbol[]>();
 
 	public constructor( public readonly Files: readonly FContractFile[] ) {
 		for ( const file of Files ) {
@@ -31,7 +31,9 @@ export class ContractModel {
 	 * What a type name in a file refers to: its own namespace's declaration,
 	 * else the only one of that name; null when there is none (or several).
 	 */
-	public Resolve( file: FContractFile, name: string ): Symbol | null {
+	public Resolve(
+		file: FContractFile, name: string,
+	): FContractSymbol | null {
 		const all = this._byName.get( name ) ?? [];
 		const near = all.filter( ( s ) => s.File.Namespace === file.Namespace );
 
@@ -165,7 +167,9 @@ export function Check( model: ContractModel ): FContractDiagnostic[] {
 function Cycles( model: ContractModel ): FContractDiagnostic[] {
 	const problems: FContractDiagnostic[] = [];
 	const done = new Set<FContractDeclaration>();
-	const visit = ( symbol: Symbol, path: Symbol[] ): void => {
+	const visit = (
+		symbol: FContractSymbol, path: FContractSymbol[],
+	): void => {
 		if ( path.some( ( s ) => s.Declaration === symbol.Declaration ) ) {
 			const start = path[0]!;
 			problems.push( {
@@ -202,3 +206,6 @@ function Cycles( model: ContractModel ): FContractDiagnostic[] {
 	}
 	return problems;
 }
+
+/** @deprecated Use FContractSymbol. */
+export type { FContractSymbol as Symbol };
