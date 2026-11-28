@@ -34,7 +34,7 @@ function AccelerateAlong(
 
 //#region Common
 
-export class GravityTrait extends CSMovementTrait {
+export class CSGravityTrait extends CSMovementTrait {
 	public override Process(
 		ctx: FMovementContext,
 		velocity: Vec3,
@@ -486,5 +486,8 @@ export class SmoothStopTrait extends CSMovementTrait {
 
 export class ClampedAirControlTrait extends LerpAirControlTrait {
 }
+
+/** Legacy constructor name. Same function as {@link CSGravityTrait}. */
+export { CSGravityTrait as GravityTrait };
 
 //#endregion
