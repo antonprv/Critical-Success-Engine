@@ -3,11 +3,13 @@ import {
 } from "../../../../Core/Source/Engine/Modules/ModuleManager.ts";
 import type { CSSaveSubsystem } from "./Index.ts";
 
-export default class SaveModule extends CSModule {
-	private stopAutosave: ReturnType<CSSaveSubsystem["StartAutosave"]> | undefined;
+export default class CSSaveModule extends CSModule {
+	private stopAutosave:
+		ReturnType<CSSaveSubsystem["StartAutosave"]> | undefined;
+
 	private saveOnExit = false;
 
-	/** Starts the project's checkpoint timer and opts into the exit checkpoint. */
+	/** Starts the checkpoint timer and enables the exit checkpoint. */
 	public StartAutosave(
 		save: CSSaveSubsystem,
 		id: string,
@@ -33,3 +35,6 @@ export default class SaveModule extends CSModule {
 		this.stopAutosave = undefined;
 	}
 }
+
+/** @deprecated Use CSSaveModule. */
+export { CSSaveModule as SaveModule };
