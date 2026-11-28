@@ -84,11 +84,20 @@ namespace CSEngine
 		public void SetHud( string key, string text ) => _results.Hud[ key ] = text;
 	}
 
+	/// <summary>Numeric log severities shared with TypeScript.</summary>
+	public enum EScriptLogLevel
+	{
+		Info = 0,
+		Warning = 1,
+		Error = 2,
+	}
+
+	/// <summary>Log severities exposed by the legacy results collection.</summary>
 	public enum LogLevel
 	{
-		Info,
-		Warning,
-		Error,
+		Info = (int)EScriptLogLevel.Info,
+		Warning = (int)EScriptLogLevel.Warning,
+		Error = (int)EScriptLogLevel.Error,
 	}
 
 	/// <summary>The engine's log (the browser console and the log server).</summary>
@@ -101,11 +110,14 @@ namespace CSEngine
 			_results = results;
 		}
 
-		public void Info( string text ) => _results.Logs.Add( (LogLevel.Info, text) );
+		public void Info( string text ) => WriteInternal( EScriptLogLevel.Info, text );
 
-		public void Warning( string text ) => _results.Logs.Add( (LogLevel.Warning, text) );
+		public void Warning( string text ) => WriteInternal( EScriptLogLevel.Warning, text );
 
-		public void Error( string text ) => _results.Logs.Add( (LogLevel.Error, text) );
+		public void Error( string text ) => WriteInternal( EScriptLogLevel.Error, text );
+
+		private void WriteInternal( EScriptLogLevel level, string text ) =>
+			_results.Logs.Add( ((LogLevel)level, text) );
 	}
 
 	/// <summary>The player's input: actions of the project's input manifest, as in TypeScript's InputService.</summary>
