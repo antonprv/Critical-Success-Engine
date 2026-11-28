@@ -3,13 +3,13 @@
 
 import { EScriptHook, type InputSnapshot, type PhaseInfo, type ScriptRuntime } from "@cse/scripting";
 import type { FTimeInfo } from "../Core/EngineContext";
-import type { PerfSamples } from "../Diagnostics/PerfProbe";
+import type { CSPerfSamples } from "../Diagnostics/PerfProbe";
 
 /** Invokes C# hooks with one reused phase and a lazy input snapshot. */
 export function CreateGameScriptHooks(
 	runtime: () => Pick<ScriptRuntime, "RunHook"> | null,
 	time: () => Pick<FTimeInfo, "Elapsed" | "FrameCount" | "PhysicsStepCount">,
-	takeInput: () => InputSnapshot, perf: () => PerfSamples,
+	takeInput: () => InputSnapshot, perf: () => CSPerfSamples,
 ): ( hook: EScriptHook, dt: number ) => void {
 	const phase: PhaseInfo = { Elapsed: 0, FrameCount: 0, PhysicsStepCount: 0 };
 

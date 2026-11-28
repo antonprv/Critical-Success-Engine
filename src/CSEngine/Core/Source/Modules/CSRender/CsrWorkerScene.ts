@@ -12,7 +12,7 @@ import {
 	type CsRendererOptions,
 } from "@cse/render";
 import { FMath } from "@cse/fastmath";
-import { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
+import { CSPerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type { ERenderMsg } from "../../Workers/Common/CommonEnums";
 import type {
 	FCameraPose,
@@ -44,7 +44,7 @@ function DisposeProbeLighting( probes: FLoadedProbeLighting ): void {
  * only when there is something new, with at most a few frames on the GPU.
  */
 export class CsrWorkerScene implements IWorkerScene {
-	public readonly Perf = new PerfSamples();
+	public readonly Perf = new CSPerfSamples();
 
 	/** The scene: a new entity is drawn plain until its shader is compiled. */
 	public readonly Csr: CsScene = new CsScene( {

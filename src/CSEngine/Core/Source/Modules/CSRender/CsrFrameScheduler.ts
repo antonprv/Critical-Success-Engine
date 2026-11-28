@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CsRenderer } from "@cse/render";
-import type { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
+import type { CSPerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../../Engine/Diagnostics/Trace";
 import type { CsrGpuTiming } from "./CsrGpuTiming";
 
@@ -49,7 +49,7 @@ export class CsrFrameScheduler {
 
 	public constructor(
 		private readonly _renderer: CsRenderer,
-		private readonly _perf: PerfSamples,
+		private readonly _perf: CSPerfSamples,
 		private readonly _gpuTiming: CsrGpuTiming,
 		private readonly _frame: ( run: () => void ) => void,
 		private readonly _draw: () => void,

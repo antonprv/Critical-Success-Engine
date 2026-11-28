@@ -22,7 +22,7 @@ export interface FPerfSummary {
  * worker.evaluate). While the profiler records (Trace), spans and samples go
  * into the trace too; and a running sum feeds the console's stat overlays.
  */
-export class PerfSamples {
+export class CSPerfSamples {
 	private readonly _channels = new Map<string, {
 		Values: Float64Array;
 		Next: number;
@@ -138,7 +138,7 @@ export interface IPerfProbeGlobal {
 /** Puts a thread's samples where the harness looks: globalThis.__csePerf. */
 export function ExposePerf(
 	thread: string,
-	samples: PerfSamples,
+	samples: CSPerfSamples,
 	info: () => Record<string, unknown> = () => ( {} ),
 ): void {
 	const probe: IPerfProbeGlobal = {
@@ -156,3 +156,6 @@ export type { FPerfSummary as PerfSummary };
 
 /** @deprecated Use IPerfProbeGlobal. */
 export type { IPerfProbeGlobal as PerfProbeGlobal };
+
+/** Legacy constructor name. Same function as {@link CSPerfSamples}. */
+export { CSPerfSamples as PerfSamples };

@@ -9,7 +9,7 @@ import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
 import { CSPhysicsWasmLoader } from "./Physics/PhysicsWasmLoader";
 import { CSPhysicsWorldBridge } from "./Physics/PhysicsWorld";
 import { CSPhysicsSnapshotSender } from "./Physics/PhysicsSnapshotSender";
-import { ExposePerf, PerfSamples } from "../Engine/Diagnostics/PerfProbe";
+import { ExposePerf, CSPerfSamples } from "../Engine/Diagnostics/PerfProbe";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import type {
 	FGameLogicToPhysicsMessage,
@@ -173,7 +173,7 @@ function Tick(): void {
  * "commands" and "sdf" (ms taking in the game logic's commands, the SDF
  * worker's chunks).
  */
-const perf = new PerfSamples();
+const perf = new CSPerfSamples();
 ExposePerf( "Physics", perf );
 // the console's link (stat overlays, the profiler)
 AttachDiagnostics( "Physics", { Perf: perf } );

@@ -7,7 +7,7 @@ import { EScriptHook } from "@cse/scripting";
 import { PlayerLoop } from "@cse/task";
 import { CSLogger } from "../../Logging/Logger";
 import type { IEngineContext } from "../Core/EngineContext";
-import type { PerfSamples } from "../Diagnostics/PerfProbe";
+import type { CSPerfSamples } from "../Diagnostics/PerfProbe";
 import { Trace } from "../Diagnostics/Trace";
 import { EmptyFrame } from "../Services/RenderService";
 import type { CSGameFramePause } from "./GameFramePause";
@@ -23,7 +23,7 @@ export class CSGameFrameLoop {
 
 	public constructor(
 		private readonly _context: IEngineContext,
-		private readonly _perf: PerfSamples,
+		private readonly _perf: CSPerfSamples,
 		private readonly _framePause: CSGameFramePause,
 		private readonly _physicsSteps: CSGamePhysicsSteps,
 		private readonly _renderFrames: CSGameRenderFrames,

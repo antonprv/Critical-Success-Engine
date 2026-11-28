@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PerfSamples, FPerfSummary } from "./PerfProbe";
+import type { CSPerfSamples, FPerfSummary } from "./PerfProbe";
 import { Trace, type FThreadTrace } from "./Trace";
 import { CSManagedTrace } from "./ManagedTrace";
 
@@ -33,7 +33,7 @@ export type FFromAgent =
 
 export interface FAgentOptions {
 	/** The thread's samples (frame, render, physics...): its stat lines. */
-	Perf?: PerfSamples;
+	Perf?: CSPerfSamples;
 	/**
 	 * The thread's sizes at a moment (entities, bodies, WASM heap bytes, GPU
 	 * objects): the profiler graphs them to find what only grows.

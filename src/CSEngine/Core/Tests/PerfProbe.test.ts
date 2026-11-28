@@ -15,6 +15,11 @@ afterEach( () => {
 } );
 
 describe( "PerfSamples: what a thread measured, for the perf harness", () => {
+	it( "preserves the legacy sample store constructor", async () => {
+		const api = await import( "../Source/Engine/Diagnostics/PerfProbe" );
+		expect( api.PerfSamples ).toBe( api.CSPerfSamples );
+	} );
+
 	it(
 		"keeps the samples of each channel in order and hands them over once "
 			+ "(Take empties it)",

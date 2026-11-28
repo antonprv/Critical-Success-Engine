@@ -4,7 +4,7 @@
 import { CSDataStream } from "@cse/datastream";
 import type { CSInstaller } from "@cse/di";
 import { CSEngineContainers } from "../DI/EngineContainers";
-import { PerfSamples } from "../Diagnostics/PerfProbe";
+import { CSPerfSamples } from "../Diagnostics/PerfProbe";
 import {
 	EScriptHook,
 	type ScriptRuntime,
@@ -152,7 +152,7 @@ export class CSGameLogicRuntime {
 	 * For the perf harness: "logic" (ms of a frame's work here), "step" (of a
 	 * physics step's), "csharp" (of each call into the C# scripts).
 	 */
-	public readonly Perf = new PerfSamples();
+	public readonly Perf = new CSPerfSamples();
 
 	public constructor(
 		ports: FGameLogicPorts,

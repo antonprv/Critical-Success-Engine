@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { PerfSamples } from "../../Engine/Diagnostics/PerfProbe";
+import type { CSPerfSamples } from "../../Engine/Diagnostics/PerfProbe";
 import type {
 	FCameraPose,
 	FMeshDescriptor,
@@ -17,7 +17,7 @@ type FTuple3 = [number, number, number];
  * behind these calls.
  */
 export interface IWorkerScene {
-	readonly Perf: PerfSamples;
+	readonly Perf: CSPerfSamples;
 	readonly GpuInfo: Record<string, unknown>;
 	Resize( width: number, height: number, devicePixelRatio: number ): void;
 	SetProbeLighting?( source?: FProbeLightingSource ): void;
