@@ -12,7 +12,7 @@ import { CSModule, CSModuleManager } from "../../Engine/Modules/ModuleManager";
  * behind the build's CSharpScripting flag (ModuleRules.ts). This class marks it
  * loaded in every thread.
  */
-export default class CSharpScriptingModule extends CSModule {
+export default class CSCSharpScriptingModule extends CSModule {
 	public override StartupModule(): void {
 		const { Scenes } = CSModuleManager.Get()
 			.GetModuleChecked<CSEngineModule>( "Engine" );
@@ -28,3 +28,6 @@ export default class CSharpScriptingModule extends CSModule {
 		return false;
 	}
 }
+
+/** @deprecated Use CSCSharpScriptingModule. */
+export { CSCSharpScriptingModule as CSharpScriptingModule };
