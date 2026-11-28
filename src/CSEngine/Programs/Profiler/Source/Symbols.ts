@@ -13,7 +13,7 @@ const Frame = /^at\s+(?:(.*?)\s+\()?(.*?):(\d+):(\d+)\)?$/u;
  */
 export class CSSymbolTable {
 	private readonly _maps = new Map<string, SourceMapConsumer>();
-	private readonly _managed = new Map<string, FManagedPlace | null>();
+	private readonly _managed = new Map<string, FManagedSymbolLocation | null>();
 
 	/** `maps`: each map's text by its path in the symbols folder (assets/1a2b.js.map). */
 	public constructor(maps: ReadonlyMap<string, string> = new Map()) {
@@ -40,7 +40,7 @@ export class CSSymbolTable {
 		return place ? `${name} (${place.File}:${place.Line})` : name;
 	}
 
-	private ManagedInternal(name: string): FManagedPlace | null {
+	private ManagedInternal(name: string): FManagedSymbolLocation | null {
 		const match = /^(.*?)\s*\((.*)\)$/u.exec(name.replace(/^C#\s+/u, ""));
 		if (!match) return null;
 		let parameters = match[2]!.trim() ? 1 : 0;
@@ -95,7 +95,7 @@ export class CSSymbolTable {
 	}
 }
 
-interface FManagedPlace { Name: string; File: string; Line: string; }
+interface FManagedSymbolLocation { Name: string; File: string; Line: string; }
 
 function ManagedName(name: string): string {
 	return name.trim().replace(/`\d+/gu, "").replace(/<[^>]*>/gu, "").replace(/\//gu, "+");
