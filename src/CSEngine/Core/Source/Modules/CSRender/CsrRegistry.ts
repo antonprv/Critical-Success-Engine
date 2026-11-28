@@ -14,7 +14,7 @@ import {
 } from "@cse/render";
 import { DoubleSide, type Material, type Texture } from "three/webgpu";
 import type {
-	PhysicsSnapshotWindow,
+	CSPhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
 import { CSLogger } from "../../Logging/Logger";
 import { ERendMesh } from "../../Workers/Common/CommonEnums";
@@ -108,7 +108,7 @@ export class CsrRegistry implements IWorkerRegistry {
 	}
 
 	public ApplyPhysicsPoses(
-		snapshots: PhysicsSnapshotWindow, frameId: number, epoch: number,
+		snapshots: CSPhysicsSnapshotWindow, frameId: number, epoch: number,
 		logicalStep: number, rawStep: number,
 	): void {
 		this._physicsPoses.ApplyPhysicsPoses(

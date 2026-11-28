@@ -7,7 +7,7 @@ import {
 } from "../Protocol/PhysicsRenderProtocol";
 
 /** One reusable slot index per owned snapshot, never a lookup by entity id. */
-export class PhysicsPoseIndex {
+export class CSPhysicsPoseIndex {
 	private _poses: Float64Array | null = null;
 
 	/** Offset + 1; zero is absent, -1 is an ambiguous duplicate slot. */
@@ -63,3 +63,6 @@ export class PhysicsPoseIndex {
 		return ( this._offsets[slot] ?? 0 ) - 1;
 	}
 }
+
+/** @deprecated Use CSPhysicsPoseIndex. */
+export { CSPhysicsPoseIndex as PhysicsPoseIndex };

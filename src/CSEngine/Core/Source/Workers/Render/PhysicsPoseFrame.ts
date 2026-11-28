@@ -3,15 +3,15 @@
 
 import { Quat } from "../../Engine/Math/Quat";
 import { WriteBlenderPose, WriteLegacyPose } from "../../Engine/Math/WorldBasis";
-import type { PhysicsPoseIndex } from "./PhysicsPoseIndex";
+import type { CSPhysicsPoseIndex } from "./PhysicsPoseIndex";
 
 /**
  * A reused reader, valid only until this lease is prepared again or released.
  */
 export class CSPhysicsPoseFrame {
-	private _a: PhysicsPoseIndex | null = null;
+	private _a: CSPhysicsPoseIndex | null = null;
 
-	private _b: PhysicsPoseIndex | null = null;
+	private _b: CSPhysicsPoseIndex | null = null;
 
 	private _blender = false;
 
@@ -30,7 +30,7 @@ export class CSPhysicsPoseFrame {
 	}
 
 	public Set(
-		a: PhysicsPoseIndex, b: PhysicsPoseIndex, epoch: number,
+		a: CSPhysicsPoseIndex, b: CSPhysicsPoseIndex, epoch: number,
 		logical: number, raw: number, first: number, last: number,
 		basis?: "blender",
 		outputBlender = false,

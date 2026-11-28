@@ -8,7 +8,7 @@ import type {
 	FProbeLightingSource,
 } from "../Protocol/RenderGameLogicProtocol";
 import type { FFlatTransform } from "../Protocol/TransformProtocol";
-import type { PhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
+import type { CSPhysicsSnapshotWindow } from "./PhysicsSnapshotWindow";
 
 type FTuple3 = [number, number, number];
 
@@ -64,7 +64,7 @@ export interface IWorkerRegistry {
 	readonly PhysicsPoseResources?: Record<string, number>;
 	BindPhysicsPoses( records: Float64Array, count: number ): void;
 	ApplyPhysicsPoses(
-		snapshots: PhysicsSnapshotWindow, frameId: number, epoch: number,
+		snapshots: CSPhysicsSnapshotWindow, frameId: number, epoch: number,
 		logicalStep: number, rawStep: number,
 	): void;
 	Spawn(

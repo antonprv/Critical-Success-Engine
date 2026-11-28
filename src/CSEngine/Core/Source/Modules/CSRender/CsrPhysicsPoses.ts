@@ -8,7 +8,7 @@ import {
 	CSPhysicsPoseBindings,
 } from "../../Workers/Render/PhysicsPoseBindings";
 import type {
-	PhysicsSnapshotWindow,
+	CSPhysicsSnapshotWindow,
 } from "../../Workers/Render/PhysicsSnapshotWindow";
 
 /** Tracks direct physics samples and the logic poses they replace. */
@@ -80,7 +80,7 @@ export class CsrPhysicsPoses {
 
 	/** Called after fallback deltas and before releasing this frame's lease. */
 	public ApplyPhysicsPoses(
-		snapshots: PhysicsSnapshotWindow, frameId: number, epoch: number,
+		snapshots: CSPhysicsSnapshotWindow, frameId: number, epoch: number,
 		logicalStep: number, rawStep: number,
 	): void {
 		if ( !this._directPhysics ) {

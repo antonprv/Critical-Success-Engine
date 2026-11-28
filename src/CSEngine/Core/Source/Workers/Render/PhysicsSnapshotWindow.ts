@@ -8,12 +8,12 @@ import {
 	type FPhysicsToRenderMessage,
 	type FRenderToPhysicsMessage,
 } from "../Protocol/PhysicsRenderProtocol";
-import { PhysicsPoseIndex } from "./PhysicsPoseIndex";
+import { CSPhysicsPoseIndex } from "./PhysicsPoseIndex";
 import { CSPhysicsPoseFrame } from "./PhysicsPoseFrame";
 
 interface FSnapshotWindowEntry {
 	Snapshot: FPhysicsRenderSnapshot | null;
-	Poses: PhysicsPoseIndex;
+	Poses: CSPhysicsPoseIndex;
 	References: number;
 	Current: boolean;
 }
@@ -44,11 +44,11 @@ const Capacity = PhysicsSnapshotWindowSize * ( PhysicsSnapshotLeaseLimit + 1 );
  * The caller must authorize mesh bindings and the first logical pose before
  * using WritePose; time coverage alone never authorizes a body.
  */
-export class PhysicsSnapshotWindow {
+export class CSPhysicsSnapshotWindow {
 	private readonly _entries: FSnapshotWindowEntry[] = Array.from(
 		{ length: Capacity },
 		() => ( {
-			Snapshot: null, Poses: new PhysicsPoseIndex(),
+			Snapshot: null, Poses: new CSPhysicsPoseIndex(),
 			References: 0, Current: false,
 		} ),
 	);
@@ -380,3 +380,6 @@ export class PhysicsSnapshotWindow {
 
 /** @deprecated Use IPhysicsSnapshotLease. */
 export type { IPhysicsSnapshotLease as PhysicsSnapshotLease };
+
+/** @deprecated Use CSPhysicsSnapshotWindow. */
+export { CSPhysicsSnapshotWindow as PhysicsSnapshotWindow };

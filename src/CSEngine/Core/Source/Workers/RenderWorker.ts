@@ -9,7 +9,7 @@ import { Part as CsRenderPart } from "virtual:cse/part/CsRender";
 import { CSLogger } from "../Logging/Logger";
 import { ERenderMsg, ERendOpType as RendOp } from "./Common/CommonEnums";
 import type { IWorkerRegistry, IWorkerScene } from "./Render/WorkerRender";
-import { PhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
+import { CSPhysicsSnapshotWindow } from "./Render/PhysicsSnapshotWindow";
 import { PhysicsSnapshotLeaseLimit } from "./Protocol/PhysicsRenderProtocol";
 import { ExposePerf } from "../Engine/Diagnostics/PerfProbe";
 import { Trace } from "../Engine/Diagnostics/Trace";
@@ -192,7 +192,7 @@ async function Init( message: FRenderInitMessage ): Promise<void> {
 	}
 	renderScene = scene;
 	const snapshots = message.physicsPort
-		? new PhysicsSnapshotWindow( message.physicsPort ) : null;
+		? new CSPhysicsSnapshotWindow( message.physicsPort ) : null;
 	const gameLogicPort = message.gameLogicPort;
 	const Post = (
 		reply: FRenderToGameLogicMessage,
@@ -248,7 +248,7 @@ function BeforeRender(
 		message: FRenderToGameLogicMessage,
 		transfer?: Transferable[],
 	) => void,
-	snapshots: PhysicsSnapshotWindow | null,
+	snapshots: CSPhysicsSnapshotWindow | null,
 ): boolean {
 	const fresh = freshFrame;
 
@@ -279,7 +279,7 @@ function PostFrameRequest(
 		message: FRenderToGameLogicMessage,
 		transfer?: Transferable[],
 	) => void,
-	snapshots: PhysicsSnapshotWindow | null,
+	snapshots: CSPhysicsSnapshotWindow | null,
 ): void {
 	const buffers = returning;
 	const lease = snapshots?.Retain( frameId );
@@ -327,7 +327,7 @@ function HandleGameLogicMessage(
 	renderScene: IWorkerScene,
 	registry: IWorkerRegistry,
 	Post: ( message: FRenderToGameLogicMessage ) => void,
-	snapshots: PhysicsSnapshotWindow | null,
+	snapshots: CSPhysicsSnapshotWindow | null,
 ): void {
 
 	switch ( message.operation ) {
