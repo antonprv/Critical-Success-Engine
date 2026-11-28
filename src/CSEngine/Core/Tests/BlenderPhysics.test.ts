@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
 import { Shapes } from "../Source/Engine/Core/Shapes";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import {
 	BlenderToLegacyVector,
 	LegacyToBlenderVector,
@@ -51,9 +51,9 @@ describe( "Blender body physics API", () => {
 			+ "when omitted",
 		() => {
 			const { engine, entity, body } = Fixture();
-			const rotation = Quat.FromYawPitch( 0.7, -0.3 );
+			const rotation = FQuat.FromYawPitch( 0.7, -0.3 );
 
-			body.Teleport( new Vec3( 3, 5, 7 ), rotation );
+			body.Teleport( new FVec3( 3, 5, 7 ), rotation );
 			expect( entity.Transform.Position.ToTuple() ).toEqual( [3, 5, 7] );
 			expect( entity.Transform.Rotation.ToTuple() )
 				.toEqual( rotation.ToTuple() );
@@ -71,7 +71,7 @@ describe( "Blender body physics API", () => {
 					rotation.W,
 				],
 			} );
-			body.Teleport( new Vec3( -2, 4, 6 ) );
+			body.Teleport( new FVec3( -2, 4, 6 ) );
 			expect( entity.Transform.Rotation.ToTuple() )
 				.toEqual( rotation.ToTuple() );
 			expect( engine.Commands()[0] ).toMatchObject( {
@@ -123,7 +123,7 @@ describe( "Blender body physics API", () => {
 		() => {
 			const { engine, entity, body } = Fixture();
 
-			for ( const axis of [Vec3.Right(), Vec3.Forward(), Vec3.Up()] ) {
+			for ( const axis of [FVec3.Right(), FVec3.Forward(), FVec3.Up()] ) {
 				for ( const sign of [1, -1] ) {
 					const velocity = axis.Mul( sign * 3 );
 
@@ -153,14 +153,14 @@ describe( "Blender body physics API", () => {
 			+ "torque handedness",
 		() => {
 			const { engine, entity, body } = Fixture();
-			const impulse = new Vec3( 3, 5, 7 );
-			const offset = new Vec3( 2, 4, 6 );
+			const impulse = new FVec3( 3, 5, 7 );
+			const offset = new FVec3( 2, 4, 6 );
 
 			body.ApplyImpulse(
 				impulse,
 				entity.Transform.Position.Add( offset ),
 			);
-			body.ApplyImpulse( Vec3.Up() );
+			body.ApplyImpulse( FVec3.Up() );
 			const commands = engine.Commands();
 			const command = commands[0]!;
 
@@ -170,8 +170,8 @@ describe( "Blender body physics API", () => {
 			}
 			expect( command.impulse ).toEqual( [3, 7, -5] );
 			expect( command.offset ).toEqual( [2, 6, -4] );
-			const legacyTorque = Vec3.FromTuple( command.offset )
-				.Cross( Vec3.FromTuple( command.impulse ) );
+			const legacyTorque = FVec3.FromTuple( command.offset )
+				.Cross( FVec3.FromTuple( command.impulse ) );
 
 			expect( LegacyToBlenderVector( legacyTorque.ToTuple() ) )
 				.toEqual( offset.Cross( impulse ).ToTuple() );
@@ -199,7 +199,7 @@ describe( "Blender body physics API", () => {
 					{
 						id: entity.Id,
 						pos: [10, 20, 30],
-						quat: Quat.Identity().ToTuple(),
+						quat: FQuat.Identity().ToTuple(),
 					},
 				],
 			);

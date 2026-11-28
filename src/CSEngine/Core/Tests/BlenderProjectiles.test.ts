@@ -10,8 +10,8 @@ import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
 import { BulletHit } from "../Source/Engine/Gameplay/Scripts";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { CSSdfService } from "../Source/Engine/Services/SdfService";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import type { FVec3Tuple } from "../Source/Engine/Math/Vec3";
 import { EPhysOpType } from "../Source/Workers/Common/CommonEnums";
 import { Answer } from "./SentCommands";
@@ -31,7 +31,7 @@ class Recorder extends Component {
 
 	public Normal: FVec3Tuple | null = null;
 
-	public OnProjectileHit( point: Vec3, normal: Vec3 ): void {
+	public OnProjectileHit( point: FVec3, normal: FVec3 ): void {
 		this.Point = point.ToTuple();
 		this.Normal = normal.ToTuple();
 	}
@@ -96,7 +96,7 @@ describe( "Blender projectile consumers", () => {
 			shot.RequireComponent( Projectile ).Velocity.Set( ...axis.native );
 			t.Commands();
 			shot.RequireComponent( BulletHit ).OnProjectileHit(
-				new Vec3( 17, 19, 23 ), Vec3.Up(), crate,
+				new FVec3( 17, 19, 23 ), FVec3.Up(), crate,
 			);
 			const impulse = t.Commands().find(
 				c => c.operation === EPhysOpType.ApplyImpulse,
@@ -125,14 +125,14 @@ describe( "Blender projectile consumers", () => {
 
 				splat.Update();
 				const flying = sdf.Dynamic.Edits[0]!;
-				const direction = Quat.FromTuple( flying.Rotation )
-					.Rotate( Vec3.LegacyUp() );
+				const direction = FQuat.FromTuple( flying.Rotation )
+					.Rotate( FVec3.LegacyUp() );
 
 				for ( const [i, value] of direction.ToTuple().entries() ) {
 					expect( value ).toBeCloseTo( axis.wire[i]!, 5 );
 				}
-				const point = new Vec3( 17, 19, 23 );
-				const normal = Vec3.FromTuple( axis.native );
+				const point = new FVec3( 17, 19, 23 );
+				const normal = FVec3.FromTuple( axis.native );
 				const expected = new CSSdfService( null );
 
 				expected.Splat( {

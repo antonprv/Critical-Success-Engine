@@ -9,7 +9,7 @@ import {
 	EPhysShape,
 	EPhysState,
 } from "../Source/Workers/Common/CommonEnums";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import {
 	LegacyPhysicsShape,
 } from "../Source/Engine/Services/PhysicsShapeBasis";
@@ -53,7 +53,7 @@ describe( "Blender spawn boundaries", () => {
 		"copies pose, shape and initial state without changing the caller",
 		() => {
 			const t = MakeEngine();
-			const rotation = Quat.FromYawPitch( 0.7, -0.3 ).ToTuple();
+			const rotation = FQuat.FromYawPitch( 0.7, -0.3 ).ToTuple();
 			const args = { entityId: 900, bodyType: EPhysBodyType.Dynamic,
 				shape: {
 					shape: EPhysShape.Box as const,

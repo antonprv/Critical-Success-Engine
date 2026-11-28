@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Transform } from "../Source/Engine/Core/Transform";
 import { CSTransformStore } from "../Source/Engine/Core/TransformStore";
-import { Quat } from "../Source/Engine/Math/Quat";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { WriteBlenderPose } from "../Source/Engine/Math/WorldBasis";
 import { Component } from "../Source/Engine/Core/Component";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
@@ -38,8 +38,8 @@ describe( "Blender Transform", () => {
 			expect( store.Used ).toBe( 1 );
 			expect( legacy.InBasis( "blender" ) ).toBe( native );
 			expect( native.InBasis( "legacy" ) ).toBe( legacy );
-			legacy.PushPhysicsPose( new Vec3( 2, 3, -4 ), Quat.Identity(), 1 );
-			native.PushPhysicsPose( new Vec3( 6, 8, 7 ), Quat.Identity(), 2 );
+			legacy.PushPhysicsPose( new FVec3( 2, 3, -4 ), FQuat.Identity(), 1 );
+			native.PushPhysicsPose( new FVec3( 6, 8, 7 ), FQuat.Identity(), 2 );
 			Close( native.PreviousPosition.ToTuple(), [2, 4, 3] );
 			Close( legacy.PreviousPosition.ToTuple(), [2, 3, -4] );
 			Close( Read( native, 1.5 ), [4, 6, 5, 0, 0, 0, 1] );
@@ -50,7 +50,7 @@ describe( "Blender Transform", () => {
 			expect( native.IsPhysicsDriven ).toBe( false );
 			legacy.IsPhysicsDriven = true;
 			legacy.DrawScriptRotation = true;
-			native.Rotation.CopyFrom( Quat.FromYawPitch( 0.4, 0.2 ) );
+			native.Rotation.CopyFrom( FQuat.FromYawPitch( 0.4, 0.2 ) );
 			Close( Read( native, 1.5 ).slice( 3 ), native.Rotation.ToTuple() );
 			Close( Read( legacy, 1.5 ).slice( 3 ), legacy.Rotation.ToTuple() );
 		},
@@ -63,7 +63,7 @@ describe( "Blender Transform", () => {
 			const native = new Transform( store );
 			const legacy = native.InBasis( "legacy" );
 
-			legacy.PushPhysicsPose( new Vec3( 1, 2, -3 ), Quat.Identity(), 1 );
+			legacy.PushPhysicsPose( new FVec3( 1, 2, -3 ), FQuat.Identity(), 1 );
 			const slot = native.Slot;
 
 			legacy.Release();
@@ -73,8 +73,8 @@ describe( "Blender Transform", () => {
 			const next = new Transform( store );
 
 			expect( next.Slot ).toBe( slot );
-			next.Teleport( new Vec3( 100, 200, 300 ) );
-			native.Teleport( new Vec3( 4, 6, 5 ) );
+			next.Teleport( new FVec3( 100, 200, 300 ) );
+			native.Teleport( new FVec3( 4, 6, 5 ) );
 			Close( legacy.Position.ToTuple(), [4, 5, -6] );
 			Close( Read( legacy, 1 ), [4, 5, -6, 0, 0, 0, 1] );
 			legacy.Position.Z = -9;
@@ -90,7 +90,7 @@ describe( "Blender Transform", () => {
 			for ( const store of [null, new CSTransformStore()] ) {
 				const native = new Transform( store );
 
-				native.Teleport( new Vec3( 4, 6, 5 ) );
+				native.Teleport( new FVec3( 4, 6, 5 ) );
 				native.Release();
 				const legacy = native.InBasis( "legacy" );
 
@@ -107,7 +107,7 @@ describe( "Blender Transform", () => {
 		() => {
 			class NativeMove extends Component {
 				public override Awake(): void {
-					this.Transform.Position.AddInPlace( Vec3.Forward() );
+					this.Transform.Position.AddInPlace( FVec3.Forward() );
 				}
 			}
 			const engine = MakeEngine();
@@ -137,10 +137,10 @@ describe( "Blender Transform", () => {
 			() => {
 				const store = dense ? new CSTransformStore() : null;
 				const transform = new Transform( store );
-				const rotation = Quat.FromYawPitch( 0.7, -0.4 );
+				const rotation = FQuat.FromYawPitch( 0.7, -0.4 );
 
 				expect( transform.Basis ).toBe( "blender" );
-				transform.Teleport( new Vec3( 2, -3, 5 ), rotation );
+				transform.Teleport( new FVec3( 2, -3, 5 ), rotation );
 				Close( transform.ToFlat(), [2, -3, 5, ...rotation.ToTuple()] );
 				Close( Read( transform, 0 ), transform.ToFlat() );
 				if ( store ) {
@@ -158,16 +158,16 @@ describe( "Blender Transform", () => {
 			() => {
 				const store = dense ? new CSTransformStore() : null;
 				const transform = new Transform( store );
-				const first = Quat.FromYawPitch( 0.2, -0.1 );
-				const last = Quat.FromYawPitch( 0.6, 0.3 );
+				const first = FQuat.FromYawPitch( 0.2, -0.1 );
+				const last = FQuat.FromYawPitch( 0.6, 0.3 );
 
-				transform.PushPhysicsPose( new Vec3( 2, -3, 5 ), first, 1 );
-				transform.PushPhysicsPose( new Vec3( 6, 1, 9 ), last, 2 );
+				transform.PushPhysicsPose( new FVec3( 2, -3, 5 ), first, 1 );
+				transform.PushPhysicsPose( new FVec3( 6, 1, 9 ), last, 2 );
 				const expected = [
 					4,
 					-1,
 					7,
-					...Quat.Slerp( first, last, 0.5 ).ToTuple(),
+					...FQuat.Slerp( first, last, 0.5 ).ToTuple(),
 				];
 
 				Close( Read( transform, 1.5 ), expected );
@@ -182,7 +182,7 @@ describe( "Blender Transform", () => {
 				transform.Release();
 				if ( store ) {
 					new Transform( store ).Teleport(
-						new Vec3( 100, 200, 300 ),
+						new FVec3( 100, 200, 300 ),
 					);
 				}
 				Close( Read( transform, 1.5 ), expected );
@@ -196,14 +196,14 @@ describe( "Blender Transform", () => {
 				const transform = new Transform(
 					dense ? new CSTransformStore() : null,
 				);
-				const turn = Quat.FromYawPitch( Math.PI / 2, 0 );
+				const turn = FQuat.FromYawPitch( Math.PI / 2, 0 );
 
-				transform.Teleport( new Vec3( 1, 2, 3 ), turn );
+				transform.Teleport( new FVec3( 1, 2, 3 ), turn );
 				transform.PushTargetPose( 1 );
-				transform.PushSimulatedPose( new Vec3( 4, 5, 6 ), turn, 2 );
+				transform.PushSimulatedPose( new FVec3( 4, 5, 6 ), turn, 2 );
 				Close( Read( transform, 2 ), [4, 5, 6, ...turn.ToTuple()] );
 				Close( transform.Position.ToTuple(), [1, 2, 3] );
-				transform.Teleport( new Vec3( -1, -2, -3 ), Quat.Identity() );
+				transform.Teleport( new FVec3( -1, -2, -3 ), FQuat.Identity() );
 				Close( Read( transform, 1.5 ), [-1, -2, -3, 0, 0, 0, 1] );
 				Close( transform.PreviousPosition.ToTuple(), [-1, -2, -3] );
 			},
@@ -216,12 +216,12 @@ describe( "Blender Transform", () => {
 		() => {
 			const store = new CSTransformStore();
 			const transform = new Transform( store, "legacy" );
-			const rotation = Quat.FromLegacyYawPitch( 0.4, -0.2 );
+			const rotation = FQuat.FromLegacyYawPitch( 0.4, -0.2 );
 			const expected = new Float64Array( 7 );
 			const oldPose = [2, 3, -4, ...rotation.ToTuple()];
 
 			WriteBlenderPose( oldPose, 0, expected, 0 );
-			transform.PushPhysicsPose( new Vec3( 2, 3, -4 ), rotation, 1 );
+			transform.PushPhysicsPose( new FVec3( 2, 3, -4 ), rotation, 1 );
 			Close( [...store.Poses.subarray( 0, 7 )], [...expected] );
 			Close( Read( transform, 1 ), oldPose );
 			transform.Release();

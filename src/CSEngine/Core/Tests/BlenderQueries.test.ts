@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	CSPhysicsService, FPhysicsSweepHit,
 } from "../Source/Engine/Services/PhysicsService";
@@ -36,7 +36,7 @@ describe( "Blender physics queries", () => {
 		const hit = new FPhysicsSweepHit();
 		const sweep = (): number => {
 			service.SweepSphereInto(
-				hit, new Vec3(), new Vec3( 1, 0, 0 ), 5, 1, 1, 1,
+				hit, new FVec3(), new FVec3( 1, 0, 0 ), 5, 1, 1, 1,
 			);
 			service.Flush();
 			const command = commands().at( -1 );
@@ -79,10 +79,10 @@ describe( "Blender physics queries", () => {
 
 		for ( const d of directions ) {
 			const sphere = service.SweepSphere(
-				new Vec3( 2, 3, 5 ), new Vec3( ...d ), 9, 0.3, 2, 4, 8,
+				new FVec3( 2, 3, 5 ), new FVec3( ...d ), 9, 0.3, 2, 4, 8,
 			);
 			const projectile = service.SweepProjectile(
-				6, new Vec3( 2, 3, 5 ), new Vec3( ...d ), 0.5, 0.3, 2, 4,
+				6, new FVec3( 2, 3, 5 ), new FVec3( ...d ), 0.5, 0.3, 2, 4,
 			);
 			service.Flush();
 			const pair = commands().slice( -2 );
@@ -134,7 +134,7 @@ describe( "Blender physics queries", () => {
 			for ( const [i, pair] of hits.entries() ) {
 				for ( const hit of pair ) {
 					service.SweepSphereInto(
-						hit, new Vec3( 2, 3, 5 ), new Vec3( ...directions[i]! ),
+						hit, new FVec3( 2, 3, 5 ), new FVec3( ...directions[i]! ),
 						9, 0.3, 2, 4,
 					);
 				}
@@ -180,7 +180,7 @@ describe( "Blender physics queries", () => {
 	it( "preserves version-1 projectile callers explicitly", async () => {
 		const { service, commands } = create();
 		const task = service.SweepLegacyProjectile(
-			6, new Vec3( 2, 3, 5 ), new Vec3( 7, 11, 13 ), 0.5, 0.3, 2, 4,
+			6, new FVec3( 2, 3, 5 ), new FVec3( 7, 11, 13 ), 0.5, 0.3, 2, 4,
 		);
 		service.Flush();
 		const command = commands()[0]!;

@@ -7,8 +7,8 @@ import {
 	FixedCamera,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { Vec3 } from "../Source/Engine/Math/Vec3";
-import { Quat } from "../Source/Engine/Math/Quat";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
+import { FQuat } from "../Source/Engine/Math/Quat";
 import {
 	WriteBlenderPose,
 	WriteLegacyPose,
@@ -46,7 +46,7 @@ describe( "Blender camera boundaries", () => {
 					} )] ),
 				);
 				t.world.FlushLifecycle();
-				entity.Transform.Teleport( new Vec3( 2, 3, 5 ) );
+				entity.Transform.Teleport( new FVec3( 2, 3, 5 ) );
 				const camera = entity.RequireComponent( CameraComponent );
 				Close( camera.GetForwardDirection().ToTuple(), direction );
 				const pose = camera.GetPose( 0 );
@@ -56,7 +56,7 @@ describe( "Blender camera boundaries", () => {
 					direction.map( ( v, i ) => [2, 3, 5][i]! - v * 4 ),
 				);
 				Close(
-					Quat.FromTuple(
+					FQuat.FromTuple(
 						pose.transform.slice( 3 ) as [
 							number,
 							number,
@@ -64,7 +64,7 @@ describe( "Blender camera boundaries", () => {
 							number,
 						],
 					)
-						.Rotate( Vec3.Forward() )
+						.Rotate( FVec3.Forward() )
 						.ToTuple(),
 					direction,
 				);
@@ -80,13 +80,13 @@ describe( "Blender camera boundaries", () => {
 				Ent( "Camera", [Comp( FixedCamera )] ),
 			);
 			t.world.FlushLifecycle();
-			entity.Transform.Teleport( new Vec3( 2, 3, 5 ) );
+			entity.Transform.Teleport( new FVec3( 2, 3, 5 ) );
 			const camera = entity.RequireComponent( FixedCamera );
 
 			for ( const direction of [
-				Vec3.Right(),
-				Vec3.Forward(),
-				Vec3.Up(),
+				FVec3.Right(),
+				FVec3.Forward(),
+				FVec3.Up(),
 			] ) {
 				for ( const sign of [-1, 1] ) {
 					const forward = direction.Mul( sign );
@@ -95,7 +95,7 @@ describe( "Blender camera boundaries", () => {
 					const pose = camera.GetPose( 0 );
 					Close( pose.transform.slice( 0, 3 ), [2, 3, 5] );
 					Close(
-						Quat.FromTuple(
+						FQuat.FromTuple(
 							pose.transform.slice( 3 ) as [
 								number,
 								number,
@@ -103,7 +103,7 @@ describe( "Blender camera boundaries", () => {
 								number,
 							],
 						)
-							.Rotate( Vec3.Forward() )
+							.Rotate( FVec3.Forward() )
 							.ToTuple(),
 						forward.ToTuple(),
 					);
@@ -122,7 +122,7 @@ describe( "Blender camera boundaries", () => {
 				2,
 				3,
 				5,
-				...Quat.FromYawPitch( 0.7, -0.4 ).ToTuple(),
+				...FQuat.FromYawPitch( 0.7, -0.4 ).ToTuple(),
 			];
 			const legacy: FFlatTransform = [...native];
 			WriteLegacyPose( native, 0, legacy, 0 );
