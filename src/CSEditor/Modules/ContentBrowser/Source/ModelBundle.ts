@@ -3,14 +3,14 @@
 
 import { rmdirSync, statSync, unlinkSync } from "node:fs";
 import { InspectModelImport } from "./ModelImport";
-import { CreateContentAsset, CreateNewFolder, InsideProject, type WriteResult } from "./ProjectStore";
+import { CreateContentAsset, CreateNewFolder, InsideProject, type FProjectWriteResult } from "./ProjectStore";
 
-export interface BundleFile { Path: string; Bytes: Uint8Array; }
+export interface FModelBundleFile { Path: string; Bytes: Uint8Array; }
 
 /** Creates a new asset folder or removes only files and directories created by this call. */
-export function ImportModelBundle(root: string, target: string, modelName: string, files: readonly BundleFile[]): WriteResult {
+export function ImportModelBundle(root: string, target: string, modelName: string, files: readonly FModelBundleFile[]): FProjectWriteResult {
 	if (!target.startsWith("Content/") || !target.endsWith("/") || !/^[^\\/]+\.(gltf|glb)$/i.test(modelName)) return { Error: "Choose a Content folder and a model.", Code: "denied" };
-	const byPath = new Map<string, BundleFile>();
+	const byPath = new Map<string, FModelBundleFile>();
 	for (const file of files) {
 		const key = file.Path.toLowerCase();
 		if (byPath.has(key)) return { Error: "The selected files have duplicate names.", Code: "denied" };
@@ -26,7 +26,7 @@ export function ImportModelBundle(root: string, target: string, modelName: strin
 	if (selected.some((file, index) => !file || file.Path !== wanted[index])) return { Error: "A model resource is missing.", Code: "denied" };
 	const folder = `${target}${modelName.replace(/\.(gltf|glb)$/i, "")}/`;
 	const created: { Path: string; Device: number; Inode: number; Size: number; Modified: number; }[] = [], directories: string[] = [];
-	const fail = (result: WriteResult): WriteResult => {
+	const fail = (result: FProjectWriteResult): FProjectWriteResult => {
 		let incomplete = false;
 		for (const file of created.reverse()) {
 			const full = InsideProject(root, file.Path);
@@ -69,3 +69,6 @@ export function ImportModelBundle(root: string, target: string, modelName: strin
 	}
 	return { Path: folder + modelName };
 }
+
+/** @deprecated Use FModelBundleFile. */
+export type { FModelBundleFile as BundleFile };

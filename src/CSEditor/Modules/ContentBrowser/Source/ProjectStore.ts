@@ -11,9 +11,9 @@ export interface FStoredContentFolders {
 	Folders: { Id: string; Path: string; Color: string; }[];
 }
 
-export type WriteCode = "denied" | "conflict" | "io";
+export type FProjectWriteErrorCode = "denied" | "conflict" | "io";
 
-export type WriteResult = { Path: string; } | { Error: string; Code: WriteCode; };
+export type FProjectWriteResult = { Path: string; } | { Error: string; Code: FProjectWriteErrorCode; };
 
 export type FContentFolderReadResult = { Store: FStoredContentFolders; } | { Error: string; Code: "damaged" | "io"; };
 
@@ -28,7 +28,7 @@ export function InsideProject(root: string, path: string): string | null {
 }
 
 /** Creates a file only when that path is free. An existing file is left unchanged. */
-export function CreateNewFile(root: string, path: string, text: string): WriteResult {
+export function CreateNewFile(root: string, path: string, text: string): FProjectWriteResult {
 	const relativePath = RelativePath(path);
 	if (!relativePath || relativePath.endsWith("/")) return Denied();
 	if (!relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
@@ -46,7 +46,7 @@ export function CreateNewFile(root: string, path: string, text: string): WriteRe
 }
 
 /** Creates one folder under Source or Content. A folder that already exists is left unchanged. */
-export function CreateNewFolder(root: string, path: string): WriteResult {
+export function CreateNewFolder(root: string, path: string): FProjectWriteResult {
 	const relativePath = RelativePath(path.endsWith("/") ? path : `${path}/`);
 	if (!relativePath) return Denied();
 	if (relativePath !== "Source/" && relativePath !== "Content/" && !relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
@@ -86,7 +86,7 @@ export function ReadContentAsset(root: string, path: string): Buffer | null {
 }
 
 /** Creates one Content asset without replacing an existing file. */
-export function CreateContentAsset(root: string, path: string, bytes: Uint8Array): WriteResult {
+export function CreateContentAsset(root: string, path: string, bytes: Uint8Array): FProjectWriteResult {
 	const relativePath = RelativePath(path);
 	if (!relativePath?.startsWith("Content/") || relativePath.endsWith("/")) return Denied();
 	try {
@@ -102,7 +102,7 @@ export function CreateContentAsset(root: string, path: string, bytes: Uint8Array
 }
 
 /** Renames a project entry in its current directory. */
-export function RenameProjectEntry(root: string, path: string, name: string): WriteResult {
+export function RenameProjectEntry(root: string, path: string, name: string): FProjectWriteResult {
 	const source = RelativePath(path);
 	if (!source || !/^(Content|Source)\/.+/.test(source)) return Denied();
 	if (!name || name.trim() !== name || name.startsWith(".") || /[<>:"/\\|?*\x00-\x1f]/.test(name)
@@ -136,7 +136,7 @@ export function RenameProjectEntry(root: string, path: string, name: string): Wr
 }
 
 /** Saves an existing project document only if its last read text still matches. */
-export function WriteProjectText(root: string, path: string, text: string, expected: string): WriteResult {
+export function WriteProjectText(root: string, path: string, text: string, expected: string): FProjectWriteResult {
 	const relativePath = RelativePath(path);
 	if (!relativePath || relativePath.endsWith("/")) return Denied();
 	if (!relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
@@ -174,7 +174,7 @@ export function ReadFolderStore(root: string): FContentFolderReadResult {
 	return { Store: store };
 }
 
-export function WriteFolderStore(root: string, store: unknown): WriteResult {
+export function WriteFolderStore(root: string, store: unknown): FProjectWriteResult {
 	const checked = ValidateFolderStore(store);
 	if ("Error" in checked) return { Error: "The folder list is damaged.", Code: "denied" };
 	const placed = Place(root, Meta, "meta");
@@ -318,15 +318,15 @@ function Within(rootReal: string, candidate: string): boolean {
 	return candidateKey === rootKey || candidateKey.startsWith(boundary);
 }
 
-function Denied(): WriteResult {
+function Denied(): FProjectWriteResult {
 	return { Error: "That path is not allowed.", Code: "denied" };
 }
 
-function Conflict(): WriteResult {
+function Conflict(): FProjectWriteResult {
 	return { Error: "That name is already in the project.", Code: "conflict" };
 }
 
-function IoOrConflict(error: unknown): WriteResult {
+function IoOrConflict(error: unknown): FProjectWriteResult {
 	const code = (error as { code?: string; }).code;
 	if (code === "EEXIST") return Conflict();
 	const name = code ? ` (${code})` : "";
@@ -340,3 +340,9 @@ export type { FStoredContentFolders as StoredFolders };
 
 /** @deprecated Use FContentFolderReadResult. */
 export type { FContentFolderReadResult as FolderRead };
+
+/** @deprecated Use FProjectWriteErrorCode. */
+export type { FProjectWriteErrorCode as WriteCode };
+
+/** @deprecated Use FProjectWriteResult. */
+export type { FProjectWriteResult as WriteResult };

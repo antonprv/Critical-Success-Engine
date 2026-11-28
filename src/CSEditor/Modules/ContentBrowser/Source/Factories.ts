@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-export type FactoryKind =
+export type FContentFactoryKind =
 	| "contract"
 	| "csharp-script"
 	| "csharp-component"
@@ -15,7 +15,7 @@ export type FactoryKind =
 	| "map"
 	| "folder";
 
-export interface DraftFile {
+export interface FContentDraftFile {
 	Path: string;
 	Text: string;
 	Root: "source" | "content";
@@ -23,7 +23,7 @@ export interface DraftFile {
 	Unsupported?: boolean;
 }
 
-export const SourceMenu: [FactoryKind, string][] = [
+export const SourceMenu: [FContentFactoryKind, string][] = [
 	["folder", "New folder"],
 	["contract", "New contract"],
 	["csharp-script", "New C# script"],
@@ -36,7 +36,7 @@ export const SourceMenu: [FactoryKind, string][] = [
 	["data-asset", "New data asset"],
 ];
 
-export const ContentMenu: [FactoryKind, string][] = [
+export const ContentMenu: [FContentFactoryKind, string][] = [
 	["folder", "New folder"],
 	["cstables", "New CSTables"],
 	["data-asset", "New data asset"],
@@ -44,12 +44,12 @@ export const ContentMenu: [FactoryKind, string][] = [
 	["map", "New map"],
 ];
 
-const SourceOnly = new Set<FactoryKind>([
+const SourceOnly = new Set<FContentFactoryKind>([
 	"contract", "csharp-script", "csharp-component", "ts-script", "ts-component", "js-script", "js-component",
 ]);
 
 /** A template placed inside the selected folder. Module assets wait for a real schema. */
-export function CreateDraft(kind: string, name: string, folder: string): DraftFile | { Error: string } {
+export function CreateDraft(kind: string, name: string, folder: string): FContentDraftFile | { Error: string } {
 	const parent = folder.replaceAll("\\", "/");
 	if (!parent.endsWith("/") || parent.startsWith("/") || parent.includes("..")) return { Error: "That path is not allowed." };
 	if (parent.startsWith("Library/")) return { Error: "A library is read-only. Copy the item into the project first." };
@@ -69,14 +69,14 @@ export function CreateDraft(kind: string, name: string, folder: string): DraftFi
 	return { Path: file.Path, Text: file.Text, Root: root };
 }
 
-function IsKind(kind: string): kind is FactoryKind {
+function IsKind(kind: string): kind is FContentFactoryKind {
 	return [
 		"contract", "csharp-script", "csharp-component", "ts-script", "ts-component",
 		"js-script", "js-component", "cstables", "data-asset", "ui-document", "map", "folder",
 	].includes(kind);
 }
 
-function FileFor(kind: FactoryKind, name: string, folder: string): { Path: string; Text: string } {
+function FileFor(kind: FContentFactoryKind, name: string, folder: string): { Path: string; Text: string } {
 	if (kind === "folder") return { Path: `${folder}${name}/`, Text: "" };
 	if (kind === "contract") return { Path: `${folder}${name}.contract`, Text: Contract(name) };
 	if (kind === "csharp-script") return { Path: `${folder}${name}.cs`, Text: CSharp(name, false) };
@@ -116,3 +116,9 @@ function DataAsset(name: string): string {
 function UiDocument(name: string): string {
 	return `{\n  "Format": 1,\n  "Name": "${name}",\n  "Script": "",\n  "Root": {\n    "Name": "Root",\n    "Type": "canvas",\n    "X": 0,\n    "Y": 0,\n    "Width": 800,\n    "Height": 500,\n    "Props": {},\n    "Children": []\n  }\n}\n`;
 }
+
+/** @deprecated Use FContentFactoryKind. */
+export type { FContentFactoryKind as FactoryKind };
+
+/** @deprecated Use FContentDraftFile. */
+export type { FContentDraftFile as DraftFile };
