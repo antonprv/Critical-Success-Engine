@@ -6,10 +6,10 @@ import { AnchorModes, type EAnchorMode } from "./Anchors";
 import { ParseGraph, type FUiGraph } from "./Graph";
 import { CloneJson, IsJson } from "./Json";
 import type { FChildTemplate } from "../Quasar/QuasarTypes";
-import { BuiltInWidgets, IsValidProp, EWidgetType, type PropValue, type CSWidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, EWidgetType, type FPropValue, type CSWidgetRegistry } from "./Widgets";
 
 export { EPropKind, EWidgetType, GroupOf, IsEmbeddedInWindow, PropKind, ToolkitGroup, WidgetType } from "./Widgets";
-export type { FPropDefinition, PropDefinition, PropValue, FWidgetDefinition, WidgetDefinition } from "./Widgets";
+export type { FPropDefinition, PropDefinition, FPropValue, PropValue, FWidgetDefinition, WidgetDefinition } from "./Widgets";
 
 /** One widget in a layout: its name (what scripts use), type, rectangle relative to its parent, and properties. */
 export interface FLayoutNode {
@@ -20,7 +20,7 @@ export interface FLayoutNode {
 	Y: number;
 	Width: number;
 	Height: number;
-	Props: Record<string, PropValue>;
+	Props: Record<string, FPropValue>;
 	Children?: FLayoutNode[];
 	/** How X/Width are pinned to the parent (Start when absent); see Anchors.ts. */
 	AnchorX?: EAnchorMode;
@@ -42,7 +42,7 @@ export interface FLayoutNode {
 	 * Directives on the widget, by Vue's syntax without "v-": "ripple", "touch-swipe:mouse.left", "close-popup"; the
 	 * value is the directive's (handler directives raise an event of their name on the widget instead).
 	 */
-	Directives?: Record<string, PropValue>;
+	Directives?: Record<string, FPropValue>;
 	/**
 	 * Props that follow a document variable (data binding): "label" shows the variable; "model-value" (the widget's value)
 	 * goes both ways - the variable sets it, and what the user enters sets the variable.
@@ -86,7 +86,7 @@ export function IsClickThrough(layout: FUiLayout): boolean {
 /** A node of a registered type with its default size and props. */
 export function CreateNode(type: string, name: string, x: number, y: number, widgets: CSWidgetRegistry = BuiltInWidgets): FLayoutNode {
 	const definition = widgets.Get(type)!;
-	const props: Record<string, PropValue> = {};
+	const props: Record<string, FPropValue> = {};
 	for (const prop of definition.Props) props[prop.Key] = CloneJson(prop.Default);
 	const node: FLayoutNode = { Name: name, Type: type, X: x, Y: y, Width: definition.Size[0], Height: definition.Size[1], Props: props };
 	if (definition.Container) node.Children = (definition.Children ?? []).map((child, index) => FromTemplate(child, `${name}_${index + 1}`, widgets));
@@ -204,7 +204,7 @@ function ParseNode(raw: unknown, names: Set<string>, widgets: CSWidgetRegistry):
 		for (const [key, value] of Object.entries(rawProps)) if (IsJson(value)) node.Props[key] = value;
 	}
 	for (const prop of definition.Props) {
-		if (IsValidProp(prop, rawProps[prop.Key])) node.Props[prop.Key] = rawProps[prop.Key] as PropValue;
+		if (IsValidProp(prop, rawProps[prop.Key])) node.Props[prop.Key] = rawProps[prop.Key] as FPropValue;
 	}
 	if (typeof raw["Slot"] === "string" && raw["Slot"] !== "") node.Slot = raw["Slot"];
 	if (typeof raw["Content"] === "string") node.Content = raw["Content"];
@@ -214,7 +214,7 @@ function ParseNode(raw: unknown, names: Set<string>, widgets: CSWidgetRegistry):
 	}
 	if (IsObject(raw["Directives"])) {
 		const directives = Object.entries(raw["Directives"]).filter(([key, value]) => /^[a-z][a-z-]*(:[\w-]+)?(\.[\w-]+)*$/.test(key) && IsJson(value));
-		if (directives.length) node.Directives = Object.fromEntries(directives) as Record<string, PropValue>;
+		if (directives.length) node.Directives = Object.fromEntries(directives) as Record<string, FPropValue>;
 	}
 
 	// Anchors: a known mode and finite margins are kept; anything else falls back to the default (Start, no margin).

@@ -7,7 +7,7 @@ import { PartInfo, type PartStyle, type Skin, type ESkinPart, type ESkinState } 
 import type { FKeyModifiers } from "@cse/ui";
 import { EAnchorMode, Reanchor } from "@cse/ui";
 import { EVariableKind, type FGraphNode, type EGraphNodeKind, type GraphParam, type GraphValue, type FGraphVariable } from "@cse/ui";
-import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type PropValue, type FUiLayout } from "@cse/ui";
+import { CreateNode, NewLayout, ParseHotkey, ParseLayout, SerializeLayout, type FLayoutNode, type FPropValue, type FUiLayout } from "@cse/ui";
 import { BuiltInWidgets, type CSWidgetRegistry } from "@cse/ui";
 import { AllocateWidgetName, DuplicateWidget } from "./DesignerWidgetNames";
 import { PlanWidgetMove, PlanWidgetReorder } from "./DesignerWidgetOrder";
@@ -346,7 +346,7 @@ export class CSDesignerController {
 	}
 
 	/** Sets a prop: one of the widget's own, of the right kind; on an open widget (Quasar's) any prop, as JSON. */
-	public SetProp(name: string, key: string, value: PropValue): boolean {
+	public SetProp(name: string, key: string, value: FPropValue): boolean {
 		const edit = PlanSetProp(this.Find(name), this.Widgets, key, value);
 		if (!edit) return false;
 		this.MutateInternal(edit);
@@ -408,7 +408,7 @@ export class CSDesignerController {
 	}
 
 	/** Puts a directive on a widget ("ripple", "touch-swipe:mouse.left") with its value; undefined takes it off. */
-	public SetDirective(name: string, key: string, value: PropValue | undefined): boolean {
+	public SetDirective(name: string, key: string, value: FPropValue | undefined): boolean {
 		const edit = PlanSetDirective(this.Find(name), key, value);
 		if (!edit) return false;
 		this.MutateInternal(edit);

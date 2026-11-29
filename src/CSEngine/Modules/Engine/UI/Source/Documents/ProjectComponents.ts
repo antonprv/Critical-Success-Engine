@@ -6,7 +6,7 @@ import { defineComponent, getCurrentInstance, h, ref, Suspense, type Component }
 import { UseControl } from "../Core/UseControl";
 import { CSEventHub } from "../Core/EventHub";
 import { EnsureQuasar } from "../Quasar/QuasarRuntime";
-import { BuiltInWidgets, IsValidProp, KindCheck, EPropKind, type FPropDefinition, type PropValue, type CSWidgetRegistry } from "./Widgets";
+import { BuiltInWidgets, IsValidProp, KindCheck, EPropKind, type FPropDefinition, type FPropValue, type CSWidgetRegistry } from "./Widgets";
 import { IsJson } from "./Json";
 import type { FComponentBundle } from "./ComponentBundle";
 export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
@@ -15,12 +15,12 @@ type FProjectUiPropMetadata = { label?: string; kind?: EPropKind; choices?: stri
 type IProjectVueComponent = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | FProjectUiPropMetadata | boolean; }>; emits?: string[] | Record<string, unknown>; };
 export class CSProjectComponentController {
 	public readonly Events = new CSEventHub<Record<string, unknown[]>>();
-	public constructor(public readonly Properties: Record<string, PropValue>) {}
-	public SetProp(key: string, value: PropValue): void {
+	public constructor(public readonly Properties: Record<string, FPropValue>) {}
+	public SetProp(key: string, value: FPropValue): void {
 		if (!IsJson(value)) throw new Error("A component property must be JSON");
 		this.Properties[key] = value;
 	}
-	public SetValue(value: PropValue): void { this.SetProp("modelValue", value); }
+	public SetValue(value: FPropValue): void { this.SetProp("modelValue", value); }
 }
 
 /** Explicit prop annotations keep implementation-only props out of the inspector. */

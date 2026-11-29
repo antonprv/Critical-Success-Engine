@@ -1,9 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { IsJson, IsValidProp, type FLayoutNode, type PropValue, type CSWidgetRegistry } from "@cse/ui";
+import { IsJson, IsValidProp, type FLayoutNode, type FPropValue, type CSWidgetRegistry } from "@cse/ui";
 
-export function PlanSetProp(node: FLayoutNode | undefined, widgets: CSWidgetRegistry, key: string, value: PropValue): (() => void) | undefined {
+export function PlanSetProp(node: FLayoutNode | undefined, widgets: CSWidgetRegistry, key: string, value: FPropValue): (() => void) | undefined {
 	const widget = node ? widgets.Get(node.Type)! : undefined;
 	const definition = widget?.Props.find((prop) => prop.Key === key);
 	const valid = definition ? IsValidProp(definition, value) : widget?.OpenProps === true && key !== "" && IsJson(value);
@@ -25,7 +25,7 @@ export function PlanSetSlot(node: FLayoutNode | undefined, parent: FLayoutNode |
 	};
 }
 
-export function PlanSetDirective(node: FLayoutNode | undefined, key: string, value: PropValue | undefined): (() => void) | undefined {
+export function PlanSetDirective(node: FLayoutNode | undefined, key: string, value: FPropValue | undefined): (() => void) | undefined {
 	if (!node || !/^[a-z][a-z-]*(:[\w-]+)?(\.[\w-]+)*$/.test(key) || (value !== undefined && !IsJson(value))) return undefined;
 	return () => {
 		const directives = { ...node.Directives };

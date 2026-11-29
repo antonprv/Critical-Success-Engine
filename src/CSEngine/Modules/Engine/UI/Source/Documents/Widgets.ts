@@ -115,13 +115,16 @@ export const enum EPropKind {
 }
 
 /** What a layout file holds in a prop: JSON. */
-export type PropValue = FJsonValue;
+export type FPropValue = FJsonValue;
+
+/** @deprecated Use FPropValue. */
+export type PropValue = FPropValue;
 
 export interface FPropDefinition {
 	Key: string;
 	Label: string;
 	Kind: EPropKind;
-	Default: PropValue;
+	Default: FPropValue;
 	/** The allowed values of a Choice prop. */
 	Choices?: readonly string[];
 }
@@ -306,7 +309,7 @@ const ComboBoxView = defineComponent({
 	setup: (props) => () => h(WinComboBox, { controller: props.controller as CSComboBoxController<string>, embedded: IsEmbeddedInWindow(props.node) }),
 });
 
-const Prop = (Key: string, Label: string, Kind: EPropKind, Default: PropValue): FPropDefinition => ({ Key, Label, Kind, Default });
+const Prop = (Key: string, Label: string, Kind: EPropKind, Default: FPropValue): FPropDefinition => ({ Key, Label, Kind, Default });
 const Enabled = Prop("Enabled", "Enabled", EPropKind.Boolean, true);
 const Text = (value: string): FPropDefinition => Prop("Text", "Text", EPropKind.Text, value);
 const Range = (value: number): FPropDefinition[] => [Prop("Min", "Minimum", EPropKind.Number, 0), Prop("Max", "Maximum", EPropKind.Number, 100), Prop("Value", "Value", EPropKind.Number, value)];
@@ -525,7 +528,7 @@ const SampleSolution: FSolutionTreeNode[] = [{
 BuiltInWidgets.Register({
 	Type: EWidgetType.SolutionTree, Label: "Solution tree", Container: false, Size: [240, 320], Component: Control(WinSolutionTree),
 	Events: ["selection-change", "activate", "rename", "delete", "copy", "cut", "paste", "move", "drop-copy", "undo", "redo", "context-menu", "expand-change"],
-	Props: [Enabled, Prop("Nodes", "Nodes (JSON: Id, Label, Kind, Children)", EPropKind.Json, SampleSolution as unknown as PropValue), Prop("RowHeight", "Row height, px", EPropKind.Number, 22)],
+	Props: [Enabled, Prop("Nodes", "Nodes (JSON: Id, Label, Kind, Children)", EPropKind.Json, SampleSolution as unknown as FPropValue), Prop("RowHeight", "Row height, px", EPropKind.Number, 22)],
 	CreateController: (node) => UseControl(new CSSolutionTreeController({
 		Nodes: node.Props["Nodes"] as unknown as FSolutionTreeNode[], Expanded: ["s", "p:main"], RowHeight: P(node).number("RowHeight"), Enabled: P(node).flag("Enabled"),
 	})),
@@ -542,7 +545,7 @@ BuiltInWidgets.Register({
 	Type: EWidgetType.DataGrid, Label: "Data grid", Container: false, Size: [520, 260], Component: Control(WinDataGrid),
 	Events: ["selection-change", "cell-edit", "row-add", "delete-rows", "copy", "paste", "activate", "sort-change", "undo", "redo"],
 	Props: [
-		Enabled, Prop("Columns", "Columns (JSON: Key, Label, Width, Editable, Multiline)", EPropKind.Json, SampleColumns as unknown as PropValue),
+		Enabled, Prop("Columns", "Columns (JSON: Key, Label, Width, Editable, Multiline)", EPropKind.Json, SampleColumns as unknown as FPropValue),
 		Prop("RowHeight", "Row height, px", EPropKind.Number, 24), Prop("AllowAdd", "A last row that adds a row", EPropKind.Boolean, true),
 	],
 	CreateController: (node) => UseControl(new CSDataGridController({

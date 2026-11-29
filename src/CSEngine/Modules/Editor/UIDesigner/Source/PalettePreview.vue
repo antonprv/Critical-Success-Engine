@@ -1,8 +1,8 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { CreateNode, NewLayout, CSUiDocument, WinLayoutView, type PropValue, type CSWidgetRegistry } from "@cse/ui";
-const parents: Record<string, { Type: string; Props?: Record<string, PropValue>; Child?: Record<string, PropValue>; Slot?: string; }> = {
+import { CreateNode, NewLayout, CSUiDocument, WinLayoutView, type FPropValue, type CSWidgetRegistry } from "@cse/ui";
+const parents: Record<string, { Type: string; Props?: Record<string, FPropValue>; Child?: Record<string, FPropValue>; Slot?: string; }> = {
 	"q-tab": { Type: "q-tabs", Props: { "model-value": "one" }, Child: { name: "one", label: "Tab" } },
 	"q-step": { Type: "q-stepper", Props: { "model-value": 1 }, Child: { name: 1, title: "Step" } },
 	"q-timeline-entry": { Type: "q-timeline", Child: { title: "Entry", subtitle: "Today" } },
