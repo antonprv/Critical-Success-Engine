@@ -32,7 +32,7 @@ export interface SdfBaseLayer {
 }
 
 /** A flat ground: solid below `Height`. */
-export class GroundPlane implements SdfBaseLayer {
+export class CSSdfGroundPlane implements SdfBaseLayer {
 	public constructor(
 		public readonly Height = 0,
 		public readonly MaterialId = 0,
@@ -62,7 +62,7 @@ export interface NoiseTerrainOptions {
  * height above the ground divided by the steepest possible slope, a bound
  * that keeps sphere tracing from stepping through a hillside.
  */
-export class NoiseTerrain implements SdfBaseLayer {
+export class CSSdfNoiseTerrain implements SdfBaseLayer {
 	public readonly Height: number;
 
 	public readonly Amplitude: number;
@@ -151,3 +151,9 @@ function Hash( x: number, z: number, seed: number ): number {
 	h ^= h >>> 16;
 	return ( h >>> 0 ) / 0xffffffff * 2 - 1;
 }
+
+/** @deprecated Use CSSdfGroundPlane. */
+export { CSSdfGroundPlane as GroundPlane };
+
+/** @deprecated Use CSSdfNoiseTerrain. */
+export { CSSdfNoiseTerrain as NoiseTerrain };

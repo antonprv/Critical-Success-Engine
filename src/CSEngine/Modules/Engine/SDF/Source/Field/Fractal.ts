@@ -3,7 +3,7 @@
 
 import type { SdfBaseLayer } from "./BaseLayers";
 
-/** A Mandelbulb as the world's base (MandelbulbBase). */
+/** A Mandelbulb as the world's base (CSSdfMandelbulbBase). */
 export interface MandelbulbOptions {
 	/** The power of the triplex map (8: the classic bulb). Default 8. */
 	Power?: number;
@@ -60,7 +60,7 @@ export interface MandelbulbOptions {
  * The materials come from an orbit trap: how near the origin the orbit
  * passed, faded between two ids.
  */
-export class MandelbulbBase implements SdfBaseLayer {
+export class CSSdfMandelbulbBase implements SdfBaseLayer {
 	public readonly Power: number;
 
 	public readonly Iterations: number;
@@ -218,3 +218,6 @@ export class MandelbulbBase implements SdfBaseLayer {
 		return 0.5 * Math.log( Math.max( r, 1e-30 ) ) * r / dr;
 	}
 }
+
+/** @deprecated Use CSSdfMandelbulbBase. */
+export { CSSdfMandelbulbBase as MandelbulbBase };

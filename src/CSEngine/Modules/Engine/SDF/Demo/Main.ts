@@ -15,11 +15,11 @@ import {
 	CreateAabb,
 	CreateMeshWorker,
 	Expanded as Grown,
-	FormulaBase,
+	CSSdfFormulaBase,
 	CSDenseSdfGrid,
 	CSSdfEditList,
 	FindStandingPlace,
-	GroundPlane,
+	CSSdfGroundPlane,
 	CSSdfBakedLayer,
 	CSSdfDynamicEdits,
 	CSSdfField,
@@ -174,7 +174,7 @@ async function Start(): Promise<void> {
 	}
 	const field = new CSSdfField(
 		edits,
-		preset.Ground === null ? null : new GroundPlane( preset.Ground, 0 ),
+		preset.Ground === null ? null : new CSSdfGroundPlane( preset.Ground, 0 ),
 	);
 	const world = new CSSdfWorld( preset.Base
 		? new CSSdfSparseLayer( preset.Base, preset.BakeSpacing ?? 0.1 )
@@ -320,7 +320,7 @@ async function Start(): Promise<void> {
 	const under = world.Base instanceof CSSdfSparseLayer
 		? world.Base.Under
 		: null;
-	const formula = !meshTier && under instanceof FormulaBase;
+	const formula = !meshTier && under instanceof CSSdfFormulaBase;
 
 	// ?bricks=1: the world in bricks (sdf-design.md 5)
 	const bricks = !meshTier && !formula && params.get( "bricks" ) === "1";

@@ -7,7 +7,7 @@ import { CSSdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { CSDenseSdfGrid } from "../Bricks/DenseGrid";
 import { CSSdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfEditList } from "../Edits/EditList";
-import { GroundPlane } from "../Field/BaseLayers";
+import { CSSdfGroundPlane } from "../Field/BaseLayers";
 import { CSSdfField } from "../Field/SdfField";
 import { FindStandingPlace } from "../Field/Standing";
 import type { ChunkJob, MeshChunksUpdate, SdfChunk } from "../Mesh/MeshChunks";
@@ -423,7 +423,7 @@ export class CSSdfWorkerHost {
 				edits,
 				bake.Ground === undefined || bake.Ground === null
 					? null
-					: new GroundPlane( bake.Ground ),
+					: new CSSdfGroundPlane( bake.Ground ),
 			),
 			{ Bounds: CreateAabb( ...bake.Bounds ), Spacing: bake.Spacing },
 		);

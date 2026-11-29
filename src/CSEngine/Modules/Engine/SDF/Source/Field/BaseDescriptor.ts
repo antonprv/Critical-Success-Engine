@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	GroundPlane,
-	NoiseTerrain,
+	CSSdfGroundPlane,
+	CSSdfNoiseTerrain,
 	type NoiseTerrainOptions,
 	type SdfBaseLayer,
 } from "./BaseLayers";
-import { MandelbulbBase, type MandelbulbOptions } from "./Fractal";
-import { FormulaBase, type FormulaBaseOptions } from "./Formula/FormulaBase";
+import { CSSdfMandelbulbBase, type MandelbulbOptions } from "./Fractal";
+import { CSSdfFormulaBase, type FormulaBaseOptions } from "./Formula/FormulaBase";
 import { InvertedMandelbrotFormula } from "./Formula/FormulaPresets";
 
 /**
@@ -25,16 +25,16 @@ export type SdfBaseDescriptor =
 export function CreateBaseLayer( descriptor: SdfBaseDescriptor ): SdfBaseLayer {
 	switch ( descriptor.Kind ) {
 		case "Ground":
-			return new GroundPlane(
+			return new CSSdfGroundPlane(
 				descriptor.Height ?? 0,
 				descriptor.MaterialId ?? 0,
 			);
 		case "Noise":
-			return new NoiseTerrain( descriptor.Options );
+			return new CSSdfNoiseTerrain( descriptor.Options );
 		case "Mandelbulb":
-			return new MandelbulbBase( descriptor.Options );
+			return new CSSdfMandelbulbBase( descriptor.Options );
 		case "Formula":
-			return new FormulaBase( descriptor.Options );
+			return new CSSdfFormulaBase( descriptor.Options );
 	}
 }
 

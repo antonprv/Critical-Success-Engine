@@ -39,7 +39,7 @@ export interface FormulaBaseOptions {
  * rays) and to GLSL for the GPU (Glsl, ParamValues, FrameValues: the same
  * field on both). Throws a FormulaError with the place of what is wrong.
  */
-export class FormulaBase implements SdfBaseLayer {
+export class CSSdfFormulaBase implements SdfBaseLayer {
 	public readonly Program: FormulaProgram;
 
 	public readonly Frame: FractalFrame;
@@ -122,3 +122,6 @@ function ResolveParams(
 	}
 	return params;
 }
+
+/** @deprecated Use CSSdfFormulaBase. */
+export { CSSdfFormulaBase as FormulaBase };
