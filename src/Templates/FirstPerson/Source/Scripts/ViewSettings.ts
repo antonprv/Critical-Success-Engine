@@ -9,13 +9,13 @@ import { Component } from "@cse/core/Engine/Core/Component";
 import {
 	IDataAssets, ISettingsSubsystem,
 } from "@cse/core/Engine/DI/Contracts";
-import { FirstPersonView } from "../Data/FirstPersonView";
+import { CSFirstPersonView } from "../Data/FirstPersonView";
 
 /**
  * The First Person game's own setting: the field of view of the camera it sits
- * on (its numbers: FirstPersonView).
+ * on (its numbers: CSFirstPersonView).
  */
-export class ViewSettings extends Component {
+export class CViewSettings extends Component {
 	@Inject( IDataAssets ) private readonly _data!: IDataAssets;
 
 	@Inject(
@@ -24,7 +24,7 @@ export class ViewSettings extends Component {
 
 	public override Awake(): void {
 		const view = this._data.GetOrDefault(
-			FirstPersonView,
+			CSFirstPersonView,
 			"FirstPersonView",
 		);
 		this._settings.Declare(
@@ -49,3 +49,6 @@ export class ViewSettings extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CViewSettings. */
+export { CViewSettings as ViewSettings };

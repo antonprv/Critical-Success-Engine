@@ -18,7 +18,7 @@ const HudId = "FirstPersonHud";
  * document's business. SetVariable sends only changes: setting it every frame
  * is cheap.
  */
-export class FpsHud extends Component {
+export class CFpsHud extends Component {
 	/** The entity whose Shooter is counted. */
 	public ShooterName = "Player";
 
@@ -45,3 +45,6 @@ export class FpsHud extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CFpsHud. */
+export { CFpsHud as FpsHud };

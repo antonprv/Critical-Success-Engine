@@ -5,16 +5,16 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { CSGameInstaller } from "./GameInstaller";
-import { FpsHud } from "./Scripts/FpsHud";
-import { ViewSettings } from "./Scripts/ViewSettings";
+import { CFpsHud } from "./Scripts/FpsHud";
+import { CViewSettings } from "./Scripts/ViewSettings";
 
 export default class FirstPersonGameModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "FpsHud", FpsHud );
-		engine.Scenes.RegisterMapComponent( "ViewSettings", ViewSettings );
+		engine.Scenes.RegisterMapComponent( "FpsHud", CFpsHud );
+		engine.Scenes.RegisterMapComponent( "ViewSettings", CViewSettings );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new CSGameInstaller() );
 	}
