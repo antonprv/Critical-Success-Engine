@@ -14,7 +14,7 @@ import { ShapeDistance } from "./Shapes";
 import { CSSdfProgram } from "./SdfProgram";
 
 /** Where a ray met the surface. */
-export interface SdfHit {
+export interface FSdfHit {
 	/** Distance along the ray (in units of its direction). */
 	T: number;
 	Position: [ number, number, number ];
@@ -174,7 +174,7 @@ export class CSSdfField {
 		dir: Readonly<[ number, number, number ]>,
 		tMax: number,
 		epsilon = 1e-3,
-	): SdfHit | null {
+	): FSdfHit | null {
 		const length = FMath.Length3( dir[0], dir[1], dir[2] );
 
 		if ( length === 0 ) {
@@ -244,3 +244,6 @@ export function EditDistance(
 
 /** @deprecated Use CSSdfField. */
 export { CSSdfField as SdfField };
+
+/** @deprecated Use FSdfHit. */
+export type SdfHit = FSdfHit;

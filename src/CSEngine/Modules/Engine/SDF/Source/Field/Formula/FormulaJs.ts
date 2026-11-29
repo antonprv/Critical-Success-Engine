@@ -2,13 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	FormulaExpr,
-	FormulaProgram,
-	FormulaStmt,
+	FSdfFormulaExpr,
+	FSdfFormulaProgram,
+	FSdfFormulaStmt,
 } from "./FormulaLanguage";
 
 /** How the frame places a formula's fractal (FormulaFrame in JS and GLSL). */
-export interface FractalFrameOptions {
+export interface FSdfFractalFrameOptions {
 	/** Iterations at most. Default 12. */
 	Iterations?: number;
 	/** Where an orbit counts as escaped (|z|). Default 4. */
@@ -27,7 +27,7 @@ export interface FractalFrameOptions {
 }
 
 /** The frame's settings with every default filled in. */
-export interface FractalFrame {
+export interface FSdfFractalFrame {
 	Iterations: number;
 	Bailout: number;
 	Invert: number;
@@ -38,7 +38,7 @@ export interface FractalFrame {
 	Materials: readonly [ number, number ];
 }
 
-export function FrameOf( options: FractalFrameOptions = {} ): FractalFrame {
+export function FrameOf( options: FSdfFractalFrameOptions = {} ): FSdfFractalFrame {
 	return {
 		Iterations: options.Iterations ?? 12,
 		Bailout: options.Bailout ?? 4,
@@ -55,7 +55,7 @@ export function FrameOf( options: FractalFrameOptions = {} ): FractalFrame {
  * The field a formula compiles to on the CPU: the distance at a world point
  * for a detail (ISdfBaseLayer.Distance), the orbit trap's fade in out[0].
  */
-export type FormulaField = (
+export type ISdfFormulaField = (
 	x: number,
 	y: number,
 	z: number,
@@ -64,7 +64,7 @@ export type FormulaField = (
 ) => number;
 
 /** A float's code, or a vec3's three. */
-type Value = string | [ string, string, string ];
+type FSdfFormulaCodeValue = string | [ string, string, string ];
 
 /** Whether code is a name or a literal (cheap to repeat). */
 const Simple = /^(?:[A-Za-z_$][\w$]*|-?\d+(?:\.\d*)?(?:e[+-]?\d+)?)$/;
@@ -75,10 +75,10 @@ const Simple = /^(?:[A-Za-z_$][\w$]*|-?\d+(?:\.\d*)?(?:e[+-]?\d+)?)$/;
  * parameters and the frame are constants in the code.
  */
 export function CompileFormulaJs(
-	program: FormulaProgram,
+	program: FSdfFormulaProgram,
 	params: ReadonlyMap<string, readonly number[]>,
-	frame: FractalFrame,
-): FormulaField {
+	frame: FSdfFractalFrame,
+): ISdfFormulaField {
 	return new Function(
 		"X",
 		"Y",
@@ -86,17 +86,17 @@ export function CompileFormulaJs(
 		"detail",
 		"out",
 		FormulaJsSource( program, params, frame ),
-	) as FormulaField;
+	) as ISdfFormulaField;
 }
 
 /** The body of CompileFormulaJs's function (for tests and debugging). */
 export function FormulaJsSource(
-	program: FormulaProgram,
+	program: FSdfFormulaProgram,
 	params: ReadonlyMap<string, readonly number[]>,
-	frame: FractalFrame,
+	frame: FSdfFractalFrame,
 ): string {
 	const emit = new CSSdfJsEmitter( params );
-	const Body = ( statements: FormulaStmt[] ): string => {
+	const Body = ( statements: FSdfFormulaStmt[] ): string => {
 		const lines: string[] = [];
 
 		emit.Statements( statements, lines );
@@ -175,7 +175,7 @@ class CSSdfJsEmitter {
 	) {
 	}
 
-	public Statements( statements: FormulaStmt[], out: string[] ): void {
+	public Statements( statements: FSdfFormulaStmt[], out: string[] ): void {
 		const outer = this._out;
 
 		this._out = out;
@@ -185,7 +185,7 @@ class CSSdfJsEmitter {
 		this._out = outer;
 	}
 
-	private StatementInternal( statement: FormulaStmt ): void {
+	private StatementInternal( statement: FSdfFormulaStmt ): void {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				if ( statement.Type === "float" ) {
@@ -234,7 +234,7 @@ class CSSdfJsEmitter {
 	}
 
 	private AssignInternal(
-		statement: Extract<FormulaStmt, { Kind: "Assign"; }>,
+		statement: Extract<FSdfFormulaStmt, { Kind: "Assign"; }>,
 	): void {
 		const value = this.ExprInternal( statement.Value );
 		const op = statement.Op === "=" ? "" : statement.Op[0]!;
@@ -268,7 +268,7 @@ class CSSdfJsEmitter {
 		}
 	}
 
-	private ExprInternal( expr: FormulaExpr ): Value {
+	private ExprInternal( expr: FSdfFormulaExpr ): FSdfFormulaCodeValue {
 		switch ( expr.Kind ) {
 			case "Number":
 				return Literal( expr.Value );
@@ -296,7 +296,7 @@ class CSSdfJsEmitter {
 		}
 	}
 
-	private BinaryInternal( expr: Extract<FormulaExpr, { Kind: "Binary"; }> ): Value {
+	private BinaryInternal( expr: Extract<FSdfFormulaExpr, { Kind: "Binary"; }> ): FSdfFormulaCodeValue {
 		const left = this.ExprInternal( expr.Left );
 		const right = this.ExprInternal( expr.Right );
 		const op = expr.Op === "=="
@@ -317,11 +317,11 @@ class CSSdfJsEmitter {
 		) );
 	}
 
-	private CallInternal( expr: Extract<FormulaExpr, { Kind: "Call"; }> ): Value {
+	private CallInternal( expr: Extract<FSdfFormulaExpr, { Kind: "Call"; }> ): FSdfFormulaCodeValue {
 		const args = expr.Args.map( ( arg ) => this.ExprInternal( arg ) );
 		const vec = args.some( ( arg ) => typeof arg !== "string" );
 		// a function per component, any float argument spread
-		const Each = ( fn: ( ...parts: string[] ) => string ): Value => {
+		const Each = ( fn: ( ...parts: string[] ) => string ): FSdfFormulaCodeValue => {
 			if ( !vec ) {
 				return fn( ...args as string[] );
 			}
@@ -332,7 +332,7 @@ class CSSdfJsEmitter {
 				( k ) => fn( ...spread.map( ( arg ) => arg[k]! ) ),
 			) );
 		};
-		const Math1 = ( name: string ): Value => Each(
+		const Math1 = ( name: string ): FSdfFormulaCodeValue => Each(
 			( a ) => `Math.${ name }( ${ a } )`,
 		);
 
@@ -439,7 +439,7 @@ class CSSdfJsEmitter {
 	}
 
 	/** A name's code: a parameter's value, or the variable. */
-	private NameInternal( name: string, type: string ): Value {
+	private NameInternal( name: string, type: string ): FSdfFormulaCodeValue {
 		const param = this._params.get( name );
 
 		if ( param ) {
@@ -457,7 +457,7 @@ class CSSdfJsEmitter {
 	}
 
 	/** A float spread to three (held: computed once), a vec3 as it is. */
-	private SpreadInternal( value: Value ): [ string, string, string ] {
+	private SpreadInternal( value: FSdfFormulaCodeValue ): [ string, string, string ] {
 		if ( typeof value !== "string" ) {
 			return value;
 		}
@@ -495,3 +495,12 @@ class CSSdfJsEmitter {
 function VarName( name: string, component: number ): string {
 	return `v_${ name }$${ "xyz"[component] }`;
 }
+
+/** @deprecated Use FSdfFractalFrameOptions. */
+export type FractalFrameOptions = FSdfFractalFrameOptions;
+
+/** @deprecated Use FSdfFractalFrame. */
+export type FractalFrame = FSdfFractalFrame;
+
+/** @deprecated Use ISdfFormulaField. */
+export type FormulaField = ISdfFormulaField;

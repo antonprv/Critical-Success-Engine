@@ -7,7 +7,7 @@ import { ALL_LAYERS } from "../Edits/SdfEdit";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** A field of splat grass, as a scene asks for it. */
-export interface SdfGrassOptions {
+export interface FSdfGrassOptions {
 	/** Horizontal bounds: XY for Blender volumes, XZ for legacy volumes. */
 	Bounds: [ number, number, number, number ];
 	/** Blades per square metre. Default 8. */
@@ -45,7 +45,7 @@ export interface SdfGrassOptions {
 }
 
 /** The surface found under a point: height, material pair, layer. */
-export interface GroundSample {
+export interface FSdfGroundSample {
 	/** Surface height along the volume's up axis. */
 	Height: number;
 	/** Legacy alias for Height. */
@@ -110,7 +110,7 @@ export class CSSdfGrassField {
 
 	private _blender = false;
 
-	public constructor( options: SdfGrassOptions ) {
+	public constructor( options: FSdfGrassOptions ) {
 		this.Bounds = [ ...options.Bounds ];
 		this.Density = options.Density ?? 8;
 		this.Height = options.Height ?? 0.35;
@@ -319,7 +319,7 @@ export function SurfaceAt(
 	volume: SdfVolumeData,
 	x: number,
 	z: number,
-): GroundSample | null {
+): FSdfGroundSample | null {
 	const nx = volume.Resolution[0];
 	const upAxis = volume.Basis === "blender" ? 2 : 1;
 	const horizontalAxis = upAxis === 2 ? 1 : 2;
@@ -377,3 +377,9 @@ function Hash( i: number, j: number, seed: number ): number {
 
 /** @deprecated Use CSSdfGrassField. */
 export { CSSdfGrassField as GrassField };
+
+/** @deprecated Use FSdfGrassOptions. */
+export type SdfGrassOptions = FSdfGrassOptions;
+
+/** @deprecated Use FSdfGroundSample. */
+export type GroundSample = FSdfGroundSample;

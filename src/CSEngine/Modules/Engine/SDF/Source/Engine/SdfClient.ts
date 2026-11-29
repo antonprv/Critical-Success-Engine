@@ -11,8 +11,8 @@ import {
 } from "../Edits/SdfDynamicEdits";
 import type { FSdfEdit, FSdfEditInit } from "../Edits/SdfEdit";
 import { SplatEdit, type FSdfSplatInit } from "../Edits/SdfSplat";
-import type { SdfHit } from "../Field/SdfField";
-import type { StandingOptions, StandingPlace } from "../Field/Standing";
+import type { FSdfHit } from "../Field/SdfField";
+import type { FSdfStandingOptions, FSdfStandingPlace } from "../Field/Standing";
 import { FoldExcess } from "../World/SdfWorld";
 import { PackAppliedDynamic, CSSdfDynamicHistory } from "./SdfDynamicHistory";
 import type {
@@ -307,13 +307,13 @@ export class CSSdfClient {
 		origin: [ number, number, number ],
 		dir: [ number, number, number ],
 		tMax: number,
-	): Promise<SdfHit | null> {
+	): Promise<FSdfHit | null> {
 		return this.AskInternal( {
 			Kind: "raycast",
 			Origin: origin,
 			Dir: dir,
 			TMax: tMax,
-		} ) as Promise<SdfHit | null>;
+		} ) as Promise<FSdfHit | null>;
 	}
 
 	/** The world's distance and material at a point (null: no world). */
@@ -331,13 +331,13 @@ export class CSSdfClient {
 	 */
 	public FindStandingPlace(
 		near: [ number, number, number ],
-		options: StandingOptions = {},
-	): Promise<StandingPlace | null> {
+		options: FSdfStandingOptions = {},
+	): Promise<FSdfStandingPlace | null> {
 		return this.AskInternal( {
 			Kind: "standing",
 			Near: near,
 			Options: options,
-		} ) as Promise<StandingPlace | null>;
+		} ) as Promise<FSdfStandingPlace | null>;
 	}
 
 	/**

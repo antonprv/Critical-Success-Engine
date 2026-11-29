@@ -4,25 +4,25 @@
 import {
 	CSSdfGroundPlane,
 	CSSdfNoiseTerrain,
-	type NoiseTerrainOptions,
+	type FSdfNoiseTerrainOptions,
 	type ISdfBaseLayer,
 } from "./BaseLayers";
-import { CSSdfMandelbulbBase, type MandelbulbOptions } from "./Fractal";
-import { CSSdfFormulaBase, type FormulaBaseOptions } from "./Formula/FormulaBase";
+import { CSSdfMandelbulbBase, type FSdfMandelbulbOptions } from "./Fractal";
+import { CSSdfFormulaBase, type FSdfFormulaBaseOptions } from "./Formula/FormulaBase";
 import { InvertedMandelbrotFormula } from "./Formula/FormulaPresets";
 
 /**
  * An analytic base as data: what a worker, a save or a scene file carries
  * to build the same base again (CreateBaseLayer).
  */
-export type SdfBaseDescriptor =
+export type FSdfBaseDescriptor =
 	| { Kind: "Ground"; Height?: number; MaterialId?: number; }
-	| { Kind: "Noise"; Options?: NoiseTerrainOptions; }
-	| { Kind: "Mandelbulb"; Options?: MandelbulbOptions; }
-	| { Kind: "Formula"; Options: FormulaBaseOptions; };
+	| { Kind: "Noise"; Options?: FSdfNoiseTerrainOptions; }
+	| { Kind: "Mandelbulb"; Options?: FSdfMandelbulbOptions; }
+	| { Kind: "Formula"; Options: FSdfFormulaBaseOptions; };
 
 /** The base a descriptor stands for. */
-export function CreateBaseLayer( descriptor: SdfBaseDescriptor ): ISdfBaseLayer {
+export function CreateBaseLayer( descriptor: FSdfBaseDescriptor ): ISdfBaseLayer {
 	switch ( descriptor.Kind ) {
 		case "Ground":
 			return new CSSdfGroundPlane(
@@ -45,7 +45,7 @@ export function CreateBaseLayer( descriptor: SdfBaseDescriptor ): ISdfBaseLayer 
  * spiral tunnels leading off. `scale`: world units per fractal unit (the
  * cave is about 1.4 of them across to the nearest wall).
  */
-export function InvertedMandelbulb( scale = 20 ): SdfBaseDescriptor {
+export function InvertedMandelbulb( scale = 20 ): FSdfBaseDescriptor {
 	return {
 		Kind: "Mandelbulb",
 		Options: {
@@ -65,6 +65,9 @@ export function InvertedMandelbulb( scale = 20 ): SdfBaseDescriptor {
  * fractal templates and the formula editor - one source for the CPU and the
  * GPU.
  */
-export function InvertedMandelbrot( scale = 20 ): SdfBaseDescriptor {
+export function InvertedMandelbrot( scale = 20 ): FSdfBaseDescriptor {
 	return { Kind: "Formula", Options: InvertedMandelbrotFormula( scale ) };
 }
+
+/** @deprecated Use FSdfBaseDescriptor. */
+export type SdfBaseDescriptor = FSdfBaseDescriptor;

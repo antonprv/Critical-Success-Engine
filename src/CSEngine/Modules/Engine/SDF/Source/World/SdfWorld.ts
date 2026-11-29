@@ -15,16 +15,16 @@ import { CSSdfField } from "../Field/SdfField";
  * A base old edits fold into: the editor's bake over a box, or a sparse
  * layer over an analytic base (a fractal: no bounds).
  */
-export type SdfFoldBase = CSSdfBakedLayer | CSSdfSparseLayer;
+export type ISdfFoldBase = CSSdfBakedLayer | CSSdfSparseLayer;
 
 /** A base read back from its saved form, whichever kind it is. */
-export function DeserializeBase( buffer: ArrayBuffer ): SdfFoldBase {
+export function DeserializeBase( buffer: ArrayBuffer ): ISdfFoldBase {
 	return new DataView( buffer ).getUint32( 0, true ) === BAKED_MAGIC
 		? CSSdfBakedLayer.Deserialize( buffer )
 		: CSSdfSparseLayer.Deserialize( buffer );
 }
 
-export interface SdfWorldOptions {
+export interface FSdfWorldOptions {
 	/**
 	 * Edits kept as edits; past that the oldest ones are folded into the
 	 * base. Default 32.
@@ -53,8 +53,8 @@ export class CSSdfWorld {
 	 * @param Edits The recent edits to start with (by default none).
 	 */
 	public constructor(
-		public readonly Base: SdfFoldBase,
-		options: SdfWorldOptions = {},
+		public readonly Base: ISdfFoldBase,
+		options: FSdfWorldOptions = {},
 		public readonly Edits = new CSSdfEditList(),
 	) {
 		this.MaxEdits = options.MaxEdits ?? 32;
@@ -68,7 +68,7 @@ export class CSSdfWorld {
 	 */
 	public static FromBase(
 		base: ArrayBuffer,
-		options: SdfWorldOptions = {},
+		options: FSdfWorldOptions = {},
 		edits: ArrayBuffer | null = null,
 	): CSSdfWorld {
 		return new CSSdfWorld(
@@ -119,3 +119,9 @@ export function FoldExcess( edits: CSSdfEditList, max: number ): number {
 
 /** @deprecated Use CSSdfWorld. */
 export { CSSdfWorld as SdfWorld };
+
+/** @deprecated Use ISdfFoldBase. */
+export type SdfFoldBase = ISdfFoldBase;
+
+/** @deprecated Use FSdfWorldOptions. */
+export type SdfWorldOptions = FSdfWorldOptions;

@@ -11,10 +11,10 @@ import {
 	ESdfOp,
 	ESdfShape,
 	type FSdfAabb,
-	type SdfBaseDescriptor,
+	type FSdfBaseDescriptor,
 	type FSdfDynamicInit,
 	type FSdfEditInit,
-	type SdfGrassOptions,
+	type FSdfGrassOptions,
 } from "../Source/Index";
 
 const params = new URLSearchParams( location.search );
@@ -42,7 +42,7 @@ export interface Preset {
 	/** Where the mesh tier meshes. */
 	Focus: [ number, number, number ];
 	/** Splat grass, balls rolling over it, a thrower of splats. */
-	Grass?: SdfGrassOptions;
+	Grass?: FSdfGrassOptions;
 	Balls?: number;
 	SplatsFrom?: [ number, number, number ];
 	/** The splats thrown carve (craters, holes) instead of sticking. */
@@ -59,7 +59,7 @@ export interface Preset {
 	 * An analytic base without bounds (a fractal) instead of the baked
 	 * edits: old edits fold into a sparse layer over it.
 	 */
-	Base?: SdfBaseDescriptor;
+	Base?: FSdfBaseDescriptor;
 }
 
 export const Presets: Record<string, Preset> = {

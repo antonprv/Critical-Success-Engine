@@ -16,7 +16,7 @@ import {
 	CSSdfMeshWorkers,
 	type ISdfMeshWorkerPort,
 } from "../Workers/SdfMeshWorkers";
-import { CSSdfWorld, type SdfFoldBase } from "../World/SdfWorld";
+import { CSSdfWorld, type ISdfFoldBase } from "../World/SdfWorld";
 import type {
 	FromSdfWorker,
 	PhysicsToSdf,
@@ -271,7 +271,7 @@ export class CSSdfWorkerHost {
 			return;
 		}
 
-		let base: SdfFoldBase;
+		let base: ISdfFoldBase;
 
 		try {
 			base = await this.BaseInternal( scene );
@@ -399,7 +399,7 @@ export class CSSdfWorkerHost {
 		}, [ part.Data.buffer as ArrayBuffer ] );
 	}
 
-	private async BaseInternal( scene: SdfSceneDescriptor ): Promise<SdfFoldBase> {
+	private async BaseInternal( scene: SdfSceneDescriptor ): Promise<ISdfFoldBase> {
 		if ( "Analytic" in scene.Base ) {
 			return new CSSdfSparseLayer(
 				scene.Base.Analytic,

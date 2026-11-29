@@ -1,11 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FractalFrame } from "./FormulaJs";
+import type { FSdfFractalFrame } from "./FormulaJs";
 import type {
-	FormulaExpr,
-	FormulaProgram,
-	FormulaStmt,
+	FSdfFormulaExpr,
+	FSdfFormulaProgram,
+	FSdfFormulaStmt,
 } from "./FormulaLanguage";
 
 /** Floats the parameters may take at most (sdfFormulaParams). */
@@ -19,7 +19,7 @@ export const FORMULA_MAX_ITERATIONS = 64;
  * formula declares them.
  */
 export function FormulaParamSlots(
-	program: FormulaProgram,
+	program: FSdfFormulaProgram,
 ): Map<string, number> {
 	const slots = new Map<string, number>();
 	let at = 0;
@@ -39,7 +39,7 @@ export function FormulaParamSlots(
 
 /** The parameters' values as sdfFormulaParams holds them. */
 export function FormulaParamValues(
-	program: FormulaProgram,
+	program: FSdfFormulaProgram,
 	params: ReadonlyMap<string, readonly number[]>,
 ): Float32Array {
 	const values = new Float32Array( FORMULA_PARAM_FLOATS );
@@ -56,7 +56,7 @@ export function FormulaParamValues(
  * and scale; inversion's radius^2, R^2 / bailout, bailout, iterations;
  * thickness, distance scale, the materials.
  */
-export function FormulaFrameValues( frame: FractalFrame ): Float32Array {
+export function FormulaFrameValues( frame: FSdfFractalFrame ): Float32Array {
 	const r2 = frame.Invert * frame.Invert;
 
 	return Float32Array.of(
@@ -78,7 +78,7 @@ export function FormulaFrameValues( frame: FractalFrame ): Float32Array {
  * parameters and the frame are uniforms - `sdfFormulaParams[32]` and
  * `sdfFormulaFrame[3]` - so changing a value recompiles nothing.
  */
-export function FormulaGlsl( program: FormulaProgram ): string {
+export function FormulaGlsl( program: FSdfFormulaProgram ): string {
 	const slots = FormulaParamSlots( program );
 	const emit = new CSSdfGlslEmitter();
 	const params = program.Params.map( ( param ) => {
@@ -176,12 +176,12 @@ function Float( value: number ): string {
 }
 
 class CSSdfGlslEmitter {
-	public Block( statements: FormulaStmt[] ): string {
+	public Block( statements: FSdfFormulaStmt[] ): string {
 		return statements.map( ( statement ) => this.StatementInternal( statement ) )
 			.join( "\n" );
 	}
 
-	private StatementInternal( statement: FormulaStmt ): string {
+	private StatementInternal( statement: FSdfFormulaStmt ): string {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				const zero = statement.Type === "vec3" ? "vec3( 0.0 )" : "0.0";
@@ -210,7 +210,7 @@ class CSSdfGlslEmitter {
 		}
 	}
 
-	private ExprInternal( expr: FormulaExpr ): string {
+	private ExprInternal( expr: FSdfFormulaExpr ): string {
 		switch ( expr.Kind ) {
 			case "Number":
 				return Float( expr.Value );

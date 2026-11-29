@@ -4,7 +4,7 @@
 import type { ISdfBaseLayer } from "./BaseLayers";
 
 /** A Mandelbulb as the world's base (CSSdfMandelbulbBase). */
-export interface MandelbulbOptions {
+export interface FSdfMandelbulbOptions {
 	/** The power of the triplex map (8: the classic bulb). Default 8. */
 	Power?: number;
 	/** Iterations at most. Default 10. */
@@ -88,7 +88,7 @@ export class CSSdfMandelbulbBase implements ISdfBaseLayer {
 
 	public MaterialMix = 0;
 
-	public constructor( options: MandelbulbOptions = {} ) {
+	public constructor( options: FSdfMandelbulbOptions = {} ) {
 		this.Power = options.Power ?? 8;
 		this.Iterations = options.Iterations ?? 10;
 		this.Bailout = options.Bailout ?? 4;
@@ -221,3 +221,6 @@ export class CSSdfMandelbulbBase implements ISdfBaseLayer {
 
 /** @deprecated Use CSSdfMandelbulbBase. */
 export { CSSdfMandelbulbBase as MandelbulbBase };
+
+/** @deprecated Use FSdfMandelbulbOptions. */
+export type MandelbulbOptions = FSdfMandelbulbOptions;

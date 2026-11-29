@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FSdfEditInit } from "../Edits/SdfEdit";
-import type { SdfBaseDescriptor } from "../Field/BaseDescriptor";
-import type { StandingOptions, StandingPlace } from "../Field/Standing";
-import type { SdfHit } from "../Field/SdfField";
+import type { FSdfBaseDescriptor } from "../Field/BaseDescriptor";
+import type { FSdfStandingOptions, FSdfStandingPlace } from "../Field/Standing";
+import type { FSdfHit } from "../Field/SdfField";
 import type { FSdfChunk } from "../Mesh/MeshChunks";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
-import type { SdfGrassOptions } from "../Splats/GrassField";
+import type { FSdfGrassOptions } from "../Splats/GrassField";
 import type { FSdfAabb } from "../Spatial/Aabb";
 
 /** One bounded visual waiting for its permanent edit's render revision. */
@@ -46,7 +46,7 @@ export interface SdfSceneDescriptor {
 	Base:
 		| { Url: string; }
 		| { Bake: SdfBakeSource; }
-		| { Analytic: SdfBaseDescriptor; Spacing?: number; };
+		| { Analytic: FSdfBaseDescriptor; Spacing?: number; };
 	/**
 	 * The box the renderer's volume covers with an analytic base (it has
 	 * no box of its own): min x, y, z, max x, y, z. Default 64 m around
@@ -71,7 +71,7 @@ export interface SdfSceneDescriptor {
 	 * place to stand near Start is found as the scene loads, meshed first,
 	 * and told to the game (CSSdfClient.Start).
 	 */
-	StartOnSurface?: StandingOptions | true;
+	StartOnSurface?: FSdfStandingOptions | true;
 	/** Mesh tier: cell size (default 0.25), cells per chunk (16), radius. */
 	CellSize?: number;
 	ChunkCells?: number;
@@ -101,13 +101,13 @@ export interface SdfSceneDescriptor {
 	 */
 	VolumeTexels?: number;
 	/** Splat grass over the world's surface (needs the volume). */
-	Grass?: SdfGrassOptions;
+	Grass?: FSdfGrassOptions;
 }
 
 /** How the renderer shows a scene's SDF world (null: there is none). */
 export interface SdfRenderSettings {
 	Shadows: boolean;
-	Grass?: SdfGrassOptions;
+	Grass?: FSdfGrassOptions;
 	/** First mesh LOD drawn as splats (0: the whole formula surface). */
 	PointLevel?: number;
 }
@@ -123,7 +123,7 @@ export type SdfQuery =
 	| {
 		Kind: "standing";
 		Near: [ number, number, number ];
-		Options: StandingOptions;
+		Options: FSdfStandingOptions;
 	};
 
 export interface SdfDistanceResult {
@@ -132,9 +132,9 @@ export interface SdfDistanceResult {
 }
 
 export type SdfQueryResult =
-	| SdfHit
+	| FSdfHit
 	| SdfDistanceResult
-	| StandingPlace
+	| FSdfStandingPlace
 	| null;
 
 /** GameLogic -> SDF worker. */

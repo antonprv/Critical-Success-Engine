@@ -7,7 +7,7 @@ export interface ISdfDistanceSource {
 }
 
 /** What a place to stand must offer (FindStandingPlace). */
-export interface StandingOptions {
+export interface FSdfStandingOptions {
 	/** How far from the given point to look. Default 20. */
 	Radius?: number;
 	/** Room above the floor (a body's height). Default 2. */
@@ -21,7 +21,7 @@ export interface StandingOptions {
 }
 
 /** A floor to stand on: the point under the feet and its normal. */
-export interface StandingPlace {
+export interface FSdfStandingPlace {
 	Position: [ number, number, number ];
 	Normal: [ number, number, number ];
 }
@@ -39,8 +39,8 @@ const Golden = Math.PI * ( 3 - Math.sqrt( 5 ) );
 export function FindStandingPlace(
 	field: ISdfDistanceSource,
 	near: readonly [ number, number, number ],
-	options: StandingOptions = {},
-): StandingPlace | null {
+	options: FSdfStandingOptions = {},
+): FSdfStandingPlace | null {
 	const radius = options.Radius ?? 20;
 	const height = options.Height ?? 2;
 	const clearance = options.Clearance ?? 0.4;
@@ -149,3 +149,9 @@ function Room(
 
 /** @deprecated Use ISdfDistanceSource. */
 export type SdfDistanceSource = ISdfDistanceSource;
+
+/** @deprecated Use FSdfStandingOptions. */
+export type StandingOptions = FSdfStandingOptions;
+
+/** @deprecated Use FSdfStandingPlace. */
+export type StandingPlace = FSdfStandingPlace;

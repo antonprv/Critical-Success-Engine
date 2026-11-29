@@ -6,7 +6,7 @@ import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import {
 	CreateBaseLayer,
-	type SdfBaseDescriptor,
+	type FSdfBaseDescriptor,
 } from "../Field/BaseDescriptor";
 import { CSSdfProgram } from "../Field/SdfProgram";
 import type { FSdfAabb } from "../Spatial/Aabb";
@@ -68,7 +68,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 	private readonly _cells = new Map<number, SparseCell>();
 
 	public constructor(
-		public readonly Descriptor: SdfBaseDescriptor,
+		public readonly Descriptor: FSdfBaseDescriptor,
 		/** Sample spacing of the folded cells (a cell is 8 of them). */
 		public readonly Spacing: number,
 	) {
@@ -268,7 +268,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 		const length = view.getUint32( 12, true );
 		const descriptor = JSON.parse( new TextDecoder().decode(
 			new Uint8Array( buffer, 24, length ),
-		) ) as SdfBaseDescriptor;
+		) ) as FSdfBaseDescriptor;
 		const layer = new CSSdfSparseLayer(
 			descriptor,
 			view.getFloat64( 16, true ),

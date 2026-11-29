@@ -24,7 +24,7 @@
  */
 
 /** A place in the source, 1-based. */
-export interface FormulaPos {
+export interface FSdfFormulaPos {
 	Line: number;
 	Column: number;
 }
@@ -33,91 +33,91 @@ export interface FormulaPos {
 export class FormulaError extends Error {
 	public constructor(
 		message: string,
-		public readonly Pos: FormulaPos,
+		public readonly Pos: FSdfFormulaPos,
 	) {
 		super( `${ Pos.Line }:${ Pos.Column }: ${ message }` );
 		this.name = "FormulaError";
 	}
 }
 
-export type FormulaType = "float" | "vec3" | "bool";
+export type FSdfFormulaType = "float" | "vec3" | "bool";
 
-export type FormulaExpr =
-	| { Kind: "Number"; Value: number; Pos: FormulaPos; Type?: FormulaType; }
-	| { Kind: "Name"; Name: string; Pos: FormulaPos; Type?: FormulaType; }
+export type FSdfFormulaExpr =
+	| { Kind: "Number"; Value: number; Pos: FSdfFormulaPos; Type?: FSdfFormulaType; }
+	| { Kind: "Name"; Name: string; Pos: FSdfFormulaPos; Type?: FSdfFormulaType; }
 	| {
 		Kind: "Call";
 		Name: string;
-		Args: FormulaExpr[];
-		Pos: FormulaPos;
-		Type?: FormulaType;
+		Args: FSdfFormulaExpr[];
+		Pos: FSdfFormulaPos;
+		Type?: FSdfFormulaType;
 	}
 	| {
 		Kind: "Unary";
 		Op: "-" | "!";
-		Operand: FormulaExpr;
-		Pos: FormulaPos;
-		Type?: FormulaType;
+		Operand: FSdfFormulaExpr;
+		Pos: FSdfFormulaPos;
+		Type?: FSdfFormulaType;
 	}
 	| {
 		Kind: "Binary";
 		Op: string;
-		Left: FormulaExpr;
-		Right: FormulaExpr;
-		Pos: FormulaPos;
-		Type?: FormulaType;
+		Left: FSdfFormulaExpr;
+		Right: FSdfFormulaExpr;
+		Pos: FSdfFormulaPos;
+		Type?: FSdfFormulaType;
 	}
 	| {
 		Kind: "Member";
-		Object: FormulaExpr;
+		Object: FSdfFormulaExpr;
 		Component: 0 | 1 | 2;
-		Pos: FormulaPos;
-		Type?: FormulaType;
+		Pos: FSdfFormulaPos;
+		Type?: FSdfFormulaType;
 	};
 
-export type FormulaStmt =
+export type FSdfFormulaStmt =
 	| {
 		Kind: "Declare";
 		Type: "float" | "vec3";
 		Name: string;
-		Init: FormulaExpr | null;
-		Pos: FormulaPos;
+		Init: FSdfFormulaExpr | null;
+		Pos: FSdfFormulaPos;
 	}
 	| {
 		Kind: "Assign";
 		Name: string;
 		Component: 0 | 1 | 2 | null;
 		Op: "=" | "+=" | "-=" | "*=" | "/=";
-		Value: FormulaExpr;
-		Pos: FormulaPos;
+		Value: FSdfFormulaExpr;
+		Pos: FSdfFormulaPos;
 		/** The variable's type (set by the checker). */
 		Target?: "float" | "vec3";
 	}
 	| {
 		Kind: "If";
-		Condition: FormulaExpr;
-		Then: FormulaStmt[];
-		Else: FormulaStmt[] | null;
-		Pos: FormulaPos;
+		Condition: FSdfFormulaExpr;
+		Then: FSdfFormulaStmt[];
+		Else: FSdfFormulaStmt[] | null;
+		Pos: FSdfFormulaPos;
 	}
-	| { Kind: "Return"; Value: FormulaExpr; Pos: FormulaPos; };
+	| { Kind: "Return"; Value: FSdfFormulaExpr; Pos: FSdfFormulaPos; };
 
-export interface FormulaParam {
+export interface FSdfFormulaParam {
 	Name: string;
 	Type: "float" | "vec3";
 	/** One number, or three. */
 	Default: number[];
 	Min: number | null;
 	Max: number | null;
-	Pos: FormulaPos;
+	Pos: FSdfFormulaPos;
 }
 
 /** A parsed and checked formula. */
-export interface FormulaProgram {
-	Params: FormulaParam[];
-	Init: FormulaStmt[];
-	Iterate: FormulaStmt[];
-	Distance: FormulaStmt[] | null;
+export interface FSdfFormulaProgram {
+	Params: FSdfFormulaParam[];
+	Init: FSdfFormulaStmt[];
+	Iterate: FSdfFormulaStmt[];
+	Distance: FSdfFormulaStmt[] | null;
 }
 
 /** The orbit's state as the frame keeps it: name, type, writable. */
@@ -153,11 +153,11 @@ const Keywords = new Set( [
 	"vec3", "in",
 ] );
 
-interface Token {
+interface FSdfFormulaToken {
 	Kind: "number" | "name" | "symbol" | "end";
 	Text: string;
 	Value: number;
-	Pos: FormulaPos;
+	Pos: FSdfFormulaPos;
 }
 
 const Symbols = [
@@ -167,8 +167,8 @@ const Symbols = [
 ];
 
 /** Splits a formula into tokens; line and block comments are skipped. */
-function Lex( source: string ): Token[] {
-	const tokens: Token[] = [];
+function Lex( source: string ): FSdfFormulaToken[] {
+	const tokens: FSdfFormulaToken[] = [];
 	let at = 0;
 	let line = 1;
 	let column = 1;
@@ -252,11 +252,11 @@ function Lex( source: string ): Token[] {
 class CSSdfFormulaParser {
 	private _at = 0;
 
-	public constructor( private readonly _tokens: Token[] ) {
+	public constructor( private readonly _tokens: FSdfFormulaToken[] ) {
 	}
 
-	public Program(): FormulaProgram {
-		const program: FormulaProgram = {
+	public Program(): FSdfFormulaProgram {
+		const program: FSdfFormulaProgram = {
 			Params: [],
 			Init: [],
 			Iterate: [],
@@ -306,7 +306,7 @@ class CSSdfFormulaParser {
 		return program;
 	}
 
-	private ParamInternal(): FormulaParam {
+	private ParamInternal(): FSdfFormulaParam {
 		const type = this.TypeInternal();
 		const name = this.NameInternal();
 
@@ -343,8 +343,8 @@ class CSSdfFormulaParser {
 		};
 	}
 
-	private BlockInternal(): FormulaStmt[] {
-		const statements: FormulaStmt[] = [];
+	private BlockInternal(): FSdfFormulaStmt[] {
+		const statements: FSdfFormulaStmt[] = [];
 
 		this.ExpectInternal( "{" );
 		while ( !this.AcceptInternal( "}" ) ) {
@@ -353,7 +353,7 @@ class CSSdfFormulaParser {
 		return statements;
 	}
 
-	private StatementInternal(): FormulaStmt {
+	private StatementInternal(): FSdfFormulaStmt {
 		const token = this.PeekInternal();
 
 		if ( token.Text === "float" || token.Text === "vec3" ) {
@@ -378,7 +378,7 @@ class CSSdfFormulaParser {
 			this.ExpectInternal( ")" );
 
 			const then = this.BlockInternal();
-			let otherwise: FormulaStmt[] | null = null;
+			let otherwise: FSdfFormulaStmt[] | null = null;
 
 			if ( this.AcceptInternal( "else" ) ) {
 				otherwise = this.PeekInternal().Text === "if"
@@ -429,7 +429,7 @@ class CSSdfFormulaParser {
 		};
 	}
 
-	private ExpressionInternal(): FormulaExpr {
+	private ExpressionInternal(): FSdfFormulaExpr {
 		return this.BinaryLevelInternal( 0 );
 	}
 
@@ -442,7 +442,7 @@ class CSSdfFormulaParser {
 		[ "*", "/" ],
 	];
 
-	private BinaryLevelInternal( level: number ): FormulaExpr {
+	private BinaryLevelInternal( level: number ): FSdfFormulaExpr {
 		if ( level === CSSdfFormulaParser.Levels.length ) {
 			return this.UnaryInternal();
 		}
@@ -473,7 +473,7 @@ class CSSdfFormulaParser {
 		}
 	}
 
-	private UnaryInternal(): FormulaExpr {
+	private UnaryInternal(): FSdfFormulaExpr {
 		const token = this.PeekInternal();
 
 		if ( token.Text === "-" || token.Text === "!" ) {
@@ -499,7 +499,7 @@ class CSSdfFormulaParser {
 		return expr;
 	}
 
-	private PrimaryInternal(): FormulaExpr {
+	private PrimaryInternal(): FSdfFormulaExpr {
 		const token = this.NextInternal();
 
 		if ( token.Kind === "number" ) {
@@ -514,7 +514,7 @@ class CSSdfFormulaParser {
 		if ( token.Kind === "name"
 			&& ( !Keywords.has( token.Text ) || token.Text === "vec3" ) ) {
 			if ( this.AcceptInternal( "(" ) ) {
-				const args: FormulaExpr[] = [];
+				const args: FSdfFormulaExpr[] = [];
 
 				if ( !this.AcceptInternal( ")" ) ) {
 					do {
@@ -562,7 +562,7 @@ class CSSdfFormulaParser {
 		return token.Text;
 	}
 
-	private NameInternal(): Token {
+	private NameInternal(): FSdfFormulaToken {
 		const token = this.NextInternal();
 
 		if ( token.Kind !== "name" || Keywords.has( token.Text ) ) {
@@ -587,11 +587,11 @@ class CSSdfFormulaParser {
 		return negative ? -token.Value : token.Value;
 	}
 
-	private PeekInternal(): Token {
+	private PeekInternal(): FSdfFormulaToken {
 		return this._tokens[this._at]!;
 	}
 
-	private NextInternal(): Token {
+	private NextInternal(): FSdfFormulaToken {
 		const token = this._tokens[this._at]!;
 
 		if ( token.Kind !== "end" ) {
@@ -623,7 +623,7 @@ class CSSdfFormulaParser {
 }
 
 /** A parameter's default: a number, -number or vec3 of numbers. */
-function ConstantOf( expr: FormulaExpr ): number[] {
+function ConstantOf( expr: FSdfFormulaExpr ): number[] {
 	if ( expr.Kind === "Number" ) {
 		return [ expr.Value ];
 	}
@@ -652,20 +652,20 @@ function ConstantOf( expr: FormulaExpr ): number[] {
 }
 
 /** What a name stands for while checking. */
-interface Symbol {
+interface FSdfFormulaSymbol {
 	Type: "float" | "vec3";
 	Writable: boolean;
 }
 
 /** Types every expression and checks every name, assignment and return. */
 class CSSdfFormulaChecker {
-	private readonly _scopes: Array<Map<string, Symbol>> = [];
+	private readonly _scopes: Array<Map<string, FSdfFormulaSymbol>> = [];
 
-	public constructor( private readonly _program: FormulaProgram ) {
+	public constructor( private readonly _program: FSdfFormulaProgram ) {
 	}
 
 	public Check(): void {
-		const globals = new Map<string, Symbol>();
+		const globals = new Map<string, FSdfFormulaSymbol>();
 
 		for ( const [ name, type, writable ] of FormulaState ) {
 			globals.set( name, { Type: type, Writable: writable } );
@@ -695,7 +695,7 @@ class CSSdfFormulaChecker {
 		}
 	}
 
-	private BlockInternal( statements: FormulaStmt[], distance: boolean ): void {
+	private BlockInternal( statements: FSdfFormulaStmt[], distance: boolean ): void {
 		this._scopes.push( new Map() );
 		for ( const statement of statements ) {
 			this.StatementInternal( statement, distance );
@@ -703,7 +703,7 @@ class CSSdfFormulaChecker {
 		this._scopes.pop();
 	}
 
-	private StatementInternal( statement: FormulaStmt, distance: boolean ): void {
+	private StatementInternal( statement: FSdfFormulaStmt, distance: boolean ): void {
 		switch ( statement.Kind ) {
 			case "Declare": {
 				const scope = this._scopes.at( -1 )!;
@@ -739,7 +739,7 @@ class CSSdfFormulaChecker {
 					);
 				}
 
-				let target: FormulaType = symbol.Type;
+				let target: FSdfFormulaType = symbol.Type;
 
 				statement.Target = symbol.Type;
 
@@ -785,7 +785,7 @@ class CSSdfFormulaChecker {
 		}
 	}
 
-	private ExpectInternal( expr: FormulaExpr, type: FormulaType ): void {
+	private ExpectInternal( expr: FSdfFormulaExpr, type: FSdfFormulaType ): void {
 		const actual = this.TypeInternal( expr );
 
 		if ( actual !== type ) {
@@ -796,12 +796,12 @@ class CSSdfFormulaChecker {
 		}
 	}
 
-	private TypeInternal( expr: FormulaExpr ): FormulaType {
+	private TypeInternal( expr: FSdfFormulaExpr ): FSdfFormulaType {
 		expr.Type = this.InferInternal( expr );
 		return expr.Type;
 	}
 
-	private InferInternal( expr: FormulaExpr ): FormulaType {
+	private InferInternal( expr: FSdfFormulaExpr ): FSdfFormulaType {
 		switch ( expr.Kind ) {
 			case "Number":
 				return "float";
@@ -842,8 +842,8 @@ class CSSdfFormulaChecker {
 	}
 
 	private InferBinaryInternal(
-		expr: Extract<FormulaExpr, { Kind: "Binary"; }>,
-	): FormulaType {
+		expr: Extract<FSdfFormulaExpr, { Kind: "Binary"; }>,
+	): FSdfFormulaType {
 		const left = this.TypeInternal( expr.Left );
 		const right = this.TypeInternal( expr.Right );
 
@@ -873,8 +873,8 @@ class CSSdfFormulaChecker {
 	}
 
 	private InferCallInternal(
-		expr: Extract<FormulaExpr, { Kind: "Call"; }>,
-	): FormulaType {
+		expr: Extract<FSdfFormulaExpr, { Kind: "Call"; }>,
+	): FSdfFormulaType {
 		const args = expr.Args.map( ( arg ) => this.TypeInternal( arg ) );
 		const Wrong = (): FormulaError => new FormulaError(
 			`${ expr.Name }( ${ args.join( ", " ) } ) doesn't exist`,
@@ -948,7 +948,7 @@ class CSSdfFormulaChecker {
 		}
 	}
 
-	private LookupInternal( name: string ): Symbol | undefined {
+	private LookupInternal( name: string ): FSdfFormulaSymbol | undefined {
 		for ( let i = this._scopes.length - 1; i >= 0; i-- ) {
 			const symbol = this._scopes[i]!.get( name );
 
@@ -961,7 +961,7 @@ class CSSdfFormulaChecker {
 }
 
 /** Whether every path through these statements returns. */
-function EndsInReturn( statements: FormulaStmt[] ): boolean {
+function EndsInReturn( statements: FSdfFormulaStmt[] ): boolean {
 	const last = statements.at( -1 );
 
 	if ( !last ) {
@@ -975,9 +975,27 @@ function EndsInReturn( statements: FormulaStmt[] ): boolean {
 }
 
 /** Parses and checks a formula; throws a FormulaError with its place. */
-export function ParseFormula( source: string ): FormulaProgram {
+export function ParseFormula( source: string ): FSdfFormulaProgram {
 	const program = new CSSdfFormulaParser( Lex( source ) ).Program();
 
 	new CSSdfFormulaChecker( program ).Check();
 	return program;
 }
+
+/** @deprecated Use FSdfFormulaPos. */
+export type FormulaPos = FSdfFormulaPos;
+
+/** @deprecated Use FSdfFormulaType. */
+export type FormulaType = FSdfFormulaType;
+
+/** @deprecated Use FSdfFormulaExpr. */
+export type FormulaExpr = FSdfFormulaExpr;
+
+/** @deprecated Use FSdfFormulaStmt. */
+export type FormulaStmt = FSdfFormulaStmt;
+
+/** @deprecated Use FSdfFormulaParam. */
+export type FormulaParam = FSdfFormulaParam;
+
+/** @deprecated Use FSdfFormulaProgram. */
+export type FormulaProgram = FSdfFormulaProgram;

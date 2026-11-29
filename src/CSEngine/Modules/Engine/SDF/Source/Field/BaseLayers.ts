@@ -44,7 +44,7 @@ export class CSSdfGroundPlane implements ISdfBaseLayer {
 	}
 }
 
-export interface NoiseTerrainOptions {
+export interface FSdfNoiseTerrainOptions {
 	/** Mean ground height. */
 	Height?: number;
 	/** Height of the largest hills above (and dips below) the mean. */
@@ -78,7 +78,7 @@ export class CSSdfNoiseTerrain implements ISdfBaseLayer {
 	/** 1 / sqrt(1 + steepest slope^2). */
 	private readonly _lipschitz: number;
 
-	public constructor( options: NoiseTerrainOptions = {} ) {
+	public constructor( options: FSdfNoiseTerrainOptions = {} ) {
 		this.Height = options.Height ?? 0;
 		this.Amplitude = options.Amplitude ?? 4;
 		this.Frequency = options.Frequency ?? 0.05;
@@ -160,3 +160,6 @@ export { CSSdfNoiseTerrain as NoiseTerrain };
 
 /** @deprecated Use ISdfBaseLayer. */
 export type SdfBaseLayer = ISdfBaseLayer;
+
+/** @deprecated Use FSdfNoiseTerrainOptions. */
+export type NoiseTerrainOptions = FSdfNoiseTerrainOptions;

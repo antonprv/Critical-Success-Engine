@@ -10,27 +10,27 @@ import {
 import {
 	CompileFormulaJs,
 	FrameOf,
-	type FormulaField,
-	type FractalFrame,
-	type FractalFrameOptions,
+	type ISdfFormulaField,
+	type FSdfFractalFrame,
+	type FSdfFractalFrameOptions,
 } from "./FormulaJs";
 import {
 	FormulaError,
 	ParseFormula,
-	type FormulaProgram,
+	type FSdfFormulaProgram,
 } from "./FormulaLanguage";
 
 /** A formula's parameter values by name: a number, or three. */
-export type FormulaParams = Readonly<
+export type FSdfFormulaParams = Readonly<
 	Record<string, number | readonly number[]>
 >;
 
 /** A fractal written as a formula (FormulaLanguage), as data. */
-export interface FormulaBaseOptions {
+export interface FSdfFormulaBaseOptions {
 	Source: string;
 	/** Values over the formula's defaults. */
-	Params?: FormulaParams;
-	Frame?: FractalFrameOptions;
+	Params?: FSdfFormulaParams;
+	Frame?: FSdfFractalFrameOptions;
 }
 
 /**
@@ -40,9 +40,9 @@ export interface FormulaBaseOptions {
  * field on both). Throws a FormulaError with the place of what is wrong.
  */
 export class CSSdfFormulaBase implements ISdfBaseLayer {
-	public readonly Program: FormulaProgram;
+	public readonly Program: FSdfFormulaProgram;
 
-	public readonly Frame: FractalFrame;
+	public readonly Frame: FSdfFractalFrame;
 
 	/** Every parameter's value (the defaults, then what was given). */
 	public readonly Params: ReadonlyMap<string, readonly number[]>;
@@ -53,13 +53,13 @@ export class CSSdfFormulaBase implements ISdfBaseLayer {
 
 	public MaterialMix = 0;
 
-	private readonly _field: FormulaField;
+	private readonly _field: ISdfFormulaField;
 
 	private readonly _out = new Float64Array( 1 );
 
 	private _glsl: string | null = null;
 
-	public constructor( public readonly Options: FormulaBaseOptions ) {
+	public constructor( public readonly Options: FSdfFormulaBaseOptions ) {
 		this.Program = ParseFormula( Options.Source );
 		this.Frame = FrameOf( Options.Frame );
 		this.Params = ResolveParams( this.Program, Options.Params ?? {} );
@@ -94,8 +94,8 @@ export class CSSdfFormulaBase implements ISdfBaseLayer {
 
 /** The defaults with the given values over them; checks names and sizes. */
 function ResolveParams(
-	program: FormulaProgram,
-	given: FormulaParams,
+	program: FSdfFormulaProgram,
+	given: FSdfFormulaParams,
 ): Map<string, readonly number[]> {
 	const params = new Map<string, readonly number[]>();
 
@@ -125,3 +125,9 @@ function ResolveParams(
 
 /** @deprecated Use CSSdfFormulaBase. */
 export { CSSdfFormulaBase as FormulaBase };
+
+/** @deprecated Use FSdfFormulaParams. */
+export type FormulaParams = FSdfFormulaParams;
+
+/** @deprecated Use FSdfFormulaBaseOptions. */
+export type FormulaBaseOptions = FSdfFormulaBaseOptions;

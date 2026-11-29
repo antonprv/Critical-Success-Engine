@@ -14,7 +14,7 @@ import {
 	type FSdfDynamicInit,
 	type FSdfEdit,
 	type FSdfEditInit,
-	type SdfHit,
+	type FSdfHit,
 	type FSdfCurveInit,
 	type FSdfSplatInit,
 	type SdfAppliedState,
@@ -291,7 +291,7 @@ export class CSSdfService {
 		origin: FVec3Tuple,
 		dir: FVec3Tuple,
 		tMax = 1000,
-	): CSTask<SdfHit | null> {
+	): CSTask<FSdfHit | null> {
 		return this.RaycastLegacy(
 			BlenderToLegacyVector( origin ), BlenderToLegacyVector( dir ), tMax,
 		).then( ( hit ) => hit === null ? null : {
@@ -306,10 +306,10 @@ export class CSSdfService {
 		origin: FVec3Tuple,
 		dir: FVec3Tuple,
 		tMax = 1000,
-	): CSTask<SdfHit | null> {
+	): CSTask<FSdfHit | null> {
 		return this._port
 			? CSTask.From( this._client.Raycast( origin, dir, tMax ) )
-			: CSTask.FromResult<SdfHit | null>( null );
+			: CSTask.FromResult<FSdfHit | null>( null );
 	}
 
 	/** The world's distance and material at a Blender world point. */

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FormulaBaseOptions } from "./FormulaBase";
+import type { FSdfFormulaBaseOptions } from "./FormulaBase";
 
 /**
  * The Mandelbulb (White, Nylander): z -> z^power + c in spherical
@@ -115,9 +115,9 @@ distance {
 `;
 
 /** A formula preset: its name and what it is made of. */
-export interface FormulaPreset {
+export interface FSdfFormulaPreset {
 	Name: string;
-	Options: FormulaBaseOptions;
+	Options: FSdfFormulaBaseOptions;
 }
 
 /**
@@ -125,7 +125,7 @@ export interface FormulaPreset {
  * fractal templates): the power-2 Julia bulb with the article's constant,
  * turned inside out in a sphere. `scale`: world units per fractal unit.
  */
-export function InvertedMandelbrotFormula( scale = 20 ): FormulaBaseOptions {
+export function InvertedMandelbrotFormula( scale = 20 ): FSdfFormulaBaseOptions {
 	return {
 		Source: JuliaBulb2Formula,
 		Frame: {
@@ -139,7 +139,7 @@ export function InvertedMandelbrotFormula( scale = 20 ): FormulaBaseOptions {
 }
 
 /** The presets the formula editor starts from (the first is the default). */
-export const FormulaPresets: readonly FormulaPreset[] = [
+export const FormulaPresets: readonly FSdfFormulaPreset[] = [
 	{ Name: "Inverted Mandelbrot", Options: InvertedMandelbrotFormula() },
 	{
 		Name: "Mandelbulb",
@@ -163,3 +163,6 @@ export const FormulaPresets: readonly FormulaPreset[] = [
 		},
 	},
 ];
+
+/** @deprecated Use FSdfFormulaPreset. */
+export type FormulaPreset = FSdfFormulaPreset;
