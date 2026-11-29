@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { CLandingToast, LandingToast } from "../../../Templates/Blank/Source/Scripts/LandingToast";
 import {
 	CSGameInstaller as BlankGameInstaller,
 	GameInstaller as LegacyBlankGameInstaller,
@@ -33,3 +34,8 @@ it.each( [
 		expect( LegacyInstaller ).toBe( Installer );
 	},
 );
+
+it( "uses canonical landing component name", () => {
+	expect( CLandingToast.name ).toBe( "CLandingToast" );
+	expect( LandingToast ).toBe( CLandingToast );
+} );

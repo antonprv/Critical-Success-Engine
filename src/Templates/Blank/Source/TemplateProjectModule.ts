@@ -5,14 +5,14 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { CSGameInstaller } from "./GameInstaller";
-import { LandingToast } from "./Scripts/LandingToast";
+import { CLandingToast } from "./Scripts/LandingToast";
 
 export default class BlankGameModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "LandingToast", LandingToast );
+		engine.Scenes.RegisterMapComponent( "LandingToast", CLandingToast );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new CSGameInstaller() );
 	}

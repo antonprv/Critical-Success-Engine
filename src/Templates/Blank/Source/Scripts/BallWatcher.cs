@@ -9,7 +9,7 @@ using FastMath;
 namespace TemplateProject;
 
 /// <summary>What "Ball.Landed" carries: TypeScript sees it as { Count, Height }.</summary>
-public sealed record Landing( int Count, float Height );
+public sealed record FLanding( int Count, float Height );
 
 public sealed class BallWatcher : Component
 {
@@ -33,7 +33,7 @@ public sealed class BallWatcher : Component
 			return;
 		}
 		_landings++;
-		Engine.Stream.Publish( "Ball.Landed", new Landing( _landings, _highest ) );
+		Engine.Stream.Publish( "Ball.Landed", new FLanding( _landings, _highest ) );
 		_highest = 0;
 	}
 }

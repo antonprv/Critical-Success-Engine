@@ -16,7 +16,7 @@ import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { StaticBox } from "@cse/core/Engine/Scenes/SceneHelpers";
 import { HudText, JumpOnSpace } from "@cse/core/Engine/Gameplay/Scripts";
 import { CSharp } from "@cse/core/Engine/Components/CSharp";
-import { LandingToast } from "../../../../../Templates/Blank/Source/Scripts/LandingToast";
+import { CLandingToast } from "../../../../../Templates/Blank/Source/Scripts/LandingToast";
 
 const BallShape = Shapes.Sphere( 0.5 );
 
@@ -77,7 +77,7 @@ export const BouncingBallScene: FSceneManifest = {
 					},
 				),
 				// TypeScript, listening to the C# BallWatcher
-				Comp( LandingToast ),
+				Comp( CLandingToast ),
 			],
 		),
 	],

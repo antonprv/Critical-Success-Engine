@@ -476,7 +476,7 @@ describe(
 	"the Blank template: a TypeScript component listening to a C# one",
 	() => {
 		it(
-			"LandingToast shows each \"Ball.Landed\" BallWatcher publishes, "
+			"CLandingToast shows each \"Ball.Landed\" BallWatcher publishes, "
 				+ "until "
 			+ "it is destroyed",
 			async () => {

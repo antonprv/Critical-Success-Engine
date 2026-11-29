@@ -9,15 +9,15 @@ import { Component } from "@cse/core/Engine/Core/Component";
 import { IDataStream, IUiSubsystem } from "@cse/core/Engine/DI/Contracts";
 
 /**
- * What BallWatcher's record Landing( int Count, float Height ) is here: plain
+ * What BallWatcher's record FLanding( int Count, float Height ) is here: plain
  * data.
  */
-export interface Landing {
+export interface FLanding {
 	Count: number;
 	Height: number;
 }
 
-export class LandingToast extends Component {
+export class CLandingToast extends Component {
 	// the engine's parts it needs, by contract (the game's CSGameInstaller binds
 	// them)
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
@@ -27,7 +27,7 @@ export class LandingToast extends Component {
 	private _landed: CSSubscription | null = null;
 
 	public override Start(): void {
-		this._landed = this._stream.Subscribe<Landing>(
+		this._landed = this._stream.Subscribe<FLanding>(
 			"Ball.Landed",
 			( landing ) => this._ui.Toast(
 				`Landing ${ landing.Count }, `
@@ -40,3 +40,9 @@ export class LandingToast extends Component {
 		this._landed?.Dispose();
 	}
 }
+
+/** @deprecated Use CLandingToast. */
+export { CLandingToast as LandingToast };
+
+/** @deprecated Use FLanding. */
+export type { FLanding as Landing };
