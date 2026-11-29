@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataAsset } from "@cse/core/Engine/Data/DataAsset";
+import { CSDataAsset } from "@cse/core/Engine/Data/DataAsset";
 
 /**
  * The Top-Down camera: zoom and its limits, the pitch near and far, and whether
  * edge scrolling starts on. Its values: Content/Data/TopDownCamera.csedata
  * (editable without a rebuild).
  */
-export class TopDownCamera extends DataAsset {
+export class CSTopDownCamera extends CSDataAsset {
 	public static readonly AssetType = "TopDownCamera";
 
 	/** Distance from the point it looks at. */
@@ -30,3 +30,6 @@ export class TopDownCamera extends DataAsset {
 	/** Edge scrolling, until the player chooses. */
 	public EdgeScroll = false;
 }
+
+/** @deprecated Use CSTopDownCamera. */
+export { CSTopDownCamera as TopDownCamera };

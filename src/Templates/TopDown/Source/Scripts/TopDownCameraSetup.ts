@@ -7,13 +7,13 @@ import {
 import { Inject } from "@cse/di";
 import { Component } from "@cse/core/Engine/Core/Component";
 import { IDataAssets } from "@cse/core/Engine/DI/Contracts";
-import { TopDownCamera } from "../Data/TopDownCamera";
+import { CSTopDownCamera } from "../Data/TopDownCamera";
 
 /**
- * Puts the TopDownCamera data asset's numbers on the StrategyCamera beside it
+ * Puts the CSTopDownCamera data asset's numbers on the StrategyCamera beside it
  * (listed before it, so it runs first).
  */
-export class TopDownCameraSetup extends Component {
+export class CTopDownCameraSetup extends Component {
 	public DataId = "TopDownCamera";
 
 	@Inject( IDataAssets ) private readonly _data!: IDataAssets;
@@ -25,7 +25,7 @@ export class TopDownCameraSetup extends Component {
 			return;
 		}
 		const data = this._data.GetOrDefault(
-			TopDownCamera,
+			CSTopDownCamera,
 			this.DataId,
 		);
 		Object.assign(
@@ -42,3 +42,6 @@ export class TopDownCameraSetup extends Component {
 		);
 	}
 }
+
+/** @deprecated Use CTopDownCameraSetup. */
+export { CTopDownCameraSetup as TopDownCameraSetup };

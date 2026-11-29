@@ -33,6 +33,15 @@ import {
 	CSGameInstaller as ThirdPersonInstaller,
 } from "../../../Templates/ThirdPerson/Source/GameInstaller";
 
+import TopDownModule from
+	"../../../Templates/TopDown/Source/TemplateProjectModule";
+import * as Pads from "../../../Templates/TopDown/Source/Scripts/Pads";
+import * as Setup from "../../../Templates/TopDown/Source/Scripts/TopDownCameraSetup";
+import * as TopCamera from "../../../Templates/TopDown/Source/Data/TopDownCamera";
+import {
+	CSGameInstaller as TopDownInstaller,
+} from "../../../Templates/TopDown/Source/GameInstaller";
+
 const Cases = [
 	{
 		template: "FirstPerson",
@@ -40,8 +49,8 @@ const Cases = [
 		module: FirstPersonModule,
 		installer: CSGameInstaller,
 		components: [
-			[Hud, "FpsHud", "CFpsHud", "Fps Hud"],
-			[Settings, "ViewSettings", "CViewSettings", "View Settings"],
+			[Hud, "FpsHud", "CFpsHud", "Fps Hud", 1],
+			[Settings, "ViewSettings", "CViewSettings", "View Settings", 1],
 		],
 		asset: [View, "FirstPersonView", "CSFirstPersonView"],
 	},
@@ -51,10 +60,34 @@ const Cases = [
 		module: ThirdPersonModule,
 		installer: ThirdPersonInstaller,
 		components: [
-			[Distance, "CameraDistance", "CCameraDistance", "Camera Distance"],
-			[DistanceHud, "DistanceHud", "CDistanceHud", "Distance Hud"],
+			[
+				Distance,
+				"CameraDistance",
+				"CCameraDistance",
+				"Camera Distance",
+				1,
+			],
+			[DistanceHud, "DistanceHud", "CDistanceHud", "Distance Hud", 1],
 		],
 		asset: [Camera, "ThirdPersonCamera", "CSThirdPersonCamera"],
+	},
+	{
+		template: "TopDown",
+		map: "TopDown",
+		module: TopDownModule,
+		installer: TopDownInstaller,
+		components: [
+			[Pads, "VisitPad", "CVisitPad", "Visit Pad", 4],
+			[Pads, "PadCounter", "CPadCounter", "Pad Counter", 1],
+			[
+				Setup,
+				"TopDownCameraSetup",
+				"CTopDownCameraSetup",
+				"Top Down Camera Setup",
+				1,
+			],
+		],
+		asset: [TopCamera, "TopDownCamera", "CSTopDownCamera"],
 	},
 ] as const;
 
@@ -119,7 +152,10 @@ it.each( Cases )(
 			);
 			expect( entries.map( entry => entry.type.name ).sort() )
 				.toEqual(
-					components.map( ( [, , canonical] ) => canonical ).sort(),
+					components.flatMap(
+						( [, , canonical, , count] ) => Array<string>( count )
+							.fill( canonical ),
+					).sort(),
 				);
 			for ( const [index, entity] of map.entities.entries() ) {
 				for ( const [i, entry] of entity.components.entries() ) {

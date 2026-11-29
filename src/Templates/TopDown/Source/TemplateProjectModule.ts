@@ -5,20 +5,20 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { CSGameInstaller } from "./GameInstaller";
-import { PadCounter, VisitPad } from "./Scripts/Pads";
-import { TopDownCameraSetup } from "./Scripts/TopDownCameraSetup";
+import { CPadCounter, CVisitPad } from "./Scripts/Pads";
+import { CTopDownCameraSetup } from "./Scripts/TopDownCameraSetup";
 
 export default class TopDownGameModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "PadCounter", PadCounter );
+		engine.Scenes.RegisterMapComponent( "PadCounter", CPadCounter );
 		engine.Scenes.RegisterMapComponent(
 			"TopDownCameraSetup",
-			TopDownCameraSetup,
+			CTopDownCameraSetup,
 		);
-		engine.Scenes.RegisterMapComponent( "VisitPad", VisitPad );
+		engine.Scenes.RegisterMapComponent( "VisitPad", CVisitPad );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new CSGameInstaller() );
 	}

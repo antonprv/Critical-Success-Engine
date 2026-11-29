@@ -16,7 +16,7 @@ const HudId = "TopDownHud";
  * A pad on the floor: the player stepping on it visits it (once), and it turns
  * green. Give it the tag "pad".
  */
-export class VisitPad extends TriggerArea {
+export class CVisitPad extends TriggerArea {
 	@Inject( IWorld ) private readonly _world!: IWorld;
 
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
@@ -32,7 +32,7 @@ export class VisitPad extends TriggerArea {
 			?.SetColor( [0.25, 0.85, 0.35] );
 		// for whoever follows the tour (the C# CVisitTimer does)
 		const pads = this._world.FindByTag( "pad" )
-			.map( ( pad ) => pad.GetComponent( VisitPad )! );
+			.map( ( pad ) => pad.GetComponent( CVisitPad )! );
 		this._stream.Publish( "Pad.Visited", {
 			Pad: this.Entity.Name,
 			Visited: pads.filter( ( pad ) => pad.Visited ).length,
@@ -45,7 +45,7 @@ export class VisitPad extends TriggerArea {
  * The rules: visit every pad. The HUD (Content/UI/TopDownHud.ui.json) counts
  * them.
  */
-export class PadCounter extends Component {
+export class CPadCounter extends Component {
 	@Inject( IGameUi ) private readonly _ui!: IGameUi;
 
 	@Inject( IWorld ) private readonly _world!: IWorld;
@@ -60,7 +60,7 @@ export class PadCounter extends Component {
 			this._ui.Show( HudId );
 		}
 		const pads = this._world.FindByTag( "pad" )
-			.map( ( pad ) => pad.GetComponent( VisitPad )! );
+			.map( ( pad ) => pad.GetComponent( CVisitPad )! );
 		const visited = pads.filter( ( pad ) => pad.Visited ).length;
 		const text = visited === pads.length
 			? "All pads visited!"
@@ -79,3 +79,9 @@ export class PadCounter extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CVisitPad. */
+export { CVisitPad as VisitPad };
+
+/** @deprecated Use CPadCounter. */
+export { CPadCounter as PadCounter };

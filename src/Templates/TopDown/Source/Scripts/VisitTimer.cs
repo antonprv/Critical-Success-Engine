@@ -1,11 +1,11 @@
-// A component written in C# that follows the TypeScript pads (Source/Scripts/Pads.ts): every VisitPad publishes
+// A component written in C# that follows the TypeScript pads (Source/Scripts/Pads.ts): every CVisitPad publishes
 // "Pad.Visited" when the player first steps on it; this times the tour from the first pad to the last.
 
 using CSEngine;
 
 namespace TemplateProject;
 
-/// <summary>What "Pad.Visited" carries (published by the TypeScript VisitPad).</summary>
+/// <summary>What "Pad.Visited" carries (published by the TypeScript CVisitPad).</summary>
 public sealed record FPadVisit( string Pad, int Visited, int Total );
 
 [ScriptAlias( "VisitTimer" )]
