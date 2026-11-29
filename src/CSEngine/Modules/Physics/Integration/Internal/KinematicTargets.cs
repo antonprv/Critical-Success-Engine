@@ -33,7 +33,7 @@ namespace Physics.Internal
 		/// <summary>Steps a body goes on at its velocity without a new target before it stops.</summary>
 		public const int CoastSteps = 3;
 
-		private sealed class Driven
+		private sealed class CSPhysicsDrivenBodyTargets
 		{
 			public readonly RigidPose[] Targets = new RigidPose[ Capacity ];
 			public int First;
@@ -41,14 +41,14 @@ namespace Physics.Internal
 			public int Coasting;
 		}
 
-		private readonly Dictionary<int, Driven> _driven = new Dictionary<int, Driven>();
+		private readonly Dictionary<int, CSPhysicsDrivenBodyTargets> _driven = new Dictionary<int, CSPhysicsDrivenBodyTargets>();
 
 		/// <summary>The next pose the body should reach: queued behind the ones it has not reached yet.</summary>
 		public void Add( CSPhysics.BodyHandle body, in RigidPose target )
 		{
-			if ( !_driven.TryGetValue( body.Value, out Driven? driven ) )
+			if ( !_driven.TryGetValue( body.Value, out CSPhysicsDrivenBodyTargets? driven ) )
 			{
-				driven = new Driven();
+				driven = new CSPhysicsDrivenBodyTargets();
 				_driven[ body.Value ] = driven;
 			}
 			if ( driven.Count == Capacity )
@@ -71,10 +71,10 @@ namespace Physics.Internal
 				return;
 			}
 			float inverseDt = 1f / dt;
-			foreach ( KeyValuePair<int, Driven> entry in _driven )
+			foreach ( KeyValuePair<int, CSPhysicsDrivenBodyTargets> entry in _driven )
 			{
 				CSPhysics.BodyHandle handle = new CSPhysics.BodyHandle( entry.Key );
-				Driven driven = entry.Value;
+				CSPhysicsDrivenBodyTargets driven = entry.Value;
 				if ( !bodies.BodyExists( handle ) )
 				{
 					continue;

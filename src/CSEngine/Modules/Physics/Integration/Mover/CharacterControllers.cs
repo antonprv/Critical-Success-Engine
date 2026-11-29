@@ -70,7 +70,7 @@ namespace Physics
 	/// </summary>
 	internal sealed class CSCharacterControllers
 	{
-		private sealed class Controller
+		private sealed class CSCharacterControllerState
 		{
 			public BodyHandle Body;
 			public CharacterSetup Setup;
@@ -83,8 +83,8 @@ namespace Physics
 			public bool WasNoclip;
 		}
 
-		private readonly Dictionary<int, Controller> _byBody = new Dictionary<int, Controller>();
-		private readonly List<Controller> _controllers = new List<Controller>();
+		private readonly Dictionary<int, CSCharacterControllerState> _byBody = new Dictionary<int, CSCharacterControllerState>();
+		private readonly List<CSCharacterControllerState> _controllers = new List<CSCharacterControllerState>();
 		public bool ZUp { get; }
 		private readonly Vector3 _up;
 		private readonly Quaternion _orientation;
@@ -103,9 +103,9 @@ namespace Physics
 
 		public void Set( BodyHandle body, Vector3 position, in CharacterSetup setup, IMovementTrait[]? traits )
 		{
-			if ( !_byBody.TryGetValue( body.Value, out Controller? controller ) )
+			if ( !_byBody.TryGetValue( body.Value, out CSCharacterControllerState? controller ) )
 			{
-				controller = new Controller { Body = body, Position = position, FloorNormal = _up };
+				controller = new CSCharacterControllerState { Body = body, Position = position, FloorNormal = _up };
 				_byBody[ body.Value ] = controller;
 				_controllers.Add( controller );
 			}
@@ -125,7 +125,7 @@ namespace Physics
 
 		public void Remove( BodyHandle body )
 		{
-			if ( _byBody.Remove( body.Value, out Controller? controller ) )
+			if ( _byBody.Remove( body.Value, out CSCharacterControllerState? controller ) )
 			{
 				_controllers.Remove( controller );
 			}
@@ -133,7 +133,7 @@ namespace Physics
 
 		public void SetIntent( BodyHandle body, in CharacterIntent intent )
 		{
-			if ( _byBody.TryGetValue( body.Value, out Controller? controller ) )
+			if ( _byBody.TryGetValue( body.Value, out CSCharacterControllerState? controller ) )
 			{
 				bool jump = controller.Intent.Jump || intent.Jump;
 				if ( intent.SetVelocity )
@@ -153,7 +153,7 @@ namespace Physics
 		/// <summary>A teleport: the character is there at once, with no velocity.</summary>
 		public void Teleport( BodyHandle body, Vector3 position )
 		{
-			if ( _byBody.TryGetValue( body.Value, out Controller? controller ) )
+			if ( _byBody.TryGetValue( body.Value, out CSCharacterControllerState? controller ) )
 			{
 				controller.Position = position;
 				controller.Motor.Velocity = Vector3.Zero;
@@ -163,7 +163,7 @@ namespace Physics
 
 		public bool TryGet( BodyHandle body, out CharacterState state )
 		{
-			if ( !_byBody.TryGetValue( body.Value, out Controller? controller ) )
+			if ( !_byBody.TryGetValue( body.Value, out CSCharacterControllerState? controller ) )
 			{
 				state = default;
 				return false;
@@ -178,7 +178,7 @@ namespace Physics
 			int count = FMath.Min( _controllers.Count, destination.Length / 12 );
 			for ( int i = 0; i < count; i++ )
 			{
-				Controller c = _controllers[ i ];
+				CSCharacterControllerState c = _controllers[ i ];
 				Span<double> o = destination.Slice( i * 12, 12 );
 				o[ 0 ] = c.Body.Value;
 				o[ 1 ] = c.Position.X;
@@ -203,7 +203,7 @@ namespace Physics
 			{
 				return;
 			}
-			foreach ( Controller c in _controllers )
+			foreach ( CSCharacterControllerState c in _controllers )
 			{
 				if ( !world.BodyExists( c.Body ) )
 				{

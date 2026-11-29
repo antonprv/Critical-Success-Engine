@@ -20,7 +20,7 @@ namespace Physics.Internal
 	/// kind or a joint to PhysicsWorld means adding its pairs/constraint type here too, or its collisions silently never run.
 	/// </para>
 	/// </summary>
-	internal static class SimulationTypes
+	internal static class CSPhysicsSimulationTypes
 	{
 		public static CollisionTaskRegistry CreateCollisionTaskRegistry()
 		{

@@ -94,8 +94,8 @@ namespace Physics
 				_callbacks,
 				new FPhysicsPoseIntegratorCallbacks( settings.Gravity ),
 				new SolveDescription( settings.VelocityIterations, settings.Substeps ),
-				SimulationTypes.CreateCollisionTaskRegistry(),
-				SimulationTypes.CreateSweepTaskRegistry(),
+				CSPhysicsSimulationTypes.CreateCollisionTaskRegistry(),
+				CSPhysicsSimulationTypes.CreateSweepTaskRegistry(),
 				DefaultTypes.RegisterContactTypes
 			);
 			_view = new CSPhysicsCollidableView( _simulation, _callbacks );
