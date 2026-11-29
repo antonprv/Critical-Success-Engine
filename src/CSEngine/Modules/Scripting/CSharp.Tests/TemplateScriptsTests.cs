@@ -4,6 +4,7 @@
 using CSEngine.Bridge;
 using CSEngine.Messaging;
 using System.Numerics;
+using System.Reflection;
 using TemplateProject;
 using Xunit;
 
@@ -120,7 +121,31 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
-		public void WalkMilestonesCongratulatesAndPublishesEveryMilestoneWalked()
+		public void TemplatePayloadsUseCanonicalNames()
+		{
+			Assembly assembly = typeof( CBallWatcher ).Assembly;
+			Assert.NotNull( assembly.GetType( "TemplateProject.FMilestone" ) );
+			Assert.NotNull( assembly.GetType( "TemplateProject.FPadVisit" ) );
+		}
+
+		[Fact]
+		public void WalkMilestonesIdentifiersResolveToOneCanonicalComponent()
+		{
+			CSScriptRegistry registry = NewHostInternal().Registry;
+			Type? canonical = registry.Find( "CWalkMilestones" );
+			Assert.NotNull( canonical );
+			Assert.Equal( "CWalkMilestones", canonical!.Name );
+			Assert.Same( canonical, registry.Find( "TemplateProject.CWalkMilestones" ) );
+			Assert.Same( canonical, registry.Find( "WalkMilestones" ) );
+			Assert.Same( canonical, registry.Find( "TemplateProject.WalkMilestones" ) );
+		}
+
+		[Theory]
+		[InlineData( "WalkMilestones" )]
+		[InlineData( "TemplateProject.WalkMilestones" )]
+		[InlineData( "CWalkMilestones" )]
+		[InlineData( "TemplateProject.CWalkMilestones" )]
+		public void WalkMilestonesCongratulatesAndPublishesEveryMilestoneWalked( string className )
 		{
 			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
@@ -128,7 +153,7 @@ namespace CSEngine.Scripting.Tests
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Player.Milestone", milestones.Add );
 			// TypeScript's subscription reaches C# with the commands
 			RunInternal( host, ts.Send( new CSScriptCommandWriter() )
-				.Create( 1, 5, "Player", "WalkMilestones", new Dictionary<string, object?> { [ "MilestoneMeters" ] = 10L } )
+				.Create( 1, 5, "Player", className, new Dictionary<string, object?> { [ "MilestoneMeters" ] = 10L } )
 				.Transforms( (5, new Vector3( 0, 0, 1 ), Quaternion.Identity) )
 				.Lifecycle( 1, Lifecycle.Start ) );
 			List<string> toasts = new();
@@ -144,12 +169,28 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
-		public void VisitTimerTimesTheTourFromTheTypeScriptPads()
+		public void VisitTimerIdentifiersResolveToOneCanonicalComponent()
+		{
+			CSScriptRegistry registry = NewHostInternal().Registry;
+			Type? canonical = registry.Find( "CVisitTimer" );
+			Assert.NotNull( canonical );
+			Assert.Equal( "CVisitTimer", canonical!.Name );
+			Assert.Same( canonical, registry.Find( "TemplateProject.CVisitTimer" ) );
+			Assert.Same( canonical, registry.Find( "VisitTimer" ) );
+			Assert.Same( canonical, registry.Find( "TemplateProject.VisitTimer" ) );
+		}
+
+		[Theory]
+		[InlineData( "VisitTimer" )]
+		[InlineData( "TemplateProject.VisitTimer" )]
+		[InlineData( "CVisitTimer" )]
+		[InlineData( "TemplateProject.CVisitTimer" )]
+		public void VisitTimerTimesTheTourFromTheTypeScriptPads( string className )
 		{
 			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			// C#'s subscription reaches TypeScript with the results
-			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Rules", "VisitTimer", null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
+			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Rules", className, null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
 
 			ts.Stream.Publish( "Pad.Visited", new Dictionary<string, object?> { [ "Pad" ] = "A", [ "Visited" ] = 1L, [ "Total" ] = 2L } );
 			FScriptResults first = RunInternal( host, ts.Send( new CSScriptCommandWriter().Time( 10, 1, 1 ) ) );

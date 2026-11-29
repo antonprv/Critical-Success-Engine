@@ -8,9 +8,11 @@ using System.Numerics;
 namespace TemplateProject;
 
 /// <summary>What "Player.Milestone" carries (TypeScript: { Meters }).</summary>
-public sealed record Milestone( int Meters );
+public sealed record FMilestone( int Meters );
 
-public sealed class WalkMilestones : Component
+[ScriptAlias( "WalkMilestones" )]
+[ScriptAlias( "TemplateProject.WalkMilestones" )]
+public sealed class CWalkMilestones : Component
 {
 	public float MilestoneMeters = 25;
 
@@ -33,6 +35,6 @@ public sealed class WalkMilestones : Component
 		_milestones++;
 		int meters = (int)( _milestones * MilestoneMeters );
 		Engine.Ui.Toast( $"{meters} m walked!" );
-		Engine.Stream.Publish( "Player.Milestone", new Milestone( meters ) );
+		Engine.Stream.Publish( "Player.Milestone", new FMilestone( meters ) );
 	}
 }

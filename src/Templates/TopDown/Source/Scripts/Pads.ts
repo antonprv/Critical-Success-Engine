@@ -30,7 +30,7 @@ export class VisitPad extends TriggerArea {
 		this.Visited = true;
 		this.Entity.GetComponent( MeshRenderer )
 			?.SetColor( [0.25, 0.85, 0.35] );
-		// for whoever follows the tour (the C# VisitTimer does)
+		// for whoever follows the tour (the C# CVisitTimer does)
 		const pads = this._world.FindByTag( "pad" )
 			.map( ( pad ) => pad.GetComponent( VisitPad )! );
 		this._stream.Publish( "Pad.Visited", {

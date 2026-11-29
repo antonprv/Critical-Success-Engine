@@ -6,15 +6,17 @@ using CSEngine;
 namespace TemplateProject;
 
 /// <summary>What "Pad.Visited" carries (published by the TypeScript VisitPad).</summary>
-public sealed record PadVisit( string Pad, int Visited, int Total );
+public sealed record FPadVisit( string Pad, int Visited, int Total );
 
-public sealed class VisitTimer : Component
+[ScriptAlias( "VisitTimer" )]
+[ScriptAlias( "TemplateProject.VisitTimer" )]
+public sealed class CVisitTimer : Component
 {
 	private double _start = -1;
 
-	public override void Start() => Engine.Stream.Subscribe<PadVisit>( "Pad.Visited", OnVisitInternal );
+	public override void Start() => Engine.Stream.Subscribe<FPadVisit>( "Pad.Visited", OnVisitInternal );
 
-	private void OnVisitInternal( PadVisit visit )
+	private void OnVisitInternal( FPadVisit visit )
 	{
 		if ( _start < 0 )
 		{
