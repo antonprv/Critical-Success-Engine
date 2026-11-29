@@ -32,10 +32,10 @@ export interface IPreparedWorldResources {
 export type IWorldInstancePreparer =
 	(context: FWorldInstanceContext) => IPreparedWorldResources | Promise<IPreparedWorldResources>;
 
-interface InstanceState<T> {
+interface FWorldInstanceState<TValue> {
 	readonly controller: AbortController;
-	readonly activation: Promise<IActiveWorldInstance<T>>;
-	active?: IActiveWorldInstance<T>;
+	readonly activation: Promise<IActiveWorldInstance<TValue>>;
+	active?: IActiveWorldInstance<TValue>;
 	readonly resources: IPreparedWorldResources[];
 	retiring: boolean;
 	retirement?: Promise<void>;
@@ -46,7 +46,7 @@ export class CSWorldRuntime<T> {
 	public readonly catalog: IWorldCatalog;
 	private readonly _activate: TWorldInstanceActivator<T>;
 	private readonly _preparers: readonly IWorldInstancePreparer[];
-	private readonly _instances = new Map<string, InstanceState<T>>();
+	private readonly _instances = new Map<string, FWorldInstanceState<T>>();
 	private _generation = 0;
 
 	public constructor(
@@ -120,7 +120,7 @@ export class CSWorldRuntime<T> {
 		return retirement;
 	}
 
-	private async ReleaseInternal( state: InstanceState<T> ): Promise<void> {
+	private async ReleaseInternal( state: FWorldInstanceState<T> ): Promise<void> {
 		await state.active?.release();
 		delete state.active;
 		while (state.resources.length > 0) {
@@ -129,7 +129,7 @@ export class CSWorldRuntime<T> {
 		}
 	}
 
-	private StartInternal( key: string, locationId: string, instanceId: string ): InstanceState<T> {
+	private StartInternal( key: string, locationId: string, instanceId: string ): FWorldInstanceState<T> {
 		const placement = this.catalog.findPlacement(locationId, instanceId);
 		if (!placement) {
 			throw new Error(`Unknown world instance "${locationId}/${instanceId}"`);
@@ -140,7 +140,7 @@ export class CSWorldRuntime<T> {
 			generation: ++this._generation,
 			signal: controller.signal,
 		});
-		const state: InstanceState<T> = {
+		const state: FWorldInstanceState<T> = {
 			controller,
 			resources: [],
 			retiring: false,

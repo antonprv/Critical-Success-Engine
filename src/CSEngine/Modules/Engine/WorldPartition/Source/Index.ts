@@ -8,15 +8,15 @@ export interface FPartitionCell {
 	readonly Bounds?: FPartitionBounds;
 }
 
-type Position = readonly [number, number, number];
+type FPartitionPosition = readonly [number, number, number];
 
 export interface FPartitionBounds {
-	readonly Min: Position;
-	readonly Max: Position;
+	readonly Min: FPartitionPosition;
+	readonly Max: FPartitionPosition;
 }
 
 export interface FPartitionSource {
-	readonly Position: Position;
+	readonly Position: FPartitionPosition;
 	readonly Radius: number;
 	readonly Priority: number;
 }

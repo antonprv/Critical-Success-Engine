@@ -1,11 +1,11 @@
-type Point = readonly [number, number, number];
+type FSectorPoint = readonly [number, number, number];
 
 export interface FSectorBounds {
-	readonly min: Point;
-	readonly max: Point;
+	readonly min: FSectorPoint;
+	readonly max: FSectorPoint;
 }
 
-function IsPoint( value: unknown ): value is Point {
+function IsPoint( value: unknown ): value is FSectorPoint {
 	return Array.isArray( value ) && value.length === 3
 		&& value.every( n => typeof n === "number" && Number.isFinite( n ) );
 }
@@ -30,7 +30,7 @@ export function ReadSectorBounds(
 
 /** Returns a sector only when the position is strictly inside exactly one box. */
 export function FindViewSector(
-	position: Point, bounds?: ReadonlyMap<string, FSectorBounds>,
+	position: FSectorPoint, bounds?: ReadonlyMap<string, FSectorBounds>,
 ): string | undefined {
 	let match: string | undefined;
 	for ( const [id, { min, max }] of bounds ?? [] ) {
