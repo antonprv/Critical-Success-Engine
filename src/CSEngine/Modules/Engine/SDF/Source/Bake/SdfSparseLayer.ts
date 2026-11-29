@@ -34,7 +34,7 @@ const KeyHalf = 65536;
 const KeySide = KeyHalf * 2;
 
 /** One cell the folds changed: a brick, or only its center's bound. */
-interface SparseCell {
+interface FSdfSparseCell {
 	Center: number;
 	/** First, second material, mix, layer at the center. */
 	Material: Uint8Array;
@@ -65,7 +65,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 
 	public LayerIndex = 0;
 
-	private readonly _cells = new Map<number, SparseCell>();
+	private readonly _cells = new Map<number, FSdfSparseCell>();
 
 	public constructor(
 		public readonly Descriptor: FSdfBaseDescriptor,
@@ -154,7 +154,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 		const hi = [ 0, 1, 2 ].map(
 			( axis ) => FMath.Floor( ( reach[axis + 3]! + margin ) / c ),
 		);
-		const pending: Array<[ number, SparseCell | null ]> = [];
+		const pending: Array<[ number, FSdfSparseCell | null ]> = [];
 
 		for ( let z = lo[2]!; z <= hi[2]!; z++ ) {
 			for ( let y = lo[1]!; y <= hi[1]!; y++ ) {
@@ -168,7 +168,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 						oy + c / 2,
 						oz + c / 2,
 					);
-					const cell: SparseCell = {
+					const cell: FSdfSparseCell = {
 						Center: middle,
 						Material: MaterialBytes( program ),
 						Brick: null,
@@ -279,7 +279,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 		for ( let i = 0; i < count; i++ ) {
 			const key = view.getFloat64( at, true );
 			const hasBrick = view.getUint32( at + 20, true ) === 1;
-			const cell: SparseCell = {
+			const cell: FSdfSparseCell = {
 				Center: view.getFloat64( at + 8, true ),
 				Material: new Uint8Array( buffer.slice( at + 16, at + 20 ) ),
 				Brick: null,
@@ -302,7 +302,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 	 * (the fold didn't reach it): then it keeps no entry.
 	 */
 	private SameAsUnderInternal(
-		cell: SparseCell,
+		cell: FSdfSparseCell,
 		ox: number,
 		oy: number,
 		oz: number,

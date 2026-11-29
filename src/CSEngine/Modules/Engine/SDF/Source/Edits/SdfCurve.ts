@@ -4,7 +4,7 @@
 import { RotationFromY } from "./SdfSplat";
 import { ALL_LAYERS, ESdfOp, ESdfShape, type FSdfEditInit } from "./SdfEdit";
 
-type Point = readonly [ number, number, number ];
+type FSdfCurvePoint = readonly [ number, number, number ];
 
 /**
  * A tube along a curve: through the points (a Catmull-Rom spline), its
@@ -14,7 +14,7 @@ type Point = readonly [ number, number, number ];
  */
 export interface FSdfCurveInit {
 	/** What the curve passes through, in order (two at least). */
-	Points: readonly Point[];
+	Points: readonly FSdfCurvePoint[];
 	/** The radius at each point; fewer than the points: the last repeats. */
 	Radii: readonly number[];
 	/** Pieces between two points. Default 6. */
@@ -68,8 +68,8 @@ export function CurveEdits( curve: FSdfCurveInit ): FSdfEditInit[] {
  * else it takes (op, blend, material, layers) is the curve's.
  */
 export function SegmentEdit(
-	a: Point,
-	b: Point,
+	a: FSdfCurvePoint,
+	b: FSdfCurvePoint,
 	ra: number,
 	rb: number,
 	curve: Omit<FSdfCurveInit, "Points" | "Radii"> = {},
@@ -106,7 +106,7 @@ export function SegmentEdit(
  * mirrored.
  */
 export function CurvePoint(
-	points: readonly Point[],
+	points: readonly FSdfCurvePoint[],
 	span: number,
 	t: number,
 ): [ number, number, number ] {
@@ -130,7 +130,7 @@ export function CurvePoint(
 }
 
 /** `p` mirrored through `about`. */
-function Mirror( p: Point, about: Point ): Point {
+function Mirror( p: FSdfCurvePoint, about: FSdfCurvePoint ): FSdfCurvePoint {
 	return [ 2 * about[0] - p[0], 2 * about[1] - p[1], 2 * about[2] - p[2] ];
 }
 

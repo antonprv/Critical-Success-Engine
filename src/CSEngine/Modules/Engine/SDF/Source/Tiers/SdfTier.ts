@@ -15,7 +15,7 @@ export const enum ESdfTier {
 }
 
 /** What the device offers (sdf-design.md 22.5). */
-export interface SdfCapabilities {
+export interface FSdfCapabilities {
 	WebGpu: boolean;
 	WebGl2: boolean;
 	/** MAX_3D_TEXTURE_SIZE (0 without 3D textures). */
@@ -24,7 +24,7 @@ export interface SdfCapabilities {
 	ColorBufferFloat: boolean;
 }
 
-export interface TierChoiceOptions {
+export interface FSdfTierChoiceOptions {
 	/** The tiers this build can draw, best first. Default B, then C. */
 	Available?: readonly ESdfTier[];
 	/**
@@ -38,7 +38,7 @@ export interface TierChoiceOptions {
 	Forced?: ESdfTier;
 }
 
-export interface TierChoice {
+export interface FSdfTierChoice {
 	Tier: ESdfTier;
 	/** Why, for the debug screen and the logs. */
 	Reason: string;
@@ -49,7 +49,7 @@ export interface TierChoice {
 export const MIN_ATLAS_SIZE = 256;
 
 /** Whether a device can draw a tier at all. */
-export function Supports( caps: SdfCapabilities, tier: ESdfTier ): boolean {
+export function Supports( caps: FSdfCapabilities, tier: ESdfTier ): boolean {
 	switch ( tier ) {
 		case ESdfTier.Gpu:
 			return caps.WebGpu;
@@ -66,9 +66,9 @@ export function Supports( caps: SdfCapabilities, tier: ESdfTier ): boolean {
  * benchmark says ray marching is too slow here, then the mesh tier.
  */
 export function ChooseTier(
-	caps: SdfCapabilities,
-	options: TierChoiceOptions = {},
-): TierChoice {
+	caps: FSdfCapabilities,
+	options: FSdfTierChoiceOptions = {},
+): FSdfTierChoice {
 	const available = options.Available ?? [ ESdfTier.Gl, ESdfTier.Mesh ];
 
 	if ( options.Forced !== undefined
@@ -102,7 +102,7 @@ export function ChooseTier(
 export function DetectCapabilities(
 	gl: WebGLRenderingContext | WebGL2RenderingContext | null,
 	webGpu: boolean,
-): SdfCapabilities {
+): FSdfCapabilities {
 	const webGl2 = gl !== null && "MAX_3D_TEXTURE_SIZE" in gl;
 
 	return {
@@ -117,3 +117,12 @@ export function DetectCapabilities(
 
 /** @deprecated Use ESdfTier. */
 export { ESdfTier as SdfTier };
+
+/** @deprecated Use FSdfCapabilities. */
+export type SdfCapabilities = FSdfCapabilities;
+
+/** @deprecated Use FSdfTierChoiceOptions. */
+export type TierChoiceOptions = FSdfTierChoiceOptions;
+
+/** @deprecated Use FSdfTierChoice. */
+export type TierChoice = FSdfTierChoice;

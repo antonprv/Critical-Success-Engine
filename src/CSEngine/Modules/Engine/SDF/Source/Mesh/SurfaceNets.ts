@@ -155,11 +155,11 @@ export function ExtractChunk(
 const SampleArrays = new Map<number, Float64Array>();
 const VertexArrays = new Map<number, Int32Array>();
 
-function Reused<T>(
-	arrays: Map<number, T>,
+function Reused<TArray>(
+	arrays: Map<number, TArray>,
 	length: number,
-	make: ( length: number ) => T,
-): T {
+	make: ( length: number ) => TArray,
+): TArray {
 	let array = arrays.get( length );
 
 	if ( !array ) {
