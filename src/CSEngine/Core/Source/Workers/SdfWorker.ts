@@ -4,9 +4,9 @@
 import {
 	CreateMeshWorker,
 	CSSdfWorkerHost,
-	type PhysicsToSdf,
-	type RenderToSdf,
-	type ToSdfWorker,
+	type FPhysicsToSdf,
+	type FRenderToSdf,
+	type FToSdfWorker,
 } from "@cse/sdf";
 import { CSLogger } from "../Logging/Logger";
 import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
@@ -58,15 +58,15 @@ self.onmessage = ( event: MessageEvent<FMainToSdfMessage> ) => {
 		},
 	} );
 
-	gameLogicPort.onmessage = ( e: MessageEvent<ToSdfWorker> ) => {
+	gameLogicPort.onmessage = ( e: MessageEvent<FToSdfWorker> ) => {
 		host.HandleGameLogic( e.data ).catch(
 			( error ) => CSLogger.LogException( error, "[SdfWorker]" ),
 		);
 	};
-	physicsPort.onmessage = ( e: MessageEvent<PhysicsToSdf> ) => (
+	physicsPort.onmessage = ( e: MessageEvent<FPhysicsToSdf> ) => (
 		host.HandlePhysics( e.data )
 	);
-	renderPort.onmessage = ( e: MessageEvent<RenderToSdf> ) => (
+	renderPort.onmessage = ( e: MessageEvent<FRenderToSdf> ) => (
 		host.HandleRender( e.data )
 	);
 };

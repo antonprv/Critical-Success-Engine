@@ -7,8 +7,8 @@ import {
 	ReorientDynamicPoses,
 	CSSdfClient,
 	type CSSdfEditList,
-	type FromSdfWorker,
-	type SdfDistanceResult,
+	type FFromSdfWorker,
+	type FSdfDistanceResult,
 	type FSdfDynamicEdit,
 	type CSSdfDynamicEdits,
 	type FSdfDynamicInit,
@@ -17,7 +17,7 @@ import {
 	type FSdfHit,
 	type FSdfCurveInit,
 	type FSdfSplatInit,
-	type SdfAppliedState,
+	type FSdfAppliedState,
 } from "@cse/sdf";
 import { CSTask } from "@cse/task";
 import type { FVec3Tuple } from "../Math/Vec3";
@@ -81,7 +81,7 @@ export class CSSdfService {
 			( message, transfer ) => _port?.postMessage( message, transfer ),
 		);
 		if ( _port ) {
-			_port.onmessage = ( e: MessageEvent<FromSdfWorker> ) => (
+			_port.onmessage = ( e: MessageEvent<FFromSdfWorker> ) => (
 				this._client.Handle( e.data )
 			);
 		}
@@ -281,7 +281,7 @@ export class CSSdfService {
 	 * Installed collider state, before the running game's clock is advanced.
 	 */
 	public ApplyPhysicsState(
-		step: number, epoch: number, state: SdfAppliedState | null,
+		step: number, epoch: number, state: FSdfAppliedState | null,
 	): void {
 		this._client.RecordPhysicsState( step, epoch, state );
 	}
@@ -313,17 +313,17 @@ export class CSSdfService {
 	}
 
 	/** The world's distance and material at a Blender world point. */
-	public Distance( point: FVec3Tuple ): CSTask<SdfDistanceResult | null> {
+	public Distance( point: FVec3Tuple ): CSTask<FSdfDistanceResult | null> {
 		return this.DistanceLegacy( BlenderToLegacyVector( point ) );
 	}
 
 	/** Explicit version-1 descriptor-space distance query. */
 	public DistanceLegacy(
 		point: FVec3Tuple,
-	): CSTask<SdfDistanceResult | null> {
+	): CSTask<FSdfDistanceResult | null> {
 		return this._port
 			? CSTask.From( this._client.Distance( point ) )
-			: CSTask.FromResult<SdfDistanceResult | null>( null );
+			: CSTask.FromResult<FSdfDistanceResult | null>( null );
 	}
 
 	/** A scene loads: its SDF world (null: none). The edits start empty. */

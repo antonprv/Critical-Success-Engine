@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfPhysicsChunk } from "@cse/sdf";
+import type { FSdfPhysicsChunk } from "@cse/sdf";
 
 /** One SDF "chunks" message and how many of its rebuilds still wait. */
 export interface FSdfQueueMessage {
@@ -68,7 +68,7 @@ export class CSPhysicsSdfQueue {
 
 	public Enqueue(
 		message: FSdfQueueMessage,
-		chunk: SdfPhysicsChunk,
+		chunk: FSdfPhysicsChunk,
 	): void {
 		this._queued.set( chunk.Key, { chunk, message } );
 		message.waiting++;
@@ -88,7 +88,7 @@ export class CSPhysicsSdfQueue {
 	 */
 	public Apply(
 		deadline: number,
-		install: ( chunk: SdfPhysicsChunk ) => void,
+		install: ( chunk: FSdfPhysicsChunk ) => void,
 	): void {
 		for ( const [key, queued] of this._queued ) {
 			this._queued.delete( key );
@@ -110,7 +110,7 @@ export class CSPhysicsSdfQueue {
 }
 
 interface FQueuedSdfChunk {
-	chunk: SdfPhysicsChunk;
+	chunk: FSdfPhysicsChunk;
 	message: FSdfQueueMessage;
 }
 

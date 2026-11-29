@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfAppliedState, SdfPhysicsChunk, SdfToPhysics } from "@cse/sdf";
+import type { FSdfAppliedState, FSdfPhysicsChunk, FSdfToPhysics } from "@cse/sdf";
 import { EPhysObjectKind, EPhysOpType } from "../Common/CommonEnums";
 import type { FPhysicsCommand } from "../Protocol/PhysicsGameLogicProtocol";
 import type { IPhysicsBridgeExports } from "./PhysicsBridgeContract";
@@ -12,7 +12,7 @@ export class CSPhysicsSdfSurface {
 	/** The SDF worker's scene, and its chunks' collision layer and mask. */
 	private _sdfEpoch = 0;
 
-	private _sdfState: SdfAppliedState | null = null;
+	private _sdfState: FSdfAppliedState | null = null;
 
 	private _sdfStateChanged = false;
 
@@ -41,7 +41,7 @@ export class CSPhysicsSdfSurface {
 	}
 
 	/** Undefined means no change. Null invalidates the previous sample. */
-	public TakeState(): SdfAppliedState | null | undefined {
+	public TakeState(): FSdfAppliedState | null | undefined {
 		if ( !this._sdfStateChanged ) {
 			return undefined;
 		}
@@ -56,7 +56,7 @@ export class CSPhysicsSdfSurface {
 	 * rebuilt ones wait for ApplySdf. A complete moving batch is applied in
 	 * this task instead: no simulation step can observe a partial surface.
 	 */
-	public HandleSdf( message: SdfToPhysics, zUp: boolean ): void {
+	public HandleSdf( message: FSdfToPhysics, zUp: boolean ): void {
 		if ( message.Type === "begin" ) {
 			this._sdfState = null;
 			this._sdfStateChanged = true;
@@ -123,7 +123,7 @@ export class CSPhysicsSdfSurface {
 		return this._sdfQueue.Take();
 	}
 
-	private SetStreamedSdfChunkInternal( chunk: SdfPhysicsChunk, zUp: boolean ): void {
+	private SetStreamedSdfChunkInternal( chunk: FSdfPhysicsChunk, zUp: boolean ): void {
 		const rotation = Number( zUp ) - Number( chunk.Basis === "blender" );
 		this.SetSdfChunk( {
 			operation: EPhysOpType.SdfChunk,

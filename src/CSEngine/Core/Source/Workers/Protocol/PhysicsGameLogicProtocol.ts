@@ -10,7 +10,7 @@ import type {
 	EPhysState,
 } from "../Common/CommonEnums";
 import type { FFlatTransform } from "./TransformProtocol";
-import type { SdfAppliedState } from "@cse/sdf";
+import type { FSdfAppliedState } from "@cse/sdf";
 
 type FTuple3 = [number, number, number];
 
@@ -256,7 +256,7 @@ export type FPhysicsToGameLogicMessage =
 		 */
 		renderVersion?: number;
 		/** The SDF sample installed before this step; null invalidates it. */
-		sdfState?: SdfAppliedState | null;
+		sdfState?: FSdfAppliedState | null;
 		bodyCount: number;
 		/** BODY_STRIDE-wide float64 groups, see TransformProtocol. */
 		bodies: ArrayBuffer;

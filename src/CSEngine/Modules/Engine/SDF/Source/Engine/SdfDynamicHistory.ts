@@ -5,7 +5,7 @@ import {
 	DYNAMIC_EDIT_FLOATS, MAX_DYNAMIC_EDITS, ESdfDynamicFlags,
 	type CSSdfDynamicEdits,
 } from "../Edits/SdfDynamicEdits";
-import type { SdfAppliedState } from "./SdfProtocol";
+import type { FSdfAppliedState } from "./SdfProtocol";
 
 const HistoryCapacity = 32;
 
@@ -14,7 +14,7 @@ export class CSSdfDynamicHistory {
 	private _epoch = 0;
 
 	private readonly _entries: Array<{
-		Step: number; State: SdfAppliedState | null;
+		Step: number; State: FSdfAppliedState | null;
 	}> = [];
 
 	public Clear(): void {
@@ -23,7 +23,7 @@ export class CSSdfDynamicHistory {
 	}
 
 	public Record(
-		step: number, epoch: number, state: SdfAppliedState | null,
+		step: number, epoch: number, state: FSdfAppliedState | null,
 		sceneEpoch: number,
 	): boolean {
 		if ( !Number.isSafeInteger( step ) || step < 0
@@ -65,7 +65,7 @@ export class CSSdfDynamicHistory {
 		return true;
 	}
 
-	public At( epoch: number, step: number | null ): SdfAppliedState | null {
+	public At( epoch: number, step: number | null ): FSdfAppliedState | null {
 		if ( epoch !== this._epoch
 			|| step === null
 			|| !Number.isFinite( step ) ) {
@@ -86,7 +86,7 @@ export class CSSdfDynamicHistory {
  * Stable IDs preserve creation order, including colliders removed by scripts.
  */
 export function PackAppliedDynamic(
-	authored: CSSdfDynamicEdits, state: SdfAppliedState | null,
+	authored: CSSdfDynamicEdits, state: FSdfAppliedState | null,
 ): Float32Array {
 	const count = state?.Ids.length ?? 0;
 	const packed = new Float32Array( MAX_DYNAMIC_EDITS * DYNAMIC_EDIT_FLOATS );

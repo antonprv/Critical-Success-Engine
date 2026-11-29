@@ -14,26 +14,26 @@ import {
 } from "../Mesh/MeshChunks";
 import type { CSSdfWorld } from "../World/SdfWorld";
 import type {
-	FromSdfMeshWorker, ToMeshWorker,
+	FFromSdfMeshWorker, FToSdfMeshWorker,
 } from "./MeshWorkerHost";
 import { type CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import type { FSdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** What the pool needs of a worker (a Worker, or a stand-in in tests). */
 export interface ISdfMeshWorkerPort {
-	postMessage( message: ToMeshWorker, transfer?: Transferable[] ): void;
-	onmessage: ( ( event: { data: FromSdfMeshWorker; } ) => void ) | null;
+	postMessage( message: FToSdfMeshWorker, transfer?: Transferable[] ): void;
+	onmessage: ( ( event: { data: FFromSdfMeshWorker; } ) => void ) | null;
 	terminate(): void;
 }
 
-export interface MeshWorkersOptions extends FSdfMeshChunksOptions {
+export interface FSdfMeshWorkersOptions extends FSdfMeshChunksOptions {
 	/** Workers in the pool. Default: up to four, leaving one logical core. */
 	Workers?: number;
 	/** Chunks a worker is given at once. Default 2. */
 	InFlight?: number;
 }
 
-interface WorkerSlot {
+interface FSdfWorkerSlot {
 	Port: ISdfMeshWorkerPort;
 	Busy: number;
 }
@@ -41,9 +41,9 @@ interface WorkerSlot {
 /** Workers that mesh chunks for the physics' moving edits. */
 const PhysicsSlots = 2;
 
-interface VolumeUpdate {
+interface FSdfVolumeUpdate {
 	Version: number;
-	Volumes: SdfVolumeData[];
+	Volumes: FSdfVolumeData[];
 }
 
 /**
@@ -62,7 +62,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 
 	private readonly _chunks: CSSdfMeshChunks;
 
-	private readonly _workers: WorkerSlot[] = [];
+	private readonly _workers: FSdfWorkerSlot[] = [];
 
 	private readonly _inFlight: number;
 
@@ -84,15 +84,15 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 
 	private _volumeBusy = 0;
 
-	private _volumeReady: VolumeUpdate | null = null;
+	private _volumeReady: FSdfVolumeUpdate | null = null;
 
-	private _volumeSlices: SdfVolumeData[] = [];
+	private _volumeSlices: FSdfVolumeData[] = [];
 
-	private _volumeWorkers: WorkerSlot[] = [];
+	private _volumeWorkers: FSdfWorkerSlot[] = [];
 
 	public constructor(
 		private readonly _world: CSSdfWorld,
-		options: MeshWorkersOptions,
+		options: FSdfMeshWorkersOptions,
 		spawn: () => ISdfMeshWorkerPort,
 	) {
 		this._chunks = new CSSdfMeshChunks( _world.Field, options );
@@ -116,7 +116,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 			? _world.Base.WatchChanges() : null;
 
 		for ( let i = 0; i < count; i++ ) {
-			const slot: WorkerSlot = { Port: spawn(), Busy: 0 };
+			const slot: FSdfWorkerSlot = { Port: spawn(), Busy: 0 };
 			const own = base.slice( 0 );
 			const recent = edits.slice( 0 );
 
@@ -169,7 +169,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 		this._volumeRequested = this._world.Edits.Version;
 	}
 
-	public TakeVolume(): VolumeUpdate | null {
+	public TakeVolume(): FSdfVolumeUpdate | null {
 		const ready = this._volumeReady;
 
 		this._volumeReady = null;
@@ -343,12 +343,12 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 		this._chunks.Dispose();
 	}
 
-	private ReceiveInternal( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
+	private ReceiveInternal( slot: FSdfWorkerSlot, message: FFromSdfMeshWorker ): void {
 		this.TakeReplyInternal( slot, message );
 		this.OnReady?.();
 	}
 
-	private TakeReplyInternal( slot: WorkerSlot, message: FromSdfMeshWorker ): void {
+	private TakeReplyInternal( slot: FSdfWorkerSlot, message: FFromSdfMeshWorker ): void {
 		slot.Busy--;
 		if ( message.Type === "volume" ) {
 			if ( message.Volume ) {
@@ -395,3 +395,6 @@ export { CSSdfMeshWorkers as SdfMeshWorkers };
 
 /** @deprecated Use ISdfMeshWorkerPort. */
 export type MeshWorkerPort = ISdfMeshWorkerPort;
+
+/** @deprecated Use FSdfMeshWorkersOptions. */
+export type MeshWorkersOptions = FSdfMeshWorkersOptions;

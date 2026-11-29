@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { PhysicsToSdf, SdfToPhysics } from "@cse/sdf";
+import type { FPhysicsToSdf, FSdfToPhysics } from "@cse/sdf";
 import { CSLogger } from "../Logging/Logger";
 import { EPhysicsMsg, EPhysState } from "./Common/CommonEnums";
 import type { IPhysicsBridgeExports } from "./Physics/PhysicsBridgeContract";
@@ -31,7 +31,7 @@ let fixedTimestepMs = 1000 / 60;
 // queued here and replayed once the world exists.
 let pendingMessages: FGameLogicToPhysicsMessage[] = [];
 /** The SDF worker's chunks that came before the world was up. */
-let pendingSdf: SdfToPhysics[] = [];
+let pendingSdf: FSdfToPhysics[] = [];
 let failed = false;
 
 /**
@@ -80,7 +80,7 @@ let sdfPort: MessagePort | null = null;
 function SendSdfTaken( simulation: CSPhysicsWorldBridge ): void {
 	for ( const epoch of simulation.TakeSdfTaken() ) {
 		sdfPort?.postMessage(
-			{ Type: "taken", Epoch: epoch } satisfies PhysicsToSdf,
+			{ Type: "taken", Epoch: epoch } satisfies FPhysicsToSdf,
 		);
 	}
 }
@@ -297,7 +297,7 @@ function InitializeWorld(
 	sdfPort = message.sdfPort ?? null;
 
 	if ( sdfPort ) {
-		sdfPort.onmessage = ( event: MessageEvent<SdfToPhysics> ) => {
+		sdfPort.onmessage = ( event: MessageEvent<FSdfToPhysics> ) => {
 			if ( world ) {
 				const begin = perf.Begin();
 				world.HandleSdf( event.data );
@@ -315,7 +315,7 @@ function InitializeWorld(
 					{
 						Type: "taken",
 						Epoch: event.data.Epoch,
-					} satisfies PhysicsToSdf,
+					} satisfies FPhysicsToSdf,
 				);
 			}
 		};

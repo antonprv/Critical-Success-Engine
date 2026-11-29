@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSTask } from "@cse/task";
-import type { SdfAppliedState } from "@cse/sdf";
+import type { FSdfAppliedState } from "@cse/sdf";
 
 import {
 	EPhysObjectKind,
@@ -127,7 +127,7 @@ export class CSPhysicsService {
 
 	/** Installed SDF state, reported at its first completed physics step. */
 	public OnSdfState: ( (
-		step: number, epoch: number, state: SdfAppliedState | null,
+		step: number, epoch: number, state: FSdfAppliedState | null,
 	) => void ) | null = null;
 
 	/**

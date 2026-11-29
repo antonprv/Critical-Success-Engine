@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { TexelBytes } from "../Bricks/DenseGrid";
 import { ALL_LAYERS } from "../Edits/SdfEdit";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import type { FSdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** A field of splat grass, as a scene asks for it. */
 export interface FSdfGrassOptions {
@@ -139,7 +139,7 @@ export class CSSdfGrassField {
 	 * density; a blade stands where the surface under it is of one of
 	 * OnMaterials. Again after the volume changed (a pit dug: none in it).
 	 */
-	public Scatter( volume: SdfVolumeData ): number {
+	public Scatter( volume: FSdfVolumeData ): number {
 		this._blender = volume.Basis === "blender";
 		const [ x0, z0, x1, z1 ] = this.Bounds;
 		const step = 1 / FMath.Sqrt( this.Density );
@@ -289,7 +289,7 @@ export class CSSdfGrassField {
 	}
 
 	/** The ground's height under each texel of the map where grass grows. */
-	private MapGroundInternal( volume: SdfVolumeData ): void {
+	private MapGroundInternal( volume: FSdfVolumeData ): void {
 		const [ x0, z0, x1, z1 ] = this.Bounds;
 		const n = this.Texels;
 
@@ -316,7 +316,7 @@ export class CSSdfGrassField {
  * doesn't (outside the volume, or no surface).
  */
 export function SurfaceAt(
-	volume: SdfVolumeData,
+	volume: FSdfVolumeData,
 	x: number,
 	z: number,
 ): FSdfGroundSample | null {

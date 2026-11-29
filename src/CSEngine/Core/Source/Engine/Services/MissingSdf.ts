@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfSceneDescriptor } from "@cse/sdf";
+import type { FSdfSceneDescriptor } from "@cse/sdf";
 import { CSTask } from "@cse/task";
 import {
 	MissingModule,
@@ -18,7 +18,7 @@ export function MissingSdf(): CSSdfService {
 	return MissingModule<CSSdfService>( "Sdf", {
 		Loaded: true,
 		LoadError: null,
-		Load: ( scene: SdfSceneDescriptor | null ): void => {
+		Load: ( scene: FSdfSceneDescriptor | null ): void => {
 			if ( scene !== null ) {
 				throw new Error(
 					MissingModuleMessage( "Sdf", "The scene's SDF world" ),

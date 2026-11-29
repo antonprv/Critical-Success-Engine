@@ -1,13 +1,13 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ESdfShape, type FSdfEditInit, type SdfSceneDescriptor } from "@cse/sdf";
+import { ESdfShape, type FSdfEditInit, type FSdfSceneDescriptor } from "@cse/sdf";
 import {
 	BlenderToLegacyRotation, BlenderToLegacyVector,
 } from "../Math/WorldBasis";
 
 /** A scene's SDF authoring basis is independent of its entity poses. */
-export type FSdfSceneSource = SdfSceneDescriptor & {
+export type FSdfSceneSource = FSdfSceneDescriptor & {
 	/** 1 (default): Y up. 2: Blender, Z up. */
 	coordinateVersion?: 1 | 2;
 };
@@ -23,8 +23,8 @@ export function ReorientSdfParams(
 		? [params[0], params[2], params[1], params[3]] : [...params];
 }
 
-type FSdfVolumeBounds = NonNullable<SdfSceneDescriptor["VolumeBounds"]>;
-type FSdfSceneBase = SdfSceneDescriptor["Base"];
+type FSdfVolumeBounds = NonNullable<FSdfSceneDescriptor["VolumeBounds"]>;
+type FSdfSceneBase = FSdfSceneDescriptor["Base"];
 
 function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: FSdfVolumeBounds ): FSdfVolumeBounds {
 	return [
@@ -87,7 +87,7 @@ function LegacyBase( base: FSdfSceneBase ): FSdfSceneBase {
 /** Prepare version-1 data for the SDF client without editing the source. */
 export function ToWorkerSdfScene( {
 	coordinateVersion = 1, ...scene
-}: FSdfSceneSource ): SdfSceneDescriptor {
+}: FSdfSceneSource ): FSdfSceneDescriptor {
 	if ( coordinateVersion === 1 ) {
 		return scene;
 	}
@@ -95,7 +95,7 @@ export function ToWorkerSdfScene( {
 		throw new Error( "Unsupported SDF scene coordinate version." );
 	}
 	const { Start, VolumeBounds, Grass } = scene;
-	const result: SdfSceneDescriptor = {
+	const result: FSdfSceneDescriptor = {
 		...scene,
 		Base: LegacyBase( scene.Base ),
 	};

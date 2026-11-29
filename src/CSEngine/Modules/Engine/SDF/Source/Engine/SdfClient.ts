@@ -16,15 +16,15 @@ import type { FSdfStandingOptions, FSdfStandingPlace } from "../Field/Standing";
 import { FoldExcess } from "../World/SdfWorld";
 import { PackAppliedDynamic, CSSdfDynamicHistory } from "./SdfDynamicHistory";
 import type {
-	FromSdfWorker,
-	SdfDistanceResult,
-	SdfQuery,
-	SdfQueryResult,
-	SdfSceneDescriptor,
-	ToSdfWorker,
-	SdfImpact,
-	SdfDynamicState,
-	SdfAppliedState,
+	FFromSdfWorker,
+	FSdfDistanceResult,
+	FSdfQuery,
+	FSdfQueryResult,
+	FSdfSceneDescriptor,
+	FToSdfWorker,
+	FSdfImpact,
+	FSdfDynamicState,
+	FSdfAppliedState,
 } from "./SdfProtocol";
 
 /**
@@ -75,7 +75,7 @@ export class CSSdfClient {
 
 	private _renderVersion = -1;
 
-	private _renderState: SdfAppliedState | null | undefined;
+	private _renderState: FSdfAppliedState | null | undefined;
 
 	private _nextQuery = 1;
 
@@ -83,16 +83,16 @@ export class CSSdfClient {
 
 	private readonly _held: Array<{ Token: number; Blob: number; }> = [];
 
-	private _impacts: SdfImpact[] = [];
+	private _impacts: FSdfImpact[] = [];
 
 	private readonly _waiting = new Map<
 		number,
-		( result: SdfQueryResult ) => void
+		( result: FSdfQueryResult ) => void
 	>();
 
 	public constructor(
 		private readonly _post: (
-			message: ToSdfWorker,
+			message: FToSdfWorker,
 			transfer: Transferable[],
 		) => void,
 	) {
@@ -105,7 +105,7 @@ export class CSSdfClient {
 		request?: { Token: number; Ready: () => void; },
 	): void {
 		this._pauseRequest = request;
-		const message: ToSdfWorker = { Type: "set-paused", Paused: paused };
+		const message: FToSdfWorker = { Type: "set-paused", Paused: paused };
 
 		if ( request ) {
 			message.Token = request.Token;
@@ -114,7 +114,7 @@ export class CSSdfClient {
 	}
 
 	/** Shows a scene's SDF world (null: none). */
-	public Load( scene: SdfSceneDescriptor | null ): void {
+	public Load( scene: FSdfSceneDescriptor | null ): void {
 		this.Epoch++;
 		this.Edits = new CSSdfEditList();
 		this.Dynamic.Clear();
@@ -223,7 +223,7 @@ export class CSSdfClient {
 
 	/** Retains a collider sample at its first completed raw physics step. */
 	public RecordPhysicsState(
-		step: number, epoch: number, state: SdfAppliedState | null,
+		step: number, epoch: number, state: FSdfAppliedState | null,
 	): void {
 		if ( this._history.Record( step, epoch, state, this.Epoch ) ) {
 			this._sampleTransport = true;
@@ -263,7 +263,7 @@ export class CSSdfClient {
 		if ( dynamic ) {
 			transfer.push( dynamic.Data.buffer, dynamic.Ids.buffer );
 		}
-		const message: Extract<ToSdfWorker, { Type: "tick"; }> = {
+		const message: Extract<FToSdfWorker, { Type: "tick"; }> = {
 			Type: "tick", Delta: delta, Focus: focus,
 			Dynamic: dynamic?.Data ?? null,
 		};
@@ -282,7 +282,7 @@ export class CSSdfClient {
 	 * The dynamic edits the physics feels, packed, when they changed since
 	 * the last tick (also when the last of them went: then none).
 	 */
-	private TakePhysicsInternal(): SdfDynamicState | null {
+	private TakePhysicsInternal(): FSdfDynamicState | null {
 		const dynamic = this.Dynamic;
 		const has = dynamic.HasPhysics;
 
@@ -319,9 +319,9 @@ export class CSSdfClient {
 	/** The world's distance and material at a point (null: no world). */
 	public Distance(
 		point: [ number, number, number ],
-	): Promise<SdfDistanceResult | null> {
+	): Promise<FSdfDistanceResult | null> {
 		return this.AskInternal( { Kind: "distance", Point: point } ) as Promise<
-			SdfDistanceResult | null
+			FSdfDistanceResult | null
 		>;
 	}
 
@@ -351,7 +351,7 @@ export class CSSdfClient {
 	}
 
 	/** A message from the SDF worker. */
-	public Handle( message: FromSdfWorker ): void {
+	public Handle( message: FFromSdfWorker ): void {
 		if ( message.Type === "pause-ready" ) {
 			const request = this._pauseRequest;
 
@@ -397,7 +397,7 @@ export class CSSdfClient {
 		resolve?.( message.Result );
 	}
 
-	private AskInternal( query: SdfQuery ): Promise<SdfQueryResult> {
+	private AskInternal( query: FSdfQuery ): Promise<FSdfQueryResult> {
 		const id = this._nextQuery++;
 
 		return new Promise( ( resolve ) => {
@@ -414,7 +414,7 @@ export class CSSdfClient {
 	}
 
 	/** Answers every waiting question with `result` (a scene went away). */
-	private AnswerInternal( result: SdfQueryResult ): void {
+	private AnswerInternal( result: FSdfQueryResult ): void {
 		for ( const resolve of this._waiting.values() ) {
 			resolve( result );
 		}

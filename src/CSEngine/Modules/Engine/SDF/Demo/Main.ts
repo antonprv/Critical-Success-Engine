@@ -33,7 +33,7 @@ import {
 	type FSdfDynamicEdit,
 } from "../Source/Index";
 import { CsSdfRenderReceiver } from "../Source/Csr/Index";
-import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
+import type { FSdfVolumeData } from "../Source/Engine/SdfVolumeData";
 import { BallPath, SplatThrower } from "./Behaviours";
 import { preset } from "./Presets";
 
@@ -104,7 +104,7 @@ function VolumeOf(
 	grid: CSDenseSdfGrid,
 	first = 0,
 	last = grid.Resolution[2] - 1,
-): SdfVolumeData {
+): FSdfVolumeData {
 	const slice = grid.Resolution[0] * grid.Resolution[1] * 4;
 
 	return {

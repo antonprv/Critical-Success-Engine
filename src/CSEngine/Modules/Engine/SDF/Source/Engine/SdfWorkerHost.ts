@@ -18,28 +18,28 @@ import {
 } from "../Workers/SdfMeshWorkers";
 import { CSSdfWorld, type ISdfFoldBase } from "../World/SdfWorld";
 import type {
-	FromSdfWorker,
-	PhysicsToSdf,
-	RenderToSdf,
-	SdfQuery,
-	SdfQueryResult,
-	SdfRenderChunk,
-	SdfSceneDescriptor,
-	SdfPhysicsChunk,
-	SdfDynamicState,
-	SdfToPhysics,
-	SdfToRender,
-	ToSdfWorker,
+	FFromSdfWorker,
+	FPhysicsToSdf,
+	FRenderToSdf,
+	FSdfQuery,
+	FSdfQueryResult,
+	FSdfRenderChunk,
+	FSdfSceneDescriptor,
+	FSdfPhysicsChunk,
+	FSdfDynamicState,
+	FSdfToPhysics,
+	FSdfToRender,
+	FToSdfWorker,
 } from "./SdfProtocol";
 
 /** Where the SDF worker's messages go. */
-export interface SdfHostPorts {
-	ToGameLogic( message: FromSdfWorker ): void;
-	ToRender( message: SdfToRender, transfer: Transferable[] ): void;
-	ToPhysics( message: SdfToPhysics, transfer: Transferable[] ): void;
+export interface ISdfHostPorts {
+	ToGameLogic( message: FFromSdfWorker ): void;
+	ToRender( message: FSdfToRender, transfer: Transferable[] ): void;
+	ToPhysics( message: FSdfToPhysics, transfer: Transferable[] ): void;
 }
 
-export interface SdfHostOptions {
+export interface FSdfHostOptions {
 	/** Makes a mesh worker (CreateMeshWorker in the browser). */
 	Spawn: () => ISdfMeshWorkerPort;
 	/** Reads a baked base file. */
@@ -55,7 +55,7 @@ export interface SdfHostOptions {
 	PoolMs?: number;
 }
 
-interface Loaded {
+interface FSdfLoadedState {
 	Epoch: number;
 	World: CSSdfWorld;
 	Pool: CSSdfMeshWorkers;
@@ -68,16 +68,16 @@ interface Loaded {
 	/** The dynamic edits the physics feels (packed), as last told. */
 	Dynamic: Float32Array;
 	/** Retained with its data while a newer tick may replace the target. */
-	DynamicState: SdfDynamicState | undefined;
+	DynamicState: FSdfDynamicState | undefined;
 	/** They changed since their chunks were last meshed for the physics. */
 	DynamicDirty: boolean;
 	/**
 	 * One remesh: new geometry and the old surface it replaces travel together.
 	 */
 	DynamicBatch: {
-		Built: SdfPhysicsChunk[];
+		Built: FSdfPhysicsChunk[];
 		Removed: string[];
-		State: SdfDynamicState | undefined;
+		State: FSdfDynamicState | undefined;
 	} | null;
 	/** Chunks the physics has with dynamic edits in them now. */
 	Touched: Set<string>;
@@ -112,7 +112,7 @@ const DynamicPhysicsHz = 20;
  * physics world recreated by a scene load gets them all again.
  */
 export class CSSdfWorkerHost {
-	private _loaded: Loaded | null = null;
+	private _loaded: FSdfLoadedState | null = null;
 
 	private _pump: ReturnType<typeof setTimeout> | null = null;
 
@@ -141,7 +141,7 @@ export class CSSdfWorkerHost {
 	private _epoch = 0;
 
 	/** Ticks that came while the scene loaded: applied once it has. */
-	private _waiting: Array<Extract<ToSdfWorker, { Type: "tick"; }>> = [];
+	private _waiting: Array<Extract<FToSdfWorker, { Type: "tick"; }>> = [];
 
 	/** A scene's world is loading (ticks wait for it). */
 	private _loading = false;
@@ -153,8 +153,8 @@ export class CSSdfWorkerHost {
 	private readonly _pendingVolume = new Map<string, FSdfChunk>();
 
 	public constructor(
-		private readonly _ports: SdfHostPorts,
-		private readonly _options: SdfHostOptions,
+		private readonly _ports: ISdfHostPorts,
+		private readonly _options: FSdfHostOptions,
 	) {
 	}
 
@@ -163,7 +163,7 @@ export class CSSdfWorkerHost {
 		return this._loaded?.World ?? null;
 	}
 
-	public async HandleGameLogic( message: ToSdfWorker ): Promise<void> {
+	public async HandleGameLogic( message: FToSdfWorker ): Promise<void> {
 		switch ( message.Type ) {
 			case "load":
 				await this.LoadInternal( message.Epoch, message.Scene );
@@ -200,7 +200,7 @@ export class CSSdfWorkerHost {
 		}
 	}
 
-	public HandlePhysics( message: PhysicsToSdf ): void {
+	public HandlePhysics( message: FPhysicsToSdf ): void {
 		if ( message.Type === "taken" ) {
 			if ( this._loaded?.Epoch === message.Epoch ) {
 				this._loaded.Unacked.shift();
@@ -218,7 +218,7 @@ export class CSSdfWorkerHost {
 		}
 	}
 
-	public HandleRender( message: RenderToSdf ): void {
+	public HandleRender( message: FRenderToSdf ): void {
 		if ( this._loaded?.Epoch === message.Epoch ) {
 			this._ports.ToGameLogic( message );
 		}
@@ -233,7 +233,7 @@ export class CSSdfWorkerHost {
 
 	private async LoadInternal(
 		epoch: number,
-		scene: SdfSceneDescriptor | null,
+		scene: FSdfSceneDescriptor | null,
 	): Promise<void> {
 		this.CancelPumpInternal();
 		this._epoch = epoch;
@@ -351,7 +351,7 @@ export class CSSdfWorkerHost {
 	 */
 	private SampleVolumeInternal(
 		world: CSSdfWorld,
-		scene: SdfSceneDescriptor,
+		scene: FSdfSceneDescriptor,
 		start: readonly [ number, number, number ],
 	): CSDenseSdfGrid | null {
 		const texels = scene.VolumeTexels ?? 128;
@@ -399,7 +399,7 @@ export class CSSdfWorkerHost {
 		}, [ part.Data.buffer as ArrayBuffer ] );
 	}
 
-	private async BaseInternal( scene: SdfSceneDescriptor ): Promise<ISdfFoldBase> {
+	private async BaseInternal( scene: FSdfSceneDescriptor ): Promise<ISdfFoldBase> {
 		if ( "Analytic" in scene.Base ) {
 			return new CSSdfSparseLayer(
 				scene.Base.Analytic,
@@ -429,7 +429,7 @@ export class CSSdfWorkerHost {
 		);
 	}
 
-	private TickInternal( message: Extract<ToSdfWorker, { Type: "tick"; }> ): void {
+	private TickInternal( message: Extract<FToSdfWorker, { Type: "tick"; }> ): void {
 		const loaded = this._loaded!;
 		const { World: world, Pool: pool, Epoch: epoch } = loaded;
 		this._focus = message.Focus;
@@ -561,7 +561,7 @@ export class CSSdfWorkerHost {
 	 * chunk they left gets its own mesh back. Nothing of it is drawn or
 	 * written into the world.
 	 */
-	private MeshDynamicInternal( loaded: Loaded ): void {
+	private MeshDynamicInternal( loaded: FSdfLoadedState ): void {
 		const pool = loaded.Pool;
 		const batch = loaded.DynamicBatch;
 
@@ -605,7 +605,7 @@ export class CSSdfWorkerHost {
 		}
 
 		// chunks left behind get their own meshes back
-		const restored: SdfPhysicsChunk[] = [];
+		const restored: FSdfPhysicsChunk[] = [];
 		const removed: string[] = [];
 
 		for ( const key of loaded.Touched ) {
@@ -637,10 +637,10 @@ export class CSSdfWorkerHost {
 
 	private SendPhysicsInternal(
 		epoch: number,
-		built: SdfPhysicsChunk[],
+		built: FSdfPhysicsChunk[],
 		removed: string[],
 		moving = false,
-		state?: SdfDynamicState,
+		state?: FSdfDynamicState,
 	): void {
 		this._loaded?.Unacked.push( moving );
 		this._ports.ToPhysics( {
@@ -656,7 +656,7 @@ export class CSSdfWorkerHost {
 		] ) );
 	}
 
-	private AnswerInternal( query: SdfQuery ): SdfQueryResult {
+	private AnswerInternal( query: FSdfQuery ): FSdfQueryResult {
 		const field = this._loaded?.World.Field;
 
 		if ( !field ) {
@@ -679,7 +679,7 @@ export class CSSdfWorkerHost {
 }
 
 /** A chunk with its own copies of the buffers (to hand over). */
-function CopyChunk( chunk: FSdfChunk ): SdfRenderChunk {
+function CopyChunk( chunk: FSdfChunk ): FSdfRenderChunk {
 	const mesh = chunk.Mesh;
 
 	return {
@@ -708,7 +708,7 @@ function CopyBlenderVectors( source: Float32Array ): Float32Array {
 	return target;
 }
 
-function PhysicsChunk( chunk: FSdfChunk ): SdfPhysicsChunk {
+function PhysicsChunk( chunk: FSdfChunk ): FSdfPhysicsChunk {
 	// the skirts hang in the solid: nothing to collide with
 	return {
 		Key: chunk.Key,
@@ -720,3 +720,9 @@ function PhysicsChunk( chunk: FSdfChunk ): SdfPhysicsChunk {
 
 /** @deprecated Use CSSdfWorkerHost. */
 export { CSSdfWorkerHost as SdfWorkerHost };
+
+/** @deprecated Use ISdfHostPorts. */
+export type SdfHostPorts = ISdfHostPorts;
+
+/** @deprecated Use FSdfHostOptions. */
+export type SdfHostOptions = FSdfHostOptions;

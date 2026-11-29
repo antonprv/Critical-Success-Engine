@@ -6,12 +6,12 @@ import type { FSdfBaseDescriptor } from "../Field/BaseDescriptor";
 import type { FSdfStandingOptions, FSdfStandingPlace } from "../Field/Standing";
 import type { FSdfHit } from "../Field/SdfField";
 import type { FSdfChunk } from "../Mesh/MeshChunks";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import type { FSdfVolumeData } from "../Engine/SdfVolumeData";
 import type { FSdfGrassOptions } from "../Splats/GrassField";
 import type { FSdfAabb } from "../Spatial/Aabb";
 
 /** One bounded visual waiting for its permanent edit's render revision. */
-export interface SdfImpact {
+export interface FSdfImpact {
 	Epoch: number;
 	Token: number;
 	Bounds: FSdfAabb;
@@ -25,7 +25,7 @@ export interface SdfImpact {
  */
 
 /** Edits an SDF scene starts from, baked when the scene loads. */
-export interface SdfBakeSource {
+export interface FSdfBakeSource {
 	Edits: FSdfEditInit[];
 	/** Height of a ground plane under them; none: no ground. */
 	Ground?: number | null;
@@ -36,7 +36,7 @@ export interface SdfBakeSource {
 }
 
 /** What a scene says about its SDF world. */
-export interface SdfSceneDescriptor {
+export interface FSdfSceneDescriptor {
 	/**
 	 * The editor's build (an CSSdfBakedLayer saved file, by URL), edits to
 	 * bake as the scene loads, or an analytic base without bounds (a
@@ -45,7 +45,7 @@ export interface SdfSceneDescriptor {
 	 */
 	Base:
 		| { Url: string; }
-		| { Bake: SdfBakeSource; }
+		| { Bake: FSdfBakeSource; }
 		| { Analytic: FSdfBaseDescriptor; Spacing?: number; };
 	/**
 	 * The box the renderer's volume covers with an analytic base (it has
@@ -105,14 +105,14 @@ export interface SdfSceneDescriptor {
 }
 
 /** How the renderer shows a scene's SDF world (null: there is none). */
-export interface SdfRenderSettings {
+export interface FSdfRenderSettings {
 	Shadows: boolean;
 	Grass?: FSdfGrassOptions;
 	/** First mesh LOD drawn as splats (0: the whole formula surface). */
 	PointLevel?: number;
 }
 
-export type SdfQuery =
+export type FSdfQuery =
 	| {
 		Kind: "raycast";
 		Origin: [ number, number, number ];
@@ -126,21 +126,21 @@ export type SdfQuery =
 		Options: FSdfStandingOptions;
 	};
 
-export interface SdfDistanceResult {
+export interface FSdfDistanceResult {
 	Distance: number;
 	MaterialId: number;
 }
 
-export type SdfQueryResult =
+export type FSdfQueryResult =
 	| FSdfHit
-	| SdfDistanceResult
+	| FSdfDistanceResult
 	| FSdfStandingPlace
 	| null;
 
 /** GameLogic -> SDF worker. */
-export type ToSdfWorker =
+export type FToSdfWorker =
 	/** A new scene (null: none); the edits start empty. */
-	| { Type: "load"; Epoch: number; Scene: SdfSceneDescriptor | null; }
+	| { Type: "load"; Epoch: number; Scene: FSdfSceneDescriptor | null; }
 	| { Type: "set-paused"; Paused: boolean; Token?: number; }
 	/** Once per game frame: the edits since the last one, and the focus. */
 	| {
@@ -154,13 +154,13 @@ export type ToSdfWorker =
 		 */
 		Dynamic: Float32Array | null;
 		/** Identity and version of Dynamic; absent from legacy senders. */
-		DynamicState?: SdfDynamicState;
-		Impacts?: SdfImpact[];
+		DynamicState?: FSdfDynamicState;
+		Impacts?: FSdfImpact[];
 	}
-	| { Type: "query"; Id: number; Query: SdfQuery; };
+	| { Type: "query"; Id: number; Query: FSdfQuery; };
 
 /** SDF worker -> GameLogic. */
-export type FromSdfWorker =
+export type FFromSdfWorker =
 	| { Type: "pause-ready"; Token: number; }
 	| { Type: "impact"; Epoch: number; Token: number; }
 	| {
@@ -172,10 +172,10 @@ export type FromSdfWorker =
 	}
 	/** The first time every chunk around the focus has been meshed. */
 	| { Type: "meshed"; Epoch: number; }
-	| { Type: "result"; Id: number; Result: SdfQueryResult; };
+	| { Type: "result"; Id: number; Result: FSdfQueryResult; };
 
 /** SDF worker -> render worker. */
-export type SdfToRender =
+export type FSdfToRender =
 	| {
 		Type: "impact";
 		Epoch: number;
@@ -185,28 +185,28 @@ export type SdfToRender =
 		Keys: string[];
 	}
 	/** A new scene: drop every chunk of the old one. */
-	| { Type: "begin"; Epoch: number; Settings: SdfRenderSettings | null; }
+	| { Type: "begin"; Epoch: number; Settings: FSdfRenderSettings | null; }
 	/** FIFO barrier after the first area's chunks and collision acks. */
 	| { Type: "meshed"; Epoch: number; }
 	| {
 		Type: "chunks";
 		Epoch: number;
-		Built: SdfRenderChunk[];
+		Built: FSdfRenderChunk[];
 		Removed: string[];
 	}
 	/** The world sampled into a volume (again after edits changed it). */
-	| { Type: "volume"; Epoch: number; Volume: SdfVolumeData; }
+	| { Type: "volume"; Epoch: number; Volume: FSdfVolumeData; }
 	/** All changed partitions of one field revision, applied in one task. */
-	| { Type: "volumes"; Epoch: number; Volumes: SdfVolumeData[]; };
+	| { Type: "volumes"; Epoch: number; Volumes: FSdfVolumeData[]; };
 
 /** The basis tag describes vertex positions and normals. Keys and Coord
  * still identify the mesher's spatial grid. */
-export interface SdfRenderChunk extends FSdfChunk {
+export interface FSdfRenderChunk extends FSdfChunk {
 	Basis?: "blender";
 }
 
 /** A chunk as the physics needs it: its triangles. */
-export interface SdfPhysicsChunk {
+export interface FSdfPhysicsChunk {
 	Key: string;
 	/** Omitted by legacy senders whose vertices use Y-up coordinates. */
 	Basis?: "blender";
@@ -215,7 +215,7 @@ export interface SdfPhysicsChunk {
 }
 
 /** The exact authored sample used by one dynamic collision remesh. */
-export interface SdfDynamicState {
+export interface FSdfDynamicState {
 	Version: number;
 	/** Stable authored IDs, in the same order as the packed edits. */
 	Ids: Uint32Array;
@@ -224,27 +224,27 @@ export interface SdfDynamicState {
 }
 
 /** A sample installed in this SDF scene's physics world. */
-export interface SdfAppliedState extends SdfDynamicState {
+export interface FSdfAppliedState extends FSdfDynamicState {
 	Epoch: number;
 }
 
 /** SDF worker -> physics worker. */
-export type SdfToPhysics =
+export type FSdfToPhysics =
 	/** A new scene: drop every chunk of the old one. */
 	| { Type: "begin"; Epoch: number; Layer: number; Mask: number; }
 	| {
 		Type: "chunks";
 		Epoch: number;
-		Built: SdfPhysicsChunk[];
+		Built: FSdfPhysicsChunk[];
 		Removed: string[];
 		/** A complete moving surface: apply every replacement between steps. */
 		Atomic?: boolean;
 		/** The immutable sample that produced this complete moving surface. */
-		DynamicState?: SdfDynamicState;
+		DynamicState?: FSdfDynamicState;
 	};
 
 /** Physics worker -> SDF worker. */
-export type PhysicsToSdf =
+export type FPhysicsToSdf =
 	/** Its world was recreated (a scene load): send every chunk again. */
 	| { Type: "reset"; }
 	/**
@@ -254,8 +254,59 @@ export type PhysicsToSdf =
 	| { Type: "taken"; Epoch: number; };
 
 /** Sent only after the cooperative render queue applies every target chunk. */
-export interface RenderToSdf {
+export interface FRenderToSdf {
 	Type: "impact";
 	Epoch: number;
 	Token: number;
 }
+
+/** @deprecated Use FSdfImpact. */
+export type SdfImpact = FSdfImpact;
+
+/** @deprecated Use FSdfBakeSource. */
+export type SdfBakeSource = FSdfBakeSource;
+
+/** @deprecated Use FSdfSceneDescriptor. */
+export type SdfSceneDescriptor = FSdfSceneDescriptor;
+
+/** @deprecated Use FSdfRenderSettings. */
+export type SdfRenderSettings = FSdfRenderSettings;
+
+/** @deprecated Use FSdfQuery. */
+export type SdfQuery = FSdfQuery;
+
+/** @deprecated Use FSdfDistanceResult. */
+export type SdfDistanceResult = FSdfDistanceResult;
+
+/** @deprecated Use FSdfQueryResult. */
+export type SdfQueryResult = FSdfQueryResult;
+
+/** @deprecated Use FToSdfWorker. */
+export type ToSdfWorker = FToSdfWorker;
+
+/** @deprecated Use FFromSdfWorker. */
+export type FromSdfWorker = FFromSdfWorker;
+
+/** @deprecated Use FSdfToRender. */
+export type SdfToRender = FSdfToRender;
+
+/** @deprecated Use FSdfRenderChunk. */
+export type SdfRenderChunk = FSdfRenderChunk;
+
+/** @deprecated Use FSdfPhysicsChunk. */
+export type SdfPhysicsChunk = FSdfPhysicsChunk;
+
+/** @deprecated Use FSdfDynamicState. */
+export type SdfDynamicState = FSdfDynamicState;
+
+/** @deprecated Use FSdfAppliedState. */
+export type SdfAppliedState = FSdfAppliedState;
+
+/** @deprecated Use FSdfToPhysics. */
+export type SdfToPhysics = FSdfToPhysics;
+
+/** @deprecated Use FPhysicsToSdf. */
+export type PhysicsToSdf = FPhysicsToSdf;
+
+/** @deprecated Use FRenderToSdf. */
+export type RenderToSdf = FRenderToSdf;

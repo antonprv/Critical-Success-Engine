@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type {
-	SdfAppliedState, SdfToPhysics,
+	FSdfAppliedState, FSdfToPhysics,
 } from "@cse/sdf";
 import { CSLogger } from "../../Logging/Logger";
 import { LegacyToBlenderVector } from "../../Engine/Math/WorldBasis";
@@ -30,7 +30,7 @@ export interface FPhysicsStepOutput {
 	characters: ArrayBuffer;
 	overlaps: Int32Array<ArrayBuffer> | null;
 	/** Present only when the installed SDF sample changed; null invalidates. */
-	sdfState?: SdfAppliedState | null;
+	sdfState?: FSdfAppliedState | null;
 }
 
 /**
@@ -145,7 +145,7 @@ export class CSPhysicsWorldBridge {
 		this.OnSdfReset?.();
 	}
 
-	public HandleSdf( message: SdfToPhysics ): void {
+	public HandleSdf( message: FSdfToPhysics ): void {
 		this._sdf.HandleSdf( message, this._zUp );
 	}
 

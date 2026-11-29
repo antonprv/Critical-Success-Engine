@@ -11,10 +11,10 @@ import type { FSdfMeshData } from "../Mesh/SurfaceNets";
 import { CSSdfWorld } from "../World/SdfWorld";
 import { CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
 import type { FSdfAabb } from "../Spatial/Aabb";
-import type { SdfVolumeData } from "../Engine/SdfVolumeData";
+import type { FSdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** Main thread -> mesh worker. */
-export type ToMeshWorker =
+export type FToSdfMeshWorker =
 	| {
 		Type: "volume-init";
 		Bounds: FSdfAabb;
@@ -63,7 +63,7 @@ export type ToMeshWorker =
 	};
 
 /** Mesh worker -> main thread. */
-export interface FromMeshWorker {
+export interface FFromSdfMeshJob {
 	Type: "meshed";
 	Job: number;
 	Key: string;
@@ -77,21 +77,21 @@ export interface FromMeshWorker {
 }
 
 /** A reply and the buffers it hands over. */
-export interface MeshWorkerReply {
-	Message: FromMeshWorker;
+export interface FSdfMeshWorkerReply {
+	Message: FFromSdfMeshJob;
 	Transfer: ArrayBuffer[];
 }
 
-export interface FromVolumeWorker {
+export interface FFromSdfVolumeWorker {
 	Type: "volume";
 	Version: number;
-	Volume: SdfVolumeData | null;
+	Volume: FSdfVolumeData | null;
 }
 
-export type FromSdfMeshWorker = FromMeshWorker | FromVolumeWorker;
+export type FFromSdfMeshWorker = FFromSdfMeshJob | FFromSdfVolumeWorker;
 
-export interface VolumeWorkerReply {
-	Message: FromVolumeWorker;
+export interface FSdfVolumeWorkerReply {
+	Message: FFromSdfVolumeWorker;
 	Transfer: ArrayBuffer[];
 }
 
@@ -115,15 +115,15 @@ export class CSSdfMeshWorkerHost {
 	private _volume: CSDenseSdfGrid | null = null;
 
 	public Handle(
-		message: Extract<ToMeshWorker, { Type: "mesh"; }>,
-	): MeshWorkerReply;
+		message: Extract<FToSdfMeshWorker, { Type: "mesh"; }>,
+	): FSdfMeshWorkerReply;
 	public Handle(
-		message: Extract<ToMeshWorker, { Type: "volume"; }>,
-	): VolumeWorkerReply;
-	public Handle( message: ToMeshWorker ):
-		MeshWorkerReply | VolumeWorkerReply | null;
-	public Handle( message: ToMeshWorker ):
-		MeshWorkerReply | VolumeWorkerReply | null {
+		message: Extract<FToSdfMeshWorker, { Type: "volume"; }>,
+	): FSdfVolumeWorkerReply;
+	public Handle( message: FToSdfMeshWorker ):
+		FSdfMeshWorkerReply | FSdfVolumeWorkerReply | null;
+	public Handle( message: FToSdfMeshWorker ):
+		FSdfMeshWorkerReply | FSdfVolumeWorkerReply | null {
 		switch ( message.Type ) {
 			case "volume-init":
 				this._volume?.Dispose();
@@ -301,3 +301,21 @@ export class CSSdfMeshWorkerHost {
 
 /** @deprecated Use CSSdfMeshWorkerHost. */
 export { CSSdfMeshWorkerHost as MeshWorkerHost };
+
+/** @deprecated Use FToSdfMeshWorker. */
+export type ToMeshWorker = FToSdfMeshWorker;
+
+/** @deprecated Use FFromSdfMeshJob. */
+export type FromMeshWorker = FFromSdfMeshJob;
+
+/** @deprecated Use FSdfMeshWorkerReply. */
+export type MeshWorkerReply = FSdfMeshWorkerReply;
+
+/** @deprecated Use FFromSdfVolumeWorker. */
+export type FromVolumeWorker = FFromSdfVolumeWorker;
+
+/** @deprecated Use FFromSdfMeshWorker. */
+export type FromSdfMeshWorker = FFromSdfMeshWorker;
+
+/** @deprecated Use FSdfVolumeWorkerReply. */
+export type VolumeWorkerReply = FSdfVolumeWorkerReply;
