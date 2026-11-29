@@ -88,7 +88,7 @@ export type FUiDocumentEvents = {
 	closed: [result: EDialogResult];
 };
 
-type Subscribable = { Events: CSEventHub<Record<string, unknown[]>>; };
+type IUiSubscribable = { Events: CSEventHub<Record<string, unknown[]>>; };
 
 /** Events the document adds to every widget: focus (WinForms Enter/Leave) and the result of a validating button. */
 const DocumentEvents = new Set(["enter", "leave", "validated"]);
@@ -183,7 +183,7 @@ export class CSUiDocument {
 
 	/** Props that follow variables (FLayoutNode.Bindings); a widget's value follows back. */
 	private BindInternal(node: FLayoutNode): void {
-		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: FGraphValue) => void; SetValue?: (value: FGraphValue) => void; Events?: Subscribable["Events"]; } | null;
+		const control = this._widgets.get(node.Name)!.Controller as { SetProp?: (key: string, value: FGraphValue) => void; SetValue?: (value: FGraphValue) => void; Events?: IUiSubscribable["Events"]; } | null;
 		for (const [prop, variable] of Object.entries(node.Bindings ?? {})) {
 			if (!control?.SetProp) continue;
 			const value = prop === "model-value";
@@ -224,7 +224,7 @@ export class CSUiDocument {
 
 	/** Subscribes to an event of a named widget (its controller's events, or enter / leave / validated); returns the unsubscribe function. */
 	public On(name: string, event: string, handler: (...args: unknown[]) => void): () => void {
-		const controller = this.Controller<Subscribable>(name);
+		const controller = this.Controller<IUiSubscribable>(name);
 		if (!DocumentEvents.has(event)) return controller.Events.On(event, handler);
 		return this.Events.On("widget-event", (widget, fired, args) => {
 			if (widget === name && fired === event) handler(...args);
@@ -381,21 +381,21 @@ export class CSUiDocument {
 			for (const event of definition.Events) {
 				this._subscriptions
 					.push(
-						(controller as Subscribable)
+						(controller as IUiSubscribable)
 							.Events
 							.On(event, (...args) => report(event, args))
 					);
 			}
 			this._subscriptions
 				.push(
-					(controller as Subscribable)
+					(controller as IUiSubscribable)
 						.Events
 						.On("focus-change", (focused) => report(focused ? "enter" : "leave", []))
 				);
 		}
 		if (node.Type === EWidgetType.Button && node.Props["CausesValidation"]) {
 			// Validation runs before the click handlers: they can read the outcome from the "validated" event.
-			this._subscriptions.push((controller as Subscribable).Events.On("click", () => {
+			this._subscriptions.push((controller as IUiSubscribable).Events.On("click", () => {
 				const context = this.ValidateChildren(parent!.Name, {}, node.Name);
 				this._validClick.set(node.Name, context.IsValid);
 				report("validated", [context]);
@@ -403,7 +403,7 @@ export class CSUiDocument {
 		}
 		if (node.Type === EWidgetType.Window && parent) {
 			this._subscriptions
-				.push((controller as Subscribable)
+				.push((controller as IUiSubscribable)
 					.Events
 					.On("closing", (event) => {
 						if (this.IsMainWindowInternal(node.Name)) {
@@ -456,7 +456,7 @@ export class CSUiDocument {
 			this._subscriptions
 				.push(
 					(this._widgets.get(node.Name)!
-						.Controller as Subscribable)
+						.Controller as IUiSubscribable)
 						.Events.On("click", () => {
 							if (node.Props["CausesValidation"] && !this._validClick.get(node.Name)) {
 								return;

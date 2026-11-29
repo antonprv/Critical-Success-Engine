@@ -7,13 +7,32 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 
 function ReadSource( path: string ): ts.SourceFile {
-	return ts.createSourceFile(
-		path, readFileSync( resolve( import.meta.dirname, "../Source", path ), "utf8" ),
-		ts.ScriptTarget.Latest, true,
-	);
+	const text = readFileSync( resolve( import.meta.dirname, "../Source", path ), "utf8" );
+	const script = path.endsWith( ".vue" )
+		? text.match( /<script\b[^>]*>([\s\S]*?)<\/script>/ )![1]!
+		: text;
+	return ts.createSourceFile( path, script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS );
 }
 
 it.each( [
+	["Core/ThemeMemory.ts", "Store", "IThemeStore"],
+	["Documents/Graph.ts", "Control", "CSGraphControl"],
+	["Documents/ProjectComponents.ts", "UiProp", "FProjectUiPropMetadata"],
+	["Documents/ProjectComponents.ts", "ProjectVue", "IProjectVueComponent"],
+	["Documents/UiDocument.ts", "Subscribable", "IUiSubscribable"],
+	["Quasar/QuasarController.ts", "Instance", "IQuasarInstance"],
+	["Quasar/QuasarRuntime.ts", "RuleFunction", "IQuasarRuleFunction"],
+	["Quasar/QuasarServices.ts", "Q", "IQuasarServices"],
+	["Quasar/QuasarServices.ts", "DialogChain", "IQuasarDialogChain"],
+	["Runtime/EngineScreens.ts", "Scene", "FSceneMenuEntry"],
+	["Runtime/UiHostBridge.ts", "Listen", "FUiEventSubscription"],
+	["Runtime/UiHostModule.ts", "PageEngine", "IUiPageEngine"],
+	["Skins/Skin.ts", "PartDefinition", "FSkinPartDefinition"],
+	["Skins/SkinPresets.ts", "PanelLook", "FPanelLook"],
+	["Components/WinSplit.vue", "Hideable", "IHideableControl"],
+	["Gallery/Gallery.vue", "FileRow", "FGalleryFileRow"],
+	["Gallery/QuasarGallery.vue", "State", "FQuasarGalleryState"],
+	["Runtime/WinTouchOverlay.vue", "Item", "FTouchOverlayItem"],
 	["Controls/DockEdges.ts", "Box", "FDockWindowBox"],
 	["Controls/WindowController.ts", "Bounds", "FWindowBounds"],
 	["Documents/Anchors.ts", "Axis", "FAnchorAxis"],

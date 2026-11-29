@@ -242,19 +242,19 @@ export const ActionTypes = Object.keys(ActionInfos) as EActionType[];
 
 //#region actions: shared by the graph runner and UiScript's helpers, so both behave the same
 
-type Control = CSControlBase<Record<string, unknown[]>>;
+type CSGraphControl = CSControlBase<Record<string, unknown[]>>;
 
 export const Actions = {
-	Show: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(true),
-	Hide: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetVisible(false),
+	Show: (document: CSUiDocument, widget: string): void => document.Controller<CSGraphControl>(widget).SetVisible(true),
+	Hide: (document: CSUiDocument, widget: string): void => document.Controller<CSGraphControl>(widget).SetVisible(false),
 	ToggleVisible: (document: CSUiDocument, widget: string): void => {
-		const control = document.Controller<Control>(widget);
+		const control = document.Controller<CSGraphControl>(widget);
 		control.SetVisible(!control.Visible);
 	},
-	Enable: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(true),
-	Disable: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).SetEnabled(false),
+	Enable: (document: CSUiDocument, widget: string): void => document.Controller<CSGraphControl>(widget).SetEnabled(true),
+	Disable: (document: CSUiDocument, widget: string): void => document.Controller<CSGraphControl>(widget).SetEnabled(false),
 	EnabledFollowsCheck: (document: CSUiDocument, widget: string, check: string, invert: boolean): void =>
-		document.Controller<Control>(widget).SetEnabled(document.Controller<CSCheckBoxController>(check).Checked !== invert),
+		document.Controller<CSGraphControl>(widget).SetEnabled(document.Controller<CSCheckBoxController>(check).Checked !== invert),
 	/** The text a widget shows: a text box's value, a window's title, a status bar's first panel, any other label. */
 	SetText: (document: CSUiDocument, widget: string, text: string): void => {
 		const control = document.Controller<object>(widget);
@@ -263,7 +263,7 @@ export const Actions = {
 		else if (control instanceof CSWindowController) control.Title = text;
 		else (control as { Label: string; }).Label = text;
 	},
-	Focus: (document: CSUiDocument, widget: string): void => document.Controller<Control>(widget).Focus(),
+	Focus: (document: CSUiDocument, widget: string): void => document.Controller<CSGraphControl>(widget).Focus(),
 	MessageBox: (document: CSUiDocument, text: string, title: string): void => {
 		if (!document.Dialogs) throw new Error("This UI has no dialog service: create its CSUiDocument with { Dialogs }");
 		void document.Dialogs.MessageBox(text, title);

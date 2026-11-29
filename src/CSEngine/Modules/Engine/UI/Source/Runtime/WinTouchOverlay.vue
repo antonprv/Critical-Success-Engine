@@ -11,10 +11,10 @@ import type { TouchControls } from "./TouchControls";
 
 const props = defineProps<{ touch: TouchControls; }>();
 
-type Item = { Key: string; Class: string; Action?: string; Stick?: CSJoystickController; Button?: CSGameButtonController; };
+type FTouchOverlayItem = { Key: string; Class: string; Action?: string; Stick?: CSJoystickController; Button?: CSGameButtonController; };
 
 /** Every control on screen, by its key in the layout. */
-const items = computed<Item[]>(() => {
+const items = computed<FTouchOverlayItem[]>(() => {
 	const state = props.touch.State;
 	return [
 		...(state.MoveStick ? [{ Key: "MoveStick", Class: "cse-touch__stick", Stick: state.MoveStick }] : []),

@@ -10,7 +10,7 @@ import { CSTask } from "@cse/task";
 import type { FJsonValue } from "../Documents/Json";
 import { GetQuasarServices } from "../Quasar/QuasarServices";
 
-type Listen = { id: string; widget: string; event: string; };
+type FUiEventSubscription = { id: string; widget: string; event: string; };
 
 /** Only what can cross to another thread: anything else (a function, a class with methods) travels as text. */
 function Portable(value: unknown): unknown {
@@ -48,7 +48,7 @@ export class CSUiHostBridge {
 	private _queue: CSTask = CSTask.CompletedTask;
 	private readonly _changes = new Map<string, FUiCommand>();
 	private _frameRequested = false;
-	private readonly _listens: Listen[] = [];
+	private readonly _listens: FUiEventSubscription[] = [];
 	private readonly _subscriptions: (() => void)[] = [];
 	private _disposed = false;
 
@@ -148,7 +148,7 @@ export class CSUiHostBridge {
 		return document;
 	}
 
-	private AttachInternal(listen: Listen, document: CSUiDocument): void {
+	private AttachInternal(listen: FUiEventSubscription, document: CSUiDocument): void {
 		document.On(listen.widget, listen.event, (...args) => {
 			this._channels.Post(UiChannel, { op: "event", ...listen, args: args.map(Portable) });
 		});

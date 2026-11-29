@@ -110,8 +110,8 @@ export async function ConfigureQuasarStorage(local: IKeyValueStore, session: IKe
 
 //#region services
 
-type Q = Record<string, unknown> & { notify: (options: unknown) => () => void; dialog: (options: unknown) => DialogChain; bottomSheet: (options: unknown) => DialogChain; loading: { show: (options?: unknown) => void; hide: () => void; isActive: boolean; }; loadingBar: { start: (speed?: number) => void; stop: () => void; increment: (amount?: number) => void; isActive: boolean; }; fullscreen: { toggle: () => Promise<void>; isActive: boolean; }; dark: { set: (mode: boolean | "auto") => void; isActive: boolean; }; lang: { set: (pack: FQuasarLanguagePack) => void; isoName: string; }; };
-type DialogChain = { onOk: (fn: (data?: unknown) => void) => DialogChain; onCancel: (fn: () => void) => DialogChain; onDismiss: (fn: () => void) => DialogChain; };
+type IQuasarServices = Record<string, unknown> & { notify: (options: unknown) => () => void; dialog: (options: unknown) => IQuasarDialogChain; bottomSheet: (options: unknown) => IQuasarDialogChain; loading: { show: (options?: unknown) => void; hide: () => void; isActive: boolean; }; loadingBar: { start: (speed?: number) => void; stop: () => void; increment: (amount?: number) => void; isActive: boolean; }; fullscreen: { toggle: () => Promise<void>; isActive: boolean; }; dark: { set: (mode: boolean | "auto") => void; isActive: boolean; }; lang: { set: (pack: FQuasarLanguagePack) => void; isoName: string; }; };
+type IQuasarDialogChain = { onOk: (fn: (data?: unknown) => void) => IQuasarDialogChain; onCancel: (fn: () => void) => IQuasarDialogChain; onDismiss: (fn: () => void) => IQuasarDialogChain; };
 
 /** What a dialog ended with: OK (and the prompt's or options' value) or not. */
 export interface FDialogOutcome {
@@ -136,7 +136,7 @@ const Options = (options: FQuasarOptions): Record<string, FJsonValue> => (typeof
 /** The page's Quasar services: one app of their own, Quasar and the plugins installed into it on first use. */
 export class CSQuasarServices {
 	private readonly _app: App = createApp({});
-	private _ready: Promise<Q> | null = null;
+	private _ready: Promise<IQuasarServices> | null = null;
 	private _dark = false;
 
 	public constructor() {
@@ -148,10 +148,10 @@ export class CSQuasarServices {
 	}
 
 	/** Quasar's $q with every service's plugin installed. */
-	public Ready(): Promise<Q> {
+	public Ready(): Promise<IQuasarServices> {
 		return this._ready ??= (async () => {
 			await EnsureQuasar(this._app);
-			const q = this._app.config.globalProperties["$q"] as unknown as Q;
+			const q = this._app.config.globalProperties["$q"] as unknown as IQuasarServices;
 			for (const load of Object.values(Plugins)) {
 				const { default: plugin } = await load();
 				plugin.install!({ $q: q, parentApp: this._app });

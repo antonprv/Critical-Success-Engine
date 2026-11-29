@@ -31,7 +31,7 @@ const rows = QuasarComponentTable.filter((row) => !only || only.includes(row.Nam
  * two), disabled, and with an error (fields).
  */
 const States = ["normal", "hover", "focus", "disabled", "error"] as const;
-type State = (typeof States)[number];
+type FQuasarGalleryState = (typeof States)[number];
 
 /**
  * Components that draw only inside another one (QuasarView's Parents): shown in it - the parent's type, the slot they
@@ -52,7 +52,7 @@ function CellSize(row: FQuasarComponentRow): readonly [number, number] {
 	return holder ? [holder.Size[0], holder.Size[1]] : [row.Size[0], row.Size[1]];
 }
 
-function Layout(row: FQuasarComponentRow, state: State): FUiLayout {
+function Layout(row: FQuasarComponentRow, state: FQuasarGalleryState): FUiLayout {
 	const layout = NewLayout(`${row.Name} ${state}`);
 	const parent = Parents[row.Name];
 	const node = CreateNode(row.Type, "Widget", parent ? 0 : 8, parent ? 0 : 8);

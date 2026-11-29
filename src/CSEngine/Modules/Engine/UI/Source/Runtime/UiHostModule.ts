@@ -24,7 +24,7 @@ import { ConfigureQuasarStorage } from "../Quasar/QuasarServices";
 export const QuasarStorageDatabase = "cse-ui-quasar";
 
 /** What the page's Engine module offers this module: its channels and the project's UI documents. */
-type PageEngine = Module & {
+type IUiPageEngine = Module & {
 	Channels: IUiChannels;
 	ProjectUi: Pick<FUiManagerOptions, "Manifest" | "Load"> & { Theme?: Parameters<typeof ThemeOfProject>[0]; Components?: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>; };
 	PageUi?: IEnginePage | null;
@@ -42,7 +42,7 @@ export default class UiHostModule extends Module {
 	private _element!: HTMLElement;
 
 	public override StartupModule(): void {
-		const engine = CSModuleManager.Get().GetModuleChecked<PageEngine>("Engine");
+		const engine = CSModuleManager.Get().GetModuleChecked<IUiPageEngine>("Engine");
 		// Quasar's LocalStorage (documents and their scripts may use it) keeps its data in a CSSettingsStorage.
 		const storage = new CSSettingsStorage(new CSIndexedDbBackend(QuasarStorageDatabase));
 		void storage.Open().then(() => ConfigureQuasarStorage(storage));

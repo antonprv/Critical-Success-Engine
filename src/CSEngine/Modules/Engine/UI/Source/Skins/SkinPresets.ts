@@ -9,7 +9,7 @@ import { ESkinPart, ESkinState, type FBox4, type FPartStyle, type FSkin, type FS
 const Svg = (size: number, body: string): string =>
 	`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`)}`;
 
-interface PanelLook {
+interface FPanelLook {
 	Top: string;
 	Bottom: string;
 	Stroke: string;
@@ -21,7 +21,7 @@ interface PanelLook {
 }
 
 /** A 48 px rounded panel with a vertical gradient and a border: cut at 16 px it stretches to any size. */
-function Panel(look: PanelLook): string {
+function Panel(look: FPanelLook): string {
 	const id = `g${FMath.Abs([...look.Top + look.Bottom + look.Stroke].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))}`;
 	const inner = look.Inner ? `<rect x="5" y="5" width="38" height="38" rx="${FMath.Max(0, look.Radius - 4)}" fill="none" stroke="${look.Inner}" stroke-width="1"/>` : "";
 	const corners = look.Corners ? [[4, 4], [44, 4], [4, 44], [44, 44]].map(([x, y]) => `<path d="M${x} ${y! - 3}L${x! + 3} ${y}L${x} ${y! + 3}L${x! - 3} ${y}Z" fill="${look.Corners}"/>`).join("") : "";

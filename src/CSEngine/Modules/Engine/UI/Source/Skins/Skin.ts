@@ -97,7 +97,7 @@ export interface FSkin {
 	Parts: FSkinParts;
 }
 
-interface PartDefinition {
+interface FSkinPartDefinition {
 	Label: string;
 	/** Selector per state; Normal is the part itself. */
 	States: Partial<Record<ESkinState, string>>;
@@ -105,9 +105,9 @@ interface PartDefinition {
 	Glyphs?: boolean;
 }
 
-const Part = (Label: string, States: Partial<Record<ESkinState, string>>, Glyphs = false): PartDefinition => ({ Label, States, Glyphs });
+const Part = (Label: string, States: Partial<Record<ESkinState, string>>, Glyphs = false): FSkinPartDefinition => ({ Label, States, Glyphs });
 
-export const PartInfo: Record<ESkinPart, PartDefinition> = {
+export const PartInfo: Record<ESkinPart, FSkinPartDefinition> = {
 	[ESkinPart.Desktop]: Part("Desktop", { [ESkinState.Normal]: ".win-desktop" }),
 	[ESkinPart.Window]: Part("Window frame", { [ESkinState.Normal]: ".win-window", [ESkinState.Inactive]: ".win-window.win-window--inactive" }),
 	[ESkinPart.TitleBar]: Part("Title bar", { [ESkinState.Normal]: ".win-window__titlebar", [ESkinState.Inactive]: ".win-window--inactive .win-window__titlebar" }),
@@ -264,7 +264,7 @@ export function ValidateSkin(raw: unknown): FSkin {
 	for (const key of ["DesktopOpacity", "DesktopBlur"] as const) if (typeof raw[key] === "number") skin[key] = raw[key];
 
 	for (const [part, rawStates] of Object.entries(raw["Parts"])) {
-		const definition = PartInfo[part as ESkinPart] as PartDefinition | undefined;
+		const definition = PartInfo[part as ESkinPart] as FSkinPartDefinition | undefined;
 		if (!definition) continue;
 		const states: Partial<Record<ESkinState, FPartStyle>> = {};
 		for (const [state, rawStyle] of Object.entries(IsObject(rawStates) ? rawStates : {})) {

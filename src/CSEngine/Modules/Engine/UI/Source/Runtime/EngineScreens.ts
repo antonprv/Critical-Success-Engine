@@ -74,13 +74,13 @@ export async function LoadDocument(documents: Pick<FUiManagerOptions, "Manifest"
 	return entry ? ParseLayout(await documents.Load(entry.Path), documents.Widgets) : null;
 }
 
-type Scene = { id: string; name: string; description: string; };
+type FSceneMenuEntry = { id: string; name: string; description: string; };
 
 /** What the page offers (Core's PageUi): its menu and loading state, the game's title, the player's actions. */
 export interface IEnginePage {
 	readonly State: {
 		loading: { visible: boolean; label: string; fraction: number; };
-		menu: { visible: boolean; mode: unknown; scenes: Scene[]; currentSceneId: string | null; };
+		menu: { visible: boolean; mode: unknown; scenes: FSceneMenuEntry[]; currentSceneId: string | null; };
 		hud: { visible: boolean; lines: string[]; bars: { id: string; label: string; value: number; }[]; };
 		toasts?: string[];
 	};
@@ -103,7 +103,7 @@ export interface IEnginePage {
  */
 export class CSEngineScreens {
 	private _queue: CSTask = CSTask.CompletedTask;
-	private _scenes: Scene[] = [];
+	private _scenes: FSceneMenuEntry[] = [];
 	private _closingMenu = false;
 	private readonly _stops: (WatchStopHandle | (() => void))[] = [];
 

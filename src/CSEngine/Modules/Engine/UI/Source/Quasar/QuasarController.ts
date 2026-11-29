@@ -12,7 +12,7 @@ export type FQuasarEvents = Record<string, unknown[]> & {
 };
 
 /** What a component instance exposes to scripts: its methods (a table's firstPage, a dialog's show...). */
-type Instance = Record<string, unknown>;
+type IQuasarInstance = Record<string, unknown>;
 
 /** The props of the list a component shows, by component: what SetItems fills. */
 const ItemProps: Record<string, string> = {
@@ -32,7 +32,7 @@ export class CSQuasarController extends CSControlBase<FQuasarEvents> {
 	/** Text of the default slot while the widget holds no other widgets. */
 	public Content: string;
 
-	private _instance: Instance | null = null;
+	private _instance: IQuasarInstance | null = null;
 
 	public constructor(public readonly Row: FQuasarComponentRow, props: Readonly<Record<string, FJsonValue>>, content = "") {
 		super({ Enabled: props["disable"] !== true });
@@ -90,10 +90,10 @@ export class CSQuasarController extends CSControlBase<FQuasarEvents> {
 	 * The view's template ref: one function per controller, so when the view gets a new controller (the designer's new
 	 * document) Vue hands the component over from the old one to it.
 	 */
-	public readonly BindRef = (instance: unknown): void => this.Bind(instance as Instance | null);
+	public readonly BindRef = (instance: unknown): void => this.Bind(instance as IQuasarInstance | null);
 
 	/** Called by the view with the mounted component (null when it goes). */
-	public Bind(instance: Instance | null): void {
+	public Bind(instance: IQuasarInstance | null): void {
 		// The component is Vue's own object: kept as it is, not made reactive with the controller.
 		this._instance = instance === null ? null : markRaw(instance);
 	}

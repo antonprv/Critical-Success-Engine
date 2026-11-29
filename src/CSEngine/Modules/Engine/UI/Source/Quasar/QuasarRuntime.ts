@@ -101,11 +101,11 @@ export interface FRuleSpec {
 	Message?: string;
 }
 
-type RuleFunction = (value: unknown) => true | string;
+type IQuasarRuleFunction = (value: unknown) => true | string;
 
 const Length = (value: unknown): number => (value === null || value === undefined ? 0 : Array.isArray(value) ? value.length : String(value).length);
 
-function RuleOf(spec: FRuleSpec): RuleFunction {
+function RuleOf(spec: FRuleSpec): IQuasarRuleFunction {
 	const message = spec.Message;
 	switch (spec.Rule) {
 		case "required": return (value) => (Length(value) > 0 || value === true || typeof value === "number") || (message ?? "Required");
@@ -121,9 +121,9 @@ function RuleOf(spec: FRuleSpec): RuleFunction {
 }
 
 /** The rules of a layout file as Quasar takes them: names stay names, specs become functions; anything else is dropped. */
-export function QuasarRules(rules: FJsonValue | undefined): (string | RuleFunction)[] {
+export function QuasarRules(rules: FJsonValue | undefined): (string | IQuasarRuleFunction)[] {
 	if (!Array.isArray(rules)) return [];
-	const out: (string | RuleFunction)[] = [];
+	const out: (string | IQuasarRuleFunction)[] = [];
 	for (const rule of rules) {
 		if (typeof rule === "string") out.push(rule);
 		else if (rule !== null && typeof rule === "object" && !Array.isArray(rule) && typeof rule["Rule"] === "string") out.push(RuleOf(rule as unknown as FRuleSpec));

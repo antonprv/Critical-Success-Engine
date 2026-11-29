@@ -149,8 +149,8 @@ const tree = UseControl(new CSTreeViewController({ Nodes: [
 ] }));
 tree.Events.On("selection-change", (node) => Log("Tree", node.Label));
 
-type FileRow = { name: string; size: number; type: string; };
-const files = UseControl(new CSListViewController<FileRow>({ Items: [
+type FGalleryFileRow = { name: string; size: number; type: string; };
+const files = UseControl(new CSListViewController<FGalleryFileRow>({ Items: [
 	{ name: "autoexec.bat", size: 1, type: "MS-DOS Batch File" },
 	{ name: "readme.txt", size: 4, type: "Text Document" },
 	{ name: "setup.exe", size: 512, type: "Application" },
@@ -161,7 +161,7 @@ files.Events.On("activate", (_index, file) => Log("List", `opened ${file.name}`)
 files.Events.On("sort", (column) => Log("List", `sorted by ${column}`));
 const fileColumns = [
 	{ Key: "name", Label: "Name" },
-	{ Key: "size", Label: "Size (KB)", Compare: (a: FileRow, b: FileRow) => a.size - b.size },
+	{ Key: "size", Label: "Size (KB)", Compare: (a: FGalleryFileRow, b: FGalleryFileRow) => a.size - b.size },
 	{ Key: "type", Label: "Type" },
 ];
 //#endregion

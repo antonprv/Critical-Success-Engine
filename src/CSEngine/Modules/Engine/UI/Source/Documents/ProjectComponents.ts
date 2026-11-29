@@ -11,8 +11,8 @@ import { IsJson } from "./Json";
 import type { FComponentBundle } from "./ComponentBundle";
 export type { FComponentBundle, ComponentBundle } from "./ComponentBundle";
 
-type UiProp = { label?: string; kind?: EPropKind; choices?: string[]; };
-type ProjectVue = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | UiProp | boolean; }>; emits?: string[] | Record<string, unknown>; };
+type FProjectUiPropMetadata = { label?: string; kind?: EPropKind; choices?: string[]; };
+type IProjectVueComponent = Component & { ui?: { name: string; category: string; size?: [number, number]; }; props?: Record<string, { type?: unknown; default?: unknown; ui?: string | FProjectUiPropMetadata | boolean; }>; emits?: string[] | Record<string, unknown>; };
 export class CSProjectComponentController {
 	public readonly Events = new CSEventHub<Record<string, unknown[]>>();
 	public constructor(public readonly Properties: Record<string, PropValue>) {}
@@ -24,7 +24,7 @@ export class CSProjectComponentController {
 }
 
 /** Explicit prop annotations keep implementation-only props out of the inspector. */
-function Properties(component: ProjectVue): FPropDefinition[] {
+function Properties(component: IProjectVueComponent): FPropDefinition[] {
 	return Object.entries(component.props ?? {}).flatMap(([key, prop]) => {
 		if (!prop.ui) return [];
 		const ui = typeof prop.ui === "object" ? prop.ui : {};
@@ -39,7 +39,7 @@ function Properties(component: ProjectVue): FPropDefinition[] {
 	});
 }
 
-export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string, component: ProjectVue, quasar = false): void {
+export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string, component: IProjectVueComponent, quasar = false): void {
 	const ui = component.ui;
 	if (!ui) return;
 	if (typeof ui.name !== "string" || !ui.name.trim() || typeof ui.category !== "string" || !ui.category.trim()) throw new Error(`${path}: ui.name and ui.category are required`);
@@ -68,7 +68,7 @@ export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string
 /** Used by ordinary production imports; project components share the application's Vue runtime. */
 export function ProjectWidgets(components: Record<string, unknown>, quasar = false): CSWidgetRegistry {
 	const widgets = BuiltInWidgets.Extend();
-	for (const [path, module] of Object.entries(components)) RegisterProjectComponent(widgets, path, (module as { default: ProjectVue; }).default, quasar || (module as { Quasar?: boolean; }).Quasar === true);
+	for (const [path, module] of Object.entries(components)) RegisterProjectComponent(widgets, path, (module as { default: IProjectVueComponent; }).default, quasar || (module as { Quasar?: boolean; }).Quasar === true);
 	return widgets;
 }
 
@@ -96,7 +96,7 @@ export async function LoadComponentBundle(bundle: FComponentBundle): Promise<{ W
 	}
 	const styles: HTMLStyleElement[] = [];
 	try {
-		for (const path of bundle.Entries) RegisterProjectComponent(widgets, path, (Require(path) as { default: ProjectVue; }).default, needsQuasar);
+		for (const path of bundle.Entries) RegisterProjectComponent(widgets, path, (Require(path) as { default: IProjectVueComponent; }).default, needsQuasar);
 		for (const css of bundle.Styles) { const style = document.createElement("style"); style.textContent = css; document.head.append(style); styles.push(style); }
 		return { Widgets: widgets, Dispose: () => { styles.forEach((style) => style.remove()); cache.clear(); } };
 	} catch (error) { styles.forEach((style) => style.remove()); throw error; }

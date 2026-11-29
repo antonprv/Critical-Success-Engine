@@ -7,7 +7,7 @@ import { PanelShown, SlotNodes, CSSplitController } from "../Controls/SplitContr
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { UseControl } from "../Core/UseControl";
 
-type Hideable = { Events?: { On: (event: string, handler: () => void) => () => void; }; };
+type IHideableControl = { Events?: { On: (event: string, handler: () => void) => () => void; }; };
 
 /** A split stays only while one of its panels is still open. An empty split leaves no gap. */
 function BranchShown(document: CSUiDocument, node: FLayoutNode): boolean {
@@ -34,7 +34,7 @@ export default defineComponent({
 
 		onMounted(() => {
 			for (const child of props.node.Children ?? []) {
-				const controller = props.document.Find(child.Name)?.Controller as Hideable | null;
+				const controller = props.document.Find(child.Name)?.Controller as IHideableControl | null;
 				if (!controller?.Events) continue;
 				const bump = (): void => { tick.value += 1; };
 				offs.push(controller.Events.On("visible-change", bump));
