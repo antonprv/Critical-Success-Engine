@@ -1,5 +1,5 @@
 // A component written in C#, on the player next to the TypeScript mover (Content/Maps/ThirdPerson.csemap): every
-// MilestoneMeters walked (the HUD's DistanceHud shows the running total) it congratulates the player and publishes
+// MilestoneMeters walked (the HUD's CDistanceHud shows the running total) it congratulates the player and publishes
 // "Player.Milestone" for anyone who wants to react.
 
 using CSEngine;

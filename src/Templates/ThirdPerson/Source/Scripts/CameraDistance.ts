@@ -9,13 +9,13 @@ import { Component } from "@cse/core/Engine/Core/Component";
 import {
 	IDataAssets, ISettingsSubsystem,
 } from "@cse/core/Engine/DI/Contracts";
-import { ThirdPersonCamera } from "../Data/ThirdPersonCamera";
+import { CSThirdPersonCamera } from "../Data/ThirdPersonCamera";
 
 /**
  * The Third Person game's own setting: how far behind the player the camera
- * sits (its numbers: ThirdPersonCamera).
+ * sits (its numbers: CSThirdPersonCamera).
  */
-export class CameraDistance extends Component {
+export class CCameraDistance extends Component {
 	@Inject( IDataAssets ) private readonly _data!: IDataAssets;
 
 	@Inject(
@@ -24,7 +24,7 @@ export class CameraDistance extends Component {
 
 	public override Awake(): void {
 		const camera = this._data.GetOrDefault(
-			ThirdPersonCamera,
+			CSThirdPersonCamera,
 			"ThirdPersonCamera",
 		);
 		this._settings.Declare(
@@ -49,3 +49,6 @@ export class CameraDistance extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CCameraDistance. */
+export { CCameraDistance as CameraDistance };

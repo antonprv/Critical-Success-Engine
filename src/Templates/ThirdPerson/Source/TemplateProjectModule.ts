@@ -5,16 +5,16 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { CSGameInstaller } from "./GameInstaller";
-import { CameraDistance } from "./Scripts/CameraDistance";
-import { DistanceHud } from "./Scripts/DistanceHud";
+import { CCameraDistance } from "./Scripts/CameraDistance";
+import { CDistanceHud } from "./Scripts/DistanceHud";
 
 export default class ThirdPersonGameModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "CameraDistance", CameraDistance );
-		engine.Scenes.RegisterMapComponent( "DistanceHud", DistanceHud );
+		engine.Scenes.RegisterMapComponent( "CameraDistance", CCameraDistance );
+		engine.Scenes.RegisterMapComponent( "DistanceHud", CDistanceHud );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new CSGameInstaller() );
 	}

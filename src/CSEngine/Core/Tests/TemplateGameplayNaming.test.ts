@@ -13,6 +13,8 @@ import { ReadMapDocument } from "../Source/Engine/Scenes/MapDocument";
 import {
 	ParseDataAsset,
 	SerializeDataAsset,
+	type IDataAssetClass,
+	type CSDataAsset,
 } from "../Source/Engine/Data/DataAsset";
 import FirstPersonModule from "../../../Templates/FirstPerson/Source/TemplateProjectModule";
 import * as Hud from "../../../Templates/FirstPerson/Source/Scripts/FpsHud";
@@ -22,17 +24,44 @@ import {
 	CSGameInstaller,
 } from "../../../Templates/FirstPerson/Source/GameInstaller";
 
-const Root = resolve( import.meta.dirname, "../../../Templates/FirstPerson" );
+import ThirdPersonModule from
+	"../../../Templates/ThirdPerson/Source/TemplateProjectModule";
+import * as Distance from "../../../Templates/ThirdPerson/Source/Scripts/CameraDistance";
+import * as DistanceHud from "../../../Templates/ThirdPerson/Source/Scripts/DistanceHud";
+import * as Camera from "../../../Templates/ThirdPerson/Source/Data/ThirdPersonCamera";
+import {
+	CSGameInstaller as ThirdPersonInstaller,
+} from "../../../Templates/ThirdPerson/Source/GameInstaller";
 
-it(
-	"FirstPerson exports canonical constructors without changing legacy "
-		+ "identity",
-	() => {
-		for ( const [api, legacy, canonical] of [
-			[Hud, "FpsHud", "CFpsHud"],
-			[Settings, "ViewSettings", "CViewSettings"],
-			[View, "FirstPersonView", "CSFirstPersonView"],
-		] as const ) {
+const Cases = [
+	{
+		template: "FirstPerson",
+		map: "CharacterTest",
+		module: FirstPersonModule,
+		installer: CSGameInstaller,
+		components: [
+			[Hud, "FpsHud", "CFpsHud", "Fps Hud"],
+			[Settings, "ViewSettings", "CViewSettings", "View Settings"],
+		],
+		asset: [View, "FirstPersonView", "CSFirstPersonView"],
+	},
+	{
+		template: "ThirdPerson",
+		map: "ThirdPerson",
+		module: ThirdPersonModule,
+		installer: ThirdPersonInstaller,
+		components: [
+			[Distance, "CameraDistance", "CCameraDistance", "Camera Distance"],
+			[DistanceHud, "DistanceHud", "CDistanceHud", "Distance Hud"],
+		],
+		asset: [Camera, "ThirdPersonCamera", "CSThirdPersonCamera"],
+	},
+] as const;
+
+it.each( Cases )(
+	"$template exports canonical constructors without changing legacy identity",
+	( { components, asset } ) => {
+		for ( const [api, legacy, canonical] of [...components, asset] ) {
 			expect( Reflect.get( api, legacy ).name ).toBe( canonical );
 			expect( Reflect.get( api, canonical ) )
 				.toBe( Reflect.get( api, legacy ) );
@@ -40,10 +69,11 @@ it(
 	},
 );
 
-it(
-	"FirstPerson StartupModule resolves authored keys and editor names to "
-		+ "canonical components",
-	async () => {
+it.each( Cases )(
+	"$template StartupModule resolves authored keys and editor names",
+	async (
+		{ template, map: mapName, module: Game, installer, components },
+	) => {
 		class TestEngine extends Module {
 			public readonly Scenes = new CSSceneRegistry();
 
@@ -61,14 +91,19 @@ it(
 			.mockReturnValue( manager );
 
 		try {
-			new FirstPersonModule().StartupModule();
+			new Game().StartupModule();
 			const authored = ReadMapDocument( readFileSync(
-				resolve( Root, "Content/Maps/CharacterTest.csemap" ), "utf8",
+				resolve( import.meta.dirname, "../../../Templates", template,
+					"Content/Maps", mapName + ".csemap" ), "utf8",
 			) );
-			const keys = new Map<string, TComponentConstructor>( [
-				["FpsHud", Hud.FpsHud],
-				["ViewSettings", Settings.ViewSettings],
-			] );
+			const keys = new Map<string, TComponentConstructor>(
+				components.map(
+					( [api, legacy] ) => [legacy, Reflect.get( api, legacy )],
+				),
+			);
+			const display = new Map<string, string>(
+				components.map( ( [, legacy, , name] ) => [legacy, name] ),
+			);
 			const map = {
 				...authored,
 				entities: authored.entities.map( entity => ( {
@@ -83,7 +118,9 @@ it(
 				entity => entity.components,
 			);
 			expect( entries.map( entry => entry.type.name ).sort() )
-				.toEqual( ["CFpsHud", "CViewSettings"] );
+				.toEqual(
+					components.map( ( [, , canonical] ) => canonical ).sort(),
+				);
 			for ( const [index, entity] of map.entities.entries() ) {
 				for ( const [i, entry] of entity.components.entries() ) {
 					expect( manifest.entities[index]!.components[i]!.type )
@@ -97,33 +134,31 @@ it(
 				entities: map.entities.map( entity => ( {
 					...entity,
 					components: entity.components.map( entry => ( {
-						...entry,
-						type: entry.type === "FpsHud"
-							? "Fps Hud"
-							: "View Settings",
+						...entry, type: display.get( entry.type )!,
 					} ) ),
 				} ) ),
 			};
 			expect( engine.Scenes.ResolveMapManifest( editorMap ) )
 				.toEqual( manifest );
 			expect( engine.Installers ).toHaveLength( 1 );
-			expect( engine.Installers[0] ).toBeInstanceOf( CSGameInstaller );
+			expect( engine.Installers[0] ).toBeInstanceOf( installer );
 		} finally {
 			spy.mockRestore();
 		}
 	},
 );
 
-it(
-	"FirstPerson data class keeps the authored AssetType and serialized fields",
-	() => {
+it.each( Cases )(
+	"$template data class keeps the authored AssetType and serialized fields",
+	( { template, asset: [api, legacy, canonical] } ) => {
 		const source = readFileSync(
-			resolve( Root, "Content/Data/FirstPersonView.csedata" ),
-			"utf8",
+			resolve( import.meta.dirname, "../../../Templates", template,
+				"Content/Data", legacy + ".csedata" ), "utf8",
 		);
-		const value = ParseDataAsset( View.FirstPersonView, source );
-		expect( value.constructor.name ).toBe( "CSFirstPersonView" );
-		expect( View.FirstPersonView.AssetType ).toBe( "FirstPersonView" );
+		const Type = Reflect.get( api, legacy ) as IDataAssetClass<CSDataAsset>;
+		const value = ParseDataAsset( Type, source );
+		expect( value.constructor.name ).toBe( canonical );
+		expect( Type.AssetType ).toBe( legacy );
 		expect( JSON.parse( SerializeDataAsset( value ) ) )
 			.toEqual( JSON.parse( source ) );
 	},

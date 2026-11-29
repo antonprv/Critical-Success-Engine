@@ -14,7 +14,7 @@ const HudId = "ThirdPersonHud";
  * The third-person HUD (Content/UI/ThirdPersonHud.ui.json): how far the player
  * has walked, in whole metres.
  */
-export class DistanceHud extends Component {
+export class CDistanceHud extends Component {
 	public PlayerName = "Player";
 
 	/** Metres covered on the ground (height changes, jumps, don't count). */
@@ -64,3 +64,6 @@ export class DistanceHud extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CDistanceHud. */
+export { CDistanceHud as DistanceHud };

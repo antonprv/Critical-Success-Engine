@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataAsset } from "@cse/core/Engine/Data/DataAsset";
+import { CSDataAsset } from "@cse/core/Engine/Data/DataAsset";
 
 /**
  * The Third Person camera: how far behind the player it sits, and how far the
  * setting goes. Its values: Content/Data/ThirdPersonCamera.csedata (editable
  * without a rebuild).
  */
-export class ThirdPersonCamera extends DataAsset {
+export class CSThirdPersonCamera extends CSDataAsset {
 	public static readonly AssetType = "ThirdPersonCamera";
 
 	/** Metres. */
@@ -20,3 +20,6 @@ export class ThirdPersonCamera extends DataAsset {
 
 	public Step = 0.5;
 }
+
+/** @deprecated Use CSThirdPersonCamera. */
+export { CSThirdPersonCamera as ThirdPersonCamera };
