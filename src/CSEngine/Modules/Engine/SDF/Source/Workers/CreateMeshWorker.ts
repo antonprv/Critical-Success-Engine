@@ -4,7 +4,7 @@
 import type { MeshWorkerPort } from "./SdfMeshWorkers";
 
 /**
- * A new mesh worker, for SdfMeshWorkers' spawn. The URL is resolved next to
+ * A new mesh worker, for CSSdfMeshWorkers' spawn. The URL is resolved next to
  * this file, so bundlers (Vite) build the worker with the package.
  */
 export function CreateMeshWorker(): MeshWorkerPort {

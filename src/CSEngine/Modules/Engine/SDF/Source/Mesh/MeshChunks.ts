@@ -86,7 +86,7 @@ const AoReachCells = 5;
 
 /**
  * Where a mesh layer gets its chunks: meshed here (SdfMeshChunks) or in
- * workers (SdfMeshWorkers).
+ * workers (CSSdfMeshWorkers).
  */
 export interface SdfChunkSource {
 	/** Moves the area's center (the player). */

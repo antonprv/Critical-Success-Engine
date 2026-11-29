@@ -46,7 +46,7 @@ export type FMainToGameLogicMessage =
 		/** The audio worker, if the build has the Audio module. */
 		audioPort?: MessagePort;
 		uiPort: MessagePort;
-		/** The SDF worker (SdfClient's messages), if there is one. */
+		/** The SDF worker (CSSdfClient's messages), if there is one. */
 		sdfPort?: MessagePort;
 	}
 	| { type: EGameLogicMsg.Input; event: FInputEvent; }

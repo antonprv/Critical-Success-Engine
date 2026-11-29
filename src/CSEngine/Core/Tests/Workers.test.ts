@@ -2262,7 +2262,7 @@ describe( "SdfWorker", () => {
 
 		vi.doMock( "@cse/sdf", () => ( {
 			CreateMeshWorker: "spawn",
-			SdfWorkerHost: class {
+			CSSdfWorkerHost: class {
 				public gameLogic: unknown[] = [];
 
 				public physics: unknown[] = [];

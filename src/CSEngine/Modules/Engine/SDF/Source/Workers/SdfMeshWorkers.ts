@@ -56,7 +56,7 @@ interface VolumeUpdate {
  *
  * The pool owns the world's delta stream (CSSdfEditList.TakeDelta).
  */
-export class SdfMeshWorkers implements SdfChunkSource {
+export class CSSdfMeshWorkers implements SdfChunkSource {
 	/** A reply has freed capacity or made completed work available. */
 	public OnReady: ( () => void ) | null = null;
 
@@ -389,3 +389,6 @@ export class SdfMeshWorkers implements SdfChunkSource {
 		} );
 	}
 }
+
+/** @deprecated Use CSSdfMeshWorkers. */
+export { CSSdfMeshWorkers as SdfMeshWorkers };

@@ -13,7 +13,7 @@ import { FindStandingPlace } from "../Field/Standing";
 import type { ChunkJob, MeshChunksUpdate, SdfChunk } from "../Mesh/MeshChunks";
 import { CreateAabb } from "../Spatial/Aabb";
 import {
-	SdfMeshWorkers,
+	CSSdfMeshWorkers,
 	type MeshWorkerPort,
 } from "../Workers/SdfMeshWorkers";
 import { CSSdfWorld, type SdfFoldBase } from "../World/SdfWorld";
@@ -44,7 +44,7 @@ export interface SdfHostOptions {
 	Spawn: () => MeshWorkerPort;
 	/** Reads a baked base file. */
 	Fetch: ( url: string ) => Promise<ArrayBuffer>;
-	/** Mesh workers in the pool; default: SdfMeshWorkers' own. */
+	/** Mesh workers in the pool; default: CSSdfMeshWorkers' own. */
 	Workers?: number;
 	/**
 	 * The area, the pool and the physics' chunks are seen to at most once in
@@ -58,7 +58,7 @@ export interface SdfHostOptions {
 interface Loaded {
 	Epoch: number;
 	World: CSSdfWorld;
-	Pool: SdfMeshWorkers;
+	Pool: CSSdfMeshWorkers;
 	/** Whether GameLogic was told the area is meshed. */
 	Meshed: boolean;
 	/** The world sampled for the renderer (null: the scene wants none). */
@@ -111,7 +111,7 @@ const DynamicPhysicsHz = 20;
  * as triangles, to the physics worker. It keeps the latest meshes, so a
  * physics world recreated by a scene load gets them all again.
  */
-export class SdfWorkerHost {
+export class CSSdfWorkerHost {
 	private _loaded: Loaded | null = null;
 
 	private _pump: ReturnType<typeof setTimeout> | null = null;
@@ -295,7 +295,7 @@ export class SdfWorkerHost {
 		this._loaded = {
 			Epoch: epoch,
 			World: world,
-			Pool: new SdfMeshWorkers( world, {
+			Pool: new CSSdfMeshWorkers( world, {
 				CellSize: scene.CellSize ?? 0.25,
 				ChunkCells: scene.ChunkCells ?? 16,
 				Radius: scene.Radius ?? 2,
@@ -717,3 +717,6 @@ function PhysicsChunk( chunk: SdfChunk ): SdfPhysicsChunk {
 		Indices: chunk.Mesh.Indices.slice( 0, chunk.Mesh.SkirtFrom ),
 	};
 }
+
+/** @deprecated Use CSSdfWorkerHost. */
+export { CSSdfWorkerHost as SdfWorkerHost };

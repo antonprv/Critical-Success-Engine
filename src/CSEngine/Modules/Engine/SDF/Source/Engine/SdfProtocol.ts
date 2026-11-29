@@ -69,7 +69,7 @@ export interface SdfSceneDescriptor {
 	/**
 	 * Start on the surface (a fractal: nobody knows where its floor is): a
 	 * place to stand near Start is found as the scene loads, meshed first,
-	 * and told to the game (SdfClient.Start).
+	 * and told to the game (CSSdfClient.Start).
 	 */
 	StartOnSurface?: StandingOptions | true;
 	/** Mesh tier: cell size (default 0.25), cells per chunk (16), radius. */

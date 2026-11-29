@@ -5,7 +5,7 @@ import {
 	CurveEdits,
 	SegmentEdit,
 	ReorientDynamicPoses,
-	SdfClient,
+	CSSdfClient,
 	type CSSdfEditList,
 	type FromSdfWorker,
 	type SdfDistanceResult,
@@ -68,7 +68,7 @@ function NativeSnapshot<T extends FSdfEditGeometry>( edit: T | undefined ): T
  * scene) edits are kept but go nowhere, and questions answer null.
  */
 export class CSSdfService {
-	private readonly _client: SdfClient;
+	private readonly _client: CSSdfClient;
 
 	/** How far ahead of the camera the world is meshed (the scene says). */
 	private _focusAhead = 0;
@@ -77,7 +77,7 @@ export class CSSdfService {
 	private _start: FVec3Tuple = [ 0, 0, 0 ];
 
 	public constructor( private readonly _port: MessagePort | null ) {
-		this._client = new SdfClient(
+		this._client = new CSSdfClient(
 			( message, transfer ) => _port?.postMessage( message, transfer ),
 		);
 		if ( _port ) {

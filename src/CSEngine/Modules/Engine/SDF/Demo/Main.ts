@@ -23,7 +23,7 @@ import {
 	SdfBakedLayer,
 	SdfDynamicEdits,
 	CSSdfField,
-	SdfMeshWorkers,
+	CSSdfMeshWorkers,
 	ESdfOp,
 	ESdfShape,
 	SdfSparseLayer,
@@ -291,7 +291,7 @@ async function Start(): Promise<void> {
 		Cone: params.get( "cone" ) !== "0" && renderer.Backend !== "WebGL1",
 	} );
 	// tier B marches the volume alone: no chunks
-	const chunks = meshTier ? new SdfMeshWorkers( world, {
+	const chunks = meshTier ? new CSSdfMeshWorkers( world, {
 		CellSize: Number( params.get( "cell" ) ?? 0.2 ),
 		ChunkCells: 20,
 		Radius: Number( params.get( "radius" ) ?? 2 ),

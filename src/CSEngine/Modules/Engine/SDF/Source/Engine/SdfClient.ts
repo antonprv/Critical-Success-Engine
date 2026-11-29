@@ -33,7 +33,7 @@ import type {
  * in the SDF worker, which gets the folds in the deltas), ids handed out at
  * once, and questions answered by the SDF worker a frame later.
  */
-export class SdfClient {
+export class CSSdfClient {
 	/** The recent edits; replaced by every Load. */
 	public Edits = new CSSdfEditList();
 
@@ -421,3 +421,6 @@ export class SdfClient {
 		this._waiting.clear();
 	}
 }
+
+/** @deprecated Use CSSdfClient. */
+export { CSSdfClient as SdfClient };

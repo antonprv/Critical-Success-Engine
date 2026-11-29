@@ -103,7 +103,7 @@ export interface VolumeWorkerReply {
  * Messages on a port arrive in order, so a job always sees every edit sent
  * before it.
  */
-export class MeshWorkerHost {
+export class CSSdfMeshWorkerHost {
 	private _chunks: SdfMeshChunks | null = null;
 
 	private _edits: CSSdfEditList | null = null;
@@ -298,3 +298,6 @@ export class MeshWorkerHost {
 		return [ this._edits, this._chunks ];
 	}
 }
+
+/** @deprecated Use CSSdfMeshWorkerHost. */
+export { CSSdfMeshWorkerHost as MeshWorkerHost };

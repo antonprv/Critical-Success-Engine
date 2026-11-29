@@ -3,7 +3,7 @@
 
 import {
 	CreateMeshWorker,
-	SdfWorkerHost,
+	CSSdfWorkerHost,
 	type PhysicsToSdf,
 	type RenderToSdf,
 	type ToSdfWorker,
@@ -14,7 +14,7 @@ import type { FMainToSdfMessage } from "./Protocol/SdfWorkerProtocol";
 import { ESdfMsg } from "./Common/CommonEnums";
 
 /**
- * The SDF world's own worker (SdfWorkerHost does the work): GameLogic's
+ * The SDF world's own worker (CSSdfWorkerHost does the work): GameLogic's
  * edits and questions come in on one port, chunks go out to the render and
  * physics workers on theirs, and a pool of mesh workers it starts meshes
  * them. Nothing heavy waits in GameLogic, where the scripts run.
@@ -36,7 +36,7 @@ self.onmessage = ( event: MessageEvent<FMainToSdfMessage> ) => {
 	const toPhysics = message.physicsRemote
 		? () => []
 		: ( transfer: Transferable[] ) => transfer;
-	const host = new SdfWorkerHost( {
+	const host = new CSSdfWorkerHost( {
 		ToGameLogic: ( reply ) => gameLogicPort.postMessage( reply ),
 		ToRender: ( chunks, transfer ) => renderPort.postMessage(
 			chunks,
