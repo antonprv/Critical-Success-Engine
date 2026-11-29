@@ -4,7 +4,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell, WebContentsView, type WebContents } from "electron";
 import { release } from "node:os";
 import { join, resolve } from "node:path";
-import { FileLog, RegisterWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/Index";
+import { AuthoringWindowOptions, FileLog, RegisterWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/Index";
 import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
@@ -47,8 +47,7 @@ function Window(title: string, url: string, width = 900, height = 620): BrowserW
 		title, width, height, show: true,
 		backgroundColor: "#222222",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
-		frame: false,
-		transparent: process.platform === "win32" && Number(release().split(".")[2]) >= 22621,
+		...AuthoringWindowOptions(process.platform),
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	window.setMenuBarVisibility(false);
@@ -103,7 +102,7 @@ async function PlayerAnswer<T>(work: () => T | Promise<T>): Promise<TIpcResult<T
 
 /** Embeds a player WebContentsView in the designer window (Play): a separate renderer running the layout snapshot. */
 function RegisterDesignerPlayerIpc(): void {
-	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents), process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea);
+	RegisterWindowChrome(ipcMain, (sender) => BrowserWindow.fromWebContents(sender as WebContents), process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea, true);
 	const preload = join(__dirname, "preload.cjs");
 	ipcMain.handle("designer:player-open", (event, payload: FDesignerPlayerLaunch) => PlayerAnswer(async () => {
 		const parent = BrowserWindow.fromWebContents(event.sender);

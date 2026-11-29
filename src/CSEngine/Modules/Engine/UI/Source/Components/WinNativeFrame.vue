@@ -26,6 +26,11 @@ async function Command(command: WindowCommand): Promise<void> {
 	if (native) state.value = await native.Command(command);
 }
 const Refresh = (): void => { void Command("state"); };
+const KeyDown = (event: KeyboardEvent): void => {
+	if (!state.value.NativeCaption || event.key !== "F11" || event.repeat) return;
+	event.preventDefault();
+	void Command("fullscreen");
+};
 const Focus = (): void => { active.value = true; };
 const Blur = (): void => { active.value = false; };
 onMounted(() => {
@@ -38,6 +43,7 @@ onMounted(() => {
 	}
 	Refresh();
 	window.addEventListener("resize", Refresh);
+	window.addEventListener("keydown", KeyDown);
 	window.addEventListener("focus", Focus);
 	window.addEventListener("blur", Blur);
 });
@@ -46,14 +52,15 @@ onBeforeUnmount(() => {
 	if (native && backdrop.value) void native.Command("opaque");
 	if (props.canvas && previousParent) previousParent.insertBefore(props.canvas, nextSibling);
 	window.removeEventListener("resize", Refresh);
+	window.removeEventListener("keydown", KeyDown);
 	window.removeEventListener("focus", Focus);
 	window.removeEventListener("blur", Blur);
 });
 </script>
 
 <template>
-	<section v-if="native || always" class="win-window win-native-frame" :class="{ 'win-native-frame--game': canvas, 'win-native-frame--aero': backdrop, 'win-window--inactive': !active, 'win-native-frame--fullscreen': state.Fullscreen, 'win-native-frame--menu-controls': controlsInMenu }">
-		<header v-if="!state.Fullscreen && (!controlsInMenu || native)" class="win-window__titlebar win-native-frame__title" @dblclick="Command('maximize')">
+	<section v-if="native || always" class="win-window win-native-frame" :class="{ 'win-native-frame--game': canvas, 'win-native-frame--aero': backdrop, 'win-window--inactive': !active, 'win-native-frame--fullscreen': state.Fullscreen, 'win-native-frame--native-caption': state.NativeCaption, 'win-native-frame--menu-controls': controlsInMenu }">
+		<header v-if="!state.Fullscreen && !state.NativeCaption && (!controlsInMenu || native)" class="win-window__titlebar win-native-frame__title" @dblclick="Command('maximize')">
 			<span v-if="!controlsInMenu" class="win-window__title">{{ title }}</span>
 			<template v-if="native">
 				<button type="button" class="win-window__button win-window__button--minimize" aria-label="Minimize" @dblclick.stop @click="Command('minimize')" />
@@ -68,6 +75,9 @@ onBeforeUnmount(() => {
 
 <style>
 .win-root > .win-window.win-native-frame { position: relative; width: 100%; height: 100%; box-sizing: border-box; box-shadow: none; }
+/* DWM owns the outer corners and caption. Do not clip or round its client surface. */
+.win-root > .win-window.win-native-frame--native-caption { padding: 0; border: 0; border-radius: 0; }
+.win-root > .win-native-frame--native-caption > .win-native-frame__body { border: 0; border-radius: 0; }
 .win-native-frame__title { -webkit-app-region: drag; pointer-events: auto; }
 .win-native-frame--game { pointer-events: none; }
 .win-native-frame--game canvas { pointer-events: auto; }

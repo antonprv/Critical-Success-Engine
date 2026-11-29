@@ -10,12 +10,45 @@ import { EWinKit } from "../Source/Core/Kits";
 import WinNativeFrame from "../Source/Components/WinNativeFrame.vue";
 
 describe("the themed native frame", () => {
+	it("leaves the OS caption in charge and supports F11 without a second HTML caption", async () => {
+		let fullscreen = false;
+		const Command = vi.fn(async (command: string) => {
+			if (command === "fullscreen") fullscreen = !fullscreen;
+			return { Maximized: false, Fullscreen: fullscreen, NativeCaption: true, Backdrop: false };
+		});
+		vi.stubGlobal("cseWindow", { Command });
+		const frame = mount(WinNativeFrame, { props: { title: "Native tool" }, slots: { default: "Client" } });
+		try {
+			await flushPromises();
+			expect(frame.find("header").exists()).toBe(false);
+			expect(frame.classes()).toContain("win-native-frame--native-caption");
+			expect(frame.text()).toBe("Client");
+			Command.mockClear();
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "F11", repeat: true }));
+			expect(Command).not.toHaveBeenCalled();
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "F11", cancelable: true }));
+			await flushPromises();
+			expect(Command).toHaveBeenCalledWith("fullscreen");
+			expect(frame.classes()).toContain("win-native-frame--fullscreen");
+			window.dispatchEvent(new KeyboardEvent("keydown", { key: "F11", cancelable: true }));
+			await flushPromises();
+			expect(frame.classes()).not.toContain("win-native-frame--fullscreen");
+		} finally { frame.unmount(); }
+		Command.mockClear();
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "F11" }));
+		expect(Command).not.toHaveBeenCalled();
+	});
+
 	it("leaves browser tools alone, while a program can preview its frame without native buttons", async () => {
 		const browser = mount(WinNativeFrame, { props: { title: "Browser" }, slots: { default: "Work" } });
 		expect(browser.find(".win-native-frame").exists()).toBe(false);
 		expect(browser.text()).toBe("Work"); browser.unmount();
 		const preview = mount(WinNativeFrame, { props: { title: "Program", always: true } });
 		expect(preview.find("button").exists()).toBe(false);
+		const key = new KeyboardEvent("keydown", { key: "F11", cancelable: true });
+		window.dispatchEvent(key);
+		expect(key.defaultPrevented).toBe(false);
 		await preview.get("header").trigger("dblclick");
 		preview.unmount();
 	});

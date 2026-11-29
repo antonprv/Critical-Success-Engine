@@ -4,11 +4,12 @@
 export type FWindowCommand = "state"
 	| "minimize"
 	| "maximize"
+	| "fullscreen"
 	| "close"
 	| "aero"
 	| "opaque";
 export interface FWindowChromeState { Maximized: boolean; Fullscreen: boolean;
-	Backdrop?: boolean; }
+	Backdrop?: boolean; NativeCaption?: boolean; }
 export interface IWindowChromeApi {
 	Command( command: FWindowCommand ): Promise<FWindowChromeState>;
 }
@@ -20,6 +21,7 @@ interface IDesktopNativeWindow {
 	setBounds( bounds: FWindowBounds ): void;
 	isMaximized(): boolean;
 	isFullScreen(): boolean;
+	setFullScreen?( value: boolean ): void;
 	minimize(): void;
 	maximize(): void;
 	unmaximize(): void;
@@ -85,6 +87,16 @@ export function IsWindowFullscreen(
 	return BoundsMatch( bounds, display );
 }
 
+/**
+ * Windows authoring uses the OS caption and DWM frame; other hosts keep their
+ * existing custom caption.
+ */
+export function AuthoringWindowOptions( platform: string = process.platform ): {
+	frame: boolean; transparent: false; resizable: true;
+} {
+	return { frame: platform === "win32", transparent: false, resizable: true };
+}
+
 const Channel = "cse:window-command";
 
 /**
@@ -98,13 +110,16 @@ export function RegisterWindowChrome(
 	version: string = "0",
 	display?: ( window: IDesktopNativeWindow ) => FWindowBounds | undefined,
 	workArea?: ( window: IDesktopNativeWindow ) => FWindowBounds | undefined,
+	authoring = false,
 ): void {
+	const nativeCaption = authoring && AuthoringWindowOptions( platform ).frame;
 	const normalBounds = new WeakMap<IDesktopNativeWindow, FWindowBounds>();
 
 	ipc.handle( Channel, ( event, command ) => {
 		if ( command !== "state"
 			&& command !== "minimize"
 			&& command !== "maximize"
+			&& !( nativeCaption && command === "fullscreen" )
 			&& command !== "close"
 			&& command !== "aero"
 			&& command !== "opaque" ) {
@@ -115,6 +130,41 @@ export function RegisterWindowChrome(
 		if ( !window ) {
 			return { Maximized: false, Fullscreen: false };
 		}
+		// The native authoring frame never infers OS state from monitor
+		// geometry.
+		if ( nativeCaption ) {
+			if ( command === "minimize" ) {
+				window.minimize();
+			}
+			if ( command === "maximize" && !window.isFullScreen() ) {
+				if ( window.isMaximized() ) {
+					window.unmaximize();
+				}
+				else {
+					window.maximize();
+				}
+			}
+			if ( command === "fullscreen" ) {
+				window.setFullScreen?.(
+					!window.isFullScreen(),
+				);
+			}
+			const state: FWindowChromeState = {
+				Maximized: window.isMaximized(),
+				Fullscreen: window.isFullScreen(),
+				NativeCaption: true,
+			};
+
+			if ( command === "aero"
+				|| command === "opaque" ) {
+				state.Backdrop = false;
+			}
+			if ( command === "close" ) {
+				window.close();
+			}
+			return state;
+		}
+
 		const bounds = window.getBounds();
 		const work = workArea?.( window );
 		const nativeMaximized = window.isMaximized();

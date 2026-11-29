@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { release } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { FileLog, FilesInArguments, SingleInstance, RegisterWindowChrome } from "@cse/desktop-shell";
+import { AuthoringWindowOptions, FileLog, FilesInArguments, SingleInstance, RegisterWindowChrome } from "@cse/desktop-shell";
 import { NodeFileSystem } from "@cse/solution/node";
 import { ProgramChannels, type TIpcAnswer } from "./Channels";
 
@@ -147,13 +147,12 @@ function Register(): void {
 function Open(): void {
 	// Alt would otherwise drop down Electron's own File / Edit / View / Window bar.
 	Menu.setApplicationMenu(null);
-	RegisterWindowChrome(ipcMain, () => window, process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea);
+	RegisterWindowChrome(ipcMain, (sender) => window?.webContents === sender ? window : null, process.platform, release(), (window) => screen.getDisplayMatching(window.getBounds()).bounds, (window) => screen.getDisplayMatching(window.getBounds()).workArea, true);
 	window = new BrowserWindow({
 		title: __CSE_PROGRAM_NAME__, width: 960, height: 640, show: true, autoHideMenuBar: true,
 		backgroundColor: "#212529",
 		icon: join(__dirname, "assets", EngineWindowIcon(process.platform)),
-		frame: false,
-		transparent: process.platform === "win32" && Number(release().split(".")[2]) >= 22621,
+		...AuthoringWindowOptions(process.platform),
 		webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 	const smoke = Argument("--cse-smoke");
