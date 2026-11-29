@@ -95,7 +95,7 @@ export function FormulaJsSource(
 	params: ReadonlyMap<string, readonly number[]>,
 	frame: FractalFrame,
 ): string {
-	const emit = new JsEmitter( params );
+	const emit = new CSSdfJsEmitter( params );
 	const Body = ( statements: FormulaStmt[] ): string => {
 		const lines: string[] = [];
 
@@ -164,7 +164,7 @@ function Literal( value: number ): string {
 	return Object.is( value, -0 ) ? "0" : String( value );
 }
 
-class JsEmitter {
+class CSSdfJsEmitter {
 	private _temps = 0;
 
 	/** Lines of the block being written. */

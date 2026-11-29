@@ -125,8 +125,8 @@ export function ExtractChunk(
 		);
 	}
 
-	const grid = new ChunkGrid( distance, options );
-	const builder = new MeshBuilder( grid, distance, options );
+	const grid = new CSSdfChunkGrid( distance, options );
+	const builder = new CSSdfMeshBuilder( grid, distance, options );
 	// with skirts the edges on the far faces too: the mesh reaches half a
 	// cell past the chunk on every side, so a neighbour of another level
 	// overlaps it instead of leaving a gap (the skirts close the steps)
@@ -170,7 +170,7 @@ function Reused<T>(
 }
 
 /** The chunk's samples: nodes -1..N+1 on each axis. */
-class ChunkGrid {
+class CSSdfChunkGrid {
 	public readonly Samples: Float64Array;
 
 	/** Samples per axis: N + 3. */
@@ -370,7 +370,7 @@ const AoWeights = [ 1, 0.5, 0.25, 0.125, 0.0625 ];
 
 const AoTotal = AoWeights.reduce( ( a, b ) => a + b, 0 );
 
-class MeshBuilder {
+class CSSdfMeshBuilder {
 	private readonly _positions: number[] = [];
 
 	private readonly _normals: number[] = [];
@@ -393,7 +393,7 @@ class MeshBuilder {
 	private readonly _gradient = new Float64Array( 3 );
 
 	public constructor(
-		private readonly _grid: ChunkGrid,
+		private readonly _grid: CSSdfChunkGrid,
 		private readonly _distance: (
 			x: number,
 			y: number,

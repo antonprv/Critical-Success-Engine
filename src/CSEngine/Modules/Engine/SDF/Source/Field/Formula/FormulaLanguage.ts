@@ -249,7 +249,7 @@ function Lex( source: string ): Token[] {
 }
 
 /** Recursive descent over the tokens. */
-class Parser {
+class CSSdfFormulaParser {
 	private _at = 0;
 
 	public constructor( private readonly _tokens: Token[] ) {
@@ -443,7 +443,7 @@ class Parser {
 	];
 
 	private BinaryLevelInternal( level: number ): FormulaExpr {
-		if ( level === Parser.Levels.length ) {
+		if ( level === CSSdfFormulaParser.Levels.length ) {
 			return this.UnaryInternal();
 		}
 
@@ -453,7 +453,7 @@ class Parser {
 			const token = this.PeekInternal();
 
 			if ( token.Kind !== "symbol"
-				|| !Parser.Levels[level]!.includes( token.Text ) ) {
+				|| !CSSdfFormulaParser.Levels[level]!.includes( token.Text ) ) {
 				return left;
 			}
 			this.NextInternal();
@@ -658,7 +658,7 @@ interface Symbol {
 }
 
 /** Types every expression and checks every name, assignment and return. */
-class Checker {
+class CSSdfFormulaChecker {
 	private readonly _scopes: Array<Map<string, Symbol>> = [];
 
 	public constructor( private readonly _program: FormulaProgram ) {
@@ -976,8 +976,8 @@ function EndsInReturn( statements: FormulaStmt[] ): boolean {
 
 /** Parses and checks a formula; throws a FormulaError with its place. */
 export function ParseFormula( source: string ): FormulaProgram {
-	const program = new Parser( Lex( source ) ).Program();
+	const program = new CSSdfFormulaParser( Lex( source ) ).Program();
 
-	new Checker( program ).Check();
+	new CSSdfFormulaChecker( program ).Check();
 	return program;
 }

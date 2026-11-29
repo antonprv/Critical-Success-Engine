@@ -80,7 +80,7 @@ export function FormulaFrameValues( frame: FractalFrame ): Float32Array {
  */
 export function FormulaGlsl( program: FormulaProgram ): string {
 	const slots = FormulaParamSlots( program );
-	const emit = new GlslEmitter();
+	const emit = new CSSdfGlslEmitter();
 	const params = program.Params.map( ( param ) => {
 		const at = slots.get( param.Name )!;
 
@@ -175,7 +175,7 @@ function Float( value: number ): string {
 	return /[.e]/.test( text ) ? text : `${ text }.0`;
 }
 
-class GlslEmitter {
+class CSSdfGlslEmitter {
 	public Block( statements: FormulaStmt[] ): string {
 		return statements.map( ( statement ) => this.StatementInternal( statement ) )
 			.join( "\n" );
