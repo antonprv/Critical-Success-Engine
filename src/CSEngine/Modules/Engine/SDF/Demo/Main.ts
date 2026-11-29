@@ -20,13 +20,13 @@ import {
 	CSSdfEditList,
 	FindStandingPlace,
 	GroundPlane,
-	SdfBakedLayer,
-	SdfDynamicEdits,
+	CSSdfBakedLayer,
+	CSSdfDynamicEdits,
 	CSSdfField,
 	CSSdfMeshWorkers,
 	ESdfOp,
 	ESdfShape,
-	SdfSparseLayer,
+	CSSdfSparseLayer,
 	CSSdfVolume,
 	type Aabb,
 	CSSdfWorld,
@@ -177,8 +177,8 @@ async function Start(): Promise<void> {
 		preset.Ground === null ? null : new GroundPlane( preset.Ground, 0 ),
 	);
 	const world = new CSSdfWorld( preset.Base
-		? new SdfSparseLayer( preset.Base, preset.BakeSpacing ?? 0.1 )
-		: SdfBakedLayer.Bake(
+		? new CSSdfSparseLayer( preset.Base, preset.BakeSpacing ?? 0.1 )
+		: CSSdfBakedLayer.Bake(
 			field,
 			{ Bounds: preset.Bake, Spacing: preset.BakeSpacing ?? 0.1 },
 		), { MaxEdits: 8 } );
@@ -235,7 +235,7 @@ async function Start(): Promise<void> {
 	}
 
 	// in play: dynamic edits - drawn by the GPU, never written anywhere
-	const dynamic = new SdfDynamicEdits();
+	const dynamic = new CSSdfDynamicEdits();
 
 	for ( const still of preset.Still ?? [] ) {
 		dynamic.Add( still );
@@ -317,7 +317,7 @@ async function Start(): Promise<void> {
 	);
 	// a formula world on tier B: the formula marched as it is (no grid);
 	// ?box=16: marched only this far round the camera's target
-	const under = world.Base instanceof SdfSparseLayer
+	const under = world.Base instanceof CSSdfSparseLayer
 		? world.Base.Under
 		: null;
 	const formula = !meshTier && under instanceof FormulaBase;

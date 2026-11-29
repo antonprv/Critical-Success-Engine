@@ -46,7 +46,7 @@ interface SparseCell {
  * The base of a world without bounds (a fractal, sdf-design.md 12): an analytic
  * layer (`Under`, from a descriptor) and, only in the cells old edits were
  * folded into, those cells sampled again - bricks of 9^3 nodes as in
- * SdfBakedLayer, or the center's bound where the surface is out of range.
+ * CSSdfBakedLayer, or the center's bound where the surface is out of range.
  * Everywhere else the analytic layer answers. Memory grows with what was
  * folded, not with the world (a dense layer over a fractal hundreds of
  * meters across would take hundreds of megabytes).
@@ -54,7 +54,7 @@ interface SparseCell {
  * A fold reads the layer as it is and writes only after all reads; a cell
  * the fold leaves as the analytic layer has it keeps no entry.
  */
-export class SdfSparseLayer implements SdfBaseLayer {
+export class CSSdfSparseLayer implements SdfBaseLayer {
 	public readonly Under: SdfBaseLayer;
 
 	public MaterialId = 0;
@@ -251,7 +251,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	}
 
 	/** A layer read back from Serialize; throws on another format. */
-	public static Deserialize( buffer: ArrayBuffer ): SdfSparseLayer {
+	public static Deserialize( buffer: ArrayBuffer ): CSSdfSparseLayer {
 		const view = new DataView( buffer );
 
 		if ( view.getUint32( 0, true ) !== SPARSE_MAGIC ) {
@@ -269,7 +269,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 		const descriptor = JSON.parse( new TextDecoder().decode(
 			new Uint8Array( buffer, 24, length ),
 		) ) as SdfBaseDescriptor;
-		const layer = new SdfSparseLayer(
+		const layer = new CSSdfSparseLayer(
 			descriptor,
 			view.getFloat64( 16, true ),
 		);
@@ -381,3 +381,6 @@ function Key( x: number, y: number, z: number ): number {
 function Pad( length: number ): number {
 	return Math.ceil( length / 8 ) * 8;
 }
+
+/** @deprecated Use CSSdfSparseLayer. */
+export { CSSdfSparseLayer as SdfSparseLayer };

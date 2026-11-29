@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { SdfBakedLayer, type BakedChanges } from "../Bake/SdfBakedLayer";
+import { CSSdfBakedLayer, type BakedChanges } from "../Bake/SdfBakedLayer";
 import type { Aabb } from "../Spatial/Aabb";
 import {
 	type ChunkJob,
-	SdfMeshChunks,
+	CSSdfMeshChunks,
 	type MeshChunksOptions,
 	type MeshChunksUpdate,
 	type SdfChunk,
@@ -48,7 +48,7 @@ interface VolumeUpdate {
 
 /**
  * The mesh tier meshed in parallel (sdf-design.md 9.6, 22.3): the same area and
- * priorities as SdfMeshChunks, but every chunk is meshed by one of several
+ * priorities as CSSdfMeshChunks, but every chunk is meshed by one of several
  * workers, each holding a replica of the world. Each Update sends the
  * world's new edits to all of them, hands queued chunks to the least busy
  * ones, and returns the meshes that came back since. A chunk an edit
@@ -60,7 +60,7 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 	/** A reply has freed capacity or made completed work available. */
 	public OnReady: ( () => void ) | null = null;
 
-	private readonly _chunks: SdfMeshChunks;
+	private readonly _chunks: CSSdfMeshChunks;
 
 	private readonly _workers: WorkerSlot[] = [];
 
@@ -95,7 +95,7 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 		options: MeshWorkersOptions,
 		spawn: () => MeshWorkerPort,
 	) {
-		this._chunks = new SdfMeshChunks( _world.Field, options );
+		this._chunks = new CSSdfMeshChunks( _world.Field, options );
 		this._inFlight = options.InFlight ?? 2;
 
 		const count = options.Workers ?? FMath.Max(
@@ -112,7 +112,7 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 		const base = _world.Base.Serialize();
 		const edits = _world.Edits.Serialize();
 
-		this._baked = _world.Base instanceof SdfBakedLayer
+		this._baked = _world.Base instanceof CSSdfBakedLayer
 			? _world.Base.WatchChanges() : null;
 
 		for ( let i = 0; i < count; i++ ) {
@@ -176,7 +176,7 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 		return ready;
 	}
 
-	/** The chunks a box reaches (see SdfMeshChunks.ChunksIn). */
+	/** The chunks a box reaches (see CSSdfMeshChunks.ChunksIn). */
 	public ChunksIn( box: Aabb ): ChunkJob[] {
 		return this._chunks.ChunksIn( box );
 	}

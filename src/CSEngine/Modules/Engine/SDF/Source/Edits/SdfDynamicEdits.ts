@@ -92,7 +92,7 @@ export type SdfDynamicInit = Omit<
  *
  * `Data` is what the shaders read: Count packed edits.
  */
-export class SdfDynamicEdits {
+export class CSSdfDynamicEdits {
 	public readonly Data = new Float32Array(
 		MAX_DYNAMIC_EDITS * DYNAMIC_EDIT_FLOATS,
 	);
@@ -346,7 +346,7 @@ export class SdfDynamicEdits {
 		const box = CreateAabb();
 
 		for ( const edit of this._edits ) {
-			const reach = SdfDynamicEdits.Reach( edit, margin );
+			const reach = CSSdfDynamicEdits.Reach( edit, margin );
 
 			if ( reach ) {
 				Enclose( box, reach );
@@ -400,3 +400,6 @@ export class SdfDynamicEdits {
 
 /** @deprecated Use ESdfDynamicFlags. */
 export { ESdfDynamicFlags as SdfDynamicFlags };
+
+/** @deprecated Use CSSdfDynamicEdits. */
+export { CSSdfDynamicEdits as SdfDynamicEdits };

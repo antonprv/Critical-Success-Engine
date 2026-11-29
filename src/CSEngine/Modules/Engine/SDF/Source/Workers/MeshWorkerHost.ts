@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSSdfEditList } from "../Edits/EditList";
-import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
+import { CSSdfBakedLayer } from "../Bake/SdfBakedLayer";
 import type { SdfEdit } from "../Edits/SdfEdit";
-import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
+import { CSSdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfField } from "../Field/SdfField";
-import { SdfMeshChunks } from "../Mesh/MeshChunks";
+import { CSSdfMeshChunks } from "../Mesh/MeshChunks";
 import type { SdfMeshData } from "../Mesh/SurfaceNets";
 import { CSSdfWorld } from "../World/SdfWorld";
 import { CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
@@ -26,7 +26,7 @@ export type ToMeshWorker =
 	| { Type: "volume"; }
 	| {
 		Type: "init";
-		/** The baked base (SdfBakedLayer.Serialize), or none. */
+		/** The baked base (CSSdfBakedLayer.Serialize), or none. */
 		Base: ArrayBuffer | null;
 		/** The recent edits now (CSSdfEditList.Serialize), or none. */
 		Edits: ArrayBuffer | null;
@@ -57,7 +57,7 @@ export type ToMeshWorker =
 		Level?: number;
 		/**
 		 * For the physics alone: the dynamic edits it feels
-		 * (SdfDynamicEdits.Packed), applied after the world's; no occlusion.
+		 * (CSSdfDynamicEdits.Packed), applied after the world's; no occlusion.
 		 */
 		Physics?: Float32Array;
 	};
@@ -104,13 +104,13 @@ export interface VolumeWorkerReply {
  * before it.
  */
 export class CSSdfMeshWorkerHost {
-	private _chunks: SdfMeshChunks | null = null;
+	private _chunks: CSSdfMeshChunks | null = null;
 
 	private _edits: CSSdfEditList | null = null;
 
 	private _version = 0;
 
-	private _base: SdfBakedLayer | null = null;
+	private _base: CSSdfBakedLayer | null = null;
 
 	private _volume: CSDenseSdfGrid | null = null;
 
@@ -214,12 +214,12 @@ export class CSSdfMeshWorkerHost {
 						: new CSSdfEditList() );
 
 				this._edits = field.Edits;
-				this._base = field.Base instanceof SdfBakedLayer
+				this._base = field.Base instanceof CSSdfBakedLayer
 					? field.Base
 					: null;
 				this._version = message.Version;
 				this._chunks?.Dispose();
-				this._chunks = new SdfMeshChunks( field, {
+				this._chunks = new CSSdfMeshChunks( field, {
 					CellSize: message.CellSize,
 					ChunkCells: message.ChunkCells,
 					Ao: message.Ao,
@@ -241,7 +241,7 @@ export class CSSdfMeshWorkerHost {
 				let extra: SdfEdit[] = [];
 
 				if ( physics ) {
-					const dynamic = new SdfDynamicEdits();
+					const dynamic = new CSSdfDynamicEdits();
 
 					dynamic.Load( physics );
 					extra = dynamic.AsEdits();
@@ -291,7 +291,7 @@ export class CSSdfMeshWorkerHost {
 		}
 	}
 
-	private ReadyInternal(): [ CSSdfEditList, SdfMeshChunks ] {
+	private ReadyInternal(): [ CSSdfEditList, CSSdfMeshChunks ] {
 		if ( !this._edits || !this._chunks ) {
 			throw new Error( "The mesh worker got work before init" );
 		}

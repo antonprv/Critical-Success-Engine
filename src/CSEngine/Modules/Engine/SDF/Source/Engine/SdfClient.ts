@@ -3,7 +3,7 @@
 
 import { CSSdfEditList } from "../Edits/EditList";
 import {
-	SdfDynamicEdits,
+	CSSdfDynamicEdits,
 	ESdfDynamicFlags,
 	MAX_DYNAMIC_EDITS,
 	type SdfDynamicEdit,
@@ -14,7 +14,7 @@ import { SplatEdit, type SdfSplatInit } from "../Edits/SdfSplat";
 import type { SdfHit } from "../Field/SdfField";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import { FoldExcess } from "../World/SdfWorld";
-import { PackAppliedDynamic, SdfDynamicHistory } from "./SdfDynamicHistory";
+import { PackAppliedDynamic, CSSdfDynamicHistory } from "./SdfDynamicHistory";
 import type {
 	FromSdfWorker,
 	SdfDistanceResult,
@@ -41,7 +41,7 @@ export class CSSdfClient {
 	 * The dynamic edits: never sent to the SDF worker, drawn by the renderer
 	 * (TakeDynamic). Cleared by every Load.
 	 */
-	public readonly Dynamic = new SdfDynamicEdits();
+	public readonly Dynamic = new CSSdfDynamicEdits();
 
 	public MaxEdits = 32;
 
@@ -69,7 +69,7 @@ export class CSSdfClient {
 
 	private _hadPhysics = false;
 
-	private readonly _history = new SdfDynamicHistory();
+	private readonly _history = new CSSdfDynamicHistory();
 
 	private _sampleTransport = false;
 

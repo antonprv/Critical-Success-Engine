@@ -3,14 +3,14 @@
 
 import {
 	DYNAMIC_EDIT_FLOATS, MAX_DYNAMIC_EDITS, ESdfDynamicFlags,
-	type SdfDynamicEdits,
+	type CSSdfDynamicEdits,
 } from "../Edits/SdfDynamicEdits";
 import type { SdfAppliedState } from "./SdfProtocol";
 
 const HistoryCapacity = 32;
 
 /** Discrete collider samples, never interpolated toward an authored target. */
-export class SdfDynamicHistory {
+export class CSSdfDynamicHistory {
 	private _epoch = 0;
 
 	private readonly _entries: Array<{
@@ -86,7 +86,7 @@ export class SdfDynamicHistory {
  * Stable IDs preserve creation order, including colliders removed by scripts.
  */
 export function PackAppliedDynamic(
-	authored: SdfDynamicEdits, state: SdfAppliedState | null,
+	authored: CSSdfDynamicEdits, state: SdfAppliedState | null,
 ): Float32Array {
 	const count = state?.Ids.length ?? 0;
 	const packed = new Float32Array( MAX_DYNAMIC_EDITS * DYNAMIC_EDIT_FLOATS );
@@ -121,3 +121,6 @@ export function PackAppliedDynamic(
 	}
 	return packed.subarray( 0, written * DYNAMIC_EDIT_FLOATS );
 }
+
+/** @deprecated Use CSSdfDynamicHistory. */
+export { CSSdfDynamicHistory as SdfDynamicHistory };

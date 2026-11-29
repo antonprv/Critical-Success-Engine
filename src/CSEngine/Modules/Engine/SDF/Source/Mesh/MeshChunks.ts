@@ -85,7 +85,7 @@ export interface MeshChunksUpdate {
 const AoReachCells = 5;
 
 /**
- * Where a mesh layer gets its chunks: meshed here (SdfMeshChunks) or in
+ * Where a mesh layer gets its chunks: meshed here (CSSdfMeshChunks) or in
  * workers (CSSdfMeshWorkers).
  */
 export interface SdfChunkSource {
@@ -109,7 +109,7 @@ export interface SdfChunkSource {
  * .Levels). As the center moves, chunks split and merge: one that leaves is
  * reported gone only once what replaces it is built, so nothing blinks out.
  */
-export class SdfMeshChunks implements SdfChunkSource {
+export class CSSdfMeshChunks implements SdfChunkSource {
 	public readonly CellSize: number;
 
 	public readonly ChunkCells: number;
@@ -655,3 +655,6 @@ export function ChunkKey(
 		? `${ x },${ y },${ z }`
 		: `${ level }:${ x },${ y },${ z }`;
 }
+
+/** @deprecated Use CSSdfMeshChunks. */
+export { CSSdfMeshChunks as SdfMeshChunks };

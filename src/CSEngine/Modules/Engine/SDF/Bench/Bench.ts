@@ -57,7 +57,7 @@ import {
 	GroundPlane,
 	Overlaps,
 	CSSdfField,
-	SdfBakedLayer,
+	CSSdfBakedLayer,
 	ESdfOp,
 	ESdfShape,
 	CSSdfVolume,
@@ -72,7 +72,7 @@ describe( "baked edit folding", () => {
 
 	edits.Add( { Shape: ESdfShape.Box, Position: [ 0, 1.6, -6 ],
 		Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
-	const saved = SdfBakedLayer.Bake(
+	const saved = CSSdfBakedLayer.Bake(
 		new CSSdfField( edits, new GroundPlane( 0 ) ),
 		{ Bounds: CreateAabb( -16, -2, -16, 16, 6, 16 ), Spacing: 0.12 },
 	).Serialize();
@@ -81,7 +81,7 @@ describe( "baked edit folding", () => {
 		bench(
 			`${ carve ? "carve" : "splat" }: restore base, 40 edits, 32 folds`,
 			() => {
-				const world = new CSSdfWorld( SdfBakedLayer.Deserialize( saved ),
+				const world = new CSSdfWorld( CSSdfBakedLayer.Deserialize( saved ),
 					{ MaxEdits: 8 } );
 
 				for ( let i = 0; i < 40; i++ ) {

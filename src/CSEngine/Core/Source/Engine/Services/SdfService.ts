@@ -10,7 +10,7 @@ import {
 	type FromSdfWorker,
 	type SdfDistanceResult,
 	type SdfDynamicEdit,
-	type SdfDynamicEdits,
+	type CSSdfDynamicEdits,
 	type SdfDynamicInit,
 	type SdfEdit,
 	type SdfEditInit,
@@ -106,7 +106,7 @@ export class CSSdfService {
 	/**
 	 * The dynamic edits now (drawn by the GPU, felt by the physics if flagged).
 	 */
-	public get Dynamic(): SdfDynamicEdits {
+	public get Dynamic(): CSSdfDynamicEdits {
 		return this._client.Dynamic;
 	}
 

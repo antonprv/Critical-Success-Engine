@@ -10,7 +10,7 @@ import {
 	ESdfShape,
 	SplatEdit,
 	RotationFromY,
-	type SdfDynamicEdits,
+	type CSSdfDynamicEdits,
 	type CSSdfWorld,
 } from "../Source/Index";
 
@@ -52,7 +52,7 @@ export class SplatThrower {
 
 	public constructor(
 		private readonly _world: CSSdfWorld,
-		private readonly _dynamic: SdfDynamicEdits,
+		private readonly _dynamic: CSSdfDynamicEdits,
 		private readonly _from: [ number, number, number ],
 		/** Seconds between two throws. */
 		private readonly _every = 0.12,

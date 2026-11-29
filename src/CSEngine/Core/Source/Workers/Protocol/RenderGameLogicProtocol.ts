@@ -82,7 +82,7 @@ export type FGameLogicToRenderMessage =
 		 * scene loads (no camera).
 		 */
 		/**
-		 * The SDF world's dynamic edits, packed (SdfDynamicEdits.Packed),
+		 * The SDF world's dynamic edits, packed (CSSdfDynamicEdits.Packed),
 		 * when they changed since the last frame; else null. The world poses
 		 * follow the frame basis and the shapes keep their local axes.
 		 */

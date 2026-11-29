@@ -1,11 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
+import { CSSdfBakedLayer } from "../Bake/SdfBakedLayer";
 import { ReorientVolume } from "./SdfVolumeData";
-import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
+import { CSSdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { CSDenseSdfGrid } from "../Bricks/DenseGrid";
-import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
+import { CSSdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfEditList } from "../Edits/EditList";
 import { GroundPlane } from "../Field/BaseLayers";
 import { CSSdfField } from "../Field/SdfField";
@@ -360,7 +360,7 @@ export class CSSdfWorkerHost {
 			return null;
 		}
 
-		const bounds = world.Base instanceof SdfBakedLayer
+		const bounds = world.Base instanceof CSSdfBakedLayer
 			? world.Base.Bounds
 			: CreateAabb( ...scene.VolumeBounds ?? [
 				start[0] - 32,
@@ -401,13 +401,13 @@ export class CSSdfWorkerHost {
 
 	private async BaseInternal( scene: SdfSceneDescriptor ): Promise<SdfFoldBase> {
 		if ( "Analytic" in scene.Base ) {
-			return new SdfSparseLayer(
+			return new CSSdfSparseLayer(
 				scene.Base.Analytic,
 				scene.Base.Spacing ?? 0.1,
 			);
 		}
 		if ( "Url" in scene.Base ) {
-			return SdfBakedLayer.Deserialize(
+			return CSSdfBakedLayer.Deserialize(
 				await this._options.Fetch( scene.Base.Url ),
 			);
 		}
@@ -418,7 +418,7 @@ export class CSSdfWorkerHost {
 		for ( const edit of bake.Edits ) {
 			edits.Add( edit );
 		}
-		return SdfBakedLayer.Bake(
+		return CSSdfBakedLayer.Bake(
 			new CSSdfField(
 				edits,
 				bake.Ground === undefined || bake.Ground === null
@@ -588,14 +588,14 @@ export class CSSdfWorkerHost {
 		loaded.DynamicDirty = false;
 		loaded.DynamicAt = now;
 
-		const dynamic = new SdfDynamicEdits();
+		const dynamic = new CSSdfDynamicEdits();
 		const jobs = new Map<string, ChunkJob>();
 		// a texel or two more: the mesh's cells sample past their chunk
 		const margin = 2 * loaded.CellSize;
 
 		dynamic.Load( loaded.Dynamic );
 		for ( const edit of dynamic.Edits ) {
-			const reach = SdfDynamicEdits.Reach( edit, margin );
+			const reach = CSSdfDynamicEdits.Reach( edit, margin );
 
 			for ( const job of reach ? pool.ChunksIn( reach ) : [] ) {
 				if ( job.Level < loaded.PhysicsLevels ) {

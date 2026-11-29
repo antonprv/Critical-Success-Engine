@@ -38,7 +38,7 @@ export interface SdfBakeSource {
 /** What a scene says about its SDF world. */
 export interface SdfSceneDescriptor {
 	/**
-	 * The editor's build (an SdfBakedLayer saved file, by URL), edits to
+	 * The editor's build (an CSSdfBakedLayer saved file, by URL), edits to
 	 * bake as the scene loads, or an analytic base without bounds (a
 	 * fractal): old edits fold into a sparse layer over it, cells of
 	 * `Spacing` (default 0.1).
@@ -149,7 +149,7 @@ export type ToSdfWorker =
 		Delta: ArrayBuffer | null;
 		Focus: [ number, number, number ];
 		/**
-		 * The dynamic edits the physics feels (SdfDynamicEdits.PackedPhysics)
+		 * The dynamic edits the physics feels (CSSdfDynamicEdits.PackedPhysics)
 		 * when they changed since the last tick; else null.
 		 */
 		Dynamic: Float32Array | null;

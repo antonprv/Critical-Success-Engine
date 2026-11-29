@@ -66,7 +66,7 @@ export interface BakeOptions {
  * anywhere in it (the cell is farther from the surface than the brick range, so
  * rays still take long steps there). Outside the box the world is empty.
  */
-export class SdfBakedLayer implements SdfBaseLayer {
+export class CSSdfBakedLayer implements SdfBaseLayer {
 	/** Material at the point of the last Distance (the nearest node's). */
 	public MaterialId = 0;
 
@@ -139,7 +139,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	public static Bake(
 		world: CSSdfField,
 		options: BakeOptions,
-	): SdfBakedLayer {
+	): CSSdfBakedLayer {
 		const b = options.Bounds;
 		const cell = options.Spacing * Cells;
 		const size: [ number, number, number ] = [
@@ -147,7 +147,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 			FMath.Max( 1, FMath.Ceil( ( b[4]! - b[1]! ) / cell - 1e-9 ) ),
 			FMath.Max( 1, FMath.Ceil( ( b[5]! - b[2]! ) / cell - 1e-9 ) ),
 		];
-		const layer = new SdfBakedLayer(
+		const layer = new CSSdfBakedLayer(
 			[ b[0]!, b[1]!, b[2]! ],
 			options.Spacing,
 			size,
@@ -417,7 +417,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	}
 
 	/** A layer read back from Serialize; throws on another format. */
-	public static Deserialize( buffer: ArrayBuffer ): SdfBakedLayer {
+	public static Deserialize( buffer: ArrayBuffer ): CSSdfBakedLayer {
 		const head = new Uint32Array( buffer, 0, 6 );
 
 		if ( head[0] !== BAKED_MAGIC ) {
@@ -436,7 +436,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 		];
 		const bricks = head[5]!;
 		const floats = new Float64Array( buffer, 24, 4 );
-		const layer = new SdfBakedLayer(
+		const layer = new CSSdfBakedLayer(
 			[ floats[1]!, floats[2]!, floats[3]! ],
 			floats[0]!,
 			size,
@@ -758,3 +758,6 @@ function WriteMaterial(
 	out[at + 2] = FMath.Round( program.LastMix * 255 );
 	out[at + 3] = program.LastLayer;
 }
+
+/** @deprecated Use CSSdfBakedLayer. */
+export { CSSdfBakedLayer as SdfBakedLayer };

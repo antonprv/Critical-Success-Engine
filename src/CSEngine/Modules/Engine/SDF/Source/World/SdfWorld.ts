@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { BAKED_MAGIC, SdfBakedLayer } from "../Bake/SdfBakedLayer";
-import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
+import { BAKED_MAGIC, CSSdfBakedLayer } from "../Bake/SdfBakedLayer";
+import { CSSdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { CSSdfEditList } from "../Edits/EditList";
 import {
 	ESdfEditFlags,
@@ -15,13 +15,13 @@ import { CSSdfField } from "../Field/SdfField";
  * A base old edits fold into: the editor's bake over a box, or a sparse
  * layer over an analytic base (a fractal: no bounds).
  */
-export type SdfFoldBase = SdfBakedLayer | SdfSparseLayer;
+export type SdfFoldBase = CSSdfBakedLayer | CSSdfSparseLayer;
 
 /** A base read back from its saved form, whichever kind it is. */
 export function DeserializeBase( buffer: ArrayBuffer ): SdfFoldBase {
 	return new DataView( buffer ).getUint32( 0, true ) === BAKED_MAGIC
-		? SdfBakedLayer.Deserialize( buffer )
-		: SdfSparseLayer.Deserialize( buffer );
+		? CSSdfBakedLayer.Deserialize( buffer )
+		: CSSdfSparseLayer.Deserialize( buffer );
 }
 
 export interface SdfWorldOptions {

@@ -204,7 +204,7 @@ export type FPhysicsCommand =
 	| { operation: PhysOp.Sync; token: number; }
 	| {
 		/**
-		 * A chunk of the SDF world's surface (an SdfMeshChunks mesh, in
+		 * A chunk of the SDF world's surface (an CSSdfMeshChunks mesh, in
 		 * world coordinates, wound counter-clockwise seen from outside). A
 		 * chunk with this key already there is swapped in place; one without
 		 * triangles removes it.
