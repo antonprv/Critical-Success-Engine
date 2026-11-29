@@ -19,7 +19,6 @@ export default class BlankGameModule extends GameModule {
 }
 
 
-/** @deprecated Use BlankGameModule. */
 export { BlankGameModule };
 
 /** @deprecated Use BlankGameModule. */

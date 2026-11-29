@@ -21,7 +21,6 @@ export default class CoinHuntGameModule extends GameModule {
 }
 
 
-/** @deprecated Use CoinHuntGameModule. */
 export { CoinHuntGameModule };
 
 /** @deprecated Use CoinHuntGameModule. */

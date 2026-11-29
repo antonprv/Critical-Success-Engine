@@ -21,7 +21,6 @@ export default class ThirdPersonGameModule extends GameModule {
 }
 
 
-/** @deprecated Use ThirdPersonGameModule. */
 export { ThirdPersonGameModule };
 
 /** @deprecated Use ThirdPersonGameModule. */

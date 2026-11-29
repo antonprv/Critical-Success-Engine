@@ -25,7 +25,6 @@ export default class TopDownGameModule extends GameModule {
 }
 
 
-/** @deprecated Use TopDownGameModule. */
 export { TopDownGameModule };
 
 /** @deprecated Use TopDownGameModule. */
