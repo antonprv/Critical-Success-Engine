@@ -42,6 +42,18 @@ import {
 	CSGameInstaller as TopDownInstaller,
 } from "../../../Templates/TopDown/Source/GameInstaller";
 
+import CoinHuntModule from "../../../Templates/CoinHunt/Source/TemplateProjectModule";
+import * as CoinHunt from "../../../Templates/CoinHunt/Source/Scripts/CoinHunt";
+import * as Rules from "../../../Templates/CoinHunt/Source/Data/CoinHuntRules";
+import {
+	CSGameInstaller as CoinInstaller,
+} from "../../../Templates/CoinHunt/Source/GameInstaller";
+import {
+	IRound,
+	IStreaks,
+} from "../../../Templates/CoinHunt/Source/Contracts/CoinHunt.contract.ts";
+import { ImplementsContract } from "@cse/scripting";
+
 const Cases = [
 	{
 		template: "FirstPerson",
@@ -88,6 +100,18 @@ const Cases = [
 			],
 		],
 		asset: [TopCamera, "TopDownCamera", "CSTopDownCamera"],
+	},
+	{
+		template: "CoinHunt",
+		map: "CoinHunt",
+		module: CoinHuntModule,
+		installer: CoinInstaller,
+		components: [
+			[CoinHunt, "Coin", "CCoin", "Coin", 9],
+			[CoinHunt, "FallRespawn", "CFallRespawn", "Fall Respawn", 1],
+			[CoinHunt, "GameRules", "CGameRules", "Game Rules", 1],
+		],
+		asset: [Rules, "CoinHuntRules", "CSCoinHuntRules"],
 	},
 ] as const;
 
@@ -197,5 +221,24 @@ it.each( Cases )(
 		expect( Type.AssetType ).toBe( legacy );
 		expect( JSON.parse( SerializeDataAsset( value ) ) )
 			.toEqual( JSON.parse( source ) );
+	},
+);
+
+it(
+	"CoinHunt preserves contract identity on the canonical rules component",
+	() => {
+		const canonical = Reflect.get(
+			CoinHunt,
+			"CGameRules",
+		) as typeof CoinHunt.GameRules;
+		expect( canonical ).toBe( CoinHunt.GameRules );
+		const rules = new canonical();
+		expect( ImplementsContract( rules, IRound ) ).toBe( true );
+		expect( IRound.Name ).toBe( "TemplateProject.IRound" );
+		expect( IStreaks.Name ).toBe( "TemplateProject.IStreaks" );
+		rules.Total = 9;
+		rules.Collected = 2;
+		rules.TimeLeft = 42;
+		expect( [rules.CoinsLeft(), rules.SecondsLeft()] ).toEqual( [7, 42] );
 	},
 );

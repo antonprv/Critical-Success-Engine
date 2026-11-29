@@ -1,14 +1,14 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { DataAsset } from "@cse/core/Engine/Data/DataAsset";
+import { CSDataAsset } from "@cse/core/Engine/Data/DataAsset";
 
 /**
  * Coin Hunt's rules: the time limit a game starts with, and the limits the
  * player can choose in the settings. Its values:
  * Content/Data/CoinHuntRules.csedata (editable without a rebuild).
  */
-export class CoinHuntRules extends DataAsset {
+export class CSCoinHuntRules extends CSDataAsset {
 	public static readonly AssetType = "CoinHuntRules";
 
 	/** The time limit of a game, unless the player chose another. */
@@ -20,3 +20,6 @@ export class CoinHuntRules extends DataAsset {
 	 */
 	public TimeLimitChoices = [30, 60, 90];
 }
+
+/** @deprecated Use CSCoinHuntRules. */
+export { CSCoinHuntRules as CoinHuntRules };

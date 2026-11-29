@@ -13,7 +13,7 @@ using System.Runtime.CompilerServices;
 
 namespace TemplateProject
 {
-	/// <summary>The round, kept by GameRules (TypeScript). CStreakTracker reaches it with [FromTypeScript].</summary>
+	/// <summary>The round, kept by CGameRules (TypeScript). CStreakTracker reaches it with [FromTypeScript].</summary>
 	public interface IRound
 	{
 		/// <summary>Coins still to find.</summary>
@@ -23,7 +23,7 @@ namespace TemplateProject
 		double SecondsLeft();
 	}
 
-	/// <summary>The streaks, counted by CStreakTracker (C#). GameRules reaches them with @FromCSharp.</summary>
+	/// <summary>The streaks, counted by CStreakTracker (C#). CGameRules reaches them with @FromCSharp.</summary>
 	public interface IStreaks
 	{
 		/// <summary>The longest streak of this round.</summary>

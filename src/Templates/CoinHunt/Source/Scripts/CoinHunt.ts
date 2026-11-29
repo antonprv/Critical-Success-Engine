@@ -8,7 +8,7 @@ import type { CSSubscription } from "@cse/datastream";
 import { Inject } from "@cse/di";
 import { FromCSharp, Implements } from "@cse/scripting";
 import { FMath } from "@cse/fastmath";
-import { CoinHuntRules } from "../Data/CoinHuntRules";
+import { CSCoinHuntRules } from "../Data/CoinHuntRules";
 import { Component } from "@cse/core/Engine/Core/Component";
 import type { Entity } from "@cse/core/Engine/Core/Entity";
 import {
@@ -54,7 +54,7 @@ export type { FCoinCollected as CoinCollected };
  * CStreakTracker for the best streak (IStreaks) when the round is won.
  */
 @Implements( IRound )
-export class GameRules extends Component implements IRound {
+export class CGameRules extends Component implements IRound {
 	@Inject( IGameUi ) private readonly _ui!: IGameUi;
 
 	@Inject( IUiSubsystem ) private readonly _toasts!: IUiSubsystem;
@@ -110,10 +110,10 @@ export class GameRules extends Component implements IRound {
 		);
 		// Coin Hunt's own setting: the time limit (it applies when a game
 		// starts). Its default and choices come from the project's
-		// CoinHuntRules data asset; a project without one uses this component's
+		// CSCoinHuntRules data asset; a project without one uses this component's
 		// own limit.
 		const rules = this._data.Has( this.RulesId )
-			? this._data.Get( CoinHuntRules, this.RulesId )
+			? this._data.Get( CSCoinHuntRules, this.RulesId )
 			: null;
 		const own = String( rules?.TimeLimitSeconds ?? this.TimeLimitSeconds );
 		const choices = [
@@ -263,9 +263,9 @@ export class GameRules extends Component implements IRound {
 /**
  * A pickup: a sensor volume that vanishes when the player touches it. It
  * doesn't know the rules: it says "Coin.Collected" on the CSDataStream (the
- * GameRules count it, the C# CStreakTracker counts streaks).
+ * CGameRules counts it, the C# CStreakTracker counts streaks).
  */
-export class Coin extends TriggerArea {
+export class CCoin extends TriggerArea {
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
 
 	protected override OnBodyEntered( body: Entity ): void {
@@ -287,7 +287,7 @@ export class Coin extends TriggerArea {
  * Falls off the arena -> back to the start. List it BEFORE the mover so the
  * mover starts its tick from the cleared velocity.
  */
-export class FallRespawn extends Component {
+export class CFallRespawn extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -320,3 +320,12 @@ export class FallRespawn extends Component {
 			.Teleport( FVec3.FromTuple( this.SpawnPoint ) );
 	}
 }
+
+/** @deprecated Use CGameRules. */
+export { CGameRules as GameRules };
+
+/** @deprecated Use CCoin. */
+export { CCoin as Coin };
+
+/** @deprecated Use CFallRespawn. */
+export { CFallRespawn as FallRespawn };

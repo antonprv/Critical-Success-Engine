@@ -5,16 +5,16 @@
 import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { CSGameInstaller } from "./GameInstaller";
-import { Coin, FallRespawn, GameRules } from "./Scripts/CoinHunt";
+import { CCoin, CFallRespawn, CGameRules } from "./Scripts/CoinHunt";
 
 export default class CoinHuntGameModule extends GameModule {
 	public override StartupModule(): void {
 		const engine = CSModuleManager.Get().GetModuleChecked<EngineModule>(
 			"Engine",
 		);
-		engine.Scenes.RegisterMapComponent( "Coin", Coin );
-		engine.Scenes.RegisterMapComponent( "FallRespawn", FallRespawn );
-		engine.Scenes.RegisterMapComponent( "GameRules", GameRules );
+		engine.Scenes.RegisterMapComponent( "Coin", CCoin );
+		engine.Scenes.RegisterMapComponent( "FallRespawn", CFallRespawn );
+		engine.Scenes.RegisterMapComponent( "GameRules", CGameRules );
 		// the game's DI entry point (its components' @Inject fields)
 		engine.Installers.push( new CSGameInstaller() );
 	}

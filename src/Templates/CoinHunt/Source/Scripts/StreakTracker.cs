@@ -2,8 +2,8 @@
 // "Coin.Collected"; coins picked up within StreakSeconds of each other make a streak, announced with a toast and
 // published as "Coin.Streak" for anyone who cares.
 //
-// It also talks with TypeScript through Source/Contracts/CoinHunt.contract: it is IStreaks for GameRules (which asks
-// for the best streak), and it asks GameRules - the TypeScript component on the same entity - how many coins are left
+// It also talks with TypeScript through Source/Contracts/CoinHunt.contract: it is IStreaks for CGameRules (which asks
+// for the best streak), and it asks CGameRules - the TypeScript component on the same entity - how many coins are left
 // (IRound, through [FromTypeScript]). Its wording comes from the game's C# installer (CSStreakWording, [Inject]).
 
 using CSEngine;
@@ -45,7 +45,7 @@ public sealed class CStreakTracker : Component, IStreaks
 	[Inject]
 	private readonly IStreakWording _wording = null!;
 
-	// GameRules, the TypeScript component on this entity
+	// CGameRules, the TypeScript component on this entity
 	[FromTypeScript]
 	private readonly IRound _round = null!;
 

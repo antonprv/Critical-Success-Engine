@@ -1,10 +1,10 @@
 // What Coin Hunt's TypeScript and C# ask each other. Both live on the "Game"
-// entity: GameRules (TypeScript, Source/Scripts/CoinHunt.ts) and
+// entity: CGameRules (TypeScript, Source/Scripts/CoinHunt.ts) and
 // CStreakTracker (C#, Source/Scripts/StreakTracker.cs). The engine writes
 // CoinHunt.contract.ts and CoinHunt.contract.cs from this file.
 namespace TemplateProject;
 
-/// The round, kept by GameRules (TypeScript). CStreakTracker reaches it with [FromTypeScript].
+/// The round, kept by CGameRules (TypeScript). CStreakTracker reaches it with [FromTypeScript].
 contract IRound {
     /// Coins still to find.
     CoinsLeft(): int;
@@ -12,7 +12,7 @@ contract IRound {
     SecondsLeft(): double;
 }
 
-/// The streaks, counted by CStreakTracker (C#). GameRules reaches them with @FromCSharp.
+/// The streaks, counted by CStreakTracker (C#). CGameRules reaches them with @FromCSharp.
 contract IStreaks {
     /// The longest streak of this round.
     Best(): int;
