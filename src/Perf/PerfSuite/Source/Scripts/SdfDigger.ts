@@ -12,7 +12,7 @@ import { ESdfDynamicFlags, ESdfOp, ESdfShape } from "@cse/sdf";
  * and a pit dug every `DigEvery` seconds (recent edits, remeshed and given to
  * the physics; the oldest fold into the base).
  */
-export class SdfDigger extends Component {
+export class CSdfDigger extends Component {
 	/** Dynamic edits circling (at most MAX_DYNAMIC_EDITS). */
 	public Holes = 1;
 
@@ -100,3 +100,6 @@ export class SdfDigger extends Component {
 		} );
 	}
 }
+
+/** @deprecated Use CSdfDigger. */
+export { CSdfDigger as SdfDigger };

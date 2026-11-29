@@ -7,16 +7,16 @@ import type EngineModule from "@cse/core/Engine/EngineModule";
 import { GameModule, CSModuleManager } from "@cse/core/modules";
 import { GameUiInstaller } from "@cse/ui/game";
 import { CSInstaller, type CSContainerBuilder } from "@cse/di";
-import { BallGun } from "./Scripts/BallGun";
-import { Flyover } from "./Scripts/Flyover";
-import { InteropLoad } from "./Scripts/Interop";
-import { Orbit } from "./Scripts/Orbit";
-import { SdfCannon } from "./Scripts/SdfCannon";
-import { SdfDigger } from "./Scripts/SdfDigger";
-import { Shuttle } from "./Scripts/Shuttle";
-import { Spin } from "./Scripts/Spin";
-import { SplatGun } from "./Scripts/SplatGun";
-import { UiLoad } from "./Scripts/UiLoad";
+import { CBallGun } from "./Scripts/BallGun";
+import { CFlyover } from "./Scripts/Flyover";
+import { CInteropLoad } from "./Scripts/Interop";
+import { COrbit } from "./Scripts/Orbit";
+import { CSdfCannon } from "./Scripts/SdfCannon";
+import { CSdfDigger } from "./Scripts/SdfDigger";
+import { CShuttle } from "./Scripts/Shuttle";
+import { CSpin } from "./Scripts/Spin";
+import { CSplatGun } from "./Scripts/SplatGun";
+import { CUiLoad } from "./Scripts/UiLoad";
 
 class CSPerfInstaller extends CSInstaller {
 	public InstallBindings( builder: CSContainerBuilder ): void {
@@ -30,16 +30,16 @@ export default class PerfSuiteModule extends GameModule {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			BallGun,
-			Flyover,
-			InteropLoad,
-			Orbit,
-			SdfCannon,
-			SdfDigger,
-			Shuttle,
-			Spin,
-			SplatGun,
-			UiLoad,
+			BallGun: CBallGun,
+			Flyover: CFlyover,
+			InteropLoad: CInteropLoad,
+			Orbit: COrbit,
+			SdfCannon: CSdfCannon,
+			SdfDigger: CSdfDigger,
+			Shuttle: CShuttle,
+			Spin: CSpin,
+			SplatGun: CSplatGun,
+			UiLoad: CUiLoad,
 		} ) ) {
 			engine.Scenes.RegisterMapComponent( name, component );
 		}

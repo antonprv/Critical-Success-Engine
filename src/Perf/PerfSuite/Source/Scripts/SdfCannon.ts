@@ -22,7 +22,7 @@ import { ESdfOp, ESdfShape } from "@cse/sdf";
  * front of it (+Y), sweeping side to side; each lives `Life` seconds and
  * goes back to the pool.
  */
-export class SdfCannon extends Component {
+export class CSdfCannon extends Component {
 	/** Seconds between two shots. */
 	public Every = 0.35;
 
@@ -50,7 +50,7 @@ export class SdfCannon extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new CSEntityPool(
 			this.Engine.World,
-			SdfCannon.BallInternal,
+			CSdfCannon.BallInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
@@ -69,7 +69,7 @@ export class SdfCannon extends Component {
 		);
 
 		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
-			ball.RequireComponent( Launch ).Velocity = velocity;
+			ball.RequireComponent( CLaunch ).Velocity = velocity;
 		} );
 	}
 
@@ -93,7 +93,7 @@ export class SdfCannon extends Component {
 				Layer: 2,
 				Mask: 2,
 			} ),
-			Comp( Launch ),
+			Comp( CLaunch ),
 		] );
 	}
 }
@@ -102,7 +102,7 @@ export class SdfCannon extends Component {
  * Sets off a body with a velocity when it starts (again, out of a pool), and
  * sends it back after `Life` seconds.
  */
-export class Launch extends Component {
+export class CLaunch extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -159,3 +159,9 @@ export class Launch extends Component {
 			.SetLinearVelocity( this.Velocity );
 	}
 }
+
+/** @deprecated Use CSdfCannon. */
+export { CSdfCannon as SdfCannon };
+
+/** @deprecated Use CLaunch. */
+export { CLaunch as Launch };

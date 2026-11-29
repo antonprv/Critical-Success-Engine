@@ -9,7 +9,7 @@ import { Component } from "@cse/core/Engine/Core/Component";
  * Carries its entity round a circle about the vertical axis through
  * `Center` (the lights of the Forward+ scene, each on its own circle).
  */
-export class Orbit extends Component {
+export class COrbit extends Component {
 	public static ToNativeSceneProps(
 		props: Readonly<Record<string, unknown>>,
 	): Record<string, unknown> {
@@ -39,3 +39,6 @@ export class Orbit extends Component {
 		);
 	}
 }
+
+/** @deprecated Use COrbit. */
+export { COrbit as Orbit };

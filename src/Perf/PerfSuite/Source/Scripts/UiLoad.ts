@@ -9,7 +9,7 @@ import { IGameUi } from "@cse/ui/game";
  * The UI load: the Stress document's labels (L0..Ln) all get a new text every
  * frame.
  */
-export class UiLoad extends Component {
+export class CUiLoad extends Component {
 	public Labels = 120;
 
 	@Inject( IGameUi ) private readonly _ui!: IGameUi;
@@ -33,3 +33,6 @@ export class UiLoad extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CUiLoad. */
+export { CUiLoad as UiLoad };

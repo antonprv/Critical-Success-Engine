@@ -9,7 +9,7 @@ import { FVec3 } from "@cse/core/Engine/Math/Vec3";
  * Turns its entity around the vertical axis (a kinematic paddle stirring the
  * physics load).
  */
-export class Spin extends Component {
+export class CSpin extends Component {
 	/** Radians per second. */
 	public Speed = 1.5;
 
@@ -22,3 +22,6 @@ export class Spin extends Component {
 		);
 	}
 }
+
+/** @deprecated Use CSpin. */
+export { CSpin as Spin };

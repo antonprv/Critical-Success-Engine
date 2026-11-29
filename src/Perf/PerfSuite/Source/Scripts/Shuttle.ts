@@ -7,7 +7,7 @@ import { Component } from "@cse/core/Engine/Core/Component";
  * Drives its entity back and forth along X at a constant speed, turning round
  * at once at each end: an abrupt kinematic move through the physics load.
  */
-export class Shuttle extends Component {
+export class CShuttle extends Component {
 	/** Metres per second. */
 	public Speed = 18;
 
@@ -30,3 +30,6 @@ export class Shuttle extends Component {
 		this.Transform.Position.X = this._start + this._offset;
 	}
 }
+
+/** @deprecated Use CShuttle. */
+export { CShuttle as Shuttle };

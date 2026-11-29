@@ -12,7 +12,7 @@ import { IClock, ICounter } from "../Contracts/Perf.contract.ts";
  * is the IClock that InteropTarget calls back.
  */
 @Implements( IClock )
-export class InteropLoad extends Component implements IClock {
+export class CInteropLoad extends Component implements IClock {
 	public CallsPerFrame = 500;
 
 	/** The C# InteropTarget on this entity. */
@@ -32,3 +32,6 @@ export class InteropLoad extends Component implements IClock {
 		this._counter.Echo( { Id: 1, At: new FVec3( 1, 2, 3 ), Name: "probe" } );
 	}
 }
+
+/** @deprecated Use CInteropLoad. */
+export { CInteropLoad as InteropLoad };

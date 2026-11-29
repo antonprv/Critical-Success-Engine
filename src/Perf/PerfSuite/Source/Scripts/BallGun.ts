@@ -13,14 +13,14 @@ import { MeshForShape, Shapes } from "@cse/core/Engine/Core/Shapes";
 import { MeshRenderer } from "@cse/core/Engine/Components/MeshRenderer";
 import { RigidBody } from "@cse/core/Engine/Components/Physics/PhysicsBodies";
 import { FVec3 } from "@cse/core/Engine/Math/Vec3";
-import { Launch } from "./SdfCannon";
+import { CLaunch } from "./SdfCannon";
 
 /**
  * Fires small fast balls (plain rigid bodies, the engine's default collision
  * detection) along +Y at whatever stands in front of it: a thin wall that a
  * ball must not pass through, however fast it flies.
  */
-export class BallGun extends Component {
+export class CBallGun extends Component {
 	/** Seconds between two shots. */
 	public Every = 0.2;
 
@@ -39,7 +39,7 @@ export class BallGun extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new CSEntityPool(
 			this.Engine.World,
-			BallGun.BallInternal,
+			CBallGun.BallInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
@@ -55,7 +55,7 @@ export class BallGun extends Component {
 		const velocity = new FVec3( side, this.Speed, 0.5 );
 
 		this._pool!.Acquire( this.Transform.Position.Clone(), ( ball ) => {
-			ball.RequireComponent( Launch ).Velocity = velocity;
+			ball.RequireComponent( CLaunch ).Velocity = velocity;
 		} );
 	}
 
@@ -76,7 +76,10 @@ export class BallGun extends Component {
 					Layer: ECollisionLayer.Prop,
 				},
 			),
-			Comp( Launch ),
+			Comp( CLaunch ),
 		] );
 	}
 }
+
+/** @deprecated Use CBallGun. */
+export { CBallGun as BallGun };

@@ -11,7 +11,7 @@ import {
  * little ahead: the place the world is meshed around keeps moving, so its
  * chunks keep splitting and merging (levels of detail).
  */
-export class Flyover extends Component {
+export class CFlyover extends Component {
 	/** The circle's radius and height. */
 	public Radius = 60;
 
@@ -45,3 +45,6 @@ export class Flyover extends Component {
 		}
 	}
 }
+
+/** @deprecated Use CFlyover. */
+export { CFlyover as Flyover };

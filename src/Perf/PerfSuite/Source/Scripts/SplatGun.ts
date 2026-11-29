@@ -18,7 +18,7 @@ import { ALL_LAYERS } from "@cse/sdf";
  * flies, an edit stuck where it lands. Every other one is on a layer of its
  * own (it sticks without merging), the rest merge with what they hit.
  */
-export class SplatGun extends Component {
+export class CSplatGun extends Component {
 	/** Seconds between two throws. */
 	public Every = 0.08;
 
@@ -55,7 +55,7 @@ export class SplatGun extends Component {
 	public override Update( dt: number ): void {
 		this._pool ??= new CSEntityPool(
 			this.Engine.World,
-			SplatGun.SplatInternal,
+			CSplatGun.SplatInternal,
 			{ MaxSize: this.InFlight },
 		);
 		this._timer += dt;
@@ -103,3 +103,6 @@ export class SplatGun extends Component {
 		] );
 	}
 }
+
+/** @deprecated Use CSplatGun. */
+export { CSplatGun as SplatGun };
