@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-/** A sampled volume as it travels: what DenseSdfGrid holds. */
+/** A sampled volume as it travels: what CSDenseSdfGrid holds. */
 export interface SdfVolumeData {
 	/** Untagged volumes use the legacy Y-up grid. */
 	Basis?: "blender";
@@ -30,11 +30,14 @@ export type VolumeRegion = Readonly<[
 	number, number, number, number, number, number,
 ]>;
 
-/** Rotate the grid and any compact update together, preserving texel centres. */
+/**
+ * Rotate the grid and any compact update together, preserving texel centres.
+ */
 export function ReorientVolume(
 	volume: SdfVolumeData, basis: "blender" | "legacy",
 ): SdfVolumeData {
 	const toBlender = basis === "blender";
+
 	if ( toBlender === ( volume.Basis === "blender" ) ) {
 		return volume;
 	}
@@ -50,7 +53,10 @@ export function ReorientVolume(
 			const from = ( k * height + j ) * rowBytes;
 			const row = toBlender ? j * depth + depth - 1 - k
 				: ( height - 1 - j ) * depth + k;
-			data.set( volume.Data.subarray( from, from + rowBytes ), row * rowBytes );
+			data.set(
+				volume.Data.subarray( from, from + rowBytes ),
+				row * rowBytes,
+			);
 		}
 	}
 	return {

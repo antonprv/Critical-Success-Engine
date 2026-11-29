@@ -35,7 +35,7 @@ export function CellSlot( value: number ): number {
  * PENDING. The window is addressed toroidally (cell coordinate mod M), so
  * moving it only touches the slice that came in; nothing is copied.
  */
-export class BrickMap {
+export class CSSdfBrickMap {
 	/** Cell values (Uint32), indexed toroidally. */
 	public readonly Cells: Uint32Array;
 
@@ -143,3 +143,6 @@ export class BrickMap {
 function Wrap( a: number, m: number ): number {
 	return ( ( a % m ) + m ) % m;
 }
+
+/** @deprecated Use CSSdfBrickMap. */
+export { CSSdfBrickMap as BrickMap };

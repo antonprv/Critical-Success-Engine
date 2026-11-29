@@ -22,7 +22,7 @@ export const TexelBytes = 4;
  * The prototype the bricks replace: simple and exact, but its memory grows
  * with the cube of the resolution.
  */
-export class DenseSdfGrid {
+export class CSDenseSdfGrid {
 	/** Texels along each axis. */
 	public readonly Resolution: Readonly<[ number, number, number ]>;
 
@@ -353,3 +353,6 @@ function SameBox( a: Aabb, b: Aabb ): boolean {
 	}
 	return true;
 }
+
+/** @deprecated Use CSDenseSdfGrid. */
+export { CSDenseSdfGrid as DenseSdfGrid };

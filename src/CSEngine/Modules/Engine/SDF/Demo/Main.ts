@@ -16,7 +16,7 @@ import {
 	CreateMeshWorker,
 	Expanded as Grown,
 	FormulaBase,
-	DenseSdfGrid,
+	CSDenseSdfGrid,
 	EditList,
 	FindStandingPlace,
 	GroundPlane,
@@ -101,7 +101,7 @@ class Orbit {
  * a volume.
  */
 function VolumeOf(
-	grid: DenseSdfGrid,
+	grid: CSDenseSdfGrid,
 	first = 0,
 	last = grid.Resolution[2] - 1,
 ): SdfVolumeData {
@@ -298,7 +298,7 @@ async function Start(): Promise<void> {
 		Levels: Number( params.get( "levels" ) ?? preset.Levels ?? 1 ),
 		...params.get( "skirts" ) === "0" ? { Skirts: false } : {},
 	}, CreateMeshWorker ) : null;
-	const grid = new DenseSdfGrid(
+	const grid = new CSDenseSdfGrid(
 		world.Field,
 		preset.Volume,
 		meshTier ? 96 : Number( params.get( "res" ) ?? 160 ),

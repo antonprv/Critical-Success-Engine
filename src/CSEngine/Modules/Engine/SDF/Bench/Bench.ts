@@ -51,7 +51,7 @@ import {
 	FormulaBase,
 	InvertedMandelbrotFormula,
 	InvertedMandelbulb,
-	DenseSdfGrid,
+	CSDenseSdfGrid,
 	EditList,
 	ExtractChunk,
 	GroundPlane,
@@ -328,7 +328,7 @@ describe( "mesh tier, inside the Mandelbulb", () => {
 
 describe( "dense grid (M0)", () => {
 	const { field, hole } = Showcase();
-	const grid = new DenseSdfGrid(
+	const grid = new CSDenseSdfGrid(
 		field,
 		CreateAabb( -8, -1, -8, 8, 5, 8 ),
 		160,

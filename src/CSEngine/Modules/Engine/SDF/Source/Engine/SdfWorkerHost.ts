@@ -4,7 +4,7 @@
 import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import { ReorientVolume } from "./SdfVolumeData";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
-import { DenseSdfGrid } from "../Bricks/DenseGrid";
+import { CSDenseSdfGrid } from "../Bricks/DenseGrid";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { EditList } from "../Edits/EditList";
 import { GroundPlane } from "../Field/BaseLayers";
@@ -62,7 +62,7 @@ interface Loaded {
 	/** Whether GameLogic was told the area is meshed. */
 	Meshed: boolean;
 	/** The world sampled for the renderer (null: the scene wants none). */
-	Volume: DenseSdfGrid | null;
+	Volume: CSDenseSdfGrid | null;
 	/** Field revision already sent to the renderer's sampled volume. */
 	VolumeVersion: number;
 	/** The dynamic edits the physics feels (packed), as last told. */
@@ -353,7 +353,7 @@ export class SdfWorkerHost {
 		world: SdfWorld,
 		scene: SdfSceneDescriptor,
 		start: readonly [ number, number, number ],
-	): DenseSdfGrid | null {
+	): CSDenseSdfGrid | null {
 		const texels = scene.VolumeTexels ?? 128;
 
 		if ( texels <= 0 ) {
@@ -370,7 +370,7 @@ export class SdfWorkerHost {
 				start[1] + 32,
 				start[2] + 32,
 			] );
-		const volume = new DenseSdfGrid( world.Field, bounds, texels );
+		const volume = new CSDenseSdfGrid( world.Field, bounds, texels );
 
 		this.SendVolumeInternal( this._epoch, volume );
 		this._loaded!.Pool.SetVolume( bounds, texels, volume );
@@ -382,7 +382,7 @@ export class SdfWorkerHost {
 	/** The initial sampled volume to the renderer. */
 	private SendVolumeInternal(
 		epoch: number,
-		volume: DenseSdfGrid,
+		volume: CSDenseSdfGrid,
 	): void {
 		const part = ReorientVolume( {
 			Data: volume.Data,

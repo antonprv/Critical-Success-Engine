@@ -9,7 +9,7 @@ import { SdfField } from "../Field/SdfField";
 import { SdfMeshChunks } from "../Mesh/MeshChunks";
 import type { SdfMeshData } from "../Mesh/SurfaceNets";
 import { SdfWorld } from "../World/SdfWorld";
-import { DenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
+import { CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
 import type { Aabb } from "../Spatial/Aabb";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
@@ -112,7 +112,7 @@ export class MeshWorkerHost {
 
 	private _base: SdfBakedLayer | null = null;
 
-	private _volume: DenseSdfGrid | null = null;
+	private _volume: CSDenseSdfGrid | null = null;
 
 	public Handle(
 		message: Extract<ToMeshWorker, { Type: "mesh"; }>,
@@ -127,7 +127,7 @@ export class MeshWorkerHost {
 		switch ( message.Type ) {
 			case "volume-init":
 				this._volume?.Dispose();
-				this._volume = new DenseSdfGrid(
+				this._volume = new CSDenseSdfGrid(
 					this.ReadyInternal()[1].Field, message.Bounds, message.Texels,
 					message.RangeSpacings, message.Data, message.Slices,
 				);

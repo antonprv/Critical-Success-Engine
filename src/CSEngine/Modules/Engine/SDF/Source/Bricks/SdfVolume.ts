@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { EditWatcher } from "../Edits/EditList";
 import type { SdfField } from "../Field/SdfField";
 import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
-import { BrickAtlas } from "./BrickAtlas";
+import { CSSdfBrickAtlas } from "./BrickAtlas";
 import {
 	BRICK_CELLS,
 	BRICK_VOLUME,
@@ -15,7 +15,7 @@ import {
 	RANGE_SPACINGS,
 } from "./BrickCodec";
 import {
-	BrickMap,
+	CSSdfBrickMap,
 	CELL_EMPTY,
 	CELL_PENDING,
 	CELL_SOLID,
@@ -96,9 +96,9 @@ export interface SdfVolumeStats {
  * compute shader.
  */
 export class SdfVolume {
-	public readonly Map: BrickMap;
+	public readonly Map: CSSdfBrickMap;
 
-	public readonly Atlas: BrickAtlas;
+	public readonly Atlas: CSSdfBrickAtlas;
 
 	public readonly Spacing: number;
 
@@ -146,11 +146,11 @@ export class SdfVolume {
 		this.Bounds = options.Bounds ?? null;
 		this.Budget = options.Budget ?? 256;
 		this._hysteresis = options.Hysteresis ?? 2;
-		this.Map = new BrickMap(
+		this.Map = new CSSdfBrickMap(
 			options.MapSize ?? 32,
 			options.Spacing * BRICK_CELLS,
 		);
-		this.Atlas = new BrickAtlas(
+		this.Atlas = new CSSdfBrickAtlas(
 			size[0],
 			size[1],
 			size[2],
@@ -482,7 +482,7 @@ export class SdfVolume {
 			program.Distance( px, py, pz )
 		);
 		const materials = this._materials;
-		// as DenseSdfGrid keeps them: the pair, then the mix and the layer
+		// as CSDenseSdfGrid keeps them: the pair, then the mix and the layer
 		const Sampled = materials
 			? ( index: number ): void => {
 				const at = index * 4;

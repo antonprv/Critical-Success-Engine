@@ -12,7 +12,7 @@ import { BRICK_STORED, BRICK_VOLUME } from "./BrickCodec";
  * that upload from the CPU (WebGL2), with the slots written since the last
  * upload.
  */
-export class BrickAtlas {
+export class CSSdfBrickAtlas {
 	/** Texels along each axis. */
 	public readonly Size: Readonly<[ number, number, number ]>;
 
@@ -23,7 +23,7 @@ export class BrickAtlas {
 	public readonly Data: Uint8Array;
 
 	/**
-	 * With materials: four bytes a texel, as DenseSdfGrid's after the
+	 * With materials: four bytes a texel, as CSDenseSdfGrid's after the
 	 * distance (the pair, then the mix and the layer); else empty.
 	 */
 	public readonly Materials: Uint8Array;
@@ -157,3 +157,6 @@ export class BrickAtlas {
 		return dirty;
 	}
 }
+
+/** @deprecated Use CSSdfBrickAtlas. */
+export { CSSdfBrickAtlas as BrickAtlas };

@@ -16,7 +16,7 @@ import type { SdfWorld } from "../World/SdfWorld";
 import type {
 	FromSdfMeshWorker, ToMeshWorker,
 } from "./MeshWorkerHost";
-import { type DenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
+import { type CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** What the pool needs of a worker (a Worker, or a stand-in in tests). */
@@ -149,7 +149,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	}
 
 	/** Seed disjoint partitions without repeating the initial volume sample. */
-	public SetVolume( bounds: Aabb, texels: number, grid: DenseSdfGrid ): void {
+	public SetVolume( bounds: Aabb, texels: number, grid: CSDenseSdfGrid ): void {
 		const [ nx, ny, nz ] = grid.Resolution;
 		const count = Math.min( 4, this._workers.length, nz );
 		const slice = nx * ny * TexelBytes;
