@@ -82,7 +82,7 @@ export class CSEditorHost {
 		let failure: string | null = null;
 		const child = (this._options.Spawn ?? spawn)("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
 			cwd: this._options.Directory,
-			env: { ...process.env, CSE_EDITOR_PROJECT: root, CSE_EDITOR_DESCRIPTOR: descriptor },
+			env: { ...process.env, CSE_EDITOR_PROJECT: root, CSE_EDITOR_DESCRIPTOR: descriptor, CSE_EDITOR_BROWSER_TEST: "0" },
 			stdio: "ignore",
 			shell: process.platform === "win32",
 			detached: process.platform !== "win32",

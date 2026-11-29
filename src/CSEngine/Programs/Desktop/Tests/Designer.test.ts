@@ -124,7 +124,10 @@ describe("DesignerService: the project's code, for the code editor", () => {
 		const files = service.CodeFiles(project);
 		expect(files).toEqual(expect.arrayContaining(["Source/MoonriseModule.ts", "Source/Scripts/CoinHunt.ts", "Source/Data/CoinHuntRules.ts"])); // the template's files, named for the project
 		expect(files.every((f) => f.startsWith("Source/") && !f.includes("\\"))).toBe(true);
-		expect(service.ReadCode(project, "Source/Data/CoinHuntRules.ts")).toContain("class CoinHuntRules");
+		const rules = service.ReadCode(project, "Source/Data/CoinHuntRules.ts");
+		expect(rules).toContain("class CSCoinHuntRules");
+		expect(rules).toContain('AssetType = "CoinHuntRules"');
+		expect(rules).toContain("export { CSCoinHuntRules as CoinHuntRules };");
 		service.WriteCode(project, "Source/Data/CoinHuntRules.ts", "// changed\n");
 		expect(readFileSync(join(sandbox, "Moonrise/Source/Data/CoinHuntRules.ts"), "utf8")).toBe("// changed\n");
 		service.WriteCode(project, "Source/Extra/Helper.ts", "export {};\n");

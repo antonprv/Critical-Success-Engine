@@ -16,6 +16,7 @@ export default defineConfig({
 	outputDir: "test-results",
 	use: { baseURL: `http://127.0.0.1:${port}` },
 	webServer: {
+		env: { CSE_EDITOR_BROWSER_TEST: "1" },
 		command: `vite --host 127.0.0.1 --port ${port} --strictPort`,
 		url: `http://127.0.0.1:${port}`,
 		reuseExistingServer: false,

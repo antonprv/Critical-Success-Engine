@@ -125,6 +125,19 @@ describe("the editor host", () => {
 		expect(spawn).not.toHaveBeenCalled();
 		expect(opened).toEqual([]);
 	});
+	it("never inherits browser automation opt-in into the normal desktop editor host", async () => {
+		vi.stubEnv("CSE_EDITOR_BROWSER_TEST", "1");
+		try {
+			const spawn: EditorSpawn = (_command, _args, options) => {
+				expect(options.env["CSE_EDITOR_BROWSER_TEST"]).toBe("0");
+				return FakeChild() as unknown as ChildProcess;
+			};
+			const { host } = Host({ Spawn: spawn, Port: async () => 4311, Responds: async () => true });
+			try { await host.Open("/games/Moon/Moon.cseproject"); }
+			finally { host.Dispose(); }
+		} finally { vi.unstubAllEnvs(); }
+	});
+
 	it("starts Vite in the project folder, shows it, and reuses that server for the same project", async () => {
 		const calls: { args: readonly string[]; cwd: string; project: string | undefined; shell: boolean; detached: boolean; windowsHide: boolean; }[] = [];
 		const children: ReturnType<typeof FakeChild>[] = [];

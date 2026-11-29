@@ -31,10 +31,10 @@ const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
 
 /** The shell's page. Modules come from the engine install in this worktree. */
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	root: resolve(Here, "App"),
 	plugins: [vue(), tailwindcss(), EngineTypesPlugin(), ProjectFiles()],
-	define: QuasarDefines,
+	define: { ...QuasarDefines, __CSE_EDITOR_BROWSER_TEST__: JSON.stringify(command === "serve" && process.env["CSE_EDITOR_BROWSER_TEST"] === "1") },
 	// Worker entry points must reach Vite's worker transform rather than prebundling.
 	optimizeDeps: { exclude: ["monaco-editor"] },
 	resolve: {
@@ -69,7 +69,7 @@ export default defineConfig({
 		] },
 		headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" },
 	},
-});
+}));
 
 const ProjectRoot = process.env["CSE_EDITOR_PROJECT"] ?? "C:\\Users\\User\\CSE Projects\\CH";
 const EngineComponents = resolve(Here, "../../../CSEngine/Core/Source/Engine/Components");

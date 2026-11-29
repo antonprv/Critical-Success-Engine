@@ -229,6 +229,26 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 }
 
 describe("the main process", () => {
+	it("keeps monitor geometry callbacks for the non-Windows custom caption", async () => {
+		const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+		Object.defineProperty(process, "platform", { value: "linux" });
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		const fake = FakeElectron({ canceled: true, filePaths: [] });
+		vi.doMock("electron", () => fake.electron);
+		try {
+			vi.resetModules();
+			await import("../Source/Main/Main");
+			fake.ready();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({
+				Maximized: false, Fullscreen: false,
+			});
+		} finally {
+			Object.defineProperty(process, "platform", platform);
+			vi.doUnmock("electron");
+		}
+	});
+
 	it("opens the project browser when ready; a project opens in a UI Designer window; the folder dialog; closing every window quits", async () => {
 		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
 		vi.stubEnv("CSE_UI_DESIGNER_URL", "http://127.0.0.1:5175/");
@@ -243,7 +263,9 @@ describe("the main process", () => {
 		expect(fake.windows[0]!.url).toMatch(/^file:\/\/.*\/Modules\/Editor\/ProjectBrowser\/index\.html$/);
 		expect(fake.windows[0]!.preload).toMatch(/preload\.cjs$/);
 		expect(await fake.handlers.get("cse:window-command")!({ sender: null }, "state")).toEqual({ Maximized: false, Fullscreen: false });
-		expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({ Maximized: false, Fullscreen: false });
+		expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({
+			Maximized: false, Fullscreen: false, ...(process.platform === "win32" ? { NativeCaption: true } : {}),
+		});
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
 		expect(await fake.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");
