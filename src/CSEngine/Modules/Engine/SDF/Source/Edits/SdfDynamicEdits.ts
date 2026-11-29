@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import { CSSdfProgram } from "../Field/SdfProgram";
 import { ShapeRadius } from "../Field/Shapes";
-import { CreateAabb, Enclose, SphereAabb, type Aabb } from "../Spatial/Aabb";
+import { CreateAabb, Enclose, SphereAabb, type FSdfAabb } from "../Spatial/Aabb";
 import {
 	ALL_LAYERS,
 	IsCarving,
@@ -328,7 +328,7 @@ export class CSSdfDynamicEdits {
 	 * The box a dynamic edit can change (as CSSdfEditList.Reach), null for an
 	 * intersection (it changes everything).
 	 */
-	public static Reach( edit: FSdfDynamicEdit, margin = 0 ): Aabb | null {
+	public static Reach( edit: FSdfDynamicEdit, margin = 0 ): FSdfAabb | null {
 		if ( IsGlobal( edit.Op ) ) {
 			return null;
 		}
@@ -342,7 +342,7 @@ export class CSSdfDynamicEdits {
 	}
 
 	/** The box all the bounded edits can change (empty: none). */
-	public Bounds( margin = 0 ): Aabb {
+	public Bounds( margin = 0 ): FSdfAabb {
 		const box = CreateAabb();
 
 		for ( const edit of this._edits ) {

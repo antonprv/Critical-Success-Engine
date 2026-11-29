@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { CSSdfField } from "../Field/SdfField";
-import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
+import { CreateAabb, Overlaps, type FSdfAabb } from "../Spatial/Aabb";
 import { CSSdfBrickAtlas } from "./BrickAtlas";
 import {
 	BRICK_CELLS,
@@ -35,7 +35,7 @@ export const MapTexelSolid = 254;
 /** The farthest distance an empty cell's texel tells. */
 const MapTexelFar = 253;
 
-export interface SdfVolumeOptions {
+export interface FSdfVolumeOptions {
 	/** Sample spacing h, world units (a cell is 8 of them). */
 	Spacing: number;
 	/** Cells along each axis of the window (M). Default 32. */
@@ -67,11 +67,11 @@ export interface SdfVolumeOptions {
 	 * (what lies beyond - a field's far side, the base's own bounds - isn't
 	 * sampled). Default: all of it.
 	 */
-	Bounds?: Aabb;
+	Bounds?: FSdfAabb;
 }
 
 /** What one Update did. */
-export interface SdfVolumeStats {
+export interface FSdfVolumeStats {
 	/** Cells computed (bricks built or found empty / solid). */
 	Generated: number;
 	/** Of them, cells that needed a brick. */
@@ -120,8 +120,8 @@ export class CSSdfVolume {
 	/** How far from the surface distances are encoded, world units. */
 	public readonly Range: number;
 
-	/** The only part of the world sampled (SdfVolumeOptions.Bounds). */
-	public readonly Bounds: Aabb | null;
+	/** The only part of the world sampled (FSdfVolumeOptions.Bounds). */
+	public readonly Bounds: FSdfAabb | null;
 
 	/** The spacing the codec encodes for, so its range is Range. */
 	private readonly _unit: number;
@@ -135,7 +135,7 @@ export class CSSdfVolume {
 
 	public constructor(
 		public readonly Field: CSSdfField,
-		options: SdfVolumeOptions,
+		options: FSdfVolumeOptions,
 	) {
 		const size = options.AtlasSize ?? [ 160, 160, 160 ];
 
@@ -223,12 +223,12 @@ export class CSSdfVolume {
 	 * Takes the edits' changes and rebuilds up to Budget queued cells,
 	 * nearest to the eye (CenterOn) first.
 	 */
-	public Update(): SdfVolumeStats {
+	public Update(): FSdfVolumeStats {
 		for ( const box of this._changes.Take() ) {
 			this.EnqueueBoxInternal( box );
 		}
 
-		const stats: SdfVolumeStats = {
+		const stats: FSdfVolumeStats = {
 			Generated: 0,
 			Bricks: 0,
 			Remaining: 0,
@@ -399,7 +399,7 @@ export class CSSdfVolume {
 	}
 
 	/** Queues the cells a box (grown by the encoded range) touches. */
-	private EnqueueBoxInternal( box: Aabb ): void {
+	private EnqueueBoxInternal( box: FSdfAabb ): void {
 		const map = this.Map;
 		const margin = this.Range + this.Spacing;
 		const [ ox, oy, oz ] = map.Origin;
@@ -602,3 +602,9 @@ function Chamfer( far: Uint8Array, m: number, way: 1 | -1 ): void {
 
 /** @deprecated Use CSSdfVolume. */
 export { CSSdfVolume as SdfVolume };
+
+/** @deprecated Use FSdfVolumeOptions. */
+export type SdfVolumeOptions = FSdfVolumeOptions;
+
+/** @deprecated Use FSdfVolumeStats. */
+export type SdfVolumeStats = FSdfVolumeStats;

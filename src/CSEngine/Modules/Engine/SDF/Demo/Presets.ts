@@ -10,7 +10,7 @@ import {
 	InvertedMandelbrot,
 	ESdfOp,
 	ESdfShape,
-	type Aabb,
+	type FSdfAabb,
 	type SdfBaseDescriptor,
 	type FSdfDynamicInit,
 	type FSdfEditInit,
@@ -30,9 +30,9 @@ export interface Preset {
 	Ground: number | null;
 	/** The editor's edits, baked into the base. */
 	Edits: FSdfEditInit[];
-	Bake: Aabb;
+	Bake: FSdfAabb;
 	/** What the ray marcher (and the mesh tier's proxies) sample. */
-	Volume: Aabb;
+	Volume: FSdfAabb;
 	/** Cubes (meshes): x, y, z, size. */
 	Cubes: Array<readonly [ number, number, number, number ]>;
 	Tilted: boolean;

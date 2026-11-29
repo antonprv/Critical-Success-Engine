@@ -2,12 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { CreateAabb, Enclose, Overlaps, RayAabb, type Aabb } from "./Aabb";
+import { CreateAabb, Enclose, Overlaps, RayAabb, type FSdfAabb } from "./Aabb";
 
 /** What the tree is built from: an id and its box. */
-export interface BvhItem {
+export interface FSdfBvhItem {
 	readonly Id: number;
-	readonly Box: Aabb;
+	readonly Box: FSdfAabb;
 }
 
 const NoNode = -1;
@@ -48,7 +48,7 @@ export class CSSdfBvh {
 	}
 
 	/** Rebuilds the tree over `items` (ids must be unique). */
-	public Build( items: readonly BvhItem[] ): void {
+	public Build( items: readonly FSdfBvhItem[] ): void {
 		const capacity = FMath.Max( 1, items.length * 2 - 1 );
 
 		this._boxes = new Float64Array( capacity * 6 );
@@ -63,7 +63,7 @@ export class CSSdfBvh {
 		}
 	}
 
-	private BuildRangeInternal( items: BvhItem[], parent: number ): number {
+	private BuildRangeInternal( items: FSdfBvhItem[], parent: number ): number {
 		const node = this._nodeCount++;
 		const box = CreateAabb();
 
@@ -115,7 +115,7 @@ export class CSSdfBvh {
 	 * Moves an item's box (false if the tree doesn't hold it): the boxes above
 	 * it are recomputed from their children up to the root.
 	 */
-	public Refit( id: number, box: Aabb ): boolean {
+	public Refit( id: number, box: FSdfAabb ): boolean {
 		const leaf = this._leafOf.get( id );
 
 		if ( leaf === undefined ) {
@@ -146,7 +146,7 @@ export class CSSdfBvh {
 	}
 
 	/** The ids whose boxes touch `box`, appended to `out`. */
-	public Query( box: Aabb, out: number[] = [] ): number[] {
+	public Query( box: FSdfAabb, out: number[] = [] ): number[] {
 		const stack = this.StartInternal();
 
 		while ( stack.length > 0 ) {
@@ -211,15 +211,18 @@ export class CSSdfBvh {
 		}
 	}
 
-	private NodeBoxInternal( node: number ): Aabb {
+	private NodeBoxInternal( node: number ): FSdfAabb {
 		return this._boxes.subarray( node * 6, node * 6 + 6 );
 	}
 
 	/** The box around everything (empty when the tree is). */
-	public get Bounds(): Aabb {
+	public get Bounds(): FSdfAabb {
 		return this._nodeCount > 0 ? this._boxes.slice( 0, 6 ) : CreateAabb();
 	}
 }
 
 /** @deprecated Use CSSdfBvh. */
 export { CSSdfBvh as Bvh };
+
+/** @deprecated Use FSdfBvhItem. */
+export type BvhItem = FSdfBvhItem;

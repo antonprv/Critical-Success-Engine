@@ -28,7 +28,7 @@ import {
 	ESdfShape,
 	CSSdfSparseLayer,
 	CSSdfVolume,
-	type Aabb,
+	type FSdfAabb,
 	CSSdfWorld,
 	type FSdfDynamicEdit,
 } from "../Source/Index";
@@ -648,7 +648,7 @@ Start().catch( ( error: Error ) => {
  * The world over a box in bricks of the dense grid's spacing (`texels` along
  * its longest axis), the map's window around it, all built at once.
  */
-function Bricks( field: CSSdfField, box: Aabb, texels: number ): CSSdfVolume {
+function Bricks( field: CSSdfField, box: FSdfAabb, texels: number ): CSSdfVolume {
 	const size = Math.max(
 		box[3]! - box[0]!,
 		box[4]! - box[1]!,

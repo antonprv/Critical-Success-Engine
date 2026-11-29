@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { ShapeRadius } from "../Field/Shapes";
-import { CreateAabb, SphereAabb, type Aabb } from "../Spatial/Aabb";
+import { CreateAabb, SphereAabb, type FSdfAabb } from "../Spatial/Aabb";
 import { CSSdfBvh } from "../Spatial/Bvh";
 import {
 	ALL_LAYERS,
@@ -49,7 +49,7 @@ const Everywhere = CreateAabb(
 /** What a consumer of the list's changes holds (CSSdfEditList.Watch). */
 export interface ISdfEditWatcher {
 	/** The boxes changed since the last call. */
-	Take(): Aabb[];
+	Take(): FSdfAabb[];
 	Stop(): void;
 }
 
@@ -81,7 +81,7 @@ export class CSSdfEditList {
 	private _version = 0;
 
 	/** Per watcher: the boxes changed since it last took them. */
-	private readonly _watchers = new Set<Aabb[]>();
+	private readonly _watchers = new Set<FSdfAabb[]>();
 
 	private _delta: Array<[ EDeltaKind, FSdfEdit ]> = [];
 
@@ -172,7 +172,7 @@ export class CSSdfEditList {
 	 * Called by Fold with the edit and its reach before the edit leaves the
 	 * list: whatever owns the base merges it in there (CSSdfWorld).
 	 */
-	public OnFold: ( ( edit: FSdfEdit, reach: Aabb ) => void ) | null = null;
+	public OnFold: ( ( edit: FSdfEdit, reach: FSdfAabb ) => void ) | null = null;
 
 	/** Takes an edit out (false if there is no such one). */
 	public Remove( id: number ): boolean {
@@ -218,7 +218,7 @@ export class CSSdfEditList {
 	 * The box an edit can change: the shape's bounding sphere, scaled and
 	 * grown by its blend radius. Unbounded for intersections.
 	 */
-	public Reach( edit: FSdfEdit ): Aabb {
+	public Reach( edit: FSdfEdit ): FSdfAabb {
 		if ( IsGlobal( edit.Op ) ) {
 			return Everywhere.slice();
 		}
@@ -239,7 +239,7 @@ export class CSSdfEditList {
 	 * The edits that can change anything inside `box`, by Order, without
 	 * muted ones: what a brick or chunk is computed from.
 	 */
-	public Candidates( box: Aabb ): FSdfEdit[] {
+	public Candidates( box: FSdfAabb ): FSdfEdit[] {
 		this.EnsureBvhInternal();
 
 		const out: FSdfEdit[] = [];
@@ -274,7 +274,7 @@ export class CSSdfEditList {
 	 * own copy; Stop ends it.
 	 */
 	public Watch(): ISdfEditWatcher {
-		const boxes: Aabb[] = [];
+		const boxes: FSdfAabb[] = [];
 
 		this._watchers.add( boxes );
 		return {

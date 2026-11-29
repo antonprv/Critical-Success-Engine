@@ -6,7 +6,7 @@ import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import type { CSSdfField } from "../Field/SdfField";
 import { CSSdfProgram } from "../Field/SdfProgram";
-import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
+import { CreateAabb, Overlaps, type FSdfAabb } from "../Spatial/Aabb";
 
 /** "CSDB" as a little-endian word: the start of a baked layer. */
 export const BAKED_MAGIC = 0x42445343;
@@ -39,7 +39,7 @@ const RangeSpacings = BAKED_RANGE_SPACINGS;
 const HeaderBytes = 56;
 
 /** An ordered worker stream of changed cells and already sampled bricks. */
-export interface BakedChanges {
+export interface ISdfBakedChanges {
 	Take(): ArrayBuffer | null;
 	Stop(): void;
 }
@@ -47,9 +47,9 @@ export interface BakedChanges {
 /** Slot word, node bytes, then padding to keep every packet view aligned. */
 const PatchBrickBytes = 4 + BAKED_BRICK_NODES * NodeBytes + 3;
 
-export interface BakeOptions {
+export interface FSdfBakeOptions {
 	/** World box the bake covers (whole cells: it may grow a little). */
-	Bounds: Aabb;
+	Bounds: FSdfAabb;
 	/** Sample spacing h; a cell is 8 of them. */
 	Spacing: number;
 }
@@ -138,7 +138,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	 */
 	public static Bake(
 		world: CSSdfField,
-		options: BakeOptions,
+		options: FSdfBakeOptions,
 	): CSSdfBakedLayer {
 		const b = options.Bounds;
 		const cell = options.Spacing * Cells;
@@ -176,7 +176,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	}
 
 	/** The box the layer covers. */
-	public get Bounds(): Aabb {
+	public get Bounds(): FSdfAabb {
 		const c = this.CellSize;
 
 		return CreateAabb(
@@ -246,7 +246,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	 * new value is computed before any is written, so the layer never reads its
 	 * own half-updated state.
 	 */
-	public Fold( edit: FSdfEdit, reach: Aabb ): void {
+	public Fold( edit: FSdfEdit, reach: FSdfAabb ): void {
 		if ( !Overlaps( reach, this.Bounds ) ) {
 			return;
 		}
@@ -279,7 +279,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	 * Watch folds after a replica's initial Serialize. Take coalesces writes,
 	 * including slots freed or reused again before the next pool update.
 	 */
-	public WatchChanges(): BakedChanges {
+	public WatchChanges(): ISdfBakedChanges {
 		const changes = { Cells: new Set<number>(), Bricks: new Set<number>() };
 
 		this._changes.add( changes );
@@ -474,7 +474,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	 * first, then writes them.
 	 */
 	private ResampleInternal(
-		programFor: ( box: Aabb ) => CSSdfProgram,
+		programFor: ( box: FSdfAabb ) => CSSdfProgram,
 		x0: number,
 		y0: number,
 		z0: number,
@@ -761,3 +761,9 @@ function WriteMaterial(
 
 /** @deprecated Use CSSdfBakedLayer. */
 export { CSSdfBakedLayer as SdfBakedLayer };
+
+/** @deprecated Use ISdfBakedChanges. */
+export type BakedChanges = ISdfBakedChanges;
+
+/** @deprecated Use FSdfBakeOptions. */
+export type BakeOptions = FSdfBakeOptions;

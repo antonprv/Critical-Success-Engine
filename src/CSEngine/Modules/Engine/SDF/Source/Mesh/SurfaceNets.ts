@@ -11,7 +11,7 @@ import { UnpackMaterial } from "../Field/FieldState";
  */
 export const MAX_CHUNK_CELLS = 38;
 
-export interface ChunkOptions {
+export interface FSdfChunkOptions {
 	/** World position of the chunk's lowest node. */
 	Origin: Readonly<[ number, number, number ]>;
 	/** World size of a cell. */
@@ -61,7 +61,7 @@ export interface ChunkOptions {
 	) => ( x: number, y: number, z: number ) => number;
 }
 
-/** Nodes along a block's edge (ChunkOptions.SkipEmpty). */
+/** Nodes along a block's edge (FSdfChunkOptions.SkipEmpty). */
 const BlockNodes = 4;
 
 /**
@@ -71,7 +71,7 @@ const BlockNodes = 4;
 const BlockMargin = 1.25;
 
 /**
- * Cells a block's box grows by for its own field (ChunkOptions.Region):
+ * Cells a block's box grows by for its own field (FSdfChunkOptions.Region):
  * its vertices lie a cell past its nodes and their normals sample a
  * quarter cell around; a smooth subtraction reaches deeper than its bounds
  * inside the solid (by the distance there): one more for that.
@@ -79,7 +79,7 @@ const BlockMargin = 1.25;
 const RegionCells = 3;
 
 /** One chunk's triangles, ready for a vertex buffer. */
-export interface SdfMeshData {
+export interface FSdfMeshData {
 	/** x, y, z per vertex. */
 	Positions: Float32Array;
 	/** Unit normal per vertex (the field's gradient). */
@@ -110,13 +110,13 @@ export interface SdfMeshData {
  * same vertices on their shared border from the same samples and every quad
  * is made by exactly one chunk: no cracks, no doubles. Between chunks of
  * different cell sizes the borders don't meet: with skirts
- * (ChunkOptions.Skirt) the chunks overlap by a cell and the skirts cover the
+ * (FSdfChunkOptions.Skirt) the chunks overlap by a cell and the skirts cover the
  * steps.
  */
 export function ExtractChunk(
 	distance: ( x: number, y: number, z: number ) => number,
-	options: ChunkOptions,
-): SdfMeshData {
+	options: FSdfChunkOptions,
+): FSdfMeshData {
 	const n = options.Cells;
 
 	if ( !Number.isInteger( n ) || n < 1 || n > MAX_CHUNK_CELLS ) {
@@ -190,7 +190,7 @@ class CSSdfChunkGrid {
 
 	public constructor(
 		distance: ( x: number, y: number, z: number ) => number,
-		options: ChunkOptions,
+		options: FSdfChunkOptions,
 	) {
 		const side = options.Cells + 3;
 		const h = options.CellSize;
@@ -399,7 +399,7 @@ class CSSdfMeshBuilder {
 			y: number,
 			z: number,
 		) => number,
-		private readonly _options: ChunkOptions,
+		private readonly _options: FSdfChunkOptions,
 	) {
 		this._cellSide = _options.Cells + 2;
 		this._vertexOf = Reused(
@@ -662,7 +662,7 @@ class CSSdfMeshBuilder {
 		}
 	}
 
-	public Finish(): SdfMeshData {
+	public Finish(): FSdfMeshData {
 		return {
 			Positions: Float32Array.from( this._positions ),
 			Normals: Float32Array.from( this._normals ),
@@ -684,3 +684,9 @@ class CSSdfMeshBuilder {
 		};
 	}
 }
+
+/** @deprecated Use FSdfChunkOptions. */
+export type ChunkOptions = FSdfChunkOptions;
+
+/** @deprecated Use FSdfMeshData. */
+export type SdfMeshData = FSdfMeshData;

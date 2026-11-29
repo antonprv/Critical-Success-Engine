@@ -6,10 +6,10 @@ import { PackMaterial } from "../Field/FieldState";
 import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { CSSdfField } from "../Field/SdfField";
-import { CreateAabb, Expanded, Overlaps, type Aabb } from "../Spatial/Aabb";
-import { ExtractChunk, MAX_CHUNK_CELLS, type SdfMeshData } from "./SurfaceNets";
+import { CreateAabb, Expanded, Overlaps, type FSdfAabb } from "../Spatial/Aabb";
+import { ExtractChunk, MAX_CHUNK_CELLS, type FSdfMeshData } from "./SurfaceNets";
 
-export interface MeshChunksOptions {
+export interface FSdfMeshChunksOptions {
 	/** World size of a cell (sdf-design.md 23.4: 0.3-0.5 m on phones). */
 	CellSize: number;
 	/** Cells along a chunk's edge. Default 16. */
@@ -36,19 +36,19 @@ export interface MeshChunksOptions {
 }
 
 /** A meshed chunk. */
-export interface SdfChunk {
+export interface FSdfChunk {
 	readonly Key: string;
 	/** Chunk coordinates (world origin = coordinates * its level's size). */
 	readonly Coord: Readonly<[ number, number, number ]>;
 	/** Its level of detail (none: 0). */
 	readonly Level?: number;
-	readonly Mesh: SdfMeshData;
+	readonly Mesh: FSdfMeshData;
 	/** The edit list's version the mesh was made at (sdf-design.md 9.6). */
 	readonly Version: number;
 }
 
 /** A chunk to mesh. */
-export interface ChunkJob {
+export interface FSdfChunkJob {
 	readonly Key: string;
 	readonly Coord: Readonly<[ number, number, number ]>;
 	/** Its level of detail. */
@@ -56,25 +56,25 @@ export interface ChunkJob {
 }
 
 /** A chunk of the area: where, at which level. */
-interface AreaChunk {
+interface FSdfAreaChunk {
 	readonly Coord: [ number, number, number ];
 	readonly Level: number;
 }
 
-interface RankedJob extends ChunkJob {
+interface FSdfRankedJob extends FSdfChunkJob {
 	Rank: number;
 	Distance: number;
 }
 
-function Earlier( rank: number, distance: number, other: RankedJob ): boolean {
+function Earlier( rank: number, distance: number, other: FSdfRankedJob ): boolean {
 	return rank < other.Rank || ( rank === other.Rank
 		&& distance < other.Distance );
 }
 
 /** What one Update produced. */
-export interface MeshChunksUpdate {
+export interface FSdfMeshChunksUpdate {
 	/** New or rebuilt chunks: replace what was drawn for their keys. */
-	Built: SdfChunk[];
+	Built: FSdfChunk[];
 	/** Chunks that left the area: drop them. */
 	Removed: string[];
 	/** Chunks still waiting. */
@@ -92,7 +92,7 @@ export interface ISdfChunkSource {
 	/** Moves the area's center (the player). */
 	CenterOn( x: number, y: number, z: number ): void;
 	/** New and rebuilt chunks, and the ones that left. */
-	Update(): MeshChunksUpdate;
+	Update(): FSdfMeshChunksUpdate;
 	/** Chunks waiting or being meshed. */
 	readonly Pending: number;
 	Dispose(): void;
@@ -105,7 +105,7 @@ export interface ISdfChunkSource {
  * chunks they reach; each Update remeshes a budget of them, nearest first, so a
  * moving hole costs a few chunks a frame and lags a frame or two.
  *
- * With levels of detail the chunks grow with the distance (MeshChunksOptions
+ * With levels of detail the chunks grow with the distance (FSdfMeshChunksOptions
  * .Levels). As the center moves, chunks split and merge: one that leaves is
  * reported gone only once what replaces it is built, so nothing blinks out.
  */
@@ -125,13 +125,13 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	private readonly _skirts: boolean;
 
 	/** Chunks in the area. */
-	private readonly _area = new Map<string, AreaChunk>();
+	private readonly _area = new Map<string, FSdfAreaChunk>();
 
 	/** Chunks of the area not built yet: what replaces the leaving ones. */
 	private readonly _unbuilt = new Set<string>();
 
 	/** Chunks that left the area, still shown until their place is built. */
-	private readonly _leaving = new Map<string, AreaChunk>();
+	private readonly _leaving = new Map<string, FSdfAreaChunk>();
 
 	/** Something was built or left since the leaving ones were looked at. */
 	private _leavingDirty = false;
@@ -151,7 +151,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 
 	public constructor(
 		public readonly Field: CSSdfField,
-		options: MeshChunksOptions,
+		options: FSdfMeshChunksOptions,
 	) {
 		this.CellSize = options.CellSize;
 		this.ChunkCells = FMath.Clamp(
@@ -215,7 +215,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 		const cy = FMath.Floor( y / size );
 		const cz = FMath.Floor( z / size );
 		const r = this.Radius;
-		const next = new Map<string, AreaChunk>();
+		const next = new Map<string, FSdfAreaChunk>();
 
 		for ( let k = cz - r; k <= cz + r; k++ ) {
 			for ( let j = cy - r; j <= cy + r; j++ ) {
@@ -255,7 +255,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	}
 
 	/** Takes the edits' changes and remeshes up to Budget chunks. */
-	public Update(): MeshChunksUpdate {
+	public Update(): FSdfMeshChunksUpdate {
 		this.Collect();
 
 		const built = this.Next( this.Budget ).map(
@@ -299,9 +299,9 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	public Next(
 		count: number,
 		busy: ( key: string ) => boolean = () => false,
-	): ChunkJob[] {
+	): FSdfChunkJob[] {
 		const limit = Math.max( 0, Math.floor( count ) );
-		const order: RankedJob[] = [];
+		const order: FSdfRankedJob[] = [];
 
 		if ( !( limit > 0 ) ) {
 			return [];
@@ -354,7 +354,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	 * Chunks currently shown or retained during LOD replacement, including
 	 * the geometry/normal/AO sampling halo used by Collect.
 	 */
-	public AffectedKeys( box: Aabb ): string[] {
+	public AffectedKeys( box: FSdfAabb ): string[] {
 		const keys = new Set<string>();
 
 		for ( const area of [ this._area, this._leaving ] ) {
@@ -372,9 +372,9 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	}
 
 	/** Every chunk a box reaches, including level 0 outside the active area. */
-	public ChunksIn( box: Aabb ): ChunkJob[] {
+	public ChunksIn( box: FSdfAabb ): FSdfChunkJob[] {
 		const size = this.ChunkSize;
-		const jobs = new Map<string, ChunkJob>();
+		const jobs = new Map<string, FSdfChunkJob>();
 		const lo = [ 0, 1, 2 ].map(
 			( axis ) => FMath.Floor( box[axis]! / size ),
 		);
@@ -441,7 +441,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 		extra: readonly FSdfEdit[] = [],
 		ao = this._ao,
 		level = 0,
-	): SdfChunk {
+	): FSdfChunk {
 		const field = this.Field;
 		const cell = this.CellSize * 2 ** level;
 		const box = Expanded(
@@ -532,7 +532,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	private RefineInternal(
 		level: number,
 		coord: [ number, number, number ],
-		into: Map<string, AreaChunk>,
+		into: Map<string, FSdfAreaChunk>,
 	): void {
 		if ( level === 0 || this.BoxDistanceInternal( coord, level )
 			>= this.Radius * this.SizeAt( level - 1 ) ) {
@@ -552,7 +552,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	}
 
 	/** The keys of the chunks of the coarser levels that hold a chunk. */
-	private AncestorsInternal( chunk: AreaChunk, each: ( key: string ) => void ): void {
+	private AncestorsInternal( chunk: FSdfAreaChunk, each: ( key: string ) => void ): void {
 		for ( let level = chunk.Level + 1; level < this.Levels; level++ ) {
 			const scale = 2 ** ( level - chunk.Level );
 
@@ -569,7 +569,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	 * The area's chunk holding the chunk of level 0 at these coordinates (of
 	 * level 0 itself past the area).
 	 */
-	private CoveringInternal( i: number, j: number, k: number ): ChunkJob {
+	private CoveringInternal( i: number, j: number, k: number ): FSdfChunkJob {
 		for ( let level = 0; level < this.Levels; level++ ) {
 			const scale = 2 ** level;
 			const coord: [ number, number, number ] = [
@@ -606,7 +606,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	private ChunkBoxInternal(
 		coord: Readonly<[ number, number, number ]>,
 		level = 0,
-	): Aabb {
+	): FSdfAabb {
 		const size = this.SizeAt( level );
 
 		return CreateAabb(
@@ -619,7 +619,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 		);
 	}
 
-	private CenterDistanceInternal( chunk: AreaChunk ): number {
+	private CenterDistanceInternal( chunk: FSdfAreaChunk ): number {
 		const size = this.SizeAt( chunk.Level );
 		const coord = chunk.Coord;
 
@@ -632,7 +632,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 }
 
 /** A chunk without a surface. */
-function EmptyMesh(): SdfMeshData {
+function EmptyMesh(): FSdfMeshData {
 	return {
 		Positions: new Float32Array( 0 ),
 		Normals: new Float32Array( 0 ),
@@ -661,3 +661,15 @@ export { CSSdfMeshChunks as SdfMeshChunks };
 
 /** @deprecated Use ISdfChunkSource. */
 export type SdfChunkSource = ISdfChunkSource;
+
+/** @deprecated Use FSdfMeshChunksOptions. */
+export type MeshChunksOptions = FSdfMeshChunksOptions;
+
+/** @deprecated Use FSdfChunk. */
+export type SdfChunk = FSdfChunk;
+
+/** @deprecated Use FSdfChunkJob. */
+export type ChunkJob = FSdfChunkJob;
+
+/** @deprecated Use FSdfMeshChunksUpdate. */
+export type MeshChunksUpdate = FSdfMeshChunksUpdate;

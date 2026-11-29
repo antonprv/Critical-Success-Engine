@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { CSSdfField } from "../Field/SdfField";
-import { Expanded, type Aabb } from "../Spatial/Aabb";
+import { Expanded, type FSdfAabb } from "../Spatial/Aabb";
 import { EncodeDistance, RANGE_SPACINGS } from "./BrickCodec";
 
 /** Bytes per texel: distance, material, second material, mix and layer. */
@@ -76,7 +76,7 @@ export class CSDenseSdfGrid {
 	 */
 	public constructor(
 		public readonly Field: CSSdfField,
-		bounds: Aabb,
+		bounds: FSdfAabb,
 		texels: number,
 		rangeSpacings = 8,
 		seed?: Uint8Array,
@@ -193,7 +193,7 @@ export class CSDenseSdfGrid {
 	}
 
 	/** Re-samples the texels inside a world box; returns how many. */
-	private SampleBoxInternal( box: Aabb ): number {
+	private SampleBoxInternal( box: FSdfAabb ): number {
 		const bounds = this._dirtyBounds;
 
 		this.TexelBoundsInternal( box, bounds, 0 );
@@ -201,7 +201,7 @@ export class CSDenseSdfGrid {
 			bounds[3]!, bounds[4]!, bounds[5]! );
 	}
 
-	private TexelBoundsInternal( box: Aabb, target: Int32Array, at: number ): void {
+	private TexelBoundsInternal( box: FSdfAabb, target: Int32Array, at: number ): void {
 		const [ nx, ny, nz ] = this.Resolution;
 		const Lo = ( axis: number, n: number ): number => FMath.Min(
 			n,
@@ -345,7 +345,7 @@ export class CSDenseSdfGrid {
 }
 
 /** Exact bounds only: nearby regions can have different candidate programs. */
-function SameBox( a: Aabb, b: Aabb ): boolean {
+function SameBox( a: FSdfAabb, b: FSdfAabb ): boolean {
 	for ( let axis = 0; axis < 6; axis++ ) {
 		if ( a[axis] !== b[axis] ) {
 			return false;

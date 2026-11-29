@@ -9,7 +9,7 @@ import {
 	type SdfBaseDescriptor,
 } from "../Field/BaseDescriptor";
 import { CSSdfProgram } from "../Field/SdfProgram";
-import type { Aabb } from "../Spatial/Aabb";
+import type { FSdfAabb } from "../Spatial/Aabb";
 import {
 	BAKED_BRICK_NODES,
 	BAKED_CELLS,
@@ -141,7 +141,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 	 * again as "this layer, then the edit"; all new values first, then the
 	 * writes.
 	 */
-	public Fold( edit: FSdfEdit, reach: Aabb ): void {
+	public Fold( edit: FSdfEdit, reach: FSdfAabb ): void {
 		const program = new CSSdfProgram( [ edit ], this );
 		const c = this.CellSize;
 		const h = this.Spacing;

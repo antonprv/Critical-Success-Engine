@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 
 /** An axis-aligned box: min x, y, z, then max x, y, z. */
-export type Aabb = Float64Array;
+export type FSdfAabb = Float64Array;
 
 export function CreateAabb(
 	minX = Infinity,
@@ -13,7 +13,7 @@ export function CreateAabb(
 	maxX = -Infinity,
 	maxY = -Infinity,
 	maxZ = -Infinity,
-): Aabb {
+): FSdfAabb {
 	return Float64Array.of( minX, minY, minZ, maxX, maxY, maxZ );
 }
 
@@ -23,8 +23,8 @@ export function SphereAabb(
 	y: number,
 	z: number,
 	radius: number,
-	out: Aabb = CreateAabb(),
-): Aabb {
+	out: FSdfAabb = CreateAabb(),
+): FSdfAabb {
 	out[0] = x - radius;
 	out[1] = y - radius;
 	out[2] = z - radius;
@@ -35,18 +35,18 @@ export function SphereAabb(
 }
 
 /** Whether the box holds nothing (a fresh CreateAabb()). */
-export function IsEmptyAabb( box: Aabb ): boolean {
+export function IsEmptyAabb( box: FSdfAabb ): boolean {
 	return box[0]! > box[3]! || box[1]! > box[4]! || box[2]! > box[5]!;
 }
 
-export function Overlaps( a: Aabb, b: Aabb ): boolean {
+export function Overlaps( a: FSdfAabb, b: FSdfAabb ): boolean {
 	return a[0]! <= b[3]! && a[3]! >= b[0]!
 		&& a[1]! <= b[4]! && a[4]! >= b[1]!
 		&& a[2]! <= b[5]! && a[5]! >= b[2]!;
 }
 
 /** Grows `into` to hold `box` too. */
-export function Enclose( into: Aabb, box: Aabb ): Aabb {
+export function Enclose( into: FSdfAabb, box: FSdfAabb ): FSdfAabb {
 	into[0] = FMath.Min( into[0]!, box[0]! );
 	into[1] = FMath.Min( into[1]!, box[1]! );
 	into[2] = FMath.Min( into[2]!, box[2]! );
@@ -57,7 +57,7 @@ export function Enclose( into: Aabb, box: Aabb ): Aabb {
 }
 
 /** A copy of `box` grown by `margin` on every side. */
-export function Expanded( box: Aabb, margin: number ): Aabb {
+export function Expanded( box: FSdfAabb, margin: number ): FSdfAabb {
 	return CreateAabb(
 		box[0]! - margin,
 		box[1]! - margin,
@@ -74,7 +74,7 @@ export function Expanded( box: Aabb, margin: number ): Aabb {
  * `tMax`.
  */
 export function RayAabb(
-	box: Aabb,
+	box: FSdfAabb,
 	ox: number,
 	oy: number,
 	oz: number,
@@ -113,3 +113,6 @@ export function RayAabb(
 	}
 	return near;
 }
+
+/** @deprecated Use FSdfAabb. */
+export type Aabb = FSdfAabb;

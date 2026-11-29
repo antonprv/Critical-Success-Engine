@@ -2,14 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import { CSSdfBakedLayer, type BakedChanges } from "../Bake/SdfBakedLayer";
-import type { Aabb } from "../Spatial/Aabb";
+import { CSSdfBakedLayer, type ISdfBakedChanges } from "../Bake/SdfBakedLayer";
+import type { FSdfAabb } from "../Spatial/Aabb";
 import {
-	type ChunkJob,
+	type FSdfChunkJob,
 	CSSdfMeshChunks,
-	type MeshChunksOptions,
-	type MeshChunksUpdate,
-	type SdfChunk,
+	type FSdfMeshChunksOptions,
+	type FSdfMeshChunksUpdate,
+	type FSdfChunk,
 	type ISdfChunkSource,
 } from "../Mesh/MeshChunks";
 import type { CSSdfWorld } from "../World/SdfWorld";
@@ -26,7 +26,7 @@ export interface ISdfMeshWorkerPort {
 	terminate(): void;
 }
 
-export interface MeshWorkersOptions extends MeshChunksOptions {
+export interface MeshWorkersOptions extends FSdfMeshChunksOptions {
 	/** Workers in the pool. Default: up to four, leaving one logical core. */
 	Workers?: number;
 	/** Chunks a worker is given at once. Default 2. */
@@ -71,14 +71,14 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 	/** Per chunk being meshed: its job. */
 	private readonly _latest = new Map<string, number>();
 
-	private _ready: SdfChunk[] = [];
+	private _ready: FSdfChunk[] = [];
 
 	/** Physics meshes being made, and the ones back. */
 	private _physicsBusy = 0;
 
-	private _physicsReady: SdfChunk[] = [];
+	private _physicsReady: FSdfChunk[] = [];
 
-	private readonly _baked: BakedChanges | null;
+	private readonly _baked: ISdfBakedChanges | null;
 
 	private _volumeRequested = -1;
 
@@ -149,7 +149,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 	}
 
 	/** Seed disjoint partitions without repeating the initial volume sample. */
-	public SetVolume( bounds: Aabb, texels: number, grid: CSDenseSdfGrid ): void {
+	public SetVolume( bounds: FSdfAabb, texels: number, grid: CSDenseSdfGrid ): void {
 		const [ nx, ny, nz ] = grid.Resolution;
 		const count = Math.min( 4, this._workers.length, nz );
 		const slice = nx * ny * TexelBytes;
@@ -177,12 +177,12 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 	}
 
 	/** The chunks a box reaches (see CSSdfMeshChunks.ChunksIn). */
-	public ChunksIn( box: Aabb ): ChunkJob[] {
+	public ChunksIn( box: FSdfAabb ): FSdfChunkJob[] {
 		return this._chunks.ChunksIn( box );
 	}
 
 	/** Active and retained LOD chunks whose geometry or AO an edit affects. */
-	public AffectedKeys( box: Aabb ): string[] {
+	public AffectedKeys( box: FSdfAabb ): string[] {
 		return this._chunks.AffectedKeys( box );
 	}
 
@@ -196,7 +196,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 	 * the world's: TakePhysics gives them as they come back.
 	 */
 	public MeshPhysics(
-		jobs: readonly ChunkJob[],
+		jobs: readonly FSdfChunkJob[],
 		dynamic: Float32Array,
 	): void {
 		// a couple of workers at most: the rest keep the cores free for the
@@ -223,7 +223,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 	}
 
 	/** The physics meshes back since the last call. */
-	public TakePhysics(): SdfChunk[] {
+	public TakePhysics(): FSdfChunk[] {
 		const ready = this._physicsReady;
 
 		this._physicsReady = [];
@@ -234,7 +234,7 @@ export class CSSdfMeshWorkers implements ISdfChunkSource {
 		this._chunks.CenterOn( x, y, z );
 	}
 
-	public Update(): MeshChunksUpdate {
+	public Update(): FSdfMeshChunksUpdate {
 		// Keep the mesh replicas on the in-flight volume's snapshot. Advancing
 		// them on every tick would replace waiting meshes with newer versions
 		// before the volume catches up, starving publication under steady

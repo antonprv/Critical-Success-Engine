@@ -10,7 +10,7 @@ import { CSSdfEditList } from "../Edits/EditList";
 import { CSSdfGroundPlane } from "../Field/BaseLayers";
 import { CSSdfField } from "../Field/SdfField";
 import { FindStandingPlace } from "../Field/Standing";
-import type { ChunkJob, MeshChunksUpdate, SdfChunk } from "../Mesh/MeshChunks";
+import type { FSdfChunkJob, FSdfMeshChunksUpdate, FSdfChunk } from "../Mesh/MeshChunks";
 import { CreateAabb } from "../Spatial/Aabb";
 import {
 	CSSdfMeshWorkers,
@@ -147,10 +147,10 @@ export class CSSdfWorkerHost {
 	private _loading = false;
 
 	/** The latest mesh of each chunk (what the physics gets again). */
-	private readonly _meshes = new Map<string, SdfChunk>();
+	private readonly _meshes = new Map<string, FSdfChunk>();
 
 	/** Latest mesh per key waiting for its sampled field revision. */
-	private readonly _pendingVolume = new Map<string, SdfChunk>();
+	private readonly _pendingVolume = new Map<string, FSdfChunk>();
 
 	public constructor(
 		private readonly _ports: SdfHostPorts,
@@ -511,7 +511,7 @@ export class CSSdfWorkerHost {
 	}
 
 	/** Sends the meshes that came back to the render and physics workers. */
-	private PublishInternal( epoch: number, update: MeshChunksUpdate ): void {
+	private PublishInternal( epoch: number, update: FSdfMeshChunksUpdate ): void {
 		if ( update.Built.length === 0 && update.Removed.length === 0 ) {
 			return;
 		}
@@ -589,7 +589,7 @@ export class CSSdfWorkerHost {
 		loaded.DynamicAt = now;
 
 		const dynamic = new CSSdfDynamicEdits();
-		const jobs = new Map<string, ChunkJob>();
+		const jobs = new Map<string, FSdfChunkJob>();
 		// a texel or two more: the mesh's cells sample past their chunk
 		const margin = 2 * loaded.CellSize;
 
@@ -679,7 +679,7 @@ export class CSSdfWorkerHost {
 }
 
 /** A chunk with its own copies of the buffers (to hand over). */
-function CopyChunk( chunk: SdfChunk ): SdfRenderChunk {
+function CopyChunk( chunk: FSdfChunk ): SdfRenderChunk {
 	const mesh = chunk.Mesh;
 
 	return {
@@ -708,7 +708,7 @@ function CopyBlenderVectors( source: Float32Array ): Float32Array {
 	return target;
 }
 
-function PhysicsChunk( chunk: SdfChunk ): SdfPhysicsChunk {
+function PhysicsChunk( chunk: FSdfChunk ): SdfPhysicsChunk {
 	// the skirts hang in the solid: nothing to collide with
 	return {
 		Key: chunk.Key,

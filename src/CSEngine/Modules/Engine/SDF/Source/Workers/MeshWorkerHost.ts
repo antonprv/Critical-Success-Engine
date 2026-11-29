@@ -7,17 +7,17 @@ import type { FSdfEdit } from "../Edits/SdfEdit";
 import { CSSdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfField } from "../Field/SdfField";
 import { CSSdfMeshChunks } from "../Mesh/MeshChunks";
-import type { SdfMeshData } from "../Mesh/SurfaceNets";
+import type { FSdfMeshData } from "../Mesh/SurfaceNets";
 import { CSSdfWorld } from "../World/SdfWorld";
 import { CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
-import type { Aabb } from "../Spatial/Aabb";
+import type { FSdfAabb } from "../Spatial/Aabb";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** Main thread -> mesh worker. */
 export type ToMeshWorker =
 	| {
 		Type: "volume-init";
-		Bounds: Aabb;
+		Bounds: FSdfAabb;
 		Texels: number;
 		RangeSpacings: number;
 		Data: Uint8Array;
@@ -71,7 +71,7 @@ export interface FromMeshWorker {
 	Level: number;
 	/** The main world's version the mesh was made at. */
 	Version: number;
-	Mesh: SdfMeshData;
+	Mesh: FSdfMeshData;
 	/** Made for the physics (with its dynamic edits). */
 	Physics: boolean;
 }

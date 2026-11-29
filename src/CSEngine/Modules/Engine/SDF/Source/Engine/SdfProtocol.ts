@@ -5,16 +5,16 @@ import type { FSdfEditInit } from "../Edits/SdfEdit";
 import type { SdfBaseDescriptor } from "../Field/BaseDescriptor";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import type { SdfHit } from "../Field/SdfField";
-import type { SdfChunk } from "../Mesh/MeshChunks";
+import type { FSdfChunk } from "../Mesh/MeshChunks";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 import type { SdfGrassOptions } from "../Splats/GrassField";
-import type { Aabb } from "../Spatial/Aabb";
+import type { FSdfAabb } from "../Spatial/Aabb";
 
 /** One bounded visual waiting for its permanent edit's render revision. */
 export interface SdfImpact {
 	Epoch: number;
 	Token: number;
-	Bounds: Aabb;
+	Bounds: FSdfAabb;
 }
 
 /**
@@ -77,7 +77,7 @@ export interface SdfSceneDescriptor {
 	ChunkCells?: number;
 	Radius?: number;
 	/**
-	 * Levels of detail (MeshChunksOptions.Levels): past Radius chunks the
+	 * Levels of detail (FSdfMeshChunksOptions.Levels): past Radius chunks the
 	 * cells double, up to this many levels. Default 1.
 	 */
 	Levels?: number;
@@ -201,7 +201,7 @@ export type SdfToRender =
 
 /** The basis tag describes vertex positions and normals. Keys and Coord
  * still identify the mesher's spatial grid. */
-export interface SdfRenderChunk extends SdfChunk {
+export interface SdfRenderChunk extends FSdfChunk {
 	Basis?: "blender";
 }
 
