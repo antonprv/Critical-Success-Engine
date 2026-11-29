@@ -11,7 +11,9 @@ namespace TemplateProject;
 /// <summary>What "Ball.Landed" carries: TypeScript sees it as { Count, Height }.</summary>
 public sealed record FLanding( int Count, float Height );
 
-public sealed class BallWatcher : Component
+[ScriptAlias( "BallWatcher" )]
+[ScriptAlias( "TemplateProject.BallWatcher" )]
+public sealed class CBallWatcher : Component
 {
 	/// <summary>Set from the scene (CSharp( "BallWatcher", { HudKey: ... } )).</summary>
 	public string HudKey = "ball.height";

@@ -15,7 +15,7 @@ namespace CSEngine.Scripting.Tests
 		private static CSScriptHost NewHostInternal()
 		{
 			CSScriptHost host = new CSScriptHost();
-			host.Registry.Register( typeof( TemplateProject.BallWatcher ).Assembly );
+			host.Registry.Register( typeof( TemplateProject.CBallWatcher ).Assembly );
 			return host;
 		}
 
@@ -47,14 +47,32 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
-		public void BallWatcherShowsTheHeightAndPublishesLandingsOnTheGroundOnly()
+		public void BallWatcherIdentifiersResolveToOneCanonicalComponent()
+		{
+			CSScriptRegistry registry = NewHostInternal().Registry;
+			Type? canonical = registry.Find( "CBallWatcher" );
+			Assert.NotNull( canonical );
+			Assert.Equal( "CBallWatcher", canonical!.Name );
+			Assert.Same( canonical, registry.Find( "TemplateProject.CBallWatcher" ) );
+			Assert.Same( canonical, registry.Find( "BallWatcher" ) );
+			Assert.Same( canonical, registry.Find( "TemplateProject.BallWatcher" ) );
+			Assert.Contains( "BallWatcher", registry.Names );
+			Assert.Contains( "CBallWatcher", registry.Names );
+		}
+
+		[Theory]
+		[InlineData( "BallWatcher" )]
+		[InlineData( "TemplateProject.BallWatcher" )]
+		[InlineData( "CBallWatcher" )]
+		[InlineData( "TemplateProject.CBallWatcher" )]
+		public void BallWatcherShowsTheHeightAndPublishesLandingsOnTheGroundOnly( string className )
 		{
 			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
 			List<Dictionary<string, object?>> landings = new();
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Ball.Landed", landings.Add );
 			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter()
-				.Create( 1, 5, "Ball", "BallWatcher", new Dictionary<string, object?> { [ "HudKey" ] = "h" } )
+				.Create( 1, 5, "Ball", className, new Dictionary<string, object?> { [ "HudKey" ] = "h" } )
 				.Lifecycle( 1, Lifecycle.Awake )
 				.Lifecycle( 1, Lifecycle.Start ) ) ) );
 

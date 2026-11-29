@@ -249,7 +249,7 @@ function ReadLiteral(text: string): FProjectServeJsonValue | null {
 	return null;
 }
 
-export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; Path?: string; Category?: string; Selectable?: boolean; }
+export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; ScriptAliases?: string[]; Path?: string; Category?: string; Selectable?: boolean; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): FProjectTypeBody[] {
@@ -260,11 +260,17 @@ export function TypeBodies(source: string, language: "ts" | "csharp"): FProjectT
 			? attributes.match(/^[ \t]*@ShowAs\s*\(\s*("(?:\\.|[^"\\])*")\s*\)/m)?.[1]
 			: attributes.match(/^[ \t]*\[ShowAs\s*\(\s*("(?:\\.|[^"\\])*")\s*\)\s*\]/m)?.[1];
 		const displayName = name ? ReadLiteral(name) : undefined;
+		const scriptAliases = language === "csharp"
+			? [...attributes.matchAll(/^[ \t]*\[ScriptAlias\s*\(\s*("(?:\\.|[^"\\])*")\s*\)\s*\]/gm)]
+				.map((alias) => ReadLiteral(alias[1]!))
+				.filter((alias): alias is string => typeof alias === "string" && !!alias && alias === alias.trim() && !alias.includes(","))
+			: [];
 		return {
 			Name: entry[2]!,
 			Language: language,
 			Text: source.slice(entry.index, declarations[index + 1]?.index),
 			...(typeof displayName === "string" && displayName.trim() ? { DisplayName: displayName.trim() } : {}),
+			...(scriptAliases.length ? { ScriptAliases: scriptAliases } : {}),
 		};
 	});
 }

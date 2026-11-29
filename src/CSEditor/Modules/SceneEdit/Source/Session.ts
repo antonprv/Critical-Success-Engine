@@ -100,7 +100,12 @@ this._clipboard = new CSSceneClipboard(
 			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
 		for (const entry of entries) {
-			if (entry.Language !== "ts") continue;
+			if (entry.Language === "csharp") {
+				for (const alias of entry.ScriptAliases ?? []) {
+					if (!this._types.has(alias)) this._types.set(alias, entry);
+				}
+				continue;
+			}
 			const key = entry.DisplayName ?? DefaultComponentDisplayName(entry.Name);
 			if (!this._types.has(key)) this._types.set(key, entry);
 		}

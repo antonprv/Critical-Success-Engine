@@ -16,11 +16,28 @@ namespace CSEngine
 	/// </summary>
 	public class CSScriptRegistry
 	{
-		private readonly Dictionary<string, Type> _types = new();
+		private Dictionary<string, Type> _types = new();
+		private Dictionary<string, Type> _aliases = new();
 		private readonly List<Type> _installers = new();
 
-		/// <summary>The names scenes can use (simple and full).</summary>
-		public IEnumerable<string> Names => _types.Keys;
+		/// <summary>The names scenes can use (simple, full and explicit legacy aliases).</summary>
+		public IEnumerable<string> Names
+		{
+			get
+			{
+				foreach ( string name in _types.Keys )
+				{
+					yield return name;
+				}
+				foreach ( string name in _aliases.Keys )
+				{
+					if ( !_types.ContainsKey( name ) )
+					{
+						yield return name;
+					}
+				}
+			}
+		}
 
 		// The game's assembly is a trimmer root (Sdk/CSEngine.Game.targets): its types and constructors are kept.
 		[UnconditionalSuppressMessage( "Trimming", "IL2026", Justification = "The game assembly is rooted." )]
@@ -30,22 +47,58 @@ namespace CSEngine
 		{
 			// its contracts register in its module initializers (the generated .contract.cs files)
 			RuntimeHelpers.RunModuleConstructor( assembly.ManifestModule.ModuleHandle );
+			// Validate a complete assembly before exposing any new registry entries.
+			Dictionary<string, Type> types = new( _types );
+			Dictionary<string, Type> aliases = new( _aliases );
+			List<Type> installers = new();
+			List<Type> components = new();
 			foreach ( Type type in assembly.GetExportedTypes() )
 			{
 				if ( !type.IsAbstract && typeof( Installer ).IsAssignableFrom( type ) && type.GetConstructor( Type.EmptyTypes ) is not null )
 				{
-					_installers.Add( type );
+					installers.Add( type );
 				}
 				if ( type.IsAbstract || !typeof( Component ).IsAssignableFrom( type ) || type.GetConstructor( Type.EmptyTypes ) is null )
 				{
 					continue;
 				}
-				_types[ type.FullName! ] = type;
-				_types.TryAdd( type.Name, type );
+				CheckAliasConflictInternal( aliases, type.FullName!, type );
+				CheckAliasConflictInternal( aliases, type.Name, type );
+				types[ type.FullName! ] = type;
+				types.TryAdd( type.Name, type );
+				components.Add( type );
+			}
+			foreach ( Type type in components )
+			{
+				foreach ( ScriptAliasAttribute alias in type.GetCustomAttributes<ScriptAliasAttribute>() )
+				{
+					string name = alias.Name;
+					if ( string.IsNullOrWhiteSpace( name ) || name != name.Trim() || name.Contains( ',' ) )
+					{
+						throw new InvalidOperationException( $"Invalid script alias on {type.FullName}." );
+					}
+					if ( types.TryGetValue( name, out Type? existing ) && existing != type )
+					{
+						throw new InvalidOperationException( $"Script alias '{name}' conflicts with {existing.FullName}." );
+					}
+					CheckAliasConflictInternal( aliases, name, type );
+					aliases.TryAdd( name, type );
+				}
+			}
+			_types = types;
+			_aliases = aliases;
+			_installers.AddRange( installers );
+		}
+
+		private static void CheckAliasConflictInternal( Dictionary<string, Type> aliases, string name, Type type )
+		{
+			if ( aliases.TryGetValue( name, out Type? existing ) && existing != type )
+			{
+				throw new InvalidOperationException( $"Script identifier '{name}' conflicts with alias for {existing.FullName}." );
 			}
 		}
 
-		public Type? Find( string name ) => _types.GetValueOrDefault( name );
+		public Type? Find( string name ) => _types.GetValueOrDefault( name ) ?? _aliases.GetValueOrDefault( name );
 
 		/// <summary>The game's installers, by full name (each is installed once).</summary>
 		[UnconditionalSuppressMessage( "Trimming", "IL2072", Justification = "The game assembly is rooted." )]

@@ -199,3 +199,22 @@ it("shows exposed fields for a legacy map key after a component rename", () => {
 	session.SetTypes(TypeBodies("export class CCameraComponent extends Component {\n @Expose\n public Fov = 60;\n}\nexport { CCameraComponent as CameraComponent };", "ts"));
 	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "CameraComponent.Fov", Text: "65" }));
 });
+
+it("resolves legacy managed class identifiers without rewriting authored maps", () => {
+	const source = JSON.stringify({
+		version: 1, id: "legacy", name: "Legacy", description: "",
+		entities: [{ localEntityId: "ball", name: "Ball", components: [
+			{ type: "CSharpComponent", props: { Class: "BallWatcher", Fields: { HudKey: "height" } } },
+			{ type: "CSharpComponent", props: { Class: "TemplateProject.BallWatcher", Fields: { HudKey: "other" } } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes(TypeBodies('[ScriptAlias("BallWatcher")]\n[ScriptAlias("TemplateProject.BallWatcher")]\npublic sealed class CBallWatcher : Component {\n [Expose]\n public string HudKey = "default";\n}', "csharp"));
+	expect(session.Catalog.map(({ Name }) => Name)).toEqual(["CBallWatcher"]);
+	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "BallWatcher.HudKey", Text: "height" }));
+	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "TemplateProject.BallWatcher.HudKey", Text: "other" }));
+	expect(PatchMapSceneSource(source, session.Scene.Entities)).toEqual({ Text: source });
+	expect(session.Add("CBallWatcher")).toBe("CBallWatcher added");
+});

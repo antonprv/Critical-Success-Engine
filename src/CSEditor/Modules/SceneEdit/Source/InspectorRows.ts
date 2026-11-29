@@ -30,6 +30,7 @@ export interface FInspectorSource {
 	Language: "ts" | "csharp";
 	Text: string;
 	DisplayName?: string;
+	ScriptAliases?: readonly string[];
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
@@ -81,7 +82,7 @@ export function BuildInspectorRows(
 	}
 	for (const component of entity.Components) {
 		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
-		const known = types.get(className);
+		const known = types.get(component.Type) ?? types.get(className);
 		const defaultName = DefaultComponentDisplayName(className);
 		const label = entity.bMapEntity ? known?.DisplayName ?? defaultName : component.Type;
 		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
