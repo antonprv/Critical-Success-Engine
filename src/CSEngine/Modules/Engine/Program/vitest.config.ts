@@ -3,6 +3,7 @@
 
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import { QuasarDefines } from "@cse/ui/build";
 
@@ -11,6 +12,10 @@ import { QuasarDefines } from "@cse/ui/build";
 export default defineConfig({
 	plugins: [vue(), tailwindcss()],
 	define: QuasarDefines,
+	resolve: { alias: {
+		"@cse/program": resolve(import.meta.dirname, "Source/Index.ts"),
+		"@cse/cstables": resolve(import.meta.dirname, "../../Common/CSTables/Source/Index.ts"),
+	} },
 	test: {
 		include: ["Tests/**/*.test.ts"],
 		environment: "jsdom",

@@ -12,7 +12,7 @@ import type { IProgramNative } from "./Native";
  *
  * ```ts
  * export function main(args: string[]): void {
- *     GApplication.Run(MainForm, "MainForm");   // the form's class, and its UI document's Id
+ *     GApplication.Run(CSMainForm, "MainForm");   // the form's class, and its UI document's Id
  * }
  * ```
  *

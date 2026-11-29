@@ -1,6 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import * as TemplateForm from "../../../../../Templates/Program/Source/MainForm";
+import { main as TemplateMain } from "../../../../../Templates/Program/Source/Program";
+import type { CSLabelController } from "@cse/ui";
 import { flushPromises } from "@vue/test-utils";
 import { h } from "vue";
 import { describe, expect, it, vi } from "vitest";
@@ -193,4 +198,43 @@ describe("the browser's stand-in for the native side", () => {
 		expect(NativeOf({})).toBeInstanceOf(BrowserNative);
 		expect(NativeOf()).toBeInstanceOf(BrowserNative);
 	});
+});
+
+it("Program template exposes the canonical form with the same legacy constructor", () => {
+	expect(TemplateForm.MainForm.name).toBe("CSMainForm");
+	expect(Reflect.get(TemplateForm, "CSMainForm")).toBe(TemplateForm.MainForm);
+});
+
+it("Program template starts its canonical form under the authored document ID", async () => {
+	const root = resolve(import.meta.dirname, "../../../../../Templates/Program/Content/UI");
+	const manifest = JSON.parse(readFileSync(resolve(root, "Ui.manifest.json"), "utf8")) as UiManifest;
+	const mount = document.createElement("div");
+	const native = Native();
+	const app = await StartProgram(mount, {
+		Name: "TemplateProject",
+		Manifest: manifest,
+		Documents: { "MainForm.ui.json": readFileSync(resolve(root, "MainForm.ui.json"), "utf8") },
+		Native: native,
+		Storage: new CSMemoryBackend(),
+		Main: TemplateMain,
+	});
+	try {
+		await flushPromises();
+		expect(GApplication.MainForm).toBe("MainForm");
+		expect(GApplication.Host.Scripts.Names).toEqual(["Form:MainForm"]);
+		expect(GApplication.Host.Scripts.Create("Form:MainForm")?.constructor.name).toBe("CSMainForm");
+		expect(GApplication.Host.Scripts.Create("Form:MainForm")).toBeInstanceOf(TemplateForm.MainForm);
+		const document = GApplication.Host.Manager.Get("MainForm")!;
+		document.Controller<TextBoxController>("NameBox").SetValue("Ada");
+		document.Controller<ButtonController>("GreetButton").PerformClick();
+		expect(document.Controller<CSLabelController>("GreetingLabel").Label).toContain("Ada");
+		document.Controller<ButtonController>("OpenButton").PerformClick();
+		await flushPromises();
+		expect(document.Controller<CSLabelController>("FileLabel").Label).toContain("C:/picked.txt");
+		document.Close();
+		await flushPromises();
+		expect(native.Quit).toHaveBeenCalledWith(0);
+	} finally {
+		app.unmount();
+	}
 });

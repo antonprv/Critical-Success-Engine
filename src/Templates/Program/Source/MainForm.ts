@@ -38,7 +38,7 @@ const Themes: { Label: string; Theme: FProgramTheme; }[] = [
 	{ Label: "Windows XP", Theme: { Kit: "classic", Theme: "xp-blue" } },
 ];
 
-export class MainForm extends CSProgramForm {
+export class CSMainForm extends CSProgramForm {
 	public override OnConstruct(): void {
 		const themes = this.Widget<ComboBoxController<number>>( "ThemeBox" );
 		const languages =
@@ -123,3 +123,6 @@ export class MainForm extends CSProgramForm {
 		);
 	}
 }
+
+/** @deprecated Use CSMainForm. */
+export { CSMainForm as MainForm };
