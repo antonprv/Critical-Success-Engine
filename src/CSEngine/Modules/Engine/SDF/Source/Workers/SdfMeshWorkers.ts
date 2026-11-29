@@ -10,7 +10,7 @@ import {
 	type MeshChunksOptions,
 	type MeshChunksUpdate,
 	type SdfChunk,
-	type SdfChunkSource,
+	type ISdfChunkSource,
 } from "../Mesh/MeshChunks";
 import type { CSSdfWorld } from "../World/SdfWorld";
 import type {
@@ -20,7 +20,7 @@ import { type CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
 
 /** What the pool needs of a worker (a Worker, or a stand-in in tests). */
-export interface MeshWorkerPort {
+export interface ISdfMeshWorkerPort {
 	postMessage( message: ToMeshWorker, transfer?: Transferable[] ): void;
 	onmessage: ( ( event: { data: FromSdfMeshWorker; } ) => void ) | null;
 	terminate(): void;
@@ -34,7 +34,7 @@ export interface MeshWorkersOptions extends MeshChunksOptions {
 }
 
 interface WorkerSlot {
-	Port: MeshWorkerPort;
+	Port: ISdfMeshWorkerPort;
 	Busy: number;
 }
 
@@ -56,7 +56,7 @@ interface VolumeUpdate {
  *
  * The pool owns the world's delta stream (CSSdfEditList.TakeDelta).
  */
-export class CSSdfMeshWorkers implements SdfChunkSource {
+export class CSSdfMeshWorkers implements ISdfChunkSource {
 	/** A reply has freed capacity or made completed work available. */
 	public OnReady: ( () => void ) | null = null;
 
@@ -93,7 +93,7 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 	public constructor(
 		private readonly _world: CSSdfWorld,
 		options: MeshWorkersOptions,
-		spawn: () => MeshWorkerPort,
+		spawn: () => ISdfMeshWorkerPort,
 	) {
 		this._chunks = new CSSdfMeshChunks( _world.Field, options );
 		this._inFlight = options.InFlight ?? 2;
@@ -392,3 +392,6 @@ export class CSSdfMeshWorkers implements SdfChunkSource {
 
 /** @deprecated Use CSSdfMeshWorkers. */
 export { CSSdfMeshWorkers as SdfMeshWorkers };
+
+/** @deprecated Use ISdfMeshWorkerPort. */
+export type MeshWorkerPort = ISdfMeshWorkerPort;

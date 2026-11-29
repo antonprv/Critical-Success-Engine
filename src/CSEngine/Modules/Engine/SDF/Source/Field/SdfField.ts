@@ -8,7 +8,7 @@ import {
 	ESdfEditFlags,
 	type SdfEdit,
 } from "../Edits/SdfEdit";
-import type { SdfBaseLayer } from "./BaseLayers";
+import type { ISdfBaseLayer } from "./BaseLayers";
 import { CSSdfFieldState } from "./FieldState";
 import { ShapeDistance } from "./Shapes";
 import { CSSdfProgram } from "./SdfProgram";
@@ -44,7 +44,7 @@ export class CSSdfField {
 
 	public constructor(
 		public readonly Edits: CSSdfEditList,
-		public Base: SdfBaseLayer | null = null,
+		public Base: ISdfBaseLayer | null = null,
 	) {
 	}
 

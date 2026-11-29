@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import { PackMaterial } from "../Field/FieldState";
-import type { EditWatcher } from "../Edits/EditList";
+import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { SdfEdit } from "../Edits/SdfEdit";
 import type { CSSdfField } from "../Field/SdfField";
 import { CreateAabb, Expanded, Overlaps, type Aabb } from "../Spatial/Aabb";
@@ -88,7 +88,7 @@ const AoReachCells = 5;
  * Where a mesh layer gets its chunks: meshed here (CSSdfMeshChunks) or in
  * workers (CSSdfMeshWorkers).
  */
-export interface SdfChunkSource {
+export interface ISdfChunkSource {
 	/** Moves the area's center (the player). */
 	CenterOn( x: number, y: number, z: number ): void;
 	/** New and rebuilt chunks, and the ones that left. */
@@ -109,7 +109,7 @@ export interface SdfChunkSource {
  * .Levels). As the center moves, chunks split and merge: one that leaves is
  * reported gone only once what replaces it is built, so nothing blinks out.
  */
-export class CSSdfMeshChunks implements SdfChunkSource {
+export class CSSdfMeshChunks implements ISdfChunkSource {
 	public readonly CellSize: number;
 
 	public readonly ChunkCells: number;
@@ -147,7 +147,7 @@ export class CSSdfMeshChunks implements SdfChunkSource {
 	/** Where the area was laid out from last (NaN: never). */
 	private readonly _laidAt: [ number, number, number ] = [ NaN, NaN, NaN ];
 
-	private readonly _changes: EditWatcher;
+	private readonly _changes: ISdfEditWatcher;
 
 	public constructor(
 		public readonly Field: CSSdfField,
@@ -658,3 +658,6 @@ export function ChunkKey(
 
 /** @deprecated Use CSSdfMeshChunks. */
 export { CSSdfMeshChunks as SdfMeshChunks };
+
+/** @deprecated Use ISdfChunkSource. */
+export type SdfChunkSource = ISdfChunkSource;

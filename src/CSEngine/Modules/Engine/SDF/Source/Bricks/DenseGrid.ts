@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { EditWatcher } from "../Edits/EditList";
+import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { CSSdfField } from "../Field/SdfField";
 import { Expanded, type Aabb } from "../Spatial/Aabb";
 import { EncodeDistance, RANGE_SPACINGS } from "./BrickCodec";
@@ -58,7 +58,7 @@ export class CSDenseSdfGrid {
 	/** Inclusive XYZ texel bounds written by the last Refresh. */
 	public readonly WrittenBox = new Int32Array( [ 0, 0, 0, -1, -1, -1 ] );
 
-	private readonly _changes: EditWatcher;
+	private readonly _changes: ISdfEditWatcher;
 
 	/**
 	 * Clipped texel bounds for a bounded dirty batch, reused between updates.

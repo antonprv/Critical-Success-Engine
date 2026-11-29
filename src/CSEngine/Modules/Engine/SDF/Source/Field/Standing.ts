@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** Anything with a distance at a point (a field, a program, a base). */
-export interface SdfDistanceSource {
+export interface ISdfDistanceSource {
 	Distance( x: number, y: number, z: number ): number;
 }
 
@@ -37,7 +37,7 @@ const Golden = Math.PI * ( 3 - Math.sqrt( 5 ) );
  * world, the same place. Null if none within the radius.
  */
 export function FindStandingPlace(
-	field: SdfDistanceSource,
+	field: ISdfDistanceSource,
 	near: readonly [ number, number, number ],
 	options: StandingOptions = {},
 ): StandingPlace | null {
@@ -80,7 +80,7 @@ export function FindStandingPlace(
 
 /** The height of the floor straight below, within `depth`, or null. */
 function Drop(
-	field: SdfDistanceSource,
+	field: ISdfDistanceSource,
 	x: number,
 	y: number,
 	z: number,
@@ -101,7 +101,7 @@ function Drop(
 
 /** The field's gradient, normalized (central differences). */
 function NormalAt(
-	field: SdfDistanceSource,
+	field: ISdfDistanceSource,
 	x: number,
 	y: number,
 	z: number,
@@ -122,7 +122,7 @@ function NormalAt(
  * be trusted).
  */
 function Room(
-	field: SdfDistanceSource,
+	field: ISdfDistanceSource,
 	x: number,
 	y: number,
 	z: number,
@@ -146,3 +146,6 @@ function Room(
 	}
 	return true;
 }
+
+/** @deprecated Use ISdfDistanceSource. */
+export type SdfDistanceSource = ISdfDistanceSource;

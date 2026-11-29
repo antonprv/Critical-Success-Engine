@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { EditWatcher } from "../Edits/EditList";
+import type { ISdfEditWatcher } from "../Edits/EditList";
 import type { CSSdfField } from "../Field/SdfField";
 import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
 import { CSSdfBrickAtlas } from "./BrickAtlas";
@@ -131,7 +131,7 @@ export class CSSdfVolume {
 
 	private readonly _eye: [ number, number, number ] = [ 0, 0, 0 ];
 
-	private readonly _changes: EditWatcher;
+	private readonly _changes: ISdfEditWatcher;
 
 	public constructor(
 		public readonly Field: CSSdfField,

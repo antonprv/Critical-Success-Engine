@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfBaseLayer } from "../BaseLayers";
+import type { ISdfBaseLayer } from "../BaseLayers";
 import {
 	FormulaFrameValues,
 	FormulaGlsl,
@@ -39,7 +39,7 @@ export interface FormulaBaseOptions {
  * rays) and to GLSL for the GPU (Glsl, ParamValues, FrameValues: the same
  * field on both). Throws a FormulaError with the place of what is wrong.
  */
-export class CSSdfFormulaBase implements SdfBaseLayer {
+export class CSSdfFormulaBase implements ISdfBaseLayer {
 	public readonly Program: FormulaProgram;
 
 	public readonly Frame: FractalFrame;

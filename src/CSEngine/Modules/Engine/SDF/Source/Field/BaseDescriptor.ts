@@ -5,7 +5,7 @@ import {
 	CSSdfGroundPlane,
 	CSSdfNoiseTerrain,
 	type NoiseTerrainOptions,
-	type SdfBaseLayer,
+	type ISdfBaseLayer,
 } from "./BaseLayers";
 import { CSSdfMandelbulbBase, type MandelbulbOptions } from "./Fractal";
 import { CSSdfFormulaBase, type FormulaBaseOptions } from "./Formula/FormulaBase";
@@ -22,7 +22,7 @@ export type SdfBaseDescriptor =
 	| { Kind: "Formula"; Options: FormulaBaseOptions; };
 
 /** The base a descriptor stands for. */
-export function CreateBaseLayer( descriptor: SdfBaseDescriptor ): SdfBaseLayer {
+export function CreateBaseLayer( descriptor: SdfBaseDescriptor ): ISdfBaseLayer {
 	switch ( descriptor.Kind ) {
 		case "Ground":
 			return new CSSdfGroundPlane(

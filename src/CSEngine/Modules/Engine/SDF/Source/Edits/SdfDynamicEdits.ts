@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { SdfBaseLayer } from "../Field/BaseLayers";
+import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import { CSSdfProgram } from "../Field/SdfProgram";
 import { ShapeRadius } from "../Field/Shapes";
 import { CreateAabb, Enclose, SphereAabb, type Aabb } from "../Spatial/Aabb";
@@ -315,7 +315,7 @@ export class CSSdfDynamicEdits {
 		z: number,
 		layer = 0,
 	): number {
-		const base: SdfBaseLayer = {
+		const base: ISdfBaseLayer = {
 			Distance: () => d,
 			MaterialId: 0,
 			LayerIndex: layer,

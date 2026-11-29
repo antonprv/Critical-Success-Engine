@@ -14,7 +14,7 @@ import type { ChunkJob, MeshChunksUpdate, SdfChunk } from "../Mesh/MeshChunks";
 import { CreateAabb } from "../Spatial/Aabb";
 import {
 	CSSdfMeshWorkers,
-	type MeshWorkerPort,
+	type ISdfMeshWorkerPort,
 } from "../Workers/SdfMeshWorkers";
 import { CSSdfWorld, type SdfFoldBase } from "../World/SdfWorld";
 import type {
@@ -41,7 +41,7 @@ export interface SdfHostPorts {
 
 export interface SdfHostOptions {
 	/** Makes a mesh worker (CreateMeshWorker in the browser). */
-	Spawn: () => MeshWorkerPort;
+	Spawn: () => ISdfMeshWorkerPort;
 	/** Reads a baked base file. */
 	Fetch: ( url: string ) => Promise<ArrayBuffer>;
 	/** Mesh workers in the pool; default: CSSdfMeshWorkers' own. */

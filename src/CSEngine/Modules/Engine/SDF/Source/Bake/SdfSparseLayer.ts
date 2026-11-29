@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { SdfEdit } from "../Edits/SdfEdit";
-import type { SdfBaseLayer } from "../Field/BaseLayers";
+import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import {
 	CreateBaseLayer,
 	type SdfBaseDescriptor,
@@ -54,8 +54,8 @@ interface SparseCell {
  * A fold reads the layer as it is and writes only after all reads; a cell
  * the fold leaves as the analytic layer has it keeps no entry.
  */
-export class CSSdfSparseLayer implements SdfBaseLayer {
-	public readonly Under: SdfBaseLayer;
+export class CSSdfSparseLayer implements ISdfBaseLayer {
+	public readonly Under: ISdfBaseLayer;
 
 	public MaterialId = 0;
 

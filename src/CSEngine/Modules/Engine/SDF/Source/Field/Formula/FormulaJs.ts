@@ -53,7 +53,7 @@ export function FrameOf( options: FractalFrameOptions = {} ): FractalFrame {
 
 /**
  * The field a formula compiles to on the CPU: the distance at a world point
- * for a detail (SdfBaseLayer.Distance), the orbit trap's fade in out[0].
+ * for a detail (ISdfBaseLayer.Distance), the orbit trap's fade in out[0].
  */
 export type FormulaField = (
 	x: number,

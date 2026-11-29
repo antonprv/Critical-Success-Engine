@@ -7,7 +7,7 @@ import {
 	ESdfShape,
 	type SdfEdit,
 } from "../Edits/SdfEdit";
-import type { SdfBaseLayer } from "./BaseLayers";
+import type { ISdfBaseLayer } from "./BaseLayers";
 import { CSSdfFieldState } from "./FieldState";
 import { RoundCone, ShapeRadius } from "./Shapes";
 
@@ -64,13 +64,13 @@ export class CSSdfProgram {
 
 	/**
 	 * The smallest feature the caller samples (world units, 0: all): passed
-	 * to the base (SdfBaseLayer.Distance).
+	 * to the base (ISdfBaseLayer.Distance).
 	 */
 	public Detail = 0;
 
 	public constructor(
 		edits: readonly SdfEdit[],
-		private readonly _base: SdfBaseLayer | null,
+		private readonly _base: ISdfBaseLayer | null,
 	) {
 		const live = edits.filter(
 			( edit ) => ( edit.Flags & ESdfEditFlags.Muted ) === 0,

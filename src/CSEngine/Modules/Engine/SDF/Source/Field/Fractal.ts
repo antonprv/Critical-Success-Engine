@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfBaseLayer } from "./BaseLayers";
+import type { ISdfBaseLayer } from "./BaseLayers";
 
 /** A Mandelbulb as the world's base (CSSdfMandelbulbBase). */
 export interface MandelbulbOptions {
@@ -60,7 +60,7 @@ export interface MandelbulbOptions {
  * The materials come from an orbit trap: how near the origin the orbit
  * passed, faded between two ids.
  */
-export class CSSdfMandelbulbBase implements SdfBaseLayer {
+export class CSSdfMandelbulbBase implements ISdfBaseLayer {
 	public readonly Power: number;
 
 	public readonly Iterations: number;

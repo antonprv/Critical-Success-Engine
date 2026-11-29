@@ -7,7 +7,7 @@ import { FMath } from "@cse/fastmath";
  * Layer L0 (sdf-design.md 4): the analytic, static ground the edits apply on
  * top of. Cached in bricks like the edits; it only changes with its parameters.
  */
-export interface SdfBaseLayer {
+export interface ISdfBaseLayer {
 	/**
 	 * Signed distance (or a bound of it: never larger than the true one by
 	 * more than 1 / Lipschitz) at a world point. `detail`: the smallest
@@ -32,7 +32,7 @@ export interface SdfBaseLayer {
 }
 
 /** A flat ground: solid below `Height`. */
-export class CSSdfGroundPlane implements SdfBaseLayer {
+export class CSSdfGroundPlane implements ISdfBaseLayer {
 	public constructor(
 		public readonly Height = 0,
 		public readonly MaterialId = 0,
@@ -62,7 +62,7 @@ export interface NoiseTerrainOptions {
  * height above the ground divided by the steepest possible slope, a bound
  * that keeps sphere tracing from stepping through a hillside.
  */
-export class CSSdfNoiseTerrain implements SdfBaseLayer {
+export class CSSdfNoiseTerrain implements ISdfBaseLayer {
 	public readonly Height: number;
 
 	public readonly Amplitude: number;
@@ -157,3 +157,6 @@ export { CSSdfGroundPlane as GroundPlane };
 
 /** @deprecated Use CSSdfNoiseTerrain. */
 export { CSSdfNoiseTerrain as NoiseTerrain };
+
+/** @deprecated Use ISdfBaseLayer. */
+export type SdfBaseLayer = ISdfBaseLayer;

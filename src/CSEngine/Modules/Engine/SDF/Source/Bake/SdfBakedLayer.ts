@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { SdfEdit } from "../Edits/SdfEdit";
-import type { SdfBaseLayer } from "../Field/BaseLayers";
+import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import type { CSSdfField } from "../Field/SdfField";
 import { CSSdfProgram } from "../Field/SdfProgram";
 import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
@@ -66,7 +66,7 @@ export interface BakeOptions {
  * anywhere in it (the cell is farther from the surface than the brick range, so
  * rays still take long steps there). Outside the box the world is empty.
  */
-export class CSSdfBakedLayer implements SdfBaseLayer {
+export class CSSdfBakedLayer implements ISdfBaseLayer {
 	/** Material at the point of the last Distance (the nearest node's). */
 	public MaterialId = 0;
 

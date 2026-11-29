@@ -47,7 +47,7 @@ const Everywhere = CreateAabb(
 );
 
 /** What a consumer of the list's changes holds (CSSdfEditList.Watch). */
-export interface EditWatcher {
+export interface ISdfEditWatcher {
 	/** The boxes changed since the last call. */
 	Take(): Aabb[];
 	Stop(): void;
@@ -273,7 +273,7 @@ export class CSSdfEditList {
 	 * brick volume, the mesh chunks, the physics...). Each watcher takes its
 	 * own copy; Stop ends it.
 	 */
-	public Watch(): EditWatcher {
+	public Watch(): ISdfEditWatcher {
 		const boxes: Aabb[] = [];
 
 		this._watchers.add( boxes );
@@ -528,3 +528,6 @@ function IsLive( edit: SdfEdit ): boolean {
 
 /** @deprecated Use CSSdfEditList. */
 export { CSSdfEditList as EditList };
+
+/** @deprecated Use ISdfEditWatcher. */
+export type EditWatcher = ISdfEditWatcher;
