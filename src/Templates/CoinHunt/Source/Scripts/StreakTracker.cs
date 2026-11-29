@@ -4,7 +4,7 @@
 //
 // It also talks with TypeScript through Source/Contracts/CoinHunt.contract: it is IStreaks for GameRules (which asks
 // for the best streak), and it asks GameRules - the TypeScript component on the same entity - how many coins are left
-// (IRound, through [FromTypeScript]). Its wording comes from the game's C# installer (StreakWording, [Inject]).
+// (IRound, through [FromTypeScript]). Its wording comes from the game's C# installer (CSStreakWording, [Inject]).
 
 using CSEngine;
 using CSEngine.Bridge;
@@ -13,30 +13,32 @@ using CSEngine.DI;
 namespace TemplateProject;
 
 /// <summary>What "Coin.Collected" carries (published by the TypeScript Coin).</summary>
-public sealed record CoinCollected( string Coin );
+public sealed record FCoinCollected( string Coin );
 
 /// <summary>What "Coin.Streak" carries.</summary>
-public sealed record CoinStreak( int Count );
+public sealed record FCoinStreak( int Count );
 
-/// <summary>How a streak is announced: a C# service, bound by <see cref="CoinHuntInstaller"/>.</summary>
+/// <summary>How a streak is announced: a C# service, bound by <see cref="CSCoinHuntInstaller"/>.</summary>
 public interface IStreakWording
 {
 	string Announce( int streak, int coinsLeft );
 }
 
-public sealed class StreakWording : IStreakWording
+public sealed class CSStreakWording : IStreakWording
 {
 	public string Announce( int streak, int coinsLeft ) =>
 		coinsLeft > 0 ? $"Streak x{streak}! {coinsLeft} to go" : $"Streak x{streak}!";
 }
 
 /// <summary>The game's C# installer: the engine finds it in the game's assembly and installs it.</summary>
-public sealed class CoinHuntInstaller : Installer
+public sealed class CSCoinHuntInstaller : Installer
 {
-	public override void InstallBindings( ContainerBuilder builder ) => builder.Bind<IStreakWording>().To<StreakWording>().AsSingle();
+	public override void InstallBindings( ContainerBuilder builder ) => builder.Bind<IStreakWording>().To<CSStreakWording>().AsSingle();
 }
 
-public sealed class StreakTracker : Component, IStreaks
+[ScriptAlias( "StreakTracker" )]
+[ScriptAlias( "TemplateProject.StreakTracker" )]
+public sealed class CStreakTracker : Component, IStreaks
 {
 	public double StreakSeconds = 3;
 
@@ -54,9 +56,9 @@ public sealed class StreakTracker : Component, IStreaks
 	/// <summary>IStreaks, for TypeScript: the longest streak so far.</summary>
 	public int Best() => _best;
 
-	public override void Start() => Engine.Stream.Subscribe<CoinCollected>( "Coin.Collected", OnCoinInternal );
+	public override void Start() => Engine.Stream.Subscribe<FCoinCollected>( "Coin.Collected", OnCoinInternal );
 
-	private void OnCoinInternal( CoinCollected coin )
+	private void OnCoinInternal( FCoinCollected coin )
 	{
 		double now = Engine.Time.Elapsed;
 		_streak = now - _last <= StreakSeconds ? _streak + 1 : 1;
@@ -65,7 +67,7 @@ public sealed class StreakTracker : Component, IStreaks
 		if ( _streak >= 2 )
 		{
 			Engine.Ui.Toast( _wording.Announce( _streak, _round.CoinsLeft() ) );
-			Engine.Stream.Publish( "Coin.Streak", new CoinStreak( _streak ) );
+			Engine.Stream.Publish( "Coin.Streak", new FCoinStreak( _streak ) );
 		}
 	}
 }

@@ -37,9 +37,12 @@ export { ECoinHuntState as CoinHuntState };
 const HudId = "CoinHuntHud";
 
 /** What a coin publishes when the player picks it up (on "Coin.Collected"). */
-export interface CoinCollected {
+export interface FCoinCollected {
 	Coin: string;
 }
+
+/** @deprecated Use FCoinCollected. */
+export type { FCoinCollected as CoinCollected };
 
 /**
  * The referee: counts coins, runs the clock, decides win/lose, restarts on R.
@@ -47,8 +50,8 @@ export interface CoinCollected {
  * listens. Everything it uses of the engine comes by contract (@Inject).
  *
  * It talks with C# through Source/Contracts/CoinHunt.contract: it is the
- * round (IRound) the C# StreakTracker on its entity asks, and it asks that
- * StreakTracker for the best streak (IStreaks) when the round is won.
+ * round (IRound) the C# CStreakTracker on its entity asks, and it asks that
+ * CStreakTracker for the best streak (IStreaks) when the round is won.
  */
 @Implements( IRound )
 export class GameRules extends Component implements IRound {
@@ -68,7 +71,7 @@ export class GameRules extends Component implements IRound {
 
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
 
-	// the C# StreakTracker on this entity
+	// the C# CStreakTracker on this entity
 	@FromCSharp( IStreaks ) private readonly _streaks!: IStreaks;
 
 	private _collected: CSSubscription | null = null;
@@ -101,7 +104,7 @@ export class GameRules extends Component implements IRound {
 		// Start runs after EVERY entity's Awake, so all coins already exist
 		// here (Awake would be too early to count them).
 		this.Total = this._world.FindByTag( this.CoinTag ).length;
-		this._collected = this._stream.Subscribe<CoinCollected>(
+		this._collected = this._stream.Subscribe<FCoinCollected>(
 			"Coin.Collected",
 			() => this.Collect(),
 		);
@@ -164,7 +167,7 @@ export class GameRules extends Component implements IRound {
 		return this.TimeLeft;
 	}
 
-	/** Asks C# (the StreakTracker) for the round's best streak. */
+	/** Asks C# (the CStreakTracker) for the round's best streak. */
 	private ToastBestStreakInternal(): void {
 		try {
 			const best = this._streaks.Best();
@@ -260,7 +263,7 @@ export class GameRules extends Component implements IRound {
 /**
  * A pickup: a sensor volume that vanishes when the player touches it. It
  * doesn't know the rules: it says "Coin.Collected" on the CSDataStream (the
- * GameRules count it, the C# StreakTracker counts streaks).
+ * GameRules count it, the C# CStreakTracker counts streaks).
  */
 export class Coin extends TriggerArea {
 	@Inject( IDataStream ) private readonly _stream!: IDataStream;
@@ -272,7 +275,7 @@ export class Coin extends TriggerArea {
 			return;
 		}
 
-		this._stream.Publish<CoinCollected>(
+		this._stream.Publish<FCoinCollected>(
 			"Coin.Collected",
 			{ Coin: this.Entity.Name },
 		);

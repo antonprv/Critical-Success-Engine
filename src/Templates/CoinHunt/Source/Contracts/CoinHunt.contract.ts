@@ -4,7 +4,7 @@
 import { Contract } from "@cse/di";
 import { RegisterContract } from "@cse/scripting";
 
-/** The round, kept by GameRules (TypeScript). StreakTracker reaches it with [FromTypeScript]. */
+/** The round, kept by GameRules (TypeScript). CStreakTracker reaches it with [FromTypeScript]. */
 export interface IRound {
 	/** Coins still to find. */
 	CoinsLeft(): number;
@@ -57,7 +57,7 @@ RegisterContract( IRound, {
 	},
 } );
 
-/** The streaks, counted by StreakTracker (C#). GameRules reaches them with @FromCSharp. */
+/** The streaks, counted by CStreakTracker (C#). GameRules reaches them with @FromCSharp. */
 export interface IStreaks {
 	/** The longest streak of this round. */
 	Best(): number;

@@ -201,7 +201,31 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
-		public void StreakTrackerCountsCoinsPickedUpCloseTogether()
+		public void CoinHuntUsesCanonicalManagedNamesAndSingletonWording()
+		{
+			CSScriptHost host = NewHostInternal();
+			Type? canonical = host.Registry.Find( "CStreakTracker" );
+			Assert.NotNull( canonical );
+			Assert.Equal( "CStreakTracker", canonical!.Name );
+			Assert.Same( canonical, host.Registry.Find( "TemplateProject.CStreakTracker" ) );
+			Assert.Same( canonical, host.Registry.Find( "StreakTracker" ) );
+			Assert.Same( canonical, host.Registry.Find( "TemplateProject.StreakTracker" ) );
+			Assert.True( typeof( IStreaks ).IsAssignableFrom( canonical ) );
+			Assembly assembly = typeof( CBallWatcher ).Assembly;
+			Assert.NotNull( assembly.GetType( "TemplateProject.FCoinCollected" ) );
+			Assert.NotNull( assembly.GetType( "TemplateProject.FCoinStreak" ) );
+			Assert.Single( host.Registry.Installers(), installer => installer.GetType().FullName == "TemplateProject.CSCoinHuntInstaller" );
+			IStreakWording wording = host.Container.Resolve<IStreakWording>();
+			Assert.Equal( "CSStreakWording", wording.GetType().Name );
+			Assert.Same( wording, host.Container.Resolve<IStreakWording>() );
+		}
+
+		[Theory]
+		[InlineData( "StreakTracker" )]
+		[InlineData( "TemplateProject.StreakTracker" )]
+		[InlineData( "CStreakTracker" )]
+		[InlineData( "TemplateProject.CStreakTracker" )]
+		public void StreakTrackerCountsCoinsPickedUpCloseTogether( string className )
 		{
 			CSScriptHost host = NewHostInternal();
 			TypeScript ts = new();
@@ -212,7 +236,7 @@ namespace CSEngine.Scripting.Tests
 			CSScriptBridge.Connect( host.Bridge, typeScript );
 			List<Dictionary<string, object?>> streaks = new();
 			ts.Stream.Subscribe<Dictionary<string, object?>>( "Coin.Streak", streaks.Add );
-			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Game", "StreakTracker", null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
+			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter().Create( 1, 5, "Game", className, null ).Lifecycle( 1, Lifecycle.Start ) ) ) );
 			ts.Receive( RunInternal( host, ts.Send( new CSScriptCommandWriter() ) ) );
 
 			List<string> toasts = new();
@@ -224,7 +248,7 @@ namespace CSEngine.Scripting.Tests
 				ts.Receive( results );
 				toasts.AddRange( results.Toasts );
 			}
-			// the wording is the installer's StreakWording; the coins left come from TypeScript
+			// the wording is the installer's CSStreakWording; the coins left come from TypeScript
 			Assert.Equal( new[] { "Streak x2! 3 to go", "Streak x3! 2 to go", "Streak x2!" }, toasts );
 			Assert.Equal( new[] { 2.0, 3.0, 2.0 }, streaks.Select( s => (double)s[ "Count" ]! ) );
 			// TypeScript asking the C# component for the best streak (@FromCSharp in GameRules)
