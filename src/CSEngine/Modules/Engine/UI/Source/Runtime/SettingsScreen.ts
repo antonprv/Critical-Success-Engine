@@ -9,15 +9,15 @@ import type { IUiChannels } from "./GameUi";
 
 export { EngineSettingsId } from "./EngineScreens";
 
-type SettingValue = boolean | number | string;
+type FSettingValue = boolean | number | string;
 
 /** A setting as the game describes it (the engine's SettingDefinition). */
-interface Setting {
+interface FSettingsScreenDefinition {
 	Key: string;
 	Label: string;
 	Category: string;
 	Kind: "Toggle" | "Number" | "Choice";
-	Default: SettingValue;
+	Default: FSettingValue;
 	Min?: number;
 	Max?: number;
 	Step?: number;
@@ -35,18 +35,18 @@ const Decimals = (step = 1): number => (String(step).split(".")[1] ?? "").length
  * SettingsStorage) - this screen only shows them.
  */
 export class CSSettingsScreen {
-	private _settings: Setting[] = [];
-	private _values: Record<string, SettingValue> = {};
+	private _settings: FSettingsScreenDefinition[] = [];
+	private _values: Record<string, FSettingValue> = {};
 	private _picked = -1;
 	private readonly _off: () => void;
 
 	public constructor(private readonly _manager: CSUiManager, private readonly _channels: IUiChannels, private readonly _openControls: () => void = () => undefined) {
-		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }));
+		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as { op: string; definitions: FSettingsScreenDefinition[]; values: Record<string, FSettingValue>; }));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineSettingsId) this.WireInternal(document); });
 	}
 
 	/** The values as last told by the game (and changed here). */
-	public get Values(): Record<string, SettingValue> { return this._values; }
+	public get Values(): Record<string, FSettingValue> { return this._values; }
 
 	public Open(): void {
 		void this._manager.Show(EngineSettingsId).then(() => this.DrawInternal());
@@ -56,7 +56,7 @@ export class CSSettingsScreen {
 		this._off();
 	}
 
-	private ReceiveInternal(message: { op: string; definitions: Setting[]; values: Record<string, SettingValue>; }): void {
+	private ReceiveInternal(message: { op: string; definitions: FSettingsScreenDefinition[]; values: Record<string, FSettingValue>; }): void {
 		if (message.op !== "definitions") return;
 		this._settings = message.definitions;
 		this._values = { ...message.values };
@@ -80,7 +80,7 @@ export class CSSettingsScreen {
 		this.DrawInternal();
 	}
 
-	private NextInternal(setting: Setting, value: SettingValue, direction: 1 | -1): SettingValue {
+	private NextInternal(setting: FSettingsScreenDefinition, value: FSettingValue, direction: 1 | -1): FSettingValue {
 		switch (setting.Kind) {
 			case "Toggle":
 				return !value;
@@ -96,7 +96,7 @@ export class CSSettingsScreen {
 		}
 	}
 
-	private TextInternal(setting: Setting): string {
+	private TextInternal(setting: FSettingsScreenDefinition): string {
 		const value = this._values[setting.Key] ?? setting.Default;
 		const shown = setting.Kind === "Toggle" ? (value ? "On" : "Off")
 			: setting.Kind === "Number" ? Number(value).toFixed(Decimals(setting.Step)) : String(value);

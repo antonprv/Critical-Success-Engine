@@ -16,10 +16,10 @@ export interface ITouchPage {
 	SetTouchMode(enabled: boolean): void;
 }
 
-type TouchAction = { Name: string; Label: string; Touch: string; };
-type Snapshot = { op: string; activeMap: string | null; touchLayout?: Layout; maps: { Name: string; Actions: TouchAction[]; }[]; };
+type FTouchAction = { Name: string; Label: string; Touch: string; };
+type FTouchBindingsSnapshot = { op: string; activeMap: string | null; touchLayout?: FTouchControlLayout; maps: { Name: string; Actions: FTouchAction[]; }[]; };
 /** Where each control's middle is, as shares of the screen, by its key ("MoveStick", "LookStick", "Button:Jump", "Pause"). */
-type Layout = Record<string, { X: number; Y: number; }>;
+type FTouchControlLayout = Record<string, { X: number; Y: number; }>;
 
 const Round = (value: number): number => FMath.Round(value * 1000) / 1000;
 const Clamp = (value: number): number => Round(FMath.Min(1, FMath.Max(0, value)));
@@ -50,15 +50,15 @@ export class CSTouchControls {
 		/** The key of the control being dragged. */
 		Dragging: null as string | null,
 		/** The player's layout for the game's input manifest (from the game), and the one being arranged. */
-		Saved: {} as Layout,
-		Draft: null as Layout | null,
+		Saved: {} as FTouchControlLayout,
+		Draft: null as FTouchControlLayout | null,
 	});
 	/**
 	 * The UI document the controls' places come from (EngineTouch: MoveStick, LookStick, Pause, Button1..8): a
 	 * project edits it in the UI Designer; arranging (Done) writes the new places into it.
 	 */
 	public Document: FUiLayout | null = null;
-	private _documentPlaces: Layout = {};
+	private _documentPlaces: FTouchControlLayout = {};
 	public readonly PauseButton = new CSGameButtonController({ Label: "II" });
 	public readonly DoneButton = new CSButtonController({ Label: "Done", IsDefault: true });
 	public readonly ResetButton = new CSButtonController({ Label: "Reset" });
@@ -76,7 +76,7 @@ export class CSTouchControls {
 			_page.SetTouchMode(on);
 		}));
 		this._stops.push(_channels.On("input", (payload) => {
-			if ((payload as Snapshot).op === "bindings") this.BuildInternal(payload as Snapshot);
+			if ((payload as FTouchBindingsSnapshot).op === "bindings") this.BuildInternal(payload as FTouchBindingsSnapshot);
 		}));
 		this._stops.push(watch(() => this.State.Arranging || (this.State.Enabled && !_page.State.menu.visible && !_page.State.loading.visible), (visible) => {
 			this.State.Visible = visible;
@@ -155,7 +155,7 @@ export class CSTouchControls {
 	private DefaultPositionInternal(key: string): { X: number; Y: number; } {
 		const placed = this._documentPlaces[this.SlotInternal(key)];
 		if (placed) return placed;
-		const defaults: Layout = { MoveStick: { X: 0.14, Y: 0.78 }, LookStick: { X: 0.86, Y: 0.78 }, Pause: { X: 0.95, Y: 0.08 } };
+		const defaults: FTouchControlLayout = { MoveStick: { X: 0.14, Y: 0.78 }, LookStick: { X: 0.86, Y: 0.78 }, Pause: { X: 0.95, Y: 0.08 } };
 		if (defaults[key]) return defaults[key];
 		const index = this.State.Buttons.findIndex((button) => `Button:${button.Action}` === key);
 		if (index < 0) return { X: 0.5, Y: 0.5 };
@@ -170,7 +170,7 @@ export class CSTouchControls {
 		for (const stop of this._stops.splice(0)) stop();
 	}
 
-	private BuildInternal(snapshot: Snapshot): void {
+	private BuildInternal(snapshot: FTouchBindingsSnapshot): void {
 		const actions = snapshot.maps.find((map) => map.Name === snapshot.activeMap)?.Actions ?? [];
 		this.State.Saved = snapshot.touchLayout ?? {};
 		const of = (kind: string) => actions.filter((action) => action.Touch === kind);
@@ -179,7 +179,7 @@ export class CSTouchControls {
 		this.State.Buttons = of("Button").map((action) => ({ Action: action.Name, Controller: this.ButtonInternal(action) }));
 	}
 
-	private StickInternal(actions: TouchAction[]): CSJoystickController | null {
+	private StickInternal(actions: FTouchAction[]): CSJoystickController | null {
 		if (actions.length === 0) return null;
 		const stick = new CSJoystickController();
 		stick.Events.On("move", (x, y) => {
@@ -188,7 +188,7 @@ export class CSTouchControls {
 		return stick;
 	}
 
-	private ButtonInternal(action: TouchAction): CSGameButtonController {
+	private ButtonInternal(action: FTouchAction): CSGameButtonController {
 		const button = new CSGameButtonController({ Label: action.Label });
 		button.Events.On("press", () => this.TouchInternal(action.Name, 1));
 		button.Events.On("release", () => this.TouchInternal(action.Name, 0));

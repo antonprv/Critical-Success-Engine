@@ -59,7 +59,7 @@ export type FWindowEvents = {
 	chrome: [preview: string, size: number];
 };
 
-interface Bounds { X: number; Y: number; Width: number; Height: number; }
+interface FWindowBounds { X: number; Y: number; Width: number; Height: number; }
 
 /** A top-level window: title bar buttons, moving by the title bar, resizing by the borders, closing with a veto. */
 export class CSWindowController extends CSControlBase<FWindowEvents> {
@@ -84,10 +84,10 @@ export class CSWindowController extends CSControlBase<FWindowEvents> {
 	private _state = EWindowState.Normal;
 	private _active = false;
 	private _closed = false;
-	private _normalBounds: Bounds | null = null;
+	private _normalBounds: FWindowBounds | null = null;
 	private _stateBeforeMinimize = EWindowState.Normal;
 	private _drag: { OffsetX: number; OffsetY: number; } | null = null;
-	private _resize: { Edge: EResizeEdge; StartX: number; StartY: number; Start: Bounds; } | null = null;
+	private _resize: { Edge: EResizeEdge; StartX: number; StartY: number; Start: FWindowBounds; } | null = null;
 
 	public constructor(options: FWindowOptions = {}) {
 		super(options);
@@ -118,7 +118,7 @@ export class CSWindowController extends CSControlBase<FWindowEvents> {
 	/** The border under the pointer, or null when the window is not being resized. */
 	public get ResizeEdge(): EResizeEdge | null { return this._resize?.Edge ?? null; }
 	/** Bounds at the moment the border drag started. */
-	public get ResizeStart(): Bounds | null {
+	public get ResizeStart(): FWindowBounds | null {
 		const start = this._resize?.Start;
 		return start ? { X: start.X, Y: start.Y, Width: start.Width, Height: start.Height } : null;
 	}
@@ -141,7 +141,7 @@ export class CSWindowController extends CSControlBase<FWindowEvents> {
 		this.EmitProtected("resize", w, h);
 	}
 
-	private SetBoundsInternal(bounds: Bounds): void {
+	private SetBoundsInternal(bounds: FWindowBounds): void {
 		this.MoveTo(bounds.X, bounds.Y);
 		this.SetSize(bounds.Width, bounds.Height);
 	}

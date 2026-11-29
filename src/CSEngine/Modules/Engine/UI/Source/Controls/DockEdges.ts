@@ -10,13 +10,13 @@ const Seam = 8;
 const Horizontal = true;
 const Vertical = false;
 
-function Pos(box: Box, horizontal: boolean): number { return horizontal ? box.x : box.y; }
-function Size(box: Box, horizontal: boolean): number { return horizontal ? box.w : box.h; }
-function Cross(box: Box, horizontal: boolean): number { return horizontal ? box.y : box.x; }
-function CrossSize(box: Box, horizontal: boolean): number { return horizontal ? box.h : box.w; }
+function Pos(box: FDockWindowBox, horizontal: boolean): number { return horizontal ? box.x : box.y; }
+function Size(box: FDockWindowBox, horizontal: boolean): number { return horizontal ? box.w : box.h; }
+function Cross(box: FDockWindowBox, horizontal: boolean): number { return horizontal ? box.y : box.x; }
+function CrossSize(box: FDockWindowBox, horizontal: boolean): number { return horizontal ? box.h : box.w; }
 function Min(window: CSWindowController, horizontal: boolean): number { return horizontal ? window.MinWidth : window.MinHeight; }
 
-function LiveBox(window: CSWindowController): Box {
+function LiveBox(window: CSWindowController): FDockWindowBox {
 	return { window, x: window.X, y: window.Y, w: window.Width, h: window.Height };
 }
 
@@ -26,11 +26,11 @@ function Place(window: CSWindowController, horizontal: boolean, pos: number, siz
 	window.SetSize(window.Width, size);
 }
 
-function Overlap(horizontal: boolean, a: Box, b: Box): number {
+function Overlap(horizontal: boolean, a: FDockWindowBox, b: FDockWindowBox): number {
 	return Math.min(Cross(a, horizontal) + CrossSize(a, horizontal), Cross(b, horizontal) + CrossSize(b, horizontal)) - Math.max(Cross(a, horizontal), Cross(b, horizontal));
 }
 
-interface Box {
+interface FDockWindowBox {
 	window: CSWindowController;
 	x: number;
 	y: number;
@@ -39,13 +39,13 @@ interface Box {
 }
 
 /** Positions at the first sample of a drag. Later samples must not look the neighbours up again: they have already moved. */
-const gestures = new WeakMap<CSWindowController, { key: string; boxes: Box[]; }>();
+const gestures = new WeakMap<CSWindowController, { key: string; boxes: FDockWindowBox[]; }>();
 
 function Live(windows: readonly CSWindowController[]): CSWindowController[] {
 	return windows.filter((window) => window.Visible && !window.Closed && window.State === EWindowState.Normal);
 }
 
-function Remember(windows: readonly CSWindowController[], dragged: CSWindowController, start: { X: number; Y: number; Width: number; Height: number; }): Box[] {
+function Remember(windows: readonly CSWindowController[], dragged: CSWindowController, start: { X: number; Y: number; Width: number; Height: number; }): FDockWindowBox[] {
 	const key = `${start.X}|${start.Y}|${start.Width}|${start.Height}`;
 	const known = gestures.get(dragged);
 	if (known?.key === key) return known.boxes;
@@ -71,7 +71,7 @@ export function CoupleDockEdges(windows: readonly CSWindowController[], dragged:
 }
 
 /** The far edge (right or bottom) moved. Neighbours that began on that seam keep their far side. */
-function ShareFar(boxes: readonly Box[], dragged: CSWindowController, horizontal: boolean, oldSeam: number): void {
+function ShareFar(boxes: readonly FDockWindowBox[], dragged: CSWindowController, horizontal: boolean, oldSeam: number): void {
 	const neighbors = Neighbors(boxes, dragged, horizontal, (box) => Math.abs(Pos(box, horizontal) - oldSeam) <= Seam);
 	if (neighbors.length === 0) return;
 	const now = LiveBox(dragged);
@@ -88,7 +88,7 @@ function ShareFar(boxes: readonly Box[], dragged: CSWindowController, horizontal
 }
 
 /** The near edge (left or top) moved. Neighbours that ended on that seam keep their near side. */
-function ShareNear(boxes: readonly Box[], dragged: CSWindowController, horizontal: boolean, oldSeam: number): void {
+function ShareNear(boxes: readonly FDockWindowBox[], dragged: CSWindowController, horizontal: boolean, oldSeam: number): void {
 	const neighbors = Neighbors(boxes, dragged, horizontal, (box) => Math.abs(Pos(box, horizontal) + Size(box, horizontal) - oldSeam) <= Seam);
 	if (neighbors.length === 0) return;
 	const now = LiveBox(dragged);
@@ -102,7 +102,7 @@ function ShareNear(boxes: readonly Box[], dragged: CSWindowController, horizonta
 	for (const box of neighbors) Place(box.window, horizontal, Pos(box, horizontal), seam - Pos(box, horizontal));
 }
 
-function Neighbors(boxes: readonly Box[], dragged: CSWindowController, horizontal: boolean, onSeam: (box: Box) => boolean): Box[] {
+function Neighbors(boxes: readonly FDockWindowBox[], dragged: CSWindowController, horizontal: boolean, onSeam: (box: FDockWindowBox) => boolean): FDockWindowBox[] {
 	const mine = boxes.find((box) => box.window === dragged);
 	return boxes.filter((box) => box !== mine && onSeam(box) && mine !== undefined && Overlap(horizontal, mine, box) >= Seam);
 }

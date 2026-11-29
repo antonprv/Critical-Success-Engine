@@ -10,11 +10,11 @@ import type { IUiChannels } from "./GameUi";
 
 export { EngineControlsId } from "./EngineScreens";
 
-type Slot = "KeyboardPrimary" | "KeyboardSecondary" | "Gamepad";
-type Binding = { Keyboard: [string, string]; Gamepad: string; };
-type Row = { Map: string; Name: string; Label: string; Category: string; Binding: Binding; };
-type FromGame =
-	| { op: "bindings"; maps: { Name: string; Actions: Omit<Row, "Map">[]; }[]; }
+type FControlBindingSlot = "KeyboardPrimary" | "KeyboardSecondary" | "Gamepad";
+type FControlBinding = { Keyboard: [string, string]; Gamepad: string; };
+type FControlBindingRow = { Map: string; Name: string; Label: string; Category: string; Binding: FControlBinding; };
+type FControlsGameMessage =
+	| { op: "bindings"; maps: { Name: string; Actions: Omit<FControlBindingRow, "Map">[]; }[]; }
 	| { op: "error"; message: string; };
 
 /** Where the screen hears the player while it waits for a binding (the browser's window and gamepads by default). */
@@ -42,7 +42,7 @@ const BrowserInput = (): IControlsInput => ({
  * and keeps it (its SettingsStorage); this screen only shows and asks.
  */
 export class CSControlsScreen {
-	private _rows: Row[] = [];
+	private _rows: FControlBindingRow[] = [];
 	private _picked = -1;
 	private _stopListening: (() => void) | null = null;
 	private readonly _off: () => void;
@@ -54,7 +54,7 @@ export class CSControlsScreen {
 		private readonly _input: IControlsInput = BrowserInput(),
 		private readonly _arrange: () => void = () => undefined,
 	) {
-		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as FromGame));
+		this._off = _channels.On(Channel, (payload) => this.ReceiveInternal(payload as FControlsGameMessage));
 		_manager.Events.On("shown", (id, document) => { if (id === EngineControlsId) this.WireInternal(document); });
 	}
 
@@ -67,7 +67,7 @@ export class CSControlsScreen {
 		this.StopListeningInternal();
 	}
 
-	private ReceiveInternal(message: FromGame): void {
+	private ReceiveInternal(message: FControlsGameMessage): void {
 		if (message.op === "error") this.HintInternal(message.message);
 		if (message.op !== "bindings") return;
 		this._rows = message.maps.flatMap((map) => map.Actions.map((action) => ({ ...action, Map: map.Name })));
@@ -88,7 +88,7 @@ export class CSControlsScreen {
 	}
 
 	/** Waits for the next key or mouse button (keyboard slots) or gamepad button or stick (the gamepad slot). */
-	private ListenInternal(slot: Slot): void {
+	private ListenInternal(slot: FControlBindingSlot): void {
 		const row = this._rows[this._picked];
 		if (!row) return;
 		this.StopListeningInternal();

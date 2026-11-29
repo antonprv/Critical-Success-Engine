@@ -22,12 +22,12 @@ export const AnchorModes: readonly EAnchorMode[] = [EAnchorMode.Start, EAnchorMo
 
 export interface FRect { Left: number; Top: number; Width: number; Height: number; }
 
-type Axis = { mode: EAnchorMode; offset: number; size: number; far: number | undefined; };
+type FAnchorAxis = { mode: EAnchorMode; offset: number; size: number; far: number | undefined; };
 
-const AxisX = (node: FLayoutNode): Axis => ({ mode: node.AnchorX ?? EAnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
-const AxisY = (node: FLayoutNode): Axis => ({ mode: node.AnchorY ?? EAnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
+const AxisX = (node: FLayoutNode): FAnchorAxis => ({ mode: node.AnchorX ?? EAnchorMode.Start, offset: node.X, size: node.Width, far: node.Right });
+const AxisY = (node: FLayoutNode): FAnchorAxis => ({ mode: node.AnchorY ?? EAnchorMode.Start, offset: node.Y, size: node.Height, far: node.Bottom });
 
-function AxisStyle(axis: Axis, near: string, far: string, size: string): Record<string, string> {
+function AxisStyle(axis: FAnchorAxis, near: string, far: string, size: string): Record<string, string> {
 	switch (axis.mode) {
 		case EAnchorMode.End: return { [far]: `${axis.offset}px`, [size]: `${axis.size}px` };
 		case EAnchorMode.Center: return { [near]: `calc(50% + ${axis.offset - axis.size / 2}px)`, [size]: `${axis.size}px` };
@@ -42,7 +42,7 @@ export function NodeStyle(node: FLayoutNode): Record<string, string> {
 }
 
 /** [start, size] of a widget on one axis inside a parent of the given length. */
-function Resolve(axis: Axis, parent: number): [number, number] {
+function Resolve(axis: FAnchorAxis, parent: number): [number, number] {
 	switch (axis.mode) {
 		case EAnchorMode.End: return [parent - axis.offset - axis.size, axis.size];
 		case EAnchorMode.Center: return [parent / 2 + axis.offset - axis.size / 2, axis.size];
