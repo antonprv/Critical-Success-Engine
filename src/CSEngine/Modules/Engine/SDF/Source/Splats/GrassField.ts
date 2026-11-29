@@ -63,7 +63,7 @@ export interface GroundSample {
  * grass stamps (Press) and that recovers over time (Recover). SdfGrassLayer
  * draws it.
  */
-export class GrassField {
+export class CSSdfGrassField {
 	public readonly Density: number;
 
 	public readonly Height: number;
@@ -107,6 +107,7 @@ export class GrassField {
 	public readonly Ground: Float32Array;
 
 	private readonly _seed: number;
+
 	private _blender = false;
 
 	public constructor( options: SdfGrassOptions ) {
@@ -130,7 +131,7 @@ export class GrassField {
 
 	/** Blades standing now. */
 	public get Count(): number {
-		return this.Blades.length / GrassField.Stride;
+		return this.Blades.length / CSSdfGrassField.Stride;
 	}
 
 	/**
@@ -373,3 +374,6 @@ function Hash( i: number, j: number, seed: number ): number {
 	h = Math.imul( h ^ ( h >>> 13 ), 0xc2b2ae35 );
 	return ( ( h ^ ( h >>> 16 ) ) >>> 0 ) / 4294967296;
 }
+
+/** @deprecated Use CSSdfGrassField. */
+export { CSSdfGrassField as GrassField };

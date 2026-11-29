@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
+import * as PublicApi from "../Source/Index";
+import * as DirectApi from "../Source/Splats/GrassField";
 import {
 	CreateAabb,
 	DenseSdfGrid,
@@ -39,6 +41,35 @@ const Options = {
 };
 
 describe( "GrassField", () => {
+	it(
+		"keeps the canonical grass simulation and legacy constructor identical",
+		() => {
+			const canonical = Reflect.get( PublicApi, "CSSdfGrassField" );
+
+			expect( GrassField.name ).toBe( "CSSdfGrassField" );
+			expect( canonical ).toBe( GrassField );
+			expect( Reflect.get( DirectApi, "CSSdfGrassField" ) )
+				.toBe( canonical );
+			expect( DirectApi.GrassField ).toBe( canonical );
+			expect( GrassField.Stride ).toBe( 10 );
+			const grid = Ground();
+			const field = new GrassField( Options );
+			const other = new canonical( Options );
+
+			expect( other.Scatter( grid ) ).toBe( field.Scatter( grid ) );
+			expect( other.Blades ).toEqual( field.Blades );
+			field.Press( 0, 0.3, 0, 0.3 );
+			other.Press( 0, 0.3, 0, 0.3 );
+			field.Recover( 0.5 );
+			other.Recover( 0.5 );
+			const bytes = new Uint8Array( field.Texels ** 2 * 4 );
+			const otherBytes = bytes.slice();
+
+			field.Encode( bytes );
+			other.Encode( otherBytes );
+			expect( otherBytes ).toEqual( bytes );
+		},
+	);
 	it( "grows and tramples grass on the XY plane of a Blender volume", () => {
 		const legacy = Ground();
 		const volume = ReorientVolume( legacy, "blender" );
@@ -54,7 +85,9 @@ describe( "GrassField", () => {
 				&& Math.abs( field.Blades[at + 1]! + 2 ) < 0.7 ).toBe( false );
 		}
 		field.Press( -1, -1, 0.1, 0.6 );
-		expect( field.Trample.some( ( value, at ) => at % 3 === 2 && value > 0 ) ).toBe( true );
+		expect(
+			field.Trample.some( ( value, at ) => at % 3 === 2 && value > 0 ),
+		).toBe( true );
 		const trample = field.Trample.slice();
 		field.Press( -1, -1, 10, 0.6 );
 		expect( field.Trample ).toEqual( trample );
