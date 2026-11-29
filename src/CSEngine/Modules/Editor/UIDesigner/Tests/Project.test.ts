@@ -322,6 +322,25 @@ describe("the designer's page", () => {
 		delete window.cse;
 	});
 
+	it("rejects the production browser instead of starting an example project", async () => {
+		delete window.cse;
+		document.body.innerHTML = "";
+		vi.stubEnv("DEV", false);
+		try {
+			const { StartDesigner } = await import("../Source/Main");
+			const element = document.createElement("div");
+			await StartDesigner(element, { search: "", assign: vi.fn() });
+			expect(element.querySelector(".win-designer")).toBeNull();
+			expect(element.querySelector('[role="alert"]')?.textContent).toContain("desktop Electron");
+			const { api } = MemoryProject();
+			window.cse = { designer: api };
+			const native = document.createElement("div");
+			await StartDesigner(native, { search: "", assign: vi.fn() });
+			await settle();
+			expect(native.textContent).toContain("No projects yet");
+		} finally { delete window.cse; vi.unstubAllEnvs(); }
+	});
+
 	it("a page without the #designer element starts nothing by itself", async () => {
 		document.body.innerHTML = "";
 		vi.resetModules();

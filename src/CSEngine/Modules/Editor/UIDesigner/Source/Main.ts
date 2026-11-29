@@ -16,12 +16,19 @@ import WinProjectChooser from "./WinProjectChooser.vue";
 
 /**
  * The designer's page. In the desktop app (its preload gives window.cse): on the project given as ?project=, or asking
- * which project the UI is for. In a plain browser: on the examples.
+ * which project the UI is for. Examples in a browser are internal dev/test only.
  */
 export async function StartDesigner(mount: HTMLElement, location: Pick<Location, "search" | "assign"> = window.location): Promise<void> {
 	const api = window.cse?.designer;
 	if (!api) {
-		// A plain browser: the example, and its code in memory (the class its node graph makes, and a game file).
+		if (!import.meta.env.DEV) {
+			const message = document.createElement("p");
+			message.setAttribute("role", "alert");
+			message.textContent = "UI Designer requires its desktop Electron host.";
+			mount.replaceChildren(message);
+			return;
+		}
+		// Internal dev/test preview: the example and its code in memory.
 		const layout = ParseLayout(LoginDialog);
 		const code = new CSCodeSession(new CSMemoryCodeHost({
 			[`Source/UI/${GraphClassName(layout)}.ts`]: GenerateGraphScript(layout),

@@ -7,7 +7,7 @@ import type { IProjectFilesApi } from "@cse/solution";
  * What a program's window may ask of its main process (the preload puts it on window.cseProgram): the command line,
  * the system's open and save dialogs, the files they picked, the window's title, quitting. A page never gets the file
  * system itself: only the files the user picked in a dialog (or that the program was started with) can be read and
- * written. In a plain browser (the dev server without Electron) CSBrowserNative stands in.
+ * written. Only in internal development and tests without Electron does CSBrowserNative stand in.
  */
 
 export interface FFileFilter {
@@ -70,7 +70,7 @@ declare global {
 
 /**
  * The browser's stand-in: no command line, dialogs that pick nothing, files kept in memory by name, the tab's title,
- * a close of the tab. Enough to run and see a program's forms in the dev server.
+ * a close of the tab. Internal dev/test adapter, not a supported browser authoring application.
  */
 export class CSBrowserNative implements IProgramNative {
 	private readonly _files = new Map<string, string>();
@@ -125,9 +125,11 @@ const BrowserFolders: IProjectFilesApi = {
 	Watch: () => () => undefined,
 };
 
-/** The window's native side: the desktop app's preload, else the browser's stand-in. */
+/** Production requires Electron preload. Browser stand-ins are internal dev/test only. */
 export function NativeOf(target: Pick<Window, "cseProgram"> = window): IProgramNative {
-	return target.cseProgram ?? new CSBrowserNative();
+	if (target.cseProgram) return target.cseProgram;
+	if (import.meta.env.DEV) return new CSBrowserNative();
+	throw new Error("This program requires its desktop Electron host.");
 }
 
 /** @deprecated Use IProgramNative. */

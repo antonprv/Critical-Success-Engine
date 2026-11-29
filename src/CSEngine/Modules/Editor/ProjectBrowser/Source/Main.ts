@@ -9,8 +9,15 @@ import { CSMemoryProjectsApi, type IProjectsApi } from "./Api";
 import { BrowserId, NewProjectId, CSProjectBrowser } from "./ProjectBrowser";
 import { ThemeChoices, type ThemeChoice } from "./Themes";
 
-/** The project browser's page: in the desktop app its API is the app's (preload); in a plain browser, projects in memory. */
-export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = window.cse?.projects ?? new CSMemoryProjectsApi()): { Browser: CSProjectBrowser; Manager: CSUiManager; } {
+/** Production authoring requires native preload; the in-memory API is for internal development/tests. */
+function ProjectApi(): IProjectsApi {
+	if (window.cse?.projects) return window.cse.projects;
+	if (import.meta.env.DEV) return new CSMemoryProjectsApi();
+	throw new Error("Project Manager requires its desktop Electron host.");
+}
+
+/** Start the authoring window, or an explicitly injected test API. */
+export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = ProjectApi()): { Browser: CSProjectBrowser; Manager: CSUiManager; } {
 	const documents: Record<string, string> = { [BrowserId]: BrowserText, [NewProjectId]: NewProjectText };
 	const manager = new CSUiManager({
 		Manifest: { FileVersion: 1, Documents: Object.keys(documents).map((id) => ({ Id: id, Path: id, Script: "" })) },
@@ -33,4 +40,10 @@ export function StartProjectBrowser(mount: HTMLElement, api: IProjectsApi = wind
 }
 
 const mount = document.getElementById("projects");
-if (mount) StartProjectBrowser(mount);
+if (mount) {
+	try { StartProjectBrowser(mount); }
+	catch (error) {
+		mount.setAttribute("role", "alert");
+		mount.textContent = (error as Error).message;
+	}
+}

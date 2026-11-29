@@ -63,13 +63,13 @@ export function ProgramLook(): Readonly<FProgramTheme> {
  * native side, then main(args). Returns the Vue app (the tests unmount it).
  */
 export async function StartProgram(mount: Element, page: FProgramPage): Promise<App> {
+	chromeNative = page.Native ?? NativeOf();
 	const scripts = new CSUiScriptRegistry();
 	const manager = new CSUiManager({ ...(page.Components ? { Widgets: ProjectWidgets(page.Components, page.ComponentsQuasar) } : {}), Manifest: page.Manifest, Scripts: scripts, Load: async (path) => {
 		const text = page.Documents[path];
 		if (text === undefined) throw new Error(`${path} is not among the program's documents`);
 		return text;
 	} });
-	chromeNative = page.Native ?? NativeOf();
 	SetProgramTheme(page.Theme ?? DefaultProgramTheme);
 	const app = createApp({
 		render: () => {

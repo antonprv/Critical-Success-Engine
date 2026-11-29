@@ -244,6 +244,24 @@ describe("the page", () => {
 		localStorage.clear();
 	});
 
+	it("rejects the production browser page without its native projects API", async () => {
+		delete window.cse;
+		document.body.innerHTML = '<div id="projects"></div>';
+		vi.stubEnv("DEV", false);
+		try {
+			vi.resetModules();
+			const { StartProjectBrowser } = await import("../Source/Main");
+			expect(document.querySelector('[data-ui="ProjectBrowser"]')).toBeNull();
+			expect(document.querySelector('[role="alert"]')?.textContent).toContain("desktop Electron");
+			expect(() => StartProjectBrowser(document.createElement("div"))).toThrow(/desktop Electron/);
+			window.cse = { projects: new MemoryProjectsApi([Project("Native")], Templates) };
+			const native = document.createElement("div");
+			StartProjectBrowser(native);
+			await settle();
+			expect(native.textContent).toContain("Native");
+		} finally { delete window.cse; vi.unstubAllEnvs(); document.body.innerHTML = ""; }
+	});
+
 	it("a page without the #projects element starts nothing by itself", async () => {
 		document.body.innerHTML = "";
 		vi.resetModules();

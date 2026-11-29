@@ -28,12 +28,15 @@ if (!main) throw new Error("The program's Source/Program.ts has no main(args)");
 // Ready (the smoke test asks): main(args) has run.
 const components = import.meta.glob("@cse-project/UIComponents/**/*.vue", { eager: true });
 const namedComponents = Object.fromEntries(Object.entries(components).map(([path, module]) => [path.split("/UIComponents/")[1]!, module]));
-void StartProgram(document.getElementById("program")!, {
+const mount = document.getElementById("program")!;
+void StartProgram(mount, {
 	Components: namedComponents, ComponentsQuasar: __CSE_PROGRAM__.ComponentsQuasar ?? false,
 	Name: __CSE_PROGRAM__.Name, Manifest: manifest, Documents: documents, Main: main,
 	...(__CSE_PROGRAM__.Theme ? { Theme: __CSE_PROGRAM__.Theme } : {}),
 }).then(() => {
 	document.documentElement.dataset["cseReady"] = "1";
 }, (error: Error) => {
+	mount.setAttribute("role", "alert");
+	mount.textContent = error.message;
 	console.error(`The program did not start: ${error.stack ?? error.message}`);
 });

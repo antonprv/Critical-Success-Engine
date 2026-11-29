@@ -192,6 +192,20 @@ describe("the browser's stand-in for the native side", () => {
 		expect(close).toHaveBeenCalled();
 	});
 
+	it("rejects a production browser without preload before starting the program", async () => {
+		vi.stubEnv("DEV", false);
+		try {
+			const preload = Native();
+			expect(NativeOf({ cseProgram: preload })).toBe(preload);
+			expect(() => NativeOf({})).toThrow(/desktop Electron/);
+			const mount = document.createElement("div");
+			const main = vi.fn();
+			await expect(StartProgram(mount, { Name: "Blocked", Manifest: Manifest(), Documents: {}, Main: main })).rejects.toThrow(/desktop Electron/);
+			expect(main).not.toHaveBeenCalled();
+			expect(mount.childElementCount).toBe(0);
+		} finally { vi.unstubAllEnvs(); }
+	});
+
 	it("stands in only when the desktop app's preload isn't there", () => {
 		const preload = Native();
 		expect(NativeOf({ cseProgram: preload })).toBe(preload);
