@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { RotationFromY } from "./SdfSplat";
-import { ALL_LAYERS, ESdfOp, ESdfShape, type SdfEditInit } from "./SdfEdit";
+import { ALL_LAYERS, ESdfOp, ESdfShape, type FSdfEditInit } from "./SdfEdit";
 
 type Point = readonly [ number, number, number ];
 
@@ -12,7 +12,7 @@ type Point = readonly [ number, number, number ];
  * per piece, each ending in the sphere the next one starts with, so the tube
  * has no seams where they meet.
  */
-export interface SdfCurveInit {
+export interface FSdfCurveInit {
 	/** What the curve passes through, in order (two at least). */
 	Points: readonly Point[];
 	/** The radius at each point; fewer than the points: the last repeats. */
@@ -29,14 +29,14 @@ export interface SdfCurveInit {
 }
 
 /** The edits a curve is made of, a round cone per piece, in order. */
-export function CurveEdits( curve: SdfCurveInit ): SdfEditInit[] {
+export function CurveEdits( curve: FSdfCurveInit ): FSdfEditInit[] {
 	const points = curve.Points;
 	const pieces = Math.max( 1, Math.round( curve.Segments ?? 6 ) );
 	const radius = ( i: number ): number => curve.Radii[Math.min(
 		i,
 		curve.Radii.length - 1,
 	)] ?? 0.1;
-	const edits: SdfEditInit[] = [];
+	const edits: FSdfEditInit[] = [];
 
 	if ( points.length < 2 ) {
 		return edits;
@@ -72,8 +72,8 @@ export function SegmentEdit(
 	b: Point,
 	ra: number,
 	rb: number,
-	curve: Omit<SdfCurveInit, "Points" | "Radii"> = {},
-): SdfEditInit {
+	curve: Omit<FSdfCurveInit, "Points" | "Radii"> = {},
+): FSdfEditInit {
 	const dx = b[0] - a[0];
 	const dy = b[1] - a[1];
 	const dz = b[2] - a[2];
@@ -133,3 +133,6 @@ export function CurvePoint(
 function Mirror( p: Point, about: Point ): Point {
 	return [ 2 * about[0] - p[0], 2 * about[1] - p[1], 2 * about[2] - p[2] ];
 }
+
+/** @deprecated Use FSdfCurveInit. */
+export type SdfCurveInit = FSdfCurveInit;

@@ -6,7 +6,7 @@ import {
 	ALL_LAYERS,
 	ESdfOp,
 	ESdfShape,
-	type SdfEditInit,
+	type FSdfEditInit,
 } from "./SdfEdit";
 
 /**
@@ -17,7 +17,7 @@ import {
  * allow (its mask has their layer: a smooth fillet and a fading colour),
  * stuck to it with a hard seam if not.
  */
-export interface SdfSplatInit {
+export interface FSdfSplatInit {
 	/** Where it landed. */
 	Position: [ number, number, number ];
 	/** The surface's normal there (unit): the splat flattens along it. */
@@ -47,7 +47,7 @@ export interface SdfSplatInit {
  * kept: a flatter one is wider), its short axis along the normal, a little
  * sunk into the surface, smoothly joined to it.
  */
-export function SplatEdit( splat: SdfSplatInit ): SdfEditInit {
+export function SplatEdit( splat: FSdfSplatInit ): FSdfEditInit {
 	if ( splat.Carve ) {
 		return CraterEdit( splat );
 	}
@@ -81,7 +81,7 @@ export function SplatEdit( splat: SdfSplatInit ): SdfEditInit {
  * The edit a carving splat leaves: an ellipsoid hollow a little wider than
  * the splat, deeper along the normal, most of it inside what was hit.
  */
-function CraterEdit( splat: SdfSplatInit ): SdfEditInit {
+function CraterEdit( splat: FSdfSplatInit ): FSdfEditInit {
 	const r = splat.Radius;
 	const wide = r * 1.1;
 	const deep = r * 1.5;
@@ -121,3 +121,6 @@ export function RotationFromY(
 
 	return [ z / length, 0, -x / length, w / length ];
 }
+
+/** @deprecated Use FSdfSplatInit. */
+export type SdfSplatInit = FSdfSplatInit;

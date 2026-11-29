@@ -3,7 +3,7 @@
 
 import { CSSdfEditList } from "../Edits/EditList";
 import { CSSdfBakedLayer } from "../Bake/SdfBakedLayer";
-import type { SdfEdit } from "../Edits/SdfEdit";
+import type { FSdfEdit } from "../Edits/SdfEdit";
 import { CSSdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfField } from "../Field/SdfField";
 import { CSSdfMeshChunks } from "../Mesh/MeshChunks";
@@ -238,7 +238,7 @@ export class CSSdfMeshWorkerHost {
 				return null;
 			case "mesh": {
 				const physics = message.Physics;
-				let extra: SdfEdit[] = [];
+				let extra: FSdfEdit[] = [];
 
 				if ( physics ) {
 					const dynamic = new CSSdfDynamicEdits();

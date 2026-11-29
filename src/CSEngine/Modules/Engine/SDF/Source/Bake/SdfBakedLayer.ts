@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { SdfEdit } from "../Edits/SdfEdit";
+import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import type { CSSdfField } from "../Field/SdfField";
 import { CSSdfProgram } from "../Field/SdfProgram";
@@ -246,7 +246,7 @@ export class CSSdfBakedLayer implements ISdfBaseLayer {
 	 * new value is computed before any is written, so the layer never reads its
 	 * own half-updated state.
 	 */
-	public Fold( edit: SdfEdit, reach: Aabb ): void {
+	public Fold( edit: FSdfEdit, reach: Aabb ): void {
 		if ( !Overlaps( reach, this.Bounds ) ) {
 			return;
 		}

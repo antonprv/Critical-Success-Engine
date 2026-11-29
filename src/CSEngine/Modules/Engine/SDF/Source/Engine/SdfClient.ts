@@ -6,11 +6,11 @@ import {
 	CSSdfDynamicEdits,
 	ESdfDynamicFlags,
 	MAX_DYNAMIC_EDITS,
-	type SdfDynamicEdit,
-	type SdfDynamicInit,
+	type FSdfDynamicEdit,
+	type FSdfDynamicInit,
 } from "../Edits/SdfDynamicEdits";
-import type { SdfEdit, SdfEditInit } from "../Edits/SdfEdit";
-import { SplatEdit, type SdfSplatInit } from "../Edits/SdfSplat";
+import type { FSdfEdit, FSdfEditInit } from "../Edits/SdfEdit";
+import { SplatEdit, type FSdfSplatInit } from "../Edits/SdfSplat";
 import type { SdfHit } from "../Field/SdfField";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import { FoldExcess } from "../World/SdfWorld";
@@ -138,7 +138,7 @@ export class CSSdfClient {
 	}
 
 	/** Adds an edit; the oldest fold into the base past MaxEdits. */
-	public Add( init: SdfEditInit ): SdfEdit {
+	public Add( init: FSdfEditInit ): FSdfEdit {
 		const edit = this.Edits.Add( init );
 
 		FoldExcess( this.Edits, this.MaxEdits );
@@ -147,7 +147,7 @@ export class CSSdfClient {
 
 	public Update(
 		id: number,
-		changes: Partial<Omit<SdfEdit, "Id">>,
+		changes: Partial<Omit<FSdfEdit, "Id">>,
 	): boolean {
 		return this.Edits.Update( id, changes );
 	}
@@ -161,12 +161,12 @@ export class CSSdfClient {
 	 * folded into the base when they are too many - so splats pile up as
 	 * long as the game goes on.
 	 */
-	public Splat( splat: SdfSplatInit ): SdfEdit {
+	public Splat( splat: FSdfSplatInit ): FSdfEdit {
 		return this.Add( SplatEdit( splat ) );
 	}
 
 	/** Adds a dynamic edit (at most MAX_DYNAMIC_EDITS at once). */
-	public AddDynamic( init: SdfDynamicInit ): SdfDynamicEdit {
+	public AddDynamic( init: FSdfDynamicInit ): FSdfDynamicEdit {
 		if ( this.Dynamic.Count === MAX_DYNAMIC_EDITS && this._held.length ) {
 			this.RemoveDynamic( this._held[0]!.Blob );
 		}
@@ -174,7 +174,7 @@ export class CSSdfClient {
 	}
 
 	/** Detaches a projectile's visual until its permanent edit is applied. */
-	public HoldImpact( blob: number, edit: SdfEdit ): boolean {
+	public HoldImpact( blob: number, edit: FSdfEdit ): boolean {
 		if ( !this.Dynamic.Get( blob )
 			|| this._held.some( ( held ) => held.Blob === blob ) ) {
 			return false;
@@ -190,7 +190,7 @@ export class CSSdfClient {
 
 	public UpdateDynamic(
 		id: number,
-		changes: Partial<Omit<SdfDynamicEdit, "Id">>,
+		changes: Partial<Omit<FSdfDynamicEdit, "Id">>,
 	): boolean {
 		return this.Dynamic.Update( id, changes );
 	}

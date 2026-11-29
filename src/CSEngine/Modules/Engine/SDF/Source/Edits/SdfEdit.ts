@@ -72,7 +72,7 @@ export const enum ESdfEditFlags {
 }
 
 /** An edit as the game sees it. */
-export interface SdfEdit {
+export interface FSdfEdit {
 	/** Stable id: what deltas, undo and the BVH address. */
 	readonly Id: number;
 	Shape: ESdfShape;
@@ -110,7 +110,7 @@ export interface SdfEdit {
 }
 
 /** What a new edit is made of; the rest has defaults. */
-export type SdfEditInit = Partial<Omit<SdfEdit, "Id" | "Order">> & {
+export type FSdfEditInit = Partial<Omit<FSdfEdit, "Id" | "Order">> & {
 	Shape: ESdfShape;
 };
 
@@ -129,7 +129,7 @@ export const MAX_MATERIAL = 0xffff;
  * material (16-31), smoothK, group, order.
  */
 export function PackEdit(
-	edit: SdfEdit,
+	edit: FSdfEdit,
 	floats: Float32Array,
 	words: Uint32Array,
 	index: number,
@@ -166,7 +166,7 @@ export function UnpackEdit(
 	floats: Float32Array,
 	words: Uint32Array,
 	index: number,
-): SdfEdit {
+): FSdfEdit {
 	const at = index * EDIT_WORDS;
 	const kind = words[at + 12]!;
 
@@ -237,3 +237,9 @@ export { ESdfPhysicsMode as SdfPhysicsMode };
 
 /** @deprecated Use ESdfEditFlags. */
 export { ESdfEditFlags as SdfEditFlags };
+
+/** @deprecated Use FSdfEdit. */
+export type SdfEdit = FSdfEdit;
+
+/** @deprecated Use FSdfEditInit. */
+export type SdfEditInit = FSdfEditInit;

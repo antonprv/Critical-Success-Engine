@@ -64,7 +64,7 @@ import {
 	CSSdfWorld,
 	SplatEdit,
 	SphereAabb,
-	type SdfEdit,
+	type FSdfEdit,
 } from "../Source/Index";
 
 describe( "baked edit folding", () => {
@@ -98,7 +98,7 @@ describe( "baked edit folding", () => {
 } );
 
 /** The demo's showcase: ground, ball, round box, torus, tunnel, hole. */
-function Showcase(): { field: CSSdfField; hole: SdfEdit; } {
+function Showcase(): { field: CSSdfField; hole: FSdfEdit; } {
 	const edits = new CSSdfEditList();
 	const field = new CSSdfField( edits, new CSSdfGroundPlane( 0 ) );
 

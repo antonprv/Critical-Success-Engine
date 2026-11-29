@@ -12,8 +12,8 @@ import {
 	ESdfShape,
 	type Aabb,
 	type SdfBaseDescriptor,
-	type SdfDynamicInit,
-	type SdfEditInit,
+	type FSdfDynamicInit,
+	type FSdfEditInit,
 	type SdfGrassOptions,
 } from "../Source/Index";
 
@@ -29,7 +29,7 @@ export interface Preset {
 	/** Height of the ground plane; null: none. */
 	Ground: number | null;
 	/** The editor's edits, baked into the base. */
-	Edits: SdfEditInit[];
+	Edits: FSdfEditInit[];
 	Bake: Aabb;
 	/** What the ray marcher (and the mesh tier's proxies) sample. */
 	Volume: Aabb;
@@ -37,7 +37,7 @@ export interface Preset {
 	Cubes: Array<readonly [ number, number, number, number ]>;
 	Tilted: boolean;
 	/** A dynamic edit (moving unless ?hole=0). */
-	Hole: SdfDynamicInit | null;
+	Hole: FSdfDynamicInit | null;
 	Moving: boolean;
 	/** Where the mesh tier meshes. */
 	Focus: [ number, number, number ];
@@ -48,7 +48,7 @@ export interface Preset {
 	/** The splats thrown carve (craters, holes) instead of sticking. */
 	SplatsCarve?: boolean;
 	/** More dynamic edits, standing still. */
-	Still?: SdfDynamicInit[];
+	Still?: FSdfDynamicInit[];
 	/** The base's sample spacing (default 0.1). */
 	BakeSpacing?: number;
 	/** The mesh tier's levels of detail (?levels= overrides; default 1). */
@@ -262,7 +262,7 @@ Presets["lod"] = {
 	Interactive: true,
 	Sun: [ -0.4, -1, -0.5 ],
 	Ground: 0,
-	Edits: Array.from( { length: 90 }, ( _, i ): SdfEditInit => {
+	Edits: Array.from( { length: 90 }, ( _, i ): FSdfEditInit => {
 		// a fixed scatter: the same land every time
 		const x = Math.sin( i * 12.9898 ) * 118;
 		const z = Math.cos( i * 78.233 ) * 118;
@@ -356,7 +356,7 @@ Presets["stress"] = {
 	...Presets["showcase"]!,
 	Hole: null,
 	Moving: false,
-	Still: Array.from( { length: 16 }, ( _, i ): SdfDynamicInit => {
+	Still: Array.from( { length: 16 }, ( _, i ): FSdfDynamicInit => {
 		const blob = i % 2 === 1;
 		const angle = i * Math.PI * 2 / 16;
 		const radius = 6 * ( 0.5 + ( i % 3 ) * 0.25 );

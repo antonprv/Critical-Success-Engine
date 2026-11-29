@@ -6,7 +6,7 @@ import type { CSSdfEditList } from "../Edits/EditList";
 import {
 	LayerIndex,
 	ESdfEditFlags,
-	type SdfEdit,
+	type FSdfEdit,
 } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "./BaseLayers";
 import { CSSdfFieldState } from "./FieldState";
@@ -60,7 +60,7 @@ export class CSSdfField {
 	 * CSSdfFieldState).
 	 */
 	public Evaluate(
-		edits: readonly SdfEdit[],
+		edits: readonly FSdfEdit[],
 		x: number,
 		y: number,
 		z: number,
@@ -100,7 +100,7 @@ export class CSSdfField {
 	 * `edits` (by Order, e.g. a region's Candidates) and the base compiled
 	 * for sampling many points: what bricks and chunks use.
 	 */
-	public Compile( edits: readonly SdfEdit[] = this.Edits.Edits ): CSSdfProgram {
+	public Compile( edits: readonly FSdfEdit[] = this.Edits.Edits ): CSSdfProgram {
 		return new CSSdfProgram( edits, this.Base );
 	}
 
@@ -130,7 +130,7 @@ export class CSSdfField {
 
 	/** Material at a point over `edits` only (see Evaluate). */
 	public MaterialOf(
-		edits: readonly SdfEdit[],
+		edits: readonly FSdfEdit[],
 		x: number,
 		y: number,
 		z: number,
@@ -148,7 +148,7 @@ export class CSSdfField {
 		y: number,
 		z: number,
 		eps = 1e-3,
-		edits: readonly SdfEdit[] = this.Edits.Edits,
+		edits: readonly FSdfEdit[] = this.Edits.Edits,
 	): [ number, number, number ] {
 		const a = this.Evaluate( edits, x + eps, y - eps, z - eps );
 		const b = this.Evaluate( edits, x - eps, y - eps, z + eps );
@@ -216,7 +216,7 @@ export class CSSdfField {
  * to world units.
  */
 export function EditDistance(
-	edit: SdfEdit,
+	edit: FSdfEdit,
 	x: number,
 	y: number,
 	z: number,

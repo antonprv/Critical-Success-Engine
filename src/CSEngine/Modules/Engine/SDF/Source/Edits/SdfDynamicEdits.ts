@@ -14,8 +14,8 @@ import {
 	ESdfEditFlags,
 	ESdfOp,
 	ESdfPhysicsMode,
-	type SdfEdit,
-	type SdfEditInit,
+	type FSdfEdit,
+	type FSdfEditInit,
 } from "./SdfEdit";
 
 /** Dynamic edits at once: the length of the shaders' uniform array. */
@@ -64,16 +64,16 @@ export const enum ESdfDynamicFlags {
 }
 
 /** A dynamic edit: an edit's shape, pose, operation and layers. */
-export type SdfDynamicEdit = Omit<
-	SdfEdit,
+export type FSdfDynamicEdit = Omit<
+	FSdfEdit,
 	"Flags" | "PhysicsMode" | "Group" | "Order"
 > & {
 	Flags: ESdfDynamicFlags;
 };
 
 /** What a new dynamic edit is made of; the rest has defaults. */
-export type SdfDynamicInit = Omit<
-	SdfEditInit,
+export type FSdfDynamicInit = Omit<
+	FSdfEditInit,
 	"Flags" | "PhysicsMode" | "Group"
 > & {
 	Flags?: ESdfDynamicFlags;
@@ -97,7 +97,7 @@ export class CSSdfDynamicEdits {
 		MAX_DYNAMIC_EDITS * DYNAMIC_EDIT_FLOATS,
 	);
 
-	private readonly _edits: SdfDynamicEdit[] = [];
+	private readonly _edits: FSdfDynamicEdit[] = [];
 
 	private _nextId = 1;
 
@@ -110,11 +110,11 @@ export class CSSdfDynamicEdits {
 	}
 
 	/** The edits in the order they apply. */
-	public get Edits(): readonly SdfDynamicEdit[] {
+	public get Edits(): readonly FSdfDynamicEdit[] {
 		return this._edits;
 	}
 
-	public Get( id: number ): SdfDynamicEdit | undefined {
+	public Get( id: number ): FSdfDynamicEdit | undefined {
 		return this._edits.find( ( edit ) => edit.Id === id );
 	}
 
@@ -122,14 +122,14 @@ export class CSSdfDynamicEdits {
 	 * Adds a dynamic edit after the others. Throws when MAX_DYNAMIC_EDITS are
 	 * there already.
 	 */
-	public Add( init: SdfDynamicInit ): SdfDynamicEdit {
+	public Add( init: FSdfDynamicInit ): FSdfDynamicEdit {
 		if ( this._edits.length >= MAX_DYNAMIC_EDITS ) {
 			throw new RangeError(
 				`at most ${ MAX_DYNAMIC_EDITS } dynamic SDF edits at once`,
 			);
 		}
 
-		const edit: SdfDynamicEdit = {
+		const edit: FSdfDynamicEdit = {
 			Op: ESdfOp.Union,
 			Position: [ 0, 0, 0 ],
 			Rotation: [ 0, 0, 0, 1 ],
@@ -155,7 +155,7 @@ export class CSSdfDynamicEdits {
 	/** Changes a dynamic edit; false if there is no such one. */
 	public Update(
 		id: number,
-		changes: Partial<Omit<SdfDynamicEdit, "Id">>,
+		changes: Partial<Omit<FSdfDynamicEdit, "Id">>,
 	): boolean {
 		const index = this._edits.findIndex( ( edit ) => edit.Id === id );
 
@@ -290,7 +290,7 @@ export class CSSdfDynamicEdits {
 	 * ones the physics feels): what the SDF worker meshes the physics' chunks
 	 * with, after the world's own edits.
 	 */
-	public AsEdits( physics = false ): SdfEdit[] {
+	public AsEdits( physics = false ): FSdfEdit[] {
 		return this._edits
 			.filter( ( edit ) => !physics
 				|| ( edit.Flags & ESdfDynamicFlags.Physics ) !== 0 )
@@ -328,7 +328,7 @@ export class CSSdfDynamicEdits {
 	 * The box a dynamic edit can change (as CSSdfEditList.Reach), null for an
 	 * intersection (it changes everything).
 	 */
-	public static Reach( edit: SdfDynamicEdit, margin = 0 ): Aabb | null {
+	public static Reach( edit: FSdfDynamicEdit, margin = 0 ): Aabb | null {
 		if ( IsGlobal( edit.Op ) ) {
 			return null;
 		}
@@ -403,3 +403,9 @@ export { ESdfDynamicFlags as SdfDynamicFlags };
 
 /** @deprecated Use CSSdfDynamicEdits. */
 export { CSSdfDynamicEdits as SdfDynamicEdits };
+
+/** @deprecated Use FSdfDynamicEdit. */
+export type SdfDynamicEdit = FSdfDynamicEdit;
+
+/** @deprecated Use FSdfDynamicInit. */
+export type SdfDynamicInit = FSdfDynamicInit;

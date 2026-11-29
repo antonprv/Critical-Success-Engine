@@ -30,7 +30,7 @@ import {
 	CSSdfVolume,
 	type Aabb,
 	CSSdfWorld,
-	type SdfDynamicEdit,
+	type FSdfDynamicEdit,
 } from "../Source/Index";
 import { CsSdfRenderReceiver } from "../Source/Csr/Index";
 import type { SdfVolumeData } from "../Source/Engine/SdfVolumeData";
@@ -240,7 +240,7 @@ async function Start(): Promise<void> {
 	for ( const still of preset.Still ?? [] ) {
 		dynamic.Add( still );
 	}
-	const hole: SdfDynamicEdit | null = preset.Hole
+	const hole: FSdfDynamicEdit | null = preset.Hole
 		? dynamic.Add( preset.Hole )
 		: null;
 

@@ -16,8 +16,8 @@ import {
 	ESdfOp,
 	ESdfPhysicsMode,
 	UnpackEdit,
-	type SdfEdit,
-	type SdfEditInit,
+	type FSdfEdit,
+	type FSdfEditInit,
 } from "./SdfEdit";
 
 /** "CSDF" read as a little-endian word: the start of a saved edit list. */
@@ -60,10 +60,10 @@ export interface ISdfEditWatcher {
  * rebuild, sdf-design.md 6.1) and a delta record for the other workers.
  */
 export class CSSdfEditList {
-	private readonly _edits = new Map<number, SdfEdit>();
+	private readonly _edits = new Map<number, FSdfEdit>();
 
 	/** By Order; rebuilt lazily. */
-	private _ordered: SdfEdit[] = [];
+	private _ordered: FSdfEdit[] = [];
 
 	private _orderDirty = false;
 
@@ -83,7 +83,7 @@ export class CSSdfEditList {
 	/** Per watcher: the boxes changed since it last took them. */
 	private readonly _watchers = new Set<Aabb[]>();
 
-	private _delta: Array<[ EDeltaKind, SdfEdit ]> = [];
+	private _delta: Array<[ EDeltaKind, FSdfEdit ]> = [];
 
 	/** Grows with every change: what a worker reports it has applied. */
 	public get Version(): number {
@@ -95,7 +95,7 @@ export class CSSdfEditList {
 	}
 
 	/** The edits by Order (the order operations apply in). */
-	public get Edits(): readonly SdfEdit[] {
+	public get Edits(): readonly FSdfEdit[] {
 		if ( this._orderDirty ) {
 			this._ordered = [ ...this._edits.values() ].sort( ByOrder );
 			this._orderDirty = false;
@@ -103,13 +103,13 @@ export class CSSdfEditList {
 		return this._ordered;
 	}
 
-	public Get( id: number ): SdfEdit | undefined {
+	public Get( id: number ): FSdfEdit | undefined {
 		return this._edits.get( id );
 	}
 
 	/** Adds an edit at the end of the list. */
-	public Add( init: SdfEditInit ): SdfEdit {
-		const edit: SdfEdit = {
+	public Add( init: FSdfEditInit ): FSdfEdit {
+		const edit: FSdfEdit = {
 			Op: ESdfOp.Union,
 			Position: [ 0, 0, 0 ],
 			Rotation: [ 0, 0, 0, 1 ],
@@ -140,7 +140,7 @@ export class CSSdfEditList {
 	 */
 	public Update(
 		id: number,
-		changes: Partial<Omit<SdfEdit, "Id">>,
+		changes: Partial<Omit<FSdfEdit, "Id">>,
 	): boolean {
 		const edit = this._edits.get( id );
 
@@ -172,7 +172,7 @@ export class CSSdfEditList {
 	 * Called by Fold with the edit and its reach before the edit leaves the
 	 * list: whatever owns the base merges it in there (CSSdfWorld).
 	 */
-	public OnFold: ( ( edit: SdfEdit, reach: Aabb ) => void ) | null = null;
+	public OnFold: ( ( edit: FSdfEdit, reach: Aabb ) => void ) | null = null;
 
 	/** Takes an edit out (false if there is no such one). */
 	public Remove( id: number ): boolean {
@@ -218,7 +218,7 @@ export class CSSdfEditList {
 	 * The box an edit can change: the shape's bounding sphere, scaled and
 	 * grown by its blend radius. Unbounded for intersections.
 	 */
-	public Reach( edit: SdfEdit ): Aabb {
+	public Reach( edit: FSdfEdit ): Aabb {
 		if ( IsGlobal( edit.Op ) ) {
 			return Everywhere.slice();
 		}
@@ -239,10 +239,10 @@ export class CSSdfEditList {
 	 * The edits that can change anything inside `box`, by Order, without
 	 * muted ones: what a brick or chunk is computed from.
 	 */
-	public Candidates( box: Aabb ): SdfEdit[] {
+	public Candidates( box: Aabb ): FSdfEdit[] {
 		this.EnsureBvhInternal();
 
-		const out: SdfEdit[] = [];
+		const out: FSdfEdit[] = [];
 
 		for ( const id of this._bvh.Query( box ) ) {
 			out.push( this._edits.get( id )! );
@@ -258,7 +258,7 @@ export class CSSdfEditList {
 		origin: Readonly<[ number, number, number ]>,
 		dir: Readonly<[ number, number, number ]>,
 		tMax: number,
-	): SdfEdit[] {
+	): FSdfEdit[] {
 		this.EnsureBvhInternal();
 
 		const out = this._bvh.QueryRay( origin, dir, tMax )
@@ -296,7 +296,7 @@ export class CSSdfEditList {
 	}
 
 	public TakeDelta(): ArrayBuffer {
-		const latest = new Map<number, [ EDeltaKind, SdfEdit ]>();
+		const latest = new Map<number, [ EDeltaKind, FSdfEdit ]>();
 
 		// in the order of each edit's last change: folds don't commute
 		for ( const entry of this._delta ) {
@@ -438,21 +438,21 @@ export class CSSdfEditList {
 	}
 
 	/** Takes in an edit that already has its id and order. */
-	private AdoptInternal( edit: SdfEdit ): void {
+	private AdoptInternal( edit: FSdfEdit ): void {
 		this._nextId = FMath.Max( this._nextId, edit.Id + 1 );
 		this._nextOrder = FMath.Max( this._nextOrder, edit.Order + 1 );
 		this.InsertInternal( edit );
 		this.TouchedInternal( edit );
 	}
 
-	private InsertInternal( edit: SdfEdit ): void {
+	private InsertInternal( edit: FSdfEdit ): void {
 		this._edits.set( edit.Id, edit );
 		this.SetGlobalInternal( edit );
 		this._orderDirty = true;
 		this._bvhDirty = true;
 	}
 
-	private SetGlobalInternal( edit: SdfEdit ): void {
+	private SetGlobalInternal( edit: FSdfEdit ): void {
 		if ( IsGlobal( edit.Op ) ) {
 			this._global.add( edit.Id );
 		} else {
@@ -460,13 +460,13 @@ export class CSSdfEditList {
 		}
 	}
 
-	private TouchedInternal( edit: SdfEdit ): void {
+	private TouchedInternal( edit: FSdfEdit ): void {
 		this.MarkDirtyInternal( edit );
 		this._delta.push( [ EDeltaKind.Upsert, edit ] );
 		this._version++;
 	}
 
-	private MarkDirtyInternal( edit: SdfEdit ): void {
+	private MarkDirtyInternal( edit: FSdfEdit ): void {
 		const box = this.Reach( edit );
 
 		for ( const boxes of this._watchers ) {
@@ -489,7 +489,7 @@ export class CSSdfEditList {
 	}
 }
 
-function ByOrder( a: SdfEdit, b: SdfEdit ): number {
+function ByOrder( a: FSdfEdit, b: FSdfEdit ): number {
 	return a.Order - b.Order || a.Id - b.Id;
 }
 
@@ -498,7 +498,7 @@ function ByOrder( a: SdfEdit, b: SdfEdit ): number {
  * rounds every number to float32 - what the packed form, the GPU and other
  * workers see - so all of them compute the very same world.
  */
-function OwnArrays( edit: SdfEdit ): void {
+function OwnArrays( edit: FSdfEdit ): void {
 	const F = Math.fround;
 
 	edit.Position = [
@@ -522,7 +522,7 @@ function OwnArrays( edit: SdfEdit ): void {
 	edit.SmoothK = F( edit.SmoothK );
 }
 
-function IsLive( edit: SdfEdit ): boolean {
+function IsLive( edit: FSdfEdit ): boolean {
 	return ( edit.Flags & ESdfEditFlags.Muted ) === 0;
 }
 

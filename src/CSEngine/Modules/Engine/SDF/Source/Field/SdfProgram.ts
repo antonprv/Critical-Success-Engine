@@ -5,7 +5,7 @@ import {
 	LayerIndex,
 	ESdfEditFlags,
 	ESdfShape,
-	type SdfEdit,
+	type FSdfEdit,
 } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "./BaseLayers";
 import { CSSdfFieldState } from "./FieldState";
@@ -69,7 +69,7 @@ export class CSSdfProgram {
 	public Detail = 0;
 
 	public constructor(
-		edits: readonly SdfEdit[],
+		edits: readonly FSdfEdit[],
 		private readonly _base: ISdfBaseLayer | null,
 	) {
 		const live = edits.filter(

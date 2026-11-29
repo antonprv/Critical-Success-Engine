@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { SdfEditInit } from "../Edits/SdfEdit";
+import type { FSdfEditInit } from "../Edits/SdfEdit";
 import type { SdfBaseDescriptor } from "../Field/BaseDescriptor";
 import type { StandingOptions, StandingPlace } from "../Field/Standing";
 import type { SdfHit } from "../Field/SdfField";
@@ -26,7 +26,7 @@ export interface SdfImpact {
 
 /** Edits an SDF scene starts from, baked when the scene loads. */
 export interface SdfBakeSource {
-	Edits: SdfEditInit[];
+	Edits: FSdfEditInit[];
 	/** Height of a ground plane under them; none: no ground. */
 	Ground?: number | null;
 	/** The box to bake: min x, y, z, max x, y, z. */

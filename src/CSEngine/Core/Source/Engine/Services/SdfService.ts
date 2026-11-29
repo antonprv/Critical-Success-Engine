@@ -9,14 +9,14 @@ import {
 	type CSSdfEditList,
 	type FromSdfWorker,
 	type SdfDistanceResult,
-	type SdfDynamicEdit,
+	type FSdfDynamicEdit,
 	type CSSdfDynamicEdits,
-	type SdfDynamicInit,
-	type SdfEdit,
-	type SdfEditInit,
+	type FSdfDynamicInit,
+	type FSdfEdit,
+	type FSdfEditInit,
 	type SdfHit,
-	type SdfCurveInit,
-	type SdfSplatInit,
+	type FSdfCurveInit,
+	type FSdfSplatInit,
 	type SdfAppliedState,
 } from "@cse/sdf";
 import { CSTask } from "@cse/task";
@@ -34,7 +34,7 @@ import {
 	WriteBlenderPose,
 } from "../Math/WorldBasis";
 
-type FSdfEditGeometry = Pick<SdfEdit, "Shape" | "Params" | "Position" | "Rotation">;
+type FSdfEditGeometry = Pick<FSdfEdit, "Shape" | "Params" | "Position" | "Rotation">;
 
 function WorkerChanges<T extends Partial<FSdfEditGeometry>>(
 	edit: FSdfEditGeometry, changes: T,
@@ -121,17 +121,17 @@ export class CSSdfService {
 	}
 
 	/** Adds an edit (its id is set already). */
-	public Add( init: SdfEditInit ): SdfEdit {
+	public Add( init: FSdfEditInit ): FSdfEdit {
 		return this._client.Add( init );
 	}
 
 	/** Add a permanent Blender-space edit and return its ID. */
-	public AddNative( init: SdfEditInit ): number {
+	public AddNative( init: FSdfEditInit ): number {
 		return this._client.Add( ToWorkerEdit( init ) ).Id;
 	}
 
 	/** A detached Blender-space snapshot while the edit is still retained. */
-	public GetNative( id: number ): SdfEdit | undefined {
+	public GetNative( id: number ): FSdfEdit | undefined {
 		return NativeSnapshot( this.Edits.Get( id ) );
 	}
 
@@ -139,7 +139,7 @@ export class CSSdfService {
 	 * Apply a partial change in Blender axes, retaining omitted native sizes.
 	 */
 	public UpdateNative(
-		id: number, changes: Partial<Omit<SdfEdit, "Id">>,
+		id: number, changes: Partial<Omit<FSdfEdit, "Id">>,
 	): boolean {
 		const edit = this.Edits.Get( id );
 
@@ -152,7 +152,7 @@ export class CSSdfService {
 	/** Changes an edit; false if it is gone (removed or folded). */
 	public Update(
 		id: number,
-		changes: Partial<Omit<SdfEdit, "Id">>,
+		changes: Partial<Omit<FSdfEdit, "Id">>,
 	): boolean {
 		return this._client.Update( id, changes );
 	}
@@ -162,17 +162,17 @@ export class CSSdfService {
 	}
 
 	/**
-	 * A splat sticks where it landed: paint, mud, snow (see SdfSplatInit). It
+	 * A splat sticks where it landed: paint, mud, snow (see FSdfSplatInit). It
 	 * is an edit like any other - flattened against the surface, merged into
 	 * it if the layers allow - so splats pile up; the SdfSplat component
 	 * throws them.
 	 */
-	public Splat( splat: SdfSplatInit ): SdfEdit {
+	public Splat( splat: FSdfSplatInit ): FSdfEdit {
 		return this._client.Splat( splat );
 	}
 
 	/** Place a splat using a Blender world hit and return its permanent ID. */
-	public SplatNative( splat: SdfSplatInit ): number {
+	public SplatNative( splat: FSdfSplatInit ): number {
 		return this.Splat( {
 			...splat, Position: BlenderToLegacyVector( splat.Position ),
 			...( splat.Normal
@@ -187,20 +187,20 @@ export class CSSdfService {
 	}
 
 	/** Keeps a detached projectile visual until the render queue applies it. */
-	public HoldImpact( blob: number, edit: SdfEdit ): boolean {
+	public HoldImpact( blob: number, edit: FSdfEdit ): boolean {
 		return this._port !== null && this._client.HoldImpact( blob, edit );
 	}
 
 	/**
-	 * A tube along a curve (SdfCurveInit: points, a radius at each): its
+	 * A tube along a curve (FSdfCurveInit: points, a radius at each): its
 	 * pieces as edits, in order - a worm, a root, a cable, a tunnel with Op
 	 * Subtract.
 	 */
-	public AddCurve( curve: SdfCurveInit ): SdfEdit[] {
+	public AddCurve( curve: FSdfCurveInit ): FSdfEdit[] {
 		return CurveEdits( curve ).map( ( edit ) => this.Add( edit ) );
 	}
 
-	public AddCurveNative( curve: SdfCurveInit ): number[] {
+	public AddCurveNative( curve: FSdfCurveInit ): number[] {
 		return this.AddCurve( {
 			...curve, Points: curve.Points.map( BlenderToLegacyVector ),
 		} ).map( edit => edit.Id );
@@ -208,7 +208,7 @@ export class CSSdfService {
 
 	public AddSegmentNative(
 		a: FVec3Tuple, b: FVec3Tuple, ra: number, rb: number,
-		options: Omit<SdfCurveInit, "Points" | "Radii"> = {},
+		options: Omit<FSdfCurveInit, "Points" | "Radii"> = {},
 	): number {
 		return this.Add( SegmentEdit(
 			BlenderToLegacyVector( a ), BlenderToLegacyVector( b ), ra, rb,
@@ -226,20 +226,20 @@ export class CSSdfService {
 	 * times a second. Raycasts and distances don't see it. At most
 	 * MAX_DYNAMIC_EDITS at once.
 	 */
-	public AddDynamic( init: SdfDynamicInit ): SdfDynamicEdit {
+	public AddDynamic( init: FSdfDynamicInit ): FSdfDynamicEdit {
 		return this._client.AddDynamic( init );
 	}
 
-	public AddDynamicNative( init: SdfDynamicInit ): number {
+	public AddDynamicNative( init: FSdfDynamicInit ): number {
 		return this._client.AddDynamic( ToWorkerEdit( init ) ).Id;
 	}
 
-	public GetDynamicNative( id: number ): SdfDynamicEdit | undefined {
+	public GetDynamicNative( id: number ): FSdfDynamicEdit | undefined {
 		return NativeSnapshot( this.Dynamic.Get( id ) );
 	}
 
 	public UpdateDynamicNative(
-		id: number, changes: Partial<Omit<SdfDynamicEdit, "Id">>,
+		id: number, changes: Partial<Omit<FSdfDynamicEdit, "Id">>,
 	): boolean {
 		const edit = this.Dynamic.Get( id );
 
@@ -252,7 +252,7 @@ export class CSSdfService {
 	/** Changes a dynamic edit; false if it is gone. */
 	public UpdateDynamic(
 		id: number,
-		changes: Partial<Omit<SdfDynamicEdit, "Id">>,
+		changes: Partial<Omit<FSdfDynamicEdit, "Id">>,
 	): boolean {
 		return this._client.UpdateDynamic( id, changes );
 	}

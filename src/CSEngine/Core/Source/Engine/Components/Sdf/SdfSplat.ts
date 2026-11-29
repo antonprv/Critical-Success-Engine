@@ -33,7 +33,7 @@ export class CSdfSplat extends CComponent implements IProjectileHitListener {
 
 	public Mask = ALL_LAYERS;
 
-	/** How flat it lies where it landed (see SdfSplatInit.Flatness). */
+	/** How flat it lies where it landed (see FSdfSplatInit.Flatness). */
 	public Flatness = 0.45;
 
 	/** How long it stretches along its velocity: length per m/s. */

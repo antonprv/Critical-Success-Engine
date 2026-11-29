@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { PackMaterial } from "../Field/FieldState";
 import type { ISdfEditWatcher } from "../Edits/EditList";
-import type { SdfEdit } from "../Edits/SdfEdit";
+import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { CSSdfField } from "../Field/SdfField";
 import { CreateAabb, Expanded, Overlaps, type Aabb } from "../Spatial/Aabb";
 import { ExtractChunk, MAX_CHUNK_CELLS, type SdfMeshData } from "./SurfaceNets";
@@ -438,7 +438,7 @@ export class CSSdfMeshChunks implements ISdfChunkSource {
 	public Mesh(
 		key: string,
 		coord: Readonly<[ number, number, number ]>,
-		extra: readonly SdfEdit[] = [],
+		extra: readonly FSdfEdit[] = [],
 		ao = this._ao,
 		level = 0,
 	): SdfChunk {

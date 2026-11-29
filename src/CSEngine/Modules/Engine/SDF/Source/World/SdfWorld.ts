@@ -6,8 +6,8 @@ import { CSSdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { CSSdfEditList } from "../Edits/EditList";
 import {
 	ESdfEditFlags,
-	type SdfEdit,
-	type SdfEditInit,
+	type FSdfEdit,
+	type FSdfEditInit,
 } from "../Edits/SdfEdit";
 import { CSSdfField } from "../Field/SdfField";
 
@@ -79,7 +79,7 @@ export class CSSdfWorld {
 	}
 
 	/** Adds an edit, folding the oldest ones if there are now too many. */
-	public Add( init: SdfEditInit ): SdfEdit {
+	public Add( init: FSdfEditInit ): FSdfEdit {
 		const edit = this.Edits.Add( init );
 
 		this.FoldExcess();

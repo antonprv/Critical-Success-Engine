@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { ESdfShape, type SdfEditInit, type SdfSceneDescriptor } from "@cse/sdf";
+import { ESdfShape, type FSdfEditInit, type SdfSceneDescriptor } from "@cse/sdf";
 import {
 	BlenderToLegacyRotation, BlenderToLegacyVector,
 } from "../Math/WorldBasis";
@@ -12,7 +12,7 @@ export type FSdfSceneSource = SdfSceneDescriptor & {
 	coordinateVersion?: 1 | 2;
 };
 
-type FSdfShapeParams = NonNullable<SdfEditInit["Params"]>;
+type FSdfShapeParams = NonNullable<FSdfEditInit["Params"]>;
 
 /** Local axis sizes swap Y/Z. Scalar shape parameters keep their order. */
 export function ReorientSdfParams(
@@ -34,7 +34,7 @@ function LegacyBounds( [minX, minY, minZ, maxX, maxY, maxZ]: FSdfVolumeBounds ):
 }
 
 type FSdfSpatialInit = Pick<
-	SdfEditInit,
+	FSdfEditInit,
 	"Shape" | "Position" | "Rotation" | "Params"
 >;
 

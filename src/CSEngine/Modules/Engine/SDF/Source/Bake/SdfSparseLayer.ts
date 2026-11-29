@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { SdfEdit } from "../Edits/SdfEdit";
+import type { FSdfEdit } from "../Edits/SdfEdit";
 import type { ISdfBaseLayer } from "../Field/BaseLayers";
 import {
 	CreateBaseLayer,
@@ -141,7 +141,7 @@ export class CSSdfSparseLayer implements ISdfBaseLayer {
 	 * again as "this layer, then the edit"; all new values first, then the
 	 * writes.
 	 */
-	public Fold( edit: SdfEdit, reach: Aabb ): void {
+	public Fold( edit: FSdfEdit, reach: Aabb ): void {
 		const program = new CSSdfProgram( [ edit ], this );
 		const c = this.CellSize;
 		const h = this.Spacing;
