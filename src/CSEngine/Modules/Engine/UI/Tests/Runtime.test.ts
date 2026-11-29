@@ -3,8 +3,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSChannelHub } from "@cse/core/Engine/Core/Channels";
-import { EModuleLoadingPhase, Module, CSModuleManager, EModuleThread, EModuleType } from "@cse/core/modules";
-import { h, nextTick } from "vue";
+import { nextTick } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { LabelController } from "../Source/Controls/LabelController";
 import type { ButtonController } from "../Source/Controls/ButtonController";
@@ -237,15 +236,20 @@ describe("UiHostBridge (the page's side): commands from the game reach the UI do
 
 describe("the UI plugin's modules", () => {
 	it("UIGame gives the game its GameUi; UIHost draws the project's documents over the game, and goes away when unloaded", async () => {
+		// Keep the manager, module base and dynamically loaded modules in one fresh module graph.
+		vi.resetModules();
+		const { CSModuleManager, Module, EModuleThread, EModuleLoadingPhase, EModuleType } = await import("@cse/core/modules");
+		const { CSChannelHub: Hub } = await import("@cse/core/Engine/Core/Channels");
+		const { h } = await import("vue");
 		const page = CSModuleManager.Get();
-		const engineChannels = new CSChannelHub();
+		const engineChannels = new Hub();
 		class FakeEngine extends Module {
 			public readonly Channels = engineChannels;
 			public readonly ProjectUi = { Manifest: { FileVersion: 1, Documents: [{ Id: "Hud", Path: "Hud.ui.json", Script: "" }] }, Components: {
 				"Custom.vue": async () => { await new Promise((resolve) => setTimeout(resolve, 8)); return { default: { ui: { name: "Custom", category: "Game" }, render: () => h("span", { "data-project-host": "" }, "Project component") } }; },
 			}, Load: async () => { const layout = JSON.parse(Hud()); layout.Root.Children.push({ ...CreateNode(EWidgetType.Label, "Custom", 0, 60), Type: "project:Custom", Props: {} }); return JSON.stringify(layout); } };
 		}
-		const descriptor = (Name: string, Load: () => Promise<{ default: new () => Module; }>) => ({ Name, Type: EModuleType.Runtime, LoadingPhase: EModuleLoadingPhase.Default, Thread: EModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
+		const descriptor = (Name: string, Load: () => Promise<{ default: new () => InstanceType<typeof Module>; }>) => ({ Name, Type: EModuleType.Runtime, LoadingPhase: EModuleLoadingPhase.Default, Thread: EModuleThread.Any, Dependencies: Name === "Engine" ? [] : ["Engine"], Load });
 		page.Register(descriptor("Engine", async () => ({ default: FakeEngine })))
 			.Register(descriptor("UIHost", () => import("../Source/Runtime/UiHostModule")))
 			.Register(descriptor("UIGame", () => import("../Source/Runtime/GameUiModule")));
