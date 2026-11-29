@@ -21,7 +21,7 @@ const NoNode = -1;
  *
  * The nodes are flat typed arrays, ready to be copied to a GPU buffer.
  */
-export class Bvh {
+export class CSSdfBvh {
 	/** Per node: min x, y, z, max x, y, z. */
 	private _boxes = new Float64Array( 0 );
 
@@ -220,3 +220,6 @@ export class Bvh {
 		return this._nodeCount > 0 ? this._boxes.slice( 0, 6 ) : CreateAabb();
 	}
 }
+
+/** @deprecated Use CSSdfBvh. */
+export { CSSdfBvh as Bvh };

@@ -8,7 +8,7 @@ import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
 import { CSSdfField } from "../Field/SdfField";
 import { SdfMeshChunks } from "../Mesh/MeshChunks";
 import type { SdfMeshData } from "../Mesh/SurfaceNets";
-import { SdfWorld } from "../World/SdfWorld";
+import { CSSdfWorld } from "../World/SdfWorld";
 import { CSDenseSdfGrid, TexelBytes } from "../Bricks/DenseGrid";
 import type { Aabb } from "../Spatial/Aabb";
 import type { SdfVolumeData } from "../Engine/SdfVolumeData";
@@ -204,7 +204,7 @@ export class MeshWorkerHost {
 				this._volume?.Dispose();
 				this._volume = null;
 				const field = message.Base
-					? SdfWorld.FromBase(
+					? CSSdfWorld.FromBase(
 						message.Base,
 						{ MaxEdits: Infinity },
 						message.Edits,

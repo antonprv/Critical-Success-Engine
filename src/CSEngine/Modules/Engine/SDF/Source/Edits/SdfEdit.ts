@@ -65,7 +65,7 @@ export const enum ESdfEditFlags {
 	/** Muted in the editor's layer list: neither drawn nor collided. */
 	Muted = 2,
 	/**
-	 * Never folded into the base (SdfWorld): an edit that keeps moving or
+	 * Never folded into the base (CSSdfWorld): an edit that keeps moving or
 	 * goes away again, like a hole that follows a tunnel gun.
 	 */
 	Keep = 4,

@@ -4,7 +4,7 @@
 import { FMath } from "@cse/fastmath";
 import { ShapeRadius } from "../Field/Shapes";
 import { CreateAabb, SphereAabb, type Aabb } from "../Spatial/Aabb";
-import { Bvh } from "../Spatial/Bvh";
+import { CSSdfBvh } from "../Spatial/Bvh";
 import {
 	ALL_LAYERS,
 	EDIT_BYTES,
@@ -32,7 +32,7 @@ const DELTA_WORDS = 4 + EDIT_WORDS;
 const enum EDeltaKind {
 	Upsert = 0,
 	Remove = 1,
-	/** Removed after being folded into the base (SdfWorld). */
+	/** Removed after being folded into the base (CSSdfWorld). */
 	Fold = 2,
 }
 
@@ -67,7 +67,7 @@ export class CSSdfEditList {
 
 	private _orderDirty = false;
 
-	private readonly _bvh = new Bvh();
+	private readonly _bvh = new CSSdfBvh();
 
 	private _bvhDirty = false;
 
@@ -170,7 +170,7 @@ export class CSSdfEditList {
 
 	/**
 	 * Called by Fold with the edit and its reach before the edit leaves the
-	 * list: whatever owns the base merges it in there (SdfWorld).
+	 * list: whatever owns the base merges it in there (CSSdfWorld).
 	 */
 	public OnFold: ( ( edit: SdfEdit, reach: Aabb ) => void ) | null = null;
 

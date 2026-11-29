@@ -16,7 +16,7 @@ import {
 	SdfMeshWorkers,
 	type MeshWorkerPort,
 } from "../Workers/SdfMeshWorkers";
-import { SdfWorld, type SdfFoldBase } from "../World/SdfWorld";
+import { CSSdfWorld, type SdfFoldBase } from "../World/SdfWorld";
 import type {
 	FromSdfWorker,
 	PhysicsToSdf,
@@ -57,7 +57,7 @@ export interface SdfHostOptions {
 
 interface Loaded {
 	Epoch: number;
-	World: SdfWorld;
+	World: CSSdfWorld;
 	Pool: SdfMeshWorkers;
 	/** Whether GameLogic was told the area is meshed. */
 	Meshed: boolean;
@@ -159,7 +159,7 @@ export class SdfWorkerHost {
 	}
 
 	/** The world of the loaded scene, if any. */
-	public get World(): SdfWorld | null {
+	public get World(): CSSdfWorld | null {
 		return this._loaded?.World ?? null;
 	}
 
@@ -290,7 +290,7 @@ export class SdfWorkerHost {
 		}
 
 		// a replica: the game's own list folds, the folds come in its deltas
-		const world = new SdfWorld( base, { MaxEdits: Infinity } );
+		const world = new CSSdfWorld( base, { MaxEdits: Infinity } );
 
 		this._loaded = {
 			Epoch: epoch,
@@ -350,7 +350,7 @@ export class SdfWorkerHost {
 	 * proxies and the meshes' occlusion read it), and sent.
 	 */
 	private SampleVolumeInternal(
-		world: SdfWorld,
+		world: CSSdfWorld,
 		scene: SdfSceneDescriptor,
 		start: readonly [ number, number, number ],
 	): CSDenseSdfGrid | null {

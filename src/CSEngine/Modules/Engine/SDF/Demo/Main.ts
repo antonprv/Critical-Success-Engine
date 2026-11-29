@@ -27,9 +27,9 @@ import {
 	ESdfOp,
 	ESdfShape,
 	SdfSparseLayer,
-	SdfVolume,
+	CSSdfVolume,
 	type Aabb,
-	SdfWorld,
+	CSSdfWorld,
 	type SdfDynamicEdit,
 } from "../Source/Index";
 import { CsSdfRenderReceiver } from "../Source/Csr/Index";
@@ -176,7 +176,7 @@ async function Start(): Promise<void> {
 		edits,
 		preset.Ground === null ? null : new GroundPlane( preset.Ground, 0 ),
 	);
-	const world = new SdfWorld( preset.Base
+	const world = new CSSdfWorld( preset.Base
 		? new SdfSparseLayer( preset.Base, preset.BakeSpacing ?? 0.1 )
 		: SdfBakedLayer.Bake(
 			field,
@@ -648,14 +648,14 @@ Start().catch( ( error: Error ) => {
  * The world over a box in bricks of the dense grid's spacing (`texels` along
  * its longest axis), the map's window around it, all built at once.
  */
-function Bricks( field: CSSdfField, box: Aabb, texels: number ): SdfVolume {
+function Bricks( field: CSSdfField, box: Aabb, texels: number ): CSSdfVolume {
 	const size = Math.max(
 		box[3]! - box[0]!,
 		box[4]! - box[1]!,
 		box[5]! - box[2]!,
 	);
 	const spacing = size / texels;
-	const volume = new SdfVolume( field, {
+	const volume = new CSSdfVolume( field, {
 		Spacing: spacing,
 		// the box and a cell to spare on each side
 		MapSize: Math.ceil( texels / 8 ) + 2,

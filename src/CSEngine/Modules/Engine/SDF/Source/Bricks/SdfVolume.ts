@@ -95,7 +95,7 @@ export interface SdfVolumeStats {
  * prepares the bricks); the WebGPU path fills the same map and atlas from a
  * compute shader.
  */
-export class SdfVolume {
+export class CSSdfVolume {
 	public readonly Map: CSSdfBrickMap;
 
 	public readonly Atlas: CSSdfBrickAtlas;
@@ -599,3 +599,6 @@ function Chamfer( far: Uint8Array, m: number, way: 1 | -1 ): void {
 		}
 	}
 }
+
+/** @deprecated Use CSSdfVolume. */
+export { CSSdfVolume as SdfVolume };

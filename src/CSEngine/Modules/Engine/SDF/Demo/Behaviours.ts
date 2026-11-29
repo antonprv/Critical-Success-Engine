@@ -11,7 +11,7 @@ import {
 	SplatEdit,
 	RotationFromY,
 	type SdfDynamicEdits,
-	type SdfWorld,
+	type CSSdfWorld,
 } from "../Source/Index";
 
 /**
@@ -51,7 +51,7 @@ export class SplatThrower {
 	private _thrown = 0;
 
 	public constructor(
-		private readonly _world: SdfWorld,
+		private readonly _world: CSSdfWorld,
 		private readonly _dynamic: SdfDynamicEdits,
 		private readonly _from: [ number, number, number ],
 		/** Seconds between two throws. */

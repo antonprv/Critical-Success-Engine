@@ -60,8 +60,8 @@ import {
 	SdfBakedLayer,
 	ESdfOp,
 	ESdfShape,
-	SdfVolume,
-	SdfWorld,
+	CSSdfVolume,
+	CSSdfWorld,
 	SplatEdit,
 	SphereAabb,
 	type SdfEdit,
@@ -81,7 +81,7 @@ describe( "baked edit folding", () => {
 		bench(
 			`${ carve ? "carve" : "splat" }: restore base, 40 edits, 32 folds`,
 			() => {
-				const world = new SdfWorld( SdfBakedLayer.Deserialize( saved ),
+				const world = new CSSdfWorld( SdfBakedLayer.Deserialize( saved ),
 					{ MaxEdits: 8 } );
 
 				for ( let i = 0; i < 40; i++ ) {
@@ -161,7 +161,7 @@ describe( "bricks", () => {
 	} );
 
 	bench( "a 16^3-cell window around the showcase (h = 0.1)", () => {
-		const volume = new SdfVolume( field, {
+		const volume = new CSSdfVolume( field, {
 			Spacing: 0.1,
 			MapSize: 16,
 			Budget: 1e9,

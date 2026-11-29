@@ -44,7 +44,7 @@ export interface SdfWorldOptions {
  * same baked base, the deltas applied) folds the same edits in the same
  * order and stays identical.
  */
-export class SdfWorld {
+export class CSSdfWorld {
 	public readonly Field: CSSdfField;
 
 	public MaxEdits: number;
@@ -70,8 +70,8 @@ export class SdfWorld {
 		base: ArrayBuffer,
 		options: SdfWorldOptions = {},
 		edits: ArrayBuffer | null = null,
-	): SdfWorld {
-		return new SdfWorld(
+	): CSSdfWorld {
+		return new CSSdfWorld(
 			DeserializeBase( base ),
 			options,
 			edits ? CSSdfEditList.Deserialize( edits ) : new CSSdfEditList(),
@@ -116,3 +116,6 @@ export function FoldExcess( edits: CSSdfEditList, max: number ): number {
 	}
 	return folded;
 }
+
+/** @deprecated Use CSSdfWorld. */
+export { CSSdfWorld as SdfWorld };

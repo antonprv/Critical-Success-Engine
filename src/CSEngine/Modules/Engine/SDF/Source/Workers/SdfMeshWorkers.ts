@@ -12,7 +12,7 @@ import {
 	type SdfChunk,
 	type SdfChunkSource,
 } from "../Mesh/MeshChunks";
-import type { SdfWorld } from "../World/SdfWorld";
+import type { CSSdfWorld } from "../World/SdfWorld";
 import type {
 	FromSdfMeshWorker, ToMeshWorker,
 } from "./MeshWorkerHost";
@@ -91,7 +91,7 @@ export class SdfMeshWorkers implements SdfChunkSource {
 	private _volumeWorkers: WorkerSlot[] = [];
 
 	public constructor(
-		private readonly _world: SdfWorld,
+		private readonly _world: CSSdfWorld,
 		options: MeshWorkersOptions,
 		spawn: () => MeshWorkerPort,
 	) {
