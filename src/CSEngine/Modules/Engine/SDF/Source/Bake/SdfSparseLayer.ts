@@ -8,7 +8,7 @@ import {
 	CreateBaseLayer,
 	type SdfBaseDescriptor,
 } from "../Field/BaseDescriptor";
-import { SdfProgram } from "../Field/SdfProgram";
+import { CSSdfProgram } from "../Field/SdfProgram";
 import type { Aabb } from "../Spatial/Aabb";
 import {
 	BAKED_BRICK_NODES,
@@ -142,7 +142,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 	 * writes.
 	 */
 	public Fold( edit: SdfEdit, reach: Aabb ): void {
-		const program = new SdfProgram( [ edit ], this );
+		const program = new CSSdfProgram( [ edit ], this );
 		const c = this.CellSize;
 		const h = this.Spacing;
 		const range = this.Range;
@@ -307,7 +307,7 @@ export class SdfSparseLayer implements SdfBaseLayer {
 		oy: number,
 		oz: number,
 	): boolean {
-		const under = new SdfProgram( [], this.Under );
+		const under = new CSSdfProgram( [], this.Under );
 		const c = this.CellSize;
 		const middle = under.Distance( ox + c / 2, oy + c / 2, oz + c / 2 );
 

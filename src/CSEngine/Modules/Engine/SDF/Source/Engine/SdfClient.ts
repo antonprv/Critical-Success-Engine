@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EditList } from "../Edits/EditList";
+import { CSSdfEditList } from "../Edits/EditList";
 import {
 	SdfDynamicEdits,
 	ESdfDynamicFlags,
@@ -35,7 +35,7 @@ import type {
  */
 export class SdfClient {
 	/** The recent edits; replaced by every Load. */
-	public Edits = new EditList();
+	public Edits = new CSSdfEditList();
 
 	/**
 	 * The dynamic edits: never sent to the SDF worker, drawn by the renderer
@@ -116,7 +116,7 @@ export class SdfClient {
 	/** Shows a scene's SDF world (null: none). */
 	public Load( scene: SdfSceneDescriptor | null ): void {
 		this.Epoch++;
-		this.Edits = new EditList();
+		this.Edits = new CSSdfEditList();
 		this.Dynamic.Clear();
 		this._history.Clear();
 		this._renderVersion = -1;

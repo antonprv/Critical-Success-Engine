@@ -2,16 +2,16 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { FMath } from "@cse/fastmath";
-import type { EditList } from "../Edits/EditList";
+import type { CSSdfEditList } from "../Edits/EditList";
 import {
 	LayerIndex,
 	ESdfEditFlags,
 	type SdfEdit,
 } from "../Edits/SdfEdit";
 import type { SdfBaseLayer } from "./BaseLayers";
-import { FieldState } from "./FieldState";
+import { CSSdfFieldState } from "./FieldState";
 import { ShapeDistance } from "./Shapes";
-import { SdfProgram } from "./SdfProgram";
+import { CSSdfProgram } from "./SdfProgram";
 
 /** Where a ray met the surface. */
 export interface SdfHit {
@@ -38,12 +38,12 @@ const StepScale = 0.9;
  * and the reference the bricks are checked against. Operations apply in the
  * list's order on top of the base layer (L0).
  */
-export class SdfField {
+export class CSSdfField {
 	/** The last Evaluate's layers and materials. */
-	private readonly _state = new FieldState();
+	private readonly _state = new CSSdfFieldState();
 
 	public constructor(
-		public readonly Edits: EditList,
+		public readonly Edits: CSSdfEditList,
 		public Base: SdfBaseLayer | null = null,
 	) {
 	}
@@ -56,8 +56,8 @@ export class SdfField {
 	/**
 	 * Signed distance over `edits` only (by Order, e.g. a region's
 	 * Candidates): exact wherever no other edit reaches. The reference the
-	 * compiled SdfProgram is checked against (both apply edits with
-	 * FieldState).
+	 * compiled CSSdfProgram is checked against (both apply edits with
+	 * CSSdfFieldState).
 	 */
 	public Evaluate(
 		edits: readonly SdfEdit[],
@@ -100,8 +100,8 @@ export class SdfField {
 	 * `edits` (by Order, e.g. a region's Candidates) and the base compiled
 	 * for sampling many points: what bricks and chunks use.
 	 */
-	public Compile( edits: readonly SdfEdit[] = this.Edits.Edits ): SdfProgram {
-		return new SdfProgram( edits, this.Base );
+	public Compile( edits: readonly SdfEdit[] = this.Edits.Edits ): CSSdfProgram {
+		return new CSSdfProgram( edits, this.Base );
 	}
 
 	/** Material at the point of the last Evaluate (or Distance). */
@@ -241,3 +241,6 @@ export function EditDistance(
 
 	return ShapeDistance( edit.Shape, edit.Params, lx / s, ly / s, lz / s ) * s;
 }
+
+/** @deprecated Use CSSdfField. */
+export { CSSdfField as SdfField };

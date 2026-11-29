@@ -52,11 +52,11 @@ import {
 	InvertedMandelbrotFormula,
 	InvertedMandelbulb,
 	CSDenseSdfGrid,
-	EditList,
+	CSSdfEditList,
 	ExtractChunk,
 	GroundPlane,
 	Overlaps,
-	SdfField,
+	CSSdfField,
 	SdfBakedLayer,
 	ESdfOp,
 	ESdfShape,
@@ -68,12 +68,12 @@ import {
 } from "../Source/Index";
 
 describe( "baked edit folding", () => {
-	const edits = new EditList();
+	const edits = new CSSdfEditList();
 
 	edits.Add( { Shape: ESdfShape.Box, Position: [ 0, 1.6, -6 ],
 		Params: [ 3, 1.6, 0.4, 0 ], MaterialId: 3 } );
 	const saved = SdfBakedLayer.Bake(
-		new SdfField( edits, new GroundPlane( 0 ) ),
+		new CSSdfField( edits, new GroundPlane( 0 ) ),
 		{ Bounds: CreateAabb( -16, -2, -16, 16, 6, 16 ), Spacing: 0.12 },
 	).Serialize();
 
@@ -98,9 +98,9 @@ describe( "baked edit folding", () => {
 } );
 
 /** The demo's showcase: ground, ball, round box, torus, tunnel, hole. */
-function Showcase(): { field: SdfField; hole: SdfEdit; } {
-	const edits = new EditList();
-	const field = new SdfField( edits, new GroundPlane( 0 ) );
+function Showcase(): { field: CSSdfField; hole: SdfEdit; } {
+	const edits = new CSSdfEditList();
+	const field = new CSSdfField( edits, new GroundPlane( 0 ) );
 
 	edits.Add(
 		{
@@ -231,8 +231,8 @@ describe( "mesh tier", () => {
 
 describe( "mesh tier, a dug world", () => {
 	// 300 holes over 20 x 20 m: a 4 m chunk has a dozen or so in reach
-	const edits = new EditList();
-	const field = new SdfField( edits, new GroundPlane( 0 ) );
+	const edits = new CSSdfEditList();
+	const field = new CSSdfField( edits, new GroundPlane( 0 ) );
 	let seed = 1;
 	const Random = (): number => {
 		seed = ( seed * 16807 ) % 2147483647;
@@ -282,8 +282,8 @@ describe( "mesh tier, a dug world", () => {
 } );
 
 describe( "mesh tier, inside the Mandelbulb", () => {
-	const field = new SdfField(
-		new EditList(),
+	const field = new CSSdfField(
+		new CSSdfEditList(),
 		CreateBaseLayer( InvertedMandelbulb( 20 ) ),
 	);
 	const program = field.Compile();
@@ -299,8 +299,8 @@ describe( "mesh tier, inside the Mandelbulb", () => {
 		} );
 	} );
 
-	const formula = new SdfField(
-		new EditList(),
+	const formula = new CSSdfField(
+		new CSSdfEditList(),
 		new FormulaBase( InvertedMandelbrotFormula( 20 ) ),
 	).Compile();
 
@@ -359,7 +359,7 @@ describe( "dense grid (M0)", () => {
 
 describe( "gameplay queries", () => {
 	const { field } = Showcase();
-	const many = new EditList();
+	const many = new CSSdfEditList();
 
 	for ( let i = 0; i < 1000; i++ ) {
 		many.Add( {

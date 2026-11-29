@@ -6,9 +6,9 @@ import { ReorientVolume } from "./SdfVolumeData";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
 import { CSDenseSdfGrid } from "../Bricks/DenseGrid";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
-import { EditList } from "../Edits/EditList";
+import { CSSdfEditList } from "../Edits/EditList";
 import { GroundPlane } from "../Field/BaseLayers";
-import { SdfField } from "../Field/SdfField";
+import { CSSdfField } from "../Field/SdfField";
 import { FindStandingPlace } from "../Field/Standing";
 import type { ChunkJob, MeshChunksUpdate, SdfChunk } from "../Mesh/MeshChunks";
 import { CreateAabb } from "../Spatial/Aabb";
@@ -413,13 +413,13 @@ export class SdfWorkerHost {
 		}
 
 		const bake = scene.Base.Bake;
-		const edits = new EditList();
+		const edits = new CSSdfEditList();
 
 		for ( const edit of bake.Edits ) {
 			edits.Add( edit );
 		}
 		return SdfBakedLayer.Bake(
-			new SdfField(
+			new CSSdfField(
 				edits,
 				bake.Ground === undefined || bake.Ground === null
 					? null

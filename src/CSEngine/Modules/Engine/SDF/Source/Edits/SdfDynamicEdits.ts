@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { SdfBaseLayer } from "../Field/BaseLayers";
-import { SdfProgram } from "../Field/SdfProgram";
+import { CSSdfProgram } from "../Field/SdfProgram";
 import { ShapeRadius } from "../Field/Shapes";
 import { CreateAabb, Enclose, SphereAabb, type Aabb } from "../Spatial/Aabb";
 import {
@@ -34,7 +34,9 @@ export function ReorientDynamicPoses(
 ): void {
 	const cosine = Math.SQRT1_2;
 	const sine = target === "blender" ? cosine : -cosine;
-	for ( let at = 0; at + DYNAMIC_EDIT_FLOATS <= packed.length; at += DYNAMIC_EDIT_FLOATS ) {
+
+	for ( let at = 0; at + DYNAMIC_EDIT_FLOATS
+		<= packed.length; at += DYNAMIC_EDIT_FLOATS ) {
 		const y = packed[at + 1]!;
 		const z = packed[at + 2]!;
 		packed[at + 1] = target === "blender" ? -z : z;
@@ -319,11 +321,11 @@ export class SdfDynamicEdits {
 			LayerIndex: layer,
 		};
 
-		return new SdfProgram( this.AsEdits(), base ).Distance( x, y, z );
+		return new CSSdfProgram( this.AsEdits(), base ).Distance( x, y, z );
 	}
 
 	/**
-	 * The box a dynamic edit can change (as EditList.Reach), null for an
+	 * The box a dynamic edit can change (as CSSdfEditList.Reach), null for an
 	 * intersection (it changes everything).
 	 */
 	public static Reach( edit: SdfDynamicEdit, margin = 0 ): Aabb | null {

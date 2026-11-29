@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { EditWatcher } from "../Edits/EditList";
-import type { SdfField } from "../Field/SdfField";
+import type { CSSdfField } from "../Field/SdfField";
 import { Expanded, type Aabb } from "../Spatial/Aabb";
 import { EncodeDistance, RANGE_SPACINGS } from "./BrickCodec";
 
@@ -75,7 +75,7 @@ export class CSDenseSdfGrid {
 	 * @param slices Inclusive global z range owned by this grid.
 	 */
 	public constructor(
-		public readonly Field: SdfField,
+		public readonly Field: CSSdfField,
 		bounds: Aabb,
 		texels: number,
 		rangeSpacings = 8,

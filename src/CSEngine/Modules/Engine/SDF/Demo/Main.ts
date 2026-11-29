@@ -17,12 +17,12 @@ import {
 	Expanded as Grown,
 	FormulaBase,
 	CSDenseSdfGrid,
-	EditList,
+	CSSdfEditList,
 	FindStandingPlace,
 	GroundPlane,
 	SdfBakedLayer,
 	SdfDynamicEdits,
-	SdfField,
+	CSSdfField,
 	SdfMeshWorkers,
 	ESdfOp,
 	ESdfShape,
@@ -167,12 +167,12 @@ async function Start(): Promise<void> {
 	scene.Lights.SetSun( preset.Sun, [ 1, 1, 1 ], 0.7 * Math.PI );
 
 	// the editor's build: all of it baked into one sampled base
-	const edits = new EditList();
+	const edits = new CSSdfEditList();
 
 	for ( const edit of preset.Edits ) {
 		edits.Add( edit );
 	}
-	const field = new SdfField(
+	const field = new CSSdfField(
 		edits,
 		preset.Ground === null ? null : new GroundPlane( preset.Ground, 0 ),
 	);
@@ -648,7 +648,7 @@ Start().catch( ( error: Error ) => {
  * The world over a box in bricks of the dense grid's spacing (`texels` along
  * its longest axis), the map's window around it, all built at once.
  */
-function Bricks( field: SdfField, box: Aabb, texels: number ): SdfVolume {
+function Bricks( field: CSSdfField, box: Aabb, texels: number ): SdfVolume {
 	const size = Math.max(
 		box[3]! - box[0]!,
 		box[4]! - box[1]!,

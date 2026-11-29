@@ -46,7 +46,7 @@ const Everywhere = CreateAabb(
 	Infinity,
 );
 
-/** What a consumer of the list's changes holds (EditList.Watch). */
+/** What a consumer of the list's changes holds (CSSdfEditList.Watch). */
 export interface EditWatcher {
 	/** The boxes changed since the last call. */
 	Take(): Aabb[];
@@ -59,7 +59,7 @@ export interface EditWatcher {
  * it touched (the edit's old and new reach: what bricks and mesh chunks to
  * rebuild, sdf-design.md 6.1) and a delta record for the other workers.
  */
-export class EditList {
+export class CSSdfEditList {
 	private readonly _edits = new Map<number, SdfEdit>();
 
 	/** By Order; rebuilt lazily. */
@@ -412,7 +412,7 @@ export class EditList {
 	}
 
 	/** A list read back from Serialize; throws on another format. */
-	public static Deserialize( buffer: ArrayBuffer ): EditList {
+	public static Deserialize( buffer: ArrayBuffer ): CSSdfEditList {
 		const head = new Uint32Array( buffer, 0, 4 );
 
 		if ( head[0] !== EDIT_LIST_MAGIC ) {
@@ -426,7 +426,7 @@ export class EditList {
 		const words = new Uint32Array( buffer, 16, count * EDIT_WORDS );
 		const floats = new Float32Array( buffer, 16, count * EDIT_WORDS );
 		const ids = new Uint32Array( buffer, 16 + count * EDIT_BYTES, count );
-		const list = new EditList();
+		const list = new CSSdfEditList();
 
 		for ( let index = 0; index < count; index++ ) {
 			list.AdoptInternal( UnpackEdit( ids[index]!, floats, words, index ) );
@@ -525,3 +525,6 @@ function OwnArrays( edit: SdfEdit ): void {
 function IsLive( edit: SdfEdit ): boolean {
 	return ( edit.Flags & ESdfEditFlags.Muted ) === 0;
 }
+
+/** @deprecated Use CSSdfEditList. */
+export { CSSdfEditList as EditList };

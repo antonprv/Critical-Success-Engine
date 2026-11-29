@@ -8,7 +8,7 @@ import {
 	type SdfEdit,
 } from "../Edits/SdfEdit";
 import type { SdfBaseLayer } from "./BaseLayers";
-import { FieldState } from "./FieldState";
+import { CSSdfFieldState } from "./FieldState";
 import { RoundCone, ShapeRadius } from "./Shapes";
 
 /** Numbers per compiled edit. */
@@ -49,18 +49,18 @@ const enum EProgramSlot {
  * array with their rotation already conjugated and their scale inverted, and
  * one loop with the shapes and operations inlined - no calls, no allocation,
  * no lookups per point. What bricks, mesh chunks and the dense grid sample
- * with; SdfField.Evaluate gives the same results one point at a time.
+ * with; CSSdfField.Evaluate gives the same results one point at a time.
  *
  * A program is a snapshot: compile again after the edits change. The loop
  * calls Math directly (the instructions FMath wraps): it is the module's
  * hottest code, and a call per operation costs more than the operation.
  */
-export class SdfProgram {
+export class CSSdfProgram {
 	private readonly _data: Float64Array;
 
 	private readonly _count: number;
 
-	private readonly _state = new FieldState();
+	private readonly _state = new CSSdfFieldState();
 
 	/**
 	 * The smallest feature the caller samples (world units, 0: all): passed
@@ -291,3 +291,6 @@ function RoundBox(
 	return Math.sqrt( ox * ox + oy * oy + oz * oz )
 		+ ( inside < 0 ? inside : 0 ) - r;
 }
+
+/** @deprecated Use CSSdfProgram. */
+export { CSSdfProgram as SdfProgram };

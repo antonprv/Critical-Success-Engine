@@ -3,7 +3,7 @@
 
 import { FMath } from "@cse/fastmath";
 import type { EditWatcher } from "../Edits/EditList";
-import type { SdfField } from "../Field/SdfField";
+import type { CSSdfField } from "../Field/SdfField";
 import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
 import { CSSdfBrickAtlas } from "./BrickAtlas";
 import {
@@ -134,7 +134,7 @@ export class SdfVolume {
 	private readonly _changes: EditWatcher;
 
 	public constructor(
-		public readonly Field: SdfField,
+		public readonly Field: CSSdfField,
 		options: SdfVolumeOptions,
 	) {
 		const size = options.AtlasSize ?? [ 160, 160, 160 ];

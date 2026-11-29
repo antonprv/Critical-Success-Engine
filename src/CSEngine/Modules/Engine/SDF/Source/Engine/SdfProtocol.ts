@@ -145,7 +145,7 @@ export type ToSdfWorker =
 	/** Once per game frame: the edits since the last one, and the focus. */
 	| {
 		Type: "tick";
-		/** EditList.TakeDelta; null: no edit changed. */
+		/** CSSdfEditList.TakeDelta; null: no edit changed. */
 		Delta: ArrayBuffer | null;
 		Focus: [ number, number, number ];
 		/**

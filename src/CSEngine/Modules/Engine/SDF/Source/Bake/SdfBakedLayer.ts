@@ -4,8 +4,8 @@
 import { FMath } from "@cse/fastmath";
 import type { SdfEdit } from "../Edits/SdfEdit";
 import type { SdfBaseLayer } from "../Field/BaseLayers";
-import type { SdfField } from "../Field/SdfField";
-import { SdfProgram } from "../Field/SdfProgram";
+import type { CSSdfField } from "../Field/SdfField";
+import { CSSdfProgram } from "../Field/SdfProgram";
 import { CreateAabb, Overlaps, type Aabb } from "../Spatial/Aabb";
 
 /** "CSDB" as a little-endian word: the start of a baked layer. */
@@ -137,7 +137,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	 * reach it.
 	 */
 	public static Bake(
-		world: SdfField,
+		world: CSSdfField,
 		options: BakeOptions,
 	): SdfBakedLayer {
 		const b = options.Bounds;
@@ -252,7 +252,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 		}
 
 		// reads this layer as it is: Resample writes only after all reads
-		const program = new SdfProgram( [ edit ], this );
+		const program = new CSSdfProgram( [ edit ], this );
 		const c = this.CellSize;
 		const margin = this.Range + this.Spacing;
 		const Lo = ( axis: number ): number => FMath.Max(
@@ -474,7 +474,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
 	 * first, then writes them.
 	 */
 	private ResampleInternal(
-		programFor: ( box: Aabb ) => SdfProgram,
+		programFor: ( box: Aabb ) => CSSdfProgram,
 		x0: number,
 		y0: number,
 		z0: number,
@@ -700,7 +700,7 @@ export class SdfBakedLayer implements SdfBaseLayer {
  * every node is out of range on the same side (no brick needed after all).
  */
 export function SampleBrick(
-	program: SdfProgram,
+	program: CSSdfProgram,
 	ox: number,
 	oy: number,
 	oz: number,
@@ -741,7 +741,7 @@ export function SampleBrick(
 /**
  * The material at a program's last point as stored: first, second, mix, layer.
  */
-export function MaterialBytes( program: SdfProgram ): Uint8Array {
+export function MaterialBytes( program: CSSdfProgram ): Uint8Array {
 	const bytes = new Uint8Array( 4 );
 
 	WriteMaterial( program, bytes, 0 );
@@ -749,7 +749,7 @@ export function MaterialBytes( program: SdfProgram ): Uint8Array {
 }
 
 function WriteMaterial(
-	program: SdfProgram,
+	program: CSSdfProgram,
 	out: Uint8Array,
 	at: number,
 ): void {

@@ -6,7 +6,7 @@ import {
 	SegmentEdit,
 	ReorientDynamicPoses,
 	SdfClient,
-	type EditList,
+	type CSSdfEditList,
 	type FromSdfWorker,
 	type SdfDistanceResult,
 	type SdfDynamicEdit,
@@ -99,7 +99,7 @@ export class CSSdfService {
 	}
 
 	/** The recent edits (the scene's own are baked into its base). */
-	public get Edits(): EditList {
+	public get Edits(): CSSdfEditList {
 		return this._client.Edits;
 	}
 

@@ -8,7 +8,7 @@ export const LAYER_COUNT = 8;
 
 /**
  * The field at one point while its edits are applied, layer by layer: what
- * SdfField and SdfProgram share, so they agree to the bit.
+ * CSSdfField and CSSdfProgram share, so they agree to the bit.
  *
  * Each layer keeps its own distance and material. An edit's shape belongs to
  * its layer; its operation reaches only the layers of its mask:
@@ -25,7 +25,7 @@ export const LAYER_COUNT = 8;
  * seam. One edit of the default layer and mask on a one-layer world works
  * exactly as before layers.
  */
-export class FieldState {
+export class CSSdfFieldState {
 	/** Distance per layer (valid where Used has the layer's bit). */
 	public readonly D = new Float64Array( LAYER_COUNT );
 
@@ -339,3 +339,6 @@ export function UnpackMaterial( packed: number ): [ number, number, number ] {
 
 	return [ ids % 0x10000, Math.floor( ids / 0x10000 ), mix / 255 ];
 }
+
+/** @deprecated Use CSSdfFieldState. */
+export { CSSdfFieldState as FieldState };

@@ -54,7 +54,7 @@ interface VolumeUpdate {
  * ones, and returns the meshes that came back since. A chunk an edit
  * changes while it is being meshed is meshed again once that mesh is back.
  *
- * The pool owns the world's delta stream (EditList.TakeDelta).
+ * The pool owns the world's delta stream (CSSdfEditList.TakeDelta).
  */
 export class SdfMeshWorkers implements SdfChunkSource {
 	/** A reply has freed capacity or made completed work available. */

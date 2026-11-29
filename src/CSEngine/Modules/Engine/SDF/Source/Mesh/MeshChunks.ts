@@ -5,7 +5,7 @@ import { FMath } from "@cse/fastmath";
 import { PackMaterial } from "../Field/FieldState";
 import type { EditWatcher } from "../Edits/EditList";
 import type { SdfEdit } from "../Edits/SdfEdit";
-import type { SdfField } from "../Field/SdfField";
+import type { CSSdfField } from "../Field/SdfField";
 import { CreateAabb, Expanded, Overlaps, type Aabb } from "../Spatial/Aabb";
 import { ExtractChunk, MAX_CHUNK_CELLS, type SdfMeshData } from "./SurfaceNets";
 
@@ -150,7 +150,7 @@ export class SdfMeshChunks implements SdfChunkSource {
 	private readonly _changes: EditWatcher;
 
 	public constructor(
-		public readonly Field: SdfField,
+		public readonly Field: CSSdfField,
 		options: MeshChunksOptions,
 	) {
 		this.CellSize = options.CellSize;

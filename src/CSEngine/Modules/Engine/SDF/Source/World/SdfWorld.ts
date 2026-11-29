@@ -3,13 +3,13 @@
 
 import { BAKED_MAGIC, SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import { SdfSparseLayer } from "../Bake/SdfSparseLayer";
-import { EditList } from "../Edits/EditList";
+import { CSSdfEditList } from "../Edits/EditList";
 import {
 	ESdfEditFlags,
 	type SdfEdit,
 	type SdfEditInit,
 } from "../Edits/SdfEdit";
-import { SdfField } from "../Field/SdfField";
+import { CSSdfField } from "../Field/SdfField";
 
 /**
  * A base old edits fold into: the editor's bake over a box, or a sparse
@@ -45,7 +45,7 @@ export interface SdfWorldOptions {
  * order and stays identical.
  */
 export class SdfWorld {
-	public readonly Field: SdfField;
+	public readonly Field: CSSdfField;
 
 	public MaxEdits: number;
 
@@ -55,16 +55,16 @@ export class SdfWorld {
 	public constructor(
 		public readonly Base: SdfFoldBase,
 		options: SdfWorldOptions = {},
-		public readonly Edits = new EditList(),
+		public readonly Edits = new CSSdfEditList(),
 	) {
 		this.MaxEdits = options.MaxEdits ?? 32;
-		this.Field = new SdfField( this.Edits, Base );
+		this.Field = new CSSdfField( this.Edits, Base );
 		this.Edits.OnFold = ( edit, reach ) => Base.Fold( edit, reach );
 	}
 
 	/**
 	 * A replica for another worker: the base and the recent edits read back
-	 * from their saved forms (the base's Serialize, EditList.Serialize).
+	 * from their saved forms (the base's Serialize, CSSdfEditList.Serialize).
 	 */
 	public static FromBase(
 		base: ArrayBuffer,
@@ -74,7 +74,7 @@ export class SdfWorld {
 		return new SdfWorld(
 			DeserializeBase( base ),
 			options,
-			edits ? EditList.Deserialize( edits ) : new EditList(),
+			edits ? CSSdfEditList.Deserialize( edits ) : new CSSdfEditList(),
 		);
 	}
 
@@ -101,7 +101,7 @@ export class SdfWorld {
  * without a base (the game's thin copy in GameLogic) just drops them - the
  * folds go out in its deltas, and the world that has the base merges them.
  */
-export function FoldExcess( edits: EditList, max: number ): number {
+export function FoldExcess( edits: CSSdfEditList, max: number ): number {
 	let folded = 0;
 
 	while ( edits.Count > max ) {

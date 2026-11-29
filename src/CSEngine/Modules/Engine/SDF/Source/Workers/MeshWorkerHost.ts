@@ -1,11 +1,11 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { EditList } from "../Edits/EditList";
+import { CSSdfEditList } from "../Edits/EditList";
 import { SdfBakedLayer } from "../Bake/SdfBakedLayer";
 import type { SdfEdit } from "../Edits/SdfEdit";
 import { SdfDynamicEdits } from "../Edits/SdfDynamicEdits";
-import { SdfField } from "../Field/SdfField";
+import { CSSdfField } from "../Field/SdfField";
 import { SdfMeshChunks } from "../Mesh/MeshChunks";
 import type { SdfMeshData } from "../Mesh/SurfaceNets";
 import { SdfWorld } from "../World/SdfWorld";
@@ -28,7 +28,7 @@ export type ToMeshWorker =
 		Type: "init";
 		/** The baked base (SdfBakedLayer.Serialize), or none. */
 		Base: ArrayBuffer | null;
-		/** The recent edits now (EditList.Serialize), or none. */
+		/** The recent edits now (CSSdfEditList.Serialize), or none. */
 		Edits: ArrayBuffer | null;
 		/** The main world's version they are at. */
 		Version: number;
@@ -38,7 +38,7 @@ export type ToMeshWorker =
 		/** Skirts on the chunks' open borders (levels of detail). */
 		Skirts?: boolean;
 	}
-	/** EditList.TakeDelta of the main world. */
+	/** CSSdfEditList.TakeDelta of the main world. */
 	| {
 		Type: "delta";
 		Delta: ArrayBuffer;
@@ -106,7 +106,7 @@ export interface VolumeWorkerReply {
 export class MeshWorkerHost {
 	private _chunks: SdfMeshChunks | null = null;
 
-	private _edits: EditList | null = null;
+	private _edits: CSSdfEditList | null = null;
 
 	private _version = 0;
 
@@ -209,9 +209,9 @@ export class MeshWorkerHost {
 						{ MaxEdits: Infinity },
 						message.Edits,
 					).Field
-					: new SdfField( message.Edits
-						? EditList.Deserialize( message.Edits )
-						: new EditList() );
+					: new CSSdfField( message.Edits
+						? CSSdfEditList.Deserialize( message.Edits )
+						: new CSSdfEditList() );
 
 				this._edits = field.Edits;
 				this._base = field.Base instanceof SdfBakedLayer
@@ -291,7 +291,7 @@ export class MeshWorkerHost {
 		}
 	}
 
-	private ReadyInternal(): [ EditList, SdfMeshChunks ] {
+	private ReadyInternal(): [ CSSdfEditList, SdfMeshChunks ] {
 		if ( !this._edits || !this._chunks ) {
 			throw new Error( "The mesh worker got work before init" );
 		}
