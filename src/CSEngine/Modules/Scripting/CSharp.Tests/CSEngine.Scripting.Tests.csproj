@@ -30,6 +30,7 @@
 	<!-- the templates' C# components, tested here like the engine's own -->
 	<ItemGroup>
 		<Compile Include="../../../../Templates/*/Source/**/*.cs" LinkBase="Templates" />
+		<Compile Include="../../../../Perf/PerfSuite/Source/**/*.cs" LinkBase="PerfSuite" />
 	</ItemGroup>
 
 </Project>

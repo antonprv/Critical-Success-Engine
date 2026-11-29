@@ -6,11 +6,13 @@ using CSEngine.Bridge;
 
 namespace PerfSuite;
 
-public sealed class InteropTarget : Component, ICounter
+[ScriptAlias( "InteropTarget" )]
+[ScriptAlias( "PerfSuite.InteropTarget" )]
+public sealed class CInteropTarget : Component, ICounter
 {
 	public int CallsPerFrame = 500;
 
-	// InteropLoad, the TypeScript component on this entity
+	// CInteropLoad, the TypeScript component on this entity
 	[FromTypeScript]
 	private readonly IClock _clock = null!;
 
