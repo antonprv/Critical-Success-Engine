@@ -274,37 +274,52 @@ test("the native frame follows the theme and controls its own window", async () 
 	await expect(frame).toBeVisible();
 	await expect(page.locator(".win-window__button--menu")).toHaveCount(0);
 	const native = await app.browserWindow(page);
-	expect(await title.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region"))).toBe("drag");
-	const before = await title.evaluate((element) => getComputedStyle(element).backgroundColor);
 	if (process.platform === "win32") {
-		await native.evaluate((window) => {
-			const apply = window.setBackgroundMaterial.bind(window);
-			const materials: string[] = [];
-			(window as typeof window & { testMaterials: string[]; }).testMaterials = materials;
-			window.setBackgroundMaterial = (material: "auto" | "none" | "mica" | "acrylic" | "tabbed") => { materials.push(material); apply(material); };
-		});
-		for (const theme of ["Windows Vista (Aero)", "Windows 7 (Aero)"]) {
+		// Native caption controls are outside the Chromium DOM. The real OS input
+		// acceptance covers those buttons, drag/snap and DWM screenshots separately.
+		const state = () => page.evaluate(() => (window as unknown as { cseWindow: WindowChromeApi; }).cseWindow.Command("state"));
+		await expect(frame).toHaveClass(/win-native-frame--native-caption/);
+		await expect(title).toHaveCount(0);
+		expect(await native.evaluate((window) => window.isResizable())).toBe(true);
+		expect(await state()).toMatchObject({ NativeCaption: true, Maximized: false, Fullscreen: false });
+		for (const theme of ["Windows Vista (Aero)", "Windows 7 (Aero)", "Craft (dark)"]) {
 			await doc(page, "ProjectBrowser").locator('[data-name="Theme"] [role="combobox"]').click();
 			await page.locator(".win-combobox__option", { hasText: theme }).click();
-			await expect(frame).toHaveClass(/win-native-frame--aero/);
 			await expect(page.locator(".win-combobox__list")).toHaveCount(0);
-			expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-			await page.screenshot({ path: join(tmpdir(), `cse-native-${theme.startsWith("Windows Vista") ? "vista" : "win7"}.png`) });
+			await expect(frame).toHaveClass(/win-native-frame--native-caption/);
+			await expect(frame).not.toHaveClass(/win-native-frame--aero/);
+			await expect(title).toHaveCount(0);
 		}
-		await native.evaluate((window) => window.setFullScreen(true));
-		await expect(frame).not.toHaveClass(/win-native-frame--aero/);
-		await native.evaluate((window) => window.setFullScreen(false));
-		await expect(frame).toHaveClass(/win-native-frame--aero/);
+		await expect(page.locator(".win-kit--craft")).toBeVisible();
+		const restoredBounds = await native.evaluate((window) => window.getBounds());
+		await native.evaluate((window) => window.maximize());
+		await expect.poll(async () => (await state()).Maximized).toBe(true);
+		await native.evaluate((window) => window.unmaximize());
+		await expect.poll(async () => (await state()).Maximized).toBe(false);
+		await expect.poll(() => native.evaluate((window) => window.getBounds())).toEqual(restoredBounds);
+		await page.evaluate(() => (window as unknown as { cseWindow: WindowChromeApi; }).cseWindow.Command("minimize"));
+		await expect.poll(() => native.evaluate((window) => window.isMinimized())).toBe(true);
+		await native.evaluate((window) => window.restore());
+		await page.keyboard.press("F11");
+		await expect.poll(async () => (await state()).Fullscreen).toBe(true);
+		await expect(frame).toHaveClass(/win-native-frame--fullscreen/);
+		await page.keyboard.press("F11");
+		await expect.poll(async () => (await state()).Fullscreen).toBe(false);
+		await expect(frame).not.toHaveClass(/win-native-frame--fullscreen/);
+		await expect(title).toHaveCount(0);
+		await expect.poll(() => page.evaluate(() => Math.round(document.querySelector(".win-native-frame")!.getBoundingClientRect().width) === innerWidth)).toBe(true);
+		await page.screenshot({ path: join(tmpdir(), "cse-themed-native-frame.png") });
+		await app.evaluate(({ BrowserWindow }) => { new BrowserWindow({ show: false }); });
+		await Promise.all([page.waitForEvent("close"), native.evaluate((window) => window.close())]);
+		return;
 	}
+	expect(await title.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region"))).toBe("drag");
+	const before = await title.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 	await doc(page, "ProjectBrowser").locator('[data-name="Theme"] [role="combobox"]').click();
 	await page.locator(".win-combobox__option", { hasText: "Craft (dark)" }).click();
 	await expect(page.locator(".win-kit--craft")).toBeVisible();
 	await expect(frame).not.toHaveClass(/win-native-frame--aero/);
-	if (process.platform === "win32") {
-		const materials = await native.evaluate((window) => (window as typeof window & { testMaterials: string[]; }).testMaterials);
-		expect(materials).toContain("acrylic"); expect(materials.at(-1)).toBe("none");
-	}
 
 	expect(await title.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(before);
 	const restoredBounds = await native.evaluate((window) => window.getBounds());
