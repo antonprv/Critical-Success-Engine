@@ -3,11 +3,12 @@
 
 // Build and package the engine tools, with all Electron dependencies inside.
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
+import { CopyWithDependencies } from "./CopyWithDependencies.mjs";
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const engine = resolve(desktop, "../..");
@@ -66,7 +67,7 @@ async function Prepare(name) {
 	cpSync(join(stage, "Desktop"), join(app, "Programs/Desktop"), { recursive: true });
 	CopyEngineIcons(join(engine, "Core/Assets"), app);
 	// The program builds games with electron-builder: it carries it (outside the archive, as it runs tools from its folder).
-	CopyWithDependencies(["electron-builder"], app);
+	CopyWithDependencies(["electron-builder"], desktop, app);
 	writeFileSync(join(app, "main.cjs"), `${name === "UIDesigner" ? 'process.argv.push("--ui-designer");' : ""}\nrequire("./Programs/Desktop/main.cjs");\n`);
 	writeFileSync(join(app, "package.json"), JSON.stringify({ name: name.toLowerCase(), productName: name, version: "1.0.0", main: "main.cjs" }));
 }
@@ -121,26 +122,4 @@ if (process.argv.includes("--package-only")) {
 		console.warn(`Retrying ${failed.join(", ")}`);
 		for (const name of failed) await PackageChild(name);
 	}
-}
-
-/** A package and everything it needs at run time (dependencies, recursively) copied into <destination>/node_modules. */
-function CopyWithDependencies(roots, destination) {
-	const seen = new Set();
-	const find = (name, from) => {
-		for (let dir = from; ; dir = dirname(dir)) {
-			const candidate = join(dir, "node_modules", name);
-			if (existsSync(join(candidate, "package.json"))) return candidate;
-			if (dirname(dir) === dir) return null;
-		}
-	};
-	const walk = (name, from) => {
-		if (seen.has(name)) return;
-		const dir = find(name, from);
-		if (!dir) return;
-		seen.add(name);
-		cpSync(dir, join(destination, "node_modules", name), { recursive: true });
-		const { dependencies = {} } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-		for (const dependency of Object.keys(dependencies)) walk(dependency, dir);
-	};
-	for (const root of roots) walk(root, desktop);
 }
