@@ -155,7 +155,24 @@ test("project Vue components appear in the palette, persist inspector values and
 	const player = app.context().pages().find((page)=>page.url().includes("player.html"))!;
 	await expect(player.locator("[data-project-score]")).toHaveText("42");
 	await player.screenshot({path:join(tmpdir(),"cse-project-component-play.png")});
-	await designer.locator('[data-transport="stop"]').click(); expect(errors).toEqual([]);
+	// Query the native WebContents registry rather than visible pages: Stop hides the cached player.
+	const playerIds = () => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+		.filter((contents) => contents.getURL().includes("/UIDesigner/player.html"))
+		.map((contents) => contents.id));
+	const initialIds = await playerIds();
+	expect(initialIds).toHaveLength(1);
+	await designer.locator('[data-transport="pause"]').click();
+	await expect.poll(playerIds).toEqual(initialIds);
+	await designer.locator('[data-transport="play"]').click();
+	await expect(player.locator("[data-project-score]")).toHaveText("42");
+	await expect.poll(playerIds).toEqual(initialIds);
+	await designer.locator('[data-transport="stop"]').click();
+	await expect.poll(playerIds).toEqual(initialIds);
+	const nativeDesigner = await app.browserWindow(designer);
+	await Promise.all([designer.waitForEvent("close"), nativeDesigner.evaluate((window) => window.close())]);
+	await expect.poll(playerIds).toEqual([]);
+	await expect(doc(browser, "ProjectBrowser")).toBeVisible();
+	expect(errors).toEqual([]);
 });
 
 test("a broken project component offers Reload and recovers after the source is fixed", async () => {

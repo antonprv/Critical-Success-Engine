@@ -169,7 +169,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 			title: string; url: string; width: number; height: number; preload: string; isolated: boolean;
 			events: Map<string, () => void>; executeJavaScript: ReturnType<typeof vi.fn>;
 		}[] = [];
-		const views: { url: string; bounds: unknown; visible: boolean; sent: unknown[]; loaded: Map<string, () => void>; }[] = [];
+		const views: { url: string; bounds: unknown; visible: boolean; sent: unknown[]; loaded: Map<string, () => void>; closed: boolean; close: ReturnType<typeof vi.fn>; }[] = [];
 		const instances: unknown[] = [];
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const appEvents = new Map<string, () => void>();
@@ -204,14 +204,16 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
 			},
 			WebContentsView: class {
-				public readonly webContents: { once: (event: string, handler: () => void) => void; loadURL: (url: string) => Promise<void>; send: (channel: string, payload: unknown) => void; };
+				public readonly webContents: { once: (event: string, handler: () => void) => void; loadURL: (url: string) => Promise<void>; send: (channel: string, payload: unknown) => void; close: () => void; };
 				public constructor() {
-					const view = { url: "", bounds: null as unknown, visible: false, sent: [] as unknown[], loaded: new Map<string, () => void>() };
+					const view = { url: "", bounds: null as unknown, visible: false, sent: [] as unknown[], loaded: new Map<string, () => void>(), closed: false, close: vi.fn() };
+					view.close.mockImplementation(() => { view.closed = true; });
 					views.push(view);
 					this.webContents = {
 						once: (event: string, handler: () => void) => view.loaded.set(event, handler),
 						loadURL: async (url: string) => { view.url = url; },
 						send: (_channel: string, payload: unknown) => { view.sent.push(payload); },
+						close: () => view.close(),
 					};
 					this.setBounds = (bounds: unknown) => { view.bounds = bounds; };
 					this.setVisible = (visible: boolean) => { view.visible = visible; };
@@ -367,6 +369,8 @@ describe("the main process", () => {
 		expect(fake.views[0]!.visible).toBe(false);
 		expect(await close({ sender: null })).toMatchObject({ ok: true });
 		fake.windows[0]!.events.get("closed")!();
+		expect(fake.views[0]!.close).toHaveBeenCalledTimes(1);
+		expect(fake.views[0]!.closed).toBe(true);
 		vi.stubEnv("CSE_UI_DESIGNER_URL", "http://127.0.0.1:5175/index.html");
 		const custom = FakeElectron({ canceled: true, filePaths: [] });
 		vi.doMock("electron", () => custom.electron);

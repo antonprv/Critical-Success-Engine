@@ -120,7 +120,11 @@ function RegisterDesignerPlayerIpc(): void {
 				view.webContents.send("designer:player-layout", slot!.pending);
 				slot!.pending = null;
 			});
-			parent.once("closed", () => { players.delete(parent.id); });
+			parent.once("closed", () => {
+				const cached = players.get(parent.id);
+				players.delete(parent.id);
+				cached?.view.webContents.close();
+			});
 			await view.webContents.loadURL(DesignerPlayerPage());
 		} else if (slot.loaded) {
 			slot.view.webContents.send("designer:player-layout", payload);
