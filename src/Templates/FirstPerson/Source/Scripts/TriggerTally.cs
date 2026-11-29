@@ -5,7 +5,9 @@ using CSEngine;
 
 namespace TemplateProject;
 
-public sealed class TriggerTally : Component
+[ScriptAlias( "TriggerTally" )]
+[ScriptAlias( "TemplateProject.TriggerTally" )]
+public sealed class CTriggerTally : Component
 {
 	/// <summary>The HUD line it writes (set from the scene).</summary>
 	public string HudKey = "pad.tally";

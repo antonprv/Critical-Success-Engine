@@ -90,11 +90,27 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Fact]
-		public void TriggerTallyCountsEntriesOnTheHud()
+		public void TriggerTallyIdentifiersResolveToOneCanonicalComponent()
+		{
+			CSScriptRegistry registry = NewHostInternal().Registry;
+			Type? canonical = registry.Find( "CTriggerTally" );
+			Assert.NotNull( canonical );
+			Assert.Equal( "CTriggerTally", canonical!.Name );
+			Assert.Same( canonical, registry.Find( "TemplateProject.CTriggerTally" ) );
+			Assert.Same( canonical, registry.Find( "TriggerTally" ) );
+			Assert.Same( canonical, registry.Find( "TemplateProject.TriggerTally" ) );
+		}
+
+		[Theory]
+		[InlineData( "TriggerTally" )]
+		[InlineData( "TemplateProject.TriggerTally" )]
+		[InlineData( "CTriggerTally" )]
+		[InlineData( "TemplateProject.CTriggerTally" )]
+		public void TriggerTallyCountsEntriesOnTheHud( string className )
 		{
 			CSScriptHost host = NewHostInternal();
 			FScriptResults results = RunInternal( host, new CSScriptCommandWriter()
-				.Create( 1, 5, "Pad", "TriggerTally", null )
+				.Create( 1, 5, "Pad", className, null )
 				.Lifecycle( 1, Lifecycle.Start ) );
 			Assert.Equal( "Trigger pad: entered 0 times", results.Hud[ "pad.tally" ] );
 			results = RunInternal( host, new CSScriptCommandWriter().Event( 1, OverlapEvent.TriggerEnter, 2, "Player" ) );
