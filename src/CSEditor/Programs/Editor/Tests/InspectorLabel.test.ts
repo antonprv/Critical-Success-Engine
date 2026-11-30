@@ -2,10 +2,17 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+let root: HTMLElement;
+beforeEach(() => {
+	root = document.createElement("div");
+	root.className = "win-root";
+	document.body.append(root);
+});
+afterEach(() => root.remove());
 
 it("names the inspector add command in plain words", () => {
 	const pane = mount(InspectorPane);
@@ -30,5 +37,54 @@ it("renders map Scale in the same XYZ vector layout as Position and Rotation", (
 		expect(scale.findAll("input").map((field) => [
 			field.attributes("aria-label"), field.element.value,
 		])).toEqual([["Scale.x", "1"], ["Scale.y", "1"], ["Scale.z", "1"]]);
+	} finally { pane.unmount(); }
+});
+
+it("commits individual vector drafts on Enter and blur, and cancels with Escape", async () => {
+	const source = JSON.stringify({
+		version: 1, id: "keyboard", name: "Keyboard", description: "", coordinateVersion: 2,
+		entities: [{ localEntityId: "object", name: "Object", position: [0, 0, 0], components: [] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	const commits: Record<string, string>[] = [];
+	const pane = mount(InspectorPane, { props: {
+		rows: JSON.stringify(session.Rows()),
+		onApplyTransform: (payload: string) => {
+			const fields = JSON.parse(payload) as Record<string, string>;
+			commits.push(fields);
+			session.ApplyInspectorTransform(fields);
+		},
+	} });
+	const field = (name: string) => pane.get<HTMLInputElement>('input[aria-label="' + name + '"]');
+	const refresh = () => pane.setProps({ rows: JSON.stringify(session.Rows()) });
+	try {
+		await field("Position.x").setValue("-");
+		expect(commits).toEqual([]);
+		await field("Position.x").setValue("-2.5");
+		await field("Position.x").trigger("keydown", { key: "Enter" });
+		await refresh();
+		expect(commits).toEqual([{ "Transform.Position/0": "-2.5" }]);
+		expect(session.Rows().find(row => row.Declared === "Transform.Position/0")?.Text).toBe("-2.5");
+		await field("Position.x").trigger("blur");
+		expect(commits).toHaveLength(1);
+		await field("Scale.y").setValue("2.25");
+		await field("Scale.y").trigger("blur");
+		await refresh();
+		expect(commits[1]).toEqual({ "Transform.Scale/1": "2.25" });
+		expect(field("Scale.x").element.value).toBe("1");
+		expect(field("Scale.y").element.value).toBe("2.25");
+		expect(field("Scale.z").element.value).toBe("1");
+		await field("Scale.z").setValue("9");
+		await field("Scale.z").trigger("keydown", { key: "Escape" });
+		await field("Scale.z").trigger("blur");
+		expect(field("Scale.z").element.value).toBe("1");
+		expect(commits).toHaveLength(2);
+		await field("Position.y").setValue("-");
+		await field("Position.y").trigger("blur");
+		await refresh();
+		expect(field("Position.y").element.value).toBe("0");
+		expect(session.Rows().find(row => row.Declared === "Transform.Position/1")?.Text).toBe("0");
 	} finally { pane.unmount(); }
 });

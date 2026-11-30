@@ -62,6 +62,12 @@ const InspectorPane = defineComponent({
 		const position = ref<Record<string, string>>({});
 		const choicesId = useId();
 		const transformDraft = ref<Record<string, string>>({});
+		const CommitTransformField = (row: Row): void => {
+			const text = transformDraft.value[row.Declared];
+			if (text === undefined) return;
+			delete transformDraft.value[row.Declared];
+			emit("applyTransform", JSON.stringify({ [row.Declared]: text }));
+		};
 		const resetTransform = (): void => {
 			transformDraft.value = {};
 			emit("reset");
@@ -249,6 +255,17 @@ const InspectorPane = defineComponent({
 									const value = (event.target as HTMLInputElement).value;
 									if (value === row.Text) delete transformDraft.value[row.Declared];
 									else transformDraft.value[row.Declared] = value;
+								} : undefined,
+								onKeydown: transform ? (event: KeyboardEvent) => {
+									if (event.key !== "Enter" && event.key !== "Escape") return;
+									event.preventDefault();
+									event.stopPropagation();
+									if (event.key === "Enter") CommitTransformField(row);
+									else delete transformDraft.value[row.Declared];
+								} : undefined,
+								onBlur: transform ? (event: FocusEvent) => {
+									if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".editor-inspector__transform-actions")) return;
+									CommitTransformField(row);
 								} : undefined,
 								onChange: transform ? undefined : (event: Event) => emit("edit", JSON.stringify({ Declared: row.Declared, Text: (event.target as HTMLInputElement).value })),
 							}),
