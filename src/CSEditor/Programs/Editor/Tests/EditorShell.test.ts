@@ -1742,7 +1742,9 @@ describe("editor shell", () => {
 			browser.Events.Emit("inspectMap", other);
 			await flushPromises();
 			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
-			inspector.Events.Emit("sceneCommand", "unrecognized");
+			inspector.Events.Emit("sceneCommand", "create");
+			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
+			viewport.Events.Emit("sceneCommand", "unrecognized");
 			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
 			viewport.Events.Emit("sceneCommand", "create");
 			expect(inspector.Properties["mapPreview"]).toBe("");
