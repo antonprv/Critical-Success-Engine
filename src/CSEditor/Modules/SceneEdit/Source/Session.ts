@@ -60,6 +60,7 @@ export class CSSceneEditorSession {
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, FInspectorSource>();
 	private readonly _catalogConflicts = new Set<string>();
+	private readonly _nonSpatialMapKeys = new Set<string>();
 	private readonly _unavailableModules = new Map<string, string>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
@@ -84,6 +85,7 @@ this._clipboard = new CSSceneClipboard(
 		this._transforms = new CSSceneTransformEdits(
 			this.Scene, this._history, () => this.EntityInternal(), () => this.Rows(),
 			(name) => { this.Selected = name; }, (step) => this.ApplyInternal(step, true),
+			component => component.Kind !== "comp" || !this._nonSpatialMapKeys.has(component.Type),
 		);
 		this._entities = new CSSceneEntityEdits(
 			this.Scene, this._history, () => this.Selected, (name) => { this.Selected = name; },
@@ -94,6 +96,7 @@ this._clipboard = new CSSceneClipboard(
 	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; })[]): void {
 		this._types.clear();
 		this._catalogConflicts.clear();
+		this._nonSpatialMapKeys.clear();
 		this._unavailableModules.clear();
 		this.Catalog = [];
 		const typescript: string[] = [];
@@ -150,6 +153,27 @@ this._clipboard = new CSSceneClipboard(
 						...(kind.Language === "ts" && source?.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 					};
 				});
+			// Runtime maps resolve registered keys and display names, not arbitrary source aliases.
+			// Include disabled/ambiguous declarations when detecting collisions; only an
+			// enabled, selectable, unique non-spatial candidate can authorize removal.
+			const keys = new Map<string, Set<(typeof entries)[number]>>();
+			for (const entry of entries) {
+				if (entry.Language !== "ts") continue;
+				const key = entry.MapKey ?? entry.Name;
+				for (const alias of [key, entry.DisplayName ?? DefaultComponentDisplayName(key)]) {
+					const matches = keys.get(alias) ?? new Set<(typeof entries)[number]>();
+					matches.add(entry);
+					keys.set(alias, matches);
+				}
+			}
+			for (const [key, matches] of keys) {
+				if (matches.size !== 1) continue;
+				const entry = [...matches][0]!;
+				if (entry.Selectable === false || entry.UnavailableModule || entry.bRequiresTransform !== false) continue;
+				if (this.Catalog.some(kind => kind.Language === "ts" && kind.Name === entry.Name && kind.bRequiresTransform === false)) {
+					this._nonSpatialMapKeys.add(key);
+				}
+			}
 		}
 	}
 
@@ -169,12 +193,16 @@ this._clipboard = new CSSceneClipboard(
 	public CanRedo(): boolean { return this._history.CanRedo(); }
 
 	public Undo(): string {
+		const conflict = this.HistoryRemovalConflictInternal(this._history.Snapshot().Undo.at(-1), false);
+		if (conflict) return conflict;
 		const step = this._history.Undo();
 		if (!step) return "Nothing to undo.";
 		return this.StepTextInternal(step, "undone");
 	}
 
 	public Redo(): string {
+		const conflict = this.HistoryRemovalConflictInternal(this._history.Snapshot().Redo.at(-1), true);
+		if (conflict) return conflict;
 		const step = this._history.Redo();
 		if (!step) return "Nothing to redo.";
 		return this.StepTextInternal(step, "redone");
@@ -376,6 +404,12 @@ this._clipboard = new CSSceneClipboard(
 		if (snapshot.SelectedName !== undefined && this.Select(snapshot.SelectedName)) return true;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		return true;
+	}
+
+	private HistoryRemovalConflictInternal(step: FSceneHistoryStep | undefined, forward: boolean): string | undefined {
+		if (step?.Kind !== "transform-presence" || (forward ? step.After : step.Before).bHasTransform !== false) return undefined;
+		const entity = this.Scene.Entities.find(row => row.Name === step.Name);
+		return entity ? this._transforms.RemovalConflict(entity) : undefined;
 	}
 
 	private EntityInternal(): FTextEntity | undefined {

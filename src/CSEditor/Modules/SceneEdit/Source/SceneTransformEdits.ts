@@ -6,7 +6,7 @@ import { FVec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { FInspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FHierarchyPose, FSceneHistoryStep, CSSceneHistory, FTransformPresence } from "./SceneHistory";
-import type { FTextEntity, FTextScene } from "./SceneText";
+import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
 import {
@@ -25,7 +25,18 @@ export class CSSceneTransformEdits {
 		private readonly _rows: () => FInspectorRow[],
 		private readonly _select: (name: string) => void,
 		private readonly _apply: (step: FSceneHistoryStep) => void,
+		private readonly _requiresTransform: (component: FTextComponent) => boolean = () => true,
 	) {}
+
+	/** A missing or ambiguous component descriptor cannot authorize removing a pose. */
+	public RemovalConflict(entity: FTextEntity): string | undefined {
+		const required = entity.Components.find(component => this._requiresTransform(component));
+		if (required) return required.Type + " requires Transform.";
+		if (entity.Parent || this._scene.Entities.some(row => row.Parent === entity.Name)) {
+			return "Move the parent or children before removing Transform.";
+		}
+		return undefined;
+	}
 
 	/** Map presence changes are atomic; legacy source structure remains Code-only. */
 	public SetTransformPresence(present: boolean): string {
@@ -34,8 +45,8 @@ export class CSSceneTransformEdits {
 		if (!entity.bMapEntity) return "Change Transform presence in Code.";
 		if ((entity.bHasTransform !== false) === present) return present ? "Transform already present." : "Transform already absent.";
 		if (!present) {
-			if (entity.Components.length) return entity.Components[0]!.Type + " requires Transform.";
-			if (entity.Parent || this._scene.Entities.some(row => row.Parent === entity.Name)) return "Move the parent or children before removing Transform.";
+			const conflict = this.RemovalConflict(entity);
+			if (conflict) return conflict;
 		}
 		const before: FTransformPresence = {
 			...(entity.bHasTransform !== undefined ? { bHasTransform: entity.bHasTransform } : {}),

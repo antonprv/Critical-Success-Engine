@@ -159,3 +159,63 @@ it("creates an explicit non-spatial group without changing legacy Empty behavior
 	if ("Error" in saved) throw new Error(saved.Error);
 	expect(JSON.parse(saved.Text).entities.at(-2)).toMatchObject({ name: "Group 2", hasTransform: false });
 });
+
+it("removes Transform only for resolved non-spatial components and preserves their data across save and history", () => {
+	const session = Session();
+	session.Select("Legacy");
+	const types = [
+		{ Name: "CBootstrap", Language: "ts" as const, Text: "class CBootstrap extends CComponent {}", bRequiresTransform: false as const },
+		{ Name: "CMeshRenderer", Language: "ts" as const, Text: "class CMeshRenderer extends CComponent {}", MapKey: "MeshRenderer" },
+	];
+	session.SetTypes(types);
+	const entity = session.Scene.Entities[1]!;
+	entity.Position = [2, 3, 4];
+	entity.Rotation = [0, 0, 0, 1];
+	entity.Scale = [2, 3, 4];
+	entity.Components.push({ Kind: "comp", Type: "Bootstrap", Props: { Count: 7 } });
+	const before = structuredClone(entity);
+	expect(session.SetTransformPresence(false)).toBe("Transform removed");
+	expect(entity).not.toHaveProperty("Position");
+	expect(entity).not.toHaveProperty("Rotation");
+	expect(entity).not.toHaveProperty("Scale");
+	expect(entity.Components).toEqual(before.Components);
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[1]).toMatchObject({ bHasTransform: false, Components: before.Components });
+	expect(session.Undo()).toBe("Legacy undone");
+	expect(entity).toEqual(before);
+	session.SetTypes([{ Name: "CBootstrap", Language: "ts", Text: "class CBootstrap extends CComponent {}" }, types[1]!]);
+	expect(session.Redo()).toContain("Bootstrap requires Transform");
+	expect(entity).toEqual(before);
+	expect(session.CanRedo()).toBe(true);
+	session.SetTypes(types);
+	expect(session.Redo()).toBe("Legacy redone");
+	expect(entity.bHasTransform).toBe(false);
+});
+
+it("refuses removal for unresolved, disabled, ambiguous and managed components even after a non-spatial component", () => {
+	const session = Session();
+	session.Select("Legacy");
+	const types = [
+		{ Name: "CBootstrap", Language: "ts" as const, Text: "class CBootstrap extends CComponent {}", bRequiresTransform: false as const },
+		{ Name: "CDisabled", Language: "ts" as const, Text: "class CDisabled extends CComponent {}", bRequiresTransform: false as const, Selectable: false, UnavailableModule: "Physics" },
+		{ Name: "CAmbiguous", Language: "ts" as const, Text: "class CAmbiguous extends CComponent {}", bRequiresTransform: false as const, MapKey: "Shared" },
+		{ Name: "COther", Language: "ts" as const, Text: "class COther extends CComponent {}", MapKey: "Shared" },
+	];
+	session.SetTypes(types);
+	const entity = session.Scene.Entities[1]!;
+	for (const component of [
+		{ Kind: "comp" as const, Type: "Unknown", Props: {} },
+		{ Kind: "comp" as const, Type: "Disabled", Props: {} },
+		{ Kind: "comp" as const, Type: "Shared", Props: {} },
+		{ Kind: "csharp" as const, Type: "Bootstrap", Props: {} },
+	]) {
+		entity.Components = [{ Kind: "comp", Type: "Bootstrap", Props: {} }, component];
+		const before = structuredClone(entity);
+		expect(session.SetTransformPresence(false)).toContain(component.Type + " requires Transform");
+		expect(entity).toEqual(before);
+		expect(session.CanUndo()).toBe(false);
+	}
+});
