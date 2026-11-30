@@ -1,6 +1,7 @@
 import { h, nextTick, ref, type VNode } from "vue";
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { PhysicsPresetBodies, type EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
+import { EntityActionLabel } from "../Source/SceneActionLabels";
 
 export function UseEntityPresetMenu(container: () => HTMLElement | undefined, create: (preset: EEntityPreset) => void) {
 	const page = ref<"" | "Add" | "Physics" | "Character" | "Camera">("");
@@ -20,6 +21,7 @@ export function UseEntityPresetMenu(container: () => HTMLElement | undefined, cr
 	return {
 		Page: page,
 		Reset: () => show("", false),
+		OpenAdd: () => show("Add", false),
 		Back(): boolean {
 			if (!page.value) return false;
 			show(page.value === "Add" ? "" : "Add");
@@ -33,7 +35,7 @@ export function UseEntityPresetMenu(container: () => HTMLElement | undefined, cr
 					MapMeshPresets.map((shape) => item(`${body} ${shape}`, () => create(`${body} ${shape}`)))).concat(item("Back", () => show("Add")));
 				case "Character": return [item("Capsule", () => create("character")), item("Back", () => show("Add"))];
 				case "Camera": return [item("StandardCamera", () => create("camera")), item("Back", () => show("Add"))];
-				default: return [item("Add", () => show("Add"), true)];
+				default: return [item(EntityActionLabel(), () => show("Add"), true)];
 			}
 		},
 	};

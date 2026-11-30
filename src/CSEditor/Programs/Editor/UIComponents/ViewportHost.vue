@@ -5,6 +5,7 @@ import type { IEditorViewport, FViewportMark } from "../../../Modules/SceneEdit/
 import type { FPreviewGizmoMode } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import { SnapTargets, type FPreviewSnapOptions, type FPreviewSnapTarget } from "../../../Modules/SceneEdit/Source/PreviewSnapOptions";
 import { UseSceneContextMenu } from "./SceneContextMenu";
+import { EntityActionLabel } from "../Source/SceneActionLabels";
 import { PhysicalCode, Pressed, ReadKeymap } from "../Source/EditorKeymap";
 import { ApplyLiveMarks, type FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 
@@ -305,6 +306,10 @@ const ViewportHost = defineComponent({
 				},
 			}),
 			h("svg", { ref: overlay, class: "editor-viewport__gizmo", "aria-hidden": "true" }),
+				props.active ? h("button", {
+					type: "button", class: "win-button editor-viewport__add-entity", "data-add-entity": "viewport", "aria-haspopup": "menu",
+					onClick: (event: MouseEvent) => context.Open(event, false, props.canPaste, false, true),
+				}, EntityActionLabel()) : null,
 				props.active && clips.value.length ? h("details", { class: "editor-viewport__animation" }, [
 					h("summary", "Animation"),
 					h("label", ["Clip ", h("select", { class: "win-textbox", "aria-label": "Animation clip", value: clip.value,
@@ -356,6 +361,7 @@ export default ViewportHost;
 	--viewport-ground: color-mix(in srgb, var(--kit-panel, #383d45) 78%, #536075);
 	--viewport-grid: #c0cbd4;
 }
+.editor-viewport__add-entity { position: absolute; inset: 8px auto auto 8px; z-index: 2; }
 .editor-viewport__snap { position: absolute; inset: 8px 8px auto auto; z-index: 2; padding: 4px 8px; border: 1px solid var(--kit-line, var(--shadow)); border-radius: 4px; background: var(--kit-panel, var(--face)); color: var(--kit-ink, var(--text)); }
 .editor-viewport__snap summary { cursor: pointer; }
 .editor-viewport__snap label { display: block; margin-block-start: 4px; }

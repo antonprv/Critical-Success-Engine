@@ -2,6 +2,7 @@
 <script lang="ts">
 import { defineComponent, h, ref, watch, type VNode } from "vue";
 import { UseSceneContextMenu } from "./SceneContextMenu";
+import { EntityActionLabel } from "../Source/SceneActionLabels";
 import type { FLiveViewportPose } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { PhysicalCode } from "../Source/EditorKeymap";
 
@@ -203,6 +204,11 @@ const GraphList = defineComponent({
 					}
 				},
 			}, [
+				h("button", {
+					type: "button", class: "win-button editor-graph__add-entity", "data-add-entity": "hierarchy", "aria-haspopup": "menu",
+					onClick: (event: MouseEvent) => context.Open(event, false, props.canPaste, false, true),
+					onKeydown: (event: KeyboardEvent) => event.stopPropagation(),
+				}, EntityActionLabel()),
 				h("input", { type: "search", placeholder: "Search…", "aria-label": "Search entities", value: search.value, onKeydown: (event: KeyboardEvent) => event.stopPropagation(), onInput: (event: Event) => { search.value = (event.target as HTMLInputElement).value; } }),
 				h("ul", { class: "editor-tree", "aria-label": "Scene hierarchy" }, [h("li", [
 					h("div", { class: ["editor-tree__row", dragging.value && "editor-graph__root-drop"] }, [
@@ -223,6 +229,7 @@ export default GraphList;
 <style>
 .editor-graph { display: flex; flex-direction: column; align-items: stretch; padding: 4px; min-height: 100%; box-sizing: border-box; }
 .editor-graph__root-drop { outline: 1px dashed var(--kit-primary, var(--select)); outline-offset: -1px; }
+.editor-graph__add-entity { align-self: flex-start; margin-bottom: 4px; }
 .editor-graph input { color: inherit; background: var(--kit-field); border: 1px solid var(--kit-line); padding: 4px 8px; margin-bottom: 4px; font: inherit; }
 .editor-graph__item { flex: 1; appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 2px 4px; cursor: default; }
 .editor-graph__item--selected { background: rgb(0 0 0 / 17%); }

@@ -4,6 +4,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import InspectorPane from "../UIComponents/InspectorPane.vue";
+import { EntityActionLabel, ComponentActionLabel } from "../Source/SceneActionLabels";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 let root: HTMLElement;
@@ -17,7 +18,7 @@ afterEach(() => root.remove());
 it("names the inspector add command in plain words", () => {
 	const pane = mount(InspectorPane);
 	const add = pane.get("button.editor-inspector__add-button");
-	expect(add.text()).toBe("Add component…");
+	expect(add.text()).toBe("Add Component…");
 	pane.unmount();
 });
 
@@ -87,4 +88,33 @@ it("commits individual vector drafts on Enter and blur, and cancels with Escape"
 		expect(field("Position.y").element.value).toBe("0");
 		expect(session.Rows().find(row => row.Declared === "Transform.Position/1")?.Text).toBe("0");
 	} finally { pane.unmount(); }
+});
+
+
+it("keeps entity creation out of Inspector while allowing component additions", async () => {
+	const session = new CSSceneEditorSession('Ent("Object", [])');
+	const pane = mount(InspectorPane, { props: {
+		rows: JSON.stringify(session.Rows()),
+		catalog: JSON.stringify([{ Name: "CMaterial", DisplayName: "Material", Category: "Engine" }]),
+	} });
+	try {
+		await pane.get("[data-inspector-pane]").trigger("contextmenu");
+		const menu = root.querySelector('[role="menu"]')!;
+		expect([...menu.querySelectorAll('[role="menuitem"]')].map(item => item.textContent?.trim()))
+			.toEqual(["Add Component…", "Reset transform"]);
+		await pane.get(".editor-inspector__add-button").trigger("click");
+		const choice = [...root.querySelectorAll<HTMLButtonElement>(".editor-inspector__component-popup button")]
+			.find(button => button.textContent === "Material")!;
+		expect(choice).toBeDefined();
+		choice.click();
+		expect(pane.emitted("add")).toEqual([["CMaterial"]]);
+		expect(pane.emitted("sceneCommand")).toBeUndefined();
+	} finally { pane.unmount(); }
+});
+
+it("localizes the two distinct authoring action labels", () => {
+	expect(EntityActionLabel("en-US")).toBe("Add Entity");
+	expect(ComponentActionLabel("en-US")).toBe("Add Component");
+	expect(EntityActionLabel("ru-RU")).toBe("Добавить сущность");
+	expect(ComponentActionLabel("ru")).toBe("Добавить компонент");
 });

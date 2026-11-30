@@ -259,7 +259,6 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("SceneMap", "cut", () => this.CutEntity());
 		this.On("GraphList", "paste", () => this.PasteEntity());
 		this.On("SceneMap", "paste", () => this.PasteEntity());
-		this.On("InspectorPane", "sceneCommand", (command) => this.RunSceneCommandInternal(command as FEditorSceneCommand));
 		this.On("InspectorPane", "edit", (payload) => this.EditField(String(payload)));
 		this.On("InspectorPane", "applyTransform", (payload) => {
 			this.StatusInternal(this._session.ApplyInspectorTransform(JSON.parse(String(payload)) as Record<string, string>));

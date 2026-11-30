@@ -1127,7 +1127,7 @@ describe("editor shell", () => {
 
 			const background = await open(graph);
 			expect(background("Paste").disabled).toBe(true);
-			background("Add").click();
+			background("Add Entity").click();
 			await flushPromises();
 			background("Empty").click();
 			await flushPromises();
@@ -1135,6 +1135,25 @@ describe("editor shell", () => {
 			Click(first.doc, "undo");
 			await flushPromises();
 			expect(row("Entity")).toBeUndefined();
+
+			for (const surface of ["hierarchy", "viewport"]) {
+				const button = document.querySelector<HTMLButtonElement>(`[data-add-entity="${surface}"]`)!;
+				expect(button.textContent).toBe("Add Entity");
+				button.click();
+				await flushPromises();
+				const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Scene commands"]')!;
+				const empty = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+					.find(item => item.textContent === "Empty")!;
+				expect(empty).toBeDefined();
+				expect(document.activeElement).toBe(empty);
+				empty.click();
+				await flushPromises();
+				expect(row("Entity")?.getAttribute("aria-pressed")).toBe("true");
+				expect(document.activeElement).toBe(button);
+				Click(first.doc, "undo");
+				await flushPromises();
+				expect(row("Entity")).toBeUndefined();
+			}
 
 			const selection = await open(row("Lamp")!);
 			expect(row("Lamp")?.getAttribute("aria-pressed")).toBe("true");
@@ -1177,13 +1196,13 @@ describe("editor shell", () => {
 			graph.focus();
 			expect(press(graph, "F10", true)).toBe(false);
 			await flushPromises();
-			expect(label()).toBe("Add");
+			expect(label()).toBe("Add Entity");
 			expect(press(document.activeElement!, "ArrowUp")).toBe(false);
 			expect(label()).toBe("Frame All");
 			expect(press(document.activeElement!, "ArrowDown")).toBe(false);
-			expect(label()).toBe("Add");
+			expect(label()).toBe("Add Entity");
 			expect(press(document.activeElement!, "Unidentified")).toBe(true);
-			expect(label()).toBe("Add");
+			expect(label()).toBe("Add Entity");
 			pointer(document.activeElement!);
 			await flushPromises();
 			expect(popup()).not.toBeNull();
@@ -1700,7 +1719,7 @@ describe("editor shell", () => {
 			inspector.Events.Emit("updateMapPreview", other);
 			expect(preview()).toEqual({ path: other, error: "Open this map in the Scene viewport before updating its preview." });
 
-			inspector.Events.Emit("sceneCommand", "preset:Static Box");
+			viewport.Events.Emit("sceneCommand", "preset:Static Box");
 			inspector.Events.Emit("updateMapPreview", path);
 			capture(Number(viewport.Properties["mapCaptureRequest"]), image);
 			await flushPromises();
@@ -1725,7 +1744,7 @@ describe("editor shell", () => {
 			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
 			inspector.Events.Emit("sceneCommand", "unrecognized");
 			expect(preview()).toEqual({ path: other, error: "Map unavailable" });
-			inspector.Events.Emit("sceneCommand", "create");
+			viewport.Events.Emit("sceneCommand", "create");
 			expect(inspector.Properties["mapPreview"]).toBe("");
 			inspector.Events.Emit("updateMapPreview", other);
 			expect(preview()).toEqual({ path: other, error: "Open this map in the Scene viewport before updating its preview." });

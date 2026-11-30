@@ -144,9 +144,13 @@ test("opens authored maps through the content browser and saves the active map",
 	});
 	expect(JSON.parse(readFileSync(join(root!, first), "utf8")).entities[0].position).toEqual([0, 0, 0]);
 	const pane = page.locator('[data-name="InspectorPane"]');
+	await pane.getByLabel("Name", { exact: true }).click({ button: "right" });
+	await expect(page.getByRole("menuitem", { name: /^(Add Entity|Добавить сущность)$/ })).toHaveCount(0);
+	await expect(page.getByRole("menuitem", { name: /^(Add Component|Добавить компонент)…$/ })).toBeVisible();
+	await page.keyboard.press("Escape");
 	const addPreset = async (category: string, name: string) => {
-		await pane.getByLabel("Name", { exact: true }).click({ button: "right" });
-		await page.getByRole("menuitem", { name: "Add", exact: true }).click();
+		const surface = category === "Physics" ? "hierarchy" : "viewport";
+		await page.locator(`[data-add-entity="${surface}"]`).click();
 		await page.getByRole("menuitem", { name: category, exact: true }).click();
 		if (name === "Kinematic Cylinder") await page.screenshot({ path: join(evidence!, "editor-add-physics-presets.png") });
 		await page.getByRole("menuitem", { name, exact: true }).click();

@@ -24,15 +24,17 @@ export function UseSceneContextMenu(run: (command: FEditorSceneCommand) => void)
 	};
 	onBeforeUnmount(() => dismiss());
 	return {
-		Open(event: MouseEvent | KeyboardEvent, entity: boolean, paste: boolean, unparent = false): void {
+		Open(event: MouseEvent | KeyboardEvent, entity: boolean, paste: boolean, unparent = false, add = false): void {
 			event.preventDefault();
 			event.stopPropagation();
-			presets.Reset();
-			trigger = event.target instanceof HTMLElement ? event.target : undefined;
+			if (add) presets.OpenAdd();
+			else presets.Reset();
+			const target = add ? event.currentTarget : event.target;
+			trigger = target instanceof HTMLElement ? target : undefined;
 			const bounds = trigger?.getBoundingClientRect();
 			menu.value = {
-				x: event instanceof MouseEvent ? event.clientX : bounds?.left ?? 0,
-				y: event instanceof MouseEvent ? event.clientY : bounds?.bottom ?? 0,
+				x: !add && event instanceof MouseEvent ? event.clientX : bounds?.left ?? 0,
+				y: !add && event instanceof MouseEvent ? event.clientY : bounds?.bottom ?? 0,
 				entity, paste, unparent,
 			};
 			document.addEventListener("pointerdown", outside, true);
