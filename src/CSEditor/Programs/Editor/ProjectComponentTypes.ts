@@ -205,8 +205,11 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 					const path = relative(project, full).replaceAll("\\", "/");
 					const source = language === "ts" ? ReadSourceInternal(full) : undefined;
 					for (const entry of TypeBodies(source?.text ?? readFileSync(full, "utf8"), language)) {
+						const managedPublic = language !== "csharp" || /^[ \t]*((?:(?:public|internal|private|protected|sealed|partial|static|abstract)\s+)*)class\s+/m
+							.exec(entry.Text)?.[1]?.split(/\s+/).includes("public") === true;
 						const metadata: FProjectTypeBody = {
 							...entry, Category: "Project", Path: path,
+							...(!managedPublic ? { Selectable: false } : {}),
 							...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
 						};
 						types.push(metadata);

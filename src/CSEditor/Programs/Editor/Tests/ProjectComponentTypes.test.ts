@@ -285,3 +285,51 @@ it("inherits render ownership from actual base declarations and protects history
 		expect(replay.CanRedo()).toBe(true);
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+it("does not offer non-public managed classes and round-trips a public script", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-managed-authoring-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Managed.cs"), [
+			"using CSEngine;",
+			"namespace Game;",
+			"internal class CHidden : CScriptComponent {}",
+			"class CImplicitInternal : CScriptComponent {}",
+			"public abstract class CBase : CScriptComponent {}",
+			"public sealed class CPublic : CBase {",
+			" [Expose]",
+			" public int Power = 1;",
+			"}",
+		].join("\n"));
+		const original = JSON.stringify({
+			version: 1, id: "managed", name: "Managed", description: "",
+			entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+		});
+		const scene = ReadMapSceneSource(original);
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene);
+		const entries = ReadTypeBodies(root, Engine, ["Engine", "CSharpScripting"]);
+		session.SetTypes(entries);
+		expect(session.Catalog.map(entry => entry.Name)).toContain("CPublic");
+		for (const name of ["CHidden", "CImplicitInternal", "CBase"]) {
+			expect(session.Catalog.map(entry => entry.Name)).not.toContain(name);
+			expect(session.Add(name)).not.toBe(name + " added");
+		}
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Add("CPublic")).toBe("CPublic added");
+		expect(session.Edit("CPublic.Power", "7")).toBe("Power set to 7");
+		const patched = PatchMapSceneSource(original, session.Scene.Entities);
+		if ("Error" in patched) throw new Error(patched.Error);
+		expect(JSON.parse(patched.Text).entities[0].components).toEqual([
+			{ type: "CSharpComponent", props: { Class: "CPublic", Fields: { Power: 7 } } },
+		]);
+		const reopened = ReadMapSceneSource(patched.Text);
+		if ("Error" in reopened) throw new Error(reopened.Error);
+		const again = new CSSceneEditorSession(reopened);
+		again.SetTypes(entries);
+		expect(again.Rows()).toContainEqual(expect.objectContaining({ Declared: "CPublic.Power", Text: "7" }));
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
+		expect(session.Catalog.map(entry => entry.Name)).not.toContain("CPublic");
+		expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "CPublic.Power", Text: "7" }));
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
