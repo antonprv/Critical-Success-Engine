@@ -68,8 +68,8 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
  */
 function ReadComponentTraitsInternal(
 	entry: FProjectTypeBody, sources: ReadonlyMap<FProjectTypeBody, ts.SourceFile>,
-	files: ReadonlyMap<string, ts.SourceFile>, physicsBodyFile: string,
-): Pick<FProjectTypeBody, "bRequiresTransform" | "bOwnsPhysicsBody"> {
+	files: ReadonlyMap<string, ts.SourceFile>, engine: string,
+): Pick<FProjectTypeBody, "bRequiresTransform" | "bOwnsPhysicsBody" | "RenderOwnership"> {
 	const source = sources.get(entry);
 	if (!source) return {};
 	const FindClassInternal = (file: ts.SourceFile, name: string): ts.ClassDeclaration | undefined => {
@@ -130,23 +130,25 @@ function ReadComponentTraitsInternal(
 		return !!base && ts.isIdentifier(base) && ResolveRequirementInternal(ResolveBaseInternal(declaration.getSourceFile(), base.text));
 	};
 	const declaration = FindClassInternal(source, entry.Name);
-	const physicsSource = files.get(physicsBodyFile);
-	const physicsBody = physicsSource && FindClassInternal(physicsSource, "CPhysicsBody");
+	const FindEngineClassInternal = (path: string, name: string): ts.ClassDeclaration | undefined => {
+		const file = files.get(resolve(engine, path));
+		return file && FindClassInternal(file, name);
+	};
+	const physicsBody = FindEngineClassInternal("Physics/PhysicsBodies.ts", "CPhysicsBody");
+	const meshRenderer = FindEngineClassInternal("MeshRenderer.ts", "CMeshRenderer");
+	const material = FindEngineClassInternal("Material.ts", "CMaterial");
 	const ancestors = new Set<ts.ClassDeclaration>();
 	let current = declaration;
-	let bOwnsPhysicsBody = false;
 	while (current && !ancestors.has(current)) {
-		if (current === physicsBody) {
-			bOwnsPhysicsBody = true;
-			break;
-		}
 		ancestors.add(current);
 		const base = current.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
 		current = base && ts.isIdentifier(base) ? ResolveBaseInternal(current.getSourceFile(), base.text) : undefined;
 	}
 	return {
 		...(ResolveRequirementInternal(declaration) ? { bRequiresTransform: false as const } : {}),
-		...(bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
+		...(physicsBody && ancestors.has(physicsBody) ? { bOwnsPhysicsBody: true as const } : {}),
+		...(meshRenderer && ancestors.has(meshRenderer) ? { RenderOwnership: "Mesh Renderer" as const }
+			: material && ancestors.has(material) ? { RenderOwnership: "Material" as const } : {}),
 	};
 }
 
@@ -257,7 +259,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 	return all.map((entry) => {
 		const owner = entry.UnavailableModule ?? (entry.Language === "ts" ? unavailable.get(entry.Name) : undefined);
 		const metadata: FProjectTypeBody = {
-			...entry, ...ReadComponentTraitsInternal(entry, sources, files, resolve(engine, "Physics/PhysicsBodies.ts")),
+			...entry, ...ReadComponentTraitsInternal(entry, sources, files, engine),
 		};
 		return owner ? { ...metadata, Selectable: false, UnavailableModule: owner } : metadata;
 	});

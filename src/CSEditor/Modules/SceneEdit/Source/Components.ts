@@ -10,6 +10,7 @@ export interface FSceneComponentKind {
 	DisplayName?: string;
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
+	RenderOwnership?: "Mesh Renderer" | "Material";
 	MapKey?: string;
 }
 
@@ -61,10 +62,12 @@ export function ComponentOwnershipConflict(entity: FTextEntity, kind: FSceneComp
 			candidate.bOwnsPhysicsBody && MatchesComponentKind(component, candidate)));
 		if (existing) return `This entity already has a physics body (${existing.Type}).`;
 	}
-	const owner = DefaultComponentDisplayName(kind.Name);
+	const owner = kind.RenderOwnership ?? DefaultComponentDisplayName(kind.Name);
 	if (owner !== "Mesh Renderer" && owner !== "Material") return undefined;
 	const existing = entity.Components.some(component => component.Kind === "comp"
-		&& (DefaultComponentDisplayName(component.Type) === owner || component.Type === kind.DisplayName));
+		&& (DefaultComponentDisplayName(component.Type) === owner
+			|| component.Type === kind.DisplayName
+			|| catalog.some(candidate => candidate.RenderOwnership === owner && MatchesComponentKind(component, candidate))));
 	return existing ? `This entity already has ${owner}.` : undefined;
 }
 

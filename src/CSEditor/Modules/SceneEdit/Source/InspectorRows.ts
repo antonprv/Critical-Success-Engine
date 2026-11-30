@@ -36,6 +36,7 @@ export interface FInspectorSource {
 	MapKey?: string;
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
+	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */

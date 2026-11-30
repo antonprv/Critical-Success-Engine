@@ -3,7 +3,7 @@
 
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { ReadComponentLibrary, ReadTypeBodies } from "../ProjectComponentTypes";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
@@ -242,5 +242,46 @@ it("checks legacy physics body keys and history replay while preserving unrelate
 		expect(session.Redo()).toContain("already has");
 		expect(session.Write()).toBe(conflict);
 		expect(session.CanRedo()).toBe(true);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("inherits render ownership from actual base declarations and protects history reattachment", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-render-family-"));
+	try {
+		const source = join(root, "Source");
+		mkdirSync(source);
+		const mesh = relative(source, join(Engine, "MeshRenderer.ts")).replaceAll("\\", "/");
+		const material = relative(source, join(Engine, "Material.ts")).replaceAll("\\", "/");
+		writeFileSync(join(source, "Custom.ts"), [
+			'import { MeshRenderer } from "' + mesh + '";',
+			'import { CMaterial } from "' + material + '";',
+			"export class CCustomMesh extends MeshRenderer {}",
+			"export class COtherMesh extends CCustomMesh {}",
+			"export class CCustomMaterial extends CMaterial {}",
+			"export class CIndependent extends CComponent {}",
+		].join("\n"));
+		const types = ReadTypeBodies(root, Engine, ["Engine"]);
+		const session = new CSSceneEditorSession({ Entities: [{ Name: "Box", bMapEntity: true, Components: [] }] }, "", "");
+		session.SetTypes(types);
+		expect(session.Add("CCustomMesh")).toBe("CCustomMesh added");
+		const before = session.Write();
+		for (const name of ["CMeshRenderer", "CCustomMesh", "COtherMesh"]) {
+			expect(session.AvailableCatalog().map(kind => kind.Name)).not.toContain(name);
+			expect(session.Add(name)).toContain("already has");
+		}
+		expect(session.Write()).toBe(before);
+		expect(session.Add("CCustomMaterial")).toBe("CCustomMaterial added");
+		expect(session.Add("CMaterial")).toContain("already has");
+		expect(session.Add("CIndependent")).toBe("CIndependent added");
+		expect(session.Add("CIndependent")).toBe("CIndependent added");
+		const replay = new CSSceneEditorSession({ Entities: [{ Name: "Box", bMapEntity: true, Components: [] }] }, "", "");
+		replay.SetTypes(types);
+		expect(replay.Add("COtherMesh")).toBe("COtherMesh added");
+		expect(replay.Undo()).toContain("undone");
+		replay.Scene.Entities[0]!.Components.push({ Kind: "comp", Type: "MeshRenderer", Props: {} });
+		const conflict = replay.Write();
+		expect(replay.Redo()).toContain("already has");
+		expect(replay.Write()).toBe(conflict);
+		expect(replay.CanRedo()).toBe(true);
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });

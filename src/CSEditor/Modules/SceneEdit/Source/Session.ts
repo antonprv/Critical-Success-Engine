@@ -153,6 +153,7 @@ this._clipboard = new CSSceneClipboard(
 						...(source?.DisplayName ? { DisplayName: source.DisplayName } : {}),
 						...(kind.Language === "ts" && source?.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 						...(kind.Language === "ts" && source?.bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
+						...(kind.Language === "ts" && source?.RenderOwnership ? { RenderOwnership: source.RenderOwnership } : {}),
 						...(source?.MapKey ? { MapKey: source.MapKey } : {}),
 					};
 				});
@@ -417,7 +418,7 @@ this._clipboard = new CSSceneClipboard(
 		}
 		if ((step.Kind === "add" && forward) || (step.Kind === "remove" && !forward)) {
 			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
-			const kind = this.Catalog.find(candidate => candidate.bOwnsPhysicsBody && MatchesComponentKind(step.Component, candidate));
+			const kind = this.Catalog.find(candidate => (step.Kind === "add" || candidate.bOwnsPhysicsBody) && MatchesComponentKind(step.Component, candidate));
 			if (entity && kind) return ComponentOwnershipConflict(entity, kind, this.Catalog);
 		}
 		if ((step.Kind === "add" && !forward) || (step.Kind === "remove" && forward)) {
