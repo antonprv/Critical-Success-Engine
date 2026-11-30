@@ -63,6 +63,24 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 	return result;
 }
 
+/** Only literal own static declarations are trusted; unresolved metadata stays spatial. */
+function HasNonSpatialDeclarationInternal(entry: FProjectTypeBody): boolean {
+	if (entry.Language !== "ts") return false;
+	const source = ts.createSourceFile("component.ts", entry.Text, ts.ScriptTarget.Latest, true);
+	const declaration = source.statements.find((node): node is ts.ClassDeclaration =>
+		ts.isClassDeclaration(node) && node.name?.text === entry.Name);
+	if (!declaration || ts.getDecorators(declaration)?.length) return false;
+	const members = declaration.members.filter(member =>
+		ts.canHaveModifiers(member) && ts.getModifiers(member)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword));
+	if (declaration.members.some(ts.isClassStaticBlockDeclaration)
+		|| members.some(member => member.name && ts.isComputedPropertyName(member.name))) return false;
+	const requirements = members.filter(member => member.name &&
+		(ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) && member.name.text === "bRequiresTransform");
+	const property = requirements[0];
+	return requirements.length === 1 && property !== undefined && ts.isPropertyDeclaration(property)
+		&& !ts.getDecorators(property)?.length && property.initializer?.kind === ts.SyntaxKind.FalseKeyword;
+}
+
 export function ReadComponentLibrary(
 	project: string, engine: string, modules: readonly string[],
 	read = ReadTypeBodies,
@@ -149,6 +167,8 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 	}
 	return all.map((entry) => {
 		const owner = entry.UnavailableModule ?? (entry.Language === "ts" ? unavailable.get(entry.Name) : undefined);
-		return owner ? { ...entry, Selectable: false, UnavailableModule: owner } : entry;
+		const metadata: FProjectTypeBody = HasNonSpatialDeclarationInternal(entry)
+			? { ...entry, bRequiresTransform: false } : entry;
+		return owner ? { ...metadata, Selectable: false, UnavailableModule: owner } : metadata;
 	});
 }

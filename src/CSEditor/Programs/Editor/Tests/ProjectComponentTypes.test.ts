@@ -129,3 +129,33 @@ it("returns an empty typed library and diagnostic on discovery failure", () => {
 		.toEqual({ Types: [], ComponentCatalogError: "unreadable" });
 	expect(ReadComponentLibrary("", Engine, ["Engine"], () => [])).toEqual({ Types: [] });
 });
+
+it("allows only statically proven non-spatial project components on a group", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-non-spatial-catalog-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Custom.ts"), [
+			"export class CBootstrap extends CComponent { static readonly bRequiresTransform = false; }",
+			"export class CDefault extends CComponent {}",
+			"export class CInstance extends CComponent { readonly bRequiresTransform = false; }",
+			"export class CDynamic extends CComponent { static get bRequiresTransform() { return false; } }",
+		].join("\n"));
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "nonspatial", name: "Nonspatial", description: "",
+			entities: [{ localEntityId: "obj", name: "Group", hasTransform: false, components: [] }],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene, "", "");
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
+		expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(["CBootstrap"]);
+		for (const name of ["CDefault", "CInstance", "CDynamic", "CMeshRenderer"]) {
+			expect(session.Add(name)).toContain("requires Transform");
+		}
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Add("CBootstrap")).toBe("CBootstrap added");
+		expect(session.Scene.Entities[0]?.bHasTransform).toBe(false);
+		expect(session.Scene.Entities[0]?.Components).toEqual([{ Kind: "comp", Type: "Bootstrap", Props: {} }]);
+		expect(session.Undo()).toContain("undone");
+		expect(session.Redo()).toContain("redone");
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});

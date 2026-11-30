@@ -34,6 +34,7 @@ export interface FInspectorSource {
 	DisplayName?: string;
 	ScriptAliases?: readonly string[];
 	MapKey?: string;
+	bRequiresTransform?: false;
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
