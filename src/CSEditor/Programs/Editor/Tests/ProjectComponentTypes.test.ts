@@ -75,3 +75,36 @@ it("refuses ambiguous component identifiers and authored map keys without modify
 	expect(session.CanUndo()).toBe(false);
 	expect(session.Add("CUnique")).toBe("CUnique added");
 });
+
+
+it("propagates disabled engine module requirements through project inheritance without hiding ordinary components", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-module-inheritance-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Custom.ts"), [
+			"export class CPhysical extends RigidBody {}",
+			"export class CIndirect extends CPhysical {}",
+			"export class CCharacter extends CCharacterBody {}",
+			"export class CPlain extends CComponent {}",
+		].join("\n"));
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "dependencies", name: "Dependencies", description: "",
+			entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene, "", "");
+		const names = () => session.Catalog.map(entry => entry.Name);
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
+		expect(names()).toContain("CPlain");
+		for (const name of ["CRigidBody", "CPhysical", "CIndirect", "CCharacter"]) {
+			expect(names()).not.toContain(name);
+			expect(session.Add(name)).toContain("Physics");
+		}
+		expect(session.Scene.Entities[0]?.Components).toEqual([]);
+		expect(session.CanUndo()).toBe(false);
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine", "Physics"]));
+		expect(names()).toEqual(expect.arrayContaining(["CRigidBody", "CPhysical", "CIndirect", "CCharacter", "CPlain"]));
+		expect(names()).not.toContain("CCharacterBody");
+		expect(session.Add("CIndirect")).toBe("CIndirect added");
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -7,6 +7,8 @@ import ts from "typescript";
 import { EngineModuleEntries } from "../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
 import { DefaultComponentDisplayName } from "../../../CSEngine/Core/Source/Engine/Core/ComponentNames.ts";
 import { TypeBodies, type FProjectTypeBody } from "./ProjectServe.ts";
+import { ModuleOfFile } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
+import { ComponentExportAliases } from "../../Modules/SceneEdit/Source/Components.ts";
 
 interface FRegisteredComponent {
 	Name: string;
@@ -68,7 +70,13 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 	const readEngineFile = (file: string): void => {
 		for (const entry of TypeBodies(readFileSync(file, "utf8"), "ts")) {
 			const key = identity(file, entry.Name);
-			if (!engineTypes.has(key)) engineTypes.set(key, { ...entry, Category: "Engine", Selectable: false });
+			if (!engineTypes.has(key)) {
+				const owner = ModuleOfFile(file);
+				engineTypes.set(key, {
+					...entry, Category: "Engine", Selectable: false,
+					...(owner && !modules.includes(owner) ? { UnavailableModule: owner } : {}),
+				});
+			}
 		}
 	};
 	const take = (dir: string, language: "ts" | "csharp", isProject: boolean): void => {
@@ -85,7 +93,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 					const path = relative(project, full).replaceAll("\\", "/");
 					types.push(...TypeBodies(readFileSync(full, "utf8"), language).map((entry) => ({
 						...entry, Category: "Project", Path: path,
-						...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false } : {}),
+						...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
 					})));
 				}
 			}
@@ -106,8 +114,31 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 			engineTypes.set(id, {
 				...entry, Category: registration.Module, MapKey: registration.Key,
 				DisplayName: entry.DisplayName ?? DefaultComponentDisplayName(registration.Key), Selectable: selectable,
+				...(!modules.includes(registration.Module) ? { UnavailableModule: registration.Module } : {}),
 			});
 		}
 	}
-	return [...types, ...engineTypes.values()];
+	const all = [...types, ...engineTypes.values()];
+	const unavailable = new Map<string, string>();
+	const scripts = all.filter((entry) => entry.Language === "ts");
+	for (const entry of scripts) {
+		if (entry.UnavailableModule) unavailable.set(entry.Name, entry.UnavailableModule);
+	}
+	const aliases = scripts.flatMap((entry) => ComponentExportAliases(entry.Text));
+	for (let previous = -1; previous !== unavailable.size;) {
+		previous = unavailable.size;
+		for (const [name, alias] of aliases) {
+			const owner = unavailable.get(name);
+			if (owner && !unavailable.has(alias)) unavailable.set(alias, owner);
+		}
+		for (const entry of scripts) {
+			const base = /\bclass\s+\w+(?:<[^>]*>)?\s+extends\s+(\w+)\b/.exec(entry.Text)?.[1];
+			const owner = base && unavailable.get(base);
+			if (owner && !unavailable.has(entry.Name)) unavailable.set(entry.Name, owner);
+		}
+	}
+	return all.map((entry) => {
+		const owner = entry.UnavailableModule ?? (entry.Language === "ts" ? unavailable.get(entry.Name) : undefined);
+		return owner ? { ...entry, Selectable: false, UnavailableModule: owner } : entry;
+	});
 }

@@ -60,6 +60,7 @@ export class CSSceneEditorSession {
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, FInspectorSource>();
 	private readonly _catalogConflicts = new Set<string>();
+	private readonly _unavailableModules = new Map<string, string>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
 	private readonly _placement = new CSScenePlacement();
@@ -90,14 +91,16 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; })[]): void {
+	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; })[]): void {
 		this._types.clear();
 		this._catalogConflicts.clear();
+		this._unavailableModules.clear();
 		const typescript: string[] = [];
 		const csharp: string[] = [];
 		const selectable = new Set<string>();
 		for (const entry of entries) {
 			this._types.set(entry.Name, entry);
+			if (entry.UnavailableModule) this._unavailableModules.set(entry.Name, entry.UnavailableModule);
 			(entry.Language === "csharp" ? csharp : typescript).push(entry.Text);
 			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
@@ -316,6 +319,8 @@ this._clipboard = new CSSceneClipboard(
 
 	public Add(name: string): string {
 		if (this._catalogConflicts.has(name)) return `${name} is ambiguous, so it was not added.`;
+		const module = this._unavailableModules.get(name);
+		if (module) return name + " requires the disabled " + module + " module, so it was not added.";
 		return this._components.Add(name, this.Catalog);
 	}
 
