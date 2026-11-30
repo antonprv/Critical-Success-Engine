@@ -159,3 +159,42 @@ it("allows only statically proven non-spatial project components on a group", ()
 		expect(session.Redo()).toContain("redone");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+it("inherits non-spatial requirements only from a resolved base and respects overrides", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-non-spatial-inheritance-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		const source = join(root, "Source");
+		writeFileSync(join(source, "Base.ts"), [
+			"export abstract class CRoot extends CComponent { static readonly bRequiresTransform: boolean = false; }",
+			"export { CRoot as BootstrapBase };",
+			"export class CLocal extends CRoot {}",
+			"export class COverride extends CRoot { static readonly bRequiresTransform = true; }",
+			"export class CGetter extends CRoot { static get bRequiresTransform() { return false; } }",
+			"export class CInstance extends CRoot { readonly bRequiresTransform = true; }",
+		].join("\n"));
+		writeFileSync(join(source, "Child.ts"), [
+			'import { BootstrapBase } from "./Base";',
+			"export class CChild extends BootstrapBase {}",
+			"export class CGrandchild extends CChild {}",
+		].join("\n"));
+		writeFileSync(join(source, "Unresolved.ts"), "export class CUnresolved extends CRoot {}");
+		const types = ReadTypeBodies(root, Engine, ["Engine"]);
+		const metadata = (name: string) => types.find(type => type.Name === name)?.bRequiresTransform;
+		expect(metadata("CLocal")).toBe(false);
+		expect(metadata("CChild")).toBe(false);
+		expect(metadata("CGrandchild")).toBe(false);
+		expect(metadata("CInstance")).toBe(false);
+		for (const name of ["COverride", "CGetter", "CUnresolved"]) expect(metadata(name)).toBeUndefined();
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "inherit", name: "Inherit", description: "",
+			entities: [{ localEntityId: "obj", name: "Group", hasTransform: false, components: [] }],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene, "", "");
+		session.SetTypes(types);
+		expect(session.AvailableCatalog().map(kind => kind.Name).sort()).toEqual(["CChild", "CGrandchild", "CInstance", "CLocal"]);
+		expect(session.Add("COverride")).toContain("requires Transform");
+		expect(session.Add("CChild")).toBe("CChild added");
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -63,22 +63,73 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 	return result;
 }
 
-/** Only literal own static declarations are trusted; unresolved metadata stays spatial. */
-function HasNonSpatialDeclarationInternal(entry: FProjectTypeBody): boolean {
-	if (entry.Language !== "ts") return false;
-	const source = ts.createSourceFile("component.ts", entry.Text, ts.ScriptTarget.Latest, true);
-	const declaration = source.statements.find((node): node is ts.ClassDeclaration =>
-		ts.isClassDeclaration(node) && node.name?.text === entry.Name);
-	if (!declaration || ts.getDecorators(declaration)?.length) return false;
-	const members = declaration.members.filter(member =>
-		ts.canHaveModifiers(member) && ts.getModifiers(member)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword));
-	if (declaration.members.some(ts.isClassStaticBlockDeclaration)
-		|| members.some(member => member.name && ts.isComputedPropertyName(member.name))) return false;
-	const requirements = members.filter(member => member.name &&
-		(ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) && member.name.text === "bRequiresTransform");
-	const property = requirements[0];
-	return requirements.length === 1 && property !== undefined && ts.isPropertyDeclaration(property)
-		&& !ts.getDecorators(property)?.length && property.initializer?.kind === ts.SyntaxKind.FalseKeyword;
+/** Resolve only local class declarations and explicit relative named imports.
+ * Unknown bindings, dynamic static declarations and cycles retain the spatial default.
+ */
+function HasNonSpatialDeclarationInternal(
+	entry: FProjectTypeBody, sources: ReadonlyMap<FProjectTypeBody, ts.SourceFile>,
+	files: ReadonlyMap<string, ts.SourceFile>,
+): boolean {
+	const source = sources.get(entry);
+	if (!source) return false;
+	const FindClassInternal = (file: ts.SourceFile, name: string): ts.ClassDeclaration | undefined => {
+		const matches = file.statements.filter((node): node is ts.ClassDeclaration =>
+			ts.isClassDeclaration(node) && node.name?.text === name);
+		return matches.length === 1 ? matches[0] : undefined;
+	};
+	const ResolveBaseInternal = (file: ts.SourceFile, name: string): ts.ClassDeclaration | undefined => {
+		const local = FindClassInternal(file, name);
+		if (local) return local;
+		const imports = file.statements.flatMap(statement => {
+			if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
+				|| !statement.moduleSpecifier.text.startsWith(".") || statement.importClause?.isTypeOnly) return [];
+			const bindings = statement.importClause?.namedBindings;
+			if (!bindings || !ts.isNamedImports(bindings)) return [];
+			return bindings.elements.filter(item => !item.isTypeOnly && item.name.text === name)
+				.map(item => ({ Path: statement.moduleSpecifier.getText(file).slice(1, -1),
+					Name: item.propertyName?.text ?? item.name.text }));
+		});
+		if (imports.length !== 1) return undefined;
+		const binding = imports[0]!;
+		const path = resolve(dirname(file.fileName), binding.Path);
+		const candidates = new Set([path, path + ".ts", path + ".js",
+			path.replace(/\.js$/, ".ts"), join(path, "index.ts"), join(path, "index.js")]
+			.map(candidate => files.get(candidate)).filter((candidate): candidate is ts.SourceFile => !!candidate));
+		if (candidates.size !== 1) return undefined;
+		const target = [...candidates][0]!;
+		const exports: ts.ClassDeclaration[] = [];
+		const direct = FindClassInternal(target, binding.Name);
+		if (direct && ts.getModifiers(direct)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) exports.push(direct);
+		for (const statement of target.statements) {
+			if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier || statement.isTypeOnly
+				|| !statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue;
+			for (const item of statement.exportClause.elements) {
+				if (item.isTypeOnly || item.name.text !== binding.Name) continue;
+				const declaration = FindClassInternal(target, item.propertyName?.text ?? item.name.text);
+				if (declaration) exports.push(declaration);
+			}
+		}
+		return new Set(exports).size === 1 ? exports[0] : undefined;
+	};
+	const visited = new Set<ts.ClassDeclaration>();
+	const ResolveRequirementInternal = (declaration: ts.ClassDeclaration | undefined): boolean => {
+		if (!declaration || visited.has(declaration) || ts.getDecorators(declaration)?.length) return false;
+		visited.add(declaration);
+		const members = declaration.members.filter(member =>
+			ts.canHaveModifiers(member) && ts.getModifiers(member)?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword));
+		if (declaration.members.some(ts.isClassStaticBlockDeclaration)
+			|| members.some(member => member.name && ts.isComputedPropertyName(member.name))) return false;
+		const requirements = members.filter(member => member.name &&
+			(ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) && member.name.text === "bRequiresTransform");
+		if (requirements.length) {
+			const property = requirements[0];
+			return requirements.length === 1 && property !== undefined && ts.isPropertyDeclaration(property)
+				&& !ts.getDecorators(property)?.length && property.initializer?.kind === ts.SyntaxKind.FalseKeyword;
+		}
+		const base = declaration.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+		return !!base && ts.isIdentifier(base) && ResolveRequirementInternal(ResolveBaseInternal(declaration.getSourceFile(), base.text));
+	};
+	return ResolveRequirementInternal(FindClassInternal(source, entry.Name));
 }
 
 export function ReadComponentLibrary(
@@ -93,17 +144,30 @@ export function ReadComponentLibrary(
 
 export function ReadTypeBodies(project: string, engine: string, modules: readonly string[]): FProjectTypeBody[] {
 	const types: FProjectTypeBody[] = [];
+	const files = new Map<string, ts.SourceFile>();
+	const sources = new Map<FProjectTypeBody, ts.SourceFile>();
+	const ReadSourceInternal = (file: string): ts.SourceFile => {
+		const path = resolve(file);
+		const existing = files.get(path);
+		if (existing) return existing;
+		const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+		files.set(path, source);
+		return source;
+	};
 	const engineTypes = new Map<string, FProjectTypeBody>();
 	const identity = (file: string, name: string): string => resolve(file).toLowerCase() + ":" + name;
 	const readEngineFile = (file: string): void => {
-		for (const entry of TypeBodies(readFileSync(file, "utf8"), "ts")) {
+		const source = ReadSourceInternal(file);
+		for (const entry of TypeBodies(source.text, "ts")) {
 			const key = identity(file, entry.Name);
 			if (!engineTypes.has(key)) {
 				const owner = ModuleOfFile(file);
-				engineTypes.set(key, {
+				const metadata: FProjectTypeBody = {
 					...entry, Category: "Engine", Selectable: false,
 					...(owner && !modules.includes(owner) ? { UnavailableModule: owner } : {}),
-				});
+				};
+				engineTypes.set(key, metadata);
+				sources.set(metadata, source);
 			}
 		}
 	};
@@ -119,10 +183,15 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 				else if (language === "csharp" ? name.endsWith(".cs") : /\.(?:ts|js|mjs|cjs)$/.test(name)) {
 					if (!isProject) { readEngineFile(full); continue; }
 					const path = relative(project, full).replaceAll("\\", "/");
-					types.push(...TypeBodies(readFileSync(full, "utf8"), language).map((entry) => ({
-						...entry, Category: "Project", Path: path,
-						...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
-					})));
+					const source = language === "ts" ? ReadSourceInternal(full) : undefined;
+					for (const entry of TypeBodies(source?.text ?? readFileSync(full, "utf8"), language)) {
+						const metadata: FProjectTypeBody = {
+							...entry, Category: "Project", Path: path,
+							...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
+						};
+						types.push(metadata);
+						if (source) sources.set(metadata, source);
+					}
 				}
 			}
 		};
@@ -139,11 +208,13 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 			if (!entry) throw new Error("Registered map component source not found: " + registration.Name);
 			// The raw managed bridge has no Class until a concrete project script is selected.
 			const selectable = modules.includes(registration.Module) && registration.Key !== "CSharpComponent";
-			engineTypes.set(id, {
+			const metadata: FProjectTypeBody = {
 				...entry, Category: registration.Module, MapKey: registration.Key,
 				DisplayName: entry.DisplayName ?? DefaultComponentDisplayName(registration.Key), Selectable: selectable,
 				...(!modules.includes(registration.Module) ? { UnavailableModule: registration.Module } : {}),
-			});
+			};
+			engineTypes.set(id, metadata);
+			sources.set(metadata, ReadSourceInternal(registration.File));
 		}
 	}
 	const all = [...types, ...engineTypes.values()];
@@ -167,7 +238,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 	}
 	return all.map((entry) => {
 		const owner = entry.UnavailableModule ?? (entry.Language === "ts" ? unavailable.get(entry.Name) : undefined);
-		const metadata: FProjectTypeBody = HasNonSpatialDeclarationInternal(entry)
+		const metadata: FProjectTypeBody = HasNonSpatialDeclarationInternal(entry, sources, files)
 			? { ...entry, bRequiresTransform: false } : entry;
 		return owner ? { ...metadata, Selectable: false, UnavailableModule: owner } : metadata;
 	});
