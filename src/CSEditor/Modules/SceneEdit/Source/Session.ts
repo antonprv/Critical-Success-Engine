@@ -321,6 +321,7 @@ this._clipboard = new CSSceneClipboard(
 	/** Filter only the chooser; direct Add still validates against the complete catalog. */
 	public AvailableCatalog(): FSceneComponentKind[] {
 		const entity = this.EntityInternal();
+		if (entity?.bHasTransform === false) return [];
 		return entity ? this.Catalog.filter(kind => !ComponentOwnershipConflict(entity, kind)) : this.Catalog;
 	}
 

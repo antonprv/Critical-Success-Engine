@@ -58,6 +58,7 @@ export function ComponentOwnershipConflict(entity: FTextEntity, kind: FSceneComp
 export function AddComponent(entity: FTextEntity, catalog: readonly FSceneComponentKind[], name: string): FSceneComponentAddResult {
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
+	if (entity.bHasTransform === false) return { Error: `${name} requires Transform until non-spatial component metadata is available.` };
 	const conflict = ComponentOwnershipConflict(entity, kind);
 	if (conflict) return { Error: conflict };
 	const component: FTextComponent = {

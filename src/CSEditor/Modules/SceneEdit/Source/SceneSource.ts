@@ -65,6 +65,10 @@ export function PatchSceneSource(text: string, current: unknown): { Text: string
 				|| next.Components.length !== before.Components.length || !Equal(next.Pending, before.Pending)) {
 				throw new Error("Save entity structure changes in Code until scene structure editing is connected.");
 			}
+			if (next.bHasTransform !== before.bHasTransform) throw new Error("Change Transform presence in Code.");
+			if (next.bHasTransform === false && (next.Position !== undefined || next.Rotation !== undefined || next.Scale !== undefined)) {
+				throw new Error("An entity without Transform cannot contain a pose.");
+			}
 			const fields: Record<string, FInspectorJsonValue> = {};
 			for (const [key, field, count] of [["Position", "position", 3], ["Rotation", "rotation", 4], ["Size", "size", 3], ["Color", "color", 3]] as const) {
 				const value = next[key];
@@ -272,12 +276,19 @@ function Entries(text: string): FSceneSourceEntry[] {
 						const key = Key(prop.name);
 						if (!key) continue;
 						const value = Literal(prop.initializer);
-						if (key === "position" && Triple(value)) entry.Entity.Position = value;
+						if (key === "hasTransform") {
+							if (typeof value !== "boolean" || entry.Entity.bHasTransform !== undefined) throw new Error("Entity hasTransform must occur once as a literal boolean.");
+							entry.Entity.bHasTransform = value;
+						} else if (key === "position" && Triple(value)) entry.Entity.Position = value;
 						else if (key === "rotation" && Array.isArray(value) && value.length === 4 && value.every((item) => typeof item === "number") && IsUnitQuaternion(value)) entry.Entity.Rotation = value as [number, number, number, number];
 						else if (key === "localEntityId" && typeof value === "string") entry.Entity.LocalId = value;
 						else if (key === "coordinateVersion") continue;
 						else (entry.Entity.Pending ??= []).push({ Key: key, Text: prop.initializer.getText(source) });
 					}
+				}
+				if (entry.Entity.bHasTransform === false && (entry.Entity.Position !== undefined || entry.Entity.Rotation !== undefined
+					|| entry.Entity.Pending?.some(field => ["position", "rotation", "scale"].includes(field.Key)))) {
+					throw new Error("An entity without Transform cannot contain a pose.");
 				}
 				if (blender) {
 					const entity = entry.Entity;

@@ -16,6 +16,8 @@ export interface FTextComponent {
 export interface FTextEntity {
 	/** Originates from a map document with explicit render component data. */
 	bMapEntity?: boolean;
+	/** Undefined retains the legacy implicit identity Transform. */
+	bHasTransform?: boolean;
 	/** Scene helper that supplies runtime components outside the literal list. */
 	Helper?: "StaticBox";
 	Name: string;
@@ -108,6 +110,7 @@ export function WriteScene(scene: FTextScene): string {
 
 function Place(entity: FTextEntity): string {
 	const fields: string[] = [];
+	if (entity.bHasTransform !== undefined) fields.push(`hasTransform: ${entity.bHasTransform}`);
 	if (entity.Position) fields.push(`position: [${entity.Position.join(", ")}]`);
 	if (entity.Rotation) fields.push(`rotation: [${entity.Rotation.join(", ")}]`);
 	if (entity.Size) fields.push(`size: [${entity.Size.join(", ")}]`);
@@ -119,6 +122,7 @@ function Place(entity: FTextEntity): string {
 
 /** Options after the component list. Unknown values stay as source text. */
 export function ReadOptions(body: string): {
+	bHasTransform?: boolean;
 	Position?: [number, number, number];
 	Rotation?: [number, number, number, number];
 	Size?: [number, number, number];
@@ -128,6 +132,7 @@ export function ReadOptions(body: string): {
 } {
 	const pending: { Key: string; Text: string; }[] = [];
 	const result: {
+		bHasTransform?: boolean;
 		Position?: [number, number, number];
 		Rotation?: [number, number, number, number];
 		Size?: [number, number, number];
@@ -138,6 +143,10 @@ export function ReadOptions(body: string): {
 	const object = OptionsObject(body);
 	if (!object) return result;
 	for (const option of TopLevelFields(object)) {
+		if (option.Key === "hasTransform" && (option.Text === "true" || option.Text === "false")) {
+			result.bHasTransform = option.Text === "true";
+			continue;
+		}
 		if (option.Key === "position" || option.Key === "size" || option.Key === "color") {
 			const values = /^\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*$/.exec(option.Text);
 			if (values) {
@@ -273,6 +282,7 @@ function ReadEnt(body: string): FTextEntity | string {
 	const options = ReadOptions(body);
 	return {
 		Name: name.Value,
+		...(options.bHasTransform !== undefined ? { bHasTransform: options.bHasTransform } : {}),
 		...(options.Position ? { Position: options.Position } : {}),
 		...(options.Rotation ? { Rotation: options.Rotation } : {}),
 		...(options.Size ? { Size: options.Size } : {}),

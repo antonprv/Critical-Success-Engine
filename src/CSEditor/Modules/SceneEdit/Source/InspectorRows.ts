@@ -44,34 +44,36 @@ export function BuildInspectorRows(
 	const rows: FInspectorRow[] = [
 		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
 	];
-	const position = LegacyToBlenderVector(entity.Position ?? [0, 0, 0]);
-	const rotation = LegacyToBlenderRotation(entity.Rotation ?? IdentityRotation);
-	const degrees = entity.Pending?.some((option) => option.Key === "rotation") ? null : DegreesFromQuaternion(rotation);
-	rows.push(
-		{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(position[0]) },
-		{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(position[1]) },
-		{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(position[2]) },
-	);
-	if (degrees) {
+	if (entity.bHasTransform !== false) {
+		const position = LegacyToBlenderVector(entity.Position ?? [0, 0, 0]);
+		const rotation = LegacyToBlenderRotation(entity.Rotation ?? IdentityRotation);
+		const degrees = entity.Pending?.some((option) => option.Key === "rotation") ? null : DegreesFromQuaternion(rotation);
 		rows.push(
-			{ Name: "Rotation.x", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
-			{ Name: "Rotation.y", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
-			{ Name: "Rotation.z", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
+			{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: String(position[0]) },
+			{ Name: "Position.y", Declared: "Transform.Position/1", Editable: true, Text: String(position[1]) },
+			{ Name: "Position.z", Declared: "Transform.Position/2", Editable: true, Text: String(position[2]) },
 		);
-	}
-	if (entity.Size) {
-		const size = BlenderToLegacyExtents(entity.Size);
-		for (const [axis, label] of ["x", "y", "z"].entries()) {
-			rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(size[axis]) });
+		if (degrees) {
+			rows.push(
+				{ Name: "Rotation.x", Declared: "Transform.Rotation/0", Editable: true, Text: FormatDegrees(degrees[0]) },
+				{ Name: "Rotation.y", Declared: "Transform.Rotation/1", Editable: true, Text: FormatDegrees(degrees[1]) },
+				{ Name: "Rotation.z", Declared: "Transform.Rotation/2", Editable: true, Text: FormatDegrees(degrees[2]) },
+			);
 		}
-	}
-	if (entity.bMapEntity) {
-		const scale = BlenderToLegacyExtents(entity.Scale ?? [1, 1, 1]);
-		for (const [axis, label] of ["x", "y", "z"].entries()) {
-			rows.push({ Name: `Scale.${label}`, Declared: `Transform.Scale/${axis}`, Editable: true, Text: String(scale[axis]) });
+		if (entity.Size) {
+			const size = BlenderToLegacyExtents(entity.Size);
+			for (const [axis, label] of ["x", "y", "z"].entries()) {
+				rows.push({ Name: `Size.${label}`, Declared: `Transform.Size/${axis}`, Editable: true, Text: String(size[axis]) });
+			}
 		}
+		if (entity.bMapEntity) {
+			const scale = BlenderToLegacyExtents(entity.Scale ?? [1, 1, 1]);
+			for (const [axis, label] of ["x", "y", "z"].entries()) {
+				rows.push({ Name: `Scale.${label}`, Declared: `Transform.Scale/${axis}`, Editable: true, Text: String(scale[axis]) });
+			}
+		}
+		rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
 	}
-	rows.push({ Name: "Reset transform", Declared: "Transform.Reset", Editable: false, Text: "Reset", Kind: "reset" });
 	if (entity.Helper === "StaticBox") {
 		rows.push(
 			{ Name: "MeshRenderer", Declared: "StaticBox.MeshRenderer", Editable: false, Text: "", Kind: "component" },

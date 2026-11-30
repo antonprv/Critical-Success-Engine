@@ -30,6 +30,7 @@ export class CSSceneTransformEdits {
 	/** Moves an entity in the ground plane. Y stays as it was. */
 	public Move(name: string, x: number, z: number): string {
 		const entity = this._scene.Entities.find((entry) => entry.Name === name);
+		if (entity?.bHasTransform === false) return "That entity has no Transform.";
 		if (!entity?.Position) return "That entity has no position.";
 		if (!Number.isFinite(x) || !Number.isFinite(z)) return "That position is not a number.";
 		if (entity.Parent) {
@@ -72,6 +73,7 @@ export class CSSceneTransformEdits {
 
 	private ApplyTransformInternal(edit: FPreviewEdit, inspector = false): string {
 		const entity = this._entity();
+		if (entity?.bHasTransform === false) return "That entity has no Transform.";
 		if (!entity || entity.Name !== edit.Name || (!inspector && !entity.Position)) return "Select an object in Preview.";
 		const before: FPreviewEdit = { Name: entity.Name };
 		const after: FPreviewEdit = { Name: entity.Name };
@@ -107,6 +109,7 @@ export class CSSceneTransformEdits {
 		const entity = this._scene.Entities.find((row) => row.Name === name);
 		const parent = this._scene.Entities.find((row) => row.Name === parentName);
 		if (!entity || (parentName && !parent)) return "Choose a parent in this scene.";
+		if (entity.bHasTransform === false) return "That entity has no Transform; group reparenting is not supported yet.";
 		if ((entity.Parent ?? "") === parentName) return "Parent unchanged.";
 		if ([entity, parent].some((row) => row?.Pending?.some((field) => field.Key === "position" || field.Key === "rotation"))) {
 			return "Edit the computed transform in Code before changing its parent.";
@@ -188,6 +191,7 @@ export class CSSceneTransformEdits {
 	public ResetTransform(): string {
 		const entity = this._entity();
 		if (!entity) return "Select an entity first.";
+		if (entity.bHasTransform === false) return "That entity has no Transform.";
 		if (!entity.Position) entity.Position = [0, 0, 0];
 		if (!entity.Rotation) entity.Rotation = [0, 0, 0, 1];
 		const beforePosition = [...entity.Position] as [number, number, number];

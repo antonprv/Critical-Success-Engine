@@ -27,10 +27,12 @@ export class CSSceneClipboard {
 		if (!entity) return "Select an entity first.";
 		this._clip = JSON.parse(JSON.stringify(entity)) as FTextEntity;
 		if (entity.Parent) {
-			const pose = SceneWorldPose(this._scene.Entities, entity);
 			delete this._clip.Parent;
-			this._clip.Position = pose.Position.ToTuple();
-			this._clip.Rotation = pose.Rotation.ToTuple();
+			if (entity.bHasTransform !== false) {
+				const pose = SceneWorldPose(this._scene.Entities, entity);
+				this._clip.Position = pose.Position.ToTuple();
+				this._clip.Rotation = pose.Rotation.ToTuple();
+			}
 		}
 		return `${entity.Name} copied`;
 	}
@@ -44,6 +46,7 @@ export class CSSceneClipboard {
 		if (!this._clip) return "Copy an entity first.";
 		const copy = JSON.parse(JSON.stringify(this._clip)) as FTextEntity;
 		copy.Name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), copy.Name);
+		delete copy.LocalId;
 		if (copy.Position) copy.Position = [copy.Position[0] + 1, copy.Position[1], copy.Position[2]];
 		const selected = this._scene.Entities.findIndex((entry) => entry.Name === this._selected());
 		const index = selected < 0 ? this._scene.Entities.length : selected + 1;

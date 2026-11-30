@@ -50,9 +50,10 @@ export function ReadMapSceneSource(text: string): { Entities: FTextEntity[] } | 
 					bMapEntity: true,
 					LocalId: entity.localEntityId,
 					Name: entity.name,
+					...(entity.hasTransform !== undefined ? { bHasTransform: entity.hasTransform } : {}),
 					...(entity.position ? { Position: bNativePose ? BlenderToLegacyVector(entity.position) : entity.position } : {}),
 					...(entity.rotation ? { Rotation: bNativePose ? BlenderToLegacyRotation(entity.rotation) : entity.rotation } : {}),
-					Scale: ReadScale(entity.scale, bNativePose),
+					...(entity.hasTransform !== false ? { Scale: ReadScale(entity.scale, bNativePose) } : {}),
 					Components: entity.components.map((component) => ProjectComponent(component, basis)),
 				};
 			}),
@@ -103,12 +104,18 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 			if (entity.Rotation && (!Array.isArray(entity.Rotation) || !IsUnitQuaternion(entity.Rotation))) {
 				throw new Error("Rotation must be a unit quaternion.");
 			}
+			const hasTransform = entity.bHasTransform ?? previous?.hasTransform;
+			if (hasTransform !== undefined && typeof hasTransform !== "boolean") throw new Error("Invalid Transform presence.");
+			if (hasTransform === false && (entity.Position !== undefined || entity.Rotation !== undefined || entity.Scale !== undefined)) {
+				throw new Error("An entity without Transform cannot contain a pose.");
+			}
 			const bNativePose = (previous?.coordinateVersion ?? basis) === 2;
 			const carried = { ...previous };
 			delete carried.scale;
 			const scale = WriteScale(entity.Scale, bNativePose);
 			return {
 				...carried,
+				...(hasTransform !== undefined ? { hasTransform } : {}),
 				localEntityId,
 				name: entity.Name,
 				position: entity.Position && bNativePose ? LegacyToBlenderVector(entity.Position) : entity.Position,

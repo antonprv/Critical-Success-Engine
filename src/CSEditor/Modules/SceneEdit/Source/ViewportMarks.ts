@@ -90,7 +90,7 @@ function CollisionOverlay(entity: FTextEntity, basis: number): FViewportShape | 
 export function BuildViewportMarks(entities: readonly FTextEntity[]): FViewportMark[] {
 	const marks: FViewportMark[] = [];
 	for (const entity of entities) {
-		if (!entity.Position && !entity.bMapEntity) continue;
+		if (entity.bHasTransform === false || (!entity.Position && !entity.bMapEntity)) continue;
 		const world = SceneWorldPose(entities, entity);
 		const renderer = entity.Components.find((component) => component.Kind === "comp"
 			&& DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
