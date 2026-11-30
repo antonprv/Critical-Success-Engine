@@ -278,3 +278,25 @@ it( "rolls back the failed entity and its earlier siblings", async () => {
 	world.FlushLifecycle();
 	expect( world.Entities ).toEqual( [unrelated] );
 } );
+
+it( "excludes non-spatial groups from instance placement", async () => {
+	const scene: FSceneManifest = {
+		id: "house", name: "House", description: "",
+		entities: [
+			Ent( "Group", [], { localEntityId: "group", hasTransform: false } ),
+			Ent( "Door", [], { localEntityId: "door" } ),
+		],
+	};
+	const reads: string[] = [];
+	const { runtime, world } = Fixture( scene, 1, address => {
+		reads.push( address.localEntityId );
+		return undefined;
+	} );
+	const instance = await runtime.load( East );
+	expect( instance.find( "group" )?.HasTransform ).toBe( false );
+	expect( instance.find( "door" )?.HasTransform ).toBe( true );
+	expect( reads ).toEqual( ["door"] );
+	expect( world.Poses.Used ).toBe( 1 );
+	await runtime.unload( East );
+	expect( world.Count ).toBe( 0 );
+} );

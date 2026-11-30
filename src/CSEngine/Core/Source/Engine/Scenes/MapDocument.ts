@@ -82,6 +82,12 @@ export function ValidateMapDocument( value: unknown ): FMapDocument {
 		if ( !IsRecord( entity ) || !IsName( entity.localEntityId )
 			|| !IsName( entity.name ) || !Array.isArray( entity.components )
 			|| !IsBasis( entity.coordinateVersion )
+			|| ( entity.hasTransform !== undefined
+				&& typeof entity.hasTransform !== "boolean" )
+			|| ( entity.hasTransform === false
+				&& ( entity.position !== undefined
+					|| entity.rotation !== undefined
+					|| entity.scale !== undefined ) )
 			|| !IsVector( entity.position, 3 )
 			|| !IsVector( entity.rotation, 4 )
 			|| !IsPositiveScale( entity.scale )

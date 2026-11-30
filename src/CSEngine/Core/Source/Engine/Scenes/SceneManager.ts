@@ -98,7 +98,7 @@ export class CSSceneManager {
 		for ( const [sourceIndex, id] of ids.entries() ) {
 			const entity = this._engine.World.Get( id );
 
-			if ( !entity || entity.IsDestroyed ) {
+			if ( !entity || entity.IsDestroyed || !entity.HasTransform ) {
 				continue;
 			}
 			const pose = entity.Transform;

@@ -112,6 +112,7 @@ export class CSEntityWorld {
 		if ( this._renderAt.has( entity.Id ) ) {
 			return;
 		}
+		const slot = entity.LegacyTransform.Slot;
 		this.Renderables.set( entity.Id, entity );
 		if ( this._renderCount === this.RenderSlots.length ) {
 			const slots = new Int32Array( this._renderCount * 2 );
@@ -120,7 +121,7 @@ export class CSEntityWorld {
 			this.RenderSlots = slots;
 		}
 		this._renderAt.set( entity.Id, this._renderCount );
-		this.RenderSlots[this._renderCount] = entity.LegacyTransform.Slot;
+		this.RenderSlots[this._renderCount] = slot;
 		this.RenderList[this._renderCount++] = entity;
 	}
 
@@ -186,6 +187,28 @@ export class CSEntityWorld {
 					+ "version.",
 			);
 		}
+		const bHasTransform = manifest.hasTransform !== false;
+
+		if ( !bHasTransform ) {
+			if ( manifest.position !== undefined
+				|| manifest.rotation !== undefined
+				|| manifest.scale !== undefined ) {
+				throw new Error(
+					`Entity "${ manifest.name }" defines a pose `
+						+ "without Transform.",
+				);
+			}
+			const spatial = manifest.components.find(
+				component => component.type.bRequiresTransform !== false,
+			);
+
+			if ( spatial ) {
+				throw new Error(
+					`${ spatial.type.name } requires Transform `
+						+ `on "${ manifest.name }".`,
+				);
+			}
+		}
 		const components = manifest.components.map(
 			definition => PrepareComponentCoordinates( definition ),
 		);
@@ -193,25 +216,27 @@ export class CSEntityWorld {
 			this._nextEntityId++,
 			manifest.name,
 			this._engine,
-			new CSTransform( this.Poses ),
+			bHasTransform ? new CSTransform( this.Poses ) : null,
 			manifest.localEntityId,
 		);
 
-		const pose = version === 2 ? entity.Transform : entity.LegacyTransform;
+		if ( bHasTransform ) {
+			const pose = version === 2
+				? entity.Transform : entity.LegacyTransform;
 
-		if ( manifest.scale ) {
-			const [x, y, z] = manifest.scale;
-			entity.Scale = version === 2 ? [x, y, z] : [x, z, y];
-		}
-
-		if ( manifest.position ) {
-			pose.Teleport( FVec3.FromTuple( manifest.position ) );
-		}
-		if ( manifest.rotation ) {
-			pose.Teleport(
-				pose.Position,
-				FQuat.FromTuple( manifest.rotation ),
-			);
+			if ( manifest.scale ) {
+				const [x, y, z] = manifest.scale;
+				entity.Scale = version === 2 ? [x, y, z] : [x, z, y];
+			}
+			if ( manifest.position ) {
+				pose.Teleport( FVec3.FromTuple( manifest.position ) );
+			}
+			if ( manifest.rotation ) {
+				pose.Teleport(
+					pose.Position,
+					FQuat.FromTuple( manifest.rotation ),
+				);
+			}
 		}
 		for ( const tag of manifest.tags ?? [] ) {
 			entity.Tags.add( tag );
@@ -338,7 +363,9 @@ export class CSEntityWorld {
 		}
 		this._byId.delete( entity.Id );
 		this.RemoveRenderable( entity.Id );
-		entity.LegacyTransform.Release();
+		if ( entity.HasTransform ) {
+			entity.LegacyTransform.Release();
+		}
 	}
 
 	//#endregion

@@ -126,6 +126,8 @@ export { CComponent as Component };
 export type TComponentConstructor<
 	T extends CComponent = CComponent,
 > = ( new () => T ) & {
+	/** Legacy components require a pose unless declared non-spatial. */
+	readonly bRequiresTransform?: boolean;
 	PrepareMapProps?(
 		props: Readonly<Record<string, unknown>>,
 		components: readonly import( "./EntityManifest" ).FComponentManifest[],

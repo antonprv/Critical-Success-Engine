@@ -101,7 +101,9 @@ export function CreateWorldEntityActivator(
 				const localEntityId = localEntityIds[index]!;
 				entities.set( localEntityId, world.Spawn( {
 					...entity,
-					...place( localEntityId, entity.position, entity.rotation ),
+					...( entity.hasTransform === false ? {} : place(
+						localEntityId, entity.position, entity.rotation,
+					) ),
 				} ) );
 			}
 			signal.throwIfAborted();

@@ -7,7 +7,7 @@ import { CSTransform } from "./Transform";
 import type { FVec3Tuple } from "../Math/Vec3";
 
 /**
- * A bag of components with a transform. Ids are unique across the whole session
+ * A bag of components with an optional transform. Ids are unique per session
  * (scene reloads never reuse them).
  */
 export class CSEntity {
@@ -18,18 +18,47 @@ export class CSEntity {
 
 	public Name: string;
 
-	/** Authored local scale in native axes. */
-	public Scale: FVec3Tuple = [1, 1, 1];
+	private _scale: FVec3Tuple | undefined;
+
+	private readonly _transform: CSTransform | undefined;
+
+	private readonly _legacyTransform: CSTransform | undefined;
 
 	public readonly Tags = new Set<string>();
 
-	public readonly Transform: CSTransform;
+	public get HasTransform(): boolean {
+		return this._transform !== undefined;
+	}
 
-	/**
-	 * Temporary adapter for components and scenes that still use version-1
-	 * axes.
-	 */
-	public readonly LegacyTransform: CSTransform;
+	/** Authored local scale in native axes. */
+	public get Scale(): FVec3Tuple {
+		if ( !this._scale ) {
+			throw new Error( `Entity "${ this.Name }" has no Transform.` );
+		}
+		return this._scale;
+	}
+
+	public set Scale( value: FVec3Tuple ) {
+		if ( !this.HasTransform ) {
+			throw new Error( `Entity "${ this.Name }" has no Transform.` );
+		}
+		this._scale = value;
+	}
+
+	public get Transform(): CSTransform {
+		if ( !this._transform ) {
+			throw new Error( `Entity "${ this.Name }" has no Transform.` );
+		}
+		return this._transform;
+	}
+
+	/** Temporary version-1 coordinate view of the same optional pose. */
+	public get LegacyTransform(): CSTransform {
+		if ( !this._legacyTransform ) {
+			throw new Error( `Entity "${ this.Name }" has no Transform.` );
+		}
+		return this._legacyTransform;
+	}
 
 	public readonly Engine: IEngineContext;
 
@@ -44,15 +73,16 @@ export class CSEntity {
 		id: number,
 		name: string,
 		engine: IEngineContext,
-		transform: CSTransform = new CSTransform(),
+		transform: CSTransform | null = new CSTransform(),
 		localEntityId?: string,
 	) {
 		this.Id = id;
 		this.LocalEntityId = localEntityId;
 		this.Name = name;
 		this.Engine = engine;
-		this.Transform = transform.InBasis( "blender" );
-		this.LegacyTransform = transform.InBasis( "legacy" );
+		this._transform = transform?.InBasis( "blender" );
+		this._legacyTransform = transform?.InBasis( "legacy" );
+		this._scale = transform ? [1, 1, 1] : undefined;
 	}
 
 	/**
@@ -81,6 +111,13 @@ export class CSEntity {
 	}
 
 	public AddComponent<T extends CComponent>( component: T ): T {
+		const type = component.constructor as TComponentConstructor;
+
+		if ( !this.HasTransform && type.bRequiresTransform !== false ) {
+			throw new Error(
+				`${ type.name } requires Transform on "${ this.Name }".`,
+			);
+		}
 		component.Entity = this;
 		this._components.push( component );
 		// Components added after the entity went live (runtime spawn) still get

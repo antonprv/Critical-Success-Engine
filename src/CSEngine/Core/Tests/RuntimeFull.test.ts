@@ -511,6 +511,7 @@ describe( "SceneManager - the corners", () => {
 			.Register( Scene( "a", [
 				Ent( "First", [], { position: [2, 3, -4] } ),
 				Ent( "Second", [], { localEntityId: "actor" } ),
+				Ent( "Group", [], { hasTransform: false } ),
 			] ) )
 			.Register( Scene( "b" ) ) );
 		const { Scenes, World } = harness.runtime.Context;

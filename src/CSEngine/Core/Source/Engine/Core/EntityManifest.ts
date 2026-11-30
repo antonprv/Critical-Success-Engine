@@ -49,6 +49,8 @@ export interface FEntityManifest {
 	 */
 	localEntityId?: string;
 	position?: FVec3Tuple;
+	/** Omitted/true preserves the legacy identity pose. False has no pose. */
+	hasTransform?: boolean;
 	/** Quaternion (x, y, z, w). */
 	rotation?: FQuatTuple;
 	/** Per-axis scale. Omitted means 1, 1, 1. */
