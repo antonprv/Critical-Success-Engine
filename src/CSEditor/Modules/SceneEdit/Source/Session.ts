@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { EEntityPreset } from "./EntityPresets";
-import { ComponentCatalog, ComponentExportAliases, ComponentOwnershipConflict, type FSceneComponentKind } from "./Components";
+import { ComponentCatalog, ComponentExportAliases, ComponentOwnershipConflict, MatchesComponentKind, type FSceneComponentKind } from "./Components";
 import { ReadScene, WriteScene, type FTextEntity, type FTextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
@@ -152,6 +152,8 @@ this._clipboard = new CSSceneClipboard(
 						...kind,
 						...(source?.DisplayName ? { DisplayName: source.DisplayName } : {}),
 						...(kind.Language === "ts" && source?.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
+						...(kind.Language === "ts" && source?.bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
+						...(source?.MapKey ? { MapKey: source.MapKey } : {}),
 					};
 				});
 			// Runtime maps resolve registered keys and display names, not arbitrary source aliases.
@@ -359,7 +361,7 @@ this._clipboard = new CSSceneClipboard(
 	public AvailableCatalog(): FSceneComponentKind[] {
 		const entity = this.EntityInternal();
 		return entity ? this.Catalog.filter(kind => (entity.bHasTransform !== false || kind.bRequiresTransform === false)
-			&& !ComponentOwnershipConflict(entity, kind)) : this.Catalog;
+			&& !ComponentOwnershipConflict(entity, kind, this.Catalog)) : this.Catalog;
 	}
 
 	public Add(name: string): string {
@@ -412,6 +414,11 @@ this._clipboard = new CSSceneClipboard(
 		if (step.Kind === "transform-presence" && (forward ? step.After : step.Before).bHasTransform === false) {
 			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
 			return entity ? this._transforms.RemovalConflict(entity) : undefined;
+		}
+		if ((step.Kind === "add" && forward) || (step.Kind === "remove" && !forward)) {
+			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
+			const kind = this.Catalog.find(candidate => candidate.bOwnsPhysicsBody && MatchesComponentKind(step.Component, candidate));
+			if (entity && kind) return ComponentOwnershipConflict(entity, kind, this.Catalog);
 		}
 		if ((step.Kind === "add" && !forward) || (step.Kind === "remove" && forward)) {
 			const entity = this.Scene.Entities.find(row => row.Name === step.Name);

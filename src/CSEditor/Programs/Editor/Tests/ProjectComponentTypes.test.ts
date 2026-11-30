@@ -198,3 +198,49 @@ it("inherits non-spatial requirements only from a resolved base and respects ove
 		expect(session.Add("CChild")).toBe("CChild added");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+it("excludes mutually incompatible registered physics bodies without hiding independent components", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-body-ownership-"));
+	try {
+		const types = ReadTypeBodies(root, Engine, ["Engine", "Physics", "Sdf"]);
+		const bodies = ["CStaticBody", "CKinematicBody", "CRigidBody", "CMoverComponent", "CTriggerZone"];
+		for (const body of bodies) {
+			const session = new CSSceneEditorSession({ Entities: [{ Name: "Body", bMapEntity: true, Components: [] }] }, "", "");
+			session.SetTypes(types);
+			expect(session.Add(body)).toBe(body + " added");
+			const before = session.Write();
+			for (const other of bodies) {
+				expect(session.AvailableCatalog().map(kind => kind.Name)).not.toContain(other);
+				expect(session.Add(other)).toContain("already has");
+				expect(session.Write()).toBe(before);
+			}
+			expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(expect.arrayContaining(["CMeshRenderer", "CSdfBody", "CJumpOnSpace", "CPlatformMover"]));
+			expect(session.Undo()).toContain("undone");
+			expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(expect.arrayContaining(bodies));
+			expect(session.Redo()).toContain("redone");
+		}
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("checks legacy physics body keys and history replay while preserving unrelated authored data", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-body-history-"));
+	try {
+		const session = new CSSceneEditorSession({ Entities: [{ Name: "Body", bMapEntity: true, Components: [
+			{ Kind: "comp", Type: "StaticBody", Props: { Count: 7 } },
+			{ Kind: "csharp", Type: "RigidBody", Props: {} },
+		] }] }, "", "");
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine", "Physics"]));
+		const before = session.Write();
+		expect(session.Add("CRigidBody")).toContain("already has");
+		expect(session.Write()).toBe(before);
+		expect(session.CanUndo()).toBe(false);
+		expect(session.Remove("StaticBody")).toBe("StaticBody removed");
+		expect(session.Add("CRigidBody")).toBe("CRigidBody added");
+		expect(session.Undo()).toContain("undone");
+		session.Scene.Entities[0]!.Components.push({ Kind: "comp", Type: "MoverComponent", Props: {} });
+		const conflict = session.Write();
+		expect(session.Redo()).toContain("already has");
+		expect(session.Write()).toBe(conflict);
+		expect(session.CanRedo()).toBe(true);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -9,6 +9,8 @@ export interface FSceneComponentKind {
 	Language: "ts" | "csharp";
 	DisplayName?: string;
 	bRequiresTransform?: false;
+	bOwnsPhysicsBody?: true;
+	MapKey?: string;
 }
 
 export function ComponentExportAliases(source: string): [string, string][] {
@@ -45,9 +47,20 @@ export type FSceneComponentAddResult =
 	| { Entity: FTextEntity; Error?: never }
 	| { Entity?: never; Error: string };
 
-/** These components currently share a single entity-owned runtime render resource. */
-export function ComponentOwnershipConflict(entity: FTextEntity, kind: FSceneComponentKind): string | undefined {
+/** Matches authored TS keys without confusing them with a managed script of the same name. */
+export function MatchesComponentKind(component: FTextComponent, kind: FSceneComponentKind): boolean {
+	return component.Kind === "comp" && kind.Language === "ts" &&
+		[ kind.Name, kind.MapKey, kind.DisplayName ?? DefaultComponentDisplayName(kind.MapKey ?? kind.Name) ].includes(component.Type);
+}
+
+/** These components currently share single entity-owned runtime resources. */
+export function ComponentOwnershipConflict(entity: FTextEntity, kind: FSceneComponentKind, catalog: readonly FSceneComponentKind[] = [kind]): string | undefined {
 	if (kind.Language !== "ts") return undefined;
+	if (kind.bOwnsPhysicsBody) {
+		const existing = entity.Components.find(component => catalog.some(candidate =>
+			candidate.bOwnsPhysicsBody && MatchesComponentKind(component, candidate)));
+		if (existing) return `This entity already has a physics body (${existing.Type}).`;
+	}
 	const owner = DefaultComponentDisplayName(kind.Name);
 	if (owner !== "Mesh Renderer" && owner !== "Material") return undefined;
 	const existing = entity.Components.some(component => component.Kind === "comp"
@@ -60,7 +73,7 @@ export function AddComponent(entity: FTextEntity, catalog: readonly FSceneCompon
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
 	if (entity.bHasTransform === false && kind.bRequiresTransform !== false) return { Error: `${name} requires Transform.` };
-	const conflict = ComponentOwnershipConflict(entity, kind);
+	const conflict = ComponentOwnershipConflict(entity, kind, catalog);
 	if (conflict) return { Error: conflict };
 	const component: FTextComponent = {
 		Kind: kind.Language === "csharp" ? "csharp" : "comp",

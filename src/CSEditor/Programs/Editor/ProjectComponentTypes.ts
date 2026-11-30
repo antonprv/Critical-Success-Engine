@@ -66,12 +66,12 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 /** Resolve only local class declarations and explicit relative named imports.
  * Unknown bindings, dynamic static declarations and cycles retain the spatial default.
  */
-function HasNonSpatialDeclarationInternal(
+function ReadComponentTraitsInternal(
 	entry: FProjectTypeBody, sources: ReadonlyMap<FProjectTypeBody, ts.SourceFile>,
-	files: ReadonlyMap<string, ts.SourceFile>,
-): boolean {
+	files: ReadonlyMap<string, ts.SourceFile>, physicsBodyFile: string,
+): Pick<FProjectTypeBody, "bRequiresTransform" | "bOwnsPhysicsBody"> {
 	const source = sources.get(entry);
-	if (!source) return false;
+	if (!source) return {};
 	const FindClassInternal = (file: ts.SourceFile, name: string): ts.ClassDeclaration | undefined => {
 		const matches = file.statements.filter((node): node is ts.ClassDeclaration =>
 			ts.isClassDeclaration(node) && node.name?.text === name);
@@ -129,7 +129,25 @@ function HasNonSpatialDeclarationInternal(
 		const base = declaration.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
 		return !!base && ts.isIdentifier(base) && ResolveRequirementInternal(ResolveBaseInternal(declaration.getSourceFile(), base.text));
 	};
-	return ResolveRequirementInternal(FindClassInternal(source, entry.Name));
+	const declaration = FindClassInternal(source, entry.Name);
+	const physicsSource = files.get(physicsBodyFile);
+	const physicsBody = physicsSource && FindClassInternal(physicsSource, "CPhysicsBody");
+	const ancestors = new Set<ts.ClassDeclaration>();
+	let current = declaration;
+	let bOwnsPhysicsBody = false;
+	while (current && !ancestors.has(current)) {
+		if (current === physicsBody) {
+			bOwnsPhysicsBody = true;
+			break;
+		}
+		ancestors.add(current);
+		const base = current.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+		current = base && ts.isIdentifier(base) ? ResolveBaseInternal(current.getSourceFile(), base.text) : undefined;
+	}
+	return {
+		...(ResolveRequirementInternal(declaration) ? { bRequiresTransform: false as const } : {}),
+		...(bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
+	};
 }
 
 export function ReadComponentLibrary(
@@ -238,8 +256,9 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 	}
 	return all.map((entry) => {
 		const owner = entry.UnavailableModule ?? (entry.Language === "ts" ? unavailable.get(entry.Name) : undefined);
-		const metadata: FProjectTypeBody = HasNonSpatialDeclarationInternal(entry, sources, files)
-			? { ...entry, bRequiresTransform: false } : entry;
+		const metadata: FProjectTypeBody = {
+			...entry, ...ReadComponentTraitsInternal(entry, sources, files, resolve(engine, "Physics/PhysicsBodies.ts")),
+		};
 		return owner ? { ...metadata, Selectable: false, UnavailableModule: owner } : metadata;
 	});
 }

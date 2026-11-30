@@ -35,6 +35,7 @@ export interface FInspectorSource {
 	ScriptAliases?: readonly string[];
 	MapKey?: string;
 	bRequiresTransform?: false;
+	bOwnsPhysicsBody?: true;
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
