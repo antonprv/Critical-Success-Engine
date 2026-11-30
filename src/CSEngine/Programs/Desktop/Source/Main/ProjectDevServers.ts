@@ -3,6 +3,7 @@
 
 import type { ChildProcess, spawn } from "node:child_process";
 import { get } from "node:http";
+import { stripVTControlCharacters } from "node:util";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import { StopDevProcess } from "./Processes";
@@ -49,7 +50,7 @@ export class CSProjectDevServers {
 		if (this._disposed) throw new Error("The project runner is closed");
 		const url = `http://127.0.0.1:${port}/`;
 		// The editor can already be using this install. Starting a server must not replace its dependencies.
-		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
+		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--logLevel", "info"], {
 			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
 			stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
@@ -62,7 +63,15 @@ export class CSProjectDevServers {
 		let failure: string | null = null;
 		let output = "";
 		const capture = (chunk: Buffer | string): void => { output = (output + chunk.toString()).slice(-8192); };
-		child.stdout?.on("data", capture);
+		let announced = false;
+		let stdout = "";
+		child.stdout?.on("data", (chunk: Buffer | string) => {
+			capture(chunk);
+			// Require the spawned Vite to announce this exact endpoint before probing HTTP.
+			stdout = (stdout + chunk.toString()).slice(-8192);
+			announced ||= stripVTControlCharacters(stdout).split("\n").some(line =>
+				/^\s*(?:➜\s*)?Local:\s+(\S+)\s*$/.exec(line)?.[1] === url);
+		});
 		child.stderr?.on("data", capture);
 		const diagnostic = (): string => output.trim() ? `\nDev server output:\n${output.trim()}` : "";
 		const forget = (): void => {
@@ -80,7 +89,7 @@ export class CSProjectDevServers {
 				forget();
 				throw new Error(`The dev server did not start: ${failure}${diagnostic()}`);
 			}
-			const responds = await Responds(url);
+			const responds = announced && await Responds(url);
 			if (failure !== null || this._disposed) {
 				forget();
 				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);

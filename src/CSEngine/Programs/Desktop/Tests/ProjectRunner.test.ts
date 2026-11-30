@@ -105,8 +105,17 @@ function Fetch( url: string, path: string ): Promise<{ status: number; type: str
 }
 
 /** The dev server a fake `pnpm exec vite --port N` starts: a real one on that port. */
-function ServeOnPort( args: string[] ): Server {
+function AnnounceDevServer( server: Server | SocketServer, args: string[], child: FakeChild ): void {
+	server.once( "listening", () => {
+		const port = args[args.indexOf( "--port" ) + 1];
+		child.stdout?.emit( "data", Buffer.from( "\x1b[32m➜\x1b[39m Local: http://127.0.0.1:" ) );
+		child.stdout?.emit( "data", Buffer.from( `${ port }/\n` ) );
+	} );
+}
+
+function ServeOnPort( args: string[], child: FakeChild ): Server {
 	const server = createServer( ( _request, response ) => response.end( "dev" ) );
+	AnnounceDevServer( server, args, child );
 	server.listen( Number( args[args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
 	servers.push( server );
 	return server;
@@ -220,7 +229,7 @@ describe( "ProjectRunner: what can run", () => {
 describe( "ProjectRunner: running", () => {
 	it( "prepares a game preview without opening a browser and shares its server", async () => {
 		const open = vi.fn();
-		const { Spawn, calls } = Spawner( ( call ) => ServeOnPort( call.args ) );
+		const { Spawn, calls } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
 		const file = Project();
 		writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
@@ -257,6 +266,7 @@ describe( "ProjectRunner: running", () => {
 				child.Exit( 1 );
 				response.end( "dev" );
 			} );
+			AnnounceDevServer( server, call.args, child );
 			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
 			servers.push( server );
 		} );
@@ -285,6 +295,7 @@ describe( "ProjectRunner: running", () => {
 				runner.Dispose();
 				response.end( "dev" );
 			} );
+			AnnounceDevServer( server, call.args, child );
 			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
 			servers.push( server );
 		} );
@@ -301,6 +312,7 @@ describe( "ProjectRunner: running", () => {
 				response.writeHead( 503 ).end();
 				setTimeout( () => child.Exit( 3 ), 20 );
 			} );
+			AnnounceDevServer( server, call.args, child );
 			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
 			servers.push( server );
 		} );
@@ -345,14 +357,14 @@ describe( "ProjectRunner: running", () => {
 
 	it( "concurrent dev runs share startup and wait until the server answers", async () => {
 		const open = vi.fn();
-		const { Spawn, calls } = Spawner();
+		const { Spawn, calls, children } = Spawner();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
 		const file = Project();
 		const first = runner.Run( file, "dev" );
 		const second = runner.Run( file, "dev" );
 		await vi.waitFor( () => expect( calls ).toHaveLength( 1 ) );
 		expect( open ).not.toHaveBeenCalled();
-		ServeOnPort( calls[0]!.args );
+		ServeOnPort( calls[0]!.args, children[0]! );
 		await Promise.all( [first, second] );
 		expect( calls ).toHaveLength( 1 );
 		expect( open ).toHaveBeenCalledTimes( 2 );
@@ -431,13 +443,13 @@ describe( "ProjectRunner: running", () => {
 
 	it( "dev starts the Core's dev server for the project once, and opens it when it answers", async () => {
 		const open = vi.fn();
-		const { Spawn, calls, children } = Spawner( ( call ) => ServeOnPort( call.args ) );
+		const { Spawn, calls, children } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
 		const file = Project();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn } );
 		await runner.Run( file, "dev" );
 		await runner.Run( file, "dev" );
 		expect( calls ).toHaveLength( 1 );
-		expect( calls[0] ).toMatchObject( { args: [ "exec", "vite", "--host", "127.0.0.1", "--port", expect.any( String ) ], options: { cwd: "/core" } } );
+		expect( calls[0] ).toMatchObject( { args: [ "exec", "vite", "--host", "127.0.0.1", "--port", expect.any( String ), "--strictPort", "--logLevel", "info" ], options: { cwd: "/core" } } );
 		expect( calls[0]!.options.env!["CSE_PROJECT"] ).toBe( file );
 		expect( open ).toHaveBeenCalledWith( `http://127.0.0.1:${ calls[0]!.args[5] }/` );
 		// once it has stopped, the next run starts it again
@@ -463,6 +475,22 @@ describe( "ProjectRunner: running", () => {
 	} );
 
 
+	it( "does not accept a foreign HTTP server on the requested dev port", async () => {
+		const open = vi.fn();
+		const { Spawn, children } = Spawner( ( call ) => {
+			const server = createServer( ( _request, response ) => response.end( "foreign" ) );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 20, DevPollAttempts: 5 } );
+		try {
+			await expect( runner.Run( Project(), "dev" ) ).rejects.toThrow( "did not answer" );
+			expect( open ).not.toHaveBeenCalled();
+			expect( children[0]!.kill ).toHaveBeenCalled();
+		} finally { runner.Dispose(); }
+	} );
+
+
 	it( "includes bounded real child diagnostics when dev startup fails", async () => {
 		const file = Project();
 		const { Spawn } = Spawner( ( _call, child ) => queueMicrotask( () => {
@@ -485,8 +513,9 @@ describe( "ProjectRunner: running", () => {
 	it( "a server that takes the connection but never answers counts as not up (after a second)", async () => {
 		const file = Project();
 		const sockets: SocketServer[] = [];
-		const mute = Spawner( ( call ) => {
+		const mute = Spawner( ( call, child ) => {
 			const server = createSocketServer( () => undefined );
+			AnnounceDevServer( server, call.args, child );
 			server.listen( Number( call.args[5] ), "127.0.0.1" );
 			sockets.push( server );
 			servers.push( server );
@@ -623,7 +652,7 @@ describe( "programs (S6-14)", () => {
 			mkdirSync( out, { recursive: true } );
 			const mode = call.args.includes( "--mode" ) ? call.args[call.args.indexOf( "--mode" ) + 1] : "page";
 			if ( call.args.includes( "build" ) ) writeFileSync( join( out, mode === "page" ? "index.html" : `${ mode! }.cjs` ), "" );
-			else ServeOnPort( call.args );
+			else ServeOnPort( call.args, child );
 			if ( call.args.includes( "build" ) ) child.Exit( 0 );
 		} );
 	} );
@@ -698,7 +727,7 @@ describe( "programs (S6-14)", () => {
 	it.each( [ "main", "preload" ] )( "does not launch Electron when disposed during %s compilation", async ( disposeAfter ) => {
 		const builder = Spawner( ( call, child ) => {
 			if ( !call.args.includes( "build" ) ) {
-				ServeOnPort( call.args );
+				ServeOnPort( call.args, child );
 				return;
 			}
 			queueMicrotask( () => {
