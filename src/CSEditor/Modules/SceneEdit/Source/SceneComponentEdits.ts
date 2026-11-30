@@ -6,7 +6,7 @@ import { AddComponent, type FSceneComponentKind } from "./Components";
 import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
 import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
-import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
+import { CollisionRemovalConflict, CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
@@ -150,6 +150,8 @@ export class CSSceneComponentEdits {
 		const index = entity.Components.findIndex((entry) => entry.Type === type);
 		if (index < 0) return "That component is not on this entity.";
 		const component = entity.Components[index]!;
+		const conflict = CollisionRemovalConflict(entity, component);
+		if (conflict) return conflict;
 		entity.Components.splice(index, 1);
 		this._history.Record({
 			Kind: "remove",

@@ -127,3 +127,59 @@ it("refuses a second entity-owned renderer or material without changing history 
 	expect(session.Undo()).toContain("undone");
 	expect(session.AvailableCatalog().map(kind => kind.Name)).toContain("CMeshRenderer");
 });
+
+it.each(["StaticBody", "Kinematic Body"])("protects the renderer used by %s convex collision without mutating history", (type) => {
+	const session = new CSSceneEditorSession({ Entities: [{
+		Name: "Body", bMapEntity: true, Components: [
+			{ Kind: "comp", Type: "MeshRenderer", Props: { Preset: "Box" } },
+			{ Kind: "comp", Type: type, Props: { CollisionMode: "Convex", CollisionRenderer: 0 } },
+		],
+	}] });
+	const before = session.Write();
+	expect(session.Remove("MeshRenderer")).toContain(type + " requires");
+	expect(session.Write()).toBe(before);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Remove(type)).toBe(type + " removed");
+	expect(session.Remove("MeshRenderer")).toBe("MeshRenderer removed");
+	expect(session.Undo()).toBe("MeshRenderer undone");
+	expect(session.Undo()).toBe(type + " undone");
+	expect(session.Write()).toBe(before);
+});
+
+it("protects renderer identity when deleting from a legacy map with multiple renderers", () => {
+	const session = new CSSceneEditorSession({ Entities: [{
+		Name: "Body", bMapEntity: true, Components: [
+			{ Kind: "comp", Type: "MeshRenderer", Props: { Preset: "Box" } },
+			{ Kind: "comp", Type: "Mesh Renderer", Props: { Preset: "Sphere" } },
+			{ Kind: "comp", Type: "StaticBody", Props: { CollisionMode: "Convex", CollisionRenderer: 1 } },
+		],
+	}] });
+	const before = session.Write();
+	expect(session.Remove("MeshRenderer")).toContain("StaticBody requires");
+	expect(session.Remove("Mesh Renderer")).toContain("StaticBody requires");
+	expect(session.Write()).toBe(before);
+	expect(session.CanUndo()).toBe(false);
+	const body = session.Scene.Entities[0]!.Components[2]!;
+	body.Props.CollisionRenderer = null;
+	expect(session.Remove("MeshRenderer")).toBe("MeshRenderer removed");
+	expect(session.Remove("Mesh Renderer")).toContain("StaticBody requires");
+	expect(session.Undo()).toBe("MeshRenderer undone");
+	body.Props.CollisionMode = "Simple";
+	expect(session.Remove("Mesh Renderer")).toBe("Mesh Renderer removed");
+});
+
+it("revalidates convex renderer dependencies before history removes a renderer", () => {
+	const session = new CSSceneEditorSession({ Entities: [{
+		Name: "Body", bMapEntity: true, Components: [
+			{ Kind: "comp", Type: "MeshRenderer", Props: { Preset: "Box" } },
+			{ Kind: "comp", Type: "StaticBody", Props: { CollisionMode: "Simple" } },
+		],
+	}] });
+	expect(session.Remove("MeshRenderer")).toBe("MeshRenderer removed");
+	expect(session.Undo()).toBe("MeshRenderer undone");
+	session.Scene.Entities[0]!.Components[1]!.Props.CollisionMode = "Convex";
+	const before = session.Write();
+	expect(session.Redo()).toContain("StaticBody requires");
+	expect(session.Write()).toBe(before);
+	expect(session.CanRedo()).toBe(true);
+});

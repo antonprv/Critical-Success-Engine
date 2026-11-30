@@ -13,3 +13,19 @@ export function CollisionRenderers(entity: FTextEntity): FTextComponent[] {
 	return entity.Components.filter((component) =>
 		component.Kind === "comp" && DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
 }
+
+/** Do not delete or silently retarget the renderer used by an authored convex body. */
+export function CollisionRemovalConflict(entity: FTextEntity, component: FTextComponent): string | undefined {
+	if (!entity.bMapEntity) return undefined;
+	const before = CollisionRenderers(entity);
+	if (!before.includes(component)) return undefined;
+	const after = before.filter(renderer => renderer !== component);
+	for (const body of entity.Components) {
+		if (!IsCollisionBody(body) || body.Props.CollisionMode !== "Convex") continue;
+		const index = body.Props.CollisionRenderer;
+		const previous = before[typeof index === "number" ? index : before.length - 1];
+		const next = after[typeof index === "number" ? index : after.length - 1];
+		if (previous !== next) return body.Type + " requires its collision renderer. Change the collision settings or remove the body first.";
+	}
+	return undefined;
+}

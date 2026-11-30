@@ -16,6 +16,7 @@ import { BuildInspectorRows, type FInspectorRow, type FInspectorSource } from ".
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { ApplyHistoryStep, CSSceneHistory, type FSceneHistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
+import { CollisionRemovalConflict } from "./CollisionAuthoring";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
 	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
@@ -407,9 +408,26 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	private HistoryRemovalConflictInternal(step: FSceneHistoryStep | undefined, forward: boolean): string | undefined {
-		if (step?.Kind !== "transform-presence" || (forward ? step.After : step.Before).bHasTransform !== false) return undefined;
-		const entity = this.Scene.Entities.find(row => row.Name === step.Name);
-		return entity ? this._transforms.RemovalConflict(entity) : undefined;
+		if (!step) return undefined;
+		if (step.Kind === "transform-presence" && (forward ? step.After : step.Before).bHasTransform === false) {
+			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
+			return entity ? this._transforms.RemovalConflict(entity) : undefined;
+		}
+		if ((step.Kind === "add" && !forward) || (step.Kind === "remove" && forward)) {
+			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
+			if (!entity) return undefined;
+			const matches = (component: FTextEntity["Components"][number] | undefined): boolean =>
+				component?.Type === step.Component.Type && component.Kind === step.Component.Kind;
+			if (step.Kind === "remove" && matches(entity.Components[step.Index])) {
+				return CollisionRemovalConflict(entity, entity.Components[step.Index]!);
+			}
+			// ApplyHistoryStep removes the last matching component for add undo or a stale removal index.
+			for (let index = entity.Components.length - 1; index >= 0; index--) {
+				const component = entity.Components[index]!;
+				if (matches(component)) return CollisionRemovalConflict(entity, component);
+			}
+		}
+		return undefined;
 	}
 
 	private EntityInternal(): FTextEntity | undefined {
