@@ -95,6 +95,7 @@ this._clipboard = new CSSceneClipboard(
 		this._types.clear();
 		this._catalogConflicts.clear();
 		this._unavailableModules.clear();
+		this.Catalog = [];
 		const typescript: string[] = [];
 		const csharp: string[] = [];
 		const selectable = new Set<string>();

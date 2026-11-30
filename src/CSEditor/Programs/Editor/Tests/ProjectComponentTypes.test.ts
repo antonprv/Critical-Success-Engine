@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { ReadTypeBodies } from "../ProjectComponentTypes";
+import { ReadComponentLibrary, ReadTypeBodies } from "../ProjectComponentTypes";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadMapSceneSource, PatchMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
@@ -107,4 +107,25 @@ it("propagates disabled engine module requirements through project inheritance w
 		expect(names()).not.toContain("CCharacterBody");
 		expect(session.Add("CIndirect")).toBe("CIndirect added");
 	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+
+it("clears stale authoring choices when the host replaces the catalog with an empty library", () => {
+	const session = new CSSceneEditorSession('Ent("Object", [])', "", "");
+	session.SetTypes([{ Name: "CStale", Language: "ts", Text: "class CStale extends CComponent {}" }]);
+	expect(session.Catalog.map(entry => entry.Name)).toEqual(["CStale"]);
+	session.SetTypes([]);
+	expect(session.Catalog).toEqual([]);
+	expect(session.Add("CStale")).toContain("was not added");
+	expect(session.CanUndo()).toBe(false);
+});
+
+
+it("returns an empty typed library and diagnostic on discovery failure", () => {
+	const failure = "Unsupported map component registration in EngineModule.ts";
+	expect(ReadComponentLibrary("", Engine, ["Engine"], () => { throw new Error(failure); }))
+		.toEqual({ Types: [], ComponentCatalogError: failure });
+	expect(ReadComponentLibrary("", Engine, ["Engine"], () => { throw "unreadable"; }))
+		.toEqual({ Types: [], ComponentCatalogError: "unreadable" });
+	expect(ReadComponentLibrary("", Engine, ["Engine"], () => [])).toEqual({ Types: [] });
 });

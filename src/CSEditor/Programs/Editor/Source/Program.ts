@@ -23,8 +23,9 @@ export async function main(): Promise<void> {
 		if (ActiveEditor) await ActiveEditor.OpenScene();
 		const types = await fetch("/cse-types.json");
 		if (types.ok && ActiveEditor) {
-			const library = await types.json() as { Types?: FProjectTypeBody[]; };
-			if (library.Types) ActiveEditor.UseTypes(library.Types);
+			const library = await types.json() as FEditorProjectModules & { Types?: FProjectTypeBody[]; };
+			if (library.ComponentCatalogError) ActiveEditor.ReportComponentCatalogError(library.ComponentCatalogError);
+			else if (library.Types) ActiveEditor.UseTypes(library.Types);
 		}
 		if (ActiveEditor) await ActiveEditor.LoadFolders();
 		if (project.ModuleRulesError) ActiveEditor?.ReportModuleRulesError(project.ModuleRulesError);

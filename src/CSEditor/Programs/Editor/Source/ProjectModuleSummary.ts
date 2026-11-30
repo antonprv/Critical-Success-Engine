@@ -11,6 +11,7 @@ export interface FEditorProjectModules {
 	EngineModules?: readonly string[];
 	ModuleSummary?: FProjectModuleSummary;
 	ModuleRulesError?: string;
+	ComponentCatalogError?: string;
 	ModuleRuleFiles?: readonly string[];
 }
 

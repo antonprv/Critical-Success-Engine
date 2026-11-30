@@ -331,6 +331,7 @@ describe("editor shell", () => {
 				EngineModules: ["BakedLighting"],
 				Types: [{ Name: "RuntimeComponent", Language: "ts", Text: "class RuntimeComponent extends Component {}" }],
 				ModuleRulesError: "Unknown module dependency.",
+				ModuleRuleFiles: [rule],
 			}));
 			await flushPromises();
 			expect(menu.Find("bake-lighting")).toBeDefined();
@@ -340,6 +341,16 @@ describe("editor shell", () => {
 			finishObsolete(new Response(null, { status: 503 }));
 			await flushPromises();
 			expect(Status(first.doc)).toBe("Check the module rules. Open Console for details.");
+
+			editor.Events.Emit("saved", rule);
+			expect(fetchTypes).toHaveBeenCalledTimes(5);
+			complete(Response.json({
+				ProjectFile: project, ModuleRuleFiles: [rule], Types: [], ComponentCatalogError: "Unsupported map component registration.",
+			}));
+			await flushPromises();
+			expect(Status(first.doc)).toBe("Component catalog unavailable. Open Console for details.");
+			expect(first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["catalog"]).toBe("[]");
+			expect(first.doc.Controller<{ Value: string; }>("PageConsole").Value).toContain("Unsupported map component registration.");
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 

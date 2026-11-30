@@ -16,7 +16,7 @@ import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/Proj
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath } from "./ProjectServe.ts";
-import { ReadTypeBodies } from "./ProjectComponentTypes.ts";
+import { ReadComponentLibrary } from "./ProjectComponentTypes.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { MapPreviewLimit, ReadMapPreview, SaveMapPreview } from "../../Modules/SceneEdit/Source/MapPreviewStore.ts";
 import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
@@ -259,7 +259,7 @@ function ProjectFiles() {
 				} catch { /* No open project directory. */ }
 				const ProjectFile = descriptor ? resolve(ProjectRoot, descriptor) : undefined;
 				const rules = await ReadProjectEngineModules(ProjectFile);
-				response.end(JSON.stringify({ ProjectFile, ...rules, Types: ReadTypeBodies(ProjectRoot, EngineComponents, rules.EngineModules) }));
+				response.end(JSON.stringify({ ProjectFile, ...rules, ...ReadComponentLibrary(ProjectRoot, EngineComponents, rules.EngineModules) }));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				if (request.method === "POST") {

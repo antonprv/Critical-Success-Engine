@@ -63,6 +63,16 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 	return result;
 }
 
+export function ReadComponentLibrary(
+	project: string, engine: string, modules: readonly string[],
+	read = ReadTypeBodies,
+): { Types: FProjectTypeBody[]; ComponentCatalogError?: string } {
+	try { return { Types: read(project, engine, modules) }; }
+	catch (error) {
+		return { Types: [], ComponentCatalogError: error instanceof Error ? error.message : String(error) };
+	}
+}
+
 export function ReadTypeBodies(project: string, engine: string, modules: readonly string[]): FProjectTypeBody[] {
 	const types: FProjectTypeBody[] = [];
 	const engineTypes = new Map<string, FProjectTypeBody>();

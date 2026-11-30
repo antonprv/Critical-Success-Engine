@@ -1584,7 +1584,6 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Attaches class source so the inspector can show that component's fields. */
 	public UseTypes(entries: readonly FProjectTypeBody[]): void {
-		if (entries.length === 0) return;
 		this._types = [...entries];
 		this._session.SetTypes(entries);
 		this.ShowEntityInternal();
@@ -1672,7 +1671,8 @@ export class CSEditorForm extends CSProgramForm {
 			if (lighting !== this._lightingAvailable) this.SetLightingAvailableInternal(lighting);
 			else this.BuildMenuInternal(this.ThemeIndexInternal());
 			if (modules.Types) this.UseTypes(modules.Types);
-			if (modules.ModuleRulesError) this.ReportModuleRulesError(modules.ModuleRulesError);
+			if (modules.ComponentCatalogError) this.ReportComponentCatalogError(modules.ComponentCatalogError);
+			else if (modules.ModuleRulesError) this.ReportModuleRulesError(modules.ModuleRulesError);
 			else this.StatusInternal("Project modules updated.");
 		} catch {
 			if (id === this._moduleRefreshId) this.StatusInternal("Could not update project modules.");
@@ -1801,6 +1801,12 @@ export class CSEditorForm extends CSProgramForm {
 	/** Keeps the build diagnostics available after later editor status updates. */
 	public ReportModuleRulesError(details: string): void {
 		this.StatusInternal("Check the module rules. Open Console for details.");
+		this.AppendConsoleInternal(details);
+	}
+
+	public ReportComponentCatalogError(details: string): void {
+		this.UseTypes([]);
+		this.StatusInternal("Component catalog unavailable. Open Console for details.");
 		this.AppendConsoleInternal(details);
 	}
 
