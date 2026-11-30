@@ -1106,6 +1106,49 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+
+	it("routes explicit map Transform presence and shared group creation into history", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const source = JSON.stringify({ version: 1, id: "group", name: "Group", description: "",
+				entities: [{ localEntityId: "root", name: "Root", hasTransform: false, components: [] }] });
+			const scene = ReadMapSceneSource(source);
+			if ("Error" in scene) throw new Error(scene.Error);
+			first.form.LoadSceneFile({ Path: "Content/Maps/Group.csemap", Text: source, Entities: scene.Entities });
+			await flushPromises();
+			const action = () => document.querySelector<HTMLButtonElement>("[data-transform-presence]")!;
+			const field = () => document.querySelector('[aria-label="Position.x"]');
+			expect(action().textContent).toBe("Add Transform");
+			expect(field()).toBeNull();
+			action().click();
+			await flushPromises();
+			expect(action().textContent).toBe("Remove Transform");
+			expect(field()).not.toBeNull();
+			action().click();
+			await flushPromises();
+			expect(field()).toBeNull();
+			first.form.Undo();
+			await flushPromises();
+			expect(field()).not.toBeNull();
+			first.form.Redo();
+			await flushPromises();
+			expect(field()).toBeNull();
+			for (const surface of ["hierarchy", "viewport"]) {
+				document.querySelector<HTMLButtonElement>('[data-add-entity="' + surface + '"]')!.click();
+				await flushPromises();
+				const menu = document.querySelector('[role="menu"][aria-label="Scene commands"]')!;
+				const group = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent === "Group (no Transform)")!;
+				group.click();
+				await flushPromises();
+				expect(document.querySelector('[data-graph-list] button[aria-pressed="true"]')?.textContent).toBe("Group");
+				expect(action().textContent).toBe("Add Transform");
+				first.form.Undo();
+				await flushPromises();
+			}
+		} finally { first.unmount(); }
+	});
+
+
 	it("routes graph context actions into the authored scene and its undo history", async () => {
 		const first = await Open(new KeepingBackend({}));
 		try {

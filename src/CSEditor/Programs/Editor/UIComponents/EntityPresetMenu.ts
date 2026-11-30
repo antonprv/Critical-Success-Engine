@@ -30,6 +30,7 @@ export function UseEntityPresetMenu(container: () => HTMLElement | undefined, cr
 		Render(): VNode[] {
 			switch (page.value) {
 				case "Add": return [item("Empty", () => create("empty")),
+					item(/^ru(?:-|$)/i.test(navigator.language) ? "Группа (без Transform)" : "Group (no Transform)", () => create("group")),
 					...(["Physics", "Character", "Camera"] as const).map((name) => item(name, () => show(name), true)), item("Back", () => show(""))];
 				case "Physics": return PhysicsPresetBodies.flatMap((body) =>
 					MapMeshPresets.map((shape) => item(`${body} ${shape}`, () => create(`${body} ${shape}`)))).concat(item("Back", () => show("Add")));

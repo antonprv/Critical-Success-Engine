@@ -88,3 +88,74 @@ it("projects literal source presence and refuses contradictory or ambiguous sour
 	expect(ReadSceneSource(text.replace("false", "flag"))).toHaveProperty("Error");
 	expect(ReadSceneSource(text.replace("false", "false, position: [1,2,3]"))).toHaveProperty("Error");
 });
+
+it("adds and removes a map Transform atomically and preserves legacy omission across saves and undo", () => {
+	const session = Session();
+	const group = session.Scene.Entities[0]!;
+	expect(session.SetTransformPresence(true)).toBe("Transform added");
+	expect(group).toMatchObject({ bHasTransform: true, Position: [0, 0, 0], Scale: [1, 1, 1] });
+	expect(session.SetTransformPresence(true)).toContain("already");
+	expect(session.Undo()).toBe("Group undone");
+	expect(group.bHasTransform).toBe(false);
+	expect(group).not.toHaveProperty("Position");
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Redo()).toBe("Group redone");
+	expect(session.ApplyInspectorTransform({ "Transform.Position/0": "2.5", "Transform.Scale/1": "3" })).toBe("Group transformed");
+	const pose = structuredClone(group);
+	expect(session.SetTransformPresence(false)).toBe("Transform removed");
+	expect(group).not.toHaveProperty("Position");
+	expect(group).not.toHaveProperty("Scale");
+	expect(group).not.toHaveProperty("Rotation");
+	expect(session.SetTransformPresence(false)).toContain("already");
+	const removed = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in removed) throw new Error(removed.Error);
+	expect(JSON.parse(removed.Text).entities[0]).toMatchObject({ hasTransform: false });
+	expect(session.Undo()).toBe("Group undone");
+	expect(group).toEqual(pose);
+	expect(session.Redo()).toBe("Group redone");
+	session.Select("Legacy");
+	expect(session.SetTransformPresence(false)).toBe("Transform removed");
+	const legacyRemoved = PatchMapSceneSource(removed.Text, session.Scene.Entities);
+	if ("Error" in legacyRemoved) throw new Error(legacyRemoved.Error);
+	expect(JSON.parse(legacyRemoved.Text).entities[1].hasTransform).toBe(false);
+	expect(session.Undo()).toBe("Legacy undone");
+	const legacyRestored = PatchMapSceneSource(legacyRemoved.Text, session.Scene.Entities);
+	if ("Error" in legacyRestored) throw new Error(legacyRestored.Error);
+	expect(JSON.parse(legacyRestored.Text).entities[1]).not.toHaveProperty("hasTransform");
+});
+
+it("refuses removal when dependencies or hierarchy require a pose, without mutating history", () => {
+	const session = Session();
+	session.Select("Legacy");
+	const entity = session.Scene.Entities[1]!;
+	entity.Components.push({ Kind: "comp", Type: "Mesh Renderer", Props: {} });
+	const before = structuredClone(entity);
+	expect(session.SetTransformPresence(false)).toContain("requires Transform");
+	expect(entity).toEqual(before);
+	expect(session.CanUndo()).toBe(false);
+	entity.Components.length = 0;
+	session.Scene.Entities[2]!.Parent = "Legacy";
+	expect(session.SetTransformPresence(false)).toContain("children");
+	expect(session.CanUndo()).toBe(false);
+	const script = new CSSceneEditorSession('Ent("Code", [])');
+	expect(script.SetTransformPresence(false)).toContain("Code");
+	expect(script.CanUndo()).toBe(false);
+	session.Select("");
+	expect(session.SetTransformPresence(true)).toContain("Select");
+});
+
+it("creates an explicit non-spatial group without changing legacy Empty behavior", () => {
+	const session = Session();
+	expect(session.Create("group", false)).toContain("map");
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Create("group", true)).toBe("Group 2 added");
+	expect(session.Scene.Entities.at(-1)).toMatchObject({ bMapEntity: true, bHasTransform: false, Components: [] });
+	expect(session.Scene.Entities.at(-1)).not.toHaveProperty("Position");
+	expect(session.Undo()).toBe("Group 2 undone");
+	expect(session.Redo()).toBe("Group 2 redone");
+	expect(session.Create("empty", true)).toBe("Entity added");
+	expect(session.Scene.Entities.at(-1)).toHaveProperty("Position");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	expect(JSON.parse(saved.Text).entities.at(-2)).toMatchObject({ name: "Group 2", hasTransform: false });
+});

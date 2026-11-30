@@ -265,6 +265,11 @@ export class CSEditorForm extends CSProgramForm {
 			this.ShowEntityInternal();
 			this.SyncHistoryInternal();
 		});
+		this.On("InspectorPane", "transformPresence", (present) => {
+			this.StatusInternal(this._session.SetTransformPresence(present === true));
+			this.ShowEntityInternal();
+			this.SyncHistoryInternal();
+		});
 		this.On("InspectorPane", "reset", () => {
 			this.StatusInternal(this._session.ResetTransform());
 			this.ShowEntityInternal();

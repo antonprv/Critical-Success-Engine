@@ -5,7 +5,7 @@ import { FQuat } from "../../../../CSEngine/Core/Source/Engine/Math/Quat";
 import { FVec3 } from "../../../../CSEngine/Core/Source/Engine/Math/Vec3";
 import type { FInspectorRow } from "./InspectorRows";
 import type { FPreviewEdit } from "./PreviewGizmo";
-import type { FHierarchyPose, FSceneHistoryStep, CSSceneHistory } from "./SceneHistory";
+import type { FHierarchyPose, FSceneHistoryStep, CSSceneHistory, FTransformPresence } from "./SceneHistory";
 import type { FTextEntity, FTextScene } from "./SceneText";
 import { SceneWorldPose } from "./SceneWorldPose";
 import { DegreesFromQuaternion, IdentityRotation, IsUnitQuaternion, QuaternionFromDegrees, type FQuatTuple } from "./Orientation";
@@ -26,6 +26,31 @@ export class CSSceneTransformEdits {
 		private readonly _select: (name: string) => void,
 		private readonly _apply: (step: FSceneHistoryStep) => void,
 	) {}
+
+	/** Map presence changes are atomic; legacy source structure remains Code-only. */
+	public SetTransformPresence(present: boolean): string {
+		const entity = this._entity();
+		if (!entity) return "Select an entity first.";
+		if (!entity.bMapEntity) return "Change Transform presence in Code.";
+		if ((entity.bHasTransform !== false) === present) return present ? "Transform already present." : "Transform already absent.";
+		if (!present) {
+			if (entity.Components.length) return entity.Components[0]!.Type + " requires Transform.";
+			if (entity.Parent || this._scene.Entities.some(row => row.Parent === entity.Name)) return "Move the parent or children before removing Transform.";
+		}
+		const before: FTransformPresence = {
+			...(entity.bHasTransform !== undefined ? { bHasTransform: entity.bHasTransform } : {}),
+			...(entity.Position ? { Position: [...entity.Position] } : {}),
+			...(entity.Rotation ? { Rotation: [...entity.Rotation] } : {}),
+			...(entity.Scale ? { Scale: [...entity.Scale] } : {}),
+		};
+		const after: FTransformPresence = present
+			? { bHasTransform: true, Position: [0, 0, 0], Scale: [1, 1, 1] }
+			: { bHasTransform: false };
+		const step: FSceneHistoryStep = { Kind: "transform-presence", Name: entity.Name, Before: before, After: after };
+		this._apply(step);
+		this._history.Record(step);
+		return present ? "Transform added" : "Transform removed";
+	}
 
 	/** Moves an entity in the ground plane. Y stays as it was. */
 	public Move(name: string, x: number, z: number): string {

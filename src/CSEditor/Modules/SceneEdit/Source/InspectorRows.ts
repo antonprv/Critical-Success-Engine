@@ -16,6 +16,8 @@ export interface FInspectorRow {
 	Editable: boolean;
 	Text: string;
 	Choices?: { Value: string; Label: string }[];
+	/** Explicit map Transform presence action on the identity row. */
+	TransformAction?: "add" | "remove";
 	/** Component header rows can be removed from the entity. */
 	Removable?: boolean;
 	/** An editable list can grow by one copied item. */
@@ -42,7 +44,8 @@ export function BuildInspectorRows(
 	csharp: string,
 ): FInspectorRow[] {
 	const rows: FInspectorRow[] = [
-		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name },
+		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name,
+			...(entity.bMapEntity ? { TransformAction: entity.bHasTransform === false ? "add" as const : "remove" as const } : {}) },
 	];
 	if (entity.bHasTransform !== false) {
 		const position = LegacyToBlenderVector(entity.Position ?? [0, 0, 0]);

@@ -5,6 +5,8 @@ import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import type { FTextComponent, FTextEntity } from "./SceneText";
 
+export type FTransformPresence = Pick<FTextEntity, "bHasTransform" | "Position" | "Rotation" | "Scale">;
+
 export interface FHierarchyPose { Position?: NonNullable<FTextEntity["Position"]>; Rotation?: NonNullable<FTextEntity["Rotation"]>; Parent?: string; }
 
 function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
@@ -18,7 +20,7 @@ function RemoveAdded(entity: FTextEntity, component: FTextComponent): boolean {
 	return false;
 }
 
-export type FSceneHistoryStep = { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: FHierarchyPose; After: FHierarchyPose; } | {
+export type FSceneHistoryStep = { Kind: "transform-presence"; Name: string; Before: FTransformPresence; After: FTransformPresence; } | { Kind: "preview"; Name: string; Before: FPreviewEdit; After: FPreviewEdit; } | { Kind: "parent"; Name: string; Before: FHierarchyPose; After: FHierarchyPose; } | {
 	Kind: "move";
 	Name: string;
 	X: number;
@@ -116,7 +118,13 @@ export function ApplyHistoryStep(entities: FTextEntity[], step: FSceneHistorySte
 	}
 	const entity = entities.find((entry) => entry.Name === step.Name);
 	if (!entity) return undefined;
-	if (step.Kind === "parent") {
+	if (step.Kind === "transform-presence") {
+		delete entity.bHasTransform;
+		delete entity.Position;
+		delete entity.Rotation;
+		delete entity.Scale;
+		Object.assign(entity, structuredClone(forward ? step.After : step.Before));
+	} else if (step.Kind === "parent") {
 		const pose = forward ? step.After : step.Before;
 		delete entity.Parent;
 		delete entity.Position;

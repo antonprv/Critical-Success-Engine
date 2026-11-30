@@ -21,7 +21,7 @@ const InspectorPane = defineComponent({
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
+	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -380,6 +380,12 @@ const InspectorPane = defineComponent({
 					onChoose: (path: string) => { EditRow(row, path); assetRow.value = ""; },
 				})),
 				...identity.map((row) => renderRow(row)),
+				...identity.filter(row => row.TransformAction).map(row => h("button", {
+					key: "transform-presence", type: "button", class: "win-button", "data-transform-presence": row.TransformAction,
+					onClick: () => { transformDraft.value = {}; emit("transformPresence", row.TransformAction === "add"); },
+				}, /^ru(?:-|$)/i.test(navigator.language)
+					? row.TransformAction === "add" ? "Добавить Transform" : "Удалить Transform"
+					: row.TransformAction === "add" ? "Add Transform" : "Remove Transform")),
 				...groups.map(renderGroup),
 				h("div", {
 					class: "editor-inspector__add",
@@ -403,7 +409,7 @@ const InspectorPane = defineComponent({
 					}, [
 						...(rows.length ? [
 						h("button", { type: "button", role: "menuitem", class: "win-menu__item", disabled: !catalog.length, onClick: () => openChoices("", true) }, ComponentActionLabel() + "…"),
-						h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); resetTransform(); } }, "Reset transform"),
+						...(rows.some(row => row.Kind === "reset") ? [h("button", { type: "button", role: "menuitem", class: "win-menu__item", onClick: () => { closeChoices(true); resetTransform(); } }, "Reset transform")] : []),
 						] : []),
 					])]) : null,
 					h(Teleport, { to: ".win-root" }, [

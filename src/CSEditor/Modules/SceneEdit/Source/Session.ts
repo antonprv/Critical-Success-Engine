@@ -314,6 +314,10 @@ this._clipboard = new CSSceneClipboard(
 		return this._entities.Rename(next);
 	}
 
+	public SetTransformPresence(present: boolean): string {
+		return this._transforms.SetTransformPresence(present);
+	}
+
 	public ResetTransform(): string {
 		return this._transforms.ResetTransform();
 	}
@@ -384,7 +388,7 @@ this._clipboard = new CSSceneClipboard(
 	private StepTextInternal(step: FSceneHistoryStep, done: "undone" | "redone"): string {
 		if (step.Kind === "rename") return `${done === "undone" ? step.Before : step.After} ${done}`;
 		if (step.Kind === "delete" || step.Kind === "spawn") return `${step.Entity.Name} ${done}`;
-		if (step.Kind === "parent" || step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
+		if (step.Kind === "transform-presence" || step.Kind === "parent" || step.Kind === "move" || step.Kind === "position" || step.Kind === "rotation" || step.Kind === "pose" || step.Kind === "preview" || step.Kind === "order") return `${step.Name} ${done}`;
 		if (step.Kind === "add" || step.Kind === "remove") return `${step.Component.Type} ${done}`;
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;

@@ -104,7 +104,7 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 			if (entity.Rotation && (!Array.isArray(entity.Rotation) || !IsUnitQuaternion(entity.Rotation))) {
 				throw new Error("Rotation must be a unit quaternion.");
 			}
-			const hasTransform = entity.bHasTransform ?? previous?.hasTransform;
+			const hasTransform = entity.bHasTransform;
 			if (hasTransform !== undefined && typeof hasTransform !== "boolean") throw new Error("Invalid Transform presence.");
 			if (hasTransform === false && (entity.Position !== undefined || entity.Rotation !== undefined || entity.Scale !== undefined)) {
 				throw new Error("An entity without Transform cannot contain a pose.");
@@ -112,6 +112,7 @@ export function PatchMapSceneSource(text: string, current: unknown): { Text: str
 			const bNativePose = (previous?.coordinateVersion ?? basis) === 2;
 			const carried = { ...previous };
 			delete carried.scale;
+			if (hasTransform === undefined) delete carried.hasTransform;
 			const scale = WriteScale(entity.Scale, bNativePose);
 			return {
 				...carried,

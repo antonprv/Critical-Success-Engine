@@ -20,12 +20,14 @@ export class CSSceneEntityEdits {
 
 	/** Creates an entity from a preset in one undo step. */
 	public Create(preset: EEntityPreset = "empty", mapEntity = false): string {
+		if (preset === "group" && !mapEntity) return "Create a group in a map or edit the scene in Code.";
 		const seed = EntityPreset(preset);
 		const name = NextFreeName(this._scene.Entities.map((entry) => entry.Name), seed.Name);
 		const index = this._scene.Entities.length;
 		const place: [number, number, number] = [index, 0, 0];
 		const entity: FTextEntity = {
-			Name: name, Position: place, Components: seed.Components,
+			Name: name, Components: seed.Components,
+			...(preset === "group" ? { bHasTransform: false } : { Position: place }),
 			...(mapEntity ? { bMapEntity: true } : {}),
 		};
 		if (mapEntity) for (const component of entity.Components) component.Type = DefaultComponentDisplayName(component.Type);
