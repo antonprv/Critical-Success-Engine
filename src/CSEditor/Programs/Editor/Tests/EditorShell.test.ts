@@ -3183,4 +3183,44 @@ describe("editor shell", () => {
 			expect(document.querySelector(".win-root")?.classList.contains("editor-browser-drawer")).toBe(false);
 		} finally { first.unmount(); }
 	});
+	it("shows refused component changes in the Inspector and clears the notice on a valid edit or selection", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const text = JSON.stringify({ version: 1, id: "dependency", name: "Dependency", description: "", entities: [
+				{ localEntityId: "body", name: "Body", components: [
+					{ type: "MeshRenderer", props: { Preset: "Box" } },
+					{ type: "StaticBody", props: { CollisionMode: "Convex", CollisionRenderer: 0 } },
+				] },
+				{ localEntityId: "empty", name: "Empty", components: [] },
+			] });
+			const scene = ReadMapSceneSource(text);
+			if ("Error" in scene) throw new Error(scene.Error);
+			first.form.LoadSceneFile({ Path: "Content/Dependency.csemap", Text: text, Entities: scene.Entities });
+			const pane = first.doc.Controller<{ Properties: Record<string, string>; Events: { Emit(name: string, value: unknown): void } }>("InspectorPane");
+			const notice = () => document.querySelector("[data-inspector-notice]");
+			const before = pane.Properties["rows"];
+			pane.Events.Emit("transformPresence", false);
+			await flushPromises();
+			expect(notice()?.textContent).toContain("MeshRenderer requires Transform.");
+			expect(pane.Properties["rows"]).toBe(before);
+			expect(first.doc.Controller<MenuController>("Menu").Find("undo")!.Disabled).toBe(true);
+			pane.Events.Emit("remove", "MeshRenderer");
+			await flushPromises();
+			expect(notice()?.textContent).toContain("StaticBody requires its collision renderer.");
+			expect(pane.Properties["rows"]).toBe(before);
+			pane.Events.Emit("remove", "StaticBody");
+			await flushPromises();
+			expect(notice()).toBeNull();
+			pane.Events.Emit("remove", "Nope");
+			await flushPromises();
+			expect(notice()?.textContent).toContain("That component is not on this entity.");
+			first.doc.Controller<{ Events: { Emit(name: string, value: string): void } }>("GraphList").Events.Emit("select", "Empty");
+			await flushPromises();
+			expect(notice()).toBeNull();
+			pane.Events.Emit("add", "Unknown");
+			await flushPromises();
+			expect(notice()?.textContent).toContain("does not inherit");
+		} finally { first.unmount(); }
+	});
+
 });

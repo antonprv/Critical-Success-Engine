@@ -266,9 +266,8 @@ export class CSEditorForm extends CSProgramForm {
 			this.SyncHistoryInternal();
 		});
 		this.On("InspectorPane", "transformPresence", (present) => {
-			this.StatusInternal(this._session.SetTransformPresence(present === true));
-			this.ShowEntityInternal();
-			this.SyncHistoryInternal();
+			const attach = present === true;
+			this.ComponentChangeInternal(this._session.SetTransformPresence(attach), attach ? "Transform added" : "Transform removed");
 		});
 		this.On("InspectorPane", "reset", () => {
 			this.StatusInternal(this._session.ResetTransform());
@@ -1507,16 +1506,12 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Adds a catalog component to the selected entity. */
 	public AddToSelection(name: string): void {
-		this.StatusInternal(this._session.Add(name));
-		this.ShowEntityInternal();
-		this.SyncHistoryInternal();
+		this.ComponentChangeInternal(this._session.Add(name), name + " added");
 	}
 
 	/** Removes one component from the selected entity. */
 	public RemoveFromSelection(type: string): void {
-		this.StatusInternal(this._session.Remove(type));
-		this.ShowEntityInternal();
-		this.SyncHistoryInternal();
+		this.ComponentChangeInternal(this._session.Remove(type), type + " removed");
 	}
 
 	/** Adds one copied item to an editable list. */
@@ -1593,7 +1588,14 @@ export class CSEditorForm extends CSProgramForm {
 		this.ShowEntityInternal();
 	}
 
-	private ShowEntityInternal(): void {
+	/** Keep rejected component actions visible in the selected entity's Inspector. */
+	private ComponentChangeInternal(message: string, success: string): void {
+		this.StatusInternal(message);
+		this.ShowEntityInternal(message === success ? "" : message);
+		this.SyncHistoryInternal();
+	}
+
+	private ShowEntityInternal(notice = ""): void {
 		this._mapInspectionRequest++;
 		const { graph, preview, inspector } = BuildSceneWidgetProps(this._session, this._types);
 		for (const [key, value] of Object.entries(graph)) this.ListInternal().SetProp(key, value);
@@ -1603,6 +1605,7 @@ export class CSEditorForm extends CSProgramForm {
 		}
 		const pane = this.Widget<IEditorWidgetProps>("InspectorPane");
 		pane.SetProp("mapPreview", "");
+		pane.SetProp("notice", notice);
 		for (const [key, value] of Object.entries(inspector)) pane.SetProp(key, value);
 		pane.SetProp("models", JSON.stringify(this._content.filter((path) => /\.gltf$/i.test(path))));
 		const browser = this.Widget<IEditorWidgetProps>("BrowserList");

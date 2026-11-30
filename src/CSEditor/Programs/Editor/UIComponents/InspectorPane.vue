@@ -20,6 +20,7 @@ const InspectorPane = defineComponent({
 		catalog: { type: String, default: "[]", ui: "Catalog" },
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
+		notice: { type: String, default: "" },
 	},
 	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
 	setup(props, { emit }) {
@@ -380,6 +381,7 @@ const InspectorPane = defineComponent({
 					onChoose: (path: string) => { EditRow(row, path); assetRow.value = ""; },
 				})),
 				...identity.map((row) => renderRow(row)),
+				props.notice ? h("p", { role: "status", "data-inspector-notice": "", class: "editor-inspector__notice" }, props.notice) : null,
 				...identity.filter(row => row.TransformAction).map(row => h("button", {
 					key: "transform-presence", type: "button", class: "win-button", "data-transform-presence": row.TransformAction,
 					onClick: () => { transformDraft.value = {}; emit("transformPresence", row.TransformAction === "add"); },
@@ -449,6 +451,7 @@ export default InspectorPane;
 
 <style>
 .editor-inspector { display: flex; flex-direction: column; gap: 8px; min-height: 100%; box-sizing: border-box; padding: 8px; container-type: inline-size; }
+.editor-inspector__notice { margin: 0; padding: 8px; border: 1px solid var(--kit-line, var(--shadow, currentColor)); background: var(--kit-panel, var(--face)); color: var(--kit-ink, inherit); overflow-wrap: anywhere; }
 .editor-inspector__row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .editor-inspector__color { margin-block-start: 8px; color: var(--kit-ink, inherit); }
 .editor-inspector__color .q-color-picker { max-width: 100%; background: var(--kit-panel, var(--face)); color: inherit; --q-primary: var(--kit-accent, Highlight); }
