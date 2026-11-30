@@ -322,15 +322,18 @@ describe( "ProjectRunner: running", () => {
 		runner.Dispose();
 	} );
 
-	it( "stops an unready server and does not open it when disposed", async () => {
+	it.each( [true, false] )( "stops an unready server on disposal (exit event: %s)", async emitsExit => {
 		const open = vi.fn();
 		const { Spawn, calls, children } = Spawner();
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
 		const run = runner.Run( Project(), "dev" );
 		await vi.waitFor( () => expect( calls ).toHaveLength( 1 ) );
+		if ( !emitsExit ) children[0]!.kill.mockReturnValue( true );
 		runner.Dispose();
-		await expect( run ).rejects.toThrow( "The dev server did not start" );
-		expect( children[0]!.kill ).toHaveBeenCalled();
+		await expect( run ).rejects.toThrow( emitsExit
+			? "The dev server did not start: the dev server exited"
+			: "The dev server did not start: the project runner is closed" );
+		expect( children[0]!.kill ).toHaveBeenCalledTimes( 1 );
 		expect( open ).not.toHaveBeenCalled();
 	} );
 
