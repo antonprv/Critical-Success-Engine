@@ -462,6 +462,26 @@ describe( "ProjectRunner: running", () => {
 		expect( silent.children[0]!.kill ).toHaveBeenCalled();
 	} );
 
+
+	it( "includes bounded real child diagnostics when dev startup fails", async () => {
+		const file = Project();
+		const { Spawn } = Spawner( ( _call, child ) => queueMicrotask( () => {
+			child.stdout?.emit( "data", Buffer.from( "OLD-MARKER\n" + "x".repeat( 20000 ) ) );
+			child.stderr?.emit( "data", Buffer.from( "\nVite configuration failed: invalid module rules\n" ) );
+			child.Exit( 1 );
+		} ) );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5 } );
+		try {
+			const error = await runner.Run( file, "dev" ).catch( ( failure: Error ) => failure );
+			expect( error ).toBeInstanceOf( Error );
+			const message = ( error as Error ).message;
+			expect( message ).toContain( "the dev server exited with code 1" );
+			expect( message ).toContain( "Vite configuration failed: invalid module rules" );
+			expect( message ).not.toContain( "OLD-MARKER" );
+			expect( message.length ).toBeLessThan( 9000 );
+		} finally { runner.Dispose(); }
+	} );
+
 	it( "a server that takes the connection but never answers counts as not up (after a second)", async () => {
 		const file = Project();
 		const sockets: SocketServer[] = [];

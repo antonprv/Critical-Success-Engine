@@ -51,7 +51,7 @@ export class CSProjectDevServers {
 		// The editor can already be using this install. Starting a server must not replace its dependencies.
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port)], {
 			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
-			stdio: "ignore", shell: process.platform === "win32", detached: process.platform !== "win32",
+			stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
 		const ready = this.WaitForDevInternal(file, child, url);
 		this._dev.set(file, { Process: child, Ready: ready });
@@ -60,6 +60,11 @@ export class CSProjectDevServers {
 
 	private async WaitForDevInternal(file: string, child: ChildProcess, url: string): Promise<string> {
 		let failure: string | null = null;
+		let output = "";
+		const capture = (chunk: Buffer | string): void => { output = (output + chunk.toString()).slice(-8192); };
+		child.stdout?.on("data", capture);
+		child.stderr?.on("data", capture);
+		const diagnostic = (): string => output.trim() ? `\nDev server output:\n${output.trim()}` : "";
 		const forget = (): void => {
 			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
 		};
@@ -73,12 +78,12 @@ export class CSProjectDevServers {
 		for (let attempt = 0; attempt < attempts; attempt++) {
 			if (failure !== null) {
 				forget();
-				throw new Error(`The dev server did not start: ${failure}`);
+				throw new Error(`The dev server did not start: ${failure}${diagnostic()}`);
 			}
 			const responds = await Responds(url);
 			if (failure !== null || this._disposed) {
 				forget();
-				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}`);
+				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);
 			}
 			if (responds) return url;
 			const waited = new CSTaskCompletionSource();
@@ -87,7 +92,7 @@ export class CSProjectDevServers {
 		}
 		StopDevProcess(child);
 		forget();
-		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds`);
+		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds${diagnostic()}`);
 	}
 }
 
