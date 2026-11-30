@@ -10,18 +10,22 @@ export function PackProbeField( field: ProbeField, maxTextureSize: number, signe
 	const count = field.band === 1 ? 4 : 9;
 	const width = x * count;
 	const height = y * z;
+
 	if ( field.size.some( size => !Number.isSafeInteger( size ) || size < 1 )
 		|| !Number.isSafeInteger( maxTextureSize ) || width > maxTextureSize || height > maxTextureSize
 		|| field.probes.length !== x * y * z ) {
 		throw new RangeError( "Probe field does not fit the texture dimensions" );
 	}
-	if ( signedRange !== undefined && (!Number.isFinite( signedRange ) || signedRange <= 0) ) {
+	if ( signedRange !== undefined && ( !Number.isFinite( signedRange ) || signedRange <= 0 ) ) {
 		throw new RangeError( "Probe atlas range must be finite and positive" );
 	}
 	const data = signedRange === undefined
 		? new Uint16Array( width * height * 4 ) : new Uint8Array( width * height * 4 );
+
 	for ( const [index, probe] of field.probes.entries() ) {
-		if ( !probe ) continue;
+		if ( !probe ) {
+			continue;
+		}
 		if ( probe.length !== count * 3 ) {
 			throw new RangeError( "Probe band does not match its field" );
 		}
@@ -29,6 +33,7 @@ export function PackProbeField( field: ProbeField, maxTextureSize: number, signe
 			const offset = ( index * count + coefficient ) * 4;
 			const rgb = [probe[coefficient * 3]!, probe[coefficient * 3 + 1]!, probe[coefficient * 3 + 2]!];
 			const limit = signedRange ?? 65504;
+
 			if ( rgb.some( value => !Number.isFinite( value ) || Math.abs( value ) > limit ) ) {
 				throw new RangeError( "Probe coefficient exceeds atlas range" );
 			}

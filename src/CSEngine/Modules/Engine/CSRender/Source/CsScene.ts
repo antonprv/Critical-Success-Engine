@@ -381,7 +381,9 @@ export class CsScene {
 			this.RemoveShading( this._probeShading );
 			delete this._probeShading;
 		}
-		if ( !probes ) return;
+		if ( !probes ) {
+			return;
+		}
 		const previous = new WeakMap<ThreeNodeMaterial, ThreeNodeMaterial["contextNode"]>();
 		const shading: CsShading = {
 			Apply( material ) {
@@ -776,18 +778,27 @@ export class CsScene {
 	public LocalBounds( id: number ): { Center: Tuple3; Size: Tuple3; } | null {
 		const root = this._entities.get( id );
 
-		if ( !root ) return null;
+		if ( !root ) {
+			return null;
+		}
 		root.updateMatrixWorld( true );
 		root.traverse( ( node ) => {
-			if ( ( node as SkinnedMesh ).isSkinnedMesh ) ( node as SkinnedMesh ).skeleton.update();
+			if ( ( node as SkinnedMesh ).isSkinnedMesh ) {
+				( node as SkinnedMesh ).skeleton.update();
+			}
 		} );
 		const box = new Box3().setFromObject( root, true );
 
-		if ( box.isEmpty() ) return null;
+		if ( box.isEmpty() ) {
+			return null;
+		}
 		box.applyMatrix4( root.matrixWorld.clone().invert() );
-		const center = box.getCenter( new Vector3() ), size = box.getSize( new Vector3() );
+		const center = box.getCenter( new Vector3() ),
+			size = box.getSize( new Vector3() );
 
-		if ( ![ ...center, ...size ].every( Number.isFinite ) ) return null;
+		if ( ![ ...center, ...size ].every( Number.isFinite ) ) {
+			return null;
+		}
 		return { Center: center.toArray(), Size: size.toArray() };
 	}
 

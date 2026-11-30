@@ -16,16 +16,19 @@ export function ProjectProbeRadiance(
 	size: number, faces: ProbeCubeFaces, band: 1 | 2,
 ): Float64Array {
 	const stride = size * size * 3;
+
 	if ( !Number.isInteger( size ) || size < 1 || !Number.isSafeInteger( stride )
 		|| faces.some( face => face.length !== stride ) ) {
 		throw new RangeError( "Invalid probe cube dimensions" );
 	}
 
 	const coefficients = new Float64Array( band === 1 ? 12 : 27 );
+
 	for ( const [side, pixels] of faces.entries() ) {
 		for ( let row = 0; row < size; row++ ) {
 			const top = ( 2 * row ) / size - 1;
 			const bottom = top + 2 / size;
+
 			for ( let column = 0; column < size; column++ ) {
 				const left = ( 2 * column ) / size - 1;
 				const right = left + 2 / size;
@@ -37,7 +40,9 @@ export function ProjectProbeRadiance(
 				] as const;
 				const [dx, dy, dz] = directions[side]!;
 				const length = Math.hypot( dx, dy, dz );
-				const x = dx / length, y = dy / length, z = dz / length;
+				const x = dx / length,
+					y = dy / length,
+					z = dz / length;
 				const area = CornerArea( right, bottom ) - CornerArea( left, bottom )
 					- CornerArea( right, top ) + CornerArea( left, top );
 				const basis = [
@@ -46,6 +51,7 @@ export function ProjectProbeRadiance(
 					1.092548 * x * z, 0.546274 * ( x * x - y * y ),
 				];
 				const pixel = ( row * size + column ) * 3;
+
 				for ( let i = 0; i < coefficients.length; i++ ) {
 					const weight = basis[Math.floor( i / 3 )]! * area;
 					coefficients[i] = coefficients[i]! + weight * pixels[pixel + i % 3]!;

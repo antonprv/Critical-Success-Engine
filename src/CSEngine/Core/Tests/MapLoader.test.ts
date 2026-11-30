@@ -588,6 +588,7 @@ it( "opens an initially empty authored map without resetting gameplay systems",
 		const prepare = vi.fn().mockResolvedValue( { Label: "Prepared" } );
 		class Prepared extends Component {
 			public static PrepareMapProps = prepare;
+
 			public Label = "";
 		}
 		class Plain extends Component {
@@ -792,11 +793,11 @@ it( "rejects a blank component display name", () => {
 } );
 
 it( "requires a versioned map settings document with a string map ID", () => {
-	expect( ParseMapSettings( '{"FileVersion":1,"LoadFirst":"arena"}' ) )
+	expect( ParseMapSettings( "{\"FileVersion\":1,\"LoadFirst\":\"arena\"}" ) )
 		.toEqual( { FileVersion: 1, LoadFirst: "arena" } );
 	for ( const text of [
-		"null", '{"FileVersion":2,"LoadFirst":"arena"}',
-		'{"FileVersion":1,"LoadFirst":42}', '{"FileVersion":1}',
+		"null", "{\"FileVersion\":2,\"LoadFirst\":\"arena\"}",
+		"{\"FileVersion\":1,\"LoadFirst\":42}", "{\"FileVersion\":1}",
 	] ) {
 		expect( () => ParseMapSettings( text ) ).toThrow( /LoadFirst map ID/ );
 	}
@@ -815,6 +816,7 @@ it( "orders a startup map first and rejects a stale startup ID", () => {
 			],
 		} ) ),
 	};
+
 	try {
 		mkdirSync( join( root, "Content" ), { recursive: true } );
 		const shared = join( fixture, "Shared", "Content" );
@@ -837,7 +839,7 @@ it( "orders a startup map first and rejects a stale startup ID", () => {
 		configure( "shared" );
 		expect( ids() ).toEqual( ["shared", "arena", "training"] );
 		configure( "deleted" );
-		expect( ids ).toThrow( 'Startup map "deleted" was not found.' );
+		expect( ids ).toThrow( "Startup map \"deleted\" was not found." );
 	} finally {
 		rmSync( fixture, { recursive: true, force: true } );
 	}

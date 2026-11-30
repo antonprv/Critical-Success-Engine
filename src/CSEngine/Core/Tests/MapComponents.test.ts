@@ -119,6 +119,7 @@ it( "uses decoded model geometry to prepare both collision modes", async () => {
 		operation: ERendOpType.LoadModelCollision, token, url,
 	} ) ) );
 	const points = [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0];
+
 	for ( const token of [2, 1] ) {
 		DispatchGameRenderMessage(
 			{ type: ERenderMsg.ModelCollision, token, result: { points } },
@@ -245,7 +246,8 @@ it(
 );
 
 it( "prepares custom glTF renderers and rejects incomplete hull geometry", async () => {
-	class CustomRenderer extends MeshRenderer {}
+	class CustomRenderer extends MeshRenderer {
+	}
 	const port = new FakePort();
 	const render = new CSRenderService( port as never, "https://game.test/" );
 	const path = "Content/Model.gltf";

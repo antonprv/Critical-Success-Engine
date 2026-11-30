@@ -12,17 +12,27 @@ function ProbeVisibilityNode(
 		const direction = delta.div( norm.max( 1e-8 ) );
 		const signX = direction.x.lessThan( 0 ).select( -1, 1 );
 		const signY = direction.y.lessThan( 0 ).select( -1, 1 );
-		const folded = vec2( direction.y.abs().oneMinus().mul( signX ),
-			direction.x.abs().oneMinus().mul( signY ) );
+		const folded = vec2( direction.y.abs().oneMinus()
+			.mul( signX ),
+		direction.x.abs().oneMinus()
+			.mul( signY ) );
 		const oct = direction.z.lessThan( 0 ).select( folded, direction.xy );
-		const pixel = oct.add( 1 ).mul( 4 ).floor().clamp( 0, 7 );
+		const pixel = oct.add( 1 ).mul( 4 )
+			.floor()
+			.clamp( 0, 7 );
 		const tile = vec2( cell.x, cell.y.add( cell.z.mul( rows ) ) ).mul( 8 );
 		const packed = texture( atlas, tile.add( pixel ).add( 0.5 )
 			.div( vec2( atlas.image.width, atlas.image.height ) ) );
-		const mean = packed.r.mul( 256 ).add( packed.g ).div( 257 );
-		const second = packed.b.mul( 256 ).add( packed.a ).div( 257 );
+		const mean = packed.r.mul( 256 ).add( packed.g )
+			.div( 257 );
+		const second = packed.b.mul( 256 ).add( packed.a )
+			.div( 257 );
 		const variance = second.sub( mean.mul( mean ) ).max( 0 );
-		const excess = delta.length().div( far ).sub( mean ).sub( 1 / 255 ).max( 0 );
+		const excess = delta.length().div( far )
+			.sub( mean )
+			.sub( 1 / 255 )
+			.max( 0 );
+
 		return excess.equal( 0 ).select( 1,
 			variance.div( variance.add( excess.mul( excess ) ).max( 1e-10 ) ) );
 	};
@@ -33,10 +43,17 @@ export function ProbeAtlasNode(
 	atlas: DataTexture, column: number | Node<"float">, row: number | Node<"float">, signedRange?: number,
 ) {
 	const { width, height } = atlas.image;
-	const texel = texture( atlas, vec2( column, row ).add( 0.5 ).div( vec2( width, height ) ) );
-	if ( signedRange === undefined ) return texel;
-	const coefficient = texel.rgb.mul( 255 ).sub( 128 ).div( 127 )
-		.mul( texel.a ).mul( signedRange );
+	const texel = texture( atlas, vec2( column, row ).add( 0.5 )
+		.div( vec2( width, height ) ) );
+
+	if ( signedRange === undefined ) {
+		return texel;
+	}
+	const coefficient = texel.rgb.mul( 255 ).sub( 128 )
+		.div( 127 )
+		.mul( texel.a )
+		.mul( signedRange );
+
 	return vec4( coefficient, texel.a.greaterThan( 0 ).select( 1, 0 ) );
 }
 
@@ -48,6 +65,7 @@ export function InterpolateProbeAtlasNode(
 ) {
 	const [width, height, depth] = size;
 	const count = band === 1 ? 4 : 9;
+
 	if ( !Number.isInteger( coefficient ) || coefficient < 0 || coefficient >= count ) {
 		throw new RangeError( "Invalid probe coefficient index" );
 	}
@@ -57,6 +75,7 @@ export function InterpolateProbeAtlasNode(
 	const fraction = point.sub( base );
 	let sum: Node<"vec3"> = vec3( 0 );
 	let total: Node<"float"> = float( 0 );
+
 	for ( const z of [0, 1] ) {
 		for ( const y of [0, 1] ) {
 			for ( const x of [0, 1] ) {
@@ -65,9 +84,10 @@ export function InterpolateProbeAtlasNode(
 					atlas, cell.x.mul( count ).add( coefficient ),
 					cell.y.add( cell.z.mul( height ) ), signedRange,
 				);
-				const weight = (x ? fraction.x : fraction.x.oneMinus())
+				const weight = ( x ? fraction.x : fraction.x.oneMinus() )
 					.mul( y ? fraction.y : fraction.y.oneMinus() )
-					.mul( z ? fraction.z : fraction.z.oneMinus() ).mul( texel.a );
+					.mul( z ? fraction.z : fraction.z.oneMinus() )
+					.mul( texel.a );
 				const visible = visibility ? weight.mul( visibility( cell ) ) : weight;
 				sum = sum.add( texel.rgb.mul( visible ) );
 				total = total.add( weight );
@@ -77,6 +97,7 @@ export function InterpolateProbeAtlasNode(
 	const inside = position.greaterThanEqual( vec3( 0 ) ).all()
 		.and( position.lessThanEqual( maximum ).all() );
 	const active = inside.and( total.greaterThan( 0 ) );
+
 	return active.select( sum.div( total.greaterThan( 0 ).select( total, 1 ) ), vec3( 0 ) );
 }
 
@@ -91,16 +112,20 @@ export function ProbeFieldIrradianceNode(
 	const weights: Node<"float">[] = [
 		float( 0.886227 ), y.mul( 1.023328 ), z.mul( 1.023328 ), x.mul( 1.023328 ),
 	];
+
 	if ( band === 2 ) {
 		weights.push(
 			x.mul( y ).mul( 0.858086 ),
 			y.mul( z ).mul( 0.858086 ),
-			z.mul( z ).mul( 0.743125 ).sub( 0.247708 ),
+			z.mul( z ).mul( 0.743125 )
+				.sub( 0.247708 ),
 			x.mul( z ).mul( 0.858086 ),
-			x.mul( x ).sub( y.mul( y ) ).mul( 0.429043 ),
+			x.mul( x ).sub( y.mul( y ) )
+				.mul( 0.429043 ),
 		);
 	}
 	let irradiance: Node<"vec3"> = vec3( 0 );
+
 	for ( const [index, weight] of weights.entries() ) {
 		const coefficient = InterpolateProbeAtlasNode( atlas, size, band, position, index, signedRange, visibility );
 		irradiance = irradiance.add( coefficient.mul( weight ) );
@@ -128,8 +153,8 @@ export function BindProbeField(
 		field.visibility.atlas, position, field.spacing, field.size[1], field.visibility.far,
 	);
 	material.contextNode = context( {
-		...(material.contextNode?.value as Record<string, unknown> | undefined),
-		getGI: () => ("lightMap" in material && material.lightMap) ? null : ProbeFieldIrradianceNode(
+		...( material.contextNode?.value as Record<string, unknown> | undefined ),
+		getGI: () => ( "lightMap" in material && material.lightMap ) ? null : ProbeFieldIrradianceNode(
 			atlas, field.size, field.band, position, normalWorld.normalize(), field.signedRange, visibility,
 		),
 	} );

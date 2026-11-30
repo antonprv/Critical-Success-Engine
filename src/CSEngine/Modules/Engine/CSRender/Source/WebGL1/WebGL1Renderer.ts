@@ -29,6 +29,7 @@ class WebGL1Backend extends WebGLBackend {
 		};
 		const gl = backend.getContext();
 		const { textureGPU, glFormat, glType } = backend.get( texture );
+
 		if ( faceIndex !== 0 || !textureGPU || glFormat !== gl.RGBA || glType !== gl.UNSIGNED_BYTE ) {
 			throw new Error( "WebGL1 readback requires an RGBA8 2D texture" );
 		}
@@ -36,6 +37,7 @@ class WebGL1Backend extends WebGLBackend {
 		const draw = gl.getParameter( gl.DRAW_FRAMEBUFFER_BINDING ) as WebGLFramebuffer | null;
 		const read = gl.getParameter( gl.READ_FRAMEBUFFER_BINDING ) as WebGLFramebuffer | null;
 		const framebuffer = gl.createFramebuffer();
+
 		if ( !framebuffer ) {
 			throw new Error( "Unable to allocate WebGL1 readback framebuffer" );
 		}

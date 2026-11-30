@@ -8,11 +8,13 @@ export function SampleProbeIrradiance(
 		throw new RangeError( "Expected L1 or L2 probe coefficients" );
 	}
 	const length = Math.hypot( normal.x, normal.y, normal.z );
+
 	if ( length === 0 || !Number.isFinite( length ) ) {
 		throw new RangeError( "Expected a finite nonzero surface normal" );
 	}
 
 	const harmonics = new SphericalHarmonics3();
+
 	for ( let offset = 0; offset < coefficients.length; offset += 3 ) {
 		harmonics.coefficients[offset / 3]!.set(
 			coefficients[offset]!, coefficients[offset + 1]!, coefficients[offset + 2]!,

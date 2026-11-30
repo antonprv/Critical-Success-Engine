@@ -47,8 +47,10 @@ export async function CaptureProbeFace(
 	const previousAlpha = renderer.getClearAlpha();
 	const previousAutoClear = renderer.autoClear;
 	const target = new RenderTarget( size, size );
+
 	try {
 		let pending: Promise<ArrayBufferView>;
+
 		try {
 			renderer.setRenderTarget( target );
 			renderer.setClearColor( new Color( 0 ), 0 );
@@ -62,12 +64,14 @@ export async function CaptureProbeFace(
 		}
 		const pixels = await pending;
 		signal?.throwIfAborted();
-		if ( !(pixels instanceof Uint8Array) || pixels.byteLength !== size * size * 4 ) {
+		if ( !( pixels instanceof Uint8Array ) || pixels.byteLength !== size * size * 4 ) {
 			throw new Error( "Expected tightly packed RGBA8 probe readback" );
 		}
 		const result = new Uint8Array( pixels.length );
+
 		for ( let row = 0; row < size; row++ ) {
 			const sourceRow = bottomUp ? size - row - 1 : row;
+
 			for ( let column = 0; column < size; column++ ) {
 				// The camera's right vector points opposite the probe cube's U axis.
 				const source = ( sourceRow * size + size - column - 1 ) * 4;
