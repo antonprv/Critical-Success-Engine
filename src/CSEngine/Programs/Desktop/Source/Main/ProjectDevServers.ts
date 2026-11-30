@@ -82,26 +82,31 @@ export class CSProjectDevServers {
 			failure ??= `the dev server exited with code ${code}`;
 			forget();
 		});
-		const attempts = this._options.DevPollAttempts ?? 120;
 		const interval = this._options.DevPollMs ?? 500;
-		for (let attempt = 0; attempt < attempts; attempt++) {
-			if (failure !== null) {
-				forget();
-				throw new Error(`The dev server did not start: ${failure}${diagnostic()}`);
-			}
-			const responds = announced && await Responds(url);
+		const budget = (this._options.DevPollAttempts ?? 120) * interval;
+		const deadline = performance.now() + budget;
+		while (true) {
 			if (failure !== null || this._disposed) {
 				forget();
 				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);
 			}
-			if (responds) return url;
+			const remaining = deadline - performance.now();
+			if (remaining <= 0) break;
+			const responds = announced && await Responds(url, Math.min(1000, remaining));
+			if (failure !== null || this._disposed) {
+				forget();
+				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);
+			}
+			if (responds && performance.now() < deadline) return url;
+			const delay = Math.min(interval, deadline - performance.now());
+			if (delay <= 0) break;
 			const waited = new CSTaskCompletionSource();
-			setTimeout(() => waited.TrySetResult(), interval);
+			setTimeout(() => waited.TrySetResult(), delay);
 			await waited.Task;
 		}
 		StopDevProcess(child);
 		forget();
-		throw new Error(`The dev server did not answer in ${(attempts * interval) / 1000} seconds${diagnostic()}`);
+		throw new Error(`The dev server did not answer in ${budget / 1000} seconds${diagnostic()}`);
 	}
 }
 
@@ -116,11 +121,17 @@ function FreePort(): CSTask<number> {
 	return found.Task;
 }
 
-function Responds(url: string): CSTask<boolean> {
+function Responds(url: string, budget: number): CSTask<boolean> {
 	const answered = new CSTaskCompletionSource<boolean>();
-	const request = get(url, (response) => { response.resume(); answered.TrySetResult(response.statusCode! < 500); }); // a client response always has its status
-	request.once("error", () => answered.TrySetResult(false));
-	request.setTimeout(1000, () => { request.destroy(); answered.TrySetResult(false); });
+	// A socket inactivity timeout is not an absolute request deadline.
+	const finish = (ready: boolean): void => {
+		clearTimeout(timer);
+		request.destroy();
+		answered.TrySetResult(ready);
+	};
+	const request = get(url, response => finish(response.statusCode! < 500)); // readiness needs only the status
+	const timer = setTimeout(() => finish(false), budget);
+	request.once("error", () => finish(false));
 	return answered.Task;
 }
 

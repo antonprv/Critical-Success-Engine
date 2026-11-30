@@ -510,19 +510,31 @@ describe( "ProjectRunner: running", () => {
 		} finally { runner.Dispose(); }
 	} );
 
-	it( "a server that takes the connection but never answers counts as not up (after a second)", async () => {
+	it( "bounds a stalled HTTP probe by the total startup deadline and closes its socket", async () => {
 		const file = Project();
-		const sockets: SocketServer[] = [];
+		const open = vi.fn();
+		const accepted = vi.fn();
+		const closed = vi.fn();
 		const mute = Spawner( ( call, child ) => {
-			const server = createSocketServer( () => undefined );
+			const server = createSocketServer( socket => {
+				accepted();
+				socket.once( "close", closed );
+				socket.resume();
+			} );
 			AnnounceDevServer( server, call.args, child );
 			server.listen( Number( call.args[5] ), "127.0.0.1" );
-			sockets.push( server );
 			servers.push( server );
 		} );
-		await expect( new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: mute.Spawn, DevPollMs: 1, DevPollAttempts: 1 } ).Run( file, "dev" ) )
-			.rejects.toThrow( "did not answer" );
-		expect( sockets ).toHaveLength( 1 );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn: mute.Spawn, DevPollMs: 20, DevPollAttempts: 5 } );
+		try {
+			const start = performance.now();
+			await expect( runner.Run( file, "dev" ) ).rejects.toThrow( "did not answer in 0.1 seconds" );
+			expect( performance.now() - start ).toBeLessThan( 500 );
+			expect( accepted ).toHaveBeenCalled();
+			await vi.waitFor( () => expect( closed ).toHaveBeenCalled() );
+			expect( open ).not.toHaveBeenCalled();
+			expect( mute.children[0]!.kill ).toHaveBeenCalledTimes( 1 );
+		} finally { runner.Dispose(); }
 	}, 5000 );
 } );
 
