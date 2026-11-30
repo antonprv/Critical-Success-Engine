@@ -38,9 +38,22 @@ afterEach( () => {
 	vi.doUnmock( "node:child_process" ); vi.doUnmock( "node:net" );
 } );
 
-function MakeFramework(): string {
-	const directory = join( sandbox, "_framework" );
+function MakeFramework( folder = "" ): string {
+	const directory = join( sandbox, folder, "_framework" );
 	mkdirSync( join( directory, "supportFiles" ), { recursive: true } );
+	for ( const file of [
+		"dotnet.boot.js",
+		"dotnet.native.js",
+		"dotnet.runtime.js",
+		"aot-instances.wasm.gz",
+		"PhysicsBridge.wasm.gz",
+		"Physics.Integration.wasm.gz",
+		"CSPhysics.wasm.gz",
+		"CSPhysics.Utilities.wasm.gz",
+		"FastMath.wasm.gz",
+	] ) {
+		writeFileSync( join( directory, file ), "prebuilt" );
+	}
 	writeFileSync(
 		join( directory, "dotnet.js" ),
 		"export const dotnet = {};",
@@ -371,7 +384,7 @@ describe( "PhysicsWasmPlugin build hook", () => {
 
 	it( "copies into the build output and says so", async () => {
 		const directory = MakeFramework();
-		const plugin = PhysicsWasmPlugin( directory );
+		const plugin = PhysicsWasmPlugin( directory, directory );
 		const { config, info } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
 		await ( plugin.writeBundle as () => Promise<void> )();
@@ -390,18 +403,52 @@ describe( "PhysicsWasmPlugin build hook", () => {
 		).toContain( "dotnet" );
 		expect( String( info.mock.calls[0]![0] ) )
 			.toContain( "physics-wasm: copied" );
-		// no fallback build given or found: said, not an error
 		expect( String( info.mock.calls[1]![0] ) )
-			.toContain( "no build for browsers without WebAssembly SIMD" );
+			.toContain( "physics-wasm-nosimd: copied" );
 	} );
 
-	it( "says so when the fallback build's folder is missing", async () => {
+	it( "fails if the prebuilt no-SIMD runtime is missing", async () => {
 		const plugin = PhysicsWasmPlugin( MakeFramework(), join( sandbox, "nowhere" ) );
-		const { config, info } = Config( sandbox, "dist" );
+		const { config } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
-		await ( plugin.writeBundle as () => Promise<void> )();
-		expect( String( info.mock.calls[1]![0] ) )
-			.toContain( "no build for browsers without WebAssembly SIMD" );
+		await expect(
+			( plugin.writeBundle as () => Promise<void> )(),
+		).rejects.toThrow( /prebuilt Physics no-SIMD runtime is incomplete/i );
+	} );
+
+	it( "fails if a validated Physics runtime disappears before it is copied", async () => {
+		const simd = MakeFramework();
+		const noSimd = MakeFramework( "no-simd" );
+		let missing = simd;
+
+		vi.resetModules();
+		vi.doMock( "node:fs", async ( importOriginal ) => {
+			const original = await importOriginal<typeof import( "node:fs" )>();
+
+			return {
+				...original,
+				existsSync: ( path: Parameters<typeof original.existsSync>[0] ) => String( path ) === missing
+					? false
+					: original.existsSync( path ),
+			};
+		} );
+		const { PhysicsWasmPlugin: CreatePlugin } = await import(
+			"../BuildTools/PhysicsWasmPlugin",
+		);
+		const { config } = Config( sandbox, "dist" );
+
+		const simdPlugin = CreatePlugin( simd, noSimd );
+		( simdPlugin.configResolved as ( c: ResolvedConfig ) => void )( config );
+		await expect(
+			( simdPlugin.writeBundle as () => Promise<void> )(),
+		).rejects.toThrow( /prebuilt Physics SIMD runtime disappeared/i );
+
+		missing = noSimd;
+		const noSimdPlugin = CreatePlugin( simd, noSimd );
+		( noSimdPlugin.configResolved as ( c: ResolvedConfig ) => void )( config );
+		await expect(
+			( noSimdPlugin.writeBundle as () => Promise<void> )(),
+		).rejects.toThrow( /prebuilt Physics no-SIMD runtime disappeared/i );
 	} );
 
 	it( "copies the build for browsers without SIMD too", async () => {
@@ -415,18 +462,29 @@ describe( "PhysicsWasmPlugin build hook", () => {
 		expect( String( info.mock.calls[1]![0] ) ).toContain( "physics-wasm-nosimd: copied" );
 	} );
 
+	it( "fails if the no-SIMD runtime path is omitted", async () => {
+		const plugin = PhysicsWasmPlugin( MakeFramework() );
+		const { config } = Config( sandbox, "dist" );
+		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
+		await expect(
+			( plugin.writeBundle as () => Promise<void> )(),
+		).rejects.toThrow( /no-SIMD runtime has no configured path/i );
+	} );
+
 	it(
-		"reports (as info, not a warning) that the site will run without "
-			+ "physics when there is no build",
+		"fails the build if a Physics project has no prebuilt SIMD runtime",
 		async () => {
-			const plugin = PhysicsWasmPlugin( join( sandbox, "nowhere" ) );
-			const { config, info } = Config( sandbox, "dist" );
+			const plugin = PhysicsWasmPlugin(
+				join( sandbox, "nowhere" ),
+				join( sandbox, "nowhere-no-simd" ),
+			);
+			const { config } = Config( sandbox, "dist" );
 			( plugin.configResolved as ( c: ResolvedConfig ) => void )(
 				config,
 			);
-			await ( plugin.writeBundle as () => Promise<void> )();
-			expect( String( info.mock.calls[0]![0] ) )
-				.toContain( "no physics build" );
+			await expect(
+				( plugin.writeBundle as () => Promise<void> )(),
+			).rejects.toThrow( /prebuilt Physics SIMD runtime is incomplete/i );
 		},
 	);
 
@@ -434,6 +492,7 @@ describe( "PhysicsWasmPlugin build hook", () => {
 		const plugin = PhysicsWasmPlugin( MakeFramework(), undefined, async () => false );
 		const { config, info } = Config( sandbox, "dist" );
 		( plugin.configResolved as ( c: ResolvedConfig ) => void )( config );
+		await ( plugin.buildStart as () => Promise<void> )();
 		await ( plugin.writeBundle as () => Promise<void> )();
 		expect( existsSync( join( sandbox, "dist", "physics-wasm" ) ) ).toBe( false );
 		expect( String( info.mock.calls[0]![0] ) ).toContain( "the project has no Physics module" );

@@ -1,12 +1,12 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Builds everything step by step: dependencies, physics (wasm), the programs (devops/build-programs.ps1),
-  the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
+  Builds everything step by step: dependencies, prebuilt Physics runtimes (Debug/Release SIMD and no-SIMD WASM,
+  plus host NativeAOT), the programs (devops/build-programs.ps1), and the tools (src/CSEngine/Tools/*).
 .PARAMETER SkipInstall
   Do not run `pnpm install`.
 .PARAMETER SkipPhysics
-  Do not publish the physics wasm (the game then runs without a simulation).
+  Do not rebuild Physics runtimes. Physics projects can still run if their required prebuilt runtimes already exist.
 .PARAMETER SkipPrograms
   Do not build or package the programs (Project Manager, UI Designer, Profiler, CSTables).
 .PARAMETER SkipVsix
@@ -79,33 +79,48 @@ else {
 
 # --- 2. Physics ---
 if ($SkipPhysics) {
-    Step 'Physics: skipped (-SkipPhysics)'
+    Step 'Physics runtimes: skipped (-SkipPhysics)'
 }
 else {
-    Step 'Publishing physics (wasm)'
-    $bridge = Join-Path $Engine 'Modules/Physics/Bridge/Bridge.csproj'
-    $log    = Join-Path $PSScriptRoot 'publish.log'
+    Step 'Building prebuilt Physics runtimes (Debug/Release SIMD + no-SIMD WASM, NativeAOT)'
+    $physicsBuild = Join-Path $PSScriptRoot 'build-physics.bat'
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-        Warn 'dotnet not found - physics skipped (the game runs without a simulation).'
+        throw 'The .NET 10 SDK is required to build the Physics runtimes.'
     }
-    elseif (-not (Test-Path $bridge)) {
-        Warn "$bridge not found - physics skipped."
+
+    # Linux-only packaging does not need the Windows NativeAOT library. The
+    # WASM variants are still built because both desktop and browser games use them.
+    $physicsArgs = if ($LinuxOnly) { @('/wasm-only') } else { @() }
+    & $physicsBuild @physicsArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Physics WASM/NativeAOT build failed. See $PSScriptRoot/publish.log."
     }
-    else {
-        if (-not ((dotnet workload list 2>$null) -match 'wasm-tools')) {
-            Warn 'Workload wasm-tools looks missing (dotnet workload install wasm-tools); trying anyway.'
+
+    # NativeAOT is platform-specific. When Linux packages are requested, build
+    # the linux-x64 library in WSL; it is copied into the same engine Binaries tree.
+    if (-not $WindowsOnly) {
+        # This helper must run in Git Bash on Windows; it launches WSL itself.
+        # Do not resolve bash.exe to the WSL launcher, which would nest WSL and
+        # double-convert /mnt/c paths.
+        $git = Get-Command git.exe -ErrorAction SilentlyContinue
+        $gitBash = $null
+        if ($git) {
+            $gitRoot = Split-Path (Split-Path $git.Source -Parent) -Parent
+            $candidate = Join-Path $gitRoot 'bin\bash.exe'
+            if (Test-Path $candidate) { $gitBash = $candidate }
         }
-        dotnet publish $bridge -c Release -p:TrimmerSingleWarn=false -v:normal | Out-File -FilePath $log -Encoding utf8
-        # The fallback for hosts without WebAssembly SIMD (FastMath, Binaries/PhysicsNoSimd).
-        if ($LASTEXITCODE -eq 0) {
-            dotnet publish $bridge -c Release -p:TrimmerSingleWarn=false -p:CseNoSimd=true -v:normal | Out-File -FilePath $log -Encoding utf8 -Append
+        if (-not $gitBash) {
+            $gitBashCommand = Get-Command bash.exe -All -ErrorAction SilentlyContinue |
+                Where-Object { $_.Source -match '\\Git\\bin\\bash\.exe$' } |
+                Select-Object -First 1
+            if ($gitBashCommand) { $gitBash = $gitBashCommand.Source }
         }
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host 'Physics published. Log: devops/publish.log'
+        if (-not $gitBash) {
+            throw 'Git for Windows (Git Bash) is required to build the Linux NativeAOT Physics runtime via WSL.'
         }
-        else {
-            Get-Content $log -Tail 30
-            Warn 'Physics publish failed - see devops/publish.log. Continuing without it.'
+        & $gitBash (Join-Path $PSScriptRoot 'publish-physics-native-linux.sh')
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Linux NativeAOT Physics build failed.'
         }
     }
 }

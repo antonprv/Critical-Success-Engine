@@ -1966,9 +1966,9 @@ describe( "App.ts (page bootstrap)", () => {
 					>( "Engine" ).Channels,
 				);
 		},
-		20_000,
-	// the page starts its own modules first (the UI host brings the toolkit's
-	// Vue components): slow on a busy machine
+		40_000,
+	// The two waits above can take 25s + 10s on a busy machine; leave room for
+	// the page bootstrap and the UI host to finish both phases.
 	);
 
 	it(

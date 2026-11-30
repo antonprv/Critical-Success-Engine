@@ -16,7 +16,18 @@ fi
 
 MSYS_NO_PATHCONV=1 wsl.exe "${distro[@]}" -- bash -s -- "$root" <<'INSIDE'
 set -euo pipefail
-repository="$(wslpath -u "$1")"
+case "$1" in
+  [A-Za-z]:[\\/]*)
+    repository="$(wslpath -u "$1")"
+    ;;
+  /*)
+    repository="$1"
+    ;;
+  *)
+    echo "ERROR: expected a Windows drive path or an absolute WSL path, got: $1" >&2
+    exit 1
+    ;;
+esac
 engine="$repository/src/CSEngine"
 work="$HOME/cse-physics-native"
 

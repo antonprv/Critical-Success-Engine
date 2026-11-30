@@ -14,7 +14,6 @@ import {
 } from "./BuildTools/BuildModes.ts";
 import {
 	PhysicsWasmPlugin,
-	BuildPhysicsWasm,
 	ResolvePhysicsWasmDirectory,
 	ResolvePhysicsWasmNoSimdDirectory,
 } from "./BuildTools/PhysicsWasmPlugin.ts";
@@ -38,9 +37,9 @@ export const SourceWatchIgnored = [
 	"**/test-results/**", "**/playwright-report/**", "**/coverage/**",
 ];
 
-// The .NET publish output for the physics engine lives outside this project -
-// see Modules/Physics/Bridge/BUILD.md. Dev serves it from there, the production
-// build copies it into the site (PHYSICS_WASM_DIR overrides the location).
+// The prebuilt engine Physics runtimes live in Binaries outside Core. Dev
+// serves Debug; Test/Prod copy Release. Vite never compiles engine Physics
+// (PHYSICS_WASM_DIR and PHYSICS_WASM_NOSIMD_DIR override the artifact paths).
 /**
  * The project the engine builds when CSE_PROJECT names none: Games Sample, the
  * engine's own project, made of the templates' game modules (src/Templates),
@@ -112,7 +111,8 @@ export const EngineAliases = {
 		RootDirectory, "../Modules/Engine/AIFacts/Source/Index.ts",
 	),
 	"@cse/world-runtime/collision": resolve(
-		RootDirectory, "../Modules/Engine/WorldRuntime/Source/PhysicsPreparation.ts",
+		RootDirectory,
+		"../Modules/Engine/WorldRuntime/Source/PhysicsPreparation.ts",
 	),
 	"@cse/world-runtime/entities": resolve(
 		RootDirectory, "../Modules/Engine/WorldRuntime/Source/EntityAdapter.ts",
@@ -256,14 +256,7 @@ export default defineConfig( ( { mode, command } ) => {
 					RootDirectory, process.env, managed,
 				),
 				ProjectHasModule( ProjectOptions, "Physics", mode ),
-				() => {
-					if ( !process.env["PHYSICS_WASM_DIR"] ) {
-						BuildPhysicsWasm( RootDirectory, managed );
-					}
-					if ( !process.env["PHYSICS_WASM_NOSIMD_DIR"] ) {
-						BuildPhysicsWasm( RootDirectory, managed, true );
-					}
-				},
+				managed,
 			),
 			// a desktop build: the native physics and its host
 			PhysicsNativePlugin( {

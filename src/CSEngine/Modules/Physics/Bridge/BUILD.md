@@ -1,14 +1,26 @@
-# Building physics-wasm (PhysicsBridge)
+# Building Physics runtime artifacts (PhysicsBridge)
 
-This compiles your actual `Framework.Physics` (CSPhysics wrapper) to a real
-browser WebAssembly module, so `PhysicsWorker.ts` runs the same simulation
-code as your Godot project - not a JS reimplementation and not Rapier/Cannon.
+This compiles the engine's `Framework.Physics` (CSPhysics wrapper) to the
+browser WebAssembly runtimes and the desktop NativeAOT library. All three
+runtime families are engine-owned artifacts. They are built as part of the
+engine build, never when a user starts a project or presses Play.
 
-The project targets .NET 10. Vite prepares the matching runtime automatically:
-`dev` and `build:dev` publish Debug; `build:test`, `build:prod` and `build`
-publish Release. Both SIMD and scalar runtimes use the same policy.
-Desktop Dev uses managed WASM too, so C# IL and debug symbols remain available;
-Desktop Test/Prod can use the native AOT library.
+The project targets .NET 10. The engine build produces:
+- Debug WebAssembly with SIMD, for Dev profiling and managed symbols.
+- Debug WebAssembly without SIMD, for hosts that cannot execute SIMD.
+- Release WebAssembly with SIMD, for Test/Prod.
+- Release WebAssembly without SIMD, for hosts that cannot execute SIMD.
+- Release NativeAOT for the build host's supported desktop RID (Windows x64 or Linux x64).
+
+Dev serves the prebuilt Debug pair; Test/Prod serves the prebuilt Release pair.
+Desktop Dev uses managed WASM so C# IL and debug symbols remain available;
+Desktop Test/Prod can use the prebuilt native AOT library. Vite only validates,
+serves and copies these outputs. It never invokes `dotnet publish` for engine
+Physics.
+
+Project-specific C# gameplay scripts are a separate build product: their
+`.csproj` is compiled by `ScriptsWasmPlugin` at project startup and when its
+`.cs` files change. That does not rebuild the engine Physics runtime.
 
 Release assemblies keep their declared informational version without appending
 the repository commit hash. This lets unchanged C# reuse its compiled/AOT output
@@ -22,20 +34,37 @@ with the build artifact rather than using the managed assembly version for it.
 dotnet workload install wasm-tools
 ```
 
+Windows NativeAOT requires the MSVC C++ build tools. Linux NativeAOT
+requires `clang`, `zlib1g-dev`, `libkrb5-dev` and `libssl-dev`
+(the CI workflow installs these packages).
+
 ## Build
 
-```bash
-cd src/CSEngine/Modules/Physics/Bridge
-dotnet publish -c Debug     # IL, portable PDB, WASM symbols and source maps
-dotnet publish -c Release   # profiled AOT, trimming and IL stripping
+Run the engine-level build script from the repository root:
+
+```powershell
+devops\build-physics.bat
 ```
 
-Output lands in `src/CSEngine/Binaries/Physics/<configuration>/net10.0/browser-wasm/AppBundle/`.
-The runtime and Webcil assemblies under `_framework/` are gzip-compressed.
-Debug additionally includes portable PDBs and `managed-symbols/*.dll.map`,
-generated from PDB method sequence points with C# source contents. The browser
-profiler records sampled managed calls as `C# ...` timers on the Physics thread.
-Use these Dev recordings to diagnose code paths; measure performance in Test/Prod.
+On Linux:
+
+```bash
+bash devops/build-physics.sh
+```
+
+The scripts publish both Debug and Release, each with SIMD and no-SIMD. They
+also publish NativeAOT for the current desktop host. On Windows, the default
+`build-physics.bat` creates `win-x64`; to create the Linux native library from
+Windows, run `bash devops/publish-physics-native-linux.sh` (WSL).
+
+WASM output lands in
+`src/CSEngine/Binaries/Physics/<configuration>/net10.0/browser-wasm/AppBundle/`
+and `Binaries/PhysicsNoSimd/<configuration>/...`. The runtime and Webcil
+assemblies under `_framework/` are gzip-compressed. Debug additionally
+includes portable PDBs and `managed-symbols/*.dll.map`, generated from PDB
+method sequence points with C# source contents. The browser profiler records
+sampled managed calls as `C# ...` timers on the Physics thread. Use these Dev
+recordings to diagnose code paths; measure performance in Test/Prod.
 
 ## World coordinates
 
@@ -64,35 +93,45 @@ instructions are what make it fast. A browser or embedded host without SIMD can'
 `dotnet.js` stops with "This browser/engine doesn't support WASM SIMD". There is no way to switch SIMD off at load time:
 a SIMD instruction in a wasm module makes the whole module invalid for such a host. So there is a second runtime:
 
-```bash
-dotnet publish Bridge.csproj -c Release -p:CseNoSimd=true   # -> Binaries/PhysicsNoSimd/...
-```
-
-`CseNoSimd` turns SIMD off for the wasm and defines `CSE_NO_SIMD` for every project (`Directory.Build.props`, with its own
-`obj/nosimd`, `bin/nosimd`). Without SIMD .NET runs `Vector<T>` as generic per-element code; in this build the wide math
+The engine-level build scripts publish this fallback beside the SIMD runtime in
+both Debug and Release. Do not build it as a side effect of project startup.
+`CseNoSimd` turns SIMD off for the wasm and defines `CSE_NO_SIMD` for every
+project (`Directory.Build.props`, with its own `obj/nosimd`, `bin/nosimd`).
+Without SIMD .NET runs `Vector<T>` as generic per-element code; in this build the wide math
 of CSPhysics (`FMathWide`: Max/Min/Abs/Floor/Sqrt, `MathHelper` Sin/Cos/Acos/reciprocals) goes through FastMath per
 lane instead (the `*Precise` functions: full float precision, no runtime math calls). It has its own AOT profile
 pair (`Profiling/aot.nosimd.profile` and `Profiling/aot.nosimd.functional.profile`, recorded by the same script).
 
 `PhysicsWasmLoader.ts` checks SIMD with the very bytes `dotnet.js` validates and loads `/physics-wasm-nosimd/` when it
 is missing; `PhysicsWasmPlugin.ts` serves and copies both folders (`PHYSICS_WASM_NOSIMD_DIR` overrides the fallback's).
-`devops/build-physics.sh` and `build-all` publish both. Without the fallback build, hosts without SIMD run without
-physics; everyone else is unaffected. `dotnet test -p:CseNoSimd=true` runs the physics tests on the fallback math.
+`devops/build-physics.sh` and `build-all` publish both configurations and both SIMD modes. A Physics project fails
+fast if either prebuilt runtime is missing; hosts without SIMD never silently run the SIMD-only build. Projects without
+the Physics module remain unaffected. `dotnet test -p:CseNoSimd=true` runs the physics tests on the fallback math.
 
 ## Wire it into the engine
 
 `Source/Workers/Physics/PhysicsWasmLoader.ts` loads the runtime from
-`/physics-wasm/_framework/dotnet.js`. Nothing has to be copied by hand - the
-Vite build already handles it (`src/CSEngine/Core/BuildTools/PhysicsWasmPlugin.ts`):
+`/physics-wasm/_framework/dotnet.js`. The Vite plugin
+(`src/CSEngine/Core/BuildTools/PhysicsWasmPlugin.ts`) serves or copies only
+prebuilt engine outputs:
 
-- `pnpm dev` serves the Debug bundle directly under `/physics-wasm/_framework/`;
-- `pnpm build:dev` copies Debug, while `build:test`, `build:prod` and `build` copy Release into `src/CSEngine/Binaries/Core/physics-wasm/_framework`,
-  so `pnpm preview` and any static host serve it from the same URL.
+- `pnpm dev` serves the prebuilt Debug pair directly under
+  `/physics-wasm/_framework/` and `/physics-wasm-nosimd/_framework/`;
+- `pnpm build:dev` copies Debug, while `build:test`, `build:prod` and
+  `build` copy Release into `src/CSEngine/Binaries/Core`, so `pnpm preview`
+  and any static host serve both variants from the same URLs.
 
-To use a runtime from somewhere else, set `PHYSICS_WASM_DIR` (absolute, or relative
-to `src/CSEngine/Core`) for `pnpm dev` / `pnpm build`. An explicit override skips
-automatic preparation of that variant. Without an overridden runtime the game
-runs without physics; a failed automatic publish stops the build.
+When a project enables Physics, the plugin checks that both prebuilt runtimes
+contain their loader, managed Physics assemblies and WASM payloads. Release
+runtimes must also contain `aot-instances.wasm.gz`; Debug runtimes retain IL
+and do not require that AOT manifest. Empty, missing or incomplete artifacts
+fail fast with instructions to run the engine Physics build. A project without
+Physics neither validates nor copies the runtimes.
+
+To use a runtime from somewhere else, set `PHYSICS_WASM_DIR` and
+`PHYSICS_WASM_NOSIMD_DIR` (absolute, or relative to `src/CSEngine/Core`) for
+`pnpm dev` / `pnpm build`. These are explicit prebuilt-runtime overrides;
+they do not trigger compilation.
 
 ## Manual smoke test (before wiring up the worker)
 

@@ -2,11 +2,9 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { cpSync, createReadStream, existsSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
-import type { FBuildRunCommand } from "./ScriptsWasmPlugin.ts";
 
 /**
  * Where the browser looks for the physics runtime - PhysicsWasmLoader.ts's
@@ -15,10 +13,9 @@ import type { FBuildRunCommand } from "./ScriptsWasmPlugin.ts";
 export const PhysicsWasmUrlPrefix = "/physics-wasm/_framework/";
 
 /**
- * Where `dotnet publish` of Modules/Physics/Bridge leaves the runtime
- * (devops/build-physics.sh, Modules/Physics/Bridge/BUILD.md), relative to the
- * web project. This is the location the old webpack build copied from; it has
- * not changed.
+ * Where the engine build stores the prebuilt SIMD runtime, relative to Core.
+ * The layout is kept stable so Dev can serve it and production builds can copy
+ * it without compiling Physics as part of project startup.
  */
 export const PhysicsWasmDefaultDirectory =
 	"../Binaries/Physics/Release/net10.0/browser-wasm/AppBundle/_framework";
@@ -30,7 +27,7 @@ export const PhysicsWasmDefaultDirectory =
  */
 export const PhysicsWasmNoSimdUrlPrefix = "/physics-wasm-nosimd/_framework/";
 
-/** Where `dotnet publish -p:CseNoSimd=true` leaves the fallback runtime. */
+/** Where the engine build stores the prebuilt no-SIMD fallback runtime. */
 export const PhysicsWasmNoSimdDefaultDirectory =
 	"../Binaries/PhysicsNoSimd/Release/net10.0/browser-wasm/AppBundle"
 	+ "/_framework";
@@ -81,23 +78,58 @@ export function ResolvePhysicsWasmNoSimdDirectory(
 	);
 }
 
-/** Prepare a matching managed runtime before serving or packaging a game. */
-export function BuildPhysicsWasm(
-	root: string,
-	configuration: "Debug" | "Release",
-	noSimd = false,
-	run: FBuildRunCommand = spawnSync,
-): void {
-	const project = resolve( root, "../Modules/Physics/Bridge/Bridge.csproj" );
-	const result = run( "dotnet", [
-		"publish", project, "-c", configuration, "-nologo", "-v:q",
-		...noSimd ? [ "-p:CseNoSimd=true" ] : [],
-	], { cwd: root, encoding: "utf8" } );
+const RequiredPhysicsRuntimeFiles = [
+	"dotnet.js",
+	"dotnet.boot.js",
+	"dotnet.native.js",
+	"dotnet.runtime.js",
+	"dotnet.native.wasm.gz",
+	"PhysicsBridge.wasm.gz",
+	"Physics.Integration.wasm.gz",
+	"CSPhysics.wasm.gz",
+	"CSPhysics.Utilities.wasm.gz",
+	"FastMath.wasm.gz",
+] as const;
 
-	if ( result.error || result.status !== 0 ) {
-		throw new Error( `Physics ${ configuration } build failed: ${
-			result.error?.message ?? `${ result.stdout }\n${ result.stderr }`
-		}` );
+/**
+ * Physics is an engine runtime, not a project build product. The engine build
+ * publishes both SIMD and no-SIMD variants ahead of time; Vite only serves or
+ * copies those immutable outputs. Fail before opening a preview if an
+ * installation is incomplete, rather than silently omitting Physics.
+ */
+function ValidatePhysicsWasmRuntime(
+	directory: string | undefined,
+	variant: "SIMD" | "no-SIMD",
+	configuration: "Debug" | "Release",
+): void {
+	if ( !directory ) {
+		throw new Error(
+			`The prebuilt Physics ${ variant } runtime has no configured path. `
+				+ "Run the engine Physics build before launching this project.",
+		);
+	}
+
+	const requiredFiles = configuration === "Release"
+		? [...RequiredPhysicsRuntimeFiles, "aot-instances.wasm.gz"]
+		: RequiredPhysicsRuntimeFiles;
+	const missing = requiredFiles.filter( file => {
+		try {
+			const entry = statSync( join( directory, file ) );
+
+			return !entry.isFile() || entry.size === 0;
+		} catch {
+			return true;
+		}
+	} );
+
+	if ( missing.length > 0 ) {
+		throw new Error(
+			`The prebuilt Physics ${ variant } runtime is incomplete at `
+				+ `"${ directory }" (missing: ${ missing.join( ", " ) }). `
+				+ "Run devops/build-physics.bat (Windows) or "
+				+ "devops/build-physics.sh (Linux). "
+				+ "Vite never compiles Physics.",
+		);
 	}
 }
 
@@ -169,19 +201,16 @@ export function CopyPhysicsWasm(
 }
 
 /**
- * Makes the physics runtime available at /physics-wasm/_framework/ (and the
- * fallback for browsers without WebAssembly SIMD at
- * /physics-wasm-nosimd/_framework/) - served straight from the .NET publish
- * folders by `vite dev`, copied into the output by `vite build` (and therefore
- * served by `vite preview`). A missing folder is not an error: the game then
- * runs without physics (GameLogic reports it on screen), so UI/render work
- * doesn't need a .NET build; without the fallback only SIMD-less browsers do.
+ * Makes the prebuilt physics runtimes available at /physics-wasm/_framework/
+ * and /physics-wasm-nosimd/_framework/. Dev serves the engine's Debug outputs;
+ * build copies the matching Debug or Release outputs into the site. Physics
+ * runtimes are compiled by the engine build pipeline, never by Vite startup.
  */
 export function PhysicsWasmPlugin(
 	directory: string,
 	noSimdDirectory?: string,
 	enabled: () => boolean | Promise<boolean> = () => true,
-	prepare?: () => void,
+	configuration: "Debug" | "Release" = "Release",
 ): Plugin {
 	let config: ResolvedConfig;
 
@@ -193,9 +222,13 @@ export function PhysicsWasmPlugin(
 		},
 
 		async buildStart() {
-			if ( prepare && await enabled() ) {
-				prepare();
+			if ( !( await enabled() ) ) {
+				return;
 			}
+			ValidatePhysicsWasmRuntime( directory, "SIMD", configuration );
+			ValidatePhysicsWasmRuntime(
+				noSimdDirectory, "no-SIMD", configuration,
+			);
 		},
 
 		configureServer( server ) {
@@ -220,38 +253,41 @@ export function PhysicsWasmPlugin(
 				);
 				return;
 			}
-			if ( CopyPhysicsWasm( directory, outputDirectory ) ) {
-				config.logger.info(
-					`physics-wasm: copied ${ directory } -> ${
-						resolve( outputDirectory, "physics-wasm/_framework" )
-					}`,
-				);
-			} else {
-				config.logger.info(
-					`physics-wasm: no physics build at ${ directory } - the `
-						+ "site will run without physics.",
+			ValidatePhysicsWasmRuntime( directory, "SIMD", configuration );
+			ValidatePhysicsWasmRuntime(
+				noSimdDirectory, "no-SIMD", configuration,
+			);
+
+			if ( !CopyPhysicsWasm( directory, outputDirectory ) ) {
+				throw new Error(
+					"The prebuilt Physics SIMD runtime disappeared at "
+						+ `${ directory }.`,
 				);
 			}
+			config.logger.info(
+				`physics-wasm: copied ${ directory } -> ${
+					resolve( outputDirectory, "physics-wasm/_framework" )
+				}`,
+			);
 
-			if ( noSimdDirectory && CopyPhysicsWasm(
+			if ( !noSimdDirectory || !CopyPhysicsWasm(
 				noSimdDirectory,
 				outputDirectory,
 				"physics-wasm-nosimd",
 			) ) {
-				config.logger.info(
-					`physics-wasm-nosimd: copied ${ noSimdDirectory } -> ${
-						resolve(
-							outputDirectory,
-							"physics-wasm-nosimd/_framework",
-						)
-					}`,
-				);
-			} else {
-				config.logger.info(
-					"physics-wasm: no build for browsers without WebAssembly "
-						+ "SIMD - they will run without physics.",
+				throw new Error(
+					"The prebuilt Physics no-SIMD runtime disappeared at "
+						+ `${ noSimdDirectory }.`,
 				);
 			}
+			config.logger.info(
+				`physics-wasm-nosimd: copied ${ noSimdDirectory } -> ${
+					resolve(
+						outputDirectory,
+						"physics-wasm-nosimd/_framework",
+					)
+				}`,
+			);
 		},
 	};
 }

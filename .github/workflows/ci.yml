@@ -70,15 +70,12 @@ jobs:
           # the C# game the TypeScript scripting tests load in Node (Modules/Scripting/Tests/Integration.test.ts)
           dotnet build Scripting/Tests/TestGame/TestGame.csproj
 
-      # CSPhysics.Utilities, CSPhysics and Integration are project references of
-      # Bridge, so this one step already builds and AOT-publishes all four -
-      # and leaves .../AppBundle/_framework on disk, which is where the Vite
-      # build (BuildTools/PhysicsWasmPlugin.ts) copies the physics runtime from.
-      # Relative paths inside the script ("../src/...") are resolved against
-      # this working directory.
-      # Both runtimes: the main one (WebAssembly SIMD) and the fallback for
-      # hosts without SIMD (Binaries/PhysicsNoSimd, served as physics-wasm-nosimd).
-      - name: Publish physics (wasm)
+      # Engine-owned Physics artifacts are built once here: Debug and Release,
+      # each with SIMD and no-SIMD WASM, plus Linux NativeAOT. Vite only serves/copies
+      # these outputs; project startup must never publish engine Physics.
+      - name: Install NativeAOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev libkrb5-dev libssl-dev
+      - name: Publish Physics runtimes (WASM + NativeAOT)
         working-directory: devops
         run: bash build-physics.sh
 
@@ -135,9 +132,9 @@ jobs:
           path: src/CSEngine/Core/coverage/
           if-no-files-found: warn
 
-      # Vite build. PhysicsWasmPlugin copies the _framework folder the publish
-      # step produced into Binaries/Core/physics-wasm/_framework - the same
-      # place the old webpack build put it.
+      # Vite build. PhysicsWasmPlugin validates and copies the prebuilt
+      # Debug/Release SIMD and no-SIMD runtimes into Binaries/Core. It does not
+      # invoke dotnet publish.
       - name: Build (production)
         working-directory: src/CSEngine/Core
         run: pnpm build

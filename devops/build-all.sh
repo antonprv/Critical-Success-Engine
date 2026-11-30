@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds everything step by step: dependencies, physics (wasm), the programs (devops/build-programs.sh),
-# the tools (src/CSEngine/Tools/*: the VSCodium extension is built and packed as a .vsix into src/CSEngine/Binaries/Tools).
+# Builds everything step by step: dependencies, prebuilt Physics runtimes (Debug/Release SIMD and no-SIMD WASM,
+# plus Linux NativeAOT), the programs (devops/build-programs.sh), and the tools (src/CSEngine/Tools/*).
 #
 # Usage: bash devops/build-all.sh [--skip-install] [--skip-physics] [--skip-programs] [--skip-vsix] [--windows-only | --linux-only] [--web]
 #   --skip-install   do not run `pnpm install`
-#   --skip-physics   do not publish the physics wasm (the game then runs without a simulation)
+#   --skip-physics   do not rebuild Physics runtimes; existing prebuilt runtimes remain usable
 #   --skip-programs  do not build or package the programs
 #   --skip-vsix      do not build or package the VSCodium extension (.vsix)
 #   --windows-only   package the programs (.exe) for Windows only
@@ -59,27 +59,10 @@ fi
 
 # --- 2. Physics ---
 if [ "$SKIP_PHYSICS" -eq 1 ]; then
-  step "Physics: skipped (--skip-physics)"
+  step "Physics runtimes: skipped (--skip-physics)"
 else
-  step "Publishing physics (wasm)"
-  BRIDGE="$ENGINE/Modules/Physics/Bridge/Bridge.csproj"
-  if ! command -v dotnet >/dev/null 2>&1; then
-    warn "dotnet not found - physics skipped (the game runs without a simulation)."
-  elif [ ! -f "$BRIDGE" ]; then
-    warn "$BRIDGE not found - physics skipped."
-  else
-    if ! dotnet workload list 2>/dev/null | grep -q 'wasm-tools'; then
-      warn "Workload wasm-tools looks missing (dotnet workload install wasm-tools); trying anyway."
-    fi
-    # The main runtime (WebAssembly SIMD) and the fallback for hosts without SIMD (FastMath, Binaries/PhysicsNoSimd).
-    if dotnet publish "$BRIDGE" -c Release -p:TrimmerSingleWarn=false -v:normal > "$SCRIPT_DIR/publish.log" \
-      && dotnet publish "$BRIDGE" -c Release -p:TrimmerSingleWarn=false -p:CseNoSimd=true -v:normal >> "$SCRIPT_DIR/publish.log"; then
-      echo "Physics published. Log: devops/publish.log"
-    else
-      tail -n 30 "$SCRIPT_DIR/publish.log" || true
-      warn "Physics publish failed - see devops/publish.log. Continuing without it."
-    fi
-  fi
+  step "Building prebuilt Physics runtimes (Debug/Release SIMD + no-SIMD WASM, Linux NativeAOT)"
+  bash "$SCRIPT_DIR/build-physics.sh"
 fi
 
 # --- 3. Programs (Project Manager, UI Designer, Profiler, CSTables) ---
