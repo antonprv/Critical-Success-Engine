@@ -8,6 +8,7 @@ import { submit } from "../Vendor/three/src/renderers/webgpu/utils/WebGPUCommand
 import {
 	BackendChoiceOf,
 	ChooseBackend,
+	RequireWebGPUBackend,
 	CsRenderer,
 	CsScene,
 	type RendererLike,
@@ -27,6 +28,20 @@ describe( "the backend", () => {
 		expect( await ChooseBackend( "webgl1", adapter ) ).toBe( "WebGL1" );
 		expect( [ BackendChoiceOf( "webgpu" ), BackendChoiceOf( "webgl2" ), BackendChoiceOf( "webgl1" ), BackendChoiceOf( "x" ), BackendChoiceOf( null ) ] )
 			.toEqual( [ "webgpu", "webgl2", "webgl1", "auto", "auto" ] );
+	} );
+
+	it( "requires WebGPU for desktop games instead of falling back to WebGL", async () => {
+		const adapter = { requestAdapter: async () => ( {} ) };
+
+		expect( await RequireWebGPUBackend( adapter ) ).toBe( "WebGPU" );
+		await expect( RequireWebGPUBackend( { requestAdapter: async () => null } ) )
+			.rejects.toThrow( "Desktop games require WebGPU" );
+		const lost = {
+			requestAdapter: async () => Promise.reject( new Error( "lost" ) ),
+		};
+
+		await expect( RequireWebGPUBackend( lost ) )
+			.rejects.toThrow( "Desktop games require WebGPU" );
 	} );
 } );
 

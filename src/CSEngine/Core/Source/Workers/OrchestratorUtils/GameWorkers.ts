@@ -302,6 +302,9 @@ export class CSGameWorkers {
 		applyPhysicsPoses: boolean,
 	): void {
 		const offscreenCanvas = canvas.transferControlToOffscreen();
+		const desktop = (
+			window as Window & { cseDesktop?: object; }
+		).cseDesktop !== undefined;
 		const message: FMainToRenderMessage = {
 			type: ERenderMsg.Init,
 			...physicsPort ? { physicsPort } : {},
@@ -330,9 +333,10 @@ export class CSGameWorkers {
 				: new URLSearchParams( location.search ).get(
 					"sdfao",
 				) !== "off",
-			// ?gpu=: CSRender's backend; ?gl1ext=none: on WebGL1, no
-			// extensions (the fallbacks)
+			// ?gpu=: browser backend; desktop games require WebGPU.
 			gpu: new URLSearchParams( location.search ).get( "gpu" ),
+			...( desktop ? { requireWebGpu: true } : {} ),
+			// ?gl1ext=none: on WebGL1, no extensions (the fallbacks)
 			gl1Bare: new URLSearchParams( location.search ).get( "gl1ext" )
 				=== "none",
 			// ?aa=msaa / ?aa=off: multisampled edges, or none

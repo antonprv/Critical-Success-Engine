@@ -20,6 +20,8 @@ export type FMainToRenderMessage =
 		sdfPort?: MessagePort;
 		/** CSRender's backend (?gpu=webgpu|webgl2; else the best there is). */
 		gpu?: string | null;
+		/** Desktop games require WebGPU; browsers keep automatic fallback. */
+		requireWebGpu?: boolean;
 		gl1Bare?: boolean;
 		devMode: boolean;
 		/**

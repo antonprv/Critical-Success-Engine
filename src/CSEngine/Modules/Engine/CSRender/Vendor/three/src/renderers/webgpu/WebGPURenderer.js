@@ -62,7 +62,8 @@ class WebGPURenderer extends Renderer {
 
 			BackendClass = WebGPUBackend;
 
-			parameters.getFallback = () => {
+			// CSE: explicit null disables fallback for desktop games.
+			if ( parameters.getFallback === undefined ) parameters.getFallback = () => {
 
 				warn( 'WebGPURenderer: WebGPU is not available, running under WebGL2 backend.' );
 

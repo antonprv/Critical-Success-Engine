@@ -101,6 +101,17 @@ it( "owns lightmaps through mesh removal, late completion and load failure", asy
 } );
 
 describe( "the render worker's scene on CSRender", () => {
+	it( "requires WebGPU for a desktop game before creating the renderer", async () => {
+		const Make = vi.fn( ( _parameters: Record<string, unknown>, _backend: string ) => {
+			throw new Error( "renderer was constructed" );
+		} );
+
+		await expect( CsrWorkerScene.Create( Init( { requireWebGpu: true } ), {
+			Gpu: { requestAdapter: async () => null }, Make,
+		} ) ).rejects.toThrow( "Desktop games require WebGPU" );
+		expect( Make ).not.toHaveBeenCalled();
+	} );
+
 	it( "cleans a rejected private triangle without releasing another upload owner's slot", async () => {
 		const { Make } = Three();
 		const { Scene: scene, Registry: registry } = await Part.Create( Init(), { Make } );

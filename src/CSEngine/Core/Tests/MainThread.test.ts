@@ -1652,11 +1652,24 @@ describe( "GameWorkers and Orchestrator", () => {
 		const { CSGameWorkers } = await import( "../Source/Workers/OrchestratorUtils/GameWorkers" );
 		const init = ( workers: { RenderWorker: Worker | null; } ) => ( workers.RenderWorker as unknown as FakeWorker ).sent[0]!.message;
 
-		expect( init( new CSGameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: null, gl1Bare: false } );
+		const browserMessage = init( new CSGameWorkers( Canvas(), false ) );
+		expect( browserMessage ).toMatchObject( { gpu: null, gl1Bare: false } );
+		expect( browserMessage ).not.toHaveProperty( "requireWebGpu" );
 		history.replaceState( null, "", "/?gpu=webgl2&gl1ext=none" );
 		try {
 			expect( init( new CSGameWorkers( Canvas(), false ) ) ).toMatchObject( { gpu: "webgl2", gl1Bare: true } );
 		} finally {
+			history.replaceState( null, "", "/" );
+		}
+		const desktopWindow = window as Window & { cseDesktop?: object; };
+		desktopWindow.cseDesktop = {};
+		history.replaceState( null, "", "/?gpu=webgl2" );
+		try {
+			const workers = new CSGameWorkers( Canvas(), false );
+			expect( init( workers ) ).toMatchObject( { gpu: "webgl2", requireWebGpu: true } );
+			workers.Dispose();
+		} finally {
+			delete desktopWindow.cseDesktop;
 			history.replaceState( null, "", "/" );
 		}
 	} );

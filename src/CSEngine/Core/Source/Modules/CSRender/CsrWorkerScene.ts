@@ -92,6 +92,7 @@ export class CsrWorkerScene implements IWorkerScene {
 			Fxaa: message.antialias === "fxaa",
 			Gl1Hide: message.gl1Bare ? "all" : [],
 			...options,
+			RequireWebGPU: message.requireWebGpu === true,
 		} );
 		const scene = new CsrWorkerScene( renderer, message.canvas );
 

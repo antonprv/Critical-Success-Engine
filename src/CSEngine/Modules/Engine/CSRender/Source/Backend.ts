@@ -44,3 +44,17 @@ export async function ChooseBackend(
 		return "WebGL2";
 	}
 }
+
+/** Desktop games require WebGPU; they never fall back to WebGL. */
+export async function RequireWebGPUBackend(
+	gpu: GpuLike | undefined = (
+		globalThis.navigator as { gpu?: GpuLike; } | undefined
+	)?.gpu,
+): Promise<"WebGPU"> {
+	const backend = await ChooseBackend( "webgpu", gpu );
+
+	if ( backend !== "WebGPU" ) {
+		throw new Error( "Desktop games require WebGPU; no adapter." );
+	}
+	return backend;
+}

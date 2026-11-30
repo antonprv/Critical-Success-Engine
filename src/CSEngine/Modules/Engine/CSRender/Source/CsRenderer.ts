@@ -25,6 +25,7 @@ import { fxaa } from "three/addons/tsl/display/FXAANode.js";
 import { pass, renderOutput } from "three/tsl";
 import {
 	ChooseBackend,
+	RequireWebGPUBackend,
 	type BackendChoice,
 	type CsBackend,
 	type GpuLike,
@@ -124,6 +125,8 @@ export const MaxClusteredLights = 1024;
 
 export interface CsRendererOptions {
 	Backend?: BackendChoice;
+	/** Desktop games fail when WebGPU is unavailable. */
+	RequireWebGPU?: boolean;
 	/** How lights are drawn (CsLighting). Default "Auto". */
 	Lighting?: CsLighting;
 	/** Multisampled edges (the canvas's MSAA). */
@@ -355,16 +358,20 @@ export class CsRenderer {
 		options: CsRendererOptions = {},
 	): Promise<CsRenderer> {
 		const wanted = options.Backend ?? "auto";
-		let backend = await ChooseBackend(
-			wanted,
-			"Gpu" in options ? options.Gpu : undefined,
-		);
+		const gpu = "Gpu" in options ? options.Gpu : undefined;
+		let backend = options.RequireWebGPU
+			? await RequireWebGPUBackend( gpu )
+			: await ChooseBackend( wanted, gpu );
 		let instancing = true;
 		const parameters: Record<string, unknown> = {
 			canvas,
 			antialias: options.Antialias ?? false,
 			forceWebGL: backend !== "WebGPU",
 		};
+
+		if ( options.RequireWebGPU ) {
+			parameters["getFallback"] = null;
+		}
 
 		// WebGPU's adapter on the faster GPU too - but on Windows, where the
 		// browser ignores it (and warns): there the system's settings choose
