@@ -86,6 +86,12 @@ it("propagates disabled engine module requirements through project inheritance w
 			"export class CIndirect extends CPhysical {}",
 			"export class CCharacter extends CCharacterBody {}",
 			"export class CPlain extends CComponent {}",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		const scene = ReadMapSceneSource(JSON.stringify({
 			version: 1, id: "dependencies", name: "Dependencies", description: "",
@@ -139,6 +145,12 @@ it("allows only statically proven non-spatial project components on a group", ()
 			"export class CDefault extends CComponent {}",
 			"export class CInstance extends CComponent { readonly bRequiresTransform = false; }",
 			"export class CDynamic extends CComponent { static get bRequiresTransform() { return false; } }",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		const scene = ReadMapSceneSource(JSON.stringify({
 			version: 1, id: "nonspatial", name: "Nonspatial", description: "",
@@ -172,11 +184,23 @@ it("inherits non-spatial requirements only from a resolved base and respects ove
 			"export class COverride extends CRoot { static readonly bRequiresTransform = true; }",
 			"export class CGetter extends CRoot { static get bRequiresTransform() { return false; } }",
 			"export class CInstance extends CRoot { readonly bRequiresTransform = true; }",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		writeFileSync(join(source, "Child.ts"), [
 			'import { BootstrapBase } from "./Base";',
 			"export class CChild extends BootstrapBase {}",
 			"export class CGrandchild extends CChild {}",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		writeFileSync(join(source, "Unresolved.ts"), "export class CUnresolved extends CRoot {}");
 		const types = ReadTypeBodies(root, Engine, ["Engine"]);
@@ -259,6 +283,12 @@ it("inherits render ownership from actual base declarations and protects history
 			"export class COtherMesh extends CCustomMesh {}",
 			"export class CCustomMaterial extends CMaterial {}",
 			"export class CIndependent extends CComponent {}",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		const types = ReadTypeBodies(root, Engine, ["Engine"]);
 		const session = new CSSceneEditorSession({ Entities: [{ Name: "Box", bMapEntity: true, Components: [] }] }, "", "");
@@ -300,6 +330,12 @@ it("does not offer non-public managed classes and round-trips a public script", 
 			" [Expose]",
 			" public int Power = 1;",
 			"}",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
 		].join("\n"));
 		const original = JSON.stringify({
 			version: 1, id: "managed", name: "Managed", description: "",
@@ -331,5 +367,51 @@ it("does not offer non-public managed classes and round-trips a public script", 
 		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
 		expect(session.Catalog.map(entry => entry.Name)).not.toContain("CPublic");
 		expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "CPublic.Power", Text: "7" }));
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("excludes managed scripts with only non-public or parameterized instance constructors", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-managed-constructors-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Managed.cs"), [
+			"using CSEngine;",
+			"namespace Game;",
+			"public class CImplicit : CScriptComponent { static CImplicit() {} }",
+			"public class CPrivate : CScriptComponent { private CPrivate() {} }",
+			"public class CParameters : CScriptComponent { public CParameters(int x = 1) {} }",
+			"public class COverloaded : CScriptComponent {",
+			" public COverloaded(int x) {}",
+			" public COverloaded() {}",
+			"}",
+			"public class CComment : CScriptComponent {",
+			" /* private CComment() {} */",
+			' public string Text = "private CComment() {}";',
+			"}",
+			"public class CMultiline : CScriptComponent {",
+			" protected",
+			" CMultiline() {}",
+			"}",
+			"public partial class CPartial : CScriptComponent {}",
+			"public class CConditional : CScriptComponent {",
+			"#if MANAGED_VARIANT",
+			" public CConditional() {}",
+			"#endif",
+			"}",
+		].join("\n"));
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "ctor", name: "Constructor", description: "",
+			entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene);
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine", "CSharpScripting"]));
+		const names = session.Catalog.map(entry => entry.Name);
+		for (const name of ["CPrivate", "CParameters", "CMultiline", "CPartial", "CConditional"]) {
+			expect(names).not.toContain(name);
+			expect(session.Add(name)).not.toBe(name + " added");
+		}
+		expect(session.CanUndo()).toBe(false);
+		expect(names).toEqual(expect.arrayContaining(["CImplicit", "COverloaded", "CComment"]));
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });

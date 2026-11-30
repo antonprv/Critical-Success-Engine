@@ -152,6 +152,53 @@ function ReadComponentTraitsInternal(
 	};
 }
 
+/** Only simple declarations with a visible public parameterless constructor (or implicit
+ * constructor) are selectable. Unknown C# syntax stays unavailable until compiler metadata
+ * can prove it; this source scan is not a substitute for the managed assembly registry.
+ */
+function HasManagedConstructorInternal(entry: FProjectTypeBody): boolean {
+	const text = entry.Text;
+	if (/\bpartial\s+class\b|^\s*#|\$@?"|@\$"|"""/m.test(text)) return false;
+	const tokens = [...text.matchAll(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|@"(?:[^"]|"")*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@?[A-Za-z_]\w*|[^\s]/g)]
+		.map(match => match[0]).filter(token => !token.startsWith("//") && !token.startsWith("/*"));
+	const declaration = tokens.findIndex((token, index) => token === "class" && tokens[index + 1] === entry.Name);
+	if (declaration < 0 || ![":", "{"].includes(tokens[declaration + 2] ?? "")) return false;
+	const body = tokens.indexOf("{", declaration + 2);
+	if (body < 0) return false;
+	const modifiers = new Set(["public", "protected", "internal", "private", "static", "unsafe", "extern"]);
+	let depth = 1;
+	let member = true;
+	let hasInstance = false;
+	for (let index = body + 1; index < tokens.length; index++) {
+		const token = tokens[index];
+		if (depth === 1 && member) {
+			let start = index;
+			while (tokens[start] === "[") {
+				let brackets = 1;
+				for (start++; start < tokens.length && brackets > 0; start++) {
+					if (tokens[start] === "[") brackets++;
+					if (tokens[start] === "]") brackets--;
+				}
+				if (brackets !== 0) return false;
+			}
+			const flags = new Set<string>();
+			while (modifiers.has(tokens[start] ?? "")) flags.add(tokens[start++]!);
+			if (tokens[start] === entry.Name && tokens[start + 1] === "(" && !flags.has("static")) {
+				hasInstance = true;
+				if (flags.has("public") && tokens[start + 2] === ")") return true;
+			}
+			member = false;
+		}
+		if (token === "{") depth++;
+		else if (token === "}") {
+			depth--;
+			if (depth === 0) return !hasInstance;
+			if (depth === 1) member = true;
+		} else if (depth === 1 && token === ";") member = true;
+	}
+	return false;
+}
+
 export function ReadComponentLibrary(
 	project: string, engine: string, modules: readonly string[],
 	read = ReadTypeBodies,
@@ -209,7 +256,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 							.exec(entry.Text)?.[1]?.split(/\s+/).includes("public") === true;
 						const metadata: FProjectTypeBody = {
 							...entry, Category: "Project", Path: path,
-							...(!managedPublic ? { Selectable: false } : {}),
+							...(!managedPublic || language === "csharp" && !HasManagedConstructorInternal(entry) ? { Selectable: false } : {}),
 							...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
 						};
 						types.push(metadata);
