@@ -1,8 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { WriteAtomicProjectText } from "./AtomicProjectText";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { FolderPalette } from "./Folders";
 
@@ -142,20 +142,7 @@ export function WriteProjectText(root: string, path: string, text: string, expec
 	if (!relativePath.startsWith("Source/") && !relativePath.startsWith("Content/")) return Denied();
 	const placed = Place(root, relativePath, "provider");
 	if (!placed) return Denied();
-	const temporary = `${placed.full}.${randomUUID()}.tmp`;
-	try {
-		if (!statSync(placed.full).isFile()) return Denied();
-		if (readFileSync(placed.full, "utf8") !== expected) {
-			return { Error: "The file changed on disk. Reopen it before saving.", Code: "conflict" };
-		}
-		writeFileSync(temporary, text, { encoding: "utf8", flag: "wx" });
-		renameSync(temporary, placed.full);
-		return { Path: relativePath };
-	} catch {
-		return { Error: "The file could not be saved. Your changes are still open.", Code: "io" };
-	} finally {
-		if (existsSync(temporary)) unlinkSync(temporary);
-	}
+	return WriteAtomicProjectText(placed.full, relativePath, text, expected);
 }
 
 /** A missing metadata file is an empty list. A damaged file is left on disk. */
