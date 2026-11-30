@@ -21,7 +21,7 @@ export function ComponentCatalog(typescript: string, csharp: string): FSceneComp
 	const collect = (text: string, language: FSceneComponentKind["Language"], declaration: RegExp): FSceneComponentKind[] => {
 		const classes = [...text.matchAll(declaration)];
 		const aliases = language === "ts" ? ComponentExportAliases(text) : [];
-		const known = new Set(language === "csharp" ? ["Component", "CScriptComponent"] : ["Component"]);
+		const known = new Set(language === "csharp" ? ["Component", "CScriptComponent"] : ["Component", "CComponent"]);
 		for (let previous = 0; previous !== known.size;) {
 			previous = known.size;
 			for (const entry of classes) {

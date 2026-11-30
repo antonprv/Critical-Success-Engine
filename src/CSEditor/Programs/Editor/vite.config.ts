@@ -8,14 +8,15 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
-import { ModuleOfFile, ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
+import { ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { RulesFileOf, RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
 import { SummarizeProjectModules, type FEditorProjectModules } from "./Source/ProjectModuleSummary.ts";
 import { ReadProjectModuleSelection, WriteProjectModuleSelection } from "./Source/ProjectModuleSelectionHost.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ClassifyProject, ProjectDescriptorPath, TypeBodies } from "./ProjectServe.ts";
+import { ClassifyProject, ProjectDescriptorPath } from "./ProjectServe.ts";
+import { ReadTypeBodies } from "./ProjectComponentTypes.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { MapPreviewLimit, ReadMapPreview, SaveMapPreview } from "../../Modules/SceneEdit/Source/MapPreviewStore.ts";
 import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
@@ -376,36 +377,6 @@ function ReadProject(root) {
 	} catch {
 		return { Name: "", Content: [], Source: [] };
 	}
-}
-
-function ReadTypeBodies(project, engine, modules: readonly string[]) {
-	const types = [];
-	const take = (dir, language, isProject) => {
-		const walk = (current) => {
-			let entries = [];
-			try { entries = readdirSync(current); }
-			catch { return; }
-			for (const name of entries) {
-				if (name === "node_modules" || name.startsWith(".")) continue;
-				const full = join(current, name);
-				if (statSync(full).isDirectory()) walk(full);
-				else if (language === "csharp" ? name.endsWith(".cs") : /\.(?:ts|js|mjs|cjs)$/.test(name)) {
-					const path = relative(isProject ? project : engine, full).replaceAll("\\", "/");
-					const category = isProject ? "Project" : path.includes("/") ? path.split("/")[0] : "Engine";
-					const owner = language === "csharp" ? "CSharpScripting" : isProject ? null : ModuleOfFile(full);
-					types.push(...TypeBodies(readFileSync(full, "utf8"), language).map((entry) => ({
-						...entry, Category: category, ...(isProject ? { Path: path } : {}),
-						...(owner && !modules.includes(owner) ? { Selectable: false } : {}),
-					})));
-				}
-			}
-		};
-		walk(dir);
-	};
-	take(join(project, "Source"), "ts", true);
-	take(join(project, "Source"), "csharp", true);
-	take(engine, "ts", false);
-	return types;
 }
 
 function ReadJson(request, done) {

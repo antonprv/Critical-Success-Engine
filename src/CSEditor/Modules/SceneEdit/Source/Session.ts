@@ -106,6 +106,7 @@ this._clipboard = new CSSceneClipboard(
 				}
 				continue;
 			}
+			if (entry.MapKey && !this._types.has(entry.MapKey)) this._types.set(entry.MapKey, entry);
 			const key = entry.DisplayName ?? DefaultComponentDisplayName(entry.Name);
 			if (!this._types.has(key)) this._types.set(key, entry);
 		}

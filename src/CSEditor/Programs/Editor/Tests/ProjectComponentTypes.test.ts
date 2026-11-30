@@ -1,0 +1,53 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, it } from "vitest";
+import { ReadTypeBodies } from "../ProjectComponentTypes";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { ReadMapSceneSource, PatchMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+
+const Engine = resolve(import.meta.dirname, "../../../../CSEngine/Core/Source/Engine/Components");
+
+it("uses actual registered engine components and module ownership for an empty and mixed project", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-component-catalog-"));
+	try {
+		const scene = ReadMapSceneSource(JSON.stringify({
+			version: 1, id: "catalog", name: "Catalog", description: "",
+			entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+		}));
+		if ("Error" in scene) throw new Error(scene.Error);
+		const session = new CSSceneEditorSession(scene, "", "");
+		const names = () => session.Catalog.map(entry => entry.Name);
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
+		expect(names()).toEqual(expect.arrayContaining(["CMeshRenderer", "CMaterial", "CLight", "CHudText", "CSpinner"]));
+		expect(names()).not.toContain("CMoverComponent");
+		expect(names()).not.toContain("CStaticBody");
+		expect(names()).not.toContain("CSimpleTriggerArea");
+		expect(names()).not.toContain("CSharpComponent");
+		expect(session.Add("CMeshRenderer")).toBe("CMeshRenderer added");
+		expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "Mesh Renderer.Preset" }));
+		expect(session.Undo()).toContain("undone");
+		expect(session.Redo()).toContain("redone");
+		const original = JSON.stringify({
+			version: 1, id: "catalog", name: "Catalog", description: "",
+			entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+		});
+		const saved = PatchMapSceneSource(original, session.Scene.Entities);
+		if ("Error" in saved) throw new Error(saved.Error);
+		expect(JSON.parse(saved.Text).entities[0].components[0].type).toBe("Mesh Renderer");
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Custom.ts"), "export class CCustom extends CComponent {}");
+		writeFileSync(join(root, "Source", "Managed.cs"), "public class Managed : CScriptComponent {}");
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine", "Physics", "CSharpScripting", "Sdf"]));
+		expect(names()).toEqual(expect.arrayContaining(["CMeshRenderer", "CStaticBody", "CMoverComponent", "CJumpOnSpace", "CSdfBody", "CCustom", "Managed"]));
+		expect(names()).not.toContain("CSharpComponent");
+		expect(names()).not.toContain("CSimpleTriggerArea");
+		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
+		expect(names()).toContain("CCustom");
+		expect(names()).not.toContain("Managed");
+		expect(names()).not.toContain("CJumpOnSpace");
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
