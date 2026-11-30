@@ -44,10 +44,22 @@ export type FSceneComponentAddResult =
 	| { Entity: FTextEntity; Error?: never }
 	| { Entity?: never; Error: string };
 
+/** These components currently share a single entity-owned runtime render resource. */
+export function ComponentOwnershipConflict(entity: FTextEntity, kind: FSceneComponentKind): string | undefined {
+	if (kind.Language !== "ts") return undefined;
+	const owner = DefaultComponentDisplayName(kind.Name);
+	if (owner !== "Mesh Renderer" && owner !== "Material") return undefined;
+	const existing = entity.Components.some(component => component.Kind === "comp"
+		&& (DefaultComponentDisplayName(component.Type) === owner || component.Type === kind.DisplayName));
+	return existing ? `This entity already has ${owner}.` : undefined;
+}
+
 /** Adds a catalog component to an entity. A name that is not in the catalog is refused. */
 export function AddComponent(entity: FTextEntity, catalog: readonly FSceneComponentKind[], name: string): FSceneComponentAddResult {
 	const kind = catalog.find((entry) => entry.Name === name);
 	if (!kind) return { Error: `${name} does not inherit a component, so it was not added.` };
+	const conflict = ComponentOwnershipConflict(entity, kind);
+	if (conflict) return { Error: conflict };
 	const component: FTextComponent = {
 		Kind: kind.Language === "csharp" ? "csharp" : "comp",
 		Type: entity.bMapEntity && kind.Language === "ts"

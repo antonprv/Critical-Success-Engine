@@ -6,7 +6,7 @@ import type { FProjectTypeBody } from "../ProjectServe";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 
 export function BuildSceneWidgetProps(
-	session: Pick<CSSceneEditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "Catalog">,
+	session: Pick<CSSceneEditorSession, "Names" | "Hierarchy" | "Selected" | "Marks" | "Rows" | "AvailableCatalog">,
 	types: readonly FProjectTypeBody[],
 ) {
 	const selected = session.Selected;
@@ -19,7 +19,7 @@ export function BuildSceneWidgetProps(
 		preview: { marks: JSON.stringify(session.Marks()), selected },
 		inspector: {
 			rows: JSON.stringify(session.Rows()),
-			catalog: JSON.stringify(session.Catalog.map((kind) => {
+			catalog: JSON.stringify(session.AvailableCatalog().map((kind) => {
 				const source = types.find((entry) => entry.Name === kind.Name && entry.Language === kind.Language);
 				const displayName = kind.DisplayName ?? DefaultComponentDisplayName(kind.Name);
 				return { Name: kind.Name, DisplayName: displayName, Category: source?.Category ?? "Components", Path: source?.Path };

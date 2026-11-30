@@ -98,3 +98,32 @@ it("rejects an uncopyable sparse list item without changing history", () => {
 	expect(list).toHaveLength(2);
 	expect(history.CanUndo()).toBe(false);
 });
+
+it("refuses a second entity-owned renderer or material without changing history or filtering other scripts", () => {
+	const scene = { Entities: [
+		{ Name: "Box", bMapEntity: true, Components: [
+			{ Kind: "comp" as const, Type: "MeshRenderer", Props: { Preset: "Box" } },
+			{ Kind: "comp" as const, Type: "Material", Props: {} },
+		] },
+		{ Name: "Other", bMapEntity: true, Components: [] },
+	] };
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([
+		{ Name: "CMeshRenderer", Language: "ts", Text: "class CMeshRenderer extends CComponent {}", DisplayName: "Mesh Renderer" },
+		{ Name: "CMaterial", Language: "ts", Text: "class CMaterial extends CComponent {}" },
+		{ Name: "CTask", Language: "ts", Text: "class CTask extends CComponent {}" },
+	]);
+	const before = session.Write();
+	expect(session.Add("CMeshRenderer")).toContain("already has");
+	expect(session.Add("CMaterial")).toContain("already has");
+	expect(session.Write()).toBe(before);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(["CTask"]);
+	expect(session.Add("CTask")).toBe("CTask added");
+	expect(session.Add("CTask")).toBe("CTask added");
+	session.Selected = "Other";
+	expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(["CMeshRenderer", "CMaterial", "CTask"]);
+	expect(session.Add("CMeshRenderer")).toBe("CMeshRenderer added");
+	expect(session.Undo()).toContain("undone");
+	expect(session.AvailableCatalog().map(kind => kind.Name)).toContain("CMeshRenderer");
+});

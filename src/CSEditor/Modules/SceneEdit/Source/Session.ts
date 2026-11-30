@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { EEntityPreset } from "./EntityPresets";
-import { ComponentCatalog, ComponentExportAliases, type FSceneComponentKind } from "./Components";
+import { ComponentCatalog, ComponentExportAliases, ComponentOwnershipConflict, type FSceneComponentKind } from "./Components";
 import { ReadScene, WriteScene, type FTextEntity, type FTextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
@@ -316,6 +316,12 @@ this._clipboard = new CSSceneClipboard(
 
 	public ResetTransform(): string {
 		return this._transforms.ResetTransform();
+	}
+
+	/** Filter only the chooser; direct Add still validates against the complete catalog. */
+	public AvailableCatalog(): FSceneComponentKind[] {
+		const entity = this.EntityInternal();
+		return entity ? this.Catalog.filter(kind => !ComponentOwnershipConflict(entity, kind)) : this.Catalog;
 	}
 
 	public Add(name: string): string {
