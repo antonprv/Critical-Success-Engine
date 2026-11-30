@@ -284,7 +284,7 @@ const InspectorPane = defineComponent({
 				const fields: VNode[] = [];
 				for (let index = 0; index < group.rows.length; index++) {
 					const row = group.rows[index]!;
-					const vector = /^Transform\.(Position|Rotation|Size)\/0$/.exec(row.Declared);
+					const vector = /^Transform\.(Position|Rotation|Size|Scale)\/0$/.exec(row.Declared);
 					if (group.key === "entity-transform" && vector) {
 						const axes = group.rows.slice(index, index + 3);
 						fields.push(h("div", { key: row.Declared, class: "editor-inspector__vector" }, [
