@@ -59,6 +59,7 @@ export class CSSceneEditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, FInspectorSource>();
+	private readonly _catalogConflicts = new Set<string>();
 	private readonly _history = new CSSceneHistory((step, forward) => this.ApplyInternal(step, forward));
 	private readonly _clipboard: CSSceneClipboard;
 	private readonly _placement = new CSScenePlacement();
@@ -91,6 +92,7 @@ this._clipboard = new CSSceneClipboard(
 	/** Class texts used instead of the fixture sources when the project has that class. */
 	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; })[]): void {
 		this._types.clear();
+		this._catalogConflicts.clear();
 		const typescript: string[] = [];
 		const csharp: string[] = [];
 		const selectable = new Set<string>();
@@ -115,8 +117,27 @@ this._clipboard = new CSSceneClipboard(
 			if (entry?.Language === "ts" && !this._types.has(alias)) this._types.set(alias, entry);
 		}
 		if (entries.length > 0) {
-			this.Catalog = ComponentCatalog(typescript.join("\n"), csharp.join("\n"))
-				.filter(({ Name, Language }) => selectable.has(`${Language}:${Name}`))
+			const candidates = ComponentCatalog(typescript.join("\n"), csharp.join("\n"));
+			const counts = new Map<string, number>();
+			const mapKeys = new Map<string, number>();
+			const keyOf = (kind: FSceneComponentKind): string => {
+				const entry = entries.find((source) => source.Name === kind.Name && source.Language === kind.Language);
+				return entry?.DisplayName ?? DefaultComponentDisplayName(kind.Name);
+			};
+			for (const kind of candidates) {
+				counts.set(kind.Name, (counts.get(kind.Name) ?? 0) + 1);
+				if (kind.Language === "ts") {
+					const key = keyOf(kind);
+					mapKeys.set(key, (mapKeys.get(key) ?? 0) + 1);
+				}
+			}
+			for (const kind of candidates) {
+				if ((counts.get(kind.Name) ?? 0) > 1 || kind.Language === "ts" && (mapKeys.get(keyOf(kind)) ?? 0) > 1) {
+					this._catalogConflicts.add(kind.Name);
+				}
+			}
+			this.Catalog = candidates
+				.filter(({ Name, Language }) => !this._catalogConflicts.has(Name) && selectable.has(`${Language}:${Name}`))
 				.map((kind) => {
 					const displayName = this._types.get(kind.Name)?.DisplayName;
 					return displayName ? { ...kind, DisplayName: displayName } : kind;
@@ -294,6 +315,7 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	public Add(name: string): string {
+		if (this._catalogConflicts.has(name)) return `${name} is ambiguous, so it was not added.`;
 		return this._components.Add(name, this.Catalog);
 	}
 

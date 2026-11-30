@@ -51,3 +51,27 @@ it("uses actual registered engine components and module ownership for an empty a
 		expect(names()).not.toContain("CJumpOnSpace");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+
+it("refuses ambiguous component identifiers and authored map keys without modifying the entity", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "conflicts", name: "Conflicts", description: "",
+		entities: [{ localEntityId: "obj", name: "Object", components: [] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene, "", "");
+	session.SetTypes([
+		{ Name: "CSame", Language: "ts", Text: "class CSame extends CComponent {}" },
+		{ Name: "CSame", Language: "csharp", Text: "class CSame : CScriptComponent {}" },
+		{ Name: "CFirst", Language: "ts", Text: "class CFirst extends CComponent {}", DisplayName: "Shared" },
+		{ Name: "CSecond", Language: "ts", Text: "class CSecond extends CComponent {}", DisplayName: "Shared" },
+		{ Name: "CUnique", Language: "ts", Text: "class CUnique extends CComponent {}" },
+	]);
+	expect(session.Catalog.map(entry => entry.Name)).toEqual(["CUnique"]);
+	for (const name of ["CSame", "CFirst", "CSecond"]) {
+		expect(session.Add(name)).toContain("ambiguous");
+	}
+	expect(session.Scene.Entities[0]?.Components).toEqual([]);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Add("CUnique")).toBe("CUnique added");
+});
