@@ -292,6 +292,50 @@ describe("editor viewport", () => {
 		expect(disposed).toBe(1);
 	});
 
+	it("discards a scene created after leaving the viewport without starting any rendering", async () => {
+		const cancel = { cancelled: false };
+		const renderer: IViewportRenderer = { Resize: vi.fn(), Render: vi.fn(), Dispose: vi.fn() };
+		const scene: IViewportScene = {
+			PoseCamera: vi.fn(), SetAspect: vi.fn(), Spawn: vi.fn(), SetPose: vi.fn(),
+			Remove: vi.fn(), Clear: vi.fn(), DisposeGrid: vi.fn(),
+		};
+		let release!: (scene: IViewportScene) => void;
+		const sceneStarted = new Promise<IViewportScene>((resolve) => { release = resolve; });
+		const createScene = vi.fn(() => sceneStarted);
+		const frame = vi.fn(() => 1);
+		const observe = vi.fn(() => ({ disconnect: vi.fn() }));
+		const pending = MountEditorViewport(Harness().canvas, Marks, {
+			Create: async () => renderer, Scene: createScene,
+		}, cancel, { frame, cancelFrame: vi.fn(), observe });
+		await Promise.resolve();
+		expect(createScene).toHaveBeenCalledOnce();
+		cancel.cancelled = true;
+		release(scene);
+		const late = await pending;
+		expect(scene.Spawn).not.toHaveBeenCalled();
+		expect(renderer.Resize).not.toHaveBeenCalled();
+		expect(frame).not.toHaveBeenCalled();
+		expect(observe).not.toHaveBeenCalled();
+		expect(scene.DisposeGrid).toHaveBeenCalledOnce();
+		expect(scene.Clear).toHaveBeenCalledOnce();
+		expect(renderer.Dispose).toHaveBeenCalledOnce();
+		late.Stop();
+		expect(renderer.Dispose).toHaveBeenCalledOnce();
+	});
+
+	it("disposes the renderer if asynchronous scene creation fails", async () => {
+		const renderer: IViewportRenderer = { Resize: vi.fn(), Render: vi.fn(), Dispose: vi.fn() };
+		const frame = vi.fn(() => 1);
+		const observe = vi.fn(() => ({ disconnect: vi.fn() }));
+		await expect(MountEditorViewport(Harness().canvas, Marks, {
+			Create: async () => renderer, Scene: async () => { throw new Error("scene failed"); },
+		}, undefined, { frame, cancelFrame: vi.fn(), observe })).rejects.toThrow("scene failed");
+		expect(renderer.Dispose).toHaveBeenCalledOnce();
+		expect(frame).not.toHaveBeenCalled();
+		expect(observe).not.toHaveBeenCalled();
+	});
+
+
 	it("orbits, pans and zooms without dropping the turn on sync", async () => {
 		const rig = Harness();
 		const view = await rig.mount();

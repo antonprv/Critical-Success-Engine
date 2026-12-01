@@ -85,7 +85,7 @@ export function ScaledViewportShape(shape: FViewportShape, scale: readonly [numb
 
 export interface IViewportDependencies {
 	Create(canvas: HTMLCanvasElement): Promise<IViewportRenderer>;
-	Scene(): IViewportScene;
+	Scene(): IViewportScene | Promise<IViewportScene>;
 }
 
 export interface FViewportCancellation {
@@ -231,7 +231,7 @@ function QuaternionFromBasis(
 
 /**
  * Opens the editor scene on a canvas. The renderer chooses its backend.
- * A cancel flag set during Create discards the late view.
+ * A cancel flag set during renderer or scene creation discards the late view.
  */
 export async function MountEditorViewport(
 	canvas: HTMLCanvasElement,
@@ -296,7 +296,19 @@ export async function MountEditorViewport(
 		renderer.Dispose();
 		return IdleView;
 	}
-	const scene = await Promise.resolve(make());
+	let scene: IViewportScene;
+	try {
+		scene = await make();
+	} catch (error) {
+		renderer.Dispose();
+		throw error;
+	}
+	if (cancel?.cancelled) {
+		scene.DisposeGrid?.();
+		scene.Clear();
+		renderer.Dispose();
+		return IdleView;
+	}
 	const ids = new Map<string, number>();
 	const collisionIds = new Map<string, number>();
 	const collisionKeys = new Map<string, string>();
