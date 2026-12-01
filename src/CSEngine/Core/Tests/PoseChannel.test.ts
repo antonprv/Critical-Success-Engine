@@ -60,7 +60,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 				postMessage( message: FMainToGameLogicMessage ): void;
 			};
 		};
-		CaptureAuthoredPoses(): Promise<FScenePoseSnapshot | null>;
+		CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null>;
 	};
 
 	host._workers = {
@@ -71,7 +71,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		},
 	};
 	const Host = GameHost as unknown as DefineComponent<{
-		url: string; poseRequest?: { id: number; };
+		url: string; poseRequest?: { id: number; expectedSceneId?: string; };
 	}>;
 	const view = mount( Host, {
 		attachTo: document.body,
@@ -97,10 +97,10 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		LinkEditorPreview( {
 			PauseFrames: () => Promise.resolve(),
 			ResumeFrames: () => undefined,
-			CaptureAuthoredPoses: () => host.CaptureAuthoredPoses(),
+			CaptureAuthoredPoses: ( expectedSceneId?: string ) => host.CaptureAuthoredPoses( expectedSceneId ),
 		}, child );
 		expect( view.emitted( "previewReady" ) ).toHaveLength( 1 );
-		await view.setProps( { poseRequest: { id: 4 } } );
+		await view.setProps( { poseRequest: { id: 4, expectedSceneId: "axes" } } );
 		await vi.waitFor( () => {
 			expect( view.emitted( "previewPoses" ) ).toHaveLength( 1 );
 		} );
@@ -145,6 +145,25 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			sourceIndex: 1, localEntityId: "box",
 			pose: [0, 0, 0, 0, 0, 0, 1],
 		}] );
+
+		const lookup = vi.spyOn( harness.runtime.Context.World, "Get" );
+
+		try {
+			await view.setProps( { poseRequest: { id: 6, expectedSceneId: "other" } } );
+			await vi.waitFor( () => {
+				expect( view.emitted( "previewPoses" ) ).toHaveLength( 3 );
+			} );
+			const mismatch = view.emitted( "previewPoses" )![2]![0] as {
+				id: number; snapshot: FScenePoseSnapshot;
+			};
+			expect( mismatch ).toEqual( {
+				id: 6, snapshot: { sceneId: "axes", sceneMismatch: true, entities: [] },
+			} );
+			expect( lookup ).not.toHaveBeenCalled();
+			expect( MatchLivePoses( ReadLiveSnapshot( mismatch.snapshot ), "axes", saved ) ).toBeNull();
+		} finally {
+			lookup.mockRestore();
+		}
 		const secondSnapshot = ReadLiveSnapshot( second.snapshot );
 		expect( MatchLivePoses( secondSnapshot, "axes", saved )
 			?.map( ( pose ) => pose.Name ) ).toEqual( ["Box"] );

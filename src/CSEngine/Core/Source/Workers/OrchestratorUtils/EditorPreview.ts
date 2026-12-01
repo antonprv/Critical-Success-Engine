@@ -46,11 +46,12 @@ export function LinkEditorPreview(
 		const message = event.data;
 
 		if ( message?.type === "cse-editor-preview-pose-request"
-			&& Number.isSafeInteger( message.id ) ) {
+			&& Number.isSafeInteger( message.id )
+			&& ( message.expectedSceneId === undefined || typeof message.expectedSceneId === "string" ) ) {
 			if ( !capturing ) {
 				capturing = true;
 				try {
-					const snapshot = await game.CaptureAuthoredPoses();
+					const snapshot = await game.CaptureAuthoredPoses( message.expectedSceneId );
 
 					parent.postMessage( {
 						type: "cse-editor-preview-poses",

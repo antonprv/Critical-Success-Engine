@@ -11,7 +11,7 @@ export default defineComponent({
 		url: { type: String, default: "" },
 		active: { type: Boolean, default: false },
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
-		poseRequest: { type: Object as () => { id: number } | null, default: null },
+		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string } | null, default: null },
 	},
 	emits: ["previewReady", "previewResult", "previewPoses"],
 	setup(props, { emit }) {
@@ -65,7 +65,9 @@ export default defineComponent({
 			const target = frame.value?.contentWindow;
 			if (!request || !origin || !target) return;
 			poseTimer = setTimeout(() => emit("previewPoses", { id: request.id, snapshot: null }), 4000);
-			target.postMessage({ type: "cse-editor-preview-pose-request", id: request.id }, origin);
+			target.postMessage({ type: "cse-editor-preview-pose-request", id: request.id,
+				...(request.expectedSceneId === undefined ? {} : { expectedSceneId: request.expectedSceneId }),
+			}, origin);
 		}, { flush: "post" });
 		return () => {
 			const address = Address();

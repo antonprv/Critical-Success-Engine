@@ -1873,6 +1873,7 @@ describe("editor shell", () => {
 			await first.form.Play();
 			host.Events.Emit("previewReady");
 			const firstId = host.Properties.poseRequest!.id;
+			expect(host.Properties.poseRequest).toEqual({ id: firstId, expectedSceneId: "moon" });
 			host.Events.Emit("previewPoses", { id: firstId, snapshot: pose });
 			const expected = JSON.stringify({ hideMissing: true, poses: [{ Name: "Lamp", Position: [2, 3, -4], Rotation: [0, 0, 0, 1] }] });
 			expect(overlays()).toEqual([expected, expected, expected]);
@@ -1887,7 +1888,7 @@ describe("editor shell", () => {
 			expect(overlays()).toEqual([expected, expected, expected]);
 
 			vi.advanceTimersByTime(50);
-			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { ...pose, sceneId: "wrong" } });
+			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { sceneId: "wrong", sceneMismatch: true, entities: [] } });
 			expect(overlays()).toEqual(["[]", "[]", "[]"]);
 			first.doc.Dispose();
 			vi.advanceTimersByTime(50);

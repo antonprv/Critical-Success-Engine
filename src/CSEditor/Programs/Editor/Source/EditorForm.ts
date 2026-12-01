@@ -661,7 +661,13 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePosesInternal(immediate = false): void {
-		this._poseRequests.Request(immediate, (request) => this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", request));
+		this._poseRequests.Request(immediate, (request) => {
+			this._liveScene.Remember(this._sceneDocuments.Current?.Text);
+			const expectedSceneId = this._liveScene.ExpectedSceneId;
+			this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", {
+				...request, ...(expectedSceneId === undefined ? {} : { expectedSceneId }),
+			});
+		});
 	}
 
 	private FinishLivePosesInternal(result: { id: number; snapshot: unknown }): void {

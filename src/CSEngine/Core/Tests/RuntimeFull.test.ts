@@ -517,7 +517,19 @@ describe( "SceneManager - the corners", () => {
 		const { Scenes, World } = harness.runtime.Context;
 		expect( Scenes.CaptureAuthoredPoses() ).toBeNull();
 		await harness.BootToScene();
+
+		const lookup = vi.spyOn( World, "Get" );
+
+		try {
+			expect( Scenes.CaptureAuthoredPoses( "b" ) ).toEqual( {
+				sceneId: "a", sceneMismatch: true, entities: [],
+			} );
+			expect( lookup ).not.toHaveBeenCalled();
+		} finally {
+			lookup.mockRestore();
+		}
 		const first = Scenes.CaptureAuthoredPoses();
+		expect( Scenes.CaptureAuthoredPoses( "a" ) ).toEqual( first );
 		expect( first ).toEqual( {
 			sceneId: "a",
 			entities: [
@@ -549,6 +561,7 @@ describe( "SceneManager - the corners", () => {
 		const loading = Scenes.Load( "b" );
 
 		expect( Scenes.CaptureAuthoredPoses() ).toBeNull();
+		expect( Scenes.CaptureAuthoredPoses( "a" ) ).toBeNull();
 		harness.runtime.HandleMainMessage( request );
 		expect( reply.postMessage ).toHaveBeenLastCalledWith( null );
 		await harness.Pump();

@@ -54,7 +54,7 @@ export type FMainToGameLogicMessage =
 	| { type: EGameLogicMsg.SetFrameUpdatesPaused; paused: boolean; }
 	/** Use a new token each time; wait for its physics stop before freezing. */
 	| { type: EGameLogicMsg.AwaitPhysicsPause; token: number; }
-	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; }
+	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; expectedSceneId?: string; }
 	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
 
 export type FGameLogicToMainMessage =

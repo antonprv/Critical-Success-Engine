@@ -13,6 +13,8 @@ function ReadScene(text: string): FMapDocument | null {
 export class CSEditorLivePoseScene {
 	private _scene: { Id: string; Order: FLiveSceneEntity[] } | null = null;
 
+	public get ExpectedSceneId(): string | undefined { return this._scene?.Id; }
+
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
 		const map = ReadScene(text);

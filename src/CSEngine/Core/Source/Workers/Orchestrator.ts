@@ -70,7 +70,7 @@ export class CSGameOrchestrator {
 		this._workers.FramePause.Resume();
 	}
 
-	public CaptureAuthoredPoses(): Promise<FScenePoseSnapshot | null> {
+	public CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve ) => {
@@ -82,6 +82,7 @@ export class CSGameOrchestrator {
 			const timer = setTimeout( () => finish( null ), 2000 );
 			const request: FMainToGameLogicMessage = {
 				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
+				...( expectedSceneId === undefined ? {} : { expectedSceneId } ),
 			};
 
 			port1.onmessage = ( event: MessageEvent<FScenePoseSnapshot> ) => {

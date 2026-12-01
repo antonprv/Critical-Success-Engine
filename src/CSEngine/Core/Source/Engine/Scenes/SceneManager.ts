@@ -17,6 +17,8 @@ import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
 
 export interface FScenePoseSnapshot {
 	sceneId: string;
+	/** Scoped request identified a different loaded scene; not an empty scene. */
+	sceneMismatch?: true;
 	entities: {
 		sourceIndex: number;
 		localEntityId: string | undefined;
@@ -85,11 +87,14 @@ export class CSSceneManager {
 	}
 
 	/** Detached Blender poses in loaded manifest order. */
-	public CaptureAuthoredPoses(): FScenePoseSnapshot | null {
+	public CaptureAuthoredPoses( expectedSceneId?: string ): FScenePoseSnapshot | null {
 		const ids = this._authoredEntityIds;
 
 		if ( this._loading || this._currentId === null || !ids ) {
 			return null;
+		}
+		if ( expectedSceneId !== undefined && expectedSceneId !== this._currentId ) {
+			return { sceneId: this._currentId, sceneMismatch: true, entities: [] };
 		}
 		const snapshot: FScenePoseSnapshot = {
 			sceneId: this._currentId, entities: [],

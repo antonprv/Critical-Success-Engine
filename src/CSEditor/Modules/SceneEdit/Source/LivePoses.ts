@@ -22,6 +22,7 @@ export interface FLivePoseSample {
 /** Independent snapshot of the scene the game currently has loaded. */
 export interface FLivePoseSnapshot {
 	sceneId: string;
+	sceneMismatch?: true;
 	entities: readonly FLivePoseSample[];
 }
 
@@ -42,7 +43,7 @@ export function MatchLivePoses(
 	sceneId: string,
 	saved: readonly FLiveSceneEntity[],
 ): FLiveViewportPose[] | null {
-	if (!snapshot || snapshot.sceneId !== sceneId || sceneId === "") return null;
+	if (!snapshot || snapshot.sceneMismatch === true || snapshot.sceneId !== sceneId || sceneId === "") return null;
 	if (!Array.isArray(snapshot.entities) || !Array.isArray(saved)) return null;
 	const poses: FLiveViewportPose[] = [];
 	let previous = -1;
