@@ -355,8 +355,13 @@ export class CSSceneManager {
 			}
 			await this.WaitForSdfInternal( sceneId, manifest );
 			const ids = await this.SpawnEntitiesInternal( sceneId, manifest );
-			await this.StartScriptsInternal( sceneId, manifest );
+			await this.StartScriptsInternal( sceneId );
 			this._authoredEntityIds = ids;
+			// Physics can emit initial trigger enters as soon as bodies arrive.
+			// Publish them only after loading stops discarding physics steps.
+			this._loading = false;
+			this._engine.Physics.Flush();
+			this.FinishLoadInternal( sceneId, manifest.cursor ?? "locked" );
 			return true;
 		} catch ( error ) {
 			CSLogger.LogException(
@@ -503,14 +508,10 @@ export class CSSceneManager {
 		return ids;
 	}
 
-	private async StartScriptsInternal(
-		sceneId: string,
-		manifest: FSceneManifest,
-	): Promise<void> {
+	private async StartScriptsInternal( sceneId: string ): Promise<void> {
 		this._engine.Ui.LoadProgress( sceneId, "Starting scripts…", 0.95 );
 		await Yield();
 		this._engine.World.FlushLifecycle();
-		this._engine.Physics.Flush();
 		this._engine.Ui.LoadProgress( sceneId, "Compiling shaders…", 0.98 );
 		if ( !( await WithTimeout(
 			this._engine.Render.Sync( true ),
@@ -521,8 +522,6 @@ export class CSSceneManager {
 					+ `continuing "${ sceneId }" anyway.`,
 			);
 		}
-
-		this.FinishLoadInternal( sceneId, manifest.cursor ?? "locked" );
 	}
 
 	private FinishLoadInternal(

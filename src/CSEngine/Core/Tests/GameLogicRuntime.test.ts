@@ -715,6 +715,50 @@ describe( "GameLogicRuntime", () => {
 		},
 	);
 
+	it( "defers physics spawns until scene loading has finished", async () => {
+		await harness.BootToScene();
+		harness.ClearSent();
+		const loading = harness.runtime.Context.Scenes.Load( "coin-hunt" );
+		const spawns = () => harness.AllPhysicsCommands().filter(
+			( command ) => command.operation === EPhysOpType.SpawnBody,
+		);
+		let earlySpawns = -1;
+
+		try {
+			await vi.waitFor( () => {
+				const shaderSync = harness.render.sent.find( ( value ) => {
+					const message = value as {
+						operation: ERendOpType;
+						shaders?: boolean;
+					};
+
+					return message.operation === ERendOpType.Sync
+						&& message.shaders;
+				} );
+
+				if ( !shaderSync ) {
+					harness.AckSyncs();
+				}
+				expect( shaderSync ).toBeDefined();
+			}, { interval: 1, timeout: 3000 } );
+			expect( harness.runtime.Context.Scenes.IsLoading ).toBe( true );
+			earlySpawns = spawns().length;
+		} finally {
+			await harness.Pump();
+			await loading;
+		}
+		expect( earlySpawns ).toBe( 0 );
+		expect( harness.runtime.Context.Scenes.IsLoading ).toBe( false );
+		expect( spawns().length ).toBeGreaterThan( 0 );
+		const world = harness.runtime.Context.World;
+		const player = world.FindByName( "Player" )!;
+		const coin = world.FindByTag( "coin" )[0]!;
+		const rules = world.FindByName( "Game" )!.GetComponent( GameRules )!;
+		harness.Step( [], [], [coin.Id, player.Id, 1] );
+		expect( rules.Collected ).toBe( 1 );
+		expect( coin.IsDestroyed ).toBe( true );
+	} );
+
 	it(
 		"confirms a render boundary after pose sync, outside loading",
 		async () => {
