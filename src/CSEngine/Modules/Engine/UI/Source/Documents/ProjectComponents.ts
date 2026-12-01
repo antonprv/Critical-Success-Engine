@@ -48,7 +48,7 @@ export function RegisterProjectComponent(widgets: CSWidgetRegistry, path: string
 	const events = [...(Array.isArray(component.emits) ? component.emits : Object.keys(component.emits ?? {}))];
 	if ((component.props?.["modelValue"] || component.props?.["model-value"]) && !events.includes("change")) events.push("change");
 	const view = defineComponent({
-		props: ["node", "controller"],
+		props: ["node", "controller", "document"],
 		setup: (props, { slots }) => {
 			const ready = ref(!quasar);
 			if (quasar) void EnsureQuasar(getCurrentInstance()!.appContext.app).then(() => { ready.value = true; });

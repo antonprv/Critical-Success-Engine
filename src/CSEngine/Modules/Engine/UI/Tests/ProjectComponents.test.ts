@@ -39,6 +39,41 @@ describe("project-local Vue components", () => {
 		expect(() => new ProjectComponentController({}).SetProp("bad", undefined as never)).toThrow("JSON");
 	});
 
+	it("consumes the layout document without leaking attributes or warning on reactive updates", async () => {
+		const seen: unknown[] = [];
+		const component = defineComponent({
+			ui: { name: "Preview", category: "Game" },
+			props: { value: { type: Number, default: 0, ui: true } },
+			setup: (props, { attrs }) => () => {
+				seen.push(attrs["document"]);
+				return h("span", { "data-preview": "" }, String(props.value));
+			},
+		});
+		const widgets = ProjectWidgets({ "Preview.vue": { default: component } });
+		const layout = NewLayout("Preview");
+		layout.Root.Children!.push(CreateNode("project:Preview", "Preview", 0, 0, widgets));
+		const doc = new CSUiDocument(layout, { Widgets: widgets });
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const view = mount(WinLayoutView, { props: { document: doc } });
+		try {
+			await flushPromises();
+			const controller = doc.Controller<ProjectComponentController>("Preview");
+			for (let i = 1; i <= 3; i++) {
+				controller.SetProp("value", i);
+				await nextTick();
+				expect(view.get("[data-preview]").text()).toBe(String(i));
+			}
+			expect(seen.length).toBeGreaterThanOrEqual(4);
+			expect(seen.every(value => value === undefined)).toBe(true);
+			expect(warn.mock.calls.filter(args => String(args[0]).includes("Extraneous non-props attributes (document)"))).toHaveLength(0);
+		} finally {
+			view.unmount();
+			doc.Dispose();
+			warn.mockRestore();
+		}
+	});
+
+
 	it("shares model changes and slots with the document controller", async () => {
 		const component = defineComponent({ ui: { name: "Model", category: "Game" }, props: { modelValue: { type: String, default: "old", ui: true } }, emits: ["update:modelValue"], setup: (props, { emit, slots }) => () => h("button", { onClick: () => emit("update:modelValue", "new") }, [props.modelValue, slots.default?.()]) });
 		const widgets = ProjectWidgets({ "Model.vue": { default: component } });
