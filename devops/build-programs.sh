@@ -21,6 +21,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROGRAMS="$ROOT/src/CSEngine/Binaries/Programs"
 DESKTOP="$ROOT/src/CSEngine/Programs/Desktop"
+. "$SCRIPT_DIR/initialize-toolchain.sh"
+CseInitializeToolchain "$ROOT/src/CSEngine/package.json" || exit 1
 
 remove_program_leftovers() {
   [ -d "$PROGRAMS" ] || return 0

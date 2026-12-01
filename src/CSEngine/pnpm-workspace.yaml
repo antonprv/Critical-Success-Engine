@@ -15,3 +15,6 @@ minimumReleaseAgeExclude:
   - vite@8.3.2
 nodeLinker: hoisted
 packageImportMethod: copy
+
+nodeVersion: 24.21.0
+engineStrict: true

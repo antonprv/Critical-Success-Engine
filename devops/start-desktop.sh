@@ -18,6 +18,8 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE="$(cd "$SCRIPT_DIR/.." && pwd)/src/CSEngine"
+. "$SCRIPT_DIR/initialize-toolchain.sh"
+CseInitializeToolchain "$ENGINE/package.json" || exit 1
 DESKTOP="$ENGINE/Programs/Desktop"
 BINARIES="$ENGINE/Intermediate"
 

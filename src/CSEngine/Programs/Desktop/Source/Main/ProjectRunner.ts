@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { spawn } from "node:child_process";
+import type { spawn } from "node:child_process";
+import { SpawnProjectProcess } from "./ProjectToolchain";
 import { readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { EProjectKind, ParseProject } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
@@ -65,7 +66,7 @@ export class CSProjectRunner {
 	private readonly _system: FDesktopPlatform | null;
 
 	public constructor(private readonly _options: FProjectRunnerOptions) {
-		this._spawn = _options.Spawn ?? spawn;
+		this._spawn = _options.Spawn ?? SpawnProjectProcess;
 		this._devServers = new CSProjectDevServers(_options, this._spawn);
 		this._system = DesktopPlatformOf(_options.Platform ?? process.platform);
 		this._builder = new CSProjectBuilder(_options, this._spawn, this._system, this.ProgramDirectory);

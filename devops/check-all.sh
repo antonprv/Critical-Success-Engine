@@ -18,6 +18,8 @@ set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 engine="$root/src/CSEngine"
+. "$root/devops/initialize-toolchain.sh"
+CseInitializeToolchain "$engine/package.json" || exit 1
 logs="${CSE_CHECK_LOGS:-$(mktemp -d "${TMPDIR:-/tmp}/cse-check-XXXXXX")}"
 mkdir -p "$logs"
 e2e=0

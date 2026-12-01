@@ -14,6 +14,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/initialize-toolchain.ps1"
+Invoke-CseToolchain {
 
 if ([IO.Path]::GetExtension($Project) -ne '.cseproject') {
     Write-Host "Not a .cseproject: $Project" -ForegroundColor Red
@@ -43,3 +45,4 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally { Pop-Location }
+}

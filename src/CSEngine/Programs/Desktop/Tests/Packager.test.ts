@@ -186,7 +186,7 @@ describe( "PackageInWsl: a Linux program made on Windows", () => {
 		const appImage = await PackageInWsl( { App: app, Output: output, Name: "Moon", Id: "com.criticalsuccess.moon", Icon: "C:/Icons/EngineIcon.png", RuntimeModules: "C:/Runtime/node_modules" }, run );
 		expect( appImage ).toBe( join( output, "Moon.AppImage" ) );
 		expect( scripts[0] ).toContain( `--linux AppImage --x64 --projectDir '${ WslPath( app ) }'` );
-		expect( scripts[0] ).toContain( ".local/node" );
+		expect( scripts[0] ).toContain( "$HOME/.local/node/v24.21.0/bin" );
 		expect( [ existsSync( join( output, "linux-unpacked" ) ), existsSync( join( output, "builder-debug.yml" ) ) ] ).toEqual( [ false, false ] );
 	} );
 

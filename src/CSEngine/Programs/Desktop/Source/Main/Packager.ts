@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { RequiredNodeVersion } from "./ProjectToolchain";
 
 /** A file type the packaged program opens (written into an installer; a portable program registers itself, S6-07). */
 export interface FPackagedFileType {
@@ -262,8 +263,8 @@ export async function PackageInWsl(options: FPackageOptions, run: IWslRunner = R
 		const { Code, Output } = await run([
 			"set -e",
 			// (only Linux's own tools on the PATH: Windows' npm would be found otherwise)
-			"node=\"$(ls -d \"$HOME\"/.local/node/*/bin 2>/dev/null | sort -V | tail -n 1)\"",
-			"if [ -z \"$node\" ]; then echo \"WSL has no Node in ~/.local/node (bash devops/smoke-linux.sh puts it there)\"; exit 3; fi",
+			`node="$HOME/.local/node/v${RequiredNodeVersion}/bin"`,
+			`if [ ! -x "$node/node" ] || [ "$("$node/node" --version)" != "v${RequiredNodeVersion}" ]; then echo "WSL requires Node ${RequiredNodeVersion} (bash devops/smoke-linux.sh installs it)"; exit 3; fi`,
 			"export PATH=\"$node:/usr/local/bin:/usr/bin:/bin\"",
 			"cd /tmp",
 			`node '${cli}' --linux AppImage --x64 --projectDir '${WslPath(options.App)}' --config '${WslPath(join(config, "builder.json"))}'`,

@@ -260,7 +260,7 @@ describe("the editor host", () => {
 		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
 		const port = (server.address() as AddressInfo).port;
 		try {
-			const host = new Fresh({ Directory: "/editor", Open: (url) => opened.push(url), Port: async () => port, Attempts: 2, IntervalMs: 0 });
+			const host = new Fresh({ Directory: process.cwd(), Open: (url) => opened.push(url), Port: async () => port, Attempts: 2, IntervalMs: 0 });
 			await host.Open("/games/Moon/Moon.cseproject");
 			expect(opened).toEqual([`http://127.0.0.1:${port}/`]);
 			host.Dispose();

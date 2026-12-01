@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { SpawnProjectProcess } from "./ProjectToolchain";
 import { get } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { basename, dirname, resolve } from "node:path";
@@ -80,7 +81,7 @@ export class CSEditorHost {
 		if (this._disposed) throw new Error("The editor host is closed");
 		const url = `http://127.0.0.1:${port}/`;
 		let failure: string | null = null;
-		const child = (this._options.Spawn ?? spawn)("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+		const child = (this._options.Spawn ?? SpawnProjectProcess)("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
 			cwd: this._options.Directory,
 			env: { ...process.env, CSE_EDITOR_PROJECT: root, CSE_EDITOR_DESCRIPTOR: descriptor, CSE_EDITOR_BROWSER_TEST: "0" },
 			stdio: "ignore",

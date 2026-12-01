@@ -16,6 +16,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/initialize-toolchain.ps1"
+Invoke-CseToolchain {
 
 $Root     = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Engine   = Join-Path $Root 'src/CSEngine'
@@ -45,3 +47,4 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally { Pop-Location }
+}

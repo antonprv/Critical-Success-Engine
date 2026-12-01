@@ -97,13 +97,16 @@ jobs:
         with:
           version: 12.4.1
 
-      # The versions the engine is developed and checked with (devops/check-all.sh); package.json "engines": >= 22.12.
+      # The versions pinned in src/CSEngine/package.json; the toolchain test detects drift.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24.21.0
           cache: "pnpm"
           cache-dependency-path: src/CSEngine/pnpm-lock.yaml
+
+      - name: Verify CSE toolchain
+        run: bash devops/test-toolchain.sh
 
       # One pnpm workspace for the engine (Core) and its modules (Modules/*).
       - name: Install dependencies

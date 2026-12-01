@@ -17,6 +17,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/initialize-toolchain.ps1"
+Invoke-CseToolchain {
 if ($WindowsOnly -and $LinuxOnly) { throw '-WindowsOnly and -LinuxOnly exclude each other.' }
 $Systems = if ($WindowsOnly) { '--windows' } elseif ($LinuxOnly) { '--linux' } else { '--all' }
 
@@ -48,3 +50,4 @@ finally {
     Remove-ProgramLeftovers
 }
 if ($failed -ne 0) { exit $failed }
+}

@@ -32,6 +32,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/initialize-toolchain.ps1"
+Invoke-CseToolchain {
 if ($WindowsOnly -and $LinuxOnly) { throw '-WindowsOnly and -LinuxOnly exclude each other.' }
 $Systems = if ($WindowsOnly) { '--windows' } elseif ($LinuxOnly) { '--linux' } else { '--all' }
 
@@ -62,11 +64,7 @@ function Invoke-In([string]$Directory, [scriptblock]$Command) {
 
 # --- 0. Prerequisites ---
 Step 'Checking prerequisites'
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is not installed (need 22.12+).' }
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { throw 'pnpm is not installed (need 10+).' }
-$nodeVersion = [version]((node -v).Trim().TrimStart('v'))
-if ($nodeVersion -lt [version]'22.12') { throw "Node $nodeVersion found, need 22.12 or newer." }
-Write-Host "node $nodeVersion, pnpm $(pnpm -v)"
+Write-Host "node $(node --version), pnpm $(pnpm --version)"
 
 # --- 1. Dependencies ---
 if ($SkipInstall) {
@@ -178,4 +176,5 @@ Write-Host "`nDone. Start the Project Manager with: pwsh devops/start-desktop.ps
 if ($script:Warnings.Count -gt 0) {
     Write-Host 'Warnings:' -ForegroundColor Yellow
     $script:Warnings | ForEach-Object { Write-Host "  - $_" }
+}
 }

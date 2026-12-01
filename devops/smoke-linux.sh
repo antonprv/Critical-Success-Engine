@@ -14,6 +14,8 @@ set -euo pipefail
 
 # the Windows path (C:/...): wslpath turns it into /mnt/c/...
 root="$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))"
+. "$root/devops/initialize-toolchain.sh"
+CseInitializeToolchain "$root/src/CSEngine/package.json" || exit 1
 branch="$(git -C "$root" rev-parse --abbrev-ref HEAD)"
 node="$(node --version)"
 pnpm="$(pnpm --version)"

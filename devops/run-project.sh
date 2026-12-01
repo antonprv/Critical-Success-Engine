@@ -17,6 +17,8 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CORE="$(cd "$SCRIPT_DIR/.." && pwd)/src/CSEngine/Core"
+. "$SCRIPT_DIR/initialize-toolchain.sh"
+CseInitializeToolchain "$CORE/../package.json" || exit 1
 FILE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 
 if [ ! -d "$CORE/node_modules" ]; then

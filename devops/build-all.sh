@@ -31,6 +31,8 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ENGINE="$ROOT/src/CSEngine"
+. "$SCRIPT_DIR/initialize-toolchain.sh"
+CseInitializeToolchain "$ENGINE/package.json" || exit 1
 STEP=0
 WARNINGS=()
 
@@ -40,14 +42,7 @@ die()  { printf '\033[31mERROR: %s\033[0m\n' "$1" >&2; exit 1; }
 
 # --- 0. Prerequisites ---
 step "Checking prerequisites"
-command -v node >/dev/null 2>&1 || die "Node.js is not installed (need 22.12+)."
-command -v pnpm >/dev/null 2>&1 || die "pnpm is not installed (need 10+)."
-NODE_VERSION="$(node -v | sed 's/^v//')"
-IFS='.' read -r NODE_MAJOR NODE_MINOR _ <<< "$NODE_VERSION"
-if [ "$NODE_MAJOR" -lt 22 ] || { [ "$NODE_MAJOR" -eq 22 ] && [ "$NODE_MINOR" -lt 12 ]; }; then
-  die "Node $NODE_VERSION found, need 22.12 or newer."
-fi
-echo "node $NODE_VERSION, pnpm $(pnpm -v)"
+echo "node $(node --version), pnpm $(pnpm --version)"
 
 # --- 1. Dependencies ---
 if [ "$SKIP_INSTALL" -eq 1 ]; then
