@@ -60,7 +60,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 				postMessage( message: FMainToGameLogicMessage ): void;
 			};
 		};
-		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean ): Promise<FScenePoseSnapshot | null>;
+		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ): Promise<FScenePoseSnapshot | null>;
 	};
 
 	host._workers = {
@@ -71,7 +71,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		},
 	};
 	const Host = GameHost as unknown as DefineComponent<{
-		url: string; poseRequest?: { id: number; expectedSceneId?: string; membershipOnly?: true; };
+		url: string; poseRequest?: { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string; };
 	}>;
 	const view = mount( Host, {
 		attachTo: document.body,
@@ -97,7 +97,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		LinkEditorPreview( {
 			PauseFrames: () => Promise.resolve(),
 			ResumeFrames: () => undefined,
-			CaptureAuthoredPoses: ( expectedSceneId?: string, membershipOnly?: boolean ) => host.CaptureAuthoredPoses( expectedSceneId, membershipOnly ),
+			CaptureAuthoredPoses: ( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ) => host.CaptureAuthoredPoses( expectedSceneId, membershipOnly, knownMembershipRevision ),
 		}, child );
 		expect( view.emitted( "previewReady" ) ).toHaveLength( 1 );
 		await view.setProps( { poseRequest: { id: 4, expectedSceneId: "axes" } } );
@@ -172,6 +172,26 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 			id: 7, snapshot: {
 				sceneId: "axes", membershipOnly: true,
 				entities: [{ sourceIndex: 1, localEntityId: "box" }],
+			},
+		} );
+		await view.setProps( { poseRequest: { id: 8, expectedSceneId: "axes", membershipOnly: true, knownMembershipRevision: "" } } );
+		await vi.waitFor( () => {
+			expect( view.emitted( "previewPoses" ) ).toHaveLength( 5 );
+		} );
+		const versioned = view.emitted( "previewPoses" )![4]![0] as {
+			snapshot: { membershipRevision: string };
+		};
+		const revision = versioned.snapshot.membershipRevision;
+
+		expect( revision ).toEqual( expect.any( String ) );
+		await view.setProps( { poseRequest: { id: 9, expectedSceneId: "axes", membershipOnly: true, knownMembershipRevision: revision } } );
+		await vi.waitFor( () => {
+			expect( view.emitted( "previewPoses" ) ).toHaveLength( 6 );
+		} );
+		expect( view.emitted( "previewPoses" )![5]![0] ).toEqual( {
+			id: 9, snapshot: {
+				sceneId: "axes", membershipOnly: true, membershipRevision: revision,
+				membershipUnchanged: true, entities: [],
 			},
 		} );
 		const secondSnapshot = ReadLiveSnapshot( second.snapshot );

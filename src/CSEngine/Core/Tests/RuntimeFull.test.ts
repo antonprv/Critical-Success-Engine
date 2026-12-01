@@ -541,6 +541,14 @@ describe( "SceneManager - the corners", () => {
 		} finally {
 			transform.mockRestore();
 		}
+		const versioned = Scenes.CaptureAuthoredPoses( "a", true, "" );
+		const revision = ( versioned as { membershipRevision?: string } )?.membershipRevision;
+
+		expect( revision ).toEqual( expect.any( String ) );
+		expect( Scenes.CaptureAuthoredPoses( "a", true, revision ) ).toEqual( {
+			sceneId: "a", membershipOnly: true, membershipRevision: revision,
+			membershipUnchanged: true, entities: [],
+		} );
 		const first = Scenes.CaptureAuthoredPoses();
 		expect( Scenes.CaptureAuthoredPoses( "a" ) ).toEqual( first );
 		expect( first ).toEqual( {
@@ -564,6 +572,22 @@ describe( "SceneManager - the corners", () => {
 			entities: [{ sourceIndex: 1, localEntityId: "actor" }],
 		} );
 
+		const changed = Scenes.CaptureAuthoredPoses( "a", true, revision );
+
+		expect( changed ).toEqual( {
+			sceneId: "a", membershipOnly: true, membershipRevision: expect.any( String ),
+			entities: [{ sourceIndex: 1, localEntityId: "actor" }],
+		} );
+		expect( ( changed as { membershipRevision?: string } )?.membershipRevision ).not.toBe( revision );
+		const changedRevision = ( changed as { membershipRevision?: string } )?.membershipRevision;
+
+		changed!.entities.length = 0;
+		expect( Scenes.CaptureAuthoredPoses( "a", true, "" )?.entities ).toEqual( [
+			{ sourceIndex: 1, localEntityId: "actor" },
+		] );
+		expect( Scenes.CaptureAuthoredPoses( "a", true, changedRevision ) ).toMatchObject( {
+			membershipUnchanged: true, entities: [],
+		} );
 		const reply = { postMessage: vi.fn(), close: vi.fn() };
 		const request = {
 			type: EGameLogicMsg.CaptureAuthoredPoses,
@@ -586,6 +610,15 @@ describe( "SceneManager - the corners", () => {
 		expect( Scenes.CaptureAuthoredPoses() ).toEqual( {
 			sceneId: "b", entities: [],
 		} );
+		const reload = Scenes.Load( "a" );
+
+		await harness.Pump();
+		await reload;
+		expect( Scenes.CaptureAuthoredPoses( "a", true, revision ) ).toEqual( {
+			sceneId: "a", membershipOnly: true, membershipRevision: expect.any( String ),
+			entities: [{ sourceIndex: 0 }, { sourceIndex: 1, localEntityId: "actor" }],
+		} );
+		expect( ( Scenes.CaptureAuthoredPoses( "a", true, "" ) as { membershipRevision?: string } )?.membershipRevision ).not.toBe( revision );
 	} );
 
 	it( "loads a Blender scene with matching world gravity, visual box, and collider", async () => {

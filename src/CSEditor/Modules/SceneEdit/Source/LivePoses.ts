@@ -31,6 +31,8 @@ export interface FLiveMembershipSnapshot {
 	sceneId: string;
 	membershipOnly: true;
 	sceneMismatch?: true;
+	membershipRevision?: string;
+	membershipUnchanged?: true;
 	entities: readonly Pick<FLivePoseSample, "sourceIndex" | "localEntityId">[];
 }
 
@@ -38,6 +40,8 @@ export function ReadLiveMembership(value: unknown): FLiveMembershipSnapshot | nu
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 	const snapshot = value as Partial<FLiveMembershipSnapshot>;
 	return snapshot.membershipOnly === true && typeof snapshot.sceneId === "string" && Array.isArray(snapshot.entities)
+		&& (snapshot.membershipRevision === undefined || (typeof snapshot.membershipRevision === "string" && snapshot.membershipRevision.length > 0 && snapshot.membershipRevision.length <= 128))
+		&& (snapshot.membershipUnchanged === undefined || snapshot.membershipUnchanged === true)
 		? snapshot as FLiveMembershipSnapshot : null;
 }
 
@@ -47,7 +51,7 @@ export function MatchLiveMembership(
 	sceneId: string,
 	saved: readonly FLiveSceneEntity[],
 ): Pick<FLiveViewportPose, "Name">[] | null {
-	if (!snapshot || snapshot.sceneMismatch === true || snapshot.sceneId !== sceneId || sceneId === "") return null;
+	if (!snapshot || snapshot.membershipUnchanged === true || snapshot.sceneMismatch === true || snapshot.sceneId !== sceneId || sceneId === "") return null;
 	if (!Array.isArray(snapshot.entities) || !Array.isArray(saved)) return null;
 	const members: Pick<FLiveViewportPose, "Name">[] = [];
 	let previous = -1;

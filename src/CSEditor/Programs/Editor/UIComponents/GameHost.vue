@@ -11,7 +11,7 @@ export default defineComponent({
 		url: { type: String, default: "" },
 		active: { type: Boolean, default: false },
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
-		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true } | null, default: null },
+		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string } | null, default: null },
 	},
 	emits: ["previewReady", "previewResult", "previewPoses"],
 	setup(props, { emit }) {
@@ -68,6 +68,7 @@ export default defineComponent({
 			target.postMessage({ type: "cse-editor-preview-pose-request", id: request.id,
 				...(request.expectedSceneId === undefined ? {} : { expectedSceneId: request.expectedSceneId }),
 				...(request.membershipOnly ? { membershipOnly: true } : {}),
+				...(request.knownMembershipRevision === undefined ? {} : { knownMembershipRevision: request.knownMembershipRevision }),
 			}, origin);
 		}, { flush: "post" });
 		return () => {

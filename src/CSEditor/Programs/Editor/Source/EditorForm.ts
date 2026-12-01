@@ -667,7 +667,9 @@ export class CSEditorForm extends CSProgramForm {
 			const host = this.Widget<IEditorWidgetProps>("GameHost");
 			host.SetProp("poseRequest", {
 				...request, ...(expectedSceneId === undefined ? {} : { expectedSceneId }),
-				...(host.Properties["active"] === true ? { membershipOnly: true as const } : {}),
+				...(host.Properties["active"] === true ? {
+					membershipOnly: true as const, knownMembershipRevision: this._liveScene.KnownMembershipRevision,
+				} : {}),
 			});
 		});
 	}

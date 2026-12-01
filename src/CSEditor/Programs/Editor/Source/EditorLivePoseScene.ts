@@ -14,7 +14,10 @@ export class CSEditorLivePoseScene {
 	private _scene: { Id: string; Order: FLiveSceneEntity[] } | null = null;
 	private _read: { Text: string; Scene: { Id: string; Order: FLiveSceneEntity[] } | null } | null = null;
 
+	private _membershipRevision = "";
+
 	public get ExpectedSceneId(): string | undefined { return this._scene?.Id; }
+	public get KnownMembershipRevision(): string { return this._membershipRevision; }
 
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
@@ -36,6 +39,7 @@ export class CSEditorLivePoseScene {
 	/** Undefined keeps the current overlay. Null removes an unmatched overlay. */
 	public Match(snapshot: unknown, text: string | undefined): ReturnType<typeof MatchLivePoses> | undefined {
 		if (snapshot === null) return undefined;
+		this._membershipRevision = "";
 		this.Remember(text);
 		const currentId = text === undefined ? null : this.ReadSceneInternal(text)?.Id;
 		const parsed = ReadLiveSnapshot(snapshot);
@@ -52,12 +56,21 @@ export class CSEditorLivePoseScene {
 		const currentId = text === undefined ? null : this.ReadSceneInternal(text)?.Id;
 		const parsed = ReadLiveMembership(snapshot);
 		const scene = this._scene;
-		return parsed && scene && currentId === scene.Id
-			? MatchLiveMembership(parsed, scene.Id, scene.Order)
-			: null;
+		if (!parsed || !scene || currentId !== scene.Id || parsed.sceneId !== scene.Id || parsed.sceneMismatch === true) {
+			this._membershipRevision = "";
+			return null;
+		}
+		if (parsed.membershipUnchanged === true) {
+			if (parsed.entities.length === 0 && this._membershipRevision !== "" && parsed.membershipRevision === this._membershipRevision) return undefined;
+			this._membershipRevision = "";
+			return null;
+		}
+		const matched = MatchLiveMembership(parsed, scene.Id, scene.Order);
+		this._membershipRevision = matched ? parsed.membershipRevision ?? "" : "";
+		return matched;
 	}
 
-	public Reset(): void { this._scene = null; this._read = null; }
+	public Reset(): void { this._scene = null; this._read = null; this._membershipRevision = ""; }
 }
 
 /** @deprecated Use CSEditorLivePoseScene. */

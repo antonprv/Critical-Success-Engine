@@ -71,8 +71,8 @@ export class CSGameOrchestrator {
 	}
 
 	public CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null>;
-	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined ): Promise<FScenePreviewSnapshot | null>;
-	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false ): Promise<FScenePreviewSnapshot | null> {
+	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
+	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve ) => {
@@ -86,6 +86,8 @@ export class CSGameOrchestrator {
 				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
 				...( expectedSceneId === undefined ? {} : { expectedSceneId } ),
 				...( membershipOnly ? { membershipOnly: true } : {} ),
+				...( membershipOnly && knownMembershipRevision !== undefined
+					? { knownMembershipRevision } : {} ),
 			};
 
 			port1.onmessage = ( event: MessageEvent<FScenePreviewSnapshot> ) => {

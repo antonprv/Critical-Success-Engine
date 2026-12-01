@@ -31,6 +31,8 @@ export interface FSceneMembershipSnapshot {
 	sceneId: string;
 	membershipOnly: true;
 	sceneMismatch?: true;
+	membershipRevision?: string;
+	membershipUnchanged?: true;
 	entities: {
 		sourceIndex: number;
 		localEntityId: string | undefined;
@@ -57,6 +59,12 @@ export class CSSceneManager {
 	private bMenuOnly = false;
 
 	private _authoredEntityIds: number[] | null = null;
+
+	private _membershipCache: {
+		Ids: readonly number[];
+		Revision: string;
+		Entities: FSceneMembershipSnapshot["entities"];
+	} | null = null;
 
 	public constructor(
 		registry: CSSceneRegistry,
@@ -101,8 +109,8 @@ export class CSSceneManager {
 
 	/** Detached Blender poses in loaded manifest order. */
 	public CaptureAuthoredPoses( expectedSceneId?: string ): FScenePoseSnapshot | null;
-	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined ): FScenePreviewSnapshot | null;
-	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false ): FScenePreviewSnapshot | null {
+	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined, knownMembershipRevision?: string ): FScenePreviewSnapshot | null;
+	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false, knownMembershipRevision?: string ): FScenePreviewSnapshot | null {
 		const ids = this._authoredEntityIds;
 
 		if ( this._loading || this._currentId === null || !ids ) {
@@ -112,6 +120,11 @@ export class CSSceneManager {
 			return { sceneId: this._currentId, sceneMismatch: true, entities: [] };
 		}
 		if ( membershipOnly ) {
+			if ( knownMembershipRevision !== undefined ) {
+				return this.CaptureMembershipInternal(
+					ids, this._currentId, knownMembershipRevision,
+				);
+			}
 			const snapshot: FSceneMembershipSnapshot = {
 				sceneId: this._currentId, membershipOnly: true, entities: [],
 			};
@@ -142,6 +155,54 @@ export class CSSceneManager {
 				localEntityId: entity.LocalEntityId,
 				pose: [...pose.Position.ToTuple(), ...pose.Rotation.ToTuple()],
 			} );
+		}
+		return snapshot;
+	}
+
+	/** Exact ordered comparison; only materialize a new list on change. */
+	private CaptureMembershipInternal(
+		ids: readonly number[], sceneId: string, known: string,
+	): FSceneMembershipSnapshot {
+		const previous = this._membershipCache?.Ids === ids
+			? this._membershipCache : null;
+		let changed: FSceneMembershipSnapshot["entities"] | null = previous
+			? null : [];
+		let count = 0;
+
+		for ( let sourceIndex = 0; sourceIndex < ids.length; sourceIndex++ ) {
+			const entity = this._engine.World.Get( ids[sourceIndex]! );
+
+			if ( !entity || entity.IsDestroyed || !entity.HasTransform ) {
+				continue;
+			}
+			const localEntityId = entity.LocalEntityId;
+			const old = previous?.Entities[count];
+
+			if ( !changed && ( old?.sourceIndex !== sourceIndex
+				|| old.localEntityId !== localEntityId ) ) {
+				changed = previous!.Entities.slice( 0, count );
+			}
+			changed?.push( { sourceIndex, localEntityId } );
+			count++;
+		}
+		if ( !changed && count !== previous!.Entities.length ) {
+			changed = previous!.Entities.slice( 0, count );
+		}
+		const cache = changed ? {
+			Ids: ids, Revision: crypto.randomUUID(), Entities: changed,
+		} : previous!;
+
+		this._membershipCache = cache;
+		const snapshot: FSceneMembershipSnapshot = {
+			sceneId, membershipOnly: true,
+			membershipRevision: cache.Revision, entities: [],
+		};
+
+		if ( known === cache.Revision ) {
+			snapshot.membershipUnchanged = true;
+		} else {
+			// A caller must not be able to mutate the comparison cache.
+			snapshot.entities = cache.Entities.map( member => ( { ...member } ) );
 		}
 		return snapshot;
 	}
@@ -251,6 +312,7 @@ export class CSSceneManager {
 
 	private async UnloadInternal( sceneId: string ): Promise<void> {
 		this._authoredEntityIds = null;
+		this._membershipCache = null;
 		this._engine.Ui.LoadProgress(
 			sceneId,
 			`Unloading ${ this._currentId ?? "previous scene" }…`,

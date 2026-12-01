@@ -64,6 +64,32 @@ it("validates identity-only snapshots without fabricating transforms", () => {
 	expect(scene.MatchMembership(null, text)).toBeUndefined();
 });
 
+it("acknowledges only verified membership revisions and rejects stale compact replies", () => {
+	const scene = new EditorLivePoseScene();
+	const text = JSON.stringify({ version: 1, id: "arena", name: "Arena", description: "", entities: [{ localEntityId: "lamp", name: "Lamp", components: [] }] });
+	const full = { sceneId: "arena", membershipOnly: true, membershipRevision: "r1", entities: [{ sourceIndex: 0, localEntityId: "lamp" }] };
+	const unchanged = { ...full, membershipUnchanged: true, entities: [] };
+	expect(scene.KnownMembershipRevision).toBe("");
+	expect(scene.MatchMembership(unchanged, text)).toBeNull();
+	expect(scene.MatchMembership(full, text)).toEqual([{ Name: "Lamp" }]);
+	expect(scene.KnownMembershipRevision).toBe("r1");
+	expect(scene.MatchMembership(unchanged, text)).toBeUndefined();
+	expect(scene.MatchMembership(null, text)).toBeUndefined();
+	expect(scene.KnownMembershipRevision).toBe("r1");
+	expect(scene.MatchMembership({ ...unchanged, membershipRevision: "other" }, text)).toBeNull();
+	expect(scene.KnownMembershipRevision).toBe("");
+	expect(scene.MatchMembership(full, text)).toEqual([{ Name: "Lamp" }]);
+	expect(scene.MatchMembership(unchanged, text.replace('"arena"', '"other"'))).toBeNull();
+	expect(scene.KnownMembershipRevision).toBe("");
+	expect(scene.MatchMembership(full, text)).toEqual([{ Name: "Lamp" }]);
+	scene.Match({ sceneId: "arena", entities: [] }, text);
+	expect(scene.KnownMembershipRevision).toBe("");
+	expect(scene.MatchMembership(unchanged, text)).toBeNull();
+	expect(scene.MatchMembership(full, text)).toEqual([{ Name: "Lamp" }]);
+	scene.Reset();
+	expect(scene.KnownMembershipRevision).toBe("");
+});
+
 it("matches authored map poses by their saved entity IDs", () => {
 	const scene = new EditorLivePoseScene();
 	const text = JSON.stringify({
