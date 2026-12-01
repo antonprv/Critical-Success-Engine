@@ -12,24 +12,32 @@ function ReadScene(text: string): FMapDocument | null {
 /** Captures the authored entity order once for each preview. */
 export class CSEditorLivePoseScene {
 	private _scene: { Id: string; Order: FLiveSceneEntity[] } | null = null;
+	private _read: { Text: string; Scene: { Id: string; Order: FLiveSceneEntity[] } | null } | null = null;
 
 	public get ExpectedSceneId(): string | undefined { return this._scene?.Id; }
 
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
+		this._scene = this.ReadSceneInternal(text);
+	}
+
+	/** Cache validation by the exact authored document, including invalid source. */
+	private ReadSceneInternal(text: string): { Id: string; Order: FLiveSceneEntity[] } | null {
+		if (this._read?.Text === text) return this._read.Scene;
 		const map = ReadScene(text);
-		if (!map) return;
-		this._scene = {
+		const scene = map ? {
 			Id: map.id,
 			Order: map.entities.map(({ name, localEntityId }) => ({ Name: name, LocalId: localEntityId })),
-		};
+		} : null;
+		this._read = { Text: text, Scene: scene };
+		return scene;
 	}
 
 	/** Undefined keeps the current overlay. Null removes an unmatched overlay. */
 	public Match(snapshot: unknown, text: string | undefined): ReturnType<typeof MatchLivePoses> | undefined {
 		if (snapshot === null) return undefined;
 		this.Remember(text);
-		const currentId = text === undefined ? null : ReadScene(text)?.id;
+		const currentId = text === undefined ? null : this.ReadSceneInternal(text)?.Id;
 		const parsed = ReadLiveSnapshot(snapshot);
 		const scene = this._scene;
 		return parsed && scene && currentId === scene.Id
@@ -37,7 +45,7 @@ export class CSEditorLivePoseScene {
 			: null;
 	}
 
-	public Reset(): void { this._scene = null; }
+	public Reset(): void { this._scene = null; this._read = null; }
 }
 
 /** @deprecated Use CSEditorLivePoseScene. */

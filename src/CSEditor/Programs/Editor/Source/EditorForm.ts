@@ -686,14 +686,16 @@ export class CSEditorForm extends CSProgramForm {
 		if (matched === undefined) return;
 		if (!matched) { this.ClearLiveOverlayInternal(); return; }
 		this._liveOverlay = true;
-		this.SetLivePosesInternal(JSON.stringify({ hideMissing: true, poses: matched }));
+		this.SetLivePosesInternal(JSON.stringify({ hideMissing: true, poses: matched }),
+			JSON.stringify({ hideMissing: true, poses: matched.map(({ Name }) => ({ Name })) }));
 	}
 
-	/** Shows one verified pose list on the viewport, the scene map, and the hierarchy. */
-	private SetLivePosesInternal(value: string): void {
+	/** The graph consumes only verified membership, not moving transforms. */
+	private SetLivePosesInternal(value: string, membership = value): void {
 		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("livePoses", value);
 		this.Widget<IEditorWidgetProps>("SceneMap").SetProp("livePoses", value);
-		this.Widget<IEditorWidgetProps>("GraphList").SetProp("livePoses", value);
+		const graph = this.Widget<IEditorWidgetProps>("GraphList");
+		if (graph.Properties["livePoses"] !== membership) graph.SetProp("livePoses", membership);
 	}
 
 	private ClearLiveOverlayInternal(): void {

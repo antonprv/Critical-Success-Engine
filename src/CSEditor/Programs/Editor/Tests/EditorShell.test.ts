@@ -1850,7 +1850,7 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.unstubAllGlobals(); }
 	});
 
-	it("keeps one verified pose overlay across widgets and cancels polling on dispose", async () => {
+	it("keeps verified pose overlays and stable graph membership across motion, cancelling polling on dispose", async () => {
 		const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
 		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
 		const first = await Open(new KeepingBackend({}));
@@ -1876,16 +1876,26 @@ describe("editor shell", () => {
 			expect(host.Properties.poseRequest).toEqual({ id: firstId, expectedSceneId: "moon" });
 			host.Events.Emit("previewPoses", { id: firstId, snapshot: pose });
 			const expected = JSON.stringify({ hideMissing: true, poses: [{ Name: "Lamp", Position: [2, 3, -4], Rotation: [0, 0, 0, 1] }] });
-			expect(overlays()).toEqual([expected, expected, expected]);
+			const membership = JSON.stringify({ hideMissing: true, poses: [{ Name: "Lamp" }] });
+			expect(overlays()).toEqual([expected, expected, membership]);
+			const graph = first.doc.Controller<{ SetProp(key: string, value: string): void }>("GraphList");
+			const publish = vi.spyOn(graph, "SetProp");
+			vi.advanceTimersByTime(50);
+			const moving = { ...pose, entities: [{ ...pose.entities[0]!, pose: [7, 8, 9, 0, 0, 0, 1] }] };
+			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: moving });
+			const moved = JSON.stringify({ hideMissing: true, poses: [{ Name: "Lamp", Position: [7, 9, -8], Rotation: [0, 0, 0, 1] }] });
+			expect(overlays()).toEqual([moved, moved, membership]);
+			expect(publish).not.toHaveBeenCalledWith("livePoses", expect.anything());
+			publish.mockRestore();
 
 			vi.advanceTimersByTime(50);
 			const secondId = host.Properties.poseRequest!.id;
 			expect(secondId).toBeGreaterThan(firstId);
 			host.Events.Emit("previewPoses", { id: firstId, snapshot: { ...pose, sceneId: "wrong" } });
 			expect(host.Properties.poseRequest?.id).toBe(secondId);
-			expect(overlays()).toEqual([expected, expected, expected]);
+			expect(overlays()).toEqual([moved, moved, membership]);
 			host.Events.Emit("previewPoses", { id: secondId, snapshot: null });
-			expect(overlays()).toEqual([expected, expected, expected]);
+			expect(overlays()).toEqual([moved, moved, membership]);
 
 			vi.advanceTimersByTime(50);
 			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { sceneId: "wrong", sceneMismatch: true, entities: [] } });

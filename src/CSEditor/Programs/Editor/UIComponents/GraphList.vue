@@ -10,13 +10,13 @@ interface FEditorGraphNode { Name: string; Parent?: string; }
 
 /** Keeps saved names. A verified list hides entities it omits and lifts a child whose parent is hidden. */
 function ShownNodes(nodes: readonly FEditorGraphNode[], liveText: string): FEditorGraphNode[] {
-	let poses: FLiveViewportPose[] | null = null;
+	let poses: Pick<FLiveViewportPose, "Name">[] | null = null;
 	let hideMissing = false;
 	try {
 		const value = JSON.parse(liveText) as unknown;
-		if (Array.isArray(value)) poses = value as FLiveViewportPose[];
+		if (Array.isArray(value)) poses = value as Pick<FLiveViewportPose, "Name">[];
 		else if (value && typeof value === "object" && Array.isArray((value as { poses?: unknown }).poses)) {
-			const body = value as { poses: FLiveViewportPose[]; hideMissing?: unknown };
+			const body = value as { poses: Pick<FLiveViewportPose, "Name">[]; hideMissing?: unknown };
 			poses = body.poses;
 			hideMissing = body.hideMissing === true;
 		}

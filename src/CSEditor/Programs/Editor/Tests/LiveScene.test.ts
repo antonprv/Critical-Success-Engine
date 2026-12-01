@@ -242,7 +242,7 @@ describe("live scene poses", () => {
 				{ Name: "Box", Position: [0, 1, 0], Rotation: [0, 0, 0, 1] },
 			] });
 			sameMap();
-			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(JSON.parse(graph.Properties["livePoses"] ?? "[]")).toEqual({ hideMissing: true, poses: [{ Name: "Lamp" }, { Name: "Box" }] });
 			await flushPromises();
 			expect(ListedNames()).toEqual(["Lamp", "Box"]);
 			const heldMarks = viewport.Properties["marks"];
@@ -271,7 +271,7 @@ describe("live scene poses", () => {
 				entities: [{ sourceIndex: 1, localEntityId: "box", pose: [5, 6, 7, 0, 0, 0, 1] }],
 			});
 			expect(live()).toEqual({ hideMissing: true, poses: [{ Name: "Box", Position: [5, 7, -6], Rotation: [0, 0, 0, 1] }] });
-			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(JSON.parse(graph.Properties["livePoses"] ?? "[]")).toEqual({ hideMissing: true, poses: [{ Name: "Box" }] });
 			expect(JSON.parse(graph.Properties["names"] ?? "[]")).toEqual(["Lamp", "Box"]);
 			await flushPromises();
 			expect(ListedNames()).toEqual(["Box"]);
@@ -340,7 +340,7 @@ describe("live scene poses", () => {
 				{ Name: "Hints", Position: [0, 0, 0], Rotation: [0, 0, 0, 1] },
 			] });
 			expect(map.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
-			expect(graph.Properties["livePoses"]).toBe(viewport.Properties["livePoses"]);
+			expect(JSON.parse(graph.Properties["livePoses"] ?? "[]")).toEqual({ hideMissing: true, poses: ["Ground", "Ball", "Camera", "Hints"].map(Name => ({ Name })) });
 			await flushPromises();
 			expect(ListedNames()).toEqual(["Ground", "Ball", "Camera", "Hints"]);
 			graph.Events.Emit("reparent", JSON.stringify({ Name: "Ball", Parent: "Ground" }));

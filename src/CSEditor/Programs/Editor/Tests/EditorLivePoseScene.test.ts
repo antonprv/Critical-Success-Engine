@@ -1,7 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as MapDocument from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 import { EditorLivePoseScene } from "../Source/EditorLivePoseScene";
 
 it("uses the canonical live pose scene constructor", async () => {
@@ -23,6 +24,29 @@ it("matches only the captured scene until reset", () => {
 	expect(scene.Match(null, next)).toBeUndefined();
 	scene.Reset();
 	expect(scene.Match({ ...snapshot, sceneId: "second" }, next)).toEqual([]);
+});
+
+it("validates an unchanged authored document only once and invalidates on change and reset", () => {
+	const scene = new EditorLivePoseScene();
+	const text = JSON.stringify({ version: 1, id: "arena", name: "Arena", description: "", entities: [] });
+	const snapshot = { sceneId: "arena", entities: [] };
+	const parse = vi.spyOn(MapDocument, "ReadMapDocument");
+	try {
+		scene.Remember(text);
+		expect(scene.Match(snapshot, text)).toEqual([]);
+		expect(scene.Match(snapshot, text)).toEqual([]);
+		expect(parse).toHaveBeenCalledTimes(1);
+		const different = text.replace('"arena"', '"other"');
+		expect(scene.Match(snapshot, different)).toBeNull();
+		expect(scene.Match(snapshot, different)).toBeNull();
+		expect(parse).toHaveBeenCalledTimes(2);
+		expect(scene.Match(snapshot, "{")).toBeNull();
+		expect(scene.Match(snapshot, "{")).toBeNull();
+		expect(parse).toHaveBeenCalledTimes(3);
+		scene.Reset();
+		expect(scene.Match(snapshot, text)).toEqual([]);
+		expect(parse).toHaveBeenCalledTimes(4);
+	} finally { parse.mockRestore(); }
 });
 
 it("matches authored map poses by their saved entity IDs", () => {
