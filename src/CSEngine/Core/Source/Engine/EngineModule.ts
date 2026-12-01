@@ -85,17 +85,38 @@ export default class EngineModule extends Module {
 
 	public override StartupModule(): void {
 		for ( const [name, component] of Object.entries( {
-			CameraComponent: CCameraComponent,
-			CMaterial,
-			FixedCamera: CFixedCamera,
-			Follower: CFollower,
-			HudText: CHudText,
-			Light: CLight,
-			MeshRenderer: CMeshRenderer,
-			Spinner: CSpinner,
-			StrategyCamera: CStrategyCamera,
-		} ) ) {
-			this.Scenes.RegisterMapComponent( name, component );
+			CameraComponent: {
+				Type: CCameraComponent, Icon: "camera_alt", Subsystem: "render",
+			},
+			CMaterial: {
+				Type: CMaterial, Icon: "palette", Subsystem: "render",
+			},
+			FixedCamera: {
+				Type: CFixedCamera, Icon: "videocam", Subsystem: "render",
+			},
+			Follower: {
+				Type: CFollower, Icon: "route", Subsystem: "gameplay",
+			},
+			HudText: {
+				Type: CHudText, Icon: "text_fields", Subsystem: "ui",
+			},
+			Light: {
+				Type: CLight, Icon: "lightbulb", Subsystem: "lighting",
+			},
+			MeshRenderer: {
+				Type: CMeshRenderer, Icon: "view_in_ar", Subsystem: "render",
+			},
+			Spinner: {
+				Type: CSpinner, Icon: "autorenew", Subsystem: "animation",
+			},
+			StrategyCamera: {
+				Type: CStrategyCamera, Icon: "camera_alt", Subsystem: "render",
+			},
+		} as const ) ) {
+			this.Scenes.RegisterMapComponent( name, component.Type, {
+				Icon: component.Icon,
+				Subsystem: component.Subsystem,
+			} );
 		}
 	}
 

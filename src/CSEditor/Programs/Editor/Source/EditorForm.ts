@@ -490,7 +490,7 @@ export class CSEditorForm extends CSProgramForm {
 			Layouts: this.LayoutsInternal(),
 			Panels: Panels.map((Id) => {
 				const panel = this.Widget<CSWindowController>(Id);
-				return { Id, Label: panel.Title, Visible: panel.Visible };
+				return { Id, Label: panel.Title, Visible: panel.Visible && !panel.Closed };
 			}),
 			Plugins: PluginCatalog.map((plugin) => ({ ...plugin, Enabled: this.PluginOn(plugin.Id) })),
 			Themes,
@@ -1781,13 +1781,20 @@ export class CSEditorForm extends CSProgramForm {
 		if (!preset) return;
 		const dock = PlanDockLayout(preset, this._default, Splits, Panels);
 		for (const { Id, Weights } of dock.Splits) this.Widget<CSSplitController>(Id).SetWeights(Weights);
-		for (const { Id, Visible } of dock.Panels) this.Widget<CSWindowController>(Id).SetVisible(Visible);
+		for (const { Id, Visible } of dock.Panels) {
+			const panel = this.Widget<CSWindowController>(Id);
+			if (Visible) panel.Reopen();
+			else panel.SetVisible(false);
+		}
 		this._console = preset.Console;
 		this.SetConsoleVisibleInternal(preset.Console);
 		this._layout = preset.Name;
 		this.Settings.Set("Editor.Layout", preset.Name);
 		this.BuildMenuInternal(this.ThemeIndexInternal());
-		for (const panel of Panels) this.Menu.Find(`panel-${panel}`)!.Checked = this.Widget<CSWindowController>(panel).Visible;
+		for (const panel of Panels) {
+			const window = this.Widget<CSWindowController>(panel);
+			this.Menu.Find(`panel-${panel}`)!.Checked = window.Visible && !window.Closed;
+		}
 		this.StatusInternal(`${preset.Name} applied`);
 	}
 
@@ -1795,7 +1802,10 @@ export class CSEditorForm extends CSProgramForm {
 		return CaptureDockLayout(
 			name,
 			Splits.map((Id) => ({ Id, Weights: this.Widget<CSSplitController>(Id).Weights })),
-			Panels.map((Id) => ({ Id, Visible: this.Widget<CSWindowController>(Id).Visible })),
+			Panels.map((Id) => {
+				const panel = this.Widget<CSWindowController>(Id);
+				return { Id, Visible: panel.Visible && !panel.Closed };
+			}),
 			this._console,
 		);
 	}
@@ -1810,16 +1820,17 @@ export class CSEditorForm extends CSProgramForm {
 
 	private TogglePanelInternal(name: string): void {
 		const window = this.Widget<CSWindowController>(name);
-		if (window.Visible) window.RequestClose();
-		else window.SetVisible(true);
+		if (window.Closed) window.Reopen();
+		else window.SetVisible(!window.Visible);
 		this.SyncPanelInternal(name);
 	}
 
 	private SyncPanelInternal(name: string): void {
 		const window = this.Widget<CSWindowController>(name);
+		const visible = window.Visible && !window.Closed;
 		const item = this.Menu.Find(`panel-${name}`)!;
-		item.Checked = window.Visible;
-		this.StatusInternal(window.Visible ? `${window.Title} shown` : `${window.Title} hidden`);
+		item.Checked = visible;
+		this.StatusInternal(visible ? `${window.Title} shown` : `${window.Title} hidden`);
 	}
 
 	private CodeInternal(): IEditorCodeSurface { return this.Widget<IEditorCodeSurface>("CodeSurface"); }

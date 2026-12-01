@@ -1,14 +1,15 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, getCurrentInstance, h, nextTick, onBeforeUnmount, ref, shallowRef, Teleport, Transition, useId, watch, type Component, type VNode } from "vue";
-import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent } from "@cse/ui";
+import { EnsureQuasar, FindQuasarComponent, LoadQuasarComponent, WinIcon } from "@cse/ui";
+import type { EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 import { ComponentActionLabel } from "../Source/SceneActionLabels";
 import ContentModelDialog from "./ContentModelDialog.vue";
 import type { FInspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
-interface FInspectorComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; }
+interface FInspectorComponentChoice { Name: string; DisplayName?: string; Category: string; Path?: string; Icon?: string; Subsystem?: EComponentSubsystem; }
 
 /** Public Expose fields can be typed. Private fields are text only. Component headers can be removed. */
 const InspectorPane = defineComponent({
@@ -282,15 +283,16 @@ const InspectorPane = defineComponent({
 							: h("span", row.Text),
 				]);
 			};
-			const groups: { key: string; title: string; rows: Row[]; removable?: boolean; }[] = [];
+			const groups: { key: string; title: string; rows: Row[]; removable?: boolean; icon?: string; subsystem?: EComponentSubsystem; }[] = [];
 			const identity: Row[] = [];
 			for (const row of rows) {
 				if (row.Declared.startsWith("Entity.")) { identity.push(row); continue; }
 				if (row.Removable || row.Kind === "component") {
-					groups.push({ key: row.Declared, title: row.Name, rows: [], removable: row.Removable === true });
+					groups.push({ key: row.Declared, title: row.Name, rows: [], removable: row.Removable === true,
+						icon: row.Icon ?? "extension", subsystem: row.Subsystem ?? "custom" });
 					continue;
 				}
-				else if (groups.length === 0) groups.push({ key: "entity-transform", title: "Transform", rows: [] });
+				else if (groups.length === 0) groups.push({ key: "entity-transform", title: "Transform", rows: [], icon: "open_with", subsystem: "transform" });
 				groups.at(-1)?.rows.push(row);
 			}
 			const renderGroup = (group: typeof groups[number]): VNode => {
@@ -316,7 +318,9 @@ const InspectorPane = defineComponent({
 							"aria-expanded": fields.length ? open : undefined, "aria-controls": fields.length ? fieldId : undefined,
 							disabled: !fields.length,
 							onClick: () => { if (open) collapsed.value.add(group.key); else collapsed.value.delete(group.key); },
-						}, [fields.length ? h("span", { class: "editor-inspector__chevron", "aria-hidden": "true" }) : null, group.title]),
+						}, [fields.length ? h("span", { class: "editor-inspector__chevron", "aria-hidden": "true" }) : null,
+							h(WinIcon, { name: group.icon ?? "extension", subsystem: group.subsystem ?? "custom", size: "16px" }),
+							h("span", group.title)]),
 						group.removable ? h("button", {
 							type: "button", class: "editor-inspector__remove-component",
 							title: `Remove ${group.title}`, "aria-label": `Remove ${group.title}`,
@@ -347,7 +351,14 @@ const InspectorPane = defineComponent({
 				)) : null,
 				h("div", { class: ["editor-inspector__component-list", large ? filterSlide.value : ""] }, categories.size ? [...categories].map(([category, choices]) =>
 					h("details", { key: category, open: true }, [h("summary", { class: "editor-inspector__category" }, category), ...choices.map((choice) =>
-						h("button", { type: "button", class: "win-menu__item", key: choice.Name, onClick: () => pick(choice.Name) }, choice.DisplayName ?? choice.Name),
+						h("button", {
+							type: "button", class: "win-menu__item", key: choice.Name,
+							"aria-label": choice.DisplayName ?? choice.Name,
+							onClick: () => pick(choice.Name),
+						}, [
+							h(WinIcon, { name: choice.Icon ?? "extension", subsystem: choice.Subsystem ?? "custom", size: "16px" }),
+							h("span", { class: "editor-inspector__component-label" }, choice.DisplayName ?? choice.Name),
+						]),
 					)]),
 				) : [h("p", "No components found.")]),
 			];
@@ -488,13 +499,14 @@ export default InspectorPane;
 .win-kit--classic .editor-inspector__component-list--next,
 .win-kit--classic .editor-inspector__component-list--prev { animation-name: win-fade-in; }
 .editor-inspector__component-popup .win-textbox, .editor-inspector__component-dialog .win-textbox { width: 100%; box-sizing: border-box; }
-.editor-inspector__component-list { overflow: auto; }
+.editor-inspector__component-list { overflow-x: hidden; overflow-y: auto; }
 .editor-inspector__category { display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 4px 8px; list-style: none; cursor: pointer; user-select: none; border-radius: 4px; }
 .editor-inspector__component-list summary.editor-inspector__category:hover,
 .editor-inspector__component-list summary.editor-inspector__category:focus-visible { background: rgba(255, 255, 255, 0.14); }
 .editor-inspector__category::-webkit-details-marker { display: none; }
 .editor-inspector__category::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.editor-inspector__component-list button { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
+.editor-inspector__component-list button.win-menu__item { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }
+.editor-inspector__component-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-inspector__component-list button:hover, .editor-inspector__component-list button:focus-visible { background: var(--kit-field, var(--light)); }
 .editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-inspector__actions { display: flex; align-items: center; gap: 8px; }

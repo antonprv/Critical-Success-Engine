@@ -23,6 +23,13 @@ it("uses actual registered engine components and module ownership for an empty a
 		const names = () => session.Catalog.map(entry => entry.Name);
 		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));
 		expect(names()).toEqual(expect.arrayContaining(["CMeshRenderer", "CMaterial", "CLight", "CHudText", "CSpinner"]));
+		const presentation = (name: string) => session.Catalog.find(entry => entry.Name === name);
+		expect(session.Catalog.every(entry => typeof entry.Icon === "string" && entry.Icon.length > 0 && typeof entry.Subsystem === "string")).toBe(true);
+		expect(presentation("CMeshRenderer")).toMatchObject({ Icon: "view_in_ar", Subsystem: "render" });
+		expect(presentation("CMaterial")).toMatchObject({ Icon: "palette", Subsystem: "render" });
+		expect(presentation("CLight")).toMatchObject({ Icon: "lightbulb", Subsystem: "lighting" });
+		expect(presentation("CHudText")).toMatchObject({ Icon: "text_fields", Subsystem: "ui" });
+		expect(presentation("CSpinner")).toMatchObject({ Icon: "autorenew", Subsystem: "animation" });
 		expect(names()).not.toContain("CMoverComponent");
 		expect(names()).not.toContain("CStaticBody");
 		expect(names()).not.toContain("CSimpleTriggerArea");
@@ -43,6 +50,13 @@ it("uses actual registered engine components and module ownership for an empty a
 		writeFileSync(join(root, "Source", "Managed.cs"), "public class Managed : CScriptComponent {}");
 		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine", "Physics", "CSharpScripting", "Sdf"]));
 		expect(names()).toEqual(expect.arrayContaining(["CMeshRenderer", "CStaticBody", "CMoverComponent", "CJumpOnSpace", "CSdfBody", "CCustom", "Managed"]));
+		const hasPresentation = session.Catalog.every(entry => typeof entry.Icon === "string"
+			&& entry.Icon.length > 0 && typeof entry.Subsystem === "string");
+		expect(hasPresentation).toBe(true);
+		expect(presentation("CStaticBody")).toMatchObject({ Icon: "crop_square", Subsystem: "physics" });
+		expect(presentation("CSdfBody")).toMatchObject({ Icon: "terrain", Subsystem: "render" });
+		expect(presentation("CCustom")).toMatchObject({ Icon: "extension", Subsystem: "custom" });
+		expect(presentation("Managed")).toMatchObject({ Icon: "extension", Subsystem: "custom" });
 		expect(names()).not.toContain("CSharpComponent");
 		expect(names()).not.toContain("CSimpleTriggerArea");
 		session.SetTypes(ReadTypeBodies(root, Engine, ["Engine"]));

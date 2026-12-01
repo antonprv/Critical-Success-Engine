@@ -22,16 +22,37 @@ export default class PhysicsModule extends Module {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			JumpOnSpace: CJumpOnSpace,
-			KinematicBody: CKinematicBody,
-			MoverComponent: CMoverComponent,
-			PlatformMover: CPlatformMover,
-			RigidBody: CRigidBody,
-			Shooter: CShooter,
-			StaticBody: CStaticBody,
-			TriggerZone: CTriggerZone,
-		} ) ) {
-			Scenes.RegisterMapComponent( name, component );
+			JumpOnSpace: {
+				Type: CJumpOnSpace, Icon: "bolt", Subsystem: "gameplay",
+			},
+			KinematicBody: {
+				Type: CKinematicBody,
+				Icon: "directions_run",
+				Subsystem: "physics",
+			},
+			MoverComponent: {
+				Type: CMoverComponent, Icon: "open_with", Subsystem: "physics",
+			},
+			PlatformMover: {
+				Type: CPlatformMover, Icon: "route", Subsystem: "physics",
+			},
+			RigidBody: {
+				Type: CRigidBody, Icon: "fitness_center", Subsystem: "physics",
+			},
+			Shooter: {
+				Type: CShooter, Icon: "gps_fixed", Subsystem: "gameplay",
+			},
+			StaticBody: {
+				Type: CStaticBody, Icon: "crop_square", Subsystem: "physics",
+			},
+			TriggerZone: {
+				Type: CTriggerZone, Icon: "sensors", Subsystem: "physics",
+			},
+		} as const ) ) {
+			Scenes.RegisterMapComponent( name, component.Type, {
+				Icon: component.Icon,
+				Subsystem: component.Subsystem,
+			} );
 		}
 	}
 

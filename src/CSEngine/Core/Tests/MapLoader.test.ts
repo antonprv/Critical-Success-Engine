@@ -278,8 +278,21 @@ it(
 		const [asset] = Catalog;
 
 		registry.RegisterMap( asset! );
-		registry.RegisterMapComponent( "Marker", CMarker );
-		registry.RegisterMapComponent( "Marker", CMarker );
+		const presentation = { Icon: "place", Subsystem: "gameplay" } as const;
+		registry.RegisterMapComponent( "Marker", CMarker, presentation );
+		registry.RegisterMapComponent( "Marker", CMarker, presentation );
+		expect(
+			registry.GetMapComponentPresentation( "Marker" ),
+		).toEqual( presentation );
+		expect(
+			registry.GetMapComponentPresentation( "Missing" ),
+		).toBeUndefined();
+		expect( () => registry.RegisterMapComponent( "Invalid", COther, {
+			Icon: "not-an-icon", Subsystem: "gameplay",
+		} ) ).toThrow( "Invalid map component presentation" );
+		expect( () => registry.RegisterMapComponent( "MarkerAlias", CMarker, {
+			Icon: "extension", Subsystem: "custom",
+		} ) ).toThrow( "Map component presentation" );
 		registry.Register( MapDocument );
 		const legacy = { ...MapDocument, id: "legacy", name: "Legacy" };
 		registry.Register( legacy );

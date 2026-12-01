@@ -8,6 +8,29 @@ import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session"
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
+it("carries registry presentation into component headers and uses a custom fallback for unknown components", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "component-icons", name: "Component Icons", description: "",
+		entities: [{ localEntityId: "box", name: "Box", components: [
+			{ type: "Mesh Renderer", props: {} },
+			{ type: "Missing", props: {} },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "CMeshRenderer", Language: "ts", MapKey: "MeshRenderer", DisplayName: "Mesh Renderer",
+		Text: "class CMeshRenderer extends Component {}", Icon: "view_in_ar", Subsystem: "render",
+	}]);
+	const rows = session.Rows();
+	expect(rows).toContainEqual(expect.objectContaining({
+		Name: "Mesh Renderer", Declared: "Mesh Renderer", Removable: true, Icon: "view_in_ar", Subsystem: "render",
+	}));
+	expect(rows).toContainEqual(expect.objectContaining({
+		Name: "Missing", Declared: "Missing", Removable: true, Icon: "extension", Subsystem: "custom",
+	}));
+});
+
 it.each(["StaticBody", "Kinematic Body"])("authors collision settings on %s", (type) => {
 	const source = JSON.stringify({
 		version: 1, id: "collision", name: "Collision", description: "",

@@ -53,6 +53,7 @@ export { default as WinCheckBox } from "./Components/WinCheckBox.vue";
 export { default as WinComboBox } from "./Components/WinComboBox.vue";
 export { default as WinDesktop } from "./Components/WinDesktop.vue";
 export { default as WinGroupBox } from "./Components/WinGroupBox.vue";
+export { default as WinIcon } from "./Components/WinIcon.vue";
 export { default as WinListView } from "./Components/WinListView.vue";
 export { default as WinMenuBar } from "./Components/WinMenuBar.vue";
 export { default as WinMessageBox } from "./Components/WinMessageBox.vue";

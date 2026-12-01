@@ -6,6 +6,7 @@ import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orient
 import type { FTextEntity } from "./SceneText";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
+import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
 import {
 	BlenderToLegacyExtents, LegacyToBlenderRotation, LegacyToBlenderVector,
 } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
@@ -20,6 +21,8 @@ export interface FInspectorRow {
 	TransformAction?: "add" | "remove";
 	/** Component header rows can be removed from the entity. */
 	Removable?: boolean;
+	Icon?: string;
+	Subsystem?: EComponentSubsystem;
 	/** An editable list can grow by one copied item. */
 	Append?: boolean;
 	/** One item of an editable list can be removed. */
@@ -34,6 +37,8 @@ export interface FInspectorSource {
 	DisplayName?: string;
 	ScriptAliases?: readonly string[];
 	MapKey?: string;
+	Icon?: string;
+	Subsystem?: EComponentSubsystem;
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
@@ -94,7 +99,9 @@ export function BuildInspectorRows(
 		const known = types.get(component.Type) ?? types.get(className);
 		const defaultName = DefaultComponentDisplayName(className);
 		const label = entity.bMapEntity ? known?.DisplayName ?? defaultName : component.Type;
-		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true });
+		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true,
+			Icon: known?.Icon ?? DefaultComponentPresentation.Icon,
+			Subsystem: known?.Subsystem ?? DefaultComponentPresentation.Subsystem });
 		if (entity.bMapEntity && IsCollisionBody(component)) {
 			const convex = component.Props.CollisionMode === "Convex";
 			rows.push({

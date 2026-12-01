@@ -18,9 +18,14 @@ export default class CSharpScriptingModule extends Module {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			CSharpComponent,
-		} ) ) {
-			Scenes.RegisterMapComponent( name, component );
+			CSharpComponent: {
+				Type: CSharpComponent, Icon: "code", Subsystem: "custom",
+			},
+		} as const ) ) {
+			Scenes.RegisterMapComponent( name, component.Type, {
+				Icon: component.Icon,
+				Subsystem: component.Subsystem,
+			} );
 		}
 	}
 

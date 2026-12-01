@@ -19,9 +19,13 @@ export default class SdfModule extends Module {
 			.GetModuleChecked<EngineModule>( "Engine" );
 
 		for ( const [name, component] of Object.entries( {
-			SdfBody: CSdfBody, SdfWorm: CSdfWorm,
-		} ) ) {
-			Scenes.RegisterMapComponent( name, component );
+			SdfBody: { Type: CSdfBody, Icon: "terrain", Subsystem: "render" },
+			SdfWorm: { Type: CSdfWorm, Icon: "gesture", Subsystem: "gameplay" },
+		} as const ) ) {
+			Scenes.RegisterMapComponent( name, component.Type, {
+				Icon: component.Icon,
+				Subsystem: component.Subsystem,
+			} );
 		}
 	}
 

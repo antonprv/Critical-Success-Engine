@@ -3,6 +3,7 @@
 
 import type { FTextComponent, FTextEntity } from "./SceneText";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
+import type { EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
 
 export interface FSceneComponentKind {
 	Name: string;
@@ -12,6 +13,8 @@ export interface FSceneComponentKind {
 	bOwnsPhysicsBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	MapKey?: string;
+	Icon?: string;
+	Subsystem?: EComponentSubsystem;
 }
 
 export function ComponentExportAliases(source: string): [string, string][] {

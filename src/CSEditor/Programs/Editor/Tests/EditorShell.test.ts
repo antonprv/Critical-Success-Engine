@@ -3267,4 +3267,33 @@ describe("editor shell", () => {
 		} finally { first.unmount(); }
 	});
 
+	it("toggles docked Inspector visibility and restores it from a saved layout", async () => {
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const panel = first.doc.Controller<WindowController>("InspectorWindow");
+			const menu = first.doc.Controller<MenuController>("Menu");
+			expect(panel.Visible).toBe(true);
+			expect(panel.Closed).toBe(false);
+
+			const requestClose = vi.spyOn(panel, "RequestClose");
+			Click(first.doc, "panel-InspectorWindow");
+			expect(requestClose).not.toHaveBeenCalled();
+			expect(panel.Visible).toBe(false);
+			expect(panel.Closed).toBe(false);
+			expect(menu.Find("panel-InspectorWindow")!.Checked).toBe(false);
+
+			first.form.SaveLayout();
+			Click(first.doc, "panel-InspectorWindow");
+			expect(panel.Visible).toBe(true);
+			expect(menu.Find("panel-InspectorWindow")!.Checked).toBe(true);
+
+			first.form.ApplyLayout("Layout 1");
+			expect(panel.Visible).toBe(false);
+			expect(menu.Find("panel-InspectorWindow")!.Checked).toBe(false);
+			first.form.ApplyLayout("Default");
+			expect(panel.Visible).toBe(true);
+			expect(menu.Find("panel-InspectorWindow")!.Checked).toBe(true);
+		} finally { first.unmount(); }
+	});
+
 });

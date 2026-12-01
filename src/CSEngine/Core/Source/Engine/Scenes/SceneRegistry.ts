@@ -4,6 +4,10 @@
 import type { FSceneManifest } from "../Core/EntityManifest";
 import type { TComponentConstructor } from "../Core/Component";
 import { GetComponentDisplayName } from "../Core/ComponentNames";
+import {
+	IsComponentPresentation,
+	type FComponentPresentation,
+} from "../Core/ComponentPresentation";
 import type { FMapAsset } from "./CSMapLoader";
 import type { FMapDocument } from "./MapDocument";
 
@@ -20,13 +24,20 @@ export class CSSceneRegistry {
 
 	private readonly _mapComponents = new Map<string, TComponentConstructor>();
 
+	private readonly _mapComponentPresentations = new Map<
+		TComponentConstructor,
+		FComponentPresentation
+	>();
+
 	/** Standalone registries can opt into synthetic scene fixtures. */
 	public constructor( private readonly bAuthoredOnly = false ) {
 	}
 
 	public Register( scene: FSceneManifest ): this {
 		if ( this.bAuthoredOnly ) {
-			throw new Error( "Only authored maps can be loaded by the engine." );
+			throw new Error(
+				"Only authored maps can be loaded by the engine.",
+			);
 		}
 		if ( this._scenes.has( scene.id ) ) {
 			throw new Error( `Scene "${ scene.id }" is already registered.` );
@@ -56,7 +67,27 @@ export class CSSceneRegistry {
 
 	public RegisterMapComponent(
 		type: string, constructor: TComponentConstructor,
+		presentation?: FComponentPresentation,
 	): void {
+		if ( presentation && !IsComponentPresentation( presentation ) ) {
+			throw new Error(
+				`Invalid map component presentation for "${ type }".`,
+			);
+		}
+		const previousPresentation = this._mapComponentPresentations.get(
+			constructor,
+		);
+
+		if ( presentation && previousPresentation
+			&& ( previousPresentation.Icon !== presentation.Icon
+				|| previousPresentation.Subsystem
+					!== presentation.Subsystem ) ) {
+			throw new Error(
+				`Map component presentation for "${ type }" is already `
+					+ "registered.",
+			);
+		}
+
 		const displayName = GetComponentDisplayName( type, constructor );
 
 		for ( const key of [type, displayName] ) {
@@ -70,6 +101,21 @@ export class CSSceneRegistry {
 		}
 		this._mapComponents.set( type, constructor );
 		this._mapComponents.set( displayName, constructor );
+		if ( presentation ) {
+			this._mapComponentPresentations.set(
+				constructor,
+				Object.freeze( { ...presentation } ),
+			);
+		}
+	}
+
+	public GetMapComponentPresentation( type: string ): FComponentPresentation
+		| undefined {
+		const constructor = this._mapComponents.get( type );
+
+		return constructor
+			? this._mapComponentPresentations.get( constructor )
+			: undefined;
 	}
 
 	public GetMap( id: string ): FMapAsset | undefined {

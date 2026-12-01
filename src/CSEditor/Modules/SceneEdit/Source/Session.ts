@@ -14,6 +14,7 @@ import type { FViewportMark } from "./EditorViewport";
 import type { FPreviewEdit } from "./PreviewGizmo";
 import { BuildInspectorRows, type FInspectorRow, type FInspectorSource } from "./InspectorRows";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
+import { DefaultComponentPresentation } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
 import { ApplyHistoryStep, CSSceneHistory, type FSceneHistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
 import { CollisionRemovalConflict } from "./CollisionAuthoring";
@@ -151,6 +152,8 @@ this._clipboard = new CSSceneClipboard(
 					return {
 						...kind,
 						...(source?.DisplayName ? { DisplayName: source.DisplayName } : {}),
+						Icon: source?.Icon ?? DefaultComponentPresentation.Icon,
+						Subsystem: source?.Subsystem ?? DefaultComponentPresentation.Subsystem,
 						...(kind.Language === "ts" && source?.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 						...(kind.Language === "ts" && source?.bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
 						...(kind.Language === "ts" && source?.RenderOwnership ? { RenderOwnership: source.RenderOwnership } : {}),

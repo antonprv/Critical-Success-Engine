@@ -6,11 +6,15 @@ import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { EngineModuleEntries } from "../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
 import { DefaultComponentDisplayName } from "../../../CSEngine/Core/Source/Engine/Core/ComponentNames.ts";
+import {
+	ComponentSubsystems, DefaultComponentPresentation,
+	type EComponentSubsystem, type FComponentPresentation,
+} from "../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation.ts";
 import { TypeBodies, type FProjectTypeBody } from "./ProjectServe.ts";
 import { ModuleOfFile } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { ComponentExportAliases } from "../../Modules/SceneEdit/Source/Components.ts";
 
-interface FRegisteredComponent {
+interface FRegisteredComponent extends FComponentPresentation {
 	Name: string;
 	Key: string;
 	File: string;
@@ -32,6 +36,20 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 	}
 	const result: FRegisteredComponent[] = [];
 	const unsupported = (): never => { throw new Error("Unsupported map component registration in " + module.Entry); };
+	const objectLiteral = (expression: ts.Expression | undefined): ts.ObjectLiteralExpression | undefined => {
+		const value = expression && ts.isAsExpression(expression) ? expression.expression : expression;
+		return value && ts.isObjectLiteralExpression(value) ? value : undefined;
+	};
+	const propertyName = (name: ts.PropertyName | undefined): string | undefined =>
+		name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+	const propertyValue = (object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined => {
+		const matches = object.properties.filter((property): property is ts.PropertyAssignment =>
+			ts.isPropertyAssignment(property) && propertyName(property.name) === name);
+		return matches.length === 1 ? matches[0]!.initializer : undefined;
+	};
+	const isRegistrationField = (expression: ts.Expression | undefined, registrationName: string, field: string): boolean =>
+		!!expression && ts.isPropertyAccessExpression(expression)
+		&& expression.expression.getText(source) === registrationName && expression.name.text === field;
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
 			&& node.expression.name.text === "RegisterMapComponent") {
@@ -41,20 +59,36 @@ function ReadRegistrationsInternal(module: { Name: string; Entry: string }): FRe
 			const declaration = loop.initializer.declarations[0];
 			const names = declaration?.name;
 			const call = loop.expression;
-			if (!names || !ts.isArrayBindingPattern(names) || names.elements.length !== 2
-				|| !ts.isCallExpression(call) || call.expression.getText(source) !== "Object.entries"
-				|| call.arguments.length !== 1 || !ts.isObjectLiteralExpression(call.arguments[0]!)) return unsupported();
-			const [key, component] = names.elements;
-			if (!key || !component || !ts.isBindingElement(key) || !ts.isBindingElement(component)
-				|| node.arguments.length !== 2 || node.arguments[0]?.getText(source) !== key.name.getText(source)
-				|| node.arguments[1]?.getText(source) !== component.name.getText(source)) return unsupported();
-			for (const property of call.arguments[0].properties) {
-				if (!ts.isShorthandPropertyAssignment(property) && !ts.isPropertyAssignment(property)) return unsupported();
-				const value = ts.isShorthandPropertyAssignment(property) ? property.name : property.initializer;
-				if (!ts.isIdentifier(value) || (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name))) return unsupported();
-				const imported = imports.get(value.text);
+			const registrations = ts.isCallExpression(call) && call.expression.getText(source) === "Object.entries"
+				&& call.arguments.length === 1 ? objectLiteral(call.arguments[0]) : undefined;
+			if (!names || !ts.isArrayBindingPattern(names) || names.elements.length !== 2 || !registrations) return unsupported();
+			const [key, registration] = names.elements;
+			if (!key || !registration || !ts.isBindingElement(key) || !ts.isBindingElement(registration)
+				|| !ts.isIdentifier(key.name) || !ts.isIdentifier(registration.name)
+				|| node.arguments.length !== 3 || node.arguments[0]?.getText(source) !== key.name.text
+				|| !isRegistrationField(node.arguments[1], registration.name.text, "Type")) return unsupported();
+			const presentation = objectLiteral(node.arguments[2]);
+			if (!presentation || presentation.properties.length !== 2
+				|| !isRegistrationField(propertyValue(presentation, "Icon"), registration.name.text, "Icon")
+				|| !isRegistrationField(propertyValue(presentation, "Subsystem"), registration.name.text, "Subsystem")) return unsupported();
+			for (const property of registrations.properties) {
+				if (!ts.isPropertyAssignment(property)) return unsupported();
+				const keyName = propertyName(property.name);
+				const entry = objectLiteral(property.initializer);
+				if (!keyName || !entry || entry.properties.length !== 3) return unsupported();
+				const type = propertyValue(entry, "Type");
+				const icon = propertyValue(entry, "Icon");
+				const subsystem = propertyValue(entry, "Subsystem");
+				if (!type || !ts.isIdentifier(type) || !icon || !ts.isStringLiteral(icon)
+					|| !subsystem || !ts.isStringLiteral(subsystem)
+					|| !/^[a-z0-9_]+$/.test(icon.text)
+					|| !ComponentSubsystems.includes(subsystem.text as EComponentSubsystem)) return unsupported();
+				const imported = imports.get(type.text);
 				if (!imported) return unsupported();
-				result.push({ ...imported, Key: property.name.text, Module: module.Name });
+				result.push({
+					...imported, Key: keyName, Module: module.Name,
+					Icon: icon.text, Subsystem: subsystem.text as EComponentSubsystem,
+				});
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -256,6 +290,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 							.exec(entry.Text)?.[1]?.split(/\s+/).includes("public") === true;
 						const metadata: FProjectTypeBody = {
 							...entry, Category: "Project", Path: path,
+							Icon: DefaultComponentPresentation.Icon, Subsystem: DefaultComponentPresentation.Subsystem,
 							...(!managedPublic || language === "csharp" && !HasManagedConstructorInternal(entry) ? { Selectable: false } : {}),
 							...(language === "csharp" && !modules.includes("CSharpScripting") ? { Selectable: false, UnavailableModule: "CSharpScripting" } : {}),
 						};
@@ -280,6 +315,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 			const selectable = modules.includes(registration.Module) && registration.Key !== "CSharpComponent";
 			const metadata: FProjectTypeBody = {
 				...entry, Category: registration.Module, MapKey: registration.Key,
+				Icon: registration.Icon, Subsystem: registration.Subsystem,
 				DisplayName: entry.DisplayName ?? DefaultComponentDisplayName(registration.Key), Selectable: selectable,
 				...(!modules.includes(registration.Module) ? { UnavailableModule: registration.Module } : {}),
 			};

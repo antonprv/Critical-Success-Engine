@@ -22,6 +22,40 @@ it("names the inspector add command in plain words", () => {
 	pane.unmount();
 });
 
+it("renders registry icons in component headers and Add Component choices", async () => {
+	const pane = mount(InspectorPane, { props: {
+		rows: JSON.stringify([{
+			Name: "Mesh Renderer", Declared: "Mesh Renderer", Editable: false, Text: "comp", Removable: true,
+			Icon: "view_in_ar", Subsystem: "render",
+		}]),
+		catalog: JSON.stringify([{
+			Name: "CMeshRenderer", DisplayName: "Mesh Renderer", Category: "Engine",
+			Icon: "view_in_ar", Subsystem: "render",
+		}]),
+	} });
+	try {
+		const headerIcon = pane.get(".editor-inspector__group .win-icon");
+		expect(headerIcon.attributes("data-icon")).toBe("view_in_ar");
+		expect(headerIcon.attributes("data-subsystem")).toBe("render");
+		await pane.get(".editor-inspector__add-button").trigger("click");
+		const choice = root.querySelector<HTMLButtonElement>(".editor-inspector__component-popup button");
+		expect(choice?.querySelector(".win-icon")?.getAttribute("data-icon")).toBe("view_in_ar");
+		expect(choice?.querySelector(".editor-inspector__component-label")?.textContent).toBe("Mesh Renderer");
+		expect(choice?.textContent).toContain("Mesh Renderer");
+	} finally { pane.unmount(); }
+});
+
+it("uses the neutral transform icon for the Transform group", () => {
+	const pane = mount(InspectorPane, { props: {
+		rows: JSON.stringify([{ Name: "Position.x", Declared: "Transform.Position/0", Editable: true, Text: "0" }]),
+	} });
+	try {
+		const icon = pane.get(".editor-inspector__group .win-icon");
+		expect(icon.attributes("data-icon")).toBe("open_with");
+		expect(icon.attributes("data-subsystem")).toBe("transform");
+	} finally { pane.unmount(); }
+});
+
 it("renders map Scale in the same XYZ vector layout as Position and Rotation", () => {
 	const source = JSON.stringify({
 		version: 1, id: "vectors", name: "Vectors", description: "", coordinateVersion: 2,
@@ -104,9 +138,10 @@ it("keeps entity creation out of Inspector while allowing component additions", 
 			.toEqual(["Add Component…", "Reset transform"]);
 		await pane.get(".editor-inspector__add-button").trigger("click");
 		const choice = [...root.querySelectorAll<HTMLButtonElement>(".editor-inspector__component-popup button")]
-			.find(button => button.textContent === "Material")!;
+			.find(button => button.getAttribute("aria-label") === "Material");
 		expect(choice).toBeDefined();
-		choice.click();
+		expect(choice?.querySelector(".win-icon")?.getAttribute("aria-hidden")).toBe("true");
+		choice!.click();
 		expect(pane.emitted("add")).toEqual([["CMaterial"]]);
 		expect(pane.emitted("sceneCommand")).toBeUndefined();
 	} finally { pane.unmount(); }
