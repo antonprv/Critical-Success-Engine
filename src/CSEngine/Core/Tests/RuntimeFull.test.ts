@@ -621,6 +621,38 @@ describe( "SceneManager - the corners", () => {
 		expect( ( Scenes.CaptureAuthoredPoses( "a", true, "" ) as { membershipRevision?: string } )?.membershipRevision ).not.toBe( revision );
 	} );
 
+	it( "truncates cached membership when a trailing authored entity is destroyed", async () => {
+		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
+			Ent( "First", [], { localEntityId: "first" } ),
+			Ent( "Last", [], { localEntityId: "last" } ),
+		] ) ) );
+		const { Scenes, World } = harness.runtime.Context;
+
+		await harness.BootToScene();
+		const initial = Scenes.CaptureAuthoredPoses( "a", true, "" );
+		const revision = ( initial as { membershipRevision?: string } )?.membershipRevision;
+
+		expect( initial ).toMatchObject( {
+			sceneId: "a", membershipOnly: true,
+			entities: [
+				{ sourceIndex: 0, localEntityId: "first" },
+				{ sourceIndex: 1, localEntityId: "last" },
+			],
+		} );
+		expect( revision ).toEqual( expect.any( String ) );
+
+		World.FindByName( "Last" )!.Destroy();
+		const changed = Scenes.CaptureAuthoredPoses( "a", true, revision );
+
+		expect( changed ).toEqual( {
+			sceneId: "a", membershipOnly: true,
+			membershipRevision: expect.any( String ),
+			entities: [{ sourceIndex: 0, localEntityId: "first" }],
+		} );
+		expect( ( changed as { membershipRevision?: string } )?.membershipRevision )
+			.not.toBe( revision );
+	} );
+
 	it( "loads a Blender scene with matching world gravity, visual box, and collider", async () => {
 		const entity = Ent( "Platform", [
 			Comp( MeshRenderer, { Mesh: Meshes.Box( 2, 4, 1 ) } ),

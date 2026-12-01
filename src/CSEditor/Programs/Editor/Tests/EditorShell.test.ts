@@ -1922,7 +1922,16 @@ describe("editor shell", () => {
 			expect(overlays()).toEqual([expected, expected, membership]);
 
 			vi.advanceTimersByTime(50);
-			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { sceneId: "wrong", sceneMismatch: true, entities: [] } });
+			const restoreId = host.Properties.poseRequest!.id;
+			host.Events.Emit("previewPoses", { id: restoreId, snapshot: pose });
+			expect(overlays()).toEqual([expected, expected, membership]);
+			vi.advanceTimersByTime(50);
+			const invalidMembershipId = host.Properties.poseRequest!.id;
+			host.Events.Emit("previewPoses", { id: invalidMembershipId, snapshot: { sceneId: "wrong", membershipOnly: true, entities: [] } });
+			expect(overlays()).toEqual(["[]", "[]", "[]"]);
+			vi.advanceTimersByTime(50);
+			const mismatchId = host.Properties.poseRequest!.id;
+			host.Events.Emit("previewPoses", { id: mismatchId, snapshot: { sceneId: "wrong", sceneMismatch: true, entities: [] } });
 			expect(overlays()).toEqual(["[]", "[]", "[]"]);
 			first.doc.Dispose();
 			vi.advanceTimersByTime(50);

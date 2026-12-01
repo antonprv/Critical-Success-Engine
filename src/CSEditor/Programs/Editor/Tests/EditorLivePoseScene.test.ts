@@ -54,6 +54,8 @@ it("validates identity-only snapshots without fabricating transforms", () => {
 	const text = JSON.stringify({ version: 1, id: "arena", name: "Arena", description: "", entities: [{ localEntityId: "lamp", name: "Lamp", components: [] }] });
 	const snapshot = { sceneId: "arena", membershipOnly: true, entities: [{ sourceIndex: 0, localEntityId: "lamp" }] };
 	expect(scene.MatchMembership(snapshot, text)).toEqual([{ Name: "Lamp" }]);
+	expect(scene.MatchMembership(snapshot, undefined)).toBeNull();
+	expect(scene.MatchMembership(snapshot, text)).toEqual([{ Name: "Lamp" }]);
 	expect(scene.Match(snapshot, text)).toBeNull();
 	expect(scene.MatchMembership({ ...snapshot, entities: [] }, text)).toEqual([]);
 	expect(scene.MatchMembership({ ...snapshot, entities: [{ sourceIndex: 0, localEntityId: "other" }] }, text)).toBeNull();
