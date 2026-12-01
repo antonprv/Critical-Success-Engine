@@ -202,8 +202,8 @@ export function CopyPhysicsWasm(
 
 /**
  * Makes the prebuilt physics runtimes available at /physics-wasm/_framework/
- * and /physics-wasm-nosimd/_framework/. Dev serves the engine's Debug outputs;
- * build copies the matching Debug or Release outputs into the site. Physics
+ * and /physics-wasm-nosimd/_framework/. Dev Preview serves optimized Release;
+ * build copies the requested Debug or Release outputs into the site. Physics
  * runtimes are compiled by the engine build pipeline, never by Vite startup.
  */
 export function PhysicsWasmPlugin(

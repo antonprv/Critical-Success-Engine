@@ -37,8 +37,9 @@ export const SourceWatchIgnored = [
 	"**/test-results/**", "**/playwright-report/**", "**/coverage/**",
 ];
 
-// The prebuilt engine Physics runtimes live in Binaries outside Core. Dev
-// serves Debug; Test/Prod copy Release. Vite never compiles engine Physics
+// The prebuilt engine Physics runtimes live in Binaries outside Core.
+// Dev Preview serves optimized Release; explicit Dev builds copy Debug.
+// Test/Prod copy Release. Vite never compiles engine Physics
 // (PHYSICS_WASM_DIR and PHYSICS_WASM_NOSIMD_DIR override the artifact paths).
 /**
  * The project the engine builds when CSE_PROJECT names none: Games Sample, the
@@ -222,7 +223,8 @@ export default defineConfig( ( { mode, command } ) => {
 	// development: a Dev build; test: a Test build (hardened, with the
 	// console); anything else: Prod (BuildModes.ts)
 	const configuration = command === "serve" ? "Dev" : ConfigurationOf( mode );
-	const managed = configuration === "Dev" ? "Debug" : "Release";
+	const physicsConfiguration = command === "build" && configuration === "Dev"
+		? "Debug" : "Release";
 
 	// Set by the desktop app's Build (a project's own Binaries/Dev or
 	// Binaries/Prod): the output goes there, and with relative URLs, so the
@@ -250,13 +252,13 @@ export default defineConfig( ( { mode, command } ) => {
 				ResolvePhysicsWasmDirectory(
 					RootDirectory,
 					process.env,
-					managed,
+					physicsConfiguration,
 				),
 				ResolvePhysicsWasmNoSimdDirectory(
-					RootDirectory, process.env, managed,
+					RootDirectory, process.env, physicsConfiguration,
 				),
 				ProjectHasModule( ProjectOptions, "Physics", mode ),
-				managed,
+				physicsConfiguration,
 			),
 			// a desktop build: the native physics and its host
 			PhysicsNativePlugin( {

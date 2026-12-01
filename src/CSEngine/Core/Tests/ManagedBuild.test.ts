@@ -204,6 +204,31 @@ describe( "prebuilt Physics runtime selection", () => {
 		},
 	);
 
+	it.each( [ "SIMD", "no-SIMD" ] )(
+		"requires optimized AOT Physics in Dev Preview (%s)",
+		async ( variant ) => {
+			const simd = MakeRuntime( "preview-simd" );
+			const noSimd = MakeRuntime( "preview-no-simd" );
+			vi.stubEnv( "PHYSICS_WASM_DIR", simd );
+			vi.stubEnv( "PHYSICS_WASM_NOSIMD_DIR", noSimd );
+			unlinkSync( join( variant === "SIMD" ? simd : noSimd,
+				"aot-instances.wasm.gz" ) );
+			const { default: factory } = await import( "../vite.config" );
+			const config = ( factory as ( env: unknown ) => UserConfig )(
+				{ mode: "development", command: "serve" },
+			);
+			const physics = ( config.plugins as Plugin[] ).find(
+				( plugin ) => plugin.name === "physics-wasm",
+			)!;
+
+			expect( config.define?.["__DEV__"] ).toBe( "true" );
+			await expect(
+				( physics.buildStart as () => Promise<void> )(),
+			).rejects.toThrow( /aot-instances.wasm.gz/ );
+			expect( spawnSync ).not.toHaveBeenCalled();
+		},
+	);
+
 	it(
 		"keeps the dev server in Dev and serves explicit prebuilt runtimes",
 		async () => {
