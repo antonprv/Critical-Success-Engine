@@ -49,6 +49,21 @@ it("validates an unchanged authored document only once and invalidates on change
 	} finally { parse.mockRestore(); }
 });
 
+it("validates identity-only snapshots without fabricating transforms", () => {
+	const scene = new EditorLivePoseScene();
+	const text = JSON.stringify({ version: 1, id: "arena", name: "Arena", description: "", entities: [{ localEntityId: "lamp", name: "Lamp", components: [] }] });
+	const snapshot = { sceneId: "arena", membershipOnly: true, entities: [{ sourceIndex: 0, localEntityId: "lamp" }] };
+	expect(scene.MatchMembership(snapshot, text)).toEqual([{ Name: "Lamp" }]);
+	expect(scene.Match(snapshot, text)).toBeNull();
+	expect(scene.MatchMembership({ ...snapshot, entities: [] }, text)).toEqual([]);
+	expect(scene.MatchMembership({ ...snapshot, entities: [{ sourceIndex: 0, localEntityId: "other" }] }, text)).toBeNull();
+	expect(scene.MatchMembership({ ...snapshot, entities: [...snapshot.entities, ...snapshot.entities] }, text)).toBeNull();
+	expect(scene.MatchMembership({ ...snapshot, sceneId: "other" }, text)).toBeNull();
+	expect(scene.MatchMembership({ ...snapshot, sceneMismatch: true }, text)).toBeNull();
+	expect(scene.MatchMembership(snapshot, text.replace('"arena"', '"other"'))).toBeNull();
+	expect(scene.MatchMembership(null, text)).toBeUndefined();
+});
+
 it("matches authored map poses by their saved entity IDs", () => {
 	const scene = new EditorLivePoseScene();
 	const text = JSON.stringify({

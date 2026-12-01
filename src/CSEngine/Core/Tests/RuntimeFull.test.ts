@@ -528,6 +528,19 @@ describe( "SceneManager - the corners", () => {
 		} finally {
 			lookup.mockRestore();
 		}
+		const transform = vi.spyOn( World.FindByName( "Second" )!, "Transform", "get" );
+
+		try {
+			expect( Scenes.CaptureAuthoredPoses( "a", true ) ).toEqual( {
+				sceneId: "a", membershipOnly: true, entities: [
+					{ sourceIndex: 0 },
+					{ sourceIndex: 1, localEntityId: "actor" },
+				],
+			} );
+			expect( transform ).not.toHaveBeenCalled();
+		} finally {
+			transform.mockRestore();
+		}
 		const first = Scenes.CaptureAuthoredPoses();
 		expect( Scenes.CaptureAuthoredPoses( "a" ) ).toEqual( first );
 		expect( first ).toEqual( {
@@ -546,6 +559,10 @@ describe( "SceneManager - the corners", () => {
 				pose: [6, 7, 8, 0, 0, 0, 1] },
 		] );
 		expect( first?.entities[1]?.pose ).toEqual( [0, 0, 0, 0, 0, 0, 1] );
+		expect( Scenes.CaptureAuthoredPoses( "a", true ) ).toEqual( {
+			sceneId: "a", membershipOnly: true,
+			entities: [{ sourceIndex: 1, localEntityId: "actor" }],
+		} );
 
 		const reply = { postMessage: vi.fn(), close: vi.fn() };
 		const request = {

@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-export type FPreviewPoseRequest = { id: number; expectedSceneId?: string; };
+export type FPreviewPoseRequest = { id: number; expectedSceneId?: string; membershipOnly?: true; };
 
 /** Schedules one live pose request at a time and rejects stale replies. */
 export class CSEditorLivePoseRequests {

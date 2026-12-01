@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { MatchLivePoses, ReadLiveSnapshot, type FLiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
+import { MatchLiveMembership, MatchLivePoses, ReadLiveMembership, ReadLiveSnapshot, type FLiveSceneEntity } from "../../../Modules/SceneEdit/Source/LivePoses";
 import { ReadMapDocument, type FMapDocument } from "../../../../CSEngine/Core/Source/Engine/Scenes/MapDocument";
 
 function ReadScene(text: string): FMapDocument | null {
@@ -42,6 +42,18 @@ export class CSEditorLivePoseScene {
 		const scene = this._scene;
 		return parsed && scene && currentId === scene.Id
 			? MatchLivePoses(parsed, scene.Id, scene.Order)
+			: null;
+	}
+
+	/** Identity-only replies never replace the last verified transform overlay. */
+	public MatchMembership(snapshot: unknown, text: string | undefined): ReturnType<typeof MatchLiveMembership> | undefined {
+		if (snapshot === null) return undefined;
+		this.Remember(text);
+		const currentId = text === undefined ? null : this.ReadSceneInternal(text)?.Id;
+		const parsed = ReadLiveMembership(snapshot);
+		const scene = this._scene;
+		return parsed && scene && currentId === scene.Id
+			? MatchLiveMembership(parsed, scene.Id, scene.Order)
 			: null;
 	}
 

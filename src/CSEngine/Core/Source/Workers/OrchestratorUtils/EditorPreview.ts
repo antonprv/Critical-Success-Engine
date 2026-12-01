@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSGameOrchestrator } from "../Orchestrator";
+import type { FScenePreviewSnapshot } from "../../Engine/Scenes/SceneManager";
 
 /** Return the mouse to the editor before enabling its transport controls. */
 function ReleasePreviewPointer( document: Document ): Promise<void> {
@@ -24,8 +25,9 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
-	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames"
-		| "CaptureAuthoredPoses">,
+	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames"> & {
+		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean ): Promise<FScenePreviewSnapshot | null>;
+	},
 	page: Window = window,
 ): void {
 	const parent = page.parent;
@@ -47,11 +49,12 @@ export function LinkEditorPreview(
 
 		if ( message?.type === "cse-editor-preview-pose-request"
 			&& Number.isSafeInteger( message.id )
-			&& ( message.expectedSceneId === undefined || typeof message.expectedSceneId === "string" ) ) {
+			&& ( message.expectedSceneId === undefined || typeof message.expectedSceneId === "string" )
+			&& ( message.membershipOnly === undefined || message.membershipOnly === true ) ) {
 			if ( !capturing ) {
 				capturing = true;
 				try {
-					const snapshot = await game.CaptureAuthoredPoses( message.expectedSceneId );
+					const snapshot = await game.CaptureAuthoredPoses( message.expectedSceneId, message.membershipOnly );
 
 					parent.postMessage( {
 						type: "cse-editor-preview-poses",

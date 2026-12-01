@@ -26,6 +26,46 @@ export interface FLivePoseSnapshot {
 	entities: readonly FLivePoseSample[];
 }
 
+/** Identity-only snapshot for hierarchy consumers. */
+export interface FLiveMembershipSnapshot {
+	sceneId: string;
+	membershipOnly: true;
+	sceneMismatch?: true;
+	entities: readonly Pick<FLivePoseSample, "sourceIndex" | "localEntityId">[];
+}
+
+export function ReadLiveMembership(value: unknown): FLiveMembershipSnapshot | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const snapshot = value as Partial<FLiveMembershipSnapshot>;
+	return snapshot.membershipOnly === true && typeof snapshot.sceneId === "string" && Array.isArray(snapshot.entities)
+		? snapshot as FLiveMembershipSnapshot : null;
+}
+
+/** Validates the same authored identity and order as a full pose snapshot. */
+export function MatchLiveMembership(
+	snapshot: FLiveMembershipSnapshot | null,
+	sceneId: string,
+	saved: readonly FLiveSceneEntity[],
+): Pick<FLiveViewportPose, "Name">[] | null {
+	if (!snapshot || snapshot.sceneMismatch === true || snapshot.sceneId !== sceneId || sceneId === "") return null;
+	if (!Array.isArray(snapshot.entities) || !Array.isArray(saved)) return null;
+	const members: Pick<FLiveViewportPose, "Name">[] = [];
+	let previous = -1;
+	for (const sample of snapshot.entities) {
+		if (!sample || !Number.isInteger(sample.sourceIndex)) return null;
+		const index = sample.sourceIndex;
+		if (index <= previous || index < 0 || index >= saved.length) return null;
+		previous = index;
+		const entity = saved[index]!;
+		const id = sample.localEntityId;
+		if (typeof id === "string") {
+			if (id !== entity.LocalId) return null;
+		} else if (id !== undefined || entity.LocalId) return null;
+		members.push({ Name: entity.Name });
+	}
+	return members;
+}
+
 /** A verified pose in the viewport's legacy axes. */
 export interface FLiveViewportPose {
 	Name: string;
@@ -71,8 +111,8 @@ export function MatchLivePoses(
 /** Accepts only a snapshot object. Anything else, including a loading reply, is null. */
 export function ReadLiveSnapshot(value: unknown): FLivePoseSnapshot | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-	const snapshot = value as { sceneId?: unknown; entities?: unknown; };
-	if (typeof snapshot.sceneId !== "string" || !Array.isArray(snapshot.entities)) return null;
+	const snapshot = value as { sceneId?: unknown; entities?: unknown; membershipOnly?: unknown; };
+	if (snapshot.membershipOnly !== undefined || typeof snapshot.sceneId !== "string" || !Array.isArray(snapshot.entities)) return null;
 	return snapshot as FLivePoseSnapshot;
 }
 

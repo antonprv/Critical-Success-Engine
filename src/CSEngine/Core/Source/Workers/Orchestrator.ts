@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { CSChannelHub } from "../Engine/Core/Channels";
-import type { FScenePoseSnapshot } from "../Engine/Scenes/SceneManager";
+import type { FScenePoseSnapshot, FScenePreviewSnapshot } from "../Engine/Scenes/SceneManager";
 import type { CSUiStore } from "../Ui/UiStore";
 import type { CSDevConsoleBridge } from "./OrchestratorUtils/DevConsoleBridge";
 import { CSDomInputBridge } from "./OrchestratorUtils/DomInputBridge";
@@ -70,11 +70,13 @@ export class CSGameOrchestrator {
 		this._workers.FramePause.Resume();
 	}
 
-	public CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null> {
+	public CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null>;
+	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined ): Promise<FScenePreviewSnapshot | null>;
+	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false ): Promise<FScenePreviewSnapshot | null> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve ) => {
-			const finish = ( snapshot: FScenePoseSnapshot | null ) => {
+			const finish = ( snapshot: FScenePreviewSnapshot | null ) => {
 				clearTimeout( timer );
 				port1.close();
 				resolve( snapshot );
@@ -83,9 +85,10 @@ export class CSGameOrchestrator {
 			const request: FMainToGameLogicMessage = {
 				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
 				...( expectedSceneId === undefined ? {} : { expectedSceneId } ),
+				...( membershipOnly ? { membershipOnly: true } : {} ),
 			};
 
-			port1.onmessage = ( event: MessageEvent<FScenePoseSnapshot> ) => {
+			port1.onmessage = ( event: MessageEvent<FScenePreviewSnapshot> ) => {
 				finish( event.data );
 			};
 			port1.onmessageerror = () => finish( null );

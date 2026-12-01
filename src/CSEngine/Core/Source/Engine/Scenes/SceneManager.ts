@@ -26,6 +26,19 @@ export interface FScenePoseSnapshot {
 	}[];
 }
 
+/** Authored identity only; no transform reads or coordinate payload. */
+export interface FSceneMembershipSnapshot {
+	sceneId: string;
+	membershipOnly: true;
+	sceneMismatch?: true;
+	entities: {
+		sourceIndex: number;
+		localEntityId: string | undefined;
+	}[];
+}
+
+export type FScenePreviewSnapshot = FScenePoseSnapshot | FSceneMembershipSnapshot;
+
 /**
  * Loads one scene at a time. Unloading cannot race: destroy every entity, have
  * physics and render wipe their worlds and wait for both acks (the ports are
@@ -87,7 +100,9 @@ export class CSSceneManager {
 	}
 
 	/** Detached Blender poses in loaded manifest order. */
-	public CaptureAuthoredPoses( expectedSceneId?: string ): FScenePoseSnapshot | null {
+	public CaptureAuthoredPoses( expectedSceneId?: string ): FScenePoseSnapshot | null;
+	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined ): FScenePreviewSnapshot | null;
+	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false ): FScenePreviewSnapshot | null {
 		const ids = this._authoredEntityIds;
 
 		if ( this._loading || this._currentId === null || !ids ) {
@@ -95,6 +110,21 @@ export class CSSceneManager {
 		}
 		if ( expectedSceneId !== undefined && expectedSceneId !== this._currentId ) {
 			return { sceneId: this._currentId, sceneMismatch: true, entities: [] };
+		}
+		if ( membershipOnly ) {
+			const snapshot: FSceneMembershipSnapshot = {
+				sceneId: this._currentId, membershipOnly: true, entities: [],
+			};
+
+			for ( const [sourceIndex, id] of ids.entries() ) {
+				const entity = this._engine.World.Get( id );
+
+				if ( !entity || entity.IsDestroyed || !entity.HasTransform ) {
+					continue;
+				}
+				snapshot.entities.push( { sourceIndex, localEntityId: entity.LocalEntityId } );
+			}
+			return snapshot;
 		}
 		const snapshot: FScenePoseSnapshot = {
 			sceneId: this._currentId, entities: [],

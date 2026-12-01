@@ -60,7 +60,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 				postMessage( message: FMainToGameLogicMessage ): void;
 			};
 		};
-		CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null>;
+		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean ): Promise<FScenePoseSnapshot | null>;
 	};
 
 	host._workers = {
@@ -71,7 +71,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		},
 	};
 	const Host = GameHost as unknown as DefineComponent<{
-		url: string; poseRequest?: { id: number; expectedSceneId?: string; };
+		url: string; poseRequest?: { id: number; expectedSceneId?: string; membershipOnly?: true; };
 	}>;
 	const view = mount( Host, {
 		attachTo: document.body,
@@ -97,7 +97,7 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		LinkEditorPreview( {
 			PauseFrames: () => Promise.resolve(),
 			ResumeFrames: () => undefined,
-			CaptureAuthoredPoses: ( expectedSceneId?: string ) => host.CaptureAuthoredPoses( expectedSceneId ),
+			CaptureAuthoredPoses: ( expectedSceneId?: string, membershipOnly?: boolean ) => host.CaptureAuthoredPoses( expectedSceneId, membershipOnly ),
 		}, child );
 		expect( view.emitted( "previewReady" ) ).toHaveLength( 1 );
 		await view.setProps( { poseRequest: { id: 4, expectedSceneId: "axes" } } );
@@ -164,6 +164,16 @@ it( "returns a worker snapshot through the preview iframe", async () => {
 		} finally {
 			lookup.mockRestore();
 		}
+		await view.setProps( { poseRequest: { id: 7, expectedSceneId: "axes", membershipOnly: true } } );
+		await vi.waitFor( () => {
+			expect( view.emitted( "previewPoses" ) ).toHaveLength( 4 );
+		} );
+		expect( view.emitted( "previewPoses" )![3]![0] ).toEqual( {
+			id: 7, snapshot: {
+				sceneId: "axes", membershipOnly: true,
+				entities: [{ sourceIndex: 1, localEntityId: "box" }],
+			},
+		} );
 		const secondSnapshot = ReadLiveSnapshot( second.snapshot );
 		expect( MatchLivePoses( secondSnapshot, "axes", saved )
 			?.map( ( pose ) => pose.Name ) ).toEqual( ["Box"] );

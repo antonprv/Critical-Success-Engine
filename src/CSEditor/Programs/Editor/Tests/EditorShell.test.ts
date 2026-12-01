@@ -1897,6 +1897,22 @@ describe("editor shell", () => {
 			host.Events.Emit("previewPoses", { id: secondId, snapshot: null });
 			expect(overlays()).toEqual([moved, moved, membership]);
 
+			first.form.ShowTab("game");
+			vi.advanceTimersByTime(50);
+			const memberId = host.Properties.poseRequest!.id;
+			expect(host.Properties.poseRequest).toEqual({ id: memberId, expectedSceneId: "moon", membershipOnly: true });
+			first.form.ShowTab("scene");
+			host.Events.Emit("previewPoses", { id: memberId, snapshot: { sceneId: "moon", membershipOnly: true, entities: [] } });
+			const empty = JSON.stringify({ hideMissing: true, poses: [] });
+			expect(overlays()).toEqual([moved, moved, empty]);
+			vi.advanceTimersByTime(50);
+			const fullId = host.Properties.poseRequest!.id;
+			expect(host.Properties.poseRequest).toEqual({ id: fullId, expectedSceneId: "moon" });
+			host.Events.Emit("previewPoses", { id: memberId, snapshot: { sceneId: "moon", membershipOnly: true, entities: [] } });
+			expect(host.Properties.poseRequest?.id).toBe(fullId);
+			host.Events.Emit("previewPoses", { id: fullId, snapshot: pose });
+			expect(overlays()).toEqual([expected, expected, membership]);
+
 			vi.advanceTimersByTime(50);
 			host.Events.Emit("previewPoses", { id: host.Properties.poseRequest!.id, snapshot: { sceneId: "wrong", sceneMismatch: true, entities: [] } });
 			expect(overlays()).toEqual(["[]", "[]", "[]"]);

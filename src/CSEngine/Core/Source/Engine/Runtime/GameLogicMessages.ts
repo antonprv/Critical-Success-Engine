@@ -25,7 +25,7 @@ export function DispatchMainMessage(
 	}
 	else if ( message.type === EGameLogicMsg.CaptureAuthoredPoses ) {
 		try {
-			const snapshot = scenes.CaptureAuthoredPoses( message.expectedSceneId );
+			const snapshot = scenes.CaptureAuthoredPoses( message.expectedSceneId, message.membershipOnly );
 
 			message.reply.postMessage( snapshot );
 		} finally {

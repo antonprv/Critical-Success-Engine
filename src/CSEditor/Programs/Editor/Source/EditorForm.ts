@@ -664,8 +664,10 @@ export class CSEditorForm extends CSProgramForm {
 		this._poseRequests.Request(immediate, (request) => {
 			this._liveScene.Remember(this._sceneDocuments.Current?.Text);
 			const expectedSceneId = this._liveScene.ExpectedSceneId;
-			this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", {
+			const host = this.Widget<IEditorWidgetProps>("GameHost");
+			host.SetProp("poseRequest", {
 				...request, ...(expectedSceneId === undefined ? {} : { expectedSceneId }),
+				...(host.Properties["active"] === true ? { membershipOnly: true as const } : {}),
 			});
 		});
 	}
@@ -682,6 +684,14 @@ export class CSEditorForm extends CSProgramForm {
 	 * A missing reply keeps the last verified overlay. A mismatch removes it.
 	 */
 	private AcceptLivePosesInternal(snapshot: unknown): void {
+		if (snapshot && typeof snapshot === "object" && (snapshot as { membershipOnly?: unknown }).membershipOnly === true) {
+			const members = this._liveScene.MatchMembership(snapshot, this._sceneDocuments.Current?.Text);
+			if (members === undefined) return;
+			if (!members) { this.ClearLiveOverlayInternal(); return; }
+			this._liveOverlay = true;
+			this.SetLiveMembershipInternal(JSON.stringify({ hideMissing: true, poses: members }));
+			return;
+		}
 		const matched = this._liveScene.Match(snapshot, this._sceneDocuments.Current?.Text);
 		if (matched === undefined) return;
 		if (!matched) { this.ClearLiveOverlayInternal(); return; }
@@ -694,6 +704,10 @@ export class CSEditorForm extends CSProgramForm {
 	private SetLivePosesInternal(value: string, membership = value): void {
 		this.Widget<IEditorWidgetProps>("ViewportHost").SetProp("livePoses", value);
 		this.Widget<IEditorWidgetProps>("SceneMap").SetProp("livePoses", value);
+		this.SetLiveMembershipInternal(membership);
+	}
+
+	private SetLiveMembershipInternal(membership: string): void {
 		const graph = this.Widget<IEditorWidgetProps>("GraphList");
 		if (graph.Properties["livePoses"] !== membership) graph.SetProp("livePoses", membership);
 	}
