@@ -3,7 +3,7 @@
 
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
-	ToolThemeIndex, ToolThemes,
+	ToolThemeIndex, ToolThemes, GetQuasarServices,
 	EMessageBoxButtons, EMessageBoxResult, ParseLayout, EWinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { FJsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
@@ -48,6 +48,7 @@ import { CSContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
+import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
 import { CSProjectPluginState, type FPluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
@@ -108,6 +109,10 @@ export class CSEditorForm extends CSProgramForm {
 	private readonly _liveScene = new CSEditorLivePoseScene();
 	private _liveOverlay = false;
 	private readonly _projectPreview = new CSEditorProjectPreview();
+	private readonly _compileStatus = new CSEditorCompileStatus(
+		(options) => GetQuasarServices().Notify(options),
+		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
+	);
 	private _console = false;
 	private _consoleWeight = 0.24;
 	private readonly _consoleLines: string[] = [];
@@ -450,6 +455,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	public override OnDisposed(): void {
+		this._compileStatus.SetProject();
 		if (this._consoleScrollFrame !== undefined) cancelAnimationFrame(this._consoleScrollFrame);
 		this._consoleScrollFrame = undefined;
 		this._browserMutationRevision++;
@@ -1515,6 +1521,7 @@ export class CSEditorForm extends CSProgramForm {
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
+		this._compileStatus.SetProject();
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
 		this._sceneDocuments.Switch();
@@ -1654,6 +1661,8 @@ export class CSEditorForm extends CSProgramForm {
 		this._moduleSummary = modules.ModuleSummary;
 		this.SetLightingAvailableInternal(modules.EngineModules?.includes("BakedLighting") ?? false);
 		this._projectPreview.SetProject(projectFile);
+		const compileHost = (window as Window & { cse?: { projects?: IEditorCompileStatusHost; }; }).cse;
+		this._compileStatus.SetProject(projectFile, compileHost?.projects);
 		this.SyncPlayInternal();
 		this._content = [...content];
 		this._source = [...source];
