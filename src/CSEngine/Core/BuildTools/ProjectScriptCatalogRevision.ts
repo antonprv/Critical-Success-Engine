@@ -10,6 +10,8 @@ import type {
  * One transaction stream per persistent dev server. No gameplay is evaluated.
  */
 export class CSProjectScriptCatalogRevision {
+	private readonly _controller = new AbortController();
+
 	private _snapshot: FScriptCatalogSnapshot = {
 		state: "building", revision: 1, completed: 0, successful: 0,
 		error: null, entries: [],
@@ -22,7 +24,9 @@ export class CSProjectScriptCatalogRevision {
 	private _closed = false;
 
 	public constructor(
-		private readonly _build: () => Promise<readonly FScriptCatalogEntry[]>,
+		private readonly _build: ( signal: AbortSignal ) => Promise<
+			readonly FScriptCatalogEntry[]
+		>,
 		private readonly _invalidate: () => void,
 		private readonly _log: ( detail: string ) => void,
 	) {
@@ -73,7 +77,7 @@ export class CSProjectScriptCatalogRevision {
 		const revision = this._snapshot.revision;
 		this._pending = Promise.resolve().then( async () => {
 			try {
-				const entries = await this._build();
+				const entries = await this._build( this._controller.signal );
 
 				if ( this._closed
 					|| revision !== this._snapshot.revision ) {
@@ -133,6 +137,7 @@ export class CSProjectScriptCatalogRevision {
 
 	public Close(): void {
 		this._closed = true;
+		this._controller.abort();
 		this.CancelTimerInternal();
 	}
 }

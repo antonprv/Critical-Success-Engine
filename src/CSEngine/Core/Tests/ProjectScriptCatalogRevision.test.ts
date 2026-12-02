@@ -30,7 +30,9 @@ function Deferred() {
 }
 
 function Fixture() {
-	const build = vi.fn<() => Promise<readonly FScriptCatalogEntry[]>>();
+	const build = vi.fn<
+		( signal: AbortSignal ) => Promise<readonly FScriptCatalogEntry[]>
+	>();
 	const invalidate = vi.fn();
 	const log = vi.fn();
 	const catalog = new CSProjectScriptCatalogRevision(
@@ -183,6 +185,31 @@ it.each( [true, false] )(
 		expect( invalidate ).toHaveBeenCalledTimes( calls );
 		expect( log ).not.toHaveBeenCalled();
 		expect( vi.getTimerCount() ).toBe( 0 );
+	},
+);
+
+it(
+	"aborts an in-flight build when the owning server closes",
+	async () => {
+		const { catalog, build } = Fixture();
+		let signal: AbortSignal | undefined;
+		build.mockImplementationOnce( value => new Promise(
+			( _resolve, reject ) => {
+				signal = value;
+				value.addEventListener(
+					"abort",
+					() => reject( new Error( "aborted" ) ),
+					{ once: true },
+				);
+			},
+		) );
+		const pending = catalog.Current();
+		await vi.advanceTimersByTimeAsync( 0 );
+		expect( signal ).toBeDefined();
+		catalog.Close();
+		expect( signal!.aborted ).toBe( true );
+		await expect( pending ).rejects
+			.toThrow( "Script catalog server closed" );
 	},
 );
 

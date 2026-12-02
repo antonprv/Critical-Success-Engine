@@ -14,7 +14,7 @@ export const ScriptCatalogEndpoint = "/__cse/script-catalog";
 
 export function ConfigureScriptCatalogDev(
 	server: ViteDevServer, scope: FScriptCatalogWatchScope,
-	build: () => Promise<readonly FScriptCatalogEntry[]>,
+	build: ( signal: AbortSignal ) => Promise<readonly FScriptCatalogEntry[]>,
 	virtualId: string,
 ): CSProjectScriptCatalogRevision {
 	const invalidate = (): void => {

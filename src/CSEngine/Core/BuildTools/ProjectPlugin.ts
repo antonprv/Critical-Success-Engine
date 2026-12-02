@@ -29,6 +29,9 @@ import {
 	ScriptCatalogWatchScope,
 } from "./ProjectScriptCatalog.ts";
 import { ConfigureScriptCatalogDev } from "./ProjectScriptCatalogDev.ts";
+import {
+	BuildProjectScriptCatalogInWorker,
+} from "./ProjectScriptCatalogThread.ts";
 import type {
 	CSProjectScriptCatalogRevision,
 } from "./ProjectScriptCatalogRevision.ts";
@@ -454,10 +457,8 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 				scriptCatalog = ConfigureScriptCatalogDev(
 					server,
 					ScriptCatalogWatchScope( project, installed, target ),
-					async () => ProjectScriptCatalog(
-						project,
-						installed,
-						await Rules(),
+					async signal => BuildProjectScriptCatalogInWorker(
+						project, installed, await Rules(), signal,
 					),
 					"\0" + ScriptCatalogVirtualId,
 				);

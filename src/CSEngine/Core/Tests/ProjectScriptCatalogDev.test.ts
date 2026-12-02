@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createServer as createHttpServer } from "node:http";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -232,6 +233,116 @@ it(
 				await fixture.server.close();
 			}
 			rmSync( sandbox,{recursive:true,force:true} );
+		}
+	},
+	120000,
+);
+
+it(
+	"keeps the owned HTTP status readable while the real compiler runs",
+	async () => {
+		const sandbox = mkdtempSync(
+			join( tmpdir(), "cse-catalog-http-status-" ),
+		);
+		let fixture: Awaited<ReturnType<typeof Fixture>> | undefined;
+		let probe: ReturnType<typeof spawn> | undefined;
+
+		try {
+			fixture = await Fixture( sandbox, "Moon" );
+			const initial = await Ready( fixture );
+			await vi.waitFor( () => expect(
+				fixture!.server.watcher.getWatched()[fixture!.source] ?? [],
+			).toContain( "Initial.ts" ), Wait );
+			const url = new URL(
+				Endpoint,
+				fixture.server.resolvedUrls!.local[0]!,
+			);
+			const generated = join( fixture.source, "Generated.ts" );
+			// Write from another process: the test runner hosts Vite, so
+			// synchronous fixture writes here would themselves block the server
+			// event loop.
+			probe = spawn(
+				process.execPath,
+				[
+					"--input-type=module",
+					"-e",
+					[
+						"import { writeFileSync } from 'node:fs';",
+						"const [url, file, base, after] = "
+							+ "process.argv.slice(1);",
+						"const declarations = Array.from({length:5000}, (_, "
+							+ "index) "
+						+ "=>",
+						" 'export class CGenerated' + index + ' extends "
+							+ "CComponent "
+						+ "{ Speed "
+				+ "= ' + index + '; }'",
+						").join('\\n');",
+						"writeFileSync(file, base + declarations);",
+						"console.log('probe-ready');",
+						"const errors = []; let building = false, ready = "
+							+ "false;",
+						"for (let i = 0; i < 300; i++) {",
+						" try {",
+						"  const response = await fetch(url, {signal: "
+				+ "AbortSignal.timeout(2000)});",
+						"  if (!response.ok) throw Error('HTTP ' + "
+						+ "response.status);",
+						"  const status = await response.json();",
+						"  if (status.revision > Number(after)) {",
+						"   if (status.state === 'building') building = true;",
+						"   if (status.state === 'ready') { ready = true; "
+							+ "break; }",
+						"  }",
+						" } catch (error) { errors.push(String(error)); }",
+						" await new Promise(resolve => setTimeout(resolve, "
+							+ "100));",
+						"}",
+						"console.log(JSON.stringify({building, ready, "
+							+ "errors}));",
+					].join( "\n" ),
+					url.href,
+					generated,
+					Base,
+					String( initial.revision ),
+				],
+				{
+					stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+				},
+			);
+			let output = "";
+			const child = probe;
+			const complete = new Promise<number | null>(
+				( resolve, reject ) => {
+					child.on( "error", reject );
+					child.on( "close", resolve );
+				},
+			);
+			child.stdout!.on( "data", chunk => {
+				output += String( chunk );
+			} );
+			child.stderr!.on( "data", chunk => {
+				output += String( chunk );
+			} );
+			await vi.waitFor(
+				() => expect( output ).toContain( "probe-ready" ),
+				Wait,
+			);
+			expect( await complete ).toBe( 0 );
+			const lastLine = output.trim().split( "\n" )
+				.at( -1 )!;
+			const result = JSON.parse( lastLine );
+
+			expect( result.errors ).toEqual( [] );
+			expect( result.building ).toBe( true );
+			expect( result.ready ).toBe( true );
+			expect( ( await fixture.snapshot() ).entries.some(
+				entry => entry.Name === "CGenerated4999",
+			) ).toBe( true );
+		} finally {
+			probe?.kill();
+			await fixture?.server.close();
+			rmSync( sandbox, { recursive: true, force: true } );
 		}
 	},
 	120000,
