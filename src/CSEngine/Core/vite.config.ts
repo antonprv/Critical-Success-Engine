@@ -1,6 +1,8 @@
 import { QuasarSource } from "../Modules/Engine/UI/Build/QuasarBuild.mjs";
 import tailwindcss from "@tailwindcss/vite";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { quasar, transformAssetUrls } from "@quasar/vite-plugin";
 import vue from "@vitejs/plugin-vue";
 import { build, defineConfig } from "vite";
@@ -35,6 +37,7 @@ export const SourceWatchIgnored = [
 	"**/.vs/**", "**/.git/**", "**/node_modules/**", "**/.e2e/**",
 	"**/.perf/**", "**/Binaries/**", "**/obj/**", "**/bin/**",
 	"**/test-results/**", "**/playwright-report/**", "**/coverage/**",
+	"**/Saved/Cache/**",
 ];
 
 // The prebuilt engine Physics runtimes live in Binaries outside Core.
@@ -209,14 +212,25 @@ export const ResolveAliases = [
 	),
 ];
 
-/** The project's folder and C# scripts project, for ScriptsWasmPlugin. */
-function ScriptsProject(): { Directory: string; CSharp: string | null; } {
-	const { Directory } = ResolveProject(
+/** The selected project and its managed scripts. */
+function ScriptsProject() {
+	const { File, Directory } = ResolveProject(
 		process.env["CSE_PROJECT"],
 		{ Registry: RegistryPath(), Default: ProjectOptions.Default },
 	);
 
-	return { Directory, CSharp: CSharpProjectIn( Directory ) };
+	return { File, Directory, CSharp: CSharpProjectIn( Directory ) };
+}
+
+/** Vite's optimizer metadata belongs to one descriptor and engine checkout. */
+function ProjectDevCache( file: string ): string {
+	const descriptor = realpathSync( file );
+	const key = createHash( "sha256" ).update( JSON.stringify( [
+		realpathSync( RootDirectory ), descriptor,
+	] ) )
+		.digest( "hex" );
+
+	return resolve( dirname( descriptor ), "Saved/Cache/Vite", key );
 }
 
 export default defineConfig( ( { mode, command } ) => {
@@ -235,6 +249,9 @@ export default defineConfig( ( { mode, command } ) => {
 
 	return {
 		base: OutputDirectory ? "./" : "/",
+		...( command === "serve"
+			? { cacheDir: ProjectDevCache( Scripts.File ) }
+			: {} ),
 
 		// `if (__DEV__) { ... }` blocks (and what they import) are removed from
 		// Test and Prod bundles; `if (__CSE_CONSOLE__)` ones (the console, the
@@ -285,7 +302,8 @@ export default defineConfig( ( { mode, command } ) => {
 			} ),
 			// Its C# scripts (a .csproj at its root): built, served, copied.
 			ScriptsWasmPlugin( {
-				...Scripts,
+				Directory: Scripts.Directory,
+				CSharp: Scripts.CSharp,
 				Modules: ProjectEngineModules( ProjectOptions, mode ),
 			} ),
 			// The UI plugin draws UI documents on the page with the toolkit's
