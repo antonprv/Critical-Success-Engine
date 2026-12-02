@@ -15,6 +15,7 @@ import { ResolveProject } from "../BuildTools/ProjectResolution";
 import {
 	ProjectScriptCatalog,
 	ScriptCatalogSource,
+	ScriptCatalogWatchScope,
 } from "../BuildTools/ProjectScriptCatalog";
 
 let root: string;
@@ -414,5 +415,57 @@ it(
 
 			expect( JSON.stringify( result ) ).not.toContain( "CTestScript" );
 		}
+	},
+);
+
+it(
+	"watches the same eligible module directories, including declaration "
+		+ "dependencies",
+	() => {
+		const project = Project( [
+			Module( "Game","Source/Game.ts" ),
+			Module( "Tools","Source/Tools/Entry.ts","Editor" ),
+			Module( "Page","Source/Page/Entry.ts","Runtime","Main" ),
+			Module( "Debug","Source/Debug/Entry.ts","Developer" ),
+		] );
+		const enabled = Plugin( "Enabled",true );
+		const disabled = Plugin( "Disabled",false );
+		const plugins = InstalledPluginsIn( [join( root,"Plugins" )] );
+		const scope = ScriptCatalogWatchScope(
+			project,
+			plugins,
+			RulesTargetOf( "production" ),
+		);
+		expect( scope.Roots )
+			.toEqual( [join( root,"Game/Source" ),dirname( enabled )] );
+		for ( const file of [
+			join( root,"Game/Source/Scripts/Player.ts" ),
+			join( root,"Game/Source/Type.d.ts" ),
+			join( root,"Game/Source/Score.contract.ts" ),
+			join( root,"Game/Source/New.mjs" ),enabled,
+		] ) {
+			expect( scope.Contains( file ),file ).toBe( true );
+		}
+		for ( const file of [
+			join( root,"Game/Source/Notes.txt" ),
+			join( root,"Game/Source/Game.Build.ts" ),
+			join( root,"Game/Source/.Hidden.ts" ),
+			join( root,"Game/Source/Tests/Test.ts" ),
+			join( root,"Game/Source/Tools/Tool.ts" ),
+			join( root,"Game/Source/Page/Entry.ts" ),
+			join( root,"Game/Source/Debug/Entry.ts" ),
+			join( root,"Other/Source/Foreign.ts" ),disabled,
+		] ) {
+			expect( scope.Contains( file ),file ).toBe( false );
+		}
+		expect(
+			ScriptCatalogWatchScope(
+				project,
+				plugins,
+				RulesTargetOf( "development" ),
+			).Contains(
+				join( root,"Game/Source/Debug/Entry.ts" ),
+			),
+		).toBe( true );
 	},
 );

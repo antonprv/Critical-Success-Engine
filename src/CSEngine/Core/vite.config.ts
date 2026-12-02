@@ -296,6 +296,7 @@ export default defineConfig( ( { mode, command } ) => {
 			// a registered name), else the samples.
 			ProjectPlugin( {
 				...ProjectOptions, Thread: "Main", Warmup: true,
+				WatchScriptCatalog: true,
 			} ),
 			// Its .contract files: TypeScript and C# calling each other.
 			ContractsPlugin( {

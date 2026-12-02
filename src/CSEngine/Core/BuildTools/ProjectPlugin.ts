@@ -26,7 +26,12 @@ import { RegistryPath } from "./Projects.ts";
 import {
 	ProjectScriptCatalog,
 	ScriptCatalogSource,
+	ScriptCatalogWatchScope,
 } from "./ProjectScriptCatalog.ts";
+import { ConfigureScriptCatalogDev } from "./ProjectScriptCatalogDev.ts";
+import type {
+	CSProjectScriptCatalogRevision,
+} from "./ProjectScriptCatalogRevision.ts";
 import {
 	ResolveProject, type FResolvedProject,
 } from "./ProjectResolution.ts";
@@ -98,6 +103,10 @@ export interface FProjectPluginOptions {
 	Thread?: string;
 	/** Opt in for the actual game dev host, not test or build consumers. */
 	Warmup?: boolean;
+	/**
+	 * Opt in to revisioned script discovery on the persistent game dev host.
+	 */
+	WatchScriptCatalog?: boolean;
 }
 
 /** Compare Vite's resolved file IDs, independently of slashes and queries. */
@@ -423,6 +432,7 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 		read ??= ProjectRules( project, directories, target )
 	);
 	const dataHooks = ProjectDataHooks( project );
+	let scriptCatalog: CSProjectScriptCatalogRevision | undefined;
 
 	return {
 		...dataHooks,
@@ -438,6 +448,20 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 				server: ViteDevServer,
 			) => void;
 			configureDataServer.call( this, server );
+
+			if ( options.WatchScriptCatalog
+				&& target.Target === "Game" && server.httpServer ) {
+				scriptCatalog = ConfigureScriptCatalogDev(
+					server,
+					ScriptCatalogWatchScope( project, installed, target ),
+					async () => ProjectScriptCatalog(
+						project,
+						installed,
+						await Rules(),
+					),
+					"\0" + ScriptCatalogVirtualId,
+				);
+			}
 
 			if ( !options.Warmup || !serving
 				|| target.Target !== "Game" || !server.httpServer ) {
@@ -549,9 +573,10 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 					|| ( !serving && options.Thread !== "GameLogic" ) ) {
 					return ScriptCatalogSource( [] );
 				}
-				return ScriptCatalogSource( ProjectScriptCatalog(
-					project, installed, await Rules(),
-				) );
+				return ScriptCatalogSource( scriptCatalog
+					? await scriptCatalog.Current()
+					: ProjectScriptCatalog( project, installed, await Rules() ),
+				);
 			}
 			if ( id.startsWith( `\0${ PartVirtualPrefix }` ) ) {
 				return PartSource(
