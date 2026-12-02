@@ -112,10 +112,12 @@ export class CSProjectRunner {
 		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
 		const project = ParseProject(readFileSync(file, "utf8"));
 		if (project.Kind === EProjectKind.Program) throw new Error("A program cannot be used as a game preview");
-		const url = await this._devServers.Start(file);
+		const url = await this._devServers.Start(file, undefined, undefined, undefined, "editor");
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
 	}
+
+	public ReleaseGamePreview(file: string): void { this._devServers.Release(file, "editor"); }
 
 	public Build(file: string, platform: FBuildPlatform, configuration: FBuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
 		return this._builder.Build(file, platform, configuration);

@@ -13,7 +13,7 @@ import { CSEditorHost } from "./EditorHost";
 import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { CSLightingBakePreference } from "./LightingBakePreference";
 import { RegisterDesignerIpc, RegisterLightingBakeIpc, RegisterProjectIpc, RegisterSolutionIpc, type TIpcResult } from "./Ipc";
-import { CSProjectRunner } from "./ProjectRunner";
+import { CSProjectRunner, IsProgram } from "./ProjectRunner";
 import { CSProjectsService } from "./ProjectsService";
 import { CSSolutionService } from "./SolutionService";
 
@@ -72,8 +72,8 @@ function OpenDesigner(file: string | null): void {
 }
 
 /** The editor in a window of its own. A preset URL is a server that is already running; otherwise Vite starts on the project's folder. */
-function OpenEditorWindow(url: string): void {
-	Window("Editor", url, 1440, 900);
+function OpenEditorWindow(url: string, onClosed: () => void): void {
+	Window("Editor", url, 1440, 900).once("closed", onClosed);
 }
 
 type FDesignerPlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
@@ -159,6 +159,9 @@ export function StartDesktop(): void {
 	const editor = new CSEditorHost({
 		Directory: process.env["CSE_EDITOR_DIR"] ?? EditorDirectory(Engine),
 		Open: OpenEditorWindow,
+		PrepareGame: async (file) => { if (!IsProgram(file)) await runner.PrepareGamePreview(file); },
+		ReleaseGame: (file) => runner.ReleaseGamePreview(file),
+		ReportGamePreparationError: (file, error) => log("Game preview preparation failed for " + file + ": " + String(error)),
 		PresetUrl: process.env["CSE_EDITOR_URL"] || undefined,
 	});
 	app.on("before-quit", () => {

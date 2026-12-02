@@ -22,9 +22,13 @@ export interface FEditorHostOptions {
 	/** `src/CSEditor/Programs/Editor`. */
 	Directory: string;
 	/** Shows the editor once its page answers. */
-	Open(url: string): void;
+	Open(url: string, onClosed: () => void): void;
 	/** A dev server that is already running (CSE_EDITOR_URL). The project is whichever that server was started with. */
 	PresetUrl?: string | undefined;
+	/** Prepares the game server concurrently with the editor; failure must not block editing. */
+	PrepareGame?: ((file: string) => Promise<unknown>) | undefined;
+	ReleaseGame?: ((file: string) => void) | undefined;
+	ReportGamePreparationError?: ((file: string, error: unknown) => void) | undefined;
 	Spawn?: IEditorSpawn | undefined;
 	Port?: (() => Promise<number>) | undefined;
 	Responds?: ((url: string) => Promise<boolean>) | undefined;
@@ -42,6 +46,8 @@ export class CSEditorHost {
 	private _url = "";
 	private _tail: Promise<void> = Promise.resolve();
 	private _disposed = false;
+	private _generation = 0;
+	private _windows = 0;
 
 	public constructor(private readonly _options: FEditorHostOptions) {}
 
@@ -60,20 +66,50 @@ export class CSEditorHost {
 	private async OpenNowInternal(file: string): Promise<void> {
 		if (this._disposed) throw new Error("The editor host is closed");
 		if (this._options.PresetUrl) {
-			this._options.Open(this._options.PresetUrl);
+			this._options.Open(this._options.PresetUrl, () => undefined);
 			return;
 		}
 		const descriptor = resolve(file);
 		const root = dirname(descriptor);
 		if (this._child && this._child.exitCode === null && this._root === descriptor && this._url !== "") {
-			this._options.Open(this._url);
+			this.PrepareGameInternal(descriptor);
+			this.OpenWindowInternal();
 			return;
 		}
 		this.StopInternal();
 		this._root = descriptor;
-		this._url = await this.LaunchInternal(root, basename(descriptor));
-		if (this._disposed) throw new Error("The editor host is closed");
-		this._options.Open(this._url);
+		this.PrepareGameInternal(descriptor);
+		try {
+			this._url = await this.LaunchInternal(root, basename(descriptor));
+			if (this._disposed) throw new Error("The editor host is closed");
+			this.OpenWindowInternal();
+		} catch (error) {
+			this.StopInternal();
+			throw error;
+		}
+	}
+
+	private PrepareGameInternal(descriptor: string): void {
+		const prepare = this._options.PrepareGame;
+		const generation = this._generation;
+		if (prepare) void Promise.resolve().then(() => {
+			return this._disposed || this._generation !== generation ? undefined : prepare(descriptor);
+		}).catch(error => {
+			if (generation === this._generation) this._options.ReportGamePreparationError?.(descriptor, error);
+		});
+	}
+
+	private OpenWindowInternal(): void {
+		const generation = this._generation;
+		let closed = false;
+		const onClosed = (): void => {
+			if (closed || generation !== this._generation) return;
+			closed = true;
+			if (--this._windows === 0) this.StopInternal();
+		};
+		this._windows++;
+		try { this._options.Open(this._url, onClosed); }
+		catch (error) { onClosed(); throw error; }
 	}
 
 	private async LaunchInternal(root: string, descriptor: string): Promise<string> {
@@ -114,8 +150,13 @@ export class CSEditorHost {
 
 	private StopInternal(): void {
 		const child = this._child;
+		const project = this._root;
 		this._child = null;
+		this._root = "";
 		this._url = "";
+		this._generation++;
+		this._windows = 0;
+		if (project !== "") this._options.ReleaseGame?.(project);
 		if (child && child.exitCode === null) StopDevProcess(child);
 	}
 }

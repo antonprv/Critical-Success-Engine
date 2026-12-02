@@ -227,6 +227,53 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it( "releases an editor-only game server and starts a fresh server on reopen", async () => {
+		const { Spawn, calls, children } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5 } );
+		const file = Project();
+		writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
+		try {
+			await runner.PrepareGamePreview( file );
+			runner.ReleaseGamePreview( file );
+			expect( children[0]!.kill ).toHaveBeenCalledOnce();
+			await runner.PrepareGamePreview( file );
+			expect( calls ).toHaveLength( 2 );
+		} finally { runner.Dispose(); }
+	} );
+
+	it( "keeps a shared external Dev Run alive after closing the editor", async () => {
+		const open = vi.fn();
+		const { Spawn, calls, children } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		const file = Project();
+		writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
+		try {
+			const url = await runner.PrepareGamePreview( file );
+			await runner.Run( file, "dev" );
+			runner.ReleaseGamePreview( file );
+			expect( children[0]!.kill ).not.toHaveBeenCalled();
+			expect( open ).toHaveBeenCalledWith( url );
+			expect( await runner.PrepareGamePreview( file ) ).toBe( url );
+			expect( calls ).toHaveLength( 1 );
+		} finally { runner.Dispose(); }
+	} );
+
+	it( "cancels a released editor preview before it can spawn and permits immediate reopen", async () => {
+		const { Spawn, calls } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5 } );
+		const file = Project();
+		writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
+		try {
+			const pending = runner.PrepareGamePreview( file );
+			const rejected = expect( pending ).rejects.toThrow( "released" );
+			runner.ReleaseGamePreview( file );
+			await runner.PrepareGamePreview( file );
+			await rejected;
+			expect( calls ).toHaveLength( 1 );
+		} finally { runner.Dispose(); }
+	} );
+
+
 	it( "prepares a game preview without opening a browser and shares its server", async () => {
 		const open = vi.fn();
 		const { Spawn, calls } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
@@ -350,7 +397,8 @@ describe( "ProjectRunner: running", () => {
 			runner.Dispose();
 			ready( "http://127.0.0.1:5179" );
 			await expect( pending ).rejects.toThrow( "The project runner is closed" );
-			expect( start ).toHaveBeenCalledWith( file );
+			if ( mode === "dev" ) expect( start ).toHaveBeenCalledWith( file );
+			else expect( start ).toHaveBeenCalledWith( file, undefined, undefined, undefined, "editor" );
 			expect( open ).not.toHaveBeenCalled();
 		} finally {
 			runner.Dispose();

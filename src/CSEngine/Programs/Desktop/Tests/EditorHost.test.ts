@@ -29,23 +29,115 @@ function Host(options: {
 	Attempts?: number;
 	IntervalMs?: number;
 	PresetUrl?: string;
+	PrepareGame?: (file: string) => Promise<unknown>;
+	ReleaseGame?: (file: string) => void;
+	ReportGamePreparationError?: (file: string, error: unknown) => void;
 	Directory?: string;
 }) {
 	const opened: string[] = [];
+	const closed: (() => void)[] = [];
 	const host = new EditorHost({
 		Directory: options.Directory ?? "/editor",
-		Open: (url) => opened.push(url),
+		Open: (url, onClosed?: () => void) => { opened.push(url); closed.push(onClosed ?? (() => undefined)); },
 		PresetUrl: options.PresetUrl,
+		PrepareGame: options.PrepareGame,
+		ReleaseGame: options.ReleaseGame,
+		ReportGamePreparationError: options.ReportGamePreparationError,
 		Spawn: options.Spawn,
 		Port: options.Port,
 		Responds: options.Responds,
 		Attempts: options.Attempts,
 		IntervalMs: options.IntervalMs,
 	});
-	return { host, opened };
+	return { host, opened, closed };
 }
 
 describe("the editor host", () => {
+	it("releases game preparation only when the last editor window closes, and ignores stale closes", async () => {
+		const release = vi.fn();
+		const children: ReturnType<typeof FakeChild>[] = [];
+		const { host, closed } = Host({
+			PrepareGame: async () => undefined,
+			ReleaseGame: release,
+			Spawn: () => {
+				const child = FakeChild(); children.push(child);
+				return child as unknown as ChildProcess;
+			},
+			Port: async () => 4311,
+			Responds: async () => true,
+		});
+		try {
+			await host.Open("/games/Moon/Moon.cseproject");
+			await host.Open("/games/Moon/Moon.cseproject");
+			closed[0]!();
+			expect(release).not.toHaveBeenCalled();
+			await host.Open("/games/Sun/Sun.cseproject");
+			expect(release).toHaveBeenCalledTimes(1);
+			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Moon\.cseproject$/));
+			closed[1]!();
+			expect(release).toHaveBeenCalledTimes(1);
+			closed[2]!();
+			expect(release).toHaveBeenCalledTimes(2);
+			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Sun\.cseproject$/));
+			expect(children.map(child => child.exitCode)).toEqual([1, 1]);
+		} finally { host.Dispose(); }
+	});
+
+	it("releases game preparation when opening the editor fails", async () => {
+		const prepare = vi.fn(async () => undefined);
+		const release = vi.fn();
+		const { host } = Host({
+			PrepareGame: prepare, ReleaseGame: release,
+			Spawn: () => FakeChild() as unknown as ChildProcess,
+			Port: async () => 4311,
+			Responds: async () => false,
+			Attempts: 1, IntervalMs: 0,
+		});
+		try {
+			await expect(host.Open("/games/Moon/Moon.cseproject")).rejects.toThrow("did not answer");
+			expect(prepare).toHaveBeenCalledOnce();
+			expect(release).toHaveBeenCalledWith(expect.stringMatching(/Moon\.cseproject$/));
+		} finally { host.Dispose(); }
+	});
+
+	it("starts game preparation before editor readiness without waiting for it", async () => {
+		let finish!: () => void;
+		const preparation = new Promise<void>(resolve => { finish = resolve; });
+		const prepare = vi.fn(() => preparation);
+		const file = "/games/Moon/Moon.cseproject";
+		const { host, opened } = Host({
+			PrepareGame: prepare,
+			Spawn: () => FakeChild() as unknown as ChildProcess,
+			Port: async () => 4311,
+			Responds: async () => {
+				expect(prepare).toHaveBeenCalledOnce();
+				return true;
+			},
+		});
+		try {
+			await host.Open(file);
+			expect(prepare.mock.calls).toHaveLength(1);
+			expect(opened).toEqual(["http://127.0.0.1:4311/"]);
+		} finally { finish(); host.Dispose(); }
+	});
+
+	it("reports game preparation failure without blocking editing", async () => {
+		const failure = new Error("game compilation failed");
+		const report = vi.fn();
+		const { host, opened } = Host({
+			PrepareGame: async () => { throw failure; },
+			ReportGamePreparationError: report,
+			Spawn: () => FakeChild() as unknown as ChildProcess,
+			Port: async () => 4311,
+			Responds: async () => true,
+		});
+		try {
+			await host.Open("/games/Moon/Moon.cseproject");
+			await vi.waitFor(() => expect(report).toHaveBeenCalledWith(expect.stringMatching(/Moon\.cseproject$/), failure));
+			expect(opened).toEqual(["http://127.0.0.1:4311/"]);
+		} finally { host.Dispose(); }
+	});
+
 	it("rejects a request queued after disposal even with a preset URL", async () => {
 		const { host, opened } = Host({ PresetUrl: "http://127.0.0.1:5179/" });
 		host.Dispose();

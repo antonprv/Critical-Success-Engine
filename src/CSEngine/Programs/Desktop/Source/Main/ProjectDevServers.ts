@@ -3,6 +3,7 @@
 
 import type { ChildProcess, spawn } from "node:child_process";
 import { get } from "node:http";
+import { resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { CSTaskCompletionSource, type CSTask } from "@cse/task";
@@ -17,10 +18,23 @@ interface FDesktopDevServerOptions {
 	DevPollMs?: number;
 }
 
+type TDevServerOwner = "editor" | "external";
+
+interface FDevServerSlot {
+	Process: ChildProcess | null;
+	Ready: Promise<string>;
+	Owners: Set<TDevServerOwner>;
+	Cancelled: boolean;
+}
+
+function ProjectKey(file: string): string {
+	const path = resolve(file);
+	return process.platform === "win32" ? path.toLowerCase() : path;
+}
+
 /** Owns one Vite dev process per project and waits for it to serve HTTP. */
 export class CSProjectDevServers {
-	private readonly _dev = new Map<string, { Process: ChildProcess; Ready: Promise<string>; }>();
-	private readonly _starting = new Map<string, Promise<string>>();
+	private readonly _dev = new Map<string, FDevServerSlot>();
 	private _disposed = false;
 
 	public constructor(
@@ -30,36 +44,63 @@ export class CSProjectDevServers {
 
 	public Dispose(): void {
 		this._disposed = true;
-		for (const { Process } of this._dev.values()) StopDevProcess(Process);
-		this._dev.clear();
+		for (const [key, slot] of this._dev) this.StopInternal(key, slot);
 	}
 
-	public async Start(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }): Promise<string> {
-		const running = this._dev.get(file);
-		if (running && running.Process.exitCode === null) return running.Ready;
-		const pending = this._starting.get(file);
-		if (pending) return pending;
-		const start = this.LaunchDevInternal(file, cwd, command, env);
-		this._starting.set(file, start);
-		try { return await start; }
-		finally { this._starting.delete(file); }
-	}
-
-	private async LaunchDevInternal(file: string, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
-		const port = await FreePort();
+	public async Start(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }, owner: TDevServerOwner = "external"): Promise<string> {
 		if (this._disposed) throw new Error("The project runner is closed");
+		const key = ProjectKey(file);
+		const running = this._dev.get(key);
+		if (running && (running.Process === null || running.Process.exitCode === null)) {
+			running.Owners.add(owner);
+			return running.Ready;
+		}
+		const slot: FDevServerSlot = {
+			Process: null, Owners: new Set([owner]), Cancelled: false,
+			Ready: Promise.resolve().then(() => this.LaunchDevInternal(key, slot, cwd, command, env)),
+		};
+		this._dev.set(key, slot);
+		try { return await slot.Ready; }
+		catch (error) {
+			if (this._dev.get(key) === slot) this._dev.delete(key);
+			throw error;
+		}
+	}
+
+	public Release(file: string, owner: TDevServerOwner): void {
+		const key = ProjectKey(file);
+		const slot = this._dev.get(key);
+		if (!slot) return;
+		slot.Owners.delete(owner);
+		if (slot.Owners.size === 0) this.StopInternal(key, slot);
+	}
+
+	private StopInternal(key: string, slot: FDevServerSlot): void {
+		slot.Cancelled = true;
+		if (this._dev.get(key) === slot) this._dev.delete(key);
+		if (slot.Process && slot.Process.exitCode === null) StopDevProcess(slot.Process);
+	}
+
+	private CheckStartupInternal(slot: FDevServerSlot): void {
+		if (this._disposed) throw new Error("The project runner is closed");
+		if (slot.Cancelled) throw new Error("The game dev server was released");
+	}
+
+	private async LaunchDevInternal(key: string, slot: FDevServerSlot, cwd: string, command: string[], env: Record<string, string>): Promise<string> {
+		this.CheckStartupInternal(slot);
+		const port = await FreePort();
+		this.CheckStartupInternal(slot);
 		const url = `http://127.0.0.1:${port}/`;
 		// The editor can already be using this install. Starting a server must not replace its dependencies.
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--logLevel", "info"], {
 			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
 			stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
-		const ready = this.WaitForDevInternal(file, child, url);
-		this._dev.set(file, { Process: child, Ready: ready });
-		return ready;
+		slot.Process = child;
+		return this.WaitForDevInternal(key, slot, child, url);
 	}
 
-	private async WaitForDevInternal(file: string, child: ChildProcess, url: string): Promise<string> {
+	private async WaitForDevInternal(key: string, slot: FDevServerSlot, child: ChildProcess, url: string): Promise<string> {
 		let failure: string | null = null;
 		let output = "";
 		const capture = (chunk: Buffer | string): void => { output = (output + chunk.toString()).slice(-8192); };
@@ -75,7 +116,7 @@ export class CSProjectDevServers {
 		child.stderr?.on("data", capture);
 		const diagnostic = (): string => output.trim() ? `\nDev server output:\n${output.trim()}` : "";
 		const forget = (): void => {
-			if (this._dev.get(file)?.Process === child) this._dev.delete(file);
+			if (this._dev.get(key) === slot) this._dev.delete(key);
 		};
 		child.once("error", (error) => { failure = error.message; });
 		child.once("exit", (code) => {
@@ -86,16 +127,16 @@ export class CSProjectDevServers {
 		const budget = (this._options.DevPollAttempts ?? 120) * interval;
 		const deadline = performance.now() + budget;
 		while (true) {
-			if (failure !== null || this._disposed) {
+			if (failure !== null || this._disposed || slot.Cancelled) {
 				forget();
-				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);
+				throw new Error(`The dev server did not start: ${failure ?? (this._disposed ? "the project runner is closed" : "the game dev server was released")}${diagnostic()}`);
 			}
 			const remaining = deadline - performance.now();
 			if (remaining <= 0) break;
 			const responds = announced && await Responds(url, Math.min(1000, remaining));
-			if (failure !== null || this._disposed) {
+			if (failure !== null || this._disposed || slot.Cancelled) {
 				forget();
-				throw new Error(`The dev server did not start: ${failure ?? "the project runner is closed"}${diagnostic()}`);
+				throw new Error(`The dev server did not start: ${failure ?? (this._disposed ? "the project runner is closed" : "the game dev server was released")}${diagnostic()}`);
 			}
 			if (responds && performance.now() < deadline) return url;
 			const delay = Math.min(interval, deadline - performance.now());
