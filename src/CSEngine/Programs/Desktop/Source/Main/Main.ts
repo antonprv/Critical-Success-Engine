@@ -183,7 +183,10 @@ export function StartDesktop(): void {
 			OpenDesigner(file);
 		},
 		OpenInEditor: (file) => editor.Open(file),
-	}, runner);
+	}, runner, (event, file) => {
+		const frame = event.senderFrame;
+		return !!frame && frame === event.sender.mainFrame && editor.OwnsPage(file, frame.url);
+	});
 	RegisterDesignerIpc(ipcMain, new CSDesignerService());
 	RegisterDesignerPlayerIpc();
 	RegisterSolutionIpc(ipcMain, solution);

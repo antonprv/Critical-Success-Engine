@@ -544,3 +544,34 @@ describe("a free port and a page that answers", () => {
 		hung.close();
 	});
 });
+
+it("authorizes status for the current editor page only until its last window closes", async () => {
+	let port = 4310;
+	const children: ReturnType<typeof FakeChild>[] = [];
+	const { host, opened, closed } = Host({
+		Spawn: () => { const child = FakeChild(); children.push(child); return child as unknown as ChildProcess; },
+		Port: async () => ++port,
+		Responds: async () => true,
+	});
+	const moon = "/games/Moon/Moon.cseproject";
+	const sun = "/games/Sun/Sun.cseproject";
+	try {
+		const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+		Object.defineProperty(process, "platform", { value: "linux" });
+		try { expect(host.OwnsPage(moon, "http://127.0.0.1:4311/")).toBe(false); }
+		finally { Object.defineProperty(process, "platform", platform); }
+		expect(host.OwnsPage(moon, "http://127.0.0.1:4311/")).toBe(false);
+		await host.Open(moon);
+		await host.Open(moon);
+		await host.Open(sun);
+		expect(host.OwnsPage(moon, opened[0]!)).toBe(true);
+		expect(host.OwnsPage(sun, opened[0]!)).toBe(false);
+		expect(host.OwnsPage(sun, opened[2]!)).toBe(true);
+		closed[0]!();
+		expect(host.OwnsPage(moon, opened[1]!)).toBe(true);
+		closed[1]!();
+		expect(host.OwnsPage(moon, opened[0]!)).toBe(false);
+		children[1]!.emit("exit", 1);
+		expect(host.OwnsPage(sun, opened[2]!)).toBe(false);
+	} finally { host.Dispose(); }
+});

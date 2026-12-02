@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { contextBridge, ipcRenderer } from "electron";
+import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
@@ -54,6 +55,7 @@ contextBridge.exposeInMainWorld("cse", {
 		RunModes: (file: string) => Call(ProjectChannels.RunModes, file),
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),
 		PrepareGamePreview: (file: string) => Call<string>(ProjectChannels.PrepareGamePreview, file),
+		ReadGameCompileStatus: (file: string) => Call<FGameCompileSnapshot | null>(ProjectChannels.ReadGameCompileStatus, file),
 		Build: (file: string, platform: string, configuration: string) => Call(ProjectChannels.Build, file, platform, configuration),
 	},
 	designer: {

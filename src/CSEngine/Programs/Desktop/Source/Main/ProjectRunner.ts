@@ -8,6 +8,7 @@ import { basename, extname, join } from "node:path";
 import { EProjectKind, ParseProject } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor";
 import { type FPackageOptions } from "./Packager";
 import { CSProjectDevServers } from "./ProjectDevServers";
+import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
@@ -115,6 +116,10 @@ export class CSProjectRunner {
 		const url = await this._devServers.Start(file, undefined, undefined, undefined, "editor");
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
+	}
+
+	public ReadGameCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
+		return this._devServers.ReadCompileStatus(file);
 	}
 
 	public ReleaseGamePreview(file: string): void { this._devServers.Release(file, "editor"); }

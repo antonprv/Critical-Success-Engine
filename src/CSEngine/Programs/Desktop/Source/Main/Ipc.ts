@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { IpcMain } from "electron";
+import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import type { FProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import type { CSDesignerService, FDocumentToSave } from "./DesignerService";
 import type { CSProjectsService } from "./ProjectsService";
@@ -34,6 +34,7 @@ export const ProjectChannels = {
 	RunModes: "projects:run-modes",
 	Run: "projects:run",
 	PrepareGamePreview: "projects:prepare-game-preview",
+	ReadGameCompileStatus: "projects:read-game-compile-status",
 	Build: "projects:build",
 } as const;
 
@@ -90,7 +91,10 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDes
 }
 
 /** The project browser's calls, answered by the main process. */
-export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: IDesktopShell, runner?: CSProjectRunner): void {
+export function RegisterProjectIpc(
+	ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: IDesktopShell,
+	runner?: CSProjectRunner, canReadCompileStatus?: (event: IpcMainInvokeEvent, file: string) => boolean,
+): void {
 	ipc.handle(ProjectChannels.List, () => Answer(() => service.List()));
 	ipc.handle(ProjectChannels.Templates, () => Answer(() => service.Templates()));
 	ipc.handle(ProjectChannels.NameProblem, (_event, name: string) => Answer(() => service.NameProblem(name)));
@@ -106,6 +110,10 @@ export function RegisterProjectIpc(ipc: Pick<IpcMain, "handle">, service: CSProj
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: FRunMode) => Answer(() => Runner().Run(file, mode)));
 	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
+	ipc.handle(ProjectChannels.ReadGameCompileStatus, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadCompileStatus?.(event, file)) throw new Error("Not the project's editor.");
+		return Runner().ReadGameCompileStatus(file);
+	}));
 	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: FBuildPlatform, configuration: FBuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }
 

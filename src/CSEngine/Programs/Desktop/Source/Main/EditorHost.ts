@@ -40,6 +40,7 @@ interface FEditorProjectSlot {
 	Descriptor: string;
 	Child: ChildProcess | null;
 	Ready: Promise<string>;
+	Url: string | null;
 	Windows: number;
 	Pending: number;
 	bCancelled: boolean;
@@ -67,7 +68,7 @@ export class CSEditorHost {
 		}
 		if (!slot) {
 			const created: FEditorProjectSlot = {
-				Descriptor: descriptor, Child: null, Windows: 0, Pending: 0, bCancelled: false,
+				Descriptor: descriptor, Child: null, Windows: 0, Pending: 0, bCancelled: false, Url: null,
 				Ready: Promise.resolve().then(() => this.LaunchInternal(created)),
 			};
 			this._projects.set(key, created);
@@ -78,11 +79,20 @@ export class CSEditorHost {
 		try {
 			const url = await slot.Ready;
 			this.CheckOpenInternal(slot);
+			slot.Url = url;
 			this.OpenWindowInternal(key, slot, url);
 		} finally {
 			slot.Pending--;
 			this.ReleaseIdleInternal(key, slot);
 		}
+	}
+
+	/** Only an active project editor page can read that project's build diagnostics. */
+	public OwnsPage(file: string, page: string): boolean {
+		const descriptor = resolve(file);
+		const key = process.platform === "win32" ? descriptor.toLowerCase() : descriptor;
+		const slot = this._projects.get(key);
+		return !!slot && slot.Windows > 0 && slot.Child?.exitCode === null && slot.Url === page;
 	}
 
 	public Dispose(): void {

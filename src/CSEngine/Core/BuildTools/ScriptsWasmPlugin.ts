@@ -6,6 +6,7 @@ import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { FScriptsCompileStatus } from "../Source/Engine/Projects/ProjectCompileStatus.ts";
 import {
 	RunDevBuild, type FBuildRunDevCommand, type FScriptsBuildResult,
 } from "./ScriptsDevBuild.ts";
@@ -111,14 +112,7 @@ export function BuildScripts(
 	) );
 }
 
-/** A published artifact is not necessarily applied to a running game. */
-export interface FScriptsCompileStatus {
-	state: "absent" | "building" | "ready" | "failed" | "cancelled";
-	revision: number;
-	completed: number;
-	successful: number;
-	error: string | null;
-}
+export type { FScriptsCompileStatus } from "../Source/Engine/Projects/ProjectCompileStatus.ts";
 
 function SendCompileStatus(
 	request: IncomingMessage,

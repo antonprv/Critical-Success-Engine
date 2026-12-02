@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { EventEmitter } from "node:events";
+import { createServer, type Server } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -109,6 +111,24 @@ describe("the project browser's IPC", () => {
 		expect(await call(ProjectChannels.PrepareGamePreview, "/m.cseproject")).toEqual({ ok: false, error: "Running and building projects is not available here" });
 	});
 
+	it("reads compile status only for an authorized editor and never forwards an arbitrary URL", async () => {
+		const { shell, call } = Wire();
+		expect(await call(ProjectChannels.ReadGameCompileStatus, "/Moon.cseproject")).toEqual({ ok: false, error: "Not the project's editor." });
+		const snapshot = { server: 7, status: { state: "building", revision: 1, completed: 0, successful: 0, error: null } };
+		const read = vi.fn(async (_file: string) => snapshot);
+		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
+		const trusted = {};
+		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, { ReadGameCompileStatus: read } as never,
+			(event, file) => event === trusted && file === "/Moon.cseproject");
+		const handler = handlers.get(ProjectChannels.ReadGameCompileStatus)!;
+		for (const [event, file] of [[{}, "/Moon.cseproject"], [trusted, "/Sun.cseproject"], [trusted, null]]) {
+			expect(await handler(event, file)).toEqual({ ok: false, error: "Not the project's editor." });
+		}
+		expect(read).not.toHaveBeenCalled();
+		expect(await handler(trusted, "/Moon.cseproject")).toEqual({ ok: true, value: snapshot });
+		expect(read.mock.calls[0]).toEqual(["/Moon.cseproject"]);
+	});
+
 	it("answers every channel with its value, and a failure with its message", async () => {
 		const { handlers, shell, call } = Wire();
 		expect([...handlers.keys()]).toEqual(Object.values(ProjectChannels));
@@ -138,7 +158,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {
@@ -231,6 +251,83 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 }
 
 describe("the main process", () => {
+	it("wires owned editor pages to their real HTTP compile status and keeps Program and failed game preparation independent", async () => {
+		vi.stubEnv("CSE_PROJECTS_REGISTRY", join(sandbox, "Projects.json"));
+		vi.stubEnv("CSE_EDITOR_URL", "");
+		vi.stubEnv("CSE_EDITOR_PROJECT", undefined);
+		vi.stubEnv("CSE_EDITOR_DESCRIPTOR", undefined);
+		const fake = FakeElectron({ canceled: true, filePaths: [] });
+		const servers: Server[] = [];
+		const games: string[] = [];
+		const released: string[] = [];
+		const failure = "Fixture game preparation failed";
+		const moon = join(sandbox, "Moon.cseproject");
+		const broken = join(sandbox, "Broken.cseproject");
+		const tool = join(sandbox, "Tool.cseproject");
+		writeFileSync(moon, JSON.stringify({ Name: "Moon" }));
+		writeFileSync(broken, JSON.stringify({ Name: "Broken" }));
+		writeFileSync(tool, JSON.stringify({ Name: "Tool", Kind: "Program" }));
+		const snapshot = { state: "ready", revision: 1, completed: 1, successful: 1, error: null };
+		vi.doMock("electron", () => fake.electron);
+		vi.doMock("../Source/Main/ProjectToolchain", async importOriginal => ({
+			...await importOriginal<typeof import("../Source/Main/ProjectToolchain")>(),
+			SpawnProjectProcess: (_command: string, args: string[], options: { env: Record<string, string>; }) => {
+				const project = options.env["CSE_PROJECT"];
+				const isGame = options.env["CSE_EDITOR_PROJECT"] === undefined || options.env["CSE_EDITOR_DESCRIPTOR"] === undefined;
+				const game = isGame ? project : undefined;
+				const child = Object.assign(new EventEmitter(), { exitCode: null as number | null, stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => true });
+				if (game) games.push(game);
+				if (game === broken) {
+					queueMicrotask(() => child.emit("error", new Error(failure)));
+					return child;
+				}
+				const server = createServer((request, response) => {
+					if (request.url === "/__cse/scripts-status") {
+						response.setHeader("Content-Type", "application/json");
+						response.end(JSON.stringify(snapshot));
+					} else response.end("dev");
+				});
+				servers.push(server);
+				const port = Number(args[args.indexOf("--port") + 1]);
+				child.kill = () => {
+					if (game) released.push(game);
+					server.closeAllConnections();
+					server.close();
+					child.exitCode = 0;
+					child.emit("exit", 0);
+					return true;
+				};
+				server.listen(port, "127.0.0.1", () => child.stdout.emit("data", "Local: http://127.0.0.1:" + port + "/\n"));
+				return child;
+			},
+		}));
+		try {
+			vi.resetModules();
+			await import("../Source/Main/Main");
+			const open = fake.handlers.get(ProjectChannels.OpenInEditor)!;
+			const read = fake.handlers.get(ProjectChannels.ReadGameCompileStatus)!;
+			for (const file of [moon, broken, tool]) expect(await open(null, file)).toEqual({ ok: true, value: undefined });
+			expect(games).toEqual([moon, broken]);
+			const sender = (url: string) => {
+				const frame = { url };
+				return { senderFrame: frame, sender: { mainFrame: frame } };
+			};
+			const moonSender = sender(fake.windows[0]!.url);
+			await vi.waitFor(async () => expect(await read(moonSender, moon)).toEqual({ ok: true, value: { server: expect.any(Number), status: snapshot } }));
+			expect(await read(moonSender, broken)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(await read(sender(fake.windows[1]!.url), broken)).toEqual({ ok: true, value: null });
+			expect(await read(sender(fake.windows[2]!.url), tool)).toEqual({ ok: true, value: null });
+			fake.windows[0]!.events.get("closed")!();
+			expect(await read(moonSender, moon)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(released).toEqual([moon]);
+		} finally {
+			fake.appEvents.get("before-quit")?.();
+			for (const server of servers) { server.closeAllConnections(); server.close(); }
+			vi.doUnmock("../Source/Main/ProjectToolchain");
+			vi.doUnmock("electron");
+		}
+	}, 15000);
+
 	it("keeps monitor geometry callbacks for the non-Windows custom caption", async () => {
 		const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 		Object.defineProperty(process, "platform", { value: "linux" });
@@ -268,6 +365,11 @@ describe("the main process", () => {
 		expect(await fake.handlers.get("cse:window-command")!({ sender: {} }, "state")).toEqual({
 			Maximized: false, Fullscreen: false, ...(process.platform === "win32" ? { NativeCaption: true } : {}),
 		});
+		const frame = { url: "http://127.0.0.1:9999/" };
+		for (const senderFrame of [null, {}, frame]) {
+			expect(await fake.handlers.get(ProjectChannels.ReadGameCompileStatus)!({ senderFrame, sender: { mainFrame: frame } }, "/Moon.cseproject"))
+				.toEqual({ ok: false, error: "Not the project's editor." });
+		}
 		expect(await fake.handlers.get(ProjectChannels.PickFolder)!(null)).toEqual({ ok: true, value: "/chosen" });
 		expect(await fake.handlers.get(ProjectChannels.PickProjectFile)!(null)).toEqual({ ok: true, value: "/chosen" });
 		await fake.handlers.get(ProjectChannels.OpenInDesigner)!(null, "/games/Moon/Moon.cseproject");

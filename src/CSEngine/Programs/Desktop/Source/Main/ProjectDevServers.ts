@@ -8,6 +8,8 @@ import { stripVTControlCharacters } from "node:util";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import { StopDevProcess } from "./Processes";
+import { ReadCompileStatus } from "./ProjectCompileStatus";
+import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
 export const Pnpm = "pnpm";
@@ -23,6 +25,9 @@ type TDevServerOwner = "editor" | "external";
 interface FDevServerSlot {
 	Process: ChildProcess | null;
 	Ready: Promise<string>;
+	Url: string | null;
+	Generation: number;
+	EditorLease: number;
 	Owners: Set<TDevServerOwner>;
 	Cancelled: boolean;
 }
@@ -36,6 +41,7 @@ function ProjectKey(file: string): string {
 export class CSProjectDevServers {
 	private readonly _dev = new Map<string, FDevServerSlot>();
 	private _disposed = false;
+	private _generation = 0;
 
 	public constructor(
 		private readonly _options: FDesktopDevServerOptions,
@@ -52,11 +58,13 @@ export class CSProjectDevServers {
 		const key = ProjectKey(file);
 		const running = this._dev.get(key);
 		if (running && (running.Process === null || running.Process.exitCode === null)) {
+			if (owner === "editor" && !running.Owners.has(owner)) running.EditorLease++;
 			running.Owners.add(owner);
 			return running.Ready;
 		}
 		const slot: FDevServerSlot = {
 			Process: null, Owners: new Set([owner]), Cancelled: false,
+			Url: null, Generation: ++this._generation, EditorLease: 0,
 			Ready: Promise.resolve().then(() => this.LaunchDevInternal(key, slot, cwd, command, env)),
 		};
 		this._dev.set(key, slot);
@@ -71,13 +79,31 @@ export class CSProjectDevServers {
 		const key = ProjectKey(file);
 		const slot = this._dev.get(key);
 		if (!slot) return;
+		if (owner === "editor") slot.EditorLease++;
 		slot.Owners.delete(owner);
 		if (slot.Owners.size === 0) this.StopInternal(key, slot);
 	}
 
+	/** Read-only; a status request never acquires an editor lease or starts a process. */
+	public async ReadCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
+		const key = ProjectKey(file);
+		const slot = this._dev.get(key);
+		if (!slot?.Url || !slot.Owners.has("editor")) return null;
+		const lease = slot.EditorLease;
+		const current = (): boolean => this._dev.get(key) === slot && slot.EditorLease === lease;
+		try {
+			const status = await ReadCompileStatus(slot.Url);
+			return current() ? { server: slot.Generation, status } : null;
+		} catch (error) {
+			if (!current()) return null;
+			throw error;
+		}
+	}
+
 	private StopInternal(key: string, slot: FDevServerSlot): void {
 		slot.Cancelled = true;
-		if (this._dev.get(key) === slot) this._dev.delete(key);
+		// Both synchronous callers own the current entry.
+		this._dev.delete(key);
 		if (slot.Process && slot.Process.exitCode === null) StopDevProcess(slot.Process);
 	}
 
@@ -138,7 +164,10 @@ export class CSProjectDevServers {
 				forget();
 				throw new Error(`The dev server did not start: ${failure ?? (this._disposed ? "the project runner is closed" : "the game dev server was released")}${diagnostic()}`);
 			}
-			if (responds && performance.now() < deadline) return url;
+			if (responds && performance.now() < deadline) {
+				slot.Url = url;
+				return url;
+			}
 			const delay = Math.min(interval, deadline - performance.now());
 			if (delay <= 0) break;
 			const waited = new CSTaskCompletionSource();

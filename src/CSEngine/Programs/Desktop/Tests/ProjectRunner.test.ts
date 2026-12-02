@@ -812,3 +812,179 @@ describe( "programs (S6-14)", () => {
 		}
 	} );
 } );
+
+describe( "editor-owned compile status", () => {
+	const status = {
+		state: "building", revision: 1, completed: 0, successful: 0,
+		error: null,
+	};
+
+	it( "reads only the existing project server, never opens or starts one", async () => {
+		const seen: string[] = [];
+		const { Spawn, calls } = Spawner( ( call, child ) => {
+			const name = call.options.env!["CSE_PROJECT"]!;
+			const server = createServer( ( request, response ) => {
+				if ( request.url === "/__cse/scripts-status" ) {
+					seen.push( name );
+					response.setHeader( "Content-Type", "application/json" );
+					response.end( JSON.stringify( {
+						...status, revision: name.includes( "Sun" ) ? 2 : 1,
+					} ) );
+				}
+				else response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const open = vi.fn();
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5 } );
+		const moon = Project();
+		writeFileSync( moon, JSON.stringify( { Name: "Moon" } ) );
+		const sun = join( sandbox, "Sun.cseproject" );
+		writeFileSync( sun, JSON.stringify( { Name: "Sun" } ) );
+
+		try {
+			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			expect( calls ).toHaveLength( 0 );
+			const start = runner.PrepareGamePreview( moon );
+			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			await start;
+			const first = await runner.ReadGameCompileStatus( moon );
+			expect( first ).toEqual( { server: expect.any( Number ), status } );
+			await runner.PrepareGamePreview( sun );
+			const second = await runner.ReadGameCompileStatus( sun );
+			expect( second ).toEqual( { server: expect.any( Number ), status: { ...status, revision: 2 } } );
+			expect( second!.server ).not.toBe( first!.server );
+			expect( await runner.ReadGameCompileStatus( moon ) ).toEqual( first );
+			await runner.Run( moon, "dev" );
+			runner.ReleaseGamePreview( moon );
+			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			expect( seen ).toEqual( [moon, sun, moon] );
+			expect( calls ).toHaveLength( 2 );
+			expect( open ).toHaveBeenCalledOnce();
+			runner.ReleaseGamePreview( sun );
+			await runner.PrepareGamePreview( sun );
+			expect( ( await runner.ReadGameCompileStatus( sun ) )!.server ).not.toBe( second!.server );
+		} finally { runner.Dispose(); }
+	} );
+
+	it( "discards a response after release, even if an external lease survives", async () => {
+		let finish!: () => void;
+		let requested = false;
+		const { Spawn } = Spawner( ( call, child ) => {
+			const server = createServer( ( request, response ) => {
+				if ( request.url === "/__cse/scripts-status" ) {
+					requested = true;
+					finish = () => response.end( JSON.stringify( status ) );
+					response.setHeader( "Content-Type", "application/json" );
+				}
+				else response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5 } );
+		const moon = Project();
+		writeFileSync( moon, JSON.stringify( { Name: "Moon" } ) );
+
+		try {
+			await runner.PrepareGamePreview( moon );
+			await runner.Run( moon, "dev" );
+			const pending = runner.ReadGameCompileStatus( moon );
+			await vi.waitFor( () => expect( requested ).toBe( true ) );
+			runner.ReleaseGamePreview( moon );
+			await runner.PrepareGamePreview( moon );
+			finish();
+			expect( await pending ).toBeNull();
+		} finally { runner.Dispose(); }
+	} );
+} );
+
+describe( "dev server ownership boundaries", () => {
+	it( "cleans up failed launch before retry and never reads external-only status", async () => {
+		const file = Project();
+		let attempts = 0;
+		const { Spawn, calls, children } = Spawner( ( call, child ) => {
+			if ( ++attempts === 1 ) throw new Error( "spawn failed" );
+			ServeOnPort( call.args, child );
+		} );
+		const dev = new ProjectDevServers( { CoreDirectory: "/core", DevPollMs: 5 }, Spawn );
+		const platform = Object.getOwnPropertyDescriptor( process, "platform" )!;
+		try {
+			Object.defineProperty( process, "platform", { value: "linux" } );
+			expect( await dev.ReadCompileStatus( file ) ).toBeNull();
+			Object.defineProperty( process, "platform", platform );
+			dev.Release( file, "external" );
+			await expect( dev.Start( file ) ).rejects.toThrow( "spawn failed" );
+			await dev.Start( file );
+			expect( await dev.ReadCompileStatus( file ) ).toBeNull();
+			expect( calls ).toHaveLength( 2 );
+			dev.Release( file, "external" );
+			expect( children[1]!.kill ).toHaveBeenCalledOnce();
+			dev.Dispose();
+			await expect( dev.Start( file ) ).rejects.toThrow( "runner is closed" );
+		} finally {
+			Object.defineProperty( process, "platform", platform );
+			dev.Dispose();
+		}
+	} );
+
+	it.each( [true, false] )( "cancels the editor lease %s during readiness without an exit event", async inFlight => {
+		const file = Project();
+		const { Spawn, calls, children } = Spawner( ( call, child ) => {
+			child.kill.mockReturnValue( true );
+			if ( !inFlight ) return;
+			const server = createServer( ( _request, response ) => {
+				dev.Release( file, "editor" );
+				response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const dev = new ProjectDevServers( { CoreDirectory: "/core", DevPollMs: 10 }, Spawn );
+		try {
+			const pending = dev.Start( file, undefined, undefined, undefined, "editor" );
+			const rejected = expect( pending ).rejects.toThrow( "the game dev server was released" );
+			if ( !inFlight ) {
+				await vi.waitFor( () => expect( calls ).toHaveLength( 1 ) );
+				dev.Release( file, "editor" );
+			}
+			await rejected;
+			expect( children[0]!.kill ).toHaveBeenCalledOnce();
+			expect( await dev.ReadCompileStatus( file ) ).toBeNull();
+		} finally { dev.Dispose(); }
+	} );
+
+	it( "reports a current transport failure but suppresses an obsolete failure", async () => {
+		const file = Project();
+		let requests = 0;
+		let finish!: () => void;
+		const { Spawn } = Spawner( ( call, child ) => {
+			const server = createServer( ( request, response ) => {
+				if ( request.url !== "/__cse/scripts-status" ) {
+					response.end( "dev" );
+					return;
+				}
+				requests++;
+				finish = () => response.end( "not JSON" );
+				if ( requests === 1 ) finish();
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const dev = new ProjectDevServers( { CoreDirectory: "/core", DevPollMs: 5 }, Spawn );
+		try {
+			await dev.Start( file, undefined, undefined, undefined, "editor" );
+			await expect( dev.ReadCompileStatus( file ) ).rejects.toThrow( "did not return JSON" );
+			const pending = dev.ReadCompileStatus( file );
+			await vi.waitFor( () => expect( requests ).toBe( 2 ) );
+			dev.Release( file, "editor" );
+			finish();
+			expect( await pending ).toBeNull();
+		} finally { dev.Dispose(); }
+	} );
+} );
