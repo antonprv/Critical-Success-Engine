@@ -15,11 +15,16 @@ import { expect, it, vi } from "vitest";
 import {
 	ScriptsBundleDirectory, ScriptsWasmPlugin, ScriptsWasmUrlPrefix,
 	type FBuildRunDevCommand, type FBuildRunCommand,
+	type FScriptsWasmPluginOptions,
 } from "../BuildTools/ScriptsWasmPlugin";
 
 type FResult = ReturnType<FBuildRunCommand>;
 
-async function Fixture( csproj: string | null = "Game.csproj" ) {
+async function Fixture(
+	csproj: string | null = "Game.csproj",
+	configure: ( options: FScriptsWasmPluginOptions )
+	=> FScriptsWasmPluginOptions = options => options,
+) {
 	const directory = mkdtempSync( join( tmpdir(), "cse-managed-ready-" ) );
 	const bundle = ScriptsBundleDirectory( directory, "Debug" );
 	mkdirSync( bundle, { recursive: true } );
@@ -41,7 +46,9 @@ async function Fixture( csproj: string | null = "Game.csproj" ) {
 		() => ( { status: 1, stdout: "", stderr: "" } ),
 	);
 	const plugin = ScriptsWasmPlugin(
-		{ Directory: directory, CSharp: csproj, Run: sync, RunDev: run },
+		configure( {
+			Directory: directory, CSharp: csproj, Run: sync, RunDev: run,
+		} ),
 	);
 	const logger = { info: vi.fn(), error: vi.fn() };
 	( plugin.configResolved as ( c: ResolvedConfig ) => void )( {
@@ -53,8 +60,10 @@ async function Fixture( csproj: string | null = "Game.csproj" ) {
 		next: () => void,
 	) => void = ( _req, _res, next ) => next();
 	const requested = vi.fn();
+	const closed = vi.fn();
 	const http = createServer( ( req, res ) => {
 		requested( req.url );
+		res.once( "close", () => closed( req.url ) );
 		handler( req, res, () => {
 			res.end( "editor-independent" );
 		} );
@@ -107,6 +116,7 @@ async function Fixture( csproj: string | null = "Game.csproj" ) {
 		complete,
 		dispose,
 		requested,
+		closed,
 		watchers,
 		send,
 		logger,
@@ -249,3 +259,131 @@ it(
 		}
 	},
 );
+
+it( "passes unrelated requests through without C#", async () => {
+	const f = await Fixture( null );
+
+	try {
+		expect( await ( await fetch( f.url + "/other" ) ).text() )
+			.toBe( "editor-independent" );
+		expect( f.run ).not.toHaveBeenCalled();
+	}
+	finally {
+		await f.dispose();
+	}
+} );
+
+it( "does not publish after close during module discovery", async () => {
+	let releaseModules!: ( modules: readonly string[] ) => void;
+	const modules = new Promise<readonly string[]>( resolve => {
+		releaseModules = resolve;
+	} );
+	const f = await Fixture( "Game.csproj", options => ( {
+		...options, Modules: () => modules,
+	} ) );
+
+	try {
+		( f.plugin.closeBundle as () => void )();
+		releaseModules( ["Engine"] );
+		expect( ( await fetch( f.ready ) ).status ).toBe( 500 );
+		expect( f.run ).not.toHaveBeenCalled();
+		expect( f.logger.error ).not.toHaveBeenCalled();
+	}
+	finally {
+		releaseModules( [] );
+		await f.dispose();
+	}
+} );
+
+it( "reports rejection and refuses stale artifacts", async () => {
+	const f = await Fixture( "Game.csproj", options => ( {
+		...options,
+		RunDev: async () => {
+			throw new Error( "publish rejected" );
+		},
+	} ) );
+
+	try {
+		await vi.waitFor( () => expect( f.logger.error ).toHaveBeenCalledWith(
+			expect.stringContaining( "publish rejected" ),
+		) );
+		expect( ( await fetch( f.ready ) ).status ).toBe( 500 );
+		expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+	}
+	finally {
+		await f.dispose();
+	}
+} );
+
+it( "suppresses publisher rejection after cancellation", async () => {
+	const f = await Fixture( "Game.csproj", options => ( {
+		...options,
+		RunDev: ( _command, _args, opts ) => (
+			new Promise( ( _resolve, reject ) => {
+				opts.signal.addEventListener( "abort", () => {
+					reject( new Error( "cancelled" ) );
+				}, { once: true } );
+			} )
+		),
+	} ) );
+
+	try {
+		const pending = fetch( f.artifact );
+		await vi.waitFor( () => expect( f.requested ).toHaveBeenCalledWith(
+			ScriptsWasmUrlPrefix + "dotnet.js",
+		) );
+		( f.plugin.closeBundle as () => void )();
+		expect( ( await pending ).status ).toBe( 503 );
+		expect( ( await fetch( f.ready ) ).status ).toBe( 500 );
+		expect( f.logger.error ).not.toHaveBeenCalled();
+	}
+	finally {
+		await f.dispose();
+	}
+} );
+
+it( "discards disconnected responses without cancelling publish", async () => {
+	const f = await Fixture();
+	const controller = new AbortController();
+
+	try {
+		const pending = fetch( f.artifact, { signal: controller.signal } )
+			.catch( error => error as Error );
+		await vi.waitFor( () => expect( f.requested ).toHaveBeenCalledWith(
+			ScriptsWasmUrlPrefix + "dotnet.js",
+		) );
+		controller.abort();
+		expect( ( await pending as Error ).name ).toBe( "AbortError" );
+		await vi.waitFor( () => expect( f.closed ).toHaveBeenCalledWith(
+			ScriptsWasmUrlPrefix + "dotnet.js",
+		) );
+		writeFileSync( f.file, "fresh" );
+		f.complete( 0 );
+		await vi.waitFor( async () => {
+			expect( ( await fetch( f.ready ) ).status ).toBe( 200 );
+		} );
+		expect( await ( await fetch( f.artifact ) ).text() ).toBe( "fresh" );
+		expect( f.logger.error ).not.toHaveBeenCalled();
+	}
+	finally {
+		controller.abort();
+		await f.dispose();
+	}
+} );
+
+it( "default publisher refuses missing projects", async () => {
+	const f = await Fixture( "Game.csproj", ( {Directory, CSharp} ) => (
+		{ Directory, CSharp }
+	) );
+
+	try {
+		await vi.waitFor( () => expect( f.logger.error ).toHaveBeenCalledWith(
+			expect.stringContaining( "Game.csproj did not build" ),
+		), { timeout: 15000, interval: 50 } );
+		expect( ( await fetch( f.ready ) ).status ).toBe( 500 );
+		expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+	}
+	finally {
+		await f.dispose();
+	}
+} );
