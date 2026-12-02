@@ -23,6 +23,25 @@ it("keeps one isolated game while hidden and destroys it when cleared", async ()
 	view.unmount();
 });
 
+it("creates no game document in idle editors and stops only the selected session", async () => {
+	const moon = mount(GameHost, { props: { active: true } });
+	const sun = mount(GameHost, { props: { active: true } });
+	try {
+		expect(moon.find("iframe").exists()).toBe(false);
+		expect(sun.find("iframe").exists()).toBe(false);
+		await moon.setProps({ url: "http://127.0.0.1:4321/" });
+		expect(moon.get("iframe").attributes("src")).toContain("127.0.0.1:4321/");
+		expect(sun.find("iframe").exists()).toBe(false);
+		await sun.setProps({ url: "http://127.0.0.1:4322/" });
+		const sunFrame = sun.get("iframe").element;
+		await moon.setProps({ url: "" });
+		expect(moon.find("iframe").exists()).toBe(false);
+		expect(sun.get("iframe").element).toBe(sunFrame);
+		await sun.setProps({ url: "" });
+		expect(sun.find("iframe").exists()).toBe(false);
+	} finally { moon.unmount(); sun.unmount(); }
+});
+
 it("sends pause requests and accepts replies only from the preview", async () => {
 	const origin = "http://127.0.0.1:4321";
 	const view = mount(GameHost, {

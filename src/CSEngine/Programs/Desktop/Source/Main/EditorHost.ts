@@ -36,96 +36,105 @@ export interface FEditorHostOptions {
 	IntervalMs?: number | undefined;
 }
 
-/**
- * Opens a project in the editor. The editor reads CSE_EDITOR_PROJECT (the project folder) when Vite starts,
- * then the app shows that page in its own window. The same project reuses the server; another project starts it again.
- */
+interface FEditorProjectSlot {
+	Descriptor: string;
+	Child: ChildProcess | null;
+	Ready: Promise<string>;
+	Windows: number;
+	Pending: number;
+	bCancelled: boolean;
+}
+
+/** Each project owns its editor server and its game-server lease. */
 export class CSEditorHost {
-	private _child: ChildProcess | null = null;
-	private _root = "";
-	private _url = "";
-	private _tail: Promise<void> = Promise.resolve();
+	private readonly _projects = new Map<string, FEditorProjectSlot>();
 	private _disposed = false;
-	private _generation = 0;
-	private _windows = 0;
 
 	public constructor(private readonly _options: FEditorHostOptions) {}
 
-	public Open(file: string): Promise<void> {
-		const run = this._tail.then(() => this.OpenNowInternal(file));
-		const settle = (): undefined => undefined;
-		this._tail = run.then(settle, settle);
-		return run;
-	}
-
-	public Dispose(): void {
-		this._disposed = true;
-		this.StopInternal();
-	}
-
-	private async OpenNowInternal(file: string): Promise<void> {
+	public async Open(file: string): Promise<void> {
 		if (this._disposed) throw new Error("The editor host is closed");
 		if (this._options.PresetUrl) {
 			this._options.Open(this._options.PresetUrl, () => undefined);
 			return;
 		}
 		const descriptor = resolve(file);
-		const root = dirname(descriptor);
-		if (this._child && this._child.exitCode === null && this._root === descriptor && this._url !== "") {
-			this.PrepareGameInternal(descriptor);
-			this.OpenWindowInternal();
-			return;
+		const key = process.platform === "win32" ? descriptor.toLowerCase() : descriptor;
+		let slot = this._projects.get(key);
+		if (slot?.Child && slot.Child.exitCode !== null) {
+			this.StopInternal(key, slot);
+			slot = undefined;
 		}
-		this.StopInternal();
-		this._root = descriptor;
-		this.PrepareGameInternal(descriptor);
+		if (!slot) {
+			const created: FEditorProjectSlot = {
+				Descriptor: descriptor, Child: null, Windows: 0, Pending: 0, bCancelled: false,
+				Ready: Promise.resolve().then(() => this.LaunchInternal(created)),
+			};
+			this._projects.set(key, created);
+			slot = created;
+		}
+		slot.Pending++;
+		this.PrepareGameInternal(slot);
 		try {
-			this._url = await this.LaunchInternal(root, basename(descriptor));
-			if (this._disposed) throw new Error("The editor host is closed");
-			this.OpenWindowInternal();
-		} catch (error) {
-			this.StopInternal();
-			throw error;
+			const url = await slot.Ready;
+			this.CheckOpenInternal(slot);
+			this.OpenWindowInternal(key, slot, url);
+		} finally {
+			slot.Pending--;
+			this.ReleaseIdleInternal(key, slot);
 		}
 	}
 
-	private PrepareGameInternal(descriptor: string): void {
+	public Dispose(): void {
+		this._disposed = true;
+		for (const [key, slot] of this._projects) this.StopInternal(key, slot);
+	}
+
+	private CheckOpenInternal(slot: FEditorProjectSlot): void {
+		if (this._disposed || slot.bCancelled) throw new Error("The editor host is closed");
+	}
+
+	private PrepareGameInternal(slot: FEditorProjectSlot): void {
 		const prepare = this._options.PrepareGame;
-		const generation = this._generation;
 		if (prepare) void Promise.resolve().then(() => {
-			return this._disposed || this._generation !== generation ? undefined : prepare(descriptor);
+			return slot.bCancelled ? undefined : prepare(slot.Descriptor);
 		}).catch(error => {
-			if (generation === this._generation) this._options.ReportGamePreparationError?.(descriptor, error);
+			if (!slot.bCancelled) this._options.ReportGamePreparationError?.(slot.Descriptor, error);
 		});
 	}
 
-	private OpenWindowInternal(): void {
-		const generation = this._generation;
+	private OpenWindowInternal(key: string, slot: FEditorProjectSlot, url: string): void {
 		let closed = false;
 		const onClosed = (): void => {
-			if (closed || generation !== this._generation) return;
+			if (closed || slot.bCancelled) return;
 			closed = true;
-			if (--this._windows === 0) this.StopInternal();
+			slot.Windows--;
+			this.ReleaseIdleInternal(key, slot);
 		};
-		this._windows++;
-		try { this._options.Open(this._url, onClosed); }
+		slot.Windows++;
+		try { this._options.Open(url, onClosed); }
 		catch (error) { onClosed(); throw error; }
 	}
 
-	private async LaunchInternal(root: string, descriptor: string): Promise<string> {
+	private ReleaseIdleInternal(key: string, slot: FEditorProjectSlot): void {
+		if (slot.Windows === 0 && slot.Pending === 0) this.StopInternal(key, slot);
+	}
+
+	private async LaunchInternal(slot: FEditorProjectSlot): Promise<string> {
+		this.CheckOpenInternal(slot);
 		const port = await (this._options.Port ?? EditorFreePort)();
-		if (this._disposed) throw new Error("The editor host is closed");
+		this.CheckOpenInternal(slot);
 		const url = `http://127.0.0.1:${port}/`;
 		let failure: string | null = null;
 		const child = (this._options.Spawn ?? SpawnProjectProcess)("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
 			cwd: this._options.Directory,
-			env: { ...process.env, CSE_EDITOR_PROJECT: root, CSE_EDITOR_DESCRIPTOR: descriptor, CSE_EDITOR_BROWSER_TEST: "0" },
+			env: { ...process.env, CSE_EDITOR_PROJECT: dirname(slot.Descriptor), CSE_EDITOR_DESCRIPTOR: basename(slot.Descriptor), CSE_EDITOR_BROWSER_TEST: "0", PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
 			stdio: "ignore",
 			shell: process.platform === "win32",
 			detached: process.platform !== "win32",
 			windowsHide: true,
 		});
-		this._child = child;
+		slot.Child = child;
 		child.once("error", (error: Error) => { failure = error.message; });
 		child.once("exit", (code) => { failure ??= `the editor exited with code ${code}`; });
 		const attempts = this._options.Attempts ?? 120;
@@ -133,31 +142,25 @@ export class CSEditorHost {
 		const responds = this._options.Responds ?? EditorPageResponds;
 		for (let attempt = 0; attempt < attempts; attempt++) {
 			if (failure !== null) {
-				this.StopInternal();
 				throw new Error(`The editor did not start: ${failure}`);
 			}
 			const ready = await responds(url);
-			if (this._disposed || failure !== null) {
-				this.StopInternal();
+			if (slot.bCancelled || failure !== null) {
 				throw new Error(`The editor did not start: ${failure ?? "the editor host is closed"}`);
 			}
 			if (ready) return url;
 			await Delay(interval);
 		}
-		this.StopInternal();
 		throw new Error(`The editor did not answer in ${(attempts * interval) / 1000} seconds`);
 	}
 
-	private StopInternal(): void {
-		const child = this._child;
-		const project = this._root;
-		this._child = null;
-		this._root = "";
-		this._url = "";
-		this._generation++;
-		this._windows = 0;
-		if (project !== "") this._options.ReleaseGame?.(project);
-		if (child && child.exitCode === null) StopDevProcess(child);
+	private StopInternal(key: string, slot: FEditorProjectSlot): void {
+		if (slot.bCancelled) return;
+		slot.bCancelled = true;
+		// A replaced slot was already cancelled before its successor was inserted.
+		this._projects.delete(key);
+		this._options.ReleaseGame?.(slot.Descriptor);
+		if (slot.Child && slot.Child.exitCode === null) StopDevProcess(slot.Child);
 	}
 }
 

@@ -4,6 +4,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import { dirname, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarBuild.mjs";
@@ -31,9 +32,20 @@ import { ImportModelBundle } from "../../Modules/ContentBrowser/Source/ModelBund
 const Here = dirname(fileURLToPath(import.meta.url));
 const Engine = resolve(Here, "../../../CSEngine");
 
+/** Separate optimizer metadata for each project and engine checkout. */
+function EditorDevCache(): { cacheDir?: string; } {
+	const root = process.env["CSE_EDITOR_PROJECT"];
+	const selected = process.env["CSE_EDITOR_DESCRIPTOR"];
+	if (!root || !selected) return {};
+	const descriptor = resolve(root, selected);
+	const key = createHash("sha256").update(JSON.stringify([Engine, descriptor])).digest("hex");
+	return { cacheDir: resolve(root, "Saved/Cache/Vite/Editor", key) };
+}
+
 /** The shell's page. Modules come from the engine install in this worktree. */
 export default defineConfig(({ command }) => ({
 	root: resolve(Here, "App"),
+	...(command === "serve" ? EditorDevCache() : {}),
 	plugins: [vue(), tailwindcss(), EngineTypesPlugin(), ProjectFiles()],
 	define: { ...QuasarDefines, __CSE_EDITOR_BROWSER_TEST__: JSON.stringify(command === "serve" && process.env["CSE_EDITOR_BROWSER_TEST"] === "1") },
 	// Worker entry points must reach Vite's worker transform rather than prebundling.

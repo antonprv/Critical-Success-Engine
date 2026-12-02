@@ -72,14 +72,171 @@ describe("the editor host", () => {
 			closed[0]!();
 			expect(release).not.toHaveBeenCalled();
 			await host.Open("/games/Sun/Sun.cseproject");
-			expect(release).toHaveBeenCalledTimes(1);
-			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Moon\.cseproject$/));
+			expect(release).not.toHaveBeenCalled();
+			expect(children.map(child => child.exitCode)).toEqual([null, null]);
 			closed[1]!();
 			expect(release).toHaveBeenCalledTimes(1);
+			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Moon\.cseproject$/));
+			expect(children.map(child => child.exitCode)).toEqual([1, null]);
 			closed[2]!();
 			expect(release).toHaveBeenCalledTimes(2);
 			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Sun\.cseproject$/));
 			expect(children.map(child => child.exitCode)).toEqual([1, 1]);
+		} finally { host.Dispose(); }
+	});
+
+	it("opens independent projects concurrently and isolates startup failure", async () => {
+		let finishMoon!: (ready: boolean) => void;
+		const moonReady = new Promise<boolean>(resolve => { finishMoon = resolve; });
+		const release = vi.fn();
+		const prepare = vi.fn(async () => undefined);
+		const children: ReturnType<typeof FakeChild>[] = [];
+		let port = 4310;
+		const { host, opened, closed } = Host({
+			PrepareGame: prepare, ReleaseGame: release,
+			Spawn: () => {
+				const child = FakeChild(); children.push(child);
+				return child as unknown as ChildProcess;
+			},
+			Port: async () => ++port,
+			Responds: url => url.endsWith(":4311/") ? moonReady : Promise.resolve(true),
+			Attempts: 1, IntervalMs: 0,
+		});
+		const moon = host.Open("/games/Moon/Moon.cseproject");
+		const rejected = expect(moon).rejects.toThrow("did not answer");
+		const sun = host.Open("/games/Sun/Sun.cseproject");
+		try {
+			await vi.waitFor(() => expect(opened).toEqual(["http://127.0.0.1:4312/"]));
+			await sun;
+			finishMoon(false);
+			await rejected;
+			expect(prepare).toHaveBeenCalledTimes(2);
+			expect(release).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/Moon\.cseproject$/));
+			expect(children.map(child => child.exitCode)).toEqual([1, null]);
+			closed[0]!();
+			expect(release).toHaveBeenLastCalledWith(expect.stringMatching(/Sun\.cseproject$/));
+		} finally {
+			finishMoon(false);
+			host.Dispose();
+			await Promise.allSettled([moon, sun, rejected]);
+		}
+	});
+
+	it("keeps every distinct project alive until its last window closes", async () => {
+		const children: ReturnType<typeof FakeChild>[] = [];
+		const release = vi.fn();
+		let port = 4310;
+		const { host, opened, closed } = Host({
+			ReleaseGame: release,
+			Spawn: () => {
+				const child = FakeChild(); children.push(child);
+				return child as unknown as ChildProcess;
+			},
+			Port: async () => ++port,
+			Responds: async () => true,
+		});
+		try {
+			const files = Array.from({ length: 12 }, (_, i) => "/games/P" + i + "/Game.cseproject");
+			await Promise.all(files.map(file => host.Open(file)));
+			expect(new Set(opened).size).toBe(12);
+			expect(children.every(child => child.exitCode === null)).toBe(true);
+			expect(release).not.toHaveBeenCalled();
+			await host.Open(files[3]!);
+			expect(opened.at(-1)).toBe(opened[3]);
+			expect(children).toHaveLength(12);
+			closed[3]!();
+			expect(release).not.toHaveBeenCalled();
+			closed[12]!();
+			expect(release).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/P3[\\/]Game\.cseproject$/));
+			closed[3]!();
+			expect(children[3]!.exitCode).toBe(1);
+			expect(children.filter(child => child.exitCode === null)).toHaveLength(11);
+		} finally { host.Dispose(); }
+		expect(children.every(child => child.exitCode === 1)).toBe(true);
+		expect(release).toHaveBeenCalledTimes(12);
+	});
+
+	it("ignores an old window close after the editor server exits and reopens", async () => {
+		const children: ReturnType<typeof FakeChild>[] = [];
+		const release = vi.fn();
+		let port = 4310;
+		const { host, opened, closed } = Host({
+			ReleaseGame: release,
+			Spawn: () => {
+				const child = FakeChild(); children.push(child);
+				return child as unknown as ChildProcess;
+			},
+			Port: async () => ++port,
+			Responds: async () => true,
+		});
+		const file = "/games/Moon/Moon.cseproject";
+		try {
+			await host.Open(file);
+			children[0]!.emit("exit", 3);
+			await host.Open(file);
+			expect(new Set(opened).size).toBe(2);
+			expect(release).toHaveBeenCalledOnce();
+			closed[0]!();
+			expect(release).toHaveBeenCalledOnce();
+			expect(children[1]!.exitCode).toBeNull();
+			closed[1]!();
+			expect(release).toHaveBeenCalledTimes(2);
+			expect(children[1]!.exitCode).toBe(1);
+		} finally { host.Dispose(); }
+	});
+
+	it("releases a failed window open without disturbing a different project", async () => {
+		const release = vi.fn();
+		const children: ReturnType<typeof FakeChild>[] = [];
+		const host = new EditorHost({
+			Directory: "/editor",
+			ReleaseGame: release,
+			Port: async () => 4310 + children.length,
+			Responds: async () => true,
+			Spawn: () => {
+				const child = FakeChild(); children.push(child);
+				return child as unknown as ChildProcess;
+			},
+			Open: url => {
+				if (url.endsWith(":4311/")) throw new Error("window failed");
+			},
+		});
+		try {
+			await host.Open("/games/Moon/Moon.cseproject");
+			await expect(host.Open("/games/Sun/Sun.cseproject")).rejects.toThrow("window failed");
+			expect(release).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/Sun\.cseproject$/));
+			expect(children.map(child => child.exitCode)).toEqual([null, 1]);
+		} finally { host.Dispose(); }
+	});
+
+	it("does not prepare a game after disposal before startup", async () => {
+		const prepare = vi.fn(async () => undefined);
+		const spawn = vi.fn() as unknown as EditorSpawn;
+		const { host } = Host({ Spawn: spawn, PrepareGame: prepare });
+		const pending = host.Open("/games/Moon/Moon.cseproject");
+		host.Dispose();
+		await expect(pending).rejects.toThrow("The editor host is closed");
+		expect(prepare).not.toHaveBeenCalled();
+		expect(spawn).not.toHaveBeenCalled();
+	});
+
+	it("suppresses stale game preparation errors after closing a project", async () => {
+		let reject!: (error: Error) => void;
+		const preparation = new Promise<void>((_resolve, fail) => { reject = fail; });
+		const report = vi.fn();
+		const { host, closed } = Host({
+			PrepareGame: () => preparation,
+			ReportGamePreparationError: report,
+			Spawn: () => FakeChild() as unknown as ChildProcess,
+			Port: async () => 4311,
+			Responds: async () => true,
+		});
+		try {
+			await host.Open("/games/Moon/Moon.cseproject");
+			closed[0]!();
+			reject(new Error("obsolete"));
+			await preparation.catch(() => undefined);
+			expect(report).not.toHaveBeenCalled();
 		} finally { host.Dispose(); }
 	});
 
@@ -222,6 +379,7 @@ describe("the editor host", () => {
 		try {
 			const spawn: EditorSpawn = (_command, _args, options) => {
 				expect(options.env["CSE_EDITOR_BROWSER_TEST"]).toBe("0");
+				expect(options.env["PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN"]).toBe("warn");
 				return FakeChild() as unknown as ChildProcess;
 			};
 			const { host } = Host({ Spawn: spawn, Port: async () => 4311, Responds: async () => true });
@@ -316,6 +474,8 @@ describe("the editor host", () => {
 		const preset = Host({ PresetUrl: "http://127.0.0.1:5179/", Spawn: () => { throw new Error("should not spawn"); } });
 		await preset.host.Open("/games/Moon/Moon.cseproject");
 		expect(preset.opened).toEqual(["http://127.0.0.1:5179/"]);
+		preset.closed[0]!();
+		preset.host.Dispose();
 		const child = FakeChild();
 		let answer = false;
 		const { host, opened } = Host({
