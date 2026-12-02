@@ -675,8 +675,11 @@ describe( "a project's C# scripts at build time", () => {
 	it(
 		"the plugin builds and serves the scripts in dev, rebuilding on a .cs "
 			+ "change, and copies them into a build",
-		() => {
+		async () => {
 			const directory = Folder( ["Game.csproj"] );
+			const debugBundle = ScriptsBundleDirectory( directory, "Debug" );
+			mkdirSync( debugBundle, { recursive: true } );
+			writeFileSync( join( debugBundle, "dotnet.js" ), "// runtime" );
 			const run = vi.fn<FBuildRunCommand>(
 				() => ( {
 					status: 0,
@@ -704,7 +707,7 @@ describe( "a project's C# scripts at build time", () => {
 			const use = vi.fn();
 			const listeners: ( ( file: string ) => void )[] = [];
 			const send = vi.fn();
-			( plugin.configureServer as ( s: ViteDevServer ) => void )( {
+			await ( plugin.configureServer as ( s: ViteDevServer ) => Promise<void> )( {
 				middlewares: { use },
 				watcher: {
 					add: vi.fn(),
@@ -714,10 +717,11 @@ describe( "a project's C# scripts at build time", () => {
 				},
 				ws: { send },
 			} as unknown as ViteDevServer );
+			await vi.waitFor( () => expect( logger.info ).toHaveBeenCalledTimes( 1 ) );
 			expect( run.mock.calls[0]![1][0] ).toBe( "publish" );
 			expect( use ).toHaveBeenCalledTimes( 1 );
 			listeners[0]!( join( directory, "Source/Game.cs" ) );
-			expect( send ).toHaveBeenCalledWith( { type: "full-reload" } );
+			await vi.waitFor( () => expect( send ).toHaveBeenCalledWith( { type: "full-reload" } ) );
 			// not C#: nothing
 			listeners[0]!( join( directory, "Source/Game.ts" ) );
 			listeners[0]!( "/elsewhere/Other.cs" ); // not the project's
@@ -727,10 +731,10 @@ describe( "a project's C# scripts at build time", () => {
 				{ status: 1, stdout: "error X", stderr: "" },
 			);
 			listeners[0]!( join( directory, "Source/Game.cs" ) );
-			expect( logger.error.mock.lastCall![0] )
-				.toContain( "did not build" );
+			await vi.waitFor( () => expect( logger.error.mock.lastCall![0] ).toContain( "did not build" ) );
 			expect( send ).toHaveBeenCalledTimes( 1 );
 
+			( plugin.closeBundle as () => void )();
 			configResolved(
 				{
 					command: "build",
@@ -750,6 +754,7 @@ describe( "a project's C# scripts at build time", () => {
 			mkdirSync( bundle, { recursive: true } );
 			writeFileSync( join( bundle, "dotnet.js" ), "// runtime" );
 			const out = mkdtempSync( join( tmpdir(), "cse-site-" ) );
+			( plugin.closeBundle as () => void )();
 			configResolved(
 				{
 					command: "build",
@@ -775,7 +780,7 @@ describe( "a project's C# scripts at build time", () => {
 		},
 	);
 
-	it( "without a .csproj the plugin does nothing", () => {
+	it( "without a .csproj the plugin does not build scripts", () => {
 		const run = vi.fn<FBuildRunCommand>();
 		const plugin = ScriptsWasmPlugin(
 			{ Directory: "/p", CSharp: null, Run: run },
@@ -784,7 +789,7 @@ describe( "a project's C# scripts at build time", () => {
 			{ command: "build" } as unknown as ResolvedConfig,
 		);
 		( plugin.configureServer as ( s: ViteDevServer ) => void )(
-			{} as ViteDevServer,
+			{ middlewares: { use: vi.fn() } } as unknown as ViteDevServer,
 		);
 		( plugin.writeBundle as () => void )();
 		expect( run ).not.toHaveBeenCalled();

@@ -29,7 +29,7 @@ describe( "a project's C# scripts and the engine's modules", () => {
 			watcher: { add: vi.fn(), on: vi.fn() },
 			ws: { send: vi.fn() },
 		} as unknown as ViteDevServer );
-		expect( run.mock.lastCall![1].at( -1 ) ).toBe( "-p:CSEngineModules=Engine%3BCSharpScripting" );
+		await vi.waitFor( () => expect( run.mock.lastCall![1].at( -1 ) ).toBe( "-p:CSEngineModules=Engine%3BCSharpScripting" ) );
 		await ( plugin.buildStart as () => Promise<void> )();
 		// without a list of modules: nothing to read
 		await ( ScriptsWasmPlugin( { Directory: directory, CSharp: null } ).buildStart as () => Promise<void> )();

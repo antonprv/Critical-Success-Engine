@@ -1,8 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { join, resolve } from "node:path";
+import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { join, resolve, relative, isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
 import { GenerateContracts } from "./ContractsPlugin.ts";
 import {
@@ -39,6 +40,74 @@ export type FBuildRunCommand = (
 	options: { cwd: string; encoding: "utf8"; },
 ) => Pick<SpawnSyncReturns<string>, "status" | "stdout" | "stderr" | "error">;
 
+type FScriptsBuildResult = ReturnType<FBuildRunCommand>;
+export type FBuildRunDevCommand = (
+	command: string,
+	args: string[],
+	options: { cwd: string; encoding: "utf8"; signal: AbortSignal; },
+) => Promise<FScriptsBuildResult>;
+
+function BuildArguments(
+	csproj: string,
+	configuration: FScriptsBuildConfiguration,
+	modules: readonly string[],
+): string[] {
+	const property = modules.length > 0
+		? [ `-p:CSEngineModules=${ modules.join( "%3B" ) }` ]
+		: [];
+
+	return [
+		"publish",
+		csproj,
+		"-c",
+		configuration,
+		"-nologo",
+		"-v:q",
+		...property,
+	];
+}
+
+function BuildErrors( result: FScriptsBuildResult ): string | null {
+	if ( result.error ) {
+		return `dotnet could not run (${ result.error.message }): install the `
+			+ ".NET 10 SDK and `dotnet workload install wasm-tools`";
+	}
+	if ( result.status !== 0 ) {
+		const errors = `${ result.stdout }\n${ result.stderr }`.split( "\n" )
+			.filter( ( line ) => /error/i.test( line ) );
+
+		return errors.join( "\n" ) || "dotnet publish failed";
+	}
+	return null;
+}
+
+/** Never block Vite's HTTP event loop on a project-specific managed publish. */
+const RunDevBuild: FBuildRunDevCommand = ( command, args, options ) => (
+	new Promise( resolvePromise => {
+		const child = spawn( command, args, {
+			cwd: options.cwd, signal: options.signal, windowsHide: true,
+			stdio: ["ignore", "pipe", "pipe"],
+		} );
+		let stdout = "";
+		let stderr = "";
+		let error: Error | undefined;
+		child.stdout.on( "data", ( chunk: Buffer ) => {
+			stdout = ( stdout + chunk.toString() ).slice( -65536 );
+		} );
+		child.stderr.on( "data", ( chunk: Buffer ) => {
+			stderr = ( stderr + chunk.toString() ).slice( -65536 );
+		} );
+		child.once( "error", failure => {
+			error = failure;
+		} );
+		child.once( "close", status => {
+			resolvePromise(
+				{ status, stdout, stderr, ...( error ? { error } : {} ) },
+			);
+		} );
+	} )
+);
+
 /**
  * Publishes the scripts: Debug (dev and build:dev) keeps IL and symbols;
  * Release (`pnpm build`) is published AOT-compiled with the IL stripped.
@@ -53,29 +122,10 @@ export function BuildScripts(
 	run: FBuildRunCommand = spawnSync,
 	modules: readonly string[] = [],
 ): string | null {
-	// Publish also prepares the compressed runtime assets for an IL Dev build.
-	const verb = "publish";
-	// (";" is MSBuild's list separator, escaped on the command line)
-	const property = modules.length > 0
-		? [ `-p:CSEngineModules=${ modules.join( "%3B" ) }` ]
-		: [];
-	const result = run(
-		"dotnet",
-		[verb, csproj, "-c", configuration, "-nologo", "-v:q", ...property],
+	return BuildErrors( run(
+		"dotnet", BuildArguments( csproj, configuration, modules ),
 		{ cwd: projectDirectory, encoding: "utf8" },
-	);
-
-	if ( result.error ) {
-		return `dotnet could not run (${ result.error.message }): install the `
-			+ ".NET 10 SDK and `dotnet workload install wasm-tools`";
-	}
-	if ( result.status !== 0 ) {
-		const errors = `${ result.stdout }\n${ result.stderr }`.split( "\n" )
-			.filter( ( line ) => /error/i.test( line ) );
-
-		return errors.join( "\n" ) || `dotnet ${ verb } failed`;
-	}
-	return null;
+	) );
 }
 
 export interface FScriptsWasmPluginOptions {
@@ -84,6 +134,7 @@ export interface FScriptsWasmPluginOptions {
 	/** Its .csproj (a name in Directory), or null: no C# scripts. */
 	CSharp: string | null;
 	Run?: FBuildRunCommand;
+	RunDev?: FBuildRunDevCommand;
 	/** The engine modules of the build (ProjectPlugin.ProjectEngineModules). */
 	Modules?: () => Promise<readonly string[]>;
 }
@@ -101,45 +152,48 @@ export function ScriptsWasmPlugin(
 	let config: ResolvedConfig;
 	let configuration: FScriptsBuildConfiguration = "Debug";
 	let modules: readonly string[] = [];
+	let devController: AbortController | undefined;
 	const ReadModules = async (): Promise<void> => {
 		modules = await options.Modules!();
 	};
 
-	const build = (): boolean => {
-		if ( !csproj ) {
-			return false;
-		}
-		// the C# side of the .contract files first (this may run before the
-		// contracts plugin's buildStart)
-		const contracts = GenerateContracts( directory, true ).Errors;
+	const BuildContracts = ( project: string ): boolean => {
+		const errors = GenerateContracts( directory, true ).Errors;
 
-		if ( contracts.length > 0 ) {
-			config.logger.error(
-				`scripts-wasm: ${ csproj } was not built - the .contract files `
-					+ `have problems:\n${ contracts.join( "\n" ) }`,
-			);
-			return false;
+		if ( errors.length === 0 ) {
+			return true;
 		}
-		const errors = BuildScripts(
-			directory,
-			csproj,
-			configuration,
-			options.Run,
-			modules,
+		config.logger.error(
+			`scripts-wasm: ${ project } was not built - the .contract files `
+				+ `have problems:\n${ errors.join( "\n" ) }`,
 		);
-
+		return false;
+	};
+	const ReportBuild = ( project: string, errors: string | null ): boolean => {
 		if ( errors ) {
 			config.logger.error(
-				`scripts-wasm: ${ csproj } did not build - the game runs `
+				`scripts-wasm: ${ project } did not build - the game runs `
 					+ `without its C# components:\n${ errors }`,
 			);
 			return false;
 		}
 		config.logger.info(
-			`scripts-wasm: built ${ csproj } (${ configuration })`,
+			`scripts-wasm: built ${ project } (${ configuration })`,
 		);
 		return true;
 	};
+	const build = (): boolean => (
+		csproj !== null && BuildContracts( csproj ) && ReportBuild(
+			csproj,
+			BuildScripts(
+				directory,
+				csproj,
+				configuration,
+				options.Run,
+				modules,
+			),
+		)
+	);
 
 	return {
 		name: "scripts-wasm",
@@ -159,24 +213,176 @@ export function ScriptsWasmPlugin(
 
 		async configureServer( server ) {
 			if ( !csproj ) {
+				server.middlewares.use( ( request, response, next ) => {
+					if ( request.url?.split(
+						"?",
+					)[0] !== "/__cse/scripts-ready" ) {
+						next();
+						return;
+					}
+					response.setHeader( "Cache-Control", "no-store" );
+					response.statusCode = 200;
+					response.end( "ready" );
+				} );
 				return;
 			}
-			if ( options.Modules ) {
-				await ReadModules();
-			}
-			build();
-			server.middlewares.use( CreatePhysicsWasmMiddleware(
-				ScriptsBundleDirectory( directory, configuration ),
+			const project = csproj;
+			const controller = new AbortController();
+			devController = controller;
+			let revision = 0;
+			let completed = 0;
+			let state: "building" | "ready" | "failed" = "building";
+			let pending: Promise<void> | null = null;
+			const bundle = ScriptsBundleDirectory( directory, configuration );
+			const serveBundle = CreatePhysicsWasmMiddleware(
+				bundle,
 				ScriptsWasmUrlPrefix,
-			) );
-			server.watcher.add( join( directory, "**/*.cs" ) );
-			server.watcher.on( "change", ( file ) => {
-				if ( file.endsWith( ".cs" )
-					&& file.startsWith( directory )
-					&& build() ) {
-					server.ws.send( { type: "full-reload" } );
+			);
+			const run = options.RunDev ?? ( options.Run
+				? async ( command, args, opts ) => options.Run!(
+					command,
+					args,
+					{
+						cwd: opts.cwd, encoding: opts.encoding,
+					},
+				)
+				: RunDevBuild );
+			const compile = async (): Promise<boolean> => {
+				try {
+					if ( options.Modules ) {
+						await ReadModules();
+					}
+					if ( controller.signal.aborted
+						|| !BuildContracts( project ) ) {
+						return false;
+					}
+					const result = await run(
+						"dotnet",
+						BuildArguments( project, configuration, modules ),
+						{
+							cwd: directory,
+							encoding: "utf8",
+							signal: controller.signal,
+						},
+					);
+
+					if ( controller.signal.aborted ) {
+						return false;
+					}
+					const errors = BuildErrors( result );
+
+					if ( errors ) {
+						return ReportBuild( project, errors );
+					}
+					if ( !existsSync( join( bundle, "dotnet.js" ) ) ) {
+						return ReportBuild(
+							project,
+							"the publish left no managed runtime",
+						);
+					}
+					return ReportBuild( project, null );
 				}
+				catch ( error ) {
+					return controller.signal.aborted
+						? false
+						: ReportBuild( project, String( error ) );
+				}
+			};
+			const rebuild = (): Promise<void> => {
+				revision++;
+				state = "building";
+				pending ??= Promise.resolve().then( async () => {
+					try {
+						while ( completed < revision
+							&& !controller.signal.aborted ) {
+							const target = revision;
+							const success = await compile();
+							completed = target;
+							if ( completed === revision
+								&& !controller.signal.aborted ) {
+								state = success ? "ready" : "failed";
+								if ( success && target > 1 ) {
+									server.ws.send( { type: "full-reload" } );
+								}
+							}
+						}
+					}
+					finally {
+						// Clear ownership in the same continuation as the final
+						// revision check.
+						pending = null;
+					}
+				} );
+				return pending;
+			};
+			server.middlewares.use( ( request, response, next ) => {
+				const url = request.url?.split( "?" )[0];
+
+				if ( url === "/__cse/scripts-ready" ) {
+					response.setHeader( "Cache-Control", "no-store" );
+					const status = controller.signal.aborted ? "failed" : state;
+					response.statusCode = status === "ready"
+						? 200
+						: status === "building"
+							? 202
+							: 500;
+					response.end( status );
+					return;
+				}
+				if ( !url?.startsWith( ScriptsWasmUrlPrefix ) ) {
+					next();
+					return;
+				}
+				void ( async () => {
+					while ( pending ) {
+						await pending;
+					}
+					if ( response.destroyed ) {
+						return;
+					}
+					if ( state !== "ready" || controller.signal.aborted ) {
+						response.statusCode = 503;
+						response.end( "Managed scripts are unavailable" );
+						return;
+					}
+					serveBundle( request, response, next );
+				} )().catch( next );
 			} );
+			server.watcher.add(
+				[
+					join( directory, "**/*.cs" ),
+					join( directory, "Source/**/*.contract" ),
+					join( directory, project ),
+				],
+			);
+			const changed = ( file: string ): void => {
+				const path = relative( directory, file )
+					.replaceAll( "\\", "/" );
+
+				if ( path.startsWith( "../" ) || isAbsolute( path )
+					|| /^(?:obj|bin|Binaries|Saved|Content|node_modules)\//.test(
+						path,
+					)
+					|| path.endsWith( ".contract.cs" ) ) {
+					return;
+				}
+				if ( path === project
+					|| path.endsWith( ".cs" )
+					|| path.endsWith( ".contract" ) ) {
+					if ( !controller.signal.aborted ) {
+						void rebuild();
+					}
+				}
+			};
+			server.watcher.on( "change", changed );
+			server.watcher.on( "add", changed );
+			server.watcher.on( "unlink", changed );
+			server.httpServer?.once( "close", () => controller.abort() );
+			void rebuild();
+		},
+
+		closeBundle() {
+			devController?.abort();
 		},
 
 		writeBundle() {
