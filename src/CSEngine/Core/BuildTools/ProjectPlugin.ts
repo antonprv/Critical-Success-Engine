@@ -288,6 +288,40 @@ function StaticImportUrls( code: string, importer: string ): string[] {
 		imports.push( decodeURI( url.pathname + url.search ) );
 	}
 
+	// Vite rewrites worker URL constructors to separate ?worker_file requests.
+	// Their entrypoints and static imports must be warm before the first Play.
+	const visitWorker = ( node: ts.Node ): void => {
+		if ( ts.isNewExpression( node )
+			&& ts.isIdentifier( node.expression )
+			&& ( node.expression.text === "Worker"
+				|| node.expression.text === "SharedWorker" ) ) {
+			const entry = node.arguments?.[0];
+
+			if ( entry && ts.isNewExpression( entry )
+				&& ts.isIdentifier( entry.expression )
+				&& entry.expression.text === "URL" ) {
+				const specifier = entry.arguments?.[0];
+
+				if ( specifier && ts.isStringLiteralLike( specifier ) ) {
+					const path = specifier.text;
+
+					if ( !path.startsWith( "//" )
+						&& ( path.startsWith( "/" ) || path.startsWith( "./" )
+							|| path.startsWith( "../" ) ) ) {
+						const url = new URL(
+							path, "http://localhost" + importer,
+						);
+						imports.push(
+							decodeURI( url.pathname + url.search ),
+						);
+					}
+				}
+			}
+		}
+		ts.forEachChild( node, visitWorker );
+	};
+	visitWorker( source );
+
 	return imports;
 }
 

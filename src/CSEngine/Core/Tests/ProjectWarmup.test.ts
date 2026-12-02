@@ -396,6 +396,88 @@ it(
 	30000,
 );
 
+
+it(
+	"warms worker entrypoints and their static imports without running them",
+	async () => {
+		sandbox = mkdtempSync( join( tmpdir(), "cse-warmup-worker-" ) );
+		marker = "__CSE_VITE_WORKER_WARMUP_EXECUTED__";
+		Reflect.deleteProperty( globalThis, marker );
+		const entry = join( sandbox, "entry.ts" );
+		const workerDirectory = join( sandbox, "Worker Files" );
+		mkdirSync( workerDirectory );
+		const worker = join( workerDirectory, "worker.ts" );
+		const dependency = join( workerDirectory, "worker-dependency.ts" );
+		const sharedWorker = join( workerDirectory, "shared-worker.ts" );
+		const sharedDependency = join(
+			workerDirectory, "shared-dependency.ts",
+		);
+		writeFileSync(
+			entry,
+			"new Worker(new URL(\"./Worker Files/worker.ts\", "
+				+ "import.meta.url), { type: \"module\" }); "
+				+ "new SharedWorker(new URL(\"./Worker "
+				+ "Files/shared-worker.ts\", import.meta.url), "
+				+ "{ type: \"module\" });",
+		);
+		writeFileSync(
+			worker,
+			"globalThis." + marker
+				+ " = true; import \"./worker-dependency.ts\";",
+		);
+		writeFileSync( dependency, "export const ready = true;" );
+		writeFileSync(
+			sharedWorker,
+			"globalThis." + marker
+				+ " = true; import \"./shared-dependency.ts\";",
+		);
+		writeFileSync( sharedDependency, "export const ready = true;" );
+		const server = await createServer( {
+			configFile: false, root: sandbox, logLevel: "silent",
+			server: {
+				host: "127.0.0.1", port: 0, hmr: false,
+				preTransformRequests: false,
+			},
+		} );
+
+		try {
+			await server.listen( 0 );
+			await WarmupProjectFiles( server, [entry] );
+			const graph = server.environments.client.moduleGraph;
+			const slash = String.fromCharCode( 92 );
+			const workerModules = graph.getModulesByFile(
+				worker.replaceAll( slash, "/" ),
+			);
+			const dependencyModules = graph.getModulesByFile(
+				dependency.replaceAll( slash, "/" ),
+			);
+			const sharedWorkerModules = graph.getModulesByFile(
+				sharedWorker.replaceAll( slash, "/" ),
+			);
+			const sharedDependencyModules = graph.getModulesByFile(
+				sharedDependency.replaceAll( slash, "/" ),
+			);
+			expect( [...( workerModules ?? [] )].some(
+				module => module.transformResult !== null,
+			) ).toBe( true );
+			expect( [...( dependencyModules ?? [] )].some(
+				module => module.transformResult !== null,
+			) ).toBe( true );
+			expect( [...( sharedWorkerModules ?? [] )].some(
+				module => module.transformResult !== null,
+			) ).toBe( true );
+			expect( [...( sharedDependencyModules ?? [] )].some(
+				module => module.transformResult !== null,
+			) ).toBe( true );
+			expect( Reflect.get( globalThis, marker ) ).toBeUndefined();
+		}
+		finally {
+			await server.close();
+		}
+	},
+	30000,
+);
+
 it(
 	"resolves only local static browser imports in transformed code",
 	async () => {
@@ -408,6 +490,22 @@ it(
 				"import \"//example.invalid/another.js\";",
 				"import \"external-package\";",
 				"import(\"/lazy.js\");",
+				"new Worker(new URL(\"./worker-relative.js\", "
+					+ "import.meta.url));",
+				"new Worker(new URL(\"../worker-parent.js\", "
+					+ "import.meta.url));",
+				"new Worker(new URL(\"/worker-root.js\", import.meta.url));",
+				"new Worker(new URL(\"https://example.invalid/worker.js\", "
+					+ "import.meta.url));",
+				"new Worker(new URL(\"//example.invalid/worker.js\", "
+					+ "import.meta.url));",
+				"new Worker(\"/worker-no-url.js\");",
+				"new Worker(new Other(\"./worker-not-url.js\"));",
+				"new Worker(new "
+					+ "(workerUrlFactory)(\"./worker-expression.js\"));",
+				"new Worker(new URL(workerPath, import.meta.url));",
+				"new Worker();",
+				"new Worker(new URL());",
 			].join( "\n" ) : "",
 		} ) );
 		await WarmupProjectFiles(
@@ -416,6 +514,8 @@ it(
 		);
 		expect( fake.transformRequest.mock.calls ).toEqual( [
 			["/Source/App.ts"], ["/Source/local.js"], ["/peer.js"],
+			["/Source/worker-relative.js"], ["/worker-parent.js"],
+			["/worker-root.js"],
 		] );
 	},
 );
