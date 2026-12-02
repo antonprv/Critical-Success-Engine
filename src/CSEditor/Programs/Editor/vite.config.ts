@@ -17,7 +17,7 @@ import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/Proj
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ClassifyProject, ProjectDescriptorPath } from "./ProjectServe.ts";
-import { ReadComponentLibrary } from "./ProjectComponentTypes.ts";
+import { ReadComponentLibrary, ReadTypeBodies } from "./ProjectComponentTypes.ts";
 import { ReadSceneDocument, SaveSceneDocument } from "../../Modules/SceneEdit/Source/SceneStore.ts";
 import { MapPreviewLimit, ReadMapPreview, SaveMapPreview } from "../../Modules/SceneEdit/Source/MapPreviewStore.ts";
 import { MapSettingsPath, ParseMapSettings } from "../../../CSEngine/Core/Source/Engine/Projects/MapSettings.ts";
@@ -263,7 +263,7 @@ function ProjectFiles() {
 					response.end();
 				});
 			});
-			server.middlewares.use("/cse-types.json", async (_request, response) => {
+			server.middlewares.use("/cse-types.json", async (request, response) => {
 				response.setHeader("content-type", "application/json");
 				let descriptor: string | null = null;
 				try {
@@ -271,7 +271,12 @@ function ProjectFiles() {
 				} catch { /* No open project directory. */ }
 				const ProjectFile = descriptor ? resolve(ProjectRoot, descriptor) : undefined;
 				const rules = await ReadProjectEngineModules(ProjectFile);
-				response.end(JSON.stringify({ ProjectFile, ...rules, ...ReadComponentLibrary(ProjectRoot, EngineComponents, rules.EngineModules) }));
+				const query = new URL(request.url ?? "", "http://127.0.0.1").searchParams;
+				response.end(JSON.stringify({
+					ProjectFile, ...rules,
+					...ReadComponentLibrary(ProjectRoot, EngineComponents, rules.EngineModules,
+						(project, engine, modules) => ReadTypeBodies(project, engine, modules, query.get("base") !== "1")),
+				}));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {
 				if (request.method === "POST") {

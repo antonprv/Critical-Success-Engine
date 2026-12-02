@@ -10,6 +10,11 @@ export interface FScriptComponentDeclaration {
 	File: string;
 	Export: string;
 	Text: string;
+	DisplayName?: string;
+	ScriptAliases?: string[];
+	bRequiresTransform?: false;
+	bOwnsPhysicsBody?: true;
+	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 
 export interface FScriptComponentDiscovery {
@@ -19,16 +24,161 @@ export interface FScriptComponentDiscovery {
 
 const Core = resolve( dirname( fileURLToPath( import.meta.url ) ), ".." );
 const ComponentFile = resolve( Core, "Source/Engine/Core/Component.ts" );
-function DerivesFrom( type: ts.Type, base: ts.Symbol ): boolean {
-	// A Set's iterator visits newly added ancestors once, even in cycles.
-	const ancestors = new Set( [type] );
+const ComponentNamesFile = resolve(
+	Core,
+	"Source/Engine/Core/ComponentNames.ts",
+);
+const PhysicsBodyFile = resolve(
+	Core,
+	"Source/Engine/Components/Physics/PhysicsBodies.ts",
+);
+const MeshRendererFile = resolve(
+	Core,
+	"Source/Engine/Components/MeshRenderer.ts",
+);
+const MaterialFile = resolve( Core, "Source/Engine/Components/Material.ts" );
 
-	for ( const current of ancestors ) {
+function ClassDeclaration( type: ts.Type ): ts.ClassDeclaration | undefined {
+	return type.getSymbol()?.declarations?.find(
+		( declaration ): declaration is ts.ClassDeclaration => (
+			ts.isClassDeclaration( declaration )
+		),
+	);
+}
+
+/** A Set's iterator visits newly added ancestors once, even in cycles. */
+function* Ancestors( type: ts.Type ): IterableIterator<ts.Type> {
+	const visited = new Set( [type] );
+
+	for ( const current of visited ) {
+		yield current;
 		for ( const parent of current.getBaseTypes() ?? [] ) {
-			if ( parent.getSymbol() === base ) {
-				return true;
-			}
-			ancestors.add( parent );
+			visited.add( parent );
+		}
+	}
+}
+
+function HasAncestor(
+	type: ts.Type, file: string, name: string,
+	canonical: ( path: string ) => string,
+): boolean {
+	for ( const current of Ancestors( type ) ) {
+		const declaration = ClassDeclaration( current );
+
+		if ( declaration?.name?.text === name
+			&& canonical( declaration.getSourceFile().fileName ) === canonical(
+				file,
+			) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function RequiresTransformFalse(
+	type: ts.Type, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): boolean {
+	for ( const current of Ancestors( type ) ) {
+		const declaration = ClassDeclaration( current );
+
+		if ( !declaration || !HasOnlyShowAsDecorators( declaration, checker, canonical ) ) {
+			return false;
+		}
+		const members = declaration.members.filter(
+			member => ts.canHaveModifiers( member )
+			&& ts.getModifiers( member )?.some(
+				modifier => modifier.kind === ts.SyntaxKind.StaticKeyword,
+			),
+		);
+
+		if ( declaration.members.some( ts.isClassStaticBlockDeclaration )
+			|| members.some( member => member.name
+				&& ts.isComputedPropertyName( member.name ) ) ) {
+			return false;
+		}
+		const properties = members.filter( member => member.name
+			&& ( ts.isIdentifier( member.name )
+				|| ts.isStringLiteral( member.name ) )
+			&& member.name.text === "bRequiresTransform" );
+
+		if ( properties.length ) {
+			const property = properties[0]!;
+
+			return properties.length === 1
+			&& ts.isPropertyDeclaration( property )
+				&& !ts.getDecorators( property )?.length
+				&& property.initializer?.kind === ts.SyntaxKind.FalseKeyword;
+		}
+	}
+	return false;
+}
+
+function ShowAsDecoratorValue(
+	decorator: ts.Decorator, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): string | undefined {
+	let expression: ts.Expression = decorator.expression;
+
+	while ( ts.isParenthesizedExpression( expression ) ) {
+		expression = expression.expression;
+	}
+
+	if ( !ts.isCallExpression( expression ) ) {
+		return undefined;
+	}
+	const symbol = checker.getSymbolAtLocation( expression.expression );
+
+	if ( !symbol ) {
+		return undefined;
+	}
+	const target = symbol.flags & ts.SymbolFlags.Alias
+		? checker.getAliasedSymbol( symbol ) : symbol;
+
+	if ( target.name !== "ShowAs" || !target.declarations?.some(
+		item => canonical( item.getSourceFile().fileName )
+			=== canonical( ComponentNamesFile ),
+	) ) {
+		return undefined;
+	}
+	const argument = expression.arguments[0];
+
+	if ( !argument || !ts.isStringLiteralLike( argument ) ) {
+		return undefined;
+	}
+	return argument.text.trim() || undefined;
+}
+
+function HasOnlyShowAsDecorators(
+	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): boolean {
+	return ( ts.getDecorators( declaration ) ?? [] ).every(
+		decorator => ShowAsDecoratorValue( decorator, checker, canonical ) !== undefined,
+	);
+}
+
+function ShowAsName(
+	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): string | undefined {
+	for ( const decorator of ts.getDecorators( declaration ) ?? [] ) {
+		const value = ShowAsDecoratorValue( decorator, checker, canonical );
+
+		if ( value ) {
+			return value;
+		}
+	}
+	return undefined;
+}
+
+function DerivesFrom( type: ts.Type, base: ts.Symbol ): boolean {
+	const ancestors = Ancestors( type );
+	ancestors.next(); // The class itself is not its ancestor.
+
+	for ( const parent of ancestors ) {
+		if ( parent.getSymbol() === base ) {
+			return true;
 		}
 	}
 	return false;
@@ -87,11 +237,11 @@ export function DiscoverScriptComponents(
 		files.map( file => [Canonical( file ), resolve( file )] ),
 	);
 	const program = ts.createProgram(
-		[
+		[...new Set( [
 			...selected.values(),
 			ComponentFile,
 			resolve( Core, "Source/Env.d.ts" ),
-		],
+		] )],
 		options, host,
 	);
 	const checker = program.getTypeChecker();
@@ -191,15 +341,57 @@ export function DiscoverScriptComponents(
 				);
 				continue;
 			}
+			const exportedAliases = exports.filter(
+				item => item.name !== name && item.name !== "default"
+					&& /^[A-Za-z_$][A-Za-z0-9_$]*$/.test( item.name )
+					&& IsValueExport( item )
+					&& ( item.flags & ts.SymbolFlags.Alias
+						? checker.getAliasedSymbol( item )
+						: item ) === symbol,
+			).map( item => item.name );
 			const canonical = exports.find(
 				item => item.name === name && IsValueExport( item )
 				&& ( item.flags & ts.SymbolFlags.Alias
 					? checker.getAliasedSymbol( item )
 					: item ) === symbol,
 			);
+			const componentType = checker.getTypeAtLocation( declaration );
+			const ownsPhysicsBody = HasAncestor(
+				componentType,
+				PhysicsBodyFile,
+				"CPhysicsBody",
+				Canonical,
+			);
+			const ownsMeshRenderer = HasAncestor(
+				componentType,
+				MeshRendererFile,
+				"CMeshRenderer",
+				Canonical,
+			);
+			const ownsMaterial = HasAncestor(
+				componentType,
+				MaterialFile,
+				"CMaterial",
+				Canonical,
+			);
+			const displayName = ShowAsName( declaration, checker, Canonical );
 			result.Components.push( {
 				Name: name, File: file, Export: ( canonical ?? exported ).name,
 				Text: declaration.getText( source ),
+				...( displayName ? { DisplayName: displayName } : {} ),
+				...( exportedAliases.length
+					? { ScriptAliases: exportedAliases }
+					: {} ),
+				...( RequiresTransformFalse( componentType, checker, Canonical )
+					? { bRequiresTransform: false as const }
+					: {} ),
+				...( ownsPhysicsBody
+					? { bOwnsPhysicsBody: true as const }
+					: {} ),
+				...( ownsMeshRenderer
+					? { RenderOwnership: "Mesh Renderer" as const }
+					: ownsMaterial ? { RenderOwnership: "Material" as const }
+						: {} ),
 			} );
 		}
 	}

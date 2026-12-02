@@ -10,6 +10,12 @@ export interface FScriptCatalogEntry {
 	Export: string;
 	Module: string;
 	Text: string;
+	Path?: string;
+	DisplayName?: string;
+	ScriptAliases?: string[];
+	bRequiresTransform?: false;
+	bOwnsPhysicsBody?: true;
+	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 
 /**

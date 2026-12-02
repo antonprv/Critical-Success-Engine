@@ -243,7 +243,9 @@ export function ReadComponentLibrary(
 	}
 }
 
-export function ReadTypeBodies(project: string, engine: string, modules: readonly string[]): FProjectTypeBody[] {
+export function ReadTypeBodies(
+	project: string, engine: string, modules: readonly string[], includeProjectTypeScript = true,
+): FProjectTypeBody[] {
 	const types: FProjectTypeBody[] = [];
 	const files = new Map<string, ts.SourceFile>();
 	const sources = new Map<FProjectTypeBody, ts.SourceFile>();
@@ -302,7 +304,7 @@ export function ReadTypeBodies(project: string, engine: string, modules: readonl
 		};
 		walk(dir);
 	};
-	take(join(project, "Source"), "ts", true);
+	if (includeProjectTypeScript) take(join(project, "Source"), "ts", true);
 	take(join(project, "Source"), "csharp", true);
 	take(engine, "ts", false);
 	for (const module of EngineModuleEntries) {

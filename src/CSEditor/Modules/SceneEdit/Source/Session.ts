@@ -95,53 +95,63 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; })[]): void {
+	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; bCompilerComponent?: true; })[]): void {
 		this._types.clear();
 		this._catalogConflicts.clear();
 		this._nonSpatialMapKeys.clear();
 		this._unavailableModules.clear();
 		this.Catalog = [];
-		const typescript: string[] = [];
 		const csharp: string[] = [];
 		const selectable = new Set<string>();
+		const compilerComponents: FSceneComponentKind[] = [];
+		const legacyTypeScript: string[] = [];
 		for (const entry of entries) {
 			this._types.set(entry.Name, entry);
 			if (entry.UnavailableModule) this._unavailableModules.set(entry.Name, entry.UnavailableModule);
-			(entry.Language === "csharp" ? csharp : typescript).push(entry.Text);
+			if (entry.Language === "csharp") csharp.push(entry.Text);
+			else {
+				if (entry.bCompilerComponent) compilerComponents.push({ Name: entry.Name, Language: "ts" });
+				else legacyTypeScript.push(entry.Text);
+			}
 			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
 		for (const entry of entries) {
-			if (entry.Language === "csharp") {
-				for (const alias of entry.ScriptAliases ?? []) {
-					if (!this._types.has(alias)) this._types.set(alias, entry);
-				}
-				continue;
+			for (const alias of entry.ScriptAliases ?? []) {
+				if (!this._types.has(alias)) this._types.set(alias, entry);
 			}
+			if (entry.Language === "csharp") continue;
 			if (entry.MapKey && !this._types.has(entry.MapKey)) this._types.set(entry.MapKey, entry);
-			const key = entry.DisplayName ?? DefaultComponentDisplayName(entry.Name);
+			const legacyKey = DefaultComponentDisplayName(entry.MapKey ?? entry.Name);
+			if (!this._types.has(legacyKey)) this._types.set(legacyKey, entry);
+			const key = entry.DisplayName ?? legacyKey;
 			if (!this._types.has(key)) this._types.set(key, entry);
 		}
-		for (const [name, alias] of ComponentExportAliases(typescript.join("\n"))) {
+		for (const [name, alias] of ComponentExportAliases(legacyTypeScript.join("\n"))) {
 			const entry = this._types.get(name);
 			if (entry?.Language === "ts" && !this._types.has(alias)) this._types.set(alias, entry);
 		}
 		if (entries.length > 0) {
-			const candidates = ComponentCatalog(typescript.join("\n"), csharp.join("\n"));
+			const candidates = [
+				...ComponentCatalog(legacyTypeScript.join("\n"), csharp.join("\n")),
+				...compilerComponents,
+			];
 			const counts = new Map<string, number>();
 			const mapKeys = new Map<string, number>();
-			const keyOf = (kind: FSceneComponentKind): string => {
+			const keysOf = (kind: FSceneComponentKind): Set<string> => {
 				const entry = entries.find((source) => source.Name === kind.Name && source.Language === kind.Language);
-				return entry?.DisplayName ?? DefaultComponentDisplayName(kind.Name);
+				const key = entry?.MapKey ?? kind.Name;
+				const legacy = DefaultComponentDisplayName(key);
+				return new Set([entry?.Name ?? kind.Name, key, legacy, entry?.DisplayName ?? legacy]);
 			};
 			for (const kind of candidates) {
 				counts.set(kind.Name, (counts.get(kind.Name) ?? 0) + 1);
 				if (kind.Language === "ts") {
-					const key = keyOf(kind);
-					mapKeys.set(key, (mapKeys.get(key) ?? 0) + 1);
+					for (const key of keysOf(kind)) mapKeys.set(key, (mapKeys.get(key) ?? 0) + 1);
 				}
 			}
 			for (const kind of candidates) {
-				if ((counts.get(kind.Name) ?? 0) > 1 || kind.Language === "ts" && (mapKeys.get(keyOf(kind)) ?? 0) > 1) {
+				if ((counts.get(kind.Name) ?? 0) > 1 || kind.Language === "ts"
+					&& [...keysOf(kind)].some(key => (mapKeys.get(key) ?? 0) > 1)) {
 					this._catalogConflicts.add(kind.Name);
 				}
 			}
@@ -167,7 +177,8 @@ this._clipboard = new CSSceneClipboard(
 			for (const entry of entries) {
 				if (entry.Language !== "ts") continue;
 				const key = entry.MapKey ?? entry.Name;
-				for (const alias of [key, entry.DisplayName ?? DefaultComponentDisplayName(key)]) {
+				const legacy = DefaultComponentDisplayName(key);
+				for (const alias of new Set([key, legacy, entry.DisplayName ?? legacy])) {
 					const matches = keys.get(alias) ?? new Set<(typeof entries)[number]>();
 					matches.add(entry);
 					keys.set(alias, matches);

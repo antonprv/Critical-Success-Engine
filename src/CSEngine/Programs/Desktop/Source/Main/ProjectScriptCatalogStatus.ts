@@ -30,9 +30,25 @@ export async function ReadScriptCatalog(url: string): Promise<FScriptCatalogSnap
 	for (const entry of status.entries) {
 		if (!entry || !NonemptyString(entry.Name) || !NonemptyString(entry.File)
 			|| !NonemptyString(entry.Export) || !NonemptyString(entry.Module)
-			|| typeof entry.Text !== "string" || names.has(entry.Name)) return Invalid();
+			|| typeof entry.Text !== "string" || names.has(entry.Name)
+			|| entry.Path !== undefined && !NonemptyString(entry.Path)
+			|| entry.DisplayName !== undefined && !NonemptyString(entry.DisplayName)
+			|| entry.ScriptAliases !== undefined && (!Array.isArray(entry.ScriptAliases)
+				|| entry.ScriptAliases.some((alias: unknown) => !NonemptyString(alias))
+				|| new Set(entry.ScriptAliases).size !== entry.ScriptAliases.length)
+			|| entry.bRequiresTransform !== undefined && entry.bRequiresTransform !== false
+			|| entry.bOwnsPhysicsBody !== undefined && entry.bOwnsPhysicsBody !== true
+			|| entry.RenderOwnership !== undefined && entry.RenderOwnership !== "Mesh Renderer" && entry.RenderOwnership !== "Material") return Invalid();
 		names.add(entry.Name);
-		entries.push({ Name: entry.Name, File: entry.File, Export: entry.Export, Module: entry.Module, Text: entry.Text });
+		entries.push({
+			Name: entry.Name, File: entry.File, Export: entry.Export, Module: entry.Module, Text: entry.Text,
+			...(entry.Path !== undefined ? { Path: entry.Path } : {}),
+			...(entry.DisplayName !== undefined ? { DisplayName: entry.DisplayName } : {}),
+			...(entry.ScriptAliases !== undefined ? { ScriptAliases: [...entry.ScriptAliases] } : {}),
+			...(entry.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
+			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
+			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
+		});
 	}
 	return {
 		state: status.state, revision: status.revision, completed: status.completed,

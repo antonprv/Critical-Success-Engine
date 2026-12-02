@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CComponent, type TComponentConstructor } from "../Core/Component";
+import { DefaultComponentDisplayName } from "../Core/ComponentNames";
 import type { CSModuleManager } from "../Modules/ModuleManager";
 import type { CSSceneRegistry } from "./SceneRegistry";
 
@@ -30,11 +31,14 @@ export async function RegisterScriptComponents(
 					+ entry.Module,
 			);
 		}
-		// Add the generated source name without removing existing authored
-		// aliases.
-		scenes.RegisterMapComponent(
-			entry.Name,
-			constructor as TComponentConstructor,
-		);
+		// Preserve the original serialized display key even after ShowAs
+		// changes the label. Manual registrations remain intact.
+		for ( const key of new Set( [
+			entry.Name, DefaultComponentDisplayName( entry.Name ),
+		] ) ) {
+			scenes.RegisterMapComponent(
+				key, constructor as TComponentConstructor,
+			);
+		}
 	}
 }

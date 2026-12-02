@@ -6,7 +6,12 @@ import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { ReadScriptCatalog } from "../Source/Main/ProjectScriptCatalogStatus";
 
-const Entry = { Name: "CNew", File: "/game/Source/New.ts", Export: "CNew", Module: "Game", Text: "export class CNew extends CComponent {}" };
+const Entry = {
+	Name: "CNew", File: "/game/Source/New.ts", Path: "Source/New.ts",
+	Export: "CNew", Module: "Game", Text: "export class CNew extends CComponent {}",
+	DisplayName: "New Component", ScriptAliases: ["NewAlias"],
+	bRequiresTransform: false, bOwnsPhysicsBody: true, RenderOwnership: "Mesh Renderer",
+};
 const Ready = { state: "ready", revision: 2, completed: 2, successful: 2, error: null, entries: [Entry] };
 async function WithServer(listener: RequestListener, test: (url: string) => Promise<void>): Promise<void> {
 	const server = createServer(listener);
@@ -48,6 +53,12 @@ it.each([
 	{...Ready,state:"failed",successful:0,error:"first error"},
 	{...Ready,entries:null}, {...Ready,entries:[null]}, {...Ready,entries:[1]},
 	{...Ready,entries:[{...Entry,Name:""}]}, {...Ready,entries:[{...Entry,File:1}]},
+	{...Ready,entries:[{...Entry,Path:""}]}, {...Ready,entries:[{...Entry,DisplayName:""}]},
+	{...Ready,entries:[{...Entry,ScriptAliases:[""]}]},
+	{...Ready,entries:[{...Entry,ScriptAliases:["Alias","Alias"]}]},
+	{...Ready,entries:[{...Entry,bRequiresTransform:true}]},
+	{...Ready,entries:[{...Entry,bOwnsPhysicsBody:false}]},
+	{...Ready,entries:[{...Entry,RenderOwnership:"Unknown"}]},
 	{...Ready,entries:[{...Entry,Export:""}]}, {...Ready,entries:[{...Entry,Module:""}]},
 	{...Ready,entries:[{...Entry,Text:false}]}, {...Ready,entries:[Entry,Entry]},
 ])("rejects malformed or inconsistent metadata (%j)", async status => {

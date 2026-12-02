@@ -53,8 +53,10 @@ export type FSceneComponentAddResult =
 
 /** Matches authored TS keys without confusing them with a managed script of the same name. */
 export function MatchesComponentKind(component: FTextComponent, kind: FSceneComponentKind): boolean {
+	const key = kind.MapKey ?? kind.Name;
+	const legacy = DefaultComponentDisplayName(key);
 	return component.Kind === "comp" && kind.Language === "ts" &&
-		[ kind.Name, kind.MapKey, kind.DisplayName ?? DefaultComponentDisplayName(kind.MapKey ?? kind.Name) ].includes(component.Type);
+		[ kind.Name, kind.MapKey, legacy, kind.DisplayName ].includes(component.Type);
 }
 
 /** These components currently share single entity-owned runtime resources. */

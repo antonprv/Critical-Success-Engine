@@ -54,6 +54,7 @@ it(
 				File: direct,
 				Export: "CDirect",
 				Text: expect.stringContaining( "public Speed = 3" ),
+				ScriptAliases: ["LegacyDirect"],
 			},
 			{
 				Name: "CJs",
@@ -108,6 +109,147 @@ it(
 		expect( result.Diagnostics.join( "\n" ) ).toContain( "CGeneric" );
 	},
 );
+
+it(
+	"preserves inherited component traits and script aliases in the catalog",
+	() => {
+		const file = Put( "Traits.ts", Base + [
+			"import { ShowAs } from \"@cse/core/Engine/Core/Component\";",
+			"import { CStaticBody } from "
+				+ "\"@cse/core/Engine/Components/Physics/PhysicsBodies\";",
+			"import { CMeshRenderer } from "
+				+ "\"@cse/core/Engine/Components/MeshRenderer\";",
+			"import { CMaterial } from "
+				+ "\"@cse/core/Engine/Components/Material\";",
+			"abstract class CGroupBase extends Base { public static readonly "
+				+ "bRequiresTransform = false; }",
+			"export class CGroupChild extends CGroupBase {}",
+			"@ShowAs(\"Named Group\")",
+			"export class CNamedGroup extends CGroupBase {}",
+			"export class CBodyChild extends CStaticBody {}",
+			"export class CMeshChild extends CMeshRenderer {}",
+			"export class CMaterialChild extends CMaterial {}",
+			"class CAlias extends Base {}",
+			"export { CAlias as LegacyAlias };",
+		].join( "\n" ) );
+		const result = DiscoverScriptComponents( [file] );
+
+		expect( result.Diagnostics ).toEqual( [] );
+		const byName = new Map(
+			result.Components.map( entry => [entry.Name, entry] ),
+		);
+		expect( byName.get( "CGroupChild" ) )
+			.toMatchObject( { bRequiresTransform: false } );
+		expect( byName.get( "CNamedGroup" ) ).toMatchObject( {
+			DisplayName: "Named Group", bRequiresTransform: false,
+		} );
+		expect( byName.get( "CBodyChild" ) )
+			.toMatchObject( { bOwnsPhysicsBody: true } );
+		expect( byName.get( "CMeshChild" ) )
+			.toMatchObject( { RenderOwnership: "Mesh Renderer" } );
+		expect( byName.get( "CMaterialChild" ) )
+			.toMatchObject( { RenderOwnership: "Material" } );
+		expect( byName.get( "CAlias" ) )
+			.toMatchObject(
+				{ Export: "LegacyAlias", ScriptAliases: ["LegacyAlias"] },
+			);
+	},
+);
+
+it(
+	"does not infer non-spatial traits from arbitrary static effects or "
+		+ "decorators",
+	() => {
+		const file = Put( "DynamicTraits.ts", Base + [
+			"function Identity(_target: unknown) {}",
+			"function Field(_target: unknown, _context: unknown) {}",
+			"abstract class CGroup extends Base { static bRequiresTransform = "
+			+ "false; }",
+			"export class CBlock extends CGroup { static {} }",
+			"export class CComputed extends CGroup { static [\"Other\"] = 1; }",
+			"export class COverride extends CGroup { static override "
+				+ "\"bRequiresTransform\" "
+			+ "= true; }",
+			"export class CGetter extends Base { static get "
+				+ "bRequiresTransform() { "
+			+ "return false; } }",
+			"export class CField extends Base { @Field static "
+				+ "bRequiresTransform = "
+			+ "false; }",
+			"@Identity",
+			"export class CDecorated extends CGroup {}",
+			"export class CInherited extends CGroup { constructor() { super(); "
+				+ "} }",
+		].join( "\n" ) );
+		const result = DiscoverScriptComponents( [file] );
+		expect( result.Diagnostics ).toEqual( [] );
+		const byName = new Map(
+			result.Components.map( entry => [entry.Name, entry] ),
+		);
+
+		for ( const name of [
+			"CBlock",
+			"CComputed",
+			"COverride",
+			"CGetter",
+			"CField",
+			"CDecorated",
+		] ) {
+			expect( byName.get( name ) ).toBeDefined();
+			expect( byName.get( name ) ).not
+				.toHaveProperty( "bRequiresTransform" );
+		}
+		expect( byName.get( "CInherited" ) )
+			.toMatchObject( { bRequiresTransform: false } );
+	},
+);
+
+it(
+	"does not infer a static trait from duplicate JavaScript assignments",
+	() => {
+		const file = Put(
+			"Duplicate.js",
+			Base
+		+ "\nexport class CDuplicate extends Base { static bRequiresTransform "
+		+ "= false; static bRequiresTransform = true; }",
+		);
+		const result = DiscoverScriptComponents( [file] );
+		expect( result.Diagnostics ).toEqual( [] );
+		expect( result.Components ).toHaveLength( 1 );
+		expect( result.Components[0] ).not
+			.toHaveProperty( "bRequiresTransform" );
+	},
+);
+
+it( "uses real ShowAs symbols rather than matching decorator spelling", () => {
+	const file = Put( "Display.ts", Base + [
+		"import { ShowAs as Label } from \"@cse/core/Engine/Core/Component\";",
+		"function ShowAs(_name: string) { return (_target: unknown) => {}; }",
+		"@Label(\"Actual Name\")",
+		"export class CNamed extends Base {}",
+		"@ShowAs(\"Imposter\")",
+		"export class CFakeName extends Base {}",
+		"@((() => (_target: unknown) => {})())",
+		"export class CDynamicFactory extends Base {}",
+		"const Name = String(17);",
+		"@Label(Name)",
+		"export class CComputedName extends Base {}",
+		"@Label(\"   \")",
+		"export class CBlankName extends Base {}",
+	].join( "\n" ) );
+	const result = DiscoverScriptComponents( [file] );
+
+	expect( result.Diagnostics ).toEqual( [] );
+	expect( result.Components.find( entry => entry.Name === "CNamed" ) )
+		.toMatchObject( { DisplayName: "Actual Name" } );
+	expect( result.Components.find( entry => entry.Name === "CFakeName" ) )
+		.not.toHaveProperty( "DisplayName" );
+	for ( const name of ["CDynamicFactory", "CComputedName", "CBlankName"] ) {
+		const entry = result.Components.find( item => item.Name === name );
+		expect( entry ).toBeDefined();
+		expect( entry ).not.toHaveProperty( "DisplayName" );
+	}
+} );
 
 it(
 	"observes additions, renames, edits and removals on real files, reporting "
@@ -173,6 +315,7 @@ it(
 				File: file,
 				Export: "CLandingToast",
 				Text: expect.stringContaining( "public override Start()" ),
+				ScriptAliases: ["LandingToast"],
 			},
 		] );
 	},

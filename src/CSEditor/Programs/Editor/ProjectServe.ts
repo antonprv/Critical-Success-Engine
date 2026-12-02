@@ -250,7 +250,7 @@ function ReadLiteral(text: string): FProjectServeJsonValue | null {
 	return null;
 }
 
-export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; ScriptAliases?: string[]; MapKey?: string; Icon?: string; Subsystem?: EComponentSubsystem; UnavailableModule?: string; Path?: string; Category?: string; Selectable?: boolean; bRequiresTransform?: false; bOwnsPhysicsBody?: true; RenderOwnership?: "Mesh Renderer" | "Material"; }
+export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; ScriptAliases?: string[]; MapKey?: string; Icon?: string; Subsystem?: EComponentSubsystem; UnavailableModule?: string; Path?: string; Category?: string; Selectable?: boolean; bCompilerComponent?: true; bRequiresTransform?: false; bOwnsPhysicsBody?: true; RenderOwnership?: "Mesh Renderer" | "Material"; }
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): FProjectTypeBody[] {

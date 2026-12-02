@@ -5,6 +5,8 @@ import { GApplication } from "@cse/program";
 import { CSEditorForm, ActiveEditor } from "./EditorForm";
 import type { FProjectTypeBody } from "../ProjectServe";
 import type { FEditorProjectModules } from "./ProjectModuleSummary";
+import { EditorTypeLibraryUrl } from "./EditorProjectScriptTypes";
+import type { IEditorScriptCatalogHost } from "./EditorScriptCatalog";
 
 export async function main(): Promise<void> {
 	await GApplication.Run(CSEditorForm, "EditorShell");
@@ -21,7 +23,8 @@ export async function main(): Promise<void> {
 		);
 		if (ActiveEditor) await ActiveEditor.LoadProjectPlugins(project.Content ?? []);
 		if (ActiveEditor) await ActiveEditor.OpenScene();
-		const types = await fetch("/cse-types.json");
+		const host = (window as Window & { cse?: { projects?: IEditorScriptCatalogHost; }; }).cse;
+		const types = await fetch(EditorTypeLibraryUrl(project.ProjectFile, host?.projects));
 		if (types.ok && ActiveEditor) {
 			const library = await types.json() as FEditorProjectModules & { Types?: FProjectTypeBody[]; };
 			if (library.ComponentCatalogError) ActiveEditor.ReportComponentCatalogError(library.ComponentCatalogError);

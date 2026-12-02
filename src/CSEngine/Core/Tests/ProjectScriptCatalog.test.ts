@@ -120,11 +120,30 @@ it(
 		const enabled=Plugin( "Enabled",true );
 		Plugin( "Disabled",false );
 		const entries=await Catalog( project );
-		expect( entries.map( ( {Name,File,Module} )=>( {Name,File,Module} ) ) )
+		expect(
+			entries.map(
+				( {Name,File,Module,Path} )=>( {Name,File,Module,Path} ),
+			),
+		)
 			.toEqual( [
-				{Name:"CNew",File:ts,Module:"Game"},
-				{Name:"COther",File:js,Module:"Game"},
-				{Name:"CEnabled",File:enabled,Module:"EnabledModule"},
+				{
+					Name:"CNew",
+					File:ts,
+					Module:"Game",
+					Path:"Source/Scripts/New.ts",
+				},
+				{
+					Name:"COther",
+					File:js,
+					Module:"Game",
+					Path:"Source/Scripts/Other.js",
+				},
+				{
+					Name:"CEnabled",
+					File:enabled,
+					Module:"EnabledModule",
+					Path:"../Plugins/Enabled/Source/Script.ts",
+				},
 			] );
 		const source=ScriptCatalogSource( entries );
 		expect( source ).toContain( "import(" );
@@ -169,6 +188,30 @@ it(
 			.toThrow( /duplicate.*CGame/i );
 	},
 );
+
+it( "rejects duplicate authored display keys before publication", async () => {
+	const project = Project();
+	const prefix = base
+		+ "import { ShowAs } from \"@cse/core/Engine/Core/Component\";\n";
+	Put( "Game/Source/A.ts", prefix
+		+ "@ShowAs(\"Shared\")\nexport class CAlpha extends CComponent {}" );
+	Put( "Game/Source/B.ts", prefix
+		+ "@ShowAs(\"Shared\")\nexport class CBeta extends CComponent {}" );
+	await expect( Catalog( project ) ).rejects
+		.toThrow( /Duplicate component key Shared/ );
+} );
+
+it( "rejects custom labels that collide with another component's legacy display key", async () => {
+	const project = Project();
+	const prefix = base
+		+ "import { ShowAs } from \"@cse/core/Engine/Core/Component\";\n";
+	Put( "Game/Source/A.ts", prefix
+		+ "@ShowAs(\"Renamed\")\nexport class CFoo extends CComponent {}" );
+	Put( "Game/Source/B.ts", base
+		+ "export class Foo extends CComponent {}" );
+	await expect( Catalog( project ) ).rejects
+		.toThrow( /Duplicate component key Foo/ );
+} );
 
 it(
 	"rejects invalid revisions and reads additions and removals on the next "

@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { expect, it, vi } from "vitest";
-import { CComponent } from "../Source/Engine/Core/Component";
+import { CComponent, ShowAs } from "../Source/Engine/Core/Component";
 import {
 	CSModuleManager,
 	Module,
@@ -79,3 +79,25 @@ it(
 			.toThrow( "Map component \"CNew\" is already registered." );
 	},
 );
+
+
+it( "keeps the original serialized display key after adding ShowAs", async () => {
+	const { modules, scenes } = await Fixture();
+	@ShowAs( "Renamed Foo" )
+	class CFoo extends CComponent {
+	}
+	await RegisterScriptComponents( scenes, modules, [
+		{Name:"CFoo",Module:"Game",Load:async()=>CFoo},
+	] );
+	const map = scenes.ResolveMapManifest( {
+		version:1,id:"scene",name:"Scene",description:"",
+		entities:[{
+			name:"test",localEntityId:"test",
+			components:["CFoo","Foo","Renamed Foo"].map(
+				type=>( {type,props:{}} ),
+			),
+		}],
+	} );
+	expect( map.entities[0]!.components.map( c=>c.type ) )
+		.toEqual( [CFoo,CFoo,CFoo] );
+} );

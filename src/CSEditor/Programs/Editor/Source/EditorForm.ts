@@ -32,6 +32,7 @@ import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Fol
 import { CSEditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { FProjectTypeBody } from "../ProjectServe";
+import type { FScriptCatalogEntry } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
@@ -49,6 +50,8 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
+import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
+import { EditorTypeLibraryUrl, ProjectScriptTypeBodies } from "./EditorProjectScriptTypes";
 import { CSProjectPluginState, type FPluginPreference } from "./ProjectPlugins";
 import { GuardToolWindowClose } from "./EditorToolWindowClose";
 import { FocusModal } from "./ModalFocus";
@@ -113,6 +116,11 @@ export class CSEditorForm extends CSProgramForm {
 		(options) => GetQuasarServices().Notify(options),
 		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
 	);
+	private readonly _scriptCatalog = new CSEditorScriptCatalog(
+		(entries) => this.UseProjectScriptCatalog(entries),
+		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
+		() => this._previewRun.State === "stopped",
+	);
 	private _console = false;
 	private _consoleWeight = 0.24;
 	private readonly _consoleLines: string[] = [];
@@ -141,6 +149,8 @@ export class CSEditorForm extends CSProgramForm {
 	private _snap = false;
 	private readonly _sceneDocuments = new CSEditorSceneDocuments();
 	private _types: FProjectTypeBody[] = [];
+	private _baseTypes: FProjectTypeBody[] = [];
+	private _projectScriptTypes: FProjectTypeBody[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
 	private get _pluginTab(): FPluginTab | null { return this._pluginTabs.Current; }
@@ -456,6 +466,7 @@ export class CSEditorForm extends CSProgramForm {
 
 	public override OnDisposed(): void {
 		this._compileStatus.SetProject();
+		this._scriptCatalog.SetProject();
 		if (this._consoleScrollFrame !== undefined) cancelAnimationFrame(this._consoleScrollFrame);
 		this._consoleScrollFrame = undefined;
 		this._browserMutationRevision++;
@@ -636,6 +647,7 @@ export class CSEditorForm extends CSProgramForm {
 		} catch (error) {
 			if (!this._previewRun.IsCurrent(request)) return;
 			this._previewRun.Stop();
+			this._scriptCatalog.ApplyPending();
 			this.SyncPlayInternal();
 			this.StatusInternal(`Could not open game preview: ${(error as Error).message}`);
 		}
@@ -735,6 +747,7 @@ export class CSEditorForm extends CSProgramForm {
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
 		this._previewRun.Stop();
+		this._scriptCatalog.ApplyPending();
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
 		this.ClearLiveSceneInternal();
@@ -1383,7 +1396,10 @@ export class CSEditorForm extends CSProgramForm {
 			const renamed = result.Remap;
 			this._content = this._content.map(renamed);
 			this._source = this._source.map(renamed);
-			this._types = this._types.map((entry) => entry.Path ? { ...entry, Path: renamed(entry.Path) } : entry);
+			const remap = (entry: FProjectTypeBody) => entry.Path ? { ...entry, Path: renamed(entry.Path) } : entry;
+			this._baseTypes = this._baseTypes.map(remap);
+			this._projectScriptTypes = this._projectScriptTypes.map(remap);
+			this._types = this._types.map(remap);
 			if (request.Path.endsWith("/")) this._folders.Move(request.Path, result.Path);
 			this.ShowEntityInternal();
 		}
@@ -1521,11 +1537,15 @@ export class CSEditorForm extends CSProgramForm {
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
+		this._baseTypes = [];
+		this._projectScriptTypes = [];
+		this._types = [];
+		this._session.SetTypes([]);
 		this._compileStatus.SetProject();
+		this._scriptCatalog.SetProject();
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
 		this._sceneDocuments.Switch();
-		this._types = [];
 		this._content = [];
 		this._source = [];
 		this.SyncPlayInternal();
@@ -1612,10 +1632,21 @@ export class CSEditorForm extends CSProgramForm {
 		this.AddToSelection(stem);
 	}
 
-	/** Attaches class source so the inspector can show that component's fields. */
+	/** Replaces the engine/managed base catalog while preserving the project's last-good scripts. */
 	public UseTypes(entries: readonly FProjectTypeBody[]): void {
-		this._types = [...entries];
-		this._session.SetTypes(entries);
+		this._baseTypes = [...entries];
+		this.RefreshTypesInternal();
+	}
+
+	/** Applies compiler-derived project scripts without rereading source files. */
+	public UseProjectScriptCatalog(entries: readonly FScriptCatalogEntry[]): void {
+		this._projectScriptTypes = ProjectScriptTypeBodies(entries);
+		this.RefreshTypesInternal();
+	}
+
+	private RefreshTypesInternal(): void {
+		this._types = [...this._baseTypes, ...this._projectScriptTypes];
+		this._session.SetTypes(this._types);
 		this.ShowEntityInternal();
 	}
 
@@ -1660,9 +1691,16 @@ export class CSEditorForm extends CSProgramForm {
 		this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 		this._moduleSummary = modules.ModuleSummary;
 		this.SetLightingAvailableInternal(modules.EngineModules?.includes("BakedLighting") ?? false);
+		this._baseTypes = [];
+		this._projectScriptTypes = [];
+		this._types = [];
+		this._session.SetTypes([]);
 		this._projectPreview.SetProject(projectFile);
-		const compileHost = (window as Window & { cse?: { projects?: IEditorCompileStatusHost; }; }).cse;
+		const compileHost = (window as Window & {
+			cse?: { projects?: IEditorCompileStatusHost & IEditorScriptCatalogHost; };
+		}).cse;
 		this._compileStatus.SetProject(projectFile, compileHost?.projects);
+		this._scriptCatalog.SetProject(projectFile, compileHost?.projects);
 		this.SyncPlayInternal();
 		this._content = [...content];
 		this._source = [...source];
@@ -1701,7 +1739,8 @@ export class CSEditorForm extends CSProgramForm {
 		if (!file) return;
 		const id = ++this._moduleRefreshId;
 		try {
-			const response = await fetch("/cse-types.json", { cache: "no-store" });
+			const host = (window as Window & { cse?: { projects?: IEditorScriptCatalogHost; }; }).cse;
+			const response = await fetch(EditorTypeLibraryUrl(file, host?.projects), { cache: "no-store" });
 			if (!response.ok) throw new Error("The project modules could not be read.");
 			const modules = await response.json() as FEditorProjectModules & { ProjectFile?: string; Types?: FProjectTypeBody[]; };
 			if (id !== this._moduleRefreshId || modules.ProjectFile !== file) return;

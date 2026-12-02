@@ -1,0 +1,54 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import type { FScriptCatalogEntry } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import { expect, it } from "vitest";
+import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
+import { EditorTypeLibraryUrl, ProjectScriptTypeBodies } from "../Source/EditorProjectScriptTypes";
+
+it("maps last-good declarations to selectable project types without source reads", () => {
+	const entry: FScriptCatalogEntry = {
+		Name: "CBody", File: "C:/Moon/Source/Body.ts", Path: "Source/Body.ts",
+		Export: "BodyAlias", Module: "Game", Text: "export class CBody extends CComponent {}",
+		DisplayName: "Body", ScriptAliases: ["BodyAlias", "LegacyBody"],
+		bRequiresTransform: false, bOwnsPhysicsBody: true, RenderOwnership: "Mesh Renderer",
+	};
+	expect(ProjectScriptTypeBodies([entry])).toEqual([expect.objectContaining({
+		Name: "CBody", Language: "ts", Text: entry.Text, Category: "Project",
+		Path: "Source/Body.ts", Selectable: true, DisplayName: "Body",
+		ScriptAliases: ["BodyAlias", "LegacyBody"], bRequiresTransform: false,
+		bOwnsPhysicsBody: true, RenderOwnership: "Mesh Renderer",
+		Icon: expect.any(String), Subsystem: expect.any(String),
+	})]);
+});
+
+it("uses the last-good file path when optional catalog metadata is absent", () => {
+	const entry: FScriptCatalogEntry = {
+		Name: "CPlain", File: "C:/Moon/Source/Plain.ts", Export: "CPlain",
+		Module: "Game", Text: "export class CPlain extends CComponent {}",
+	};
+	expect(ProjectScriptTypeBodies([entry])).toEqual([expect.objectContaining({
+		Name: "CPlain", Path: entry.File, Category: "Project", Selectable: true,
+		Icon: expect.any(String), Subsystem: expect.any(String),
+	})]);
+});
+
+it("trusts compiler-selected descendants through imported or non-exported bases, without adding unrelated classes from method text", () => {
+	const session = new CSSceneEditorSession('Ent("Object", [])', "", "");
+	const entry: FScriptCatalogEntry = {
+		Name: "CChild", File: "C:/Moon/Source/Child.ts", Export: "CChild",
+		Module: "Game", Text: "export class CChild extends ImportedBase { Run() { class CFake extends CComponent {} } }",
+		bRequiresTransform: false,
+	};
+	session.SetTypes(ProjectScriptTypeBodies([entry]));
+	expect(session.Catalog.map(kind => kind.Name)).toEqual(["CChild"]);
+	expect(session.Add("CChild")).toBe("CChild added");
+});
+
+it("requests only base types for Desktop catalogs and preserves the direct-browser fallback", () => {
+	const host = { ReadGameScriptCatalog: async () => null };
+	expect(EditorTypeLibraryUrl("Moon", host)).toBe("/cse-types.json?base=1");
+	expect(EditorTypeLibraryUrl("Moon", {})).toBe("/cse-types.json");
+	expect(EditorTypeLibraryUrl(null, host)).toBe("/cse-types.json");
+	expect(EditorTypeLibraryUrl()).toBe("/cse-types.json");
+});

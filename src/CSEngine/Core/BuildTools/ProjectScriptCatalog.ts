@@ -219,7 +219,12 @@ export function ProjectScriptCatalog(
 			continue;
 		}
 		for ( const key of new Set(
-			[component.Name,DefaultComponentDisplayName( component.Name )],
+			[
+				component.Name,
+				DefaultComponentDisplayName( component.Name ),
+				component.DisplayName
+				?? DefaultComponentDisplayName( component.Name ),
+			],
 		) ) {
 			const previous=names.get( key );
 
@@ -235,7 +240,11 @@ export function ProjectScriptCatalog(
 			}
 			names.set( key,component.File );
 		}
-		entries.push( {...component,Module:candidates[0]!.Name} );
+		entries.push( {
+			...component, Module: candidates[0]!.Name,
+			Path: relative( project.Directory, component.File )
+				.replaceAll( "\\", "/" ),
+		} );
 	}
 	if ( errors.length ) {
 		throw new Error( "Component catalog failed:\n"+errors.join( "\n" ) );

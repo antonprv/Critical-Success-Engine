@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { ReadComponentLibrary, ReadTypeBodies } from "../ProjectComponentTypes";
+import { ProjectScriptTypeBodies } from "../Source/EditorProjectScriptTypes";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { ReadMapSceneSource, PatchMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 
@@ -140,6 +141,19 @@ it("clears stale authoring choices when the host replaces the catalog with an em
 	expect(session.CanUndo()).toBe(false);
 });
 
+
+it("leaves project TypeScript discovery to the authoritative dev-server catalog while retaining managed and engine types", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-component-catalog-no-project-ts-"));
+	try {
+		mkdirSync(join(root, "Source"));
+		writeFileSync(join(root, "Source", "Broken.ts"), "export class CBroken extends CComponent {");
+		writeFileSync(join(root, "Source", "Managed.cs"), "public class CManaged : CScriptComponent {}");
+		const entries = ReadTypeBodies(root, Engine, ["Engine", "CSharpScripting"], false);
+		expect(entries.map(entry => entry.Name)).toContain("CManaged");
+		expect(entries.map(entry => entry.Name)).not.toContain("CBroken");
+		expect(entries.map(entry => entry.Name)).toContain("CMeshRenderer");
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
 
 it("returns an empty typed library and diagnostic on discovery failure", () => {
 	const failure = "Unsupported map component registration in EngineModule.ts";
@@ -428,4 +442,28 @@ it("excludes managed scripts with only non-public or parameterized instance cons
 		expect(session.CanUndo()).toBe(false);
 		expect(names).toEqual(expect.arrayContaining(["CImplicit", "COverloaded", "CComment"]));
 	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("resolves legacy serialized display keys after a project component adds a ShowAs label", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "legacy-display", name: "Legacy", description: "",
+		entities: [{
+			localEntityId: "obj", name: "Object",
+			components: [{ type: "Foo", props: { Speed: 7 } }],
+		}],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes(ProjectScriptTypeBodies([{
+		Name: "CFoo", File: "C:/Game/Source/Foo.ts", Path: "Source/Foo.ts",
+		Export: "CFoo", Module: "Game",
+		Text: "export class CFoo extends CComponent {\n\t@Expose\n\tpublic Speed = 1;\n}",
+		DisplayName: "Renamed Foo",
+	}]));
+	expect(session.Catalog).toContainEqual(expect.objectContaining({
+		Name: "CFoo", DisplayName: "Renamed Foo",
+	}));
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: "Foo.Speed", Text: "7",
+	}));
 });
