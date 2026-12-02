@@ -9,6 +9,8 @@ import { createServer as createSocketServer, type AddressInfo } from "node:net";
 import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import { StopDevProcess } from "./Processes";
 import { ReadCompileStatus } from "./ProjectCompileStatus";
+import { ReadScriptCatalog } from "./ProjectScriptCatalogStatus";
+import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
@@ -85,14 +87,24 @@ export class CSProjectDevServers {
 	}
 
 	/** Read-only; a status request never acquires an editor lease or starts a process. */
-	public async ReadCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
+	public ReadCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
+		return this.ReadOwnedStatusInternal(file, ReadCompileStatus);
+	}
+
+	public ReadScriptCatalog(file: string): Promise<FGameScriptCatalogSnapshot | null> {
+		return this.ReadOwnedStatusInternal(file, ReadScriptCatalog);
+	}
+
+	private async ReadOwnedStatusInternal<T>(
+		file: string, read: (url: string) => Promise<T>,
+	): Promise<{ server: number; status: T; } | null> {
 		const key = ProjectKey(file);
 		const slot = this._dev.get(key);
 		if (!slot?.Url || !slot.Owners.has("editor")) return null;
 		const lease = slot.EditorLease;
 		const current = (): boolean => this._dev.get(key) === slot && slot.EditorLease === lease;
 		try {
-			const status = await ReadCompileStatus(slot.Url);
+			const status = await read(slot.Url);
 			return current() ? { server: slot.Generation, status } : null;
 		} catch (error) {
 			if (!current()) return null;

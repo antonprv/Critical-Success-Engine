@@ -23,3 +23,9 @@ export interface FScriptCatalogSnapshot {
 	error: string | null;
 	entries: readonly FScriptCatalogEntry[];
 }
+
+/** Revision numbers restart with the owning dev server generation. */
+export interface FGameScriptCatalogSnapshot {
+	server: number;
+	status: FScriptCatalogSnapshot;
+}

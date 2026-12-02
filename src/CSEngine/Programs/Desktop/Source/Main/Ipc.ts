@@ -35,6 +35,7 @@ export const ProjectChannels = {
 	Run: "projects:run",
 	PrepareGamePreview: "projects:prepare-game-preview",
 	ReadGameCompileStatus: "projects:read-game-compile-status",
+	ReadGameScriptCatalog: "projects:read-game-script-catalog",
 	Build: "projects:build",
 } as const;
 
@@ -93,7 +94,7 @@ export function RegisterDesignerIpc(ipc: Pick<IpcMain, "handle">, service: CSDes
 /** The project browser's calls, answered by the main process. */
 export function RegisterProjectIpc(
 	ipc: Pick<IpcMain, "handle">, service: CSProjectsService, shell: IDesktopShell,
-	runner?: CSProjectRunner, canReadCompileStatus?: (event: IpcMainInvokeEvent, file: string) => boolean,
+	runner?: CSProjectRunner, canReadProjectStatus?: (event: IpcMainInvokeEvent, file: string) => boolean,
 ): void {
 	ipc.handle(ProjectChannels.List, () => Answer(() => service.List()));
 	ipc.handle(ProjectChannels.Templates, () => Answer(() => service.Templates()));
@@ -111,8 +112,12 @@ export function RegisterProjectIpc(
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: FRunMode) => Answer(() => Runner().Run(file, mode)));
 	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
 	ipc.handle(ProjectChannels.ReadGameCompileStatus, (event, file: string) => Answer(() => {
-		if (typeof file !== "string" || !canReadCompileStatus?.(event, file)) throw new Error("Not the project's editor.");
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
 		return Runner().ReadGameCompileStatus(file);
+	}));
+	ipc.handle(ProjectChannels.ReadGameScriptCatalog, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		return Runner().ReadGameScriptCatalog(file);
 	}));
 	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: FBuildPlatform, configuration: FBuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }

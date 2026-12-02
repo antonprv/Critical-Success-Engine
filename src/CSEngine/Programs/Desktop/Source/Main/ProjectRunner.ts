@@ -9,6 +9,7 @@ import { EProjectKind, ParseProject } from "../../../../Core/Source/Engine/Proje
 import { type FPackageOptions } from "./Packager";
 import { CSProjectDevServers } from "./ProjectDevServers";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
+import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
@@ -120,6 +121,10 @@ export class CSProjectRunner {
 
 	public ReadGameCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
 		return this._devServers.ReadCompileStatus(file);
+	}
+
+	public ReadGameScriptCatalog(file: string): Promise<FGameScriptCatalogSnapshot | null> {
+		return this._devServers.ReadScriptCatalog(file);
 	}
 
 	public ReleaseGamePreview(file: string): void { this._devServers.Release(file, "editor"); }

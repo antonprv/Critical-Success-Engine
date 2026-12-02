@@ -3,6 +3,7 @@
 
 import { contextBridge, ipcRenderer } from "electron";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
+import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
@@ -56,6 +57,7 @@ contextBridge.exposeInMainWorld("cse", {
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),
 		PrepareGamePreview: (file: string) => Call<string>(ProjectChannels.PrepareGamePreview, file),
 		ReadGameCompileStatus: (file: string) => Call<FGameCompileSnapshot | null>(ProjectChannels.ReadGameCompileStatus, file),
+		ReadGameScriptCatalog: (file: string) => Call<FGameScriptCatalogSnapshot | null>(ProjectChannels.ReadGameScriptCatalog, file),
 		Build: (file: string, platform: string, configuration: string) => Call(ProjectChannels.Build, file, platform, configuration),
 	},
 	designer: {

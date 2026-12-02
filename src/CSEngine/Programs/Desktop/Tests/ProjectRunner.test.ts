@@ -813,10 +813,13 @@ describe( "programs (S6-14)", () => {
 	} );
 } );
 
-describe( "editor-owned compile status", () => {
+describe.each( [
+	{ kind: "compile status", endpoint: "/__cse/scripts-status", method: "ReadGameCompileStatus", extra: {} },
+	{ kind: "script catalog", endpoint: "/__cse/script-catalog", method: "ReadGameScriptCatalog", extra: { entries: [] } },
+] as const )( "editor-owned $kind", ({ endpoint, method, extra }) => {
 	const status = {
 		state: "building", revision: 1, completed: 0, successful: 0,
-		error: null,
+		error: null, ...extra,
 	};
 
 	it( "reads only the existing project server, never opens or starts one", async () => {
@@ -824,7 +827,7 @@ describe( "editor-owned compile status", () => {
 		const { Spawn, calls } = Spawner( ( call, child ) => {
 			const name = call.options.env!["CSE_PROJECT"]!;
 			const server = createServer( ( request, response ) => {
-				if ( request.url === "/__cse/scripts-status" ) {
+				if ( request.url === endpoint ) {
 					seen.push( name );
 					response.setHeader( "Content-Type", "application/json" );
 					response.end( JSON.stringify( {
@@ -845,27 +848,27 @@ describe( "editor-owned compile status", () => {
 		writeFileSync( sun, JSON.stringify( { Name: "Sun" } ) );
 
 		try {
-			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			expect( await runner[method]( moon ) ).toBeNull();
 			expect( calls ).toHaveLength( 0 );
 			const start = runner.PrepareGamePreview( moon );
-			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			expect( await runner[method]( moon ) ).toBeNull();
 			await start;
-			const first = await runner.ReadGameCompileStatus( moon );
+			const first = await runner[method]( moon );
 			expect( first ).toEqual( { server: expect.any( Number ), status } );
 			await runner.PrepareGamePreview( sun );
-			const second = await runner.ReadGameCompileStatus( sun );
+			const second = await runner[method]( sun );
 			expect( second ).toEqual( { server: expect.any( Number ), status: { ...status, revision: 2 } } );
 			expect( second!.server ).not.toBe( first!.server );
-			expect( await runner.ReadGameCompileStatus( moon ) ).toEqual( first );
+			expect( await runner[method]( moon ) ).toEqual( first );
 			await runner.Run( moon, "dev" );
 			runner.ReleaseGamePreview( moon );
-			expect( await runner.ReadGameCompileStatus( moon ) ).toBeNull();
+			expect( await runner[method]( moon ) ).toBeNull();
 			expect( seen ).toEqual( [moon, sun, moon] );
 			expect( calls ).toHaveLength( 2 );
 			expect( open ).toHaveBeenCalledOnce();
 			runner.ReleaseGamePreview( sun );
 			await runner.PrepareGamePreview( sun );
-			expect( ( await runner.ReadGameCompileStatus( sun ) )!.server ).not.toBe( second!.server );
+			expect( ( await runner[method]( sun ) )!.server ).not.toBe( second!.server );
 		} finally { runner.Dispose(); }
 	} );
 
@@ -874,7 +877,7 @@ describe( "editor-owned compile status", () => {
 		let requested = false;
 		const { Spawn } = Spawner( ( call, child ) => {
 			const server = createServer( ( request, response ) => {
-				if ( request.url === "/__cse/scripts-status" ) {
+				if ( request.url === endpoint ) {
 					requested = true;
 					finish = () => response.end( JSON.stringify( status ) );
 					response.setHeader( "Content-Type", "application/json" );
@@ -892,7 +895,7 @@ describe( "editor-owned compile status", () => {
 		try {
 			await runner.PrepareGamePreview( moon );
 			await runner.Run( moon, "dev" );
-			const pending = runner.ReadGameCompileStatus( moon );
+			const pending = runner[method]( moon );
 			await vi.waitFor( () => expect( requested ).toBe( true ) );
 			runner.ReleaseGamePreview( moon );
 			await runner.PrepareGamePreview( moon );

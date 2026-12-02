@@ -111,17 +111,17 @@ describe("the project browser's IPC", () => {
 		expect(await call(ProjectChannels.PrepareGamePreview, "/m.cseproject")).toEqual({ ok: false, error: "Running and building projects is not available here" });
 	});
 
-	it("reads compile status only for an authorized editor and never forwards an arbitrary URL", async () => {
+	it.each(["ReadGameCompileStatus", "ReadGameScriptCatalog"] as const)("reads %s only for an authorized editor and never forwards an arbitrary URL", async method => {
 		const { shell, call } = Wire();
-		expect(await call(ProjectChannels.ReadGameCompileStatus, "/Moon.cseproject")).toEqual({ ok: false, error: "Not the project's editor." });
+		expect(await call(ProjectChannels[method], "/Moon.cseproject")).toEqual({ ok: false, error: "Not the project's editor." });
 		const snapshot = { server: 7, status: { state: "building", revision: 1, completed: 0, successful: 0, error: null } };
 		const read = vi.fn(async (_file: string) => snapshot);
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const trusted = {};
-		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, { ReadGameCompileStatus: read } as never,
+		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, { [method]: read } as never,
 			(event, file) => event === trusted && file === "/Moon.cseproject");
-		const handler = handlers.get(ProjectChannels.ReadGameCompileStatus)!;
-		for (const [event, file] of [[{}, "/Moon.cseproject"], [trusted, "/Sun.cseproject"], [trusted, null]]) {
+		const handler = handlers.get(ProjectChannels[method])!;
+		for (const [event, file] of [[{}, "/Moon.cseproject"], [trusted, "/Sun.cseproject"], [trusted, null], [trusted, "http://127.0.0.1:9999/"]]) {
 			expect(await handler(event, file)).toEqual({ ok: false, error: "Not the project's editor." });
 		}
 		expect(read).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "ReadGameScriptCatalog", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {
@@ -282,9 +282,9 @@ describe("the main process", () => {
 					return child;
 				}
 				const server = createServer((request, response) => {
-					if (request.url === "/__cse/scripts-status") {
+					if (request.url === "/__cse/scripts-status" || request.url === "/__cse/script-catalog") {
 						response.setHeader("Content-Type", "application/json");
-						response.end(JSON.stringify(snapshot));
+						response.end(JSON.stringify(request.url === "/__cse/script-catalog" ? { ...snapshot, entries: [{ Name: "CMoon", File: join(sandbox, "Source", "Moon.ts"), Export: "CMoon", Module: "Moon", Text: "export class CMoon extends CComponent {}" }] } : snapshot));
 					} else response.end("dev");
 				});
 				servers.push(server);
@@ -306,6 +306,7 @@ describe("the main process", () => {
 			await import("../Source/Main/Main");
 			const open = fake.handlers.get(ProjectChannels.OpenInEditor)!;
 			const read = fake.handlers.get(ProjectChannels.ReadGameCompileStatus)!;
+			const readCatalog = fake.handlers.get(ProjectChannels.ReadGameScriptCatalog)!;
 			for (const file of [moon, broken, tool]) expect(await open(null, file)).toEqual({ ok: true, value: undefined });
 			expect(games).toEqual([moon, broken]);
 			const sender = (url: string) => {
@@ -315,10 +316,16 @@ describe("the main process", () => {
 			const moonSender = sender(fake.windows[0]!.url);
 			await vi.waitFor(async () => expect(await read(moonSender, moon)).toEqual({ ok: true, value: { server: expect.any(Number), status: snapshot } }));
 			expect(await read(moonSender, broken)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(await readCatalog(moonSender, moon)).toEqual({ ok: true, value: { server: expect.any(Number), status: { ...snapshot, entries: [expect.objectContaining({ Name: "CMoon", Module: "Moon" })] } } });
+			expect(await readCatalog(moonSender, broken)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(await readCatalog({ ...moonSender, senderFrame: { url: fake.windows[0]!.url } }, moon)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(await readCatalog(sender(fake.windows[1]!.url), broken)).toEqual({ ok: true, value: null });
+			expect(await readCatalog(sender(fake.windows[2]!.url), tool)).toEqual({ ok: true, value: null });
 			expect(await read(sender(fake.windows[1]!.url), broken)).toEqual({ ok: true, value: null });
 			expect(await read(sender(fake.windows[2]!.url), tool)).toEqual({ ok: true, value: null });
 			fake.windows[0]!.events.get("closed")!();
 			expect(await read(moonSender, moon)).toEqual({ ok: false, error: "Not the project's editor." });
+			expect(await readCatalog(moonSender, moon)).toEqual({ ok: false, error: "Not the project's editor." });
 			expect(released).toEqual([moon]);
 		} finally {
 			fake.appEvents.get("before-quit")?.();
