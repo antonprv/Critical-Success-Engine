@@ -1,0 +1,81 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { expect, it, vi } from "vitest";
+import { CComponent } from "../Source/Engine/Core/Component";
+import {
+	CSModuleManager,
+	Module,
+	EModuleType,
+	EModuleLoadingPhase,
+} from "../Source/Engine/Modules/ModuleManager";
+import { CSSceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import {
+	RegisterScriptComponents,
+} from "../Source/Engine/Scenes/ScriptComponentRegistration";
+
+async function Fixture() {
+	const modules = new CSModuleManager();
+	modules.Register( {
+		Name: "Game", Type: EModuleType.Runtime,
+		LoadingPhase: EModuleLoadingPhase.Default,
+		Load: async () => ( { default: Module } ),
+	} );
+	await modules.LoadModuleChecked( "Game" );
+	return { modules, scenes: new CSSceneRegistry() };
+}
+
+it(
+	"registers the source key and retains legacy keys and actual constructor "
+		+ "identity",
+	async()=>{
+		const {modules,scenes}=await Fixture();
+		class CNew extends CComponent {
+		}
+		scenes.RegisterMapComponent( "Legacy",CNew );
+		const skipped = vi.fn( async()=>CNew );
+		await RegisterScriptComponents( scenes,modules,[
+			{Name:"CNew",Module:"Game",Load:async()=>CNew},
+			{Name:"Unloaded",Module:"Unloaded",Load:skipped},
+		] );
+		expect( skipped ).not.toHaveBeenCalled();
+		const map = scenes.ResolveMapManifest( {
+			version:1,id:"scene",name:"Scene",description:"",
+			entities:[
+				{
+					name:"test",
+					localEntityId:"test",
+					components:["CNew","New","Legacy"].map(
+						type=>( {type,props:{}} ),
+					),
+				},
+			],
+		} );
+		expect( map.entities[0]!.components.map( c=>c.type ) )
+			.toEqual( [CNew,CNew,CNew] );
+	},
+);
+
+it.each( [null, class Unrelated {
+}] )( "rejects an export which is not an actual CComponent: %s",async value=>{
+	const {modules,scenes}=await Fixture();
+	await expect( RegisterScriptComponents( scenes,modules,[
+		{Name:"Wrong",Module:"Game",Load:async()=>value},
+	] ) ).rejects.toThrow( "Invalid generated component Wrong in Game" );
+} );
+
+it(
+	"does not replace an existing registration with an unrelated constructor",
+	async()=>{
+		const {modules,scenes}=await Fixture();
+		class CExisting extends CComponent {
+		}
+		class CNew extends CComponent {
+		}
+		scenes.RegisterMapComponent( "CNew",CExisting );
+		await expect( RegisterScriptComponents( scenes,modules,[
+			{Name:"CNew",Module:"Game",Load:async()=>CNew},
+		] ) ).rejects
+			.toThrow( "Map component \"CNew\" is already registered." );
+	},
+);

@@ -15,6 +15,10 @@ import { AttachDiagnostics } from "../Engine/Diagnostics/DiagnosticsAgent";
 import { CSLogger } from "../Logging/Logger";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { MapAssets } from "virtual:cse/project";
+import { Components } from "virtual:cse/script-components";
+import {
+	RegisterScriptComponents,
+} from "../Engine/Scenes/ScriptComponentRegistration";
 import { CSTask } from "@cse/task";
 import { ScriptsWasmUrl } from "./Common/ScriptsWasmUrl";
 import {
@@ -29,8 +33,8 @@ import { WorkerScope } from "./Common/WorkerScope";
 /**
  * Thin shell: starts this thread's modules (the engine, then the project with
  * the game as its primary module), receives the four ports from the main
- * thread, hands them to CSGameLogicRuntime once the modules are up, and forwards
- * messages.
+ * thread, hands them to CSGameLogicRuntime once the modules are up, and
+ * forwards messages.
  */
 
 // Own static buffer per realm - App.ts's timer doesn't flush this one.
@@ -91,9 +95,14 @@ self.addEventListener(
 		if ( message.type === EGameLogicMsg.Init ) {
 			waiting = [];
 			boot = Promise.resolve( started ).then( async ( engine ) => {
-			// The project's data assets sit next to the page: fetch them all
-			// before the game starts. One that can't be read is logged by name
-			// (and names itself again when the game asks for it).
+				await RegisterScriptComponents(
+					engine.Scenes,
+					modules,
+					Components,
+				);
+				// The project's data assets sit next to the page: fetch them
+				// all before the game starts. One that can't be read is logged
+				// by name (and names itself again when the game asks for it).
 				const base = message.baseUrl;
 				const urls = Object.fromEntries(
 					Object.entries( engine.ProjectData )

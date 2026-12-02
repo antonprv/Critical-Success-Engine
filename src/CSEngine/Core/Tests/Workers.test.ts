@@ -466,6 +466,7 @@ describe( "GameLogicWorker", () => {
 			expect( register.mock.calls.map( ( [type] ) => type ) ).toEqual(
 				expect.arrayContaining( [
 					"FixedCamera", "StrategyCamera", "Coin",
+					"CLandingToast", "CFpsHud", "CGameRules", "CPadCounter",
 					"CSharpComponent", "RigidBody", "SdfBody", "SdfWorm",
 					"JumpOnSpace", "PlatformMover", "Shooter", "TriggerZone",
 				] ),

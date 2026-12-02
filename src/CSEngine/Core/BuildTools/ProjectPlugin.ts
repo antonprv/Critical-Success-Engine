@@ -24,6 +24,10 @@ import {
 import { PartSource, ProjectModuleSource } from "./ProjectVirtualSource.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
+	ProjectScriptCatalog,
+	ScriptCatalogSource,
+} from "./ProjectScriptCatalog.ts";
+import {
 	ResolveProject, type FResolvedProject,
 } from "./ProjectResolution.ts";
 
@@ -54,6 +58,7 @@ export {
  */
 
 export const ProjectVirtualId = "virtual:cse/project";
+export const ScriptCatalogVirtualId = "virtual:cse/script-components";
 
 /**
  * An engine module's part in one thread: `virtual:cse/part/<Id>` is its
@@ -466,7 +471,7 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 			}},
 		} ),
 		async resolveId( id, importer ) {
-			if ( id === ProjectVirtualId
+			if ( id === ProjectVirtualId || id === ScriptCatalogVirtualId
 				|| id.startsWith( PartVirtualPrefix ) ) {
 				return `\0${ id }`;
 			}
@@ -539,6 +544,15 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 			}
 		},
 		load: async ( id ) => {
+			if ( id === "\0" + ScriptCatalogVirtualId ) {
+				if ( target.Target !== "Game"
+					|| ( !serving && options.Thread !== "GameLogic" ) ) {
+					return ScriptCatalogSource( [] );
+				}
+				return ScriptCatalogSource( ProjectScriptCatalog(
+					project, installed, await Rules(),
+				) );
+			}
 			if ( id.startsWith( `\0${ PartVirtualPrefix }` ) ) {
 				return PartSource(
 					id.slice( PartVirtualPrefix.length + 1 ),

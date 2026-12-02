@@ -33,7 +33,8 @@ declare module "virtual:cse/part/SdfRender" {
 	export const Part: typeof import( "./Modules/Sdf/RenderPart" ).Part | null;
 }
 declare module "virtual:cse/part/BakedLightingRender" {
-	export const Part: typeof import( "../../Modules/Engine/BakedLighting/Source/RenderPart" ).Part | null;
+	export const Part: typeof import( "../../Modules/Engine/BakedLighting/Source/RenderPart" ).Part
+		| null;
 }
 declare module "virtual:cse/part/CSharpGameLogic" {
 	export const Part:
@@ -59,6 +60,12 @@ declare module "virtual:cse/part/SdfGameLogic" {
 		| null;
 }
 
+declare module "virtual:cse/script-components" {
+	export const Components: readonly import(
+		"./Engine/Scenes/ScriptComponentRegistration"
+	).FScriptComponentLoader[];
+}
+
 // The project the engine is built for (BuildTools/ProjectPlugin.ts).
 declare module "virtual:cse/project" {
 	import type { FModuleDescriptor } from "./Engine/Modules/ModuleManager";
@@ -68,7 +75,10 @@ declare module "virtual:cse/project" {
 	export const Graphics: import( "./Engine/Projects/GraphicsPreferences" ).GraphicsPreferences;
 	/** The project's modules; Load fetches each one's code on demand. */
 	export const ProjectModules: FModuleDescriptor[];
-	export const UiComponents: Record<string, () => Promise<{ default: unknown; Quasar?: boolean; }>>;
+	export const UiComponents: Record<
+		string,
+		() => Promise<{ default: unknown; Quasar?: boolean; }>
+	>;
 	export const UiManifest: {
 		FileVersion: number;
 		Documents: { Id: string; Path: string; Script: string; }[];
