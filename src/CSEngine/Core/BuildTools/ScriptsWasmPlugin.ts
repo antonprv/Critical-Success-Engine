@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { spawnSync } from "node:child_process";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
 import {
@@ -46,6 +46,7 @@ export type FBuildRunCommand = (
 ) => FScriptsBuildResult;
 
 function BuildArguments(
+	directory: string,
 	csproj: string,
 	configuration: FScriptsBuildConfiguration,
 	modules: readonly string[],
@@ -54,6 +55,14 @@ function BuildArguments(
 		? [ `-p:CSEngineModules=${ modules.join( "%3B" ) }` ]
 		: [];
 
+	// This global property travels through the whole MSBuild reference graph.
+	const cache = resolve(
+		directory, "Saved/Cache/Managed", basename( csproj ),
+	);
+	const escaped = cache.replaceAll( "%", "%25" )
+		.replaceAll( ";", "%3B" )
+		.replaceAll( ",", "%2C" );
+
 	return [
 		"publish",
 		csproj,
@@ -61,6 +70,7 @@ function BuildArguments(
 		configuration,
 		"-nologo",
 		"-v:q",
+		`-p:CseGameBuildRoot=${ escaped }`,
 		...property,
 	];
 }
@@ -94,7 +104,8 @@ export function BuildScripts(
 	modules: readonly string[] = [],
 ): string | null {
 	return BuildErrors( run(
-		"dotnet", BuildArguments( csproj, configuration, modules ),
+		"dotnet",
+		BuildArguments( projectDirectory, csproj, configuration, modules ),
 		{ cwd: projectDirectory, encoding: "utf8" },
 	) );
 }
@@ -229,7 +240,9 @@ export function ScriptsWasmPlugin(
 					}
 					const result = await run(
 						"dotnet",
-						BuildArguments( project, configuration, modules ),
+						BuildArguments(
+							directory, project, configuration, modules,
+						),
 						{
 							cwd: directory,
 							encoding: "utf8",

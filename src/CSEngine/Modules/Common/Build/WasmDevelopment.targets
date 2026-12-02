@@ -23,6 +23,6 @@
 	</ItemGroup>
 	<Target Name="CseCollectManagedSymbols" AfterTargets="GzipCompressWasmAssets"
 			Condition="'$(Configuration)' == 'Debug'">
-		<Exec Command="dotnet run --project &quot;$(MSBuildThisFileDirectory)../../../Tools/ManagedSymbols/ManagedSymbols.csproj&quot; --configuration Debug --no-launch-profile -- &quot;$(_WasmFrameworkDir)../..&quot; &quot;$(_WasmFrameworkDir)managed-symbols&quot; &quot;$(MSBuildThisFileDirectory)../../../../../&quot;" />
+		<Exec EnvironmentVariables="CseGameBuildRoot=$(CseGameBuildRoot)" Command="dotnet run --project &quot;$(MSBuildThisFileDirectory)../../../Tools/ManagedSymbols/ManagedSymbols.csproj&quot; --configuration Debug --no-launch-profile -- &quot;$(_WasmFrameworkDir)../..&quot; &quot;$(_WasmFrameworkDir)managed-symbols&quot; &quot;$(MSBuildThisFileDirectory)../../../../../&quot;" />
 	</Target>
 </Project>

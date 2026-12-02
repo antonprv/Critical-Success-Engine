@@ -15,6 +15,14 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <DefineConstants>$(DefineConstants);CSE_NO_SIMD</DefineConstants>
   </PropertyGroup>
+  <!-- A game publish passes a private root as a global property, including to restore and transitive references.
+       Standalone engine builds (including the Physics SIMD variants) retain their regular obj/bin paths. -->
+  <PropertyGroup Condition="'$(CseGameBuildRoot)' != ''">
+    <CseGameDependencyPath>$(CseGameBuildRoot)/$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)'))/$(MSBuildProjectName)/</CseGameDependencyPath>
+    <BaseIntermediateOutputPath>$(CseGameDependencyPath)obj/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(CseGameDependencyPath)bin/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <!-- A repository-only revision must not invalidate unchanged managed code and its AOT output. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

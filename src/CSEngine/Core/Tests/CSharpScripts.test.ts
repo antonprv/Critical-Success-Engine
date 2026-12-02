@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Contract } from "@cse/di";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ResolvedConfig, ViteDevServer } from "vite";
 import {
 	LocalAreas, ReadValue, SlotReader, SlotWriter, WriteValue,
@@ -628,7 +628,10 @@ describe( "a project's C# scripts at build time", () => {
 			expect( run )
 				.toHaveBeenLastCalledWith(
 					"dotnet",
-					["publish", "G.csproj", "-c", "Debug", "-nologo", "-v:q"],
+					[
+						"publish", "G.csproj", "-c", "Debug", "-nologo", "-v:q",
+						expect.stringMatching( /^-p:CseGameBuildRoot=/ ),
+					],
 					{ cwd: "/p", encoding: "utf8" },
 				);
 			BuildScripts( "/p", "G.csproj", "Release", run );
@@ -637,6 +640,17 @@ describe( "a project's C# scripts at build time", () => {
 			BuildScripts( "/p", "G.csproj", "Debug", run, [ "Engine", "X" ] );
 			expect( run.mock.lastCall![1].at( -1 ) )
 				.toBe( "-p:CSEngineModules=Engine%3BX" );
+
+			const first = run.mock.lastCall![1][6]!;
+			expect( first.startsWith(
+				"-p:CseGameBuildRoot=" + resolve( "/p", "Saved/Cache/Managed" ),
+			) ).toBe( true );
+			BuildScripts( "/q", "G.csproj", "Debug", run );
+			expect( run.mock.lastCall![1][6] ).not.toBe( first );
+			BuildScripts( "/p", "Other.csproj", "Debug", run );
+			expect( run.mock.lastCall![1][6] ).not.toBe( first );
+			BuildScripts( "/p", "G.csproj", "Release", run );
+			expect( run.mock.lastCall![1][6] ).toBe( first );
 
 			const failing: FBuildRunCommand = () => ( {
 				status: 1,

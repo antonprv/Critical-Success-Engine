@@ -3,7 +3,7 @@
 
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
 	createServer,
 	type IncomingMessage,
@@ -132,6 +132,11 @@ it(
 
 		try {
 			expect( f.run ).toHaveBeenCalledOnce();
+			expect( f.run.mock.lastCall![1][6] ).toBe(
+				"-p:CseGameBuildRoot=" + resolve(
+					f.directory, "Saved/Cache/Managed/Game.csproj",
+				),
+			);
 			expect( f.sync ).not.toHaveBeenCalled();
 			expect( await ( await fetch( f.url ) ).text() )
 				.toBe( "editor-independent" );
