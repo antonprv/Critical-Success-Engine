@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>CseHotReloadHost</AssemblyName></PropertyGroup>
+  <Import Project="$(CseGameSdkPath)" />
+</Project>

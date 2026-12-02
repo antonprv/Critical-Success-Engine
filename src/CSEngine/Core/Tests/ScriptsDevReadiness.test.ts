@@ -392,3 +392,148 @@ it( "default publisher refuses missing projects", async () => {
 		await f.dispose();
 	}
 } );
+
+it( "publishes versioned compile status with bounded errors and recovery", async () => {
+	const f = await Fixture();
+	const status = f.url + "/__cse/scripts-status";
+	const read = async () => {
+		const response = await fetch( status );
+		expect( response.status ).toBe( 200 );
+		expect( response.headers.get( "Cache-Control" ) ).toBe( "no-store" );
+		expect( response.headers.get( "Content-Type" ) ).toContain(
+			"application/json",
+		);
+		return response.json();
+	};
+
+	try {
+		expect( await read() ).toEqual( {
+			state: "building", revision: 1, completed: 0, successful: 0,
+			error: null,
+		} );
+		const wrong = await fetch( status, { method: "POST" } );
+		expect( wrong.status ).toBe( 405 );
+		expect( wrong.headers.get( "Allow" ) ).toBe( "GET" );
+		f.complete( 0 );
+		await vi.waitFor( async () => expect( await read() ).toEqual( {
+			state: "ready", revision: 1, completed: 1, successful: 1,
+			error: null,
+		} ) );
+		f.watchers.get( "change" )!( join( f.directory, "Source/Game.cs" ) );
+		await vi.waitFor( () => expect( f.builds ).toHaveLength( 2 ) );
+		expect( await read() ).toEqual( {
+			state: "building", revision: 2, completed: 1, successful: 1,
+			error: null,
+		} );
+		f.complete( 1, 1 );
+		await vi.waitFor( async () => expect( await read() ).toEqual( {
+			state: "failed", revision: 2, completed: 2, successful: 1,
+			error: "error CS1002",
+		} ) );
+		f.watchers.get( "change" )!( join( f.directory, "Source/Game.cs" ) );
+		await vi.waitFor( () => expect( f.builds ).toHaveLength( 3 ) );
+		f.complete( 2 );
+		await vi.waitFor( async () => expect( await read() ).toEqual( {
+			state: "ready", revision: 3, completed: 3, successful: 3,
+			error: null,
+		} ) );
+		( f.plugin.closeBundle as () => void )();
+		expect( await read() ).toEqual( {
+			state: "cancelled", revision: 3, completed: 3, successful: 3,
+			error: null,
+		} );
+	}
+	finally {
+		await f.dispose();
+	}
+} );
+
+it( "does not report compilation for a project without C# scripts", async () => {
+	const f = await Fixture( null );
+
+	try {
+		const response = await fetch( f.url + "/__cse/scripts-status" );
+		expect( response.status ).toBe( 200 );
+		expect( await response.json() ).toEqual( {
+			state: "absent", revision: 0, completed: 0, successful: 0,
+			error: null,
+		} );
+		expect( f.run ).not.toHaveBeenCalled();
+		expect( ( await fetch( f.url + "/__cse/scripts-status", {
+			method: "POST",
+		} ) ).status ).toBe( 405 );
+	}
+	finally {
+		await f.dispose();
+	}
+} );
+
+it( "bounds diagnostic payloads and isolates revisions per project", async () => {
+	const detail = "error " + "x".repeat( 8000 );
+	const failed = await Fixture( "Game.csproj", options => ( {
+		...options,
+		RunDev: async () => ( { status: 1, stdout: detail, stderr: "" } ),
+	} ) );
+	const other = await Fixture();
+
+	try {
+		await vi.waitFor( async () => {
+			const result = await ( await fetch(
+				failed.url + "/__cse/scripts-status",
+			) ).json();
+
+			expect( result ).toEqual( {
+				state: "failed", revision: 1, completed: 1, successful: 0,
+				error: detail.slice( 0, 4096 ),
+			} );
+		} );
+		expect( await ( await fetch(
+			other.url + "/__cse/scripts-status",
+		) ).json() ).toEqual( {
+			state: "building", revision: 1, completed: 0, successful: 0,
+			error: null,
+		} );
+		expect( failed.logger.error ).toHaveBeenCalledWith(
+			expect.stringContaining( detail ),
+		);
+	}
+	finally {
+		await failed.dispose();
+		await other.dispose();
+	}
+} );
+
+it( "publishes contract diagnostics without launching another publisher", async () => {
+	const f = await Fixture();
+	const contract = join( f.directory, "Source/Score.contract" );
+
+	try {
+		f.complete( 0 );
+		await vi.waitFor( async () => expect(
+			( await fetch( f.ready ) ).status,
+		).toBe( 200 ) );
+		mkdirSync( join( f.directory, "Source" ), { recursive: true } );
+		writeFileSync( contract, "contract {" );
+		f.watchers.get( "change" )!( contract );
+		await vi.waitFor( async () => {
+			expect( await ( await fetch(
+				f.url + "/__cse/scripts-status",
+			) ).json() ).toEqual( {
+				state: "failed", revision: 2, completed: 2, successful: 1,
+				error: expect.stringContaining( "Expected a contract name" ),
+			} );
+		} );
+		expect( f.run ).toHaveBeenCalledOnce();
+		expect( f.logger.error ).toHaveBeenCalledWith(
+			expect.stringContaining( "the .contract files have problems" ),
+		);
+		expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+		( f.plugin.closeBundle as () => void )();
+		expect( await ( await fetch(
+			f.url + "/__cse/scripts-status",
+		) ).json() ).toMatchObject( { state: "cancelled", error: null } );
+	}
+	finally {
+		await f.dispose();
+	}
+} );

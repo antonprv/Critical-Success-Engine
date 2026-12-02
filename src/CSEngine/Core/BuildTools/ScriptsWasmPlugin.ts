@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import {
 	RunDevBuild, type FBuildRunDevCommand, type FScriptsBuildResult,
 } from "./ScriptsDevBuild.ts";
@@ -110,6 +111,32 @@ export function BuildScripts(
 	) );
 }
 
+/** A published artifact is not necessarily applied to a running game. */
+export interface FScriptsCompileStatus {
+	state: "absent" | "building" | "ready" | "failed" | "cancelled";
+	revision: number;
+	completed: number;
+	successful: number;
+	error: string | null;
+}
+
+function SendCompileStatus(
+	request: IncomingMessage,
+	response: ServerResponse,
+	status: FScriptsCompileStatus,
+): void {
+	response.setHeader( "Cache-Control", "no-store" );
+	if ( request.method !== "GET" ) {
+		response.setHeader( "Allow", "GET" );
+		response.statusCode = 405;
+		response.end();
+		return;
+	}
+	response.setHeader( "Content-Type", "application/json" );
+	response.statusCode = 200;
+	response.end( JSON.stringify( status ) );
+}
+
 export interface FScriptsWasmPluginOptions {
 	/** The project's folder. */
 	Directory: string;
@@ -139,16 +166,24 @@ export function ScriptsWasmPlugin(
 		modules = await options.Modules!();
 	};
 
-	const BuildContracts = ( project: string ): boolean => {
+	const ContractErrors = (): string | null => {
 		const errors = GenerateContracts( directory, true ).Errors;
 
-		if ( errors.length === 0 ) {
-			return true;
-		}
+		return errors.length === 0 ? null : errors.join( "\n" );
+	};
+	const ReportContractErrors = ( project: string, errors: string ): void => {
 		config.logger.error(
 			`scripts-wasm: ${ project } was not built - the .contract files `
-				+ `have problems:\n${ errors.join( "\n" ) }`,
+				+ `have problems:\n${ errors }`,
 		);
+	};
+	const BuildContracts = ( project: string ): boolean => {
+		const errors = ContractErrors();
+
+		if ( errors === null ) {
+			return true;
+		}
+		ReportContractErrors( project, errors );
 		return false;
 	};
 	const ReportBuild = ( project: string, errors: string | null ): boolean => {
@@ -196,6 +231,14 @@ export function ScriptsWasmPlugin(
 		async configureServer( server ) {
 			if ( !csproj ) {
 				server.middlewares.use( ( request, response, next ) => {
+					if ( request.url?.split( "?" )[0]
+						=== "/__cse/scripts-status" ) {
+						SendCompileStatus( request, response, {
+							state: "absent", revision: 0, completed: 0,
+							successful: 0, error: null,
+						} );
+						return;
+					}
 					if ( request.url?.split(
 						"?",
 					)[0] !== "/__cse/scripts-ready" ) {
@@ -213,6 +256,8 @@ export function ScriptsWasmPlugin(
 			devController = controller;
 			let revision = 0;
 			let completed = 0;
+			let successful = 0;
+			let failure: string | null = null;
 			let state: "building" | "ready" | "failed" = "building";
 			let pending: Promise<void> | null = null;
 			const bundle = ScriptsBundleDirectory( directory, configuration );
@@ -229,13 +274,23 @@ export function ScriptsWasmPlugin(
 					},
 				)
 				: RunDevBuild );
+			const report = ( errors: string | null ): boolean => {
+				failure = errors === null ? null : errors.slice( 0, 4096 );
+				return ReportBuild( project, errors );
+			};
 			const compile = async (): Promise<boolean> => {
 				try {
 					if ( options.Modules ) {
 						await ReadModules();
 					}
-					if ( controller.signal.aborted
-						|| !BuildContracts( project ) ) {
+					if ( controller.signal.aborted ) {
+						return false;
+					}
+					const contractErrors = ContractErrors();
+
+					if ( contractErrors !== null ) {
+						failure = contractErrors.slice( 0, 4096 );
+						ReportContractErrors( project, contractErrors );
 						return false;
 					}
 					const result = await run(
@@ -256,25 +311,23 @@ export function ScriptsWasmPlugin(
 					const errors = BuildErrors( result );
 
 					if ( errors ) {
-						return ReportBuild( project, errors );
+						return report( errors );
 					}
 					if ( !existsSync( join( bundle, "dotnet.js" ) ) ) {
-						return ReportBuild(
-							project,
-							"the publish left no managed runtime",
-						);
+						return report( "the publish left no managed runtime" );
 					}
-					return ReportBuild( project, null );
+					return report( null );
 				}
 				catch ( error ) {
 					return controller.signal.aborted
 						? false
-						: ReportBuild( project, String( error ) );
+						: report( String( error ) );
 				}
 			};
 			const rebuild = (): Promise<void> => {
 				revision++;
 				state = "building";
+				failure = null;
 				pending ??= Promise.resolve().then( async () => {
 					try {
 						while ( completed < revision
@@ -282,6 +335,9 @@ export function ScriptsWasmPlugin(
 							const target = revision;
 							const success = await compile();
 							completed = target;
+							if ( success ) {
+								successful = target;
+							}
 							if ( completed === revision
 								&& !controller.signal.aborted ) {
 								state = success ? "ready" : "failed";
@@ -302,6 +358,15 @@ export function ScriptsWasmPlugin(
 			server.middlewares.use( ( request, response, next ) => {
 				const url = request.url?.split( "?" )[0];
 
+				if ( url === "/__cse/scripts-status" ) {
+					SendCompileStatus( request, response, {
+						state: controller.signal.aborted ? "cancelled" : state,
+						revision, completed, successful,
+						error: !controller.signal.aborted && state === "failed"
+							? failure : null,
+					} );
+					return;
+				}
 				if ( url === "/__cse/scripts-ready" ) {
 					response.setHeader( "Cache-Control", "no-store" );
 					const status = controller.signal.aborted ? "failed" : state;
