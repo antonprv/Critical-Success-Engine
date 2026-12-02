@@ -348,13 +348,11 @@ export function ScriptsWasmPlugin(
 					serveBundle( request, response, next );
 				} )().catch( next );
 			} );
-			server.watcher.add(
-				[
-					join( directory, "**/*.cs" ),
-					join( directory, "Source/**/*.contract" ),
-					join( directory, project ),
-				],
-			);
+			// Vite 8 disables glob expansion for its watcher. Watch real paths.
+			server.watcher.add( [
+				join( directory, "Source" ),
+				join( directory, project ),
+			] );
 			const changed = ( file: string ): void => {
 				const path = relative( directory, file )
 					.replaceAll( "\\", "/" );
@@ -368,7 +366,8 @@ export function ScriptsWasmPlugin(
 				}
 				if ( path === project
 					|| path.endsWith( ".cs" )
-					|| path.endsWith( ".contract" ) ) {
+					|| ( path.startsWith( "Source/" )
+						&& path.endsWith( ".contract" ) ) ) {
 					if ( !controller.signal.aborted ) {
 						void rebuild();
 					}

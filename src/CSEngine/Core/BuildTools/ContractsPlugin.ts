@@ -140,13 +140,17 @@ export function ContractsPlugin( options: FContractsPluginOptions ): Plugin {
 		},
 
 		configureServer( server ) {
-			server.watcher.add(
-				join( options.Directory, "Source/**/*.contract" ),
-			);
+			// Vite 8 disables glob expansion for its watcher. Watch Source.
+			server.watcher.add( join( options.Directory, "Source" ) );
 			const changed = ( file: string ): void => {
-				if ( !file.endsWith( ".contract" ) ) {
+				const path = relative( options.Directory, file )
+					.replaceAll( "\\", "/" );
+
+				if ( !path.startsWith( "Source/" )
+					|| !path.endsWith( ".contract" ) ) {
 					return;
 				}
+
 				const { Errors, Written } = run();
 
 				if ( Errors.length > 0 ) {
