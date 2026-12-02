@@ -2,26 +2,29 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	dirname, join, relative, resolve, sep,
+	dirname, isAbsolute, join, relative, resolve, sep,
 } from "node:path";
 import ts from "typescript";
 import {
-	searchForWorkspaceRoot, type Plugin,
+	searchForWorkspaceRoot, type Plugin, type ViteDevServer,
 } from "vite";
 import {
 	type FModuleRulesTarget,
 } from "../Source/Engine/Modules/ModuleRules.ts";
 import { RulesTargetOf } from "./ModuleRulesFiles.ts";
-import { InstalledPluginsIn } from "./InstalledPlugins.ts";
+import {
+	InstalledPluginsIn, type FInstalledPlugin,
+} from "./InstalledPlugins.ts";
 import { ProjectDataHooks } from "./ProjectDataAssets.ts";
 import {
-	CoreSources, EnabledPlugins, ModuleAllowed, ModuleSources, ProjectRules,
+	CoreSources, EnabledPlugins, EngineModuleEntries, ModuleAllowed,
+	ModuleSources, ProjectRules,
 	type FBuildProjectRules,
 } from "./ProjectModuleRules.ts";
 import { PartSource, ProjectModuleSource } from "./ProjectVirtualSource.ts";
 import { RegistryPath } from "./Projects.ts";
 import {
-	ResolveProject,
+	ResolveProject, type FResolvedProject,
 } from "./ProjectResolution.ts";
 
 const EditorDirectories = [
@@ -88,6 +91,8 @@ export interface FProjectPluginOptions {
 	 * modules are described but not bundled.
 	 */
 	Thread?: string;
+	/** Opt in for the actual game dev host, not test or build consumers. */
+	Warmup?: boolean;
 }
 
 /** Compare Vite's resolved file IDs, independently of slashes and queries. */
@@ -219,6 +224,110 @@ export function ProjectHasModule(
 	return async () => ( await modules() ).includes( module );
 }
 
+/** Files Vite can transform for the selected game without executing them. */
+export function ProjectWarmupFiles(
+	project: FResolvedProject,
+	installed: readonly FInstalledPlugin[],
+	enabled: readonly FInstalledPlugin["Plugin"][],
+	rules: FBuildProjectRules,
+	target: FModuleRulesTarget,
+): string[] {
+	const files = new Set<string>( [
+		resolve( CoreSources, "App.ts" ),
+		resolve( CoreSources, "Workers/Orchestrator.ts" ),
+	] );
+
+	for ( const module of project.Project.Modules ) {
+		if ( ModuleAllowed( module, target ) ) {
+			files.add( join( project.Directory, module.Entry ) );
+		}
+	}
+	for ( const {Folder, Plugin} of installed ) {
+		if ( !enabled.includes( Plugin ) ) {
+			continue;
+		}
+		for ( const module of Plugin.Modules ) {
+			if ( ModuleAllowed( module, target ) ) {
+				files.add( join( Folder, module.Entry ) );
+			}
+		}
+	}
+	for ( const {Name, Entry} of EngineModuleEntries ) {
+		if ( rules.EnabledEngine.includes( Name ) ) {
+			files.add( resolve( CoreSources, Entry ) );
+		}
+	}
+
+	return [...files];
+}
+
+/** Static browser imports from Vite-transformed code, never runtime imports. */
+function StaticImportUrls( code: string, importer: string ): string[] {
+	const source = ts.createSourceFile(
+		"warmup.js", code, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS,
+	);
+	const imports: string[] = [];
+
+	for ( const statement of source.statements ) {
+		if ( !ts.isImportDeclaration( statement )
+			&& !ts.isExportDeclaration( statement ) ) {
+			continue;
+		}
+		const specifier = statement.moduleSpecifier;
+
+		if ( !specifier || !ts.isStringLiteralLike( specifier ) ) {
+			continue;
+		}
+		const path = specifier.text;
+
+		if ( path.startsWith( "//" ) || !( path.startsWith( "/" )
+			|| path.startsWith( "./" ) || path.startsWith( "../" ) ) ) {
+			continue;
+		}
+		const url = new URL( path, "http://localhost" + importer );
+		imports.push( decodeURI( url.pathname + url.search ) );
+	}
+
+	return imports;
+}
+
+/** Transform the full static graph without evaluating gameplay modules. */
+export async function WarmupProjectFiles(
+	server: ViteDevServer,
+	files: readonly string[],
+): Promise<void> {
+	const pending = files.map( ( file ) => {
+		const relativeFile = relative( server.config.root, file );
+		const outsideRoot = relativeFile === ".."
+			|| relativeFile.startsWith( ".." + sep )
+			|| isAbsolute( relativeFile );
+		const path = outsideRoot ? file : relativeFile;
+
+		return ( outsideRoot ? "/@fs/" : "/" )
+			+ path.split( sep ).join( "/" );
+	} );
+	const seen = new Set<string>();
+
+	for ( const url of pending ) {
+		if ( seen.has( url ) ) {
+			continue;
+		}
+		seen.add( url );
+		// Decode the browser-facing ID exactly as Vite
+		// does before its transform middleware calls transformRequest.
+		const request = url.startsWith( "/@id/" )
+			? url.slice( 5 ).replace( "__x00__", "\0" ) : url;
+		const transformed = await server.transformRequest( request );
+
+		if ( !transformed ) {
+			throw new Error( "Vite did not transform project module: " + url );
+		}
+		// Vite's waitForRequestsIdle is a one-shot initial crawl. Explicitly
+		// await every static import, including those discovered after it.
+		pending.push( ...StaticImportUrls( transformed.code, url ) );
+	}
+}
+
 export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 	const project = ResolveProject(
 		options.Request ?? process.env["CSE_PROJECT"],
@@ -274,13 +383,46 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 	const Rules = (): Promise<FBuildProjectRules> => (
 		read ??= ProjectRules( project, directories, target )
 	);
+	const dataHooks = ProjectDataHooks( project );
 
 	return {
+		...dataHooks,
 		name: "cse-project",
 		enforce: "pre",
 		configResolved: ( config ) => {
 			serving = config.command === "serve";
 			target = RulesTargetOf( config.mode, process.env, options.Target );
+		},
+		configureServer( server ) {
+			const configureDataServer = dataHooks.configureServer as (
+				this: unknown,
+				server: ViteDevServer,
+			) => void;
+			configureDataServer.call( this, server );
+
+			if ( !options.Warmup || !serving
+				|| target.Target !== "Game" || !server.httpServer ) {
+				return;
+			}
+			const warmup = async () => {
+				try {
+					const files = ProjectWarmupFiles(
+						project, installed, enabled, await Rules(), target,
+					);
+					await WarmupProjectFiles( server, files );
+					server.config.logger.info( "[cse-project-warmup] ready" );
+				}
+				catch ( error ) {
+					const detail = error instanceof Error
+						? error.stack ?? error.message : String( error );
+					server.config.logger.error(
+						"[cse-project-warmup] " + detail,
+					);
+				}
+			};
+			server.httpServer.once( "listening", () => {
+				void warmup();
+			} );
 		},
 		// The project may live anywhere on disk: the dev server may read it
 		// (and the workspace, which listing turns off).
@@ -380,7 +522,6 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 				!serving,
 			);
 		},
-		...ProjectDataHooks( project ),
 	};
 }
 

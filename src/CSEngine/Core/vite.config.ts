@@ -294,7 +294,9 @@ export default defineConfig( ( { mode, command } ) => {
 			SymbolsPlugin( configuration ),
 			// The project being built: CSE_PROJECT (a .cseproject, a folder or
 			// a registered name), else the samples.
-			ProjectPlugin( { ...ProjectOptions, Thread: "Main" } ),
+			ProjectPlugin( {
+				...ProjectOptions, Thread: "Main", Warmup: true,
+			} ),
 			// Its .contract files: TypeScript and C# calling each other.
 			ContractsPlugin( {
 				Directory: Scripts.Directory,

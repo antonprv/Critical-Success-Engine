@@ -1,0 +1,440 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { EventEmitter } from "node:events";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+	createServer, type Plugin, type ResolvedConfig, type ViteDevServer,
+} from "vite";
+import { afterEach, expect, it, vi } from "vitest";
+import type { FInstalledPlugin } from "../BuildTools/InstalledPlugins.ts";
+import { RulesTargetOf } from "../BuildTools/ModuleRulesFiles.ts";
+import {
+	EngineModuleEntries, ProjectPlugin, ProjectWarmupFiles,
+	WarmupProjectFiles,
+} from "../BuildTools/ProjectPlugin.ts";
+import type { FBuildProjectRules } from "../BuildTools/ProjectModuleRules.ts";
+import { CoreSources } from "../BuildTools/ProjectModuleRules.ts";
+import type { FResolvedProject } from "../BuildTools/ProjectResolution.ts";
+import {
+	EModuleLoadingPhase, EModuleThread, EModuleType,
+} from "../Source/Engine/Modules/ModuleManager.ts";
+import type {
+	FCsePlugin, FProjectModule,
+} from "../Source/Engine/Projects/ProjectDescriptor.ts";
+
+const projectFile = resolve( CoreSources, "../Samples/GamesSample.cseproject" );
+const templates = resolve( CoreSources, "../../../Templates" );
+const plugins = resolve( CoreSources, "../../Modules/Engine" );
+const engineRoot = resolve( CoreSources, ".." );
+
+function Module(
+	name: string,
+	type: EModuleType,
+	entry: string,
+): FProjectModule {
+	return {
+		Name: name,
+		Type: type,
+		LoadingPhase: EModuleLoadingPhase.Default,
+		Primary: false,
+		Dependencies: [],
+		Thread: EModuleThread.Any,
+		Entry: entry,
+	};
+}
+
+function ProjectPluginFor(
+	target: "Game" | "Editor",
+	command: "serve" | "build" = "serve",
+	mode: "development" | "production" = "development",
+	warmup = true,
+): Plugin {
+	const plugin = ProjectPlugin( {
+		Request: projectFile,
+		Default: projectFile,
+		Target: target,
+		Warmup: warmup,
+		EngineRoot: engineRoot,
+		ImportRoots: [templates],
+		PluginsDirectories: [plugins],
+	} );
+	const hook = plugin.configResolved;
+
+	if ( typeof hook !== "function" ) {
+		throw new Error( "ProjectPlugin must provide a configResolved hook" );
+	}
+	const resolveConfig = hook as unknown as (
+		config: ResolvedConfig,
+	) => void;
+	resolveConfig( { command, mode } as unknown as ResolvedConfig );
+
+	return plugin;
+}
+
+function ConfigureServer( plugin: Plugin, server: ViteDevServer ): void {
+	const hook = plugin.configureServer;
+
+	if ( typeof hook !== "function" ) {
+		throw new Error( "ProjectPlugin must provide a configureServer hook" );
+	}
+	const configure = hook as unknown as (
+		this: unknown,
+		server: ViteDevServer,
+	) => void;
+	configure.call( {}, server );
+}
+
+function FakeServer(
+	httpServer: EventEmitter | null,
+	result: { code: string } | null = { code: "" },
+) {
+	const transformRequest = vi.fn( async ( _url: string ) => result );
+	const loggerInfo = vi.fn();
+	const loggerError = vi.fn();
+	const middlewareUse = vi.fn();
+	const server = {
+		httpServer,
+		config: {
+			root: engineRoot,
+			logger: { error: loggerError, info: loggerInfo },
+		},
+		middlewares: { use: middlewareUse },
+		transformRequest,
+	} as unknown as ViteDevServer;
+
+	return {
+		server, transformRequest, loggerInfo, loggerError,
+		middlewareUse,
+	};
+}
+
+let sandbox: string;
+let marker: string;
+
+afterEach( () => {
+	if ( sandbox ) {
+		rmSync( sandbox, { recursive: true, force: true } );
+	}
+	if ( marker ) {
+		Reflect.deleteProperty( globalThis, marker );
+	}
+} );
+
+it( "warms only allowed project modules and enabled plugins", () => {
+	const enabledPlugin = {
+		Name: "Enabled",
+		Modules: [
+			Module( "EnabledModule", EModuleType.Runtime, "Enabled.ts" ),
+			Module( "EditorOnlyPlugin", EModuleType.Editor, "EditorOnly.ts" ),
+		],
+	} as unknown as FCsePlugin;
+	const disabledPlugin = {
+		Name: "Disabled",
+		Modules: [
+			Module( "DisabledModule", EModuleType.Runtime, "Disabled.ts" ),
+		],
+	} as unknown as FCsePlugin;
+	const project = {
+		Directory: "C:/Game",
+		Project: {
+			Modules: [
+				Module( "RuntimeModule", EModuleType.Runtime, "Runtime.ts" ),
+				Module( "EditorModule", EModuleType.Editor, "Editor.ts" ),
+				Module(
+					"DeveloperModule",
+					EModuleType.Developer,
+					"Developer.ts",
+				),
+			],
+		},
+	} as FResolvedProject;
+	const installed = [
+		{ Folder: "C:/Plugins/Enabled", Plugin: enabledPlugin },
+		{ Folder: "C:/Plugins/Disabled", Plugin: disabledPlugin },
+	] as FInstalledPlugin[];
+	const target = RulesTargetOf( "development", {}, "Game" );
+	const rules = {
+		EnabledEngine: [EngineModuleEntries[0]!.Name],
+	} as FBuildProjectRules;
+	const files = ProjectWarmupFiles(
+		project, installed, [enabledPlugin], rules, target,
+	);
+
+	expect( files ).toContain( resolve( CoreSources, "App.ts" ) );
+	expect( files ).toContain(
+		resolve( CoreSources, "Workers/Orchestrator.ts" ),
+	);
+	expect( files ).toContain( resolve( "C:/Game", "Runtime.ts" ) );
+	expect( files ).not.toContain( resolve( "C:/Game", "Editor.ts" ) );
+	expect( files ).toContain( resolve( "C:/Game", "Developer.ts" ) );
+	expect( files ).toContain(
+		resolve( "C:/Plugins/Enabled", "Enabled.ts" ),
+	);
+	expect( files ).not.toContain(
+		resolve( "C:/Plugins/Disabled", "Disabled.ts" ),
+	);
+	expect( files ).not.toContain(
+		resolve( "C:/Plugins/Enabled", "EditorOnly.ts" ),
+	);
+	expect( files ).toContain(
+		resolve( CoreSources, EngineModuleEntries[0]!.Entry ),
+	);
+	expect( files ).not.toContain(
+		resolve( CoreSources, EngineModuleEntries[1]!.Entry ),
+	);
+
+	const productionTarget = RulesTargetOf( "production", {}, "Game" );
+	const productionFiles = ProjectWarmupFiles(
+		project, installed, [enabledPlugin], rules, productionTarget,
+	);
+	expect( productionFiles ).not.toContain(
+		resolve( "C:/Game", "Developer.ts" ),
+	);
+	expect( new Set( files ).size ).toBe( files.length );
+} );
+
+it( "starts Game warmup after the HTTP server is listening", async () => {
+	const plugin = ProjectPluginFor( "Game" );
+	const httpServer = new EventEmitter();
+	const fake = FakeServer( httpServer );
+
+	ConfigureServer( plugin, fake.server );
+	expect( fake.transformRequest ).not.toHaveBeenCalled();
+
+	httpServer.emit( "listening" );
+	await vi.waitFor(
+		() => expect( fake.loggerInfo ).toHaveBeenCalledWith(
+			"[cse-project-warmup] ready",
+		),
+		{ timeout: 10000, interval: 50 },
+	);
+
+	const urls = fake.transformRequest.mock.calls.map( ( [url] ) => url );
+	expect( urls ).toContain( "/Source/App.ts" );
+	expect( urls ).toContain( "/Source/Workers/Orchestrator.ts" );
+	expect(
+		urls.some( ( url ) => url.startsWith( "/@fs/" )
+			&& url.includes( "FirstPerson/Source/TemplateProjectModule.ts" ) ),
+	).toBe( true );
+	expect( fake.loggerError ).not.toHaveBeenCalled();
+} );
+
+it( "does not warm Editor/Program, build, or middleware-only servers", () => {
+	const editor = ProjectPluginFor( "Editor" );
+	const editorHttp = new EventEmitter();
+	const editorServer = FakeServer( editorHttp );
+	ConfigureServer( editor, editorServer.server );
+	editorHttp.emit( "listening" );
+	expect( editorServer.transformRequest ).not.toHaveBeenCalled();
+
+	const build = ProjectPluginFor( "Game", "build", "production" );
+	const buildHttp = new EventEmitter();
+	const buildServer = FakeServer( buildHttp );
+	ConfigureServer( build, buildServer.server );
+	buildHttp.emit( "listening" );
+	expect( buildServer.transformRequest ).not.toHaveBeenCalled();
+
+	const middleware = ProjectPluginFor( "Game" );
+	const middlewareServer = FakeServer( null );
+	ConfigureServer( middleware, middlewareServer.server );
+	expect( middlewareServer.transformRequest ).not.toHaveBeenCalled();
+} );
+
+it( "does not warm a Game server without explicit opt-in", () => {
+	const plugin = ProjectPluginFor( "Game", "serve", "development", false );
+	const httpServer = new EventEmitter();
+	const fake = FakeServer( httpServer );
+	ConfigureServer( plugin, fake.server );
+	expect( httpServer.listenerCount( "listening" ) ).toBe( 0 );
+	expect( fake.middlewareUse ).toHaveBeenCalled();
+	httpServer.emit( "listening" );
+	expect( fake.transformRequest ).not.toHaveBeenCalled();
+} );
+
+it( "logs warmup failures without failing the HTTP server", async () => {
+	const plugin = ProjectPluginFor( "Game" );
+	const httpServer = new EventEmitter();
+	const fake = FakeServer( httpServer, null );
+
+	ConfigureServer( plugin, fake.server );
+	httpServer.emit( "listening" );
+	await vi.waitFor(
+		() => expect( fake.loggerError ).toHaveBeenCalled(),
+		{ timeout: 10000, interval: 50 },
+	);
+
+	expect( fake.transformRequest ).toHaveBeenCalled();
+	expect( fake.loggerInfo ).not.toHaveBeenCalled();
+	expect( fake.loggerError.mock.calls[0]?.[0] ).toContain(
+		"[cse-project-warmup]",
+	);
+} );
+
+it(
+	"pre-transforms entry and static imports without executing their code",
+	async () => {
+		sandbox = mkdtempSync( join( tmpdir(), "cse-dev-warmup-" ) );
+		marker = "__CSE_VITE_WARMUP_EXECUTED__";
+		Reflect.deleteProperty( globalThis, marker );
+		const entry = join( sandbox, "entry.ts" );
+		const dependency = join( sandbox, "dependency.ts" );
+		mkdirSync( sandbox, { recursive: true } );
+		writeFileSync(
+			dependency,
+			"globalThis." + marker + " = true; export const warmed = 42;",
+		);
+		writeFileSync(
+			entry,
+			"globalThis." + marker + " = true; import { warmed } from "
+				+ "\"./dependency\"; export { warmed };",
+		);
+		const server = await createServer( {
+			configFile: false,
+			root: sandbox,
+			logLevel: "silent",
+			server: {
+				host: "127.0.0.1",
+				port: 0,
+				hmr: false,
+				preTransformRequests: false,
+			},
+		} );
+
+		try {
+			await server.listen( 0 );
+			// Vite's one-shot crawl can finish before project warmup starts.
+			await server.environments.client.waitForRequestsIdle();
+			await WarmupProjectFiles( server, [entry] );
+			const graph = server.environments.client.moduleGraph;
+			const entryModule = await graph.getModuleByUrl( "/entry.ts" );
+			const dependencyModule = await graph.getModuleByUrl(
+				"/dependency.ts",
+			);
+			expect( entryModule ).toBeDefined();
+			expect( entryModule?.transformResult ).not.toBeNull();
+			expect( dependencyModule ).toBeDefined();
+			expect( dependencyModule?.transformResult ).not.toBeNull();
+			expect( Reflect.get( globalThis, marker ) ).toBeUndefined();
+		}
+		finally {
+			await server.close();
+		}
+	},
+	30000,
+);
+
+it(
+	"follows external static re-exports and cycles without loading lazy code",
+	async () => {
+		sandbox = mkdtempSync( join( tmpdir(), "cse-warmup-graph-" ) );
+		const root = join( sandbox, "Engine" );
+		const external = join( sandbox, "My Game" );
+		mkdirSync( root );
+		mkdirSync( external );
+		const entry = join( root, "entry.ts" );
+		writeFileSync(
+			entry, "export { value } from \"../My Game/dependency.ts\"; "
+				+ "export { virtualValue } from \"virtual:fixture\";",
+		);
+		writeFileSync(
+			join( external, "dependency.ts" ),
+			"export { value } from \"./nested.ts\"; import(\"./lazy.ts\");",
+		);
+		writeFileSync(
+			join( external, "nested.ts" ),
+			"import \"../Engine/entry.ts\"; export const value = 42;",
+		);
+		writeFileSync(
+			join( external, "lazy.ts" ),
+			"throw new Error(\"executed\");",
+		);
+		const server = await createServer( {
+			configFile: false, root, logLevel: "silent",
+			plugins: [{
+				name: "warmup-virtual-fixture",
+				resolveId: id => id === "virtual:fixture"
+					? "\0virtual:fixture"
+					: null,
+				load: id => id === "\0virtual:fixture"
+					? "export const virtualValue = 7;" : null,
+			}],
+			server: {
+				host: "127.0.0.1", port: 0, hmr: false,
+				preTransformRequests: false, fs: { allow: [sandbox] },
+			},
+		} );
+
+		try {
+			await server.listen( 0 );
+			await WarmupProjectFiles( server, [entry] );
+			const graph = server.environments.client.moduleGraph;
+
+			for ( const file of ["dependency.ts", "nested.ts"] ) {
+				const modules = graph.getModulesByFile(
+					join( external, file ).replaceAll( "\\", "/" ),
+				);
+				expect( [...( modules ?? [] )].some(
+					module => module.transformResult !== null,
+				) ).toBe( true );
+			}
+			const virtual = graph.getModuleById( "\0virtual:fixture" );
+			expect( virtual?.transformResult ).toBeTruthy();
+			const lazy = graph.getModulesByFile(
+				join( external, "lazy.ts" ).replaceAll( "\\", "/" ),
+			);
+			expect( [...( lazy ?? [] )].every(
+				module => module.transformResult === null,
+			) ).toBe( true );
+		}
+		finally {
+			await server.close();
+		}
+	},
+	30000,
+);
+
+it(
+	"resolves only local static browser imports in transformed code",
+	async () => {
+		const fake = FakeServer( null );
+		fake.transformRequest.mockImplementation( async url => ( {
+			code: url === "/Source/App.ts" ? [
+				"import \"./local.js\";",
+				"export { value } from \"../peer.js\";",
+				"import \"https://example.invalid/module.js\";",
+				"import \"//example.invalid/another.js\";",
+				"import \"external-package\";",
+				"import(\"/lazy.js\");",
+			].join( "\n" ) : "",
+		} ) );
+		await WarmupProjectFiles(
+			fake.server,
+			[resolve( CoreSources, "App.ts" )],
+		);
+		expect( fake.transformRequest.mock.calls ).toEqual( [
+			["/Source/App.ts"], ["/Source/local.js"], ["/peer.js"],
+		] );
+	},
+);
+
+it.each( [
+	["string failure", "string failure"],
+	[
+		Object.assign( new Error( "no stack" ), { stack: undefined } ),
+		"no stack",
+	],
+] )( "reports warmup rejection %s", async ( error, detail ) => {
+	const plugin = ProjectPluginFor( "Game" );
+	const httpServer = new EventEmitter();
+	const fake = FakeServer( httpServer );
+	fake.transformRequest.mockRejectedValueOnce( error );
+	ConfigureServer( plugin, fake.server );
+	httpServer.emit( "listening" );
+	await vi.waitFor( () => expect( fake.loggerError ).toHaveBeenCalledWith(
+		"[cse-project-warmup] " + detail,
+	), { timeout: 10000, interval: 50 } );
+	expect( fake.loggerInfo ).not.toHaveBeenCalled();
+} );
