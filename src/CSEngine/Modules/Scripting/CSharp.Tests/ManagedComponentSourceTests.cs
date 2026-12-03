@@ -1,0 +1,64 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+using CSEngine.Tools;
+using Xunit;
+
+namespace CSEngine.Scripting.Tests
+{
+	public class ManagedComponentSourceTests
+	{
+		[Fact]
+		public void ReadsSourceLocationsFromTheMatchingCompiledPdb()
+		{
+			var catalog = CSManagedComponentDiscovery.Read( typeof( CSourceFixture ).Assembly.Location );
+			var entry = Assert.Single( catalog.Components, component => component.FullName == typeof( CSourceFixture ).FullName );
+			var location = Assert.Single( entry.SourceLocations );
+			Assert.Equal( "ManagedComponentSourceTests.cs", Path.GetFileName( location.File ) );
+			Assert.True( location.Line > 0 );
+			Assert.True( location.Column > 0 );
+			Assert.DoesNotContain( entry.SourceLocations, source => source.File.EndsWith( "Component.cs", StringComparison.Ordinal ) );
+		}
+
+		[Theory]
+		[InlineData( "missing" )]
+		[InlineData( "mismatched" )]
+		[InlineData( "corrupt" )]
+		public void OptionalInvalidSymbolsNeverInventSourceLocations( string mode )
+		{
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-component-source-" );
+			try
+			{
+				string assembly = typeof( CSourceFixture ).Assembly.Location;
+				string original = Path.GetDirectoryName( assembly )!;
+				foreach ( string name in new[] { Path.GetFileName( assembly ), "CSEngine.Scripting.dll", "CSEngine.DI.dll", "CSEngine.DataStream.dll", "FastMath.dll" } )
+				{
+					File.Copy( Path.Combine( original, name ), Path.Combine( directory.FullName, name ) );
+				}
+				string copy = Path.Combine( directory.FullName, Path.GetFileName( assembly ) );
+				string pdb = Path.ChangeExtension( copy, ".pdb" );
+				if ( mode == "mismatched" )
+				{
+					File.Copy( Path.ChangeExtension( typeof( Component ).Assembly.Location, ".pdb" ), pdb );
+				}
+				else if ( mode == "corrupt" )
+				{
+					File.WriteAllBytes( pdb, [ 1, 2, 3, 4 ] );
+				}
+				var catalog = CSManagedComponentDiscovery.Read( copy );
+				var entry = Assert.Single( catalog.Components, component => component.FullName == typeof( CSourceFixture ).FullName );
+				Assert.Empty( entry.SourceLocations );
+				Assert.Equal( typeof( CSourceFixture ).Assembly.ManifestModule.ModuleVersionId, catalog.ModuleVersionId );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+	}
+
+	public sealed class CSourceFixture : CScriptComponent
+	{
+		public override void Awake() => throw new InvalidOperationException( "Source discovery must not execute methods." );
+	}
+}

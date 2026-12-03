@@ -5,11 +5,14 @@ using System.Reflection;
 
 namespace CSEngine.Tools
 {
+	public sealed record FManagedComponentSourceLocation( string File, int Line, int Column );
+
 	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable );
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
 	{
 		public FManagedComponentMember[] Members { get; init; } = [];
+		public FManagedComponentSourceLocation[] SourceLocations { get; init; } = [];
 	}
 
 	public sealed record FManagedComponentCatalog( string AssemblyName, Guid ModuleVersionId, FManagedComponentDeclaration[] Components );
@@ -49,6 +52,7 @@ namespace CSEngine.Tools
 			}
 			Dictionary<string, Type> aliases = new( StringComparer.Ordinal );
 			List<FManagedComponentDeclaration> entries = new();
+			var sources = CSManagedComponentSourceReader.Read( path, assembly.ManifestModule.ModuleVersionId, components.Select( type => type.MetadataToken ) );
 			foreach ( Type type in components )
 			{
 				List<string> keys = new();
@@ -84,6 +88,7 @@ namespace CSEngine.Tools
 				entries.Add( new( type.Name, type.FullName!, displayName, keys.Distinct( StringComparer.Ordinal ).ToArray() )
 				{
 					Members = ReadMembersInternal( type, component ),
+					SourceLocations = sources.GetValueOrDefault( type.MetadataToken ) ?? [],
 				} );
 			}
 			return new( assembly.GetName().Name!, assembly.ManifestModule.ModuleVersionId,
