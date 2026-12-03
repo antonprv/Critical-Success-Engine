@@ -45,6 +45,27 @@ namespace CSEngine.Scripting.Tests
 
 
 		[Fact]
+		public void ScriptingSdkExportsInspectorMemberAttributes()
+		{
+			Assembly sdk = typeof( Component ).Assembly;
+			Type? expose = sdk.GetType( "CSEngine.ExposeAttribute" );
+			Type? exposeAs = sdk.GetType( "CSEngine.ExposeAsAttribute" );
+			Assert.NotNull( expose );
+			Assert.NotNull( exposeAs );
+			foreach ( Type type in new[] { expose, exposeAs } )
+			{
+				Assert.True( type.IsPublic );
+				Assert.True( typeof( Attribute ).IsAssignableFrom( type ) );
+				Assert.Equal( AttributeTargets.Field | AttributeTargets.Property,
+					type.GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn );
+			}
+			Assert.NotNull( expose.GetConstructor( Type.EmptyTypes ) );
+			var alias = exposeAs.GetConstructor( [ typeof( string ) ] );
+			Assert.NotNull( alias );
+			Assert.Equal( "HUD label", exposeAs.GetProperty( "Name" )!.GetValue( alias.Invoke( [ "HUD label" ] ) ) );
+		}
+
+		[Fact]
 		public void SeparatesInspectorExposureFromMemberWriteEligibility()
 		{
 			FManagedComponentDeclaration entry = Assert.Single(
@@ -209,17 +230,6 @@ namespace CSEngine.Scripting.Tests
 
 	internal sealed class CInternalComponent : CScriptComponent
 	{
-	}
-
-	[AttributeUsage( AttributeTargets.Field | AttributeTargets.Property )]
-	public sealed class ExposeAttribute : Attribute
-	{
-	}
-
-	[AttributeUsage( AttributeTargets.Field | AttributeTargets.Property )]
-	public sealed class ExposeAsAttribute( string name ) : Attribute
-	{
-		public string Name { get; } = name;
 	}
 
 	public sealed class CManagedExposureFixture : CScriptComponent
