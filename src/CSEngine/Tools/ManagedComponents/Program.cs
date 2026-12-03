@@ -4,15 +4,23 @@
 using CSEngine.Tools;
 using System.Text.Json;
 
-if ( args.Length != 1 )
+bool bManifest = args.Length == 4 && args[ 0 ] == "--manifest";
+if ( args.Length != 1 && !bManifest )
 {
-	Console.Error.WriteLine( "Usage: ManagedComponents <game assembly>" );
+	Console.Error.WriteLine( "Usage: ManagedComponents <game assembly> or --manifest <game assembly> <project directory> <manifest file>" );
 	return 2;
 }
 
 try
 {
-	Console.WriteLine( JsonSerializer.Serialize( CSManagedComponentDiscovery.Read( args[ 0 ] ) ) );
+	if ( bManifest )
+	{
+		CSManagedComponentManifest.Write( args[ 1 ], args[ 2 ], args[ 3 ] );
+	}
+	else
+	{
+		Console.WriteLine( JsonSerializer.Serialize( CSManagedComponentDiscovery.Read( args[ 0 ] ) ) );
+	}
 	return 0;
 }
 catch ( Exception error )

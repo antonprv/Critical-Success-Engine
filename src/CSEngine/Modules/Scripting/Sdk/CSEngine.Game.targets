@@ -60,6 +60,13 @@
 	<PropertyGroup>
 		<CseWasmFrameworkDir>$(MSBuildProjectDirectory)/Binaries/Scripts/$(Configuration)/$(TargetFramework)/browser-wasm/AppBundle/_framework/</CseWasmFrameworkDir>
 	</PropertyGroup>
+	<!-- Host-only catalog: publish from the compiled assembly, not stripped WASM or source guesses.
+	     Per-project/configuration output stays outside the web bundle. Failed compilation never runs this target. -->
+	<Target Name="CsePublishManagedComponentCatalog" AfterTargets="Publish">
+		<Exec EnvironmentVariables="CseGameBuildRoot=$(CseGameBuildRoot)"
+			Command="dotnet run --project &quot;$(MSBuildThisFileDirectory)../../../Tools/ManagedComponents/ManagedComponents.csproj&quot; --configuration Debug --no-launch-profile -- --manifest &quot;$(TargetPath)&quot; &quot;$(MSBuildProjectDirectory)&quot; &quot;$(MSBuildProjectDirectory)/Saved/Cache/Managed/$(MSBuildProjectFile)/Catalog/$(Configuration).json&quot;" />
+	</Target>
+
 	<Import Project="$(MSBuildThisFileDirectory)../../Common/Build/WasmDevelopment.targets" />
 	<Import Project="$(MSBuildThisFileDirectory)../../Physics/Bridge/GzipCompressWasmAssets.targets" />
 
