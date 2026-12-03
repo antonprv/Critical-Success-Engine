@@ -120,6 +120,7 @@ export class CSEditorForm extends CSProgramForm {
 		(entries) => this.UseProjectScriptCatalog(entries),
 		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
 		() => this._previewRun.State === "stopped",
+		GetQuasarServices().Notify.bind(GetQuasarServices()),
 	);
 	private _console = false;
 	private _consoleWeight = 0.24;

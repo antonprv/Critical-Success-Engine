@@ -15,8 +15,10 @@ function Fixture(canApply: () => boolean = () => true) {
 	const read = vi.fn(async (_file: string) => value);
 	const apply = vi.fn();
 	const report = vi.fn();
-	const observer = new CSEditorScriptCatalog(apply, report, canApply);
-	return { observer, host: { ReadGameScriptCatalog: read }, read, apply, report, Set: (next: FGameScriptCatalogSnapshot | null) => { value = next; } };
+	const dismiss = vi.fn();
+	const notify = vi.fn(async (_options: unknown): Promise<() => void> => dismiss);
+	const observer = new CSEditorScriptCatalog(apply, report, canApply, notify);
+	return { observer, host: { ReadGameScriptCatalog: read }, read, apply, report, notify, dismiss, Set: (next: FGameScriptCatalogSnapshot | null) => { value = next; } };
 }
 async function Tick(ms = 500): Promise<void> { await vi.advanceTimersByTimeAsync(ms); }
 
@@ -36,7 +38,7 @@ it("applies only successful revisions and preserves the last good catalog throug
 	f.Set(Snapshot(1, "failed", 2, 1, [First], "invalid component"));
 	await Tick();
 	expect(f.apply).toHaveBeenCalledOnce();
-	expect(f.report).toHaveBeenCalledExactlyOnceWith("Project component catalog failed", "invalid component");
+	expect(f.report).toHaveBeenCalledExactlyOnceWith("TS/JS compilation failed", "invalid component");
 	f.Set(Snapshot(1, "ready", 3, 3, [Second]));
 	await Tick();
 	expect(f.apply).toHaveBeenLastCalledWith([Second]);
@@ -45,13 +47,133 @@ it("applies only successful revisions and preserves the last good catalog throug
 	expect(vi.getTimerCount()).toBe(0);
 });
 
+it("shows pending and successful TS/JS compilation separately from catalog application", async () => {
+	const f = Fixture();
+	f.Set(Snapshot(1, "ready", 1, 1, [First]));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+	expect(f.notify).not.toHaveBeenCalled();
+
+	f.Set(Snapshot(1, "building", 2, 1, [First]));
+	await Tick();
+	expect(f.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+		message: "Compiling TS/JS scripts…", spinner: true, timeout: 0,
+	}));
+	f.Set(Snapshot(1, "building", 3, 1, [First]));
+	await Tick();
+	expect(f.notify).toHaveBeenCalledOnce();
+
+	f.Set(Snapshot(1, "ready", 3, 3, [Second]));
+	await Tick();
+	expect(f.notify).toHaveBeenCalledTimes(2);
+	expect(f.notify).toHaveBeenLastCalledWith(expect.objectContaining({
+		message: "TS/JS scripts compiled", type: "positive", timeout: 3000,
+	}));
+	expect(f.apply).toHaveBeenLastCalledWith([Second]);
+	expect(f.notify.mock.calls.map(([options]) => (options as { message: string }).message)).toEqual([
+		"Compiling TS/JS scripts…", "TS/JS scripts compiled",
+	]);
+	expect(f.notify.mock.calls.map(([options]) => (options as { message: string }).message)).not.toContain("TS/JS scripts applied");
+	f.observer.SetProject();
+});
+
+it("keeps failed TS/JS compilation and diagnostics visible until a later successful revision", async () => {
+	const f = Fixture();
+	const diagnostic = "Moon.ts(8): error TS1005";
+	f.Set(Snapshot(1, "ready", 1, 1, [First]));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+
+	f.Set(Snapshot(1, "building", 2, 1, [First]));
+	await Tick();
+	f.Set(Snapshot(1, "failed", 2, 1, [First], diagnostic));
+	await Tick();
+	expect(f.notify).toHaveBeenLastCalledWith(expect.objectContaining({
+		message: "TS/JS compilation failed", caption: "Open Console for details.",
+		type: "negative", timeout: 0, actions: [{ label: "Dismiss", color: "white" }],
+	}));
+	expect(f.report).toHaveBeenCalledExactlyOnceWith("TS/JS compilation failed", diagnostic);
+	await Tick(2000);
+	expect(f.notify).toHaveBeenCalledTimes(2);
+
+	f.Set(Snapshot(1, "ready", 3, 3, [Second]));
+	await Tick();
+	expect(f.notify).toHaveBeenCalledTimes(3);
+	expect(f.notify).toHaveBeenLastCalledWith(expect.objectContaining({
+		message: "TS/JS scripts compiled", type: "positive", timeout: 3000,
+	}));
+	expect(f.report).toHaveBeenCalledExactlyOnceWith("TS/JS compilation failed", diagnostic);
+	f.observer.SetProject();
+});
+
+it("dismisses a pending notification when no new successful catalog revision is published", async () => {
+	const f = Fixture();
+	f.Set(Snapshot(1, "ready", 1, 1, [First]));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+	f.Set(Snapshot(1, "building", 2, 1, [First]));
+	await Tick();
+	f.Set(Snapshot(1, "ready", 2, 1, [First]));
+	await Tick();
+	expect(f.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: "Compiling TS/JS scripts…" }));
+	expect(f.dismiss).toHaveBeenCalledOnce();
+	f.observer.SetProject();
+});
+
+it("dismisses a late TS/JS compile notification after switching projects", async () => {
+	const f = Fixture();
+	let finish!: (dismiss: () => void) => void;
+	f.notify.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+	f.Set(Snapshot(1, "building", 1, 0, []));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+	expect(f.notify).toHaveBeenCalledOnce();
+
+	f.Set(Snapshot(2, "ready", 1, 1, [Second]));
+	f.observer.SetProject("Sun.cseproject", f.host);
+	await Tick(0);
+	const staleDismiss = vi.fn();
+	finish(staleDismiss);
+	await Tick(0);
+	expect(staleDismiss).toHaveBeenCalledOnce();
+	f.observer.SetProject();
+});
+
+it("retains compiler diagnostics when the notification service rejects", async () => {
+	const f = Fixture();
+	f.notify.mockRejectedValueOnce(new Error("Notify failed"));
+	f.Set(Snapshot(1, "failed", 1, 0, [], "compiler diagnostic"));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+	expect(f.report.mock.calls).toEqual([
+		["TS/JS compilation failed", "compiler diagnostic"],
+		["Could not show TS/JS compilation notification", "Error: Notify failed"],
+	]);
+	f.observer.SetProject();
+});
+
+it("does not report a late notification failure after switching projects", async () => {
+	const f = Fixture();
+	let fail!: (error: Error) => void;
+	f.notify.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+	f.Set(Snapshot(1, "building", 1, 0, []));
+	f.observer.SetProject("Moon.cseproject", f.host);
+	await Tick(0);
+	f.Set(Snapshot(2, "ready", 1, 1, [Second]));
+	f.observer.SetProject("Sun.cseproject", f.host);
+	await Tick(0);
+	fail(new Error("late"));
+	await Tick(0);
+	expect(f.report).not.toHaveBeenCalled();
+	f.observer.SetProject();
+});
 it("applies a last-good revision even if a later failed revision arrives before the poll", async () => {
 	const f = Fixture();
 	f.Set(Snapshot(1, "failed", 3, 2, [Second], "later edit is invalid"));
 	f.observer.SetProject("Moon.cseproject", f.host);
 	await Tick(0);
 	expect(f.apply).toHaveBeenCalledExactlyOnceWith([Second]);
-	expect(f.report).toHaveBeenCalledExactlyOnceWith("Project component catalog failed", "later edit is invalid");
+	expect(f.report).toHaveBeenCalledExactlyOnceWith("TS/JS compilation failed", "later edit is invalid");
 	f.observer.SetProject();
 });
 
@@ -168,7 +290,7 @@ it("reports an established server disappearing once and recovers without discard
 	expect(report).toHaveBeenCalledExactlyOnceWith("Project component catalog unavailable", "The project dev server is no longer available.");
 	value = Snapshot(1, "failed", 2, 1, [First]);
 	await Tick(1000);
-	expect(report).toHaveBeenLastCalledWith("Project component catalog failed", "The compiler did not provide diagnostics.");
+	expect(report).toHaveBeenLastCalledWith("TS/JS compilation failed", "The compiler did not provide diagnostics.");
 	expect(report).toHaveBeenCalledTimes(2);
 	observer.SetProject();
 	expect(vi.getTimerCount()).toBe(0);
