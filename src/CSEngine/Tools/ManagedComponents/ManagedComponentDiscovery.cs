@@ -1,0 +1,85 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+using System.Reflection;
+
+namespace CSEngine.Tools
+{
+	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases );
+
+	public sealed record FManagedComponentCatalog( string AssemblyName, Guid ModuleVersionId, FManagedComponentDeclaration[] Components );
+
+	/// <summary>Reads the selected compiled game assembly, without executing user code or loading it into the runtime.</summary>
+	public static class CSManagedComponentDiscovery
+	{
+		public static FManagedComponentCatalog Read( string assemblyFile )
+		{
+			string path = Path.GetFullPath( assemblyFile );
+			string directory = Path.GetDirectoryName( path )!;
+			string enginePath = Path.Combine( directory, "CSEngine.Scripting.dll" );
+			var paths = Directory.EnumerateFiles( directory, "*.dll" )
+				.Concat( Directory.EnumerateFiles( Path.GetDirectoryName( typeof( object ).Assembly.Location )!, "*.dll" ) )
+				.DistinctBy( file => Path.GetFileName( file ), StringComparer.OrdinalIgnoreCase );
+			using MetadataLoadContext context = new( new PathAssemblyResolver( paths ), "System.Private.CoreLib" );
+			Assembly assembly = context.LoadFromAssemblyPath( path );
+			Assembly engine = context.LoadFromAssemblyPath( enginePath );
+			if ( engine.GetName().Name != "CSEngine.Scripting" )
+			{
+				throw new InvalidOperationException( "The managed scripting dependency has an unexpected assembly identity." );
+			}
+			Type component = engine.GetType( "CSEngine.Component", throwOnError: true )!;
+			// Older compiled SDK artifacts may not define the optional presentation attributes.
+			Type? aliasAttribute = engine.GetType( "CSEngine.ScriptAliasAttribute" );
+			Type? displayAttribute = engine.GetType( "CSEngine.ShowAsAttribute" );
+			var components = assembly.GetTypes().Where( type => type.IsVisible && !type.IsAbstract
+				&& !type.ContainsGenericParameters && component.IsAssignableFrom( type )
+				&& type.GetConstructor( Type.EmptyTypes ) is not null ).ToArray();
+
+			// Match CSScriptRegistry: fully qualified names win, and the first simple name remains a legacy key.
+			Dictionary<string, Type> names = new( StringComparer.Ordinal );
+			foreach ( Type type in components )
+			{
+				names[ type.FullName! ] = type;
+				names.TryAdd( type.Name, type );
+			}
+			Dictionary<string, Type> aliases = new( StringComparer.Ordinal );
+			List<FManagedComponentDeclaration> entries = new();
+			foreach ( Type type in components )
+			{
+				List<string> keys = new();
+				if ( type.Name != type.FullName && names[ type.Name ] == type )
+				{
+					keys.Add( type.Name );
+				}
+				string? displayName = null;
+				foreach ( CustomAttributeData attribute in type.GetCustomAttributesData() )
+				{
+					if ( attribute.AttributeType == displayAttribute )
+					{
+						displayName = attribute.ConstructorArguments[ 0 ].Value as string;
+					}
+					else if ( attribute.AttributeType == aliasAttribute )
+					{
+						string? alias = attribute.ConstructorArguments[ 0 ].Value as string;
+						if ( string.IsNullOrWhiteSpace( alias ) || alias != alias.Trim() || alias.Contains( ',' ) )
+						{
+							throw new InvalidOperationException( $"Invalid script alias on {type.FullName}." );
+						}
+						if ( ( names.TryGetValue( alias, out Type? existing ) || aliases.TryGetValue( alias, out existing ) ) && existing != type )
+						{
+							throw new InvalidOperationException( $"Script alias '{alias}' conflicts with {existing.FullName}." );
+						}
+						aliases.TryAdd( alias, type );
+						if ( alias != type.FullName )
+						{
+							keys.Add( alias );
+						}
+					}
+				}
+				entries.Add( new( type.Name, type.FullName!, displayName, keys.Distinct( StringComparer.Ordinal ).ToArray() ) );
+			}
+			return new( assembly.GetName().Name!, assembly.ManifestModule.ModuleVersionId,
+				entries.OrderBy( entry => entry.FullName, StringComparer.Ordinal ).ToArray() );
+		}
+	}
+}

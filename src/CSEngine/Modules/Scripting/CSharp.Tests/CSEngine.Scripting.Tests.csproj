@@ -20,6 +20,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\CSharp\CSEngine.Scripting.csproj" />
+		<ProjectReference Include="../../../Tools/ManagedComponents/ManagedComponents.csproj" />
 	</ItemGroup>
 
 	<!-- the C# side of the bridge's test contracts (generated from Tests/Contracts/*.contract) -->

@@ -58,7 +58,7 @@ namespace CSEngine
 				{
 					installers.Add( type );
 				}
-				if ( type.IsAbstract || !typeof( Component ).IsAssignableFrom( type ) || type.GetConstructor( Type.EmptyTypes ) is null )
+				if ( type.IsAbstract || type.ContainsGenericParameters || !typeof( Component ).IsAssignableFrom( type ) || type.GetConstructor( Type.EmptyTypes ) is null )
 				{
 					continue;
 				}

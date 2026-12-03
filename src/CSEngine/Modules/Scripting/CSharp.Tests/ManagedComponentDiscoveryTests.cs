@@ -1,0 +1,185 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+using CSEngine.Tools;
+using System.Reflection;
+using System.Reflection.Emit;
+using Xunit;
+
+namespace CSEngine.Scripting.Tests
+{
+	public class ManagedComponentDiscoveryTests
+	{
+		[Fact]
+		public void ReadsCompiledComponentsAndPreservesRuntimeIdentifiers()
+		{
+			Assembly assembly = typeof( Spinner ).Assembly;
+			FManagedComponentCatalog catalog = CSManagedComponentDiscovery.Read( assembly.Location );
+			FManagedComponentDeclaration spinner = Assert.Single( catalog.Components, entry => entry.FullName == typeof( Spinner ).FullName );
+			Assert.Equal( "Spinner", spinner.Name );
+			Assert.Equal( "Spin Driver", spinner.DisplayName );
+			Assert.Contains( "Spinner", spinner.ScriptAliases );
+			Assert.Equal( assembly.GetName().Name, catalog.AssemblyName );
+			Assert.Equal( assembly.ManifestModule.ModuleVersionId, catalog.ModuleVersionId );
+			Assert.Contains( catalog.Components, entry => entry.FullName == typeof( Collector ).FullName );
+			Assert.DoesNotContain( catalog.Components, entry => entry.FullName == typeof( NotAComponent ).FullName );
+			Assert.DoesNotContain( catalog.Components, entry => entry.FullName == typeof( COpenComponent<> ).FullName );
+			Assert.DoesNotContain( catalog.Components, entry => entry.FullName == typeof( CPrivateConstructor ).FullName );
+			Assert.DoesNotContain( catalog.Components, entry => entry.FullName == typeof( CInternalComponent ).FullName );
+
+			CSScriptRegistry registry = new();
+			registry.Register( assembly );
+			Assert.Null( registry.Find( typeof( COpenComponent<> ).FullName! ) );
+			foreach ( FManagedComponentDeclaration entry in catalog.Components )
+			{
+				Assert.Equal( entry.FullName, registry.Find( entry.FullName )?.FullName );
+				foreach ( string alias in entry.ScriptAliases )
+				{
+					Assert.Equal( entry.FullName, registry.Find( alias )?.FullName );
+				}
+			}
+			Assert.Equal(
+				registry.Names.OrderBy( name => name, StringComparer.Ordinal ),
+				catalog.Components.SelectMany( entry => entry.ScriptAliases.Append( entry.FullName ) ).Distinct().OrderBy( name => name, StringComparer.Ordinal ) );
+		}
+
+		[Fact]
+		public void RejectsOpenGenericComponentsInTheRuntimeRegistry()
+		{
+			CSScriptRegistry registry = new();
+			registry.Register( typeof( COpenComponent<> ).Assembly );
+			Assert.Null( registry.Find( typeof( COpenComponent<> ).FullName! ) );
+		}
+
+		[Fact]
+		public void ReadsMetadataWithoutExecutingInitializersAndKeepsNamespaceIdentity()
+		{
+			WithAssemblyInternal( [ ("Moon.Same", new[] { "OldMoon" }), ("Sun.Same", Array.Empty<string>()) ], ( path, assembly ) =>
+			{
+				FManagedComponentCatalog catalog = CSManagedComponentDiscovery.Read( path );
+				Assert.Equal( 2, catalog.Components.Length );
+				Assert.Equal( assembly.ManifestModule.ModuleVersionId, catalog.ModuleVersionId );
+				CSScriptRegistry registry = new();
+				registry.Register( assembly );
+				Assert.Equal( "Moon.Same", Assert.Single( catalog.Components, entry => entry.ScriptAliases.Contains( "OldMoon" ) ).FullName );
+				Assert.Equal( registry.Find( "Same" )!.FullName, Assert.Single( catalog.Components, entry => entry.ScriptAliases.Contains( "Same" ) ).FullName );
+				Assert.All( catalog.Components, entry => Assert.NotNull( registry.Find( entry.FullName ) ) );
+			} );
+		}
+
+		[Theory]
+		[InlineData( " " )]
+		[InlineData( "Old,Name" )]
+		[InlineData( "Second" )]
+		[InlineData( "Former" )]
+		public void RejectsInvalidAndConflictingAliases( string alias )
+		{
+			WithAssemblyInternal( [ ("First", new[] { alias }), ("Second", new[] { "Former" }) ], ( path, assembly ) =>
+			{
+				Assert.Throws<InvalidOperationException>( () => CSManagedComponentDiscovery.Read( path ) );
+				Assert.Throws<InvalidOperationException>( () => new CSScriptRegistry().Register( assembly ) );
+			} );
+		}
+
+		[Fact]
+		public void ReadsLegacyMetadataWithoutOptionalAttributes()
+		{
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-legacy-components-" );
+			try
+			{
+				PersistedAssemblyBuilder builder = new( new AssemblyName( "CSEngine.Scripting" ), typeof( object ).Assembly );
+				ModuleBuilder module = builder.DefineDynamicModule( "Legacy" );
+				TypeBuilder baseType = module.DefineType( "CSEngine.Component", TypeAttributes.Public | TypeAttributes.Abstract );
+				baseType.DefineDefaultConstructor( MethodAttributes.Family );
+				TypeBuilder derived = module.DefineType( "Legacy.Driver", TypeAttributes.Public, baseType.CreateType() );
+				derived.DefineDefaultConstructor( MethodAttributes.Public );
+				derived.CreateType();
+				string path = Path.Combine( directory.FullName, "CSEngine.Scripting.dll" );
+				builder.Save( path );
+				FManagedComponentDeclaration entry = Assert.Single( CSManagedComponentDiscovery.Read( path ).Components );
+				Assert.Equal( "Legacy.Driver", entry.FullName );
+				Assert.Null( entry.DisplayName );
+				Assert.Equal( new[] { "Driver" }, entry.ScriptAliases );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+
+		[Fact]
+		public void RejectsMissingEngineDependencyRatherThanPublishingAnEmptyCatalog()
+		{
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-missing-scripting-" );
+			try
+			{
+				string path = Path.Combine( directory.FullName, "Game.dll" );
+				File.Copy( typeof( Spinner ).Assembly.Location, path );
+				Assert.Throws<FileNotFoundException>( () => CSManagedComponentDiscovery.Read( path ) );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+
+		private static void WithAssemblyInternal( (string Name, string[] Aliases)[] definitions, Action<string, Assembly> check )
+		{
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-managed-components-" );
+			try
+			{
+				string engine = typeof( Component ).Assembly.Location;
+				foreach ( string name in new[] { "CSEngine.Scripting.dll", "CSEngine.DI.dll", "CSEngine.DataStream.dll", "FastMath.dll" } )
+				{
+					File.Copy( Path.Combine( Path.GetDirectoryName( engine )!, name ), Path.Combine( directory.FullName, name ) );
+				}
+				string assemblyName = "CatalogFixture" + Guid.NewGuid().ToString( "N" );
+				PersistedAssemblyBuilder builder = new( new AssemblyName( assemblyName ), typeof( object ).Assembly );
+				ModuleBuilder module = builder.DefineDynamicModule( assemblyName );
+				ConstructorInfo attribute = typeof( ScriptAliasAttribute ).GetConstructor( [ typeof( string ) ] )!;
+				foreach ( var definition in definitions )
+				{
+					TypeBuilder type = module.DefineType( definition.Name, TypeAttributes.Public | TypeAttributes.Sealed, typeof( CScriptComponent ) );
+					type.DefineDefaultConstructor( MethodAttributes.Public );
+					ILGenerator initializer = type.DefineTypeInitializer().GetILGenerator();
+					initializer.Emit( OpCodes.Ldstr, "Discovery must not execute a component initializer." );
+					initializer.Emit( OpCodes.Newobj, typeof( InvalidOperationException ).GetConstructor( [ typeof( string ) ] )! );
+					initializer.Emit( OpCodes.Throw );
+					foreach ( string alias in definition.Aliases )
+					{
+						type.SetCustomAttribute( new CustomAttributeBuilder( attribute, [ alias ] ) );
+					}
+					type.CreateType();
+				}
+				TypeBuilder fakeBase = module.DefineType( "CSEngine.Component", TypeAttributes.Public );
+				fakeBase.DefineDefaultConstructor( MethodAttributes.Public );
+				Type fake = fakeBase.CreateType();
+				TypeBuilder fakeChild = module.DefineType( "FakeComponent", TypeAttributes.Public, fake );
+				fakeChild.DefineDefaultConstructor( MethodAttributes.Public );
+				fakeChild.CreateType();
+				string path = Path.Combine( directory.FullName, assemblyName + ".dll" );
+				builder.Save( path );
+				check( path, Assembly.Load( File.ReadAllBytes( path ) ) );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+	}
+
+	public class COpenComponent<TValue> : CScriptComponent
+	{
+	}
+
+	public sealed class CPrivateConstructor : CScriptComponent
+	{
+		private CPrivateConstructor()
+		{
+		}
+	}
+
+	internal sealed class CInternalComponent : CScriptComponent
+	{
+	}
+}
