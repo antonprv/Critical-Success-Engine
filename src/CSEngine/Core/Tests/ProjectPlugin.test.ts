@@ -14,11 +14,18 @@ import { dirname, join, relative, resolve } from "node:path";
 import { build, searchForWorkspaceRoot, type Plugin, type UserConfig } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	EngineModuleEntries,
+	ModuleSources,
+	PartVirtualPrefix,
+	ProjectHasModule,
 	ProjectModuleSource,
 	ProjectPlugin,
+	ProjectRules,
 	ProjectVirtualId,
 	ResolveProject,
+	ScriptCatalogVirtualId,
 } from "../BuildTools/ProjectPlugin";
+import { RulesTargetOf } from "../BuildTools/ModuleRulesFiles";
 import { RegisterProject } from "../BuildTools/Projects";
 
 let sandbox = "";
@@ -374,6 +381,10 @@ describe( "ProjectPlugin", () => {
 			expect( await plugin.resolveId( "vue" ) ).toBeUndefined();
 			expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 				.toContain( "\"Name\": \"Starfall\"" );
+			expect( await plugin.load( `\0${ ScriptCatalogVirtualId }` ) )
+				.toContain( "Components" );
+			expect( await plugin.load( `\0${ PartVirtualPrefix }PhysicsPage` ) )
+				.toContain( "Part" );
 			expect( await plugin.load( "other" ) ).toBeUndefined();
 			// Listing folders turns off Vite's own workspace root: it is listed
 			// too, or the engine's own files would be refused.
@@ -489,13 +500,129 @@ describe( "ProjectPlugin", () => {
 		},
 	);
 
+	it(
+		"rejects imports from modules excluded from the selected build",
+		async () => {
+			const directory = MakeProject( "Starfall" );
+			const importer = join( directory, "Source/StarfallModule.ts" );
+			const plugin = ProjectPlugin( {
+				Request: directory,
+				Registry: join( sandbox, "r.json" ),
+				Default: "",
+				Target: "Game",
+			} ) as Plugin & {
+				resolveId: (
+					this: unknown, id: string, importer?: string,
+				) => Promise<unknown> | string | undefined;
+			};
+			const context = {
+				resolve: async () => ( {
+					id: join( directory, "Source/Tools.ts" ),
+				} ),
+				error: ( message: string ) => {
+					throw new Error( message );
+				},
+			};
+			await expect(
+				plugin.resolveId.call( context, "./Tools", importer ),
+			).rejects.toThrow( /module "StarfallTools" is excluded from the Game/ );
+		},
+	);
+
+	it(
+		"rejects imports from engine modules not enabled by project rules",
+		async () => {
+			const directory = MakeProject( "Starfall" );
+			const options = {
+				Request: directory,
+				Registry: join( sandbox, "r.json" ),
+				Default: "",
+				Target: "Game" as const,
+			};
+			const project = ResolveProject(
+				directory,
+				{ Registry: options.Registry, Default: options.Default },
+			);
+			const target = RulesTargetOf(
+				"development", process.env, options.Target,
+			);
+			const rules = await ProjectRules( project, [], target );
+			const disabled = EngineModuleEntries.find( ( entry ) => (
+				ModuleSources[entry.Name] !== undefined
+				&& !rules.EnabledEngine.includes( entry.Name )
+			) );
+
+			if ( !disabled ) {
+				throw new Error( "Fixture has no disabled optional engine module" );
+			}
+			const hasModule = ProjectHasModule(
+				options, disabled.Name, "development",
+			);
+			await expect( hasModule() ).resolves.toBe( false );
+			const previousProject = process.env["CSE_PROJECT"];
+			process.env["CSE_PROJECT"] = directory;
+			try {
+				const environmentModule = ProjectHasModule(
+					{ Default: "" }, disabled.Name, "development",
+				);
+				await expect( environmentModule() ).resolves.toBe( false );
+			}
+			finally {
+				if ( previousProject === undefined ) {
+					delete process.env["CSE_PROJECT"];
+				}
+				else {
+					process.env["CSE_PROJECT"] = previousProject;
+				}
+			}
+
+			const importer = join( directory, "Source/StarfallModule.ts" );
+			const plugin = ProjectPlugin( options ) as Plugin & {
+				resolveId: (
+					this: unknown, id: string, importer?: string,
+				) => Promise<unknown> | string | undefined;
+			};
+			const context = {
+				resolve: async () => ( { id: disabled.Entry } ),
+				error: ( message: string ) => {
+					throw new Error( message );
+				},
+			};
+			await expect(
+				plugin.resolveId.call(
+					context, `./${ disabled.Name }`, importer,
+				),
+			).rejects.toThrow( new RegExp( disabled.Name ) );
+		},
+	);
+
+	it(
+		"loads the generated script catalog for a GameLogic build",
+		async () => {
+			const directory = MakeProject( "Starfall" );
+			const plugin = ProjectPlugin( {
+				Request: directory,
+				Registry: join( sandbox, "r.json" ),
+				Default: "",
+				Target: "Game",
+				Thread: "GameLogic",
+			} ) as Plugin & {
+				load: ( id: string ) => Promise<string | undefined>;
+			};
+			const source = await plugin.load(
+				`\0${ ScriptCatalogVirtualId }`,
+			);
+			expect( source ).toContain( "Components" );
+		},
+	);
+
 	it( "takes the project from CSE_PROJECT by default", async () => {
 		const directory = MakeProject( "FromEnv" );
 		const previous = process.env["CSE_PROJECT"];
 		process.env["CSE_PROJECT"] = directory;
 		try {
 			const plugin = ProjectPlugin(
-				{ Registry: join( sandbox, "r.json" ), Default: "" },
+				{ Default: "" },
 			) as Plugin & { load: ( id: string ) => Promise<string>; };
 			expect( await plugin.load( `\0${ ProjectVirtualId }` ) )
 				.toContain( "\"Name\": \"FromEnv\"" );
@@ -632,6 +759,55 @@ describe(
 						),
 					),
 				).toContain( "export const InstalledPlugins = [];" );
+			},
+		);
+
+		it(
+			"rejects imports from installed plugins that are not enabled",
+			async () => {
+				const directory = MakeProject( "Starfall" );
+				const engine = join( sandbox, "Modules", "Engine" );
+				const pluginFolder = join( engine, "Disabled" );
+				Write(
+					join( pluginFolder, "Disabled.cseplugin" ),
+					JSON.stringify( {
+						Name: "Disabled",
+						Modules: [
+							{
+								Name: "DisabledModule",
+								Entry: "Source/Disabled.ts",
+							},
+						],
+					} ),
+				);
+				const importer = join( directory, "Source/StarfallModule.ts" );
+				const plugin = ProjectPlugin( {
+					Request: directory,
+					Registry: join( sandbox, "r.json" ),
+					Default: "",
+					PluginsDirectories: [engine],
+					Target: "Game",
+				} ) as Plugin & {
+					resolveId: (
+						this: unknown, id: string, importer?: string,
+					) => Promise<unknown> | string | undefined;
+				};
+				let resolvedId = join(
+					pluginFolder, "Source/Disabled.ts",
+				);
+				const context = {
+					resolve: async () => ( { id: resolvedId } ),
+					error: ( message: string ) => {
+						throw new Error( message );
+					},
+				};
+				await expect(
+					plugin.resolveId.call( context, "./Disabled", importer ),
+				).rejects.toThrow( /disabled plugin "Disabled"/ );
+				resolvedId = join( sandbox, "Outside.ts" );
+				await expect(
+					plugin.resolveId.call( context, "./README", importer ),
+				).resolves.toEqual( { id: resolvedId } );
 			},
 		);
 

@@ -2,6 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { EventEmitter } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -94,7 +96,9 @@ function FakeServer(
 	const transformRequest = vi.fn( async ( _url: string ) => result );
 	const loggerInfo = vi.fn();
 	const loggerError = vi.fn();
-	const middlewareUse = vi.fn();
+	const middlewareUse = vi.fn<( middleware: (
+		request: IncomingMessage, response: ServerResponse, next: () => void,
+	) => void ) => void>();
 	const server = {
 		httpServer,
 		config: {
@@ -538,3 +542,187 @@ it.each( [
 	), { timeout: 10000, interval: 50 } );
 	expect( fake.loggerInfo ).not.toHaveBeenCalled();
 } );
+
+function ReadReadiness(
+	fake: ReturnType<typeof FakeServer>,
+	url: string | undefined = "/__cse/modules-ready",
+	method = "GET",
+) {
+	const headers = new Map<string, string>();
+	const response = {
+		statusCode: 0,
+		setHeader: ( name: string, value: string ) => {
+			headers.set( name, value );
+		},
+		end: vi.fn(),
+	};
+	const next = vi.fn();
+
+	for ( const [middleware] of fake.middlewareUse.mock.calls ) {
+		middleware(
+			{ url, method } as IncomingMessage,
+			response as unknown as ServerResponse,
+			next,
+		);
+		if ( response.end.mock.calls.length > 0 ) {
+			break;
+		}
+	}
+	return { response, headers, next };
+}
+
+it( "publishes initial module readiness independently of HTTP", async () => {
+	const http = new EventEmitter();
+	const fake = FakeServer( http );
+	ConfigureServer( ProjectPluginFor( "Game" ), fake.server );
+
+	const initial = ReadReadiness( fake, "/__cse/modules-ready?check=1" );
+	expect( initial.response.statusCode ).toBe( 202 );
+	expect( initial.headers.get( "Cache-Control" ) ).toBe( "no-store" );
+	expect( initial.headers.get( "Content-Type" ) ).toContain(
+		"application/json",
+	);
+	expect( JSON.parse( initial.response.end.mock.calls[0]![0] ) )
+		.toEqual( { state: "preparing" } );
+	expect( fake.transformRequest ).not.toHaveBeenCalled();
+
+	http.emit( "listening" );
+	await vi.waitFor( () => expect( fake.loggerInfo ).toHaveBeenCalled() );
+	const ready = ReadReadiness( fake );
+	expect( ready.response.statusCode ).toBe( 200 );
+	expect( JSON.parse( ready.response.end.mock.calls[0]![0] ) )
+		.toEqual( { state: "ready" } );
+} );
+
+it(
+	"bounds failure diagnostics and does not share readiness between servers",
+	async () => {
+		const http = new EventEmitter();
+		const failed = FakeServer( http );
+		const other = FakeServer( new EventEmitter() );
+		const message = "broken import " + "x".repeat( 3000 );
+		const error = Object.assign(
+			new Error( message ),
+			{ stack: "private stack" },
+		);
+		failed.transformRequest.mockRejectedValueOnce( error );
+		ConfigureServer( ProjectPluginFor( "Game" ), failed.server );
+		ConfigureServer( ProjectPluginFor( "Game" ), other.server );
+		http.emit( "listening" );
+		await vi.waitFor(
+			() => expect( failed.loggerError ).toHaveBeenCalled(),
+		);
+
+		const result = ReadReadiness( failed );
+		expect( result.response.statusCode ).toBe( 500 );
+		expect( JSON.parse( result.response.end.mock.calls[0]![0] ) )
+			.toEqual( { state: "failed", error: message.slice( 0, 2048 ) } );
+		expect( failed.loggerError ).toHaveBeenCalledWith(
+			"[cse-project-warmup] private stack",
+		);
+		expect( ReadReadiness( other ).response.statusCode ).toBe( 202 );
+	},
+);
+
+it( "exposes no module status on non-opt-in or non-Game servers", () => {
+	for ( const plugin of [
+		ProjectPluginFor( "Editor" ),
+		ProjectPluginFor( "Game", "build", "production" ),
+		ProjectPluginFor( "Game", "serve", "development", false ),
+	] ) {
+		const fake = FakeServer( new EventEmitter() );
+		ConfigureServer( plugin, fake.server );
+		expect( ReadReadiness( fake ).response.end ).not.toHaveBeenCalled();
+	}
+} );
+
+it( "accepts only GET at the exact readiness path", () => {
+	const fake = FakeServer( new EventEmitter() );
+	ConfigureServer( ProjectPluginFor( "Game" ), fake.server );
+
+	const wrongMethod = ReadReadiness( fake, "/__cse/modules-ready", "POST" );
+	expect( wrongMethod.response.statusCode ).toBe( 405 );
+	expect( wrongMethod.headers.get( "Allow" ) ).toBe( "GET" );
+	for ( const path of ["/__cse/modules-ready/other", "/other", ""] ) {
+		expect( ReadReadiness( fake, path ).response.end )
+			.not.toHaveBeenCalled();
+	}
+	expect( fake.transformRequest ).not.toHaveBeenCalled();
+} );
+
+it(
+	"serves module readiness over an actual HTTP listener",
+	async () => {
+		const handlers: Array<(
+			request: IncomingMessage, response: ServerResponse,
+			next: () => void,
+		) => void> = [];
+		const httpServer = createHttpServer( ( request, response ) => {
+			let index = 0;
+			const next = (): void => {
+				const middleware = handlers[index++];
+
+				if ( middleware ) {
+					middleware( request, response, next );
+				}
+				else {
+					response.statusCode = 404;
+					response.end();
+				}
+			};
+			next();
+		} );
+		const fake = FakeServer( httpServer );
+		fake.middlewareUse.mockImplementation( middleware => {
+			handlers.push( middleware );
+		} );
+		let releaseWarmup!: () => void;
+		const gate = new Promise<void>( resolveGate => {
+			releaseWarmup = resolveGate;
+		} );
+		fake.transformRequest.mockImplementation( async () => {
+			await gate;
+			return { code: "" };
+		} );
+		ConfigureServer( ProjectPluginFor( "Game" ), fake.server );
+
+		try {
+			await new Promise<void>( ( resolveListen, rejectListen ) => {
+				httpServer.once( "error", rejectListen );
+				httpServer.listen( 0, "127.0.0.1", resolveListen );
+			} );
+			const address = httpServer.address();
+
+			if ( !address || typeof address === "string" ) {
+				throw new Error( "HTTP fixture did not bind a TCP port" );
+			}
+			const url =
+				`http://127.0.0.1:${ address.port }/__cse/modules-ready`;
+			const pending = await fetch( url );
+			expect( pending.status ).toBe( 202 );
+			expect( pending.headers.get( "cache-control" ) ).toBe( "no-store" );
+			expect( await pending.json() ).toEqual( { state: "preparing" } );
+
+			releaseWarmup();
+			await vi.waitFor( async () => {
+				const ready = await fetch( url );
+				expect( ready.status ).toBe( 200 );
+				expect( ready.headers.get( "content-type" ) ).toContain(
+					"application/json",
+				);
+				expect( await ready.json() ).toEqual( { state: "ready" } );
+			}, { timeout: 10000, interval: 50 } );
+
+			const wrongMethod = await fetch( url, { method: "POST" } );
+			expect( wrongMethod.status ).toBe( 405 );
+			expect( wrongMethod.headers.get( "allow" ) ).toBe( "GET" );
+		}
+		finally {
+			releaseWarmup();
+			await new Promise<void>( resolveClose => {
+				httpServer.close( () => resolveClose() );
+			} );
+		}
+	},
+	30000,
+);

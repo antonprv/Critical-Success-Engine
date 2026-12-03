@@ -468,15 +468,42 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 				|| target.Target !== "Game" || !server.httpServer ) {
 				return;
 			}
+			let readiness:
+				| { state: "preparing" }
+				| { state: "ready" }
+				| { state: "failed"; error: string } = { state: "preparing" };
+			server.middlewares.use( ( request, response, next ) => {
+				if ( request.url?.split( "?" )[0] !== "/__cse/modules-ready" ) {
+					next();
+					return;
+				}
+				response.setHeader( "Cache-Control", "no-store" );
+				if ( request.method !== "GET" ) {
+					response.setHeader( "Allow", "GET" );
+					response.statusCode = 405;
+					response.end();
+					return;
+				}
+				response.setHeader( "Content-Type", "application/json" );
+				response.statusCode = readiness.state === "preparing" ? 202
+					: readiness.state === "failed" ? 500 : 200;
+				response.end( JSON.stringify( readiness ) );
+			} );
 			const warmup = async () => {
 				try {
 					const files = ProjectWarmupFiles(
 						project, installed, enabled, await Rules(), target,
 					);
 					await WarmupProjectFiles( server, files );
+					readiness = { state: "ready" };
 					server.config.logger.info( "[cse-project-warmup] ready" );
 				}
 				catch ( error ) {
+					const message = error instanceof Error
+						? error.message : String( error );
+					readiness = {
+						state: "failed", error: message.slice( 0, 2048 ),
+					};
 					const detail = error instanceof Error
 						? error.stack ?? error.message : String( error );
 					server.config.logger.error(
