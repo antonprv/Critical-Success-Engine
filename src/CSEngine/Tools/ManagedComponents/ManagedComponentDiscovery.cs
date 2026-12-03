@@ -5,7 +5,12 @@ using System.Reflection;
 
 namespace CSEngine.Tools
 {
-	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases );
+	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable );
+
+	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
+	{
+		public FManagedComponentMember[] Members { get; init; } = [];
+	}
 
 	public sealed record FManagedComponentCatalog( string AssemblyName, Guid ModuleVersionId, FManagedComponentDeclaration[] Components );
 
@@ -76,10 +81,41 @@ namespace CSEngine.Tools
 						}
 					}
 				}
-				entries.Add( new( type.Name, type.FullName!, displayName, keys.Distinct( StringComparer.Ordinal ).ToArray() ) );
+				entries.Add( new( type.Name, type.FullName!, displayName, keys.Distinct( StringComparer.Ordinal ).ToArray() )
+				{
+					Members = ReadMembersInternal( type, component ),
+				} );
 			}
 			return new( assembly.GetName().Name!, assembly.ManifestModule.ModuleVersionId,
 				entries.OrderBy( entry => entry.FullName, StringComparer.Ordinal ).ToArray() );
+		}
+		// Mirror MessageMapper's public instance-member write eligibility, without reading any instance values.
+		// Engine-owned Component state is not a user declaration; Inspector exposure is a separate policy.
+		private static FManagedComponentMember[] ReadMembersInternal( Type type, Type component )
+		{
+			const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+			List<FManagedComponentMember> members = new();
+			foreach ( FieldInfo field in type.GetFields( flags ) )
+			{
+				if ( field.DeclaringType == component )
+				{
+					continue;
+				}
+				members.Add( new( field.Name, field.DeclaringType!.FullName!, field.FieldType.ToString(), "field", !field.IsInitOnly ) );
+			}
+			foreach ( PropertyInfo property in type.GetProperties( flags ) )
+			{
+				if ( property.DeclaringType == component || property.GetMethod is null || property.GetIndexParameters().Length != 0 )
+				{
+					continue;
+				}
+				members.Add( new( property.Name, property.DeclaringType!.FullName!, property.PropertyType.ToString(), "property",
+					property.SetMethod is { IsPublic: true } ) );
+			}
+			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
+				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
+				.ThenBy( member => member.Kind, StringComparer.Ordinal )
+				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
 		}
 	}
 }
