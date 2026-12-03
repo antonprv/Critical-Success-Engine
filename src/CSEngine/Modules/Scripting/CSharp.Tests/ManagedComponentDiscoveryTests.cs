@@ -43,6 +43,34 @@ namespace CSEngine.Scripting.Tests
 				catalog.Components.SelectMany( entry => entry.ScriptAliases.Append( entry.FullName ) ).Distinct().OrderBy( name => name, StringComparer.Ordinal ) );
 		}
 
+
+		[Fact]
+		public void SeparatesInspectorExposureFromMemberWriteEligibility()
+		{
+			FManagedComponentDeclaration entry = Assert.Single(
+				CSManagedComponentDiscovery.Read( typeof( CManagedExposureFixture ).Assembly.Location ).Components,
+				component => component.FullName == typeof( CManagedExposureFixture ).FullName );
+
+			FManagedComponentMember health = Assert.Single( entry.Members, member => member.Name == "Health" );
+			Assert.True( health.Exposed );
+			Assert.Null( health.DisplayName );
+			Assert.True( health.Writable );
+
+			FManagedComponentMember hidden = Assert.Single( entry.Members, member => member.Name == "Hidden" );
+			Assert.False( hidden.Exposed );
+			Assert.True( hidden.Writable );
+
+			FManagedComponentMember alias = Assert.Single( entry.Members, member => member.Name == "HudLabel" );
+			Assert.True( alias.Exposed );
+			Assert.Equal( "HUD Label", alias.DisplayName );
+			Assert.True( alias.Writable );
+
+			FManagedComponentMember readOnly = Assert.Single( entry.Members, member => member.Name == "ReadOnly" );
+			Assert.True( readOnly.Exposed );
+			Assert.Null( readOnly.DisplayName );
+			Assert.False( readOnly.Writable );
+		}
+
 		[Fact]
 		public void RejectsOpenGenericComponentsInTheRuntimeRegistry()
 		{
@@ -181,5 +209,33 @@ namespace CSEngine.Scripting.Tests
 
 	internal sealed class CInternalComponent : CScriptComponent
 	{
+	}
+
+	[AttributeUsage( AttributeTargets.Field | AttributeTargets.Property )]
+	public sealed class ExposeAttribute : Attribute
+	{
+	}
+
+	[AttributeUsage( AttributeTargets.Field | AttributeTargets.Property )]
+	public sealed class ExposeAsAttribute( string name ) : Attribute
+	{
+		public string Name { get; } = name;
+	}
+
+	public sealed class CManagedExposureFixture : CScriptComponent
+	{
+		[Expose]
+		public int Health;
+
+		public int Hidden;
+
+		[ExposeAs( "HUD Label" )]
+		public string HudLabel { get; set; } = "";
+
+		[Expose]
+		public int ReadOnly { get; private set; }
+
+		[Expose]
+		public readonly int Locked;
 	}
 }

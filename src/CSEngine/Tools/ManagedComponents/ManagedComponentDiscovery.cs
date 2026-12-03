@@ -7,7 +7,11 @@ namespace CSEngine.Tools
 {
 	public sealed record FManagedComponentSourceLocation( string File, int Line, int Column );
 
-	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable );
+	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable )
+	{
+		public bool Exposed { get; init; }
+		public string? DisplayName { get; init; }
+	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
 	{
@@ -15,7 +19,11 @@ namespace CSEngine.Tools
 		public FManagedComponentSourceLocation[] SourceLocations { get; init; } = [];
 	}
 
-	public sealed record FManagedComponentCatalog( string AssemblyName, Guid ModuleVersionId, FManagedComponentDeclaration[] Components );
+	public sealed record FManagedComponentCatalog( string AssemblyName, Guid ModuleVersionId, FManagedComponentDeclaration[] Components )
+	{
+		public string? AssemblyFile { get; init; }
+		public string? AssemblySha256 { get; init; }
+	}
 
 	/// <summary>Reads the selected compiled game assembly, without executing user code or loading it into the runtime.</summary>
 	public static class CSManagedComponentDiscovery
@@ -106,7 +114,12 @@ namespace CSEngine.Tools
 				{
 					continue;
 				}
-				members.Add( new( field.Name, field.DeclaringType!.FullName!, field.FieldType.ToString(), "field", !field.IsInitOnly ) );
+				var exposure = ReadExposureInternal( field );
+				members.Add( new( field.Name, field.DeclaringType!.FullName!, field.FieldType.ToString(), "field", !field.IsInitOnly )
+				{
+					Exposed = exposure.Exposed,
+					DisplayName = exposure.DisplayName,
+				} );
 			}
 			foreach ( PropertyInfo property in type.GetProperties( flags ) )
 			{
@@ -114,13 +127,45 @@ namespace CSEngine.Tools
 				{
 					continue;
 				}
+				var exposure = ReadExposureInternal( property );
 				members.Add( new( property.Name, property.DeclaringType!.FullName!, property.PropertyType.ToString(), "property",
-					property.SetMethod is { IsPublic: true } ) );
+					property.SetMethod is { IsPublic: true } )
+				{
+					Exposed = exposure.Exposed,
+					DisplayName = exposure.DisplayName,
+				} );
 			}
 			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
 				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
 				.ThenBy( member => member.Kind, StringComparer.Ordinal )
 				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
+		}
+
+		// Inspector exposure is explicit; Writable only describes assignment eligibility.
+		private static (bool Exposed, string? DisplayName) ReadExposureInternal( MemberInfo member )
+		{
+			bool exposed = false;
+			string? displayName = null;
+			foreach ( CustomAttributeData attribute in member.GetCustomAttributesData() )
+			{
+				if ( attribute.AttributeType.Name == "ExposeAttribute" )
+				{
+					exposed = true;
+				}
+				else if ( attribute.AttributeType.Name == "ExposeAsAttribute" )
+				{
+					if ( attribute.ConstructorArguments.Count != 1
+						|| attribute.ConstructorArguments[ 0 ].Value is not string name
+						|| string.IsNullOrWhiteSpace( name ) || name != name.Trim()
+						|| name.Any( char.IsControl ) || displayName is not null )
+					{
+						throw new InvalidOperationException( $"Invalid Inspector exposure on {member.DeclaringType?.FullName}.{member.Name}." );
+					}
+					exposed = true;
+					displayName = name;
+				}
+			}
+			return (exposed, displayName);
 		}
 	}
 }

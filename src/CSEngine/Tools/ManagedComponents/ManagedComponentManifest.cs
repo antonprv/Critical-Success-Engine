@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace CSEngine.Tools
@@ -10,13 +11,17 @@ namespace CSEngine.Tools
 	{
 		public static void Write( string assemblyFile, string projectDirectory, string manifestFile )
 		{
-			FManagedComponentCatalog catalog = CSManagedComponentDiscovery.Read( assemblyFile );
+			string assemblyPath = Path.GetFullPath( assemblyFile );
+			FManagedComponentCatalog catalog = CSManagedComponentDiscovery.Read( assemblyPath );
 			string root = Path.GetFullPath( projectDirectory );
 			var components = catalog.Components.Select( entry => entry with
 			{
 				SourceLocations = entry.SourceLocations.Select( location => ProjectLocationInternal( root, location ) )
 					.OfType<FManagedComponentSourceLocation>().ToArray(),
 			} ).ToArray();
+			string? assemblyFileRelative = ProjectAssemblyInternal( root, assemblyPath );
+			using FileStream assemblyStream = File.OpenRead( assemblyPath );
+			string assemblySha256 = Convert.ToHexString( SHA256.HashData( assemblyStream ) ).ToLowerInvariant();
 
 			string destination = Path.GetFullPath( manifestFile );
 			Directory.CreateDirectory( Path.GetDirectoryName( destination )! );
@@ -25,7 +30,12 @@ namespace CSEngine.Tools
 			{
 				using ( FileStream stream = new( temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None ) )
 				{
-					JsonSerializer.Serialize( stream, catalog with { Components = components } );
+					JsonSerializer.Serialize( stream, catalog with
+					{
+						AssemblyFile = assemblyFileRelative,
+						AssemblySha256 = assemblySha256,
+						Components = components,
+					} );
 					stream.Flush( flushToDisk: true );
 				}
 				File.Move( temporary, destination, overwrite: true );
@@ -33,6 +43,30 @@ namespace CSEngine.Tools
 			finally
 			{
 				File.Delete( temporary );
+			}
+		}
+
+		// The assembly identity is portable: only a project-relative artifact path is published.
+		private static string? ProjectAssemblyInternal( string root, string assemblyPath )
+		{
+			try
+			{
+				if ( !Path.IsPathFullyQualified( assemblyPath ) )
+				{
+					return null;
+				}
+				string relative = Path.GetRelativePath( root, assemblyPath ).Replace( Path.DirectorySeparatorChar, '/' );
+				if ( relative == ".." || relative.StartsWith( "../", StringComparison.Ordinal )
+					|| Path.IsPathRooted( relative ) || relative.Contains( '\\' )
+					|| relative.Split( '/' ).Any( segment => segment is "" or "." or ".." || segment.Contains( ':' ) || segment.Any( char.IsControl ) ) )
+				{
+					return null;
+				}
+				return relative;
+			}
+			catch ( Exception error ) when ( error is ArgumentException or NotSupportedException or IOException )
+			{
+				return null;
 			}
 		}
 

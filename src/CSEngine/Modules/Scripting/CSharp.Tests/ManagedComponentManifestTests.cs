@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 using CSEngine.Tools;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Xunit;
 
@@ -51,6 +52,61 @@ namespace CSEngine.Scripting.Tests
 				CSManagedComponentManifest.Write( typeof( CSourceFixture ).Assembly.Location, directory.FullName, manifest );
 				Assert.NotEqual( "last good", File.ReadAllText( manifest ) );
 				Assert.Single( Directory.GetFiles( directory.FullName ) );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+
+		[Fact]
+		public void IncludesRelativeAssemblyIdentityAndHashForProjectOwnedArtifacts()
+		{
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-manifest-artifact-" );
+			try
+			{
+				string original = typeof( CSourceFixture ).Assembly.Location;
+				string output = Path.Combine( directory.FullName, "Binaries", "Scripts", "Debug",
+					"net10.0", "browser-wasm" );
+				Directory.CreateDirectory( output );
+				foreach ( string dependency in Directory.EnumerateFiles(
+					Path.GetDirectoryName( original )!, "*.dll" ) )
+				{
+					File.Copy( dependency, Path.Combine( output, Path.GetFileName( dependency ) ), overwrite: true );
+				}
+				string assembly = Path.Combine( output, Path.GetFileName( original ) );
+				string manifest = Path.Combine( directory.FullName, "Saved", "Cache", "Managed",
+					"Game.csproj", "Catalog", "Debug.json" );
+				CSManagedComponentManifest.Write( assembly, directory.FullName, manifest );
+				using JsonDocument document = JsonDocument.Parse( File.ReadAllText( manifest ) );
+				Assert.Equal(
+					"Binaries/Scripts/Debug/net10.0/browser-wasm/" + Path.GetFileName( assembly ),
+					document.RootElement.GetProperty( "AssemblyFile" ).GetString() );
+				Assert.Equal(
+					Convert.ToHexString( SHA256.HashData( File.ReadAllBytes( assembly ) ) ).ToLowerInvariant(),
+					document.RootElement.GetProperty( "AssemblySha256" ).GetString() );
+				JsonElement component = Assert.Single(
+					document.RootElement.GetProperty( "Components" ).EnumerateArray(),
+					entry => entry.GetProperty( "FullName" ).GetString() == typeof( CManagedExposureFixture ).FullName );
+				JsonElement health = Assert.Single(
+					component.GetProperty( "Members" ).EnumerateArray(),
+					member => member.GetProperty( "Name" ).GetString() == "Health" );
+				Assert.True( health.GetProperty( "Exposed" ).GetBoolean() );
+				Assert.Null( health.GetProperty( "DisplayName" ).GetString() );
+				JsonElement hidden = Assert.Single(
+					component.GetProperty( "Members" ).EnumerateArray(),
+					member => member.GetProperty( "Name" ).GetString() == "Hidden" );
+				Assert.False( hidden.GetProperty( "Exposed" ).GetBoolean() );
+				JsonElement alias = Assert.Single(
+					component.GetProperty( "Members" ).EnumerateArray(),
+					member => member.GetProperty( "Name" ).GetString() == "HudLabel" );
+				Assert.True( alias.GetProperty( "Exposed" ).GetBoolean() );
+				Assert.Equal( "HUD Label", alias.GetProperty( "DisplayName" ).GetString() );
+				JsonElement readOnly = Assert.Single(
+					component.GetProperty( "Members" ).EnumerateArray(),
+					member => member.GetProperty( "Name" ).GetString() == "ReadOnly" );
+				Assert.True( readOnly.GetProperty( "Exposed" ).GetBoolean() );
+				Assert.False( readOnly.GetProperty( "Writable" ).GetBoolean() );
 			}
 			finally
 			{
