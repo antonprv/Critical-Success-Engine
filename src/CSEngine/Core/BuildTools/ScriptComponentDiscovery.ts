@@ -5,11 +5,18 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+interface FScriptEnumField {
+	Name: string;
+	Choices: { Name: string; Value: string | number }[];
+	Default?: string | number;
+}
+
 export interface FScriptComponentDeclaration {
 	Name: string;
 	File: string;
 	Export: string;
 	Text: string;
+	EnumFields?: FScriptEnumField[];
 	DisplayName?: string;
 	ScriptAliases?: string[];
 	bRequiresTransform?: false;
@@ -171,6 +178,65 @@ function ShowAsName(
 		}
 	}
 	return undefined;
+}
+
+function ReadEnumFields(
+	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
+): FScriptEnumField[] {
+	const fields: FScriptEnumField[] = [];
+
+	for ( const member of declaration.members ) {
+		if ( !ts.isPropertyDeclaration( member )
+			|| !ts.isIdentifier( member.name )
+			|| !member.type || !ts.isTypeReferenceNode( member.type )
+			|| member.modifiers?.some( modifier => modifier.kind === ts.SyntaxKind.StaticKeyword
+				|| modifier.kind === ts.SyntaxKind.PrivateKeyword
+				|| modifier.kind === ts.SyntaxKind.ProtectedKeyword ) ) {
+			continue;
+		}
+
+		const reference = checker.getSymbolAtLocation( member.type.typeName );
+		const symbol = reference && ( reference.flags & ts.SymbolFlags.Alias
+			? checker.getAliasedSymbol( reference ) : reference );
+		const declarations = symbol?.declarations?.filter( ts.isEnumDeclaration );
+		const enumType = declarations?.[0];
+
+		if ( !enumType || declarations?.length !== 1
+			|| !enumType.members.length || enumType.members.length > 4096 ) {
+			continue;
+		}
+
+		const choices = enumType.members.flatMap( option => {
+			const value = checker.getConstantValue( option );
+
+			return ( typeof value === "string" || Number.isFinite( value ) )
+				&& value !== undefined
+				&& ( ts.isIdentifier( option.name )
+					|| ts.isStringLiteral( option.name ) )
+				? [{ Name: option.name.text, Value: value }] : [];
+		} );
+
+		if ( choices.length !== enumType.members.length ) {
+			continue;
+		}
+
+		const initializer = member.initializer;
+		const selected = initializer
+			&& ts.isPropertyAccessExpression( initializer )
+			&& ( ts.isIdentifier( initializer.expression )
+				|| ts.isPropertyAccessExpression( initializer.expression ) )
+			? checker.getSymbolAtLocation( initializer.name )?.valueDeclaration
+			: undefined;
+		const value = selected && ts.isEnumMember( selected )
+			&& selected.parent === enumType
+			? checker.getConstantValue( selected ) : undefined;
+
+		fields.push( { Name: member.name.text, Choices: choices,
+			...( value === undefined ? {} : { Default: value } ),
+		} );
+	}
+
+	return fields;
 }
 
 function DerivesFrom( type: ts.Type, base: ts.Symbol ): boolean {
@@ -382,9 +448,11 @@ export function DiscoverScriptComponents(
 				Canonical,
 			);
 			const displayName = ShowAsName( declaration, checker, Canonical );
+			const enumFields = ReadEnumFields( declaration, checker );
 			result.Components.push( {
 				Name: name, File: file, Export: ( canonical ?? exported ).name,
 				Text: declaration.getText( source ),
+				...( enumFields.length ? { EnumFields: enumFields } : {} ),
 				...( displayName ? { DisplayName: displayName } : {} ),
 				...( exportedAliases.length
 					? { ScriptAliases: exportedAliases }
