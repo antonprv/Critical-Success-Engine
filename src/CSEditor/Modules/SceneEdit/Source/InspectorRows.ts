@@ -5,7 +5,7 @@ import { CopyValue, IsDictionaryKey, FieldsFromCSharp, FieldsFromTypeScript, typ
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
-import type { FManagedComponentMember, FManagedSliderBounds, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FManagedComponentMember, FManagedObjectMember, FManagedSliderBounds, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
@@ -212,6 +212,7 @@ export function BuildInspectorRows(
 					ManagedType: member.Type,
 					Slider: member.Slider,
 					DisplayHint: member.DisplayHint,
+					ObjectMembers: member.ObjectMembers,
 					VectorDefault: member.VectorDefault,
 					Kind: member.Kind,
 				} ) ),
@@ -314,7 +315,8 @@ export function BuildInspectorRows(
 					continue;
 				}
 				const first = rows.length;
-				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32);
+				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32,
+					"ObjectMembers" in field ? field.ObjectMembers : undefined);
 				if (sourceCollection && rows.length > first) rows[first]!.SourceCollection = sourceCollection;
 				if (editable && !authored && listScalar && Array.isArray(value) && !value.length) {
 					rows[first]!.SourceEmptyList = true;
@@ -359,7 +361,7 @@ function AppendHintedAxes(
 	return true;
 }
 
-function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar, managedInt32 = false): void {
+function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar, managedInt32 = false, objectMembers?: readonly FManagedObjectMember[]): void {
 	if (Array.isArray(value)) {
 		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable, ...(listScalar ? { ListScalar: listScalar } : {}) });
 		value.forEach((item, index) => {
@@ -380,8 +382,15 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 	}
 	for (const [key, item] of Object.entries(value)) {
 		const declared = `${head}/${key}`;
-		if (item !== null && typeof item === "object") Flatten(rows, `${name}.${key}`, declared, item, editable);
-		else rows.push(FieldRow(`${name}.${key}`, declared, editable, item as FInspectorJsonValue));
+		const member = objectMembers?.find(candidate => candidate.Name === key);
+		const label = `${name}.${key}`;
+		if (member?.EnumNames && (item === null || typeof item === "string" || typeof item === "number")) {
+			rows.push({ ...FieldRow(label, declared, editable, item), Kind: "choice",
+				EnumNames: member.EnumNames,
+				Choices: member.EnumNames.map(name => ({ Value: name, Label: name })) });
+		} else if (item !== null && typeof item === "object") {
+			Flatten(rows, label, declared, item, editable, undefined, false, member?.ObjectMembers);
+		} else rows.push(FieldRow(label, declared, editable, item as FInspectorJsonValue));
 	}
 }
 
