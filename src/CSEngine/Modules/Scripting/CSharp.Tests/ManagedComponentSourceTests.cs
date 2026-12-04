@@ -40,6 +40,8 @@ namespace CSEngine.Scripting.Tests
 				string? text = CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, source );
 				Assert.Equal( modify ? null : File.ReadAllText( original.File ), text );
 				Assert.Null( CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, original ) );
+				var members = CSManagedEnumDefaults.Read( directory.FullName, component with { SourceLocations = [source] } );
+				Assert.Equal( modify ? null : "Running", Assert.Single( members, member => member.Name == "Mode" ).EnumDefault );
 			}
 			finally
 			{
@@ -86,6 +88,9 @@ namespace CSEngine.Scripting.Tests
 
 	public sealed class CSourceFixture : CScriptComponent
 	{
+		public enum EMode { Idle, Running }
+		[Expose]
+		public EMode Mode = EMode.Running;
 		public override void Awake() => throw new InvalidOperationException( "Source discovery must not execute methods." );
 	}
 }

@@ -18,6 +18,8 @@ namespace CSEngine.Tools
 		public string? DisplayName { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public string[]? EnumNames { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public string? EnumDefault { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
