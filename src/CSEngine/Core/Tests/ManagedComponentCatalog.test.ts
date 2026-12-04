@@ -196,7 +196,13 @@ it( "preserves only matching, exposed managed collection shapes", () => {
 		};
 		const collection = { Kind: "list", ElementType: "System.Int32" };
 
-		Object.assign( member, { Type: "System.Int32[]", Collection: collection } );
+		Object.assign( member, {
+			Type: "System.Int32[]", Collection: collection, CollectionDefault: [0, -7],
+		} );
+		expect( read() ).toHaveProperty( "CollectionDefault", [0, -7] );
+		Object.assign( member, { CollectionDefault: [0.5] } );
+		expect( read ).toThrow( /collection default/i );
+		Reflect.deleteProperty( member, "CollectionDefault" );
 		expect( read() ).toHaveProperty( "Collection", collection );
 		Object.assign( member, { Type: "System.String[]" } );
 		expect( read ).toThrow( /collection/i );

@@ -49,6 +49,10 @@ export interface FManagedCollectionShape {
 	ElementType: "System.Boolean" | "System.String" | "System.Int32" | "System.Double";
 }
 
+type FManagedCollectionScalar = boolean | string | number;
+export type FManagedCollectionDefault = FManagedCollectionScalar[]
+	| Record<string, FManagedCollectionScalar>;
+
 export interface FManagedComponentMember {
 	Name: string;
 	DeclaringType: string;
@@ -60,6 +64,45 @@ export interface FManagedComponentMember {
 	EnumNames?: readonly string[];
 	EnumDefault?: string;
 	Collection?: FManagedCollectionShape;
+	CollectionDefault?: FManagedCollectionDefault;
+}
+
+/** Copies a parsed catalog default within the managed Inspector snapshot budget. */
+export function CopyManagedCollectionDefault(
+	value: unknown, shape: FManagedCollectionShape,
+): FManagedCollectionDefault | undefined {
+	if ( !value || typeof value !== "object"
+		|| Array.isArray( value ) !== ( shape.Kind === "list" ) ) {
+		return undefined;
+	}
+	const entries: [string, unknown][] = Object.entries( value );
+
+	if ( entries.length > 255 || ( Array.isArray( value ) && value.length !== entries.length ) ) {
+		return undefined;
+	}
+	let text = 16384;
+	const validated: [string, FManagedCollectionScalar][] = [];
+
+	for ( const [key, item] of entries ) {
+		if ( shape.Kind === "dictionary" && ( key.length > 4096 || ( text -= key.length ) < 0 ) ) {
+			return undefined;
+		}
+		const valid = shape.ElementType === "System.String"
+			? typeof item === "string" && item.length <= 4096 && ( text -= item.length ) >= 0
+			: shape.ElementType === "System.Boolean"
+				? typeof item === "boolean"
+				: typeof item === "number" && Number.isFinite( item )
+					&& ( shape.ElementType === "System.Double"
+						|| ( Number.isInteger( item ) && item >= -2147483648 && item <= 2147483647 ) );
+
+		if ( !valid ) {
+			return undefined;
+		}
+		validated.push( [key, item as FManagedCollectionScalar] );
+	}
+	return shape.Kind === "list"
+		? validated.map( ( [, item] ) => item )
+		: Object.fromEntries( validated );
 }
 
 export function IsManagedCollectionShape(

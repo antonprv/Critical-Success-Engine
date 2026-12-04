@@ -13,7 +13,9 @@ import type {
 	FManagedComponentMember,
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
-import { IsManagedCollectionShape, IsManagedEnumNames } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
+import {
+	CopyManagedCollectionDefault, IsManagedCollectionShape, IsManagedEnumNames,
+} from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
 
@@ -172,6 +174,13 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			|| !IsManagedCollectionShape( collection, type ) ) ) {
 			throw new Error( "managed component member collection is invalid" );
 		}
+		const collectionDefault = collection && member.Kind === "field"
+			? CopyManagedCollectionDefault( member.CollectionDefault, collection )
+			: undefined;
+
+		if ( member.CollectionDefault !== undefined && collectionDefault === undefined ) {
+			throw new Error( "managed component member collection default is invalid" );
+		}
 		return {
 			Name: name,
 			DeclaringType: declaringType,
@@ -182,6 +191,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			DisplayName: displayName,
 			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
 			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
+			...( collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault } ),
 			...( collection === undefined ? {} : { Collection: {
 				Kind: collection.Kind, ElementType: collection.ElementType,
 			} } ),

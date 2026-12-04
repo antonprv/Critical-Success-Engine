@@ -225,7 +225,7 @@ it("preserves enum names through the Desktop catalog reader", async () => {
 
 it("validates and preserves managed collection shapes across the catalog reader", async () => {
 	const member = { ...ManagedEntry.Members[0], Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
-		Collection: { Kind: "dictionary", ElementType: "System.Int32" } };
+		Collection: { Kind: "dictionary", ElementType: "System.Int32" }, CollectionDefault: { level: -7 } };
 	const managed = {
 		...ManagedReady,
 		catalog: { ...ManagedCatalog, Components: [{ ...ManagedEntry, Members: [member] }] },
@@ -233,6 +233,9 @@ it("validates and preserves managed collection shapes across the catalog reader"
 	expect(await Read(Ready, managed)).toMatchObject({
 		managed: { catalog: { Components: [{ Members: [member] }] } },
 	});
+	member.CollectionDefault.level = 2147483648;
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
+	member.CollectionDefault.level = -7;
 	member.Collection.Kind = "list";
 	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
 });
