@@ -333,3 +333,14 @@ it("preserves a declaration without optional presentation metadata", async () =>
 	const status = { ...Ready, entries: [entry] };
 	expect(await Read(status)).toEqual({ status, managed: ManagedAbsent });
 });
+
+it("transports validated nested managed member shapes", async () => {
+	const ObjectMembers = [{ Name: "Mode", Type: "Game.Mode", EnumNames: ["Idle"] }];
+	const member = { ...ManagedEntry.Members[0], Type: "Game.Settings", ObjectMembers };
+	const managed = { ...ManagedReady, catalog: {
+		...ManagedCatalog, Components: [{ ...ManagedEntry, Members: [member] }],
+	} };
+	expect(await Read(Ready, managed)).toEqual({ status: Ready, managed });
+	ObjectMembers.push(ObjectMembers[0]!);
+	await expect(Read(Ready, managed)).rejects.toThrow();
+});

@@ -15,7 +15,7 @@ import type {
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import {
 	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
-	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames,
+	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames, IsManagedObjectMembers,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
 
@@ -131,6 +131,8 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		? null : value.DisplayName;
 	if (displayName !== null && (!NonemptyString(displayName)
 		|| !DisplayString(displayName) || !exposed)) return Invalid();
+	const objectMembers = value.ObjectMembers;
+	if (objectMembers !== undefined && (!exposed || !IsManagedObjectMembers(objectMembers))) return Invalid();
 	const enumNames = value.EnumNames;
 	if (enumNames !== undefined && (!exposed || !IsManagedEnumNames(enumNames))) return Invalid();
 	const enumDefault = value.EnumDefault;
@@ -156,6 +158,7 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		Writable: value.Writable,
 		Exposed: exposed,
 		DisplayName: displayName,
+		...(objectMembers === undefined ? {} : { ObjectMembers: objectMembers }),
 		...(enumNames === undefined ? {} : { EnumNames: enumNames }),
 		...(enumDefault === undefined ? {} : { EnumDefault: enumDefault }),
 		...(collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault }),
