@@ -96,8 +96,21 @@ it("settles unanswered requests independently and releases pending work on unmou
 		await vi.advanceTimersByTimeAsync(8000);
 		expect(view.emitted("previewResult")).toEqual([[{ id: 7, ok: false }]]);
 
-		await view.setProps({ pauseRequest: { id: 8, paused: false }, poseRequest: { id: 4 } });
-		expect(vi.getTimerCount()).toBe(2);
+		const request = { sceneId: "moon", sourceIndex: 0, localEntityId: "player", componentName: "Player", field: "Health" };
+		await view.setProps({ inspectorRequest: { id: 10, request } });
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(view.emitted("previewInspector")).toEqual([[{ id: 10, snapshot: null }]]);
+		await view.setProps({ inspectorRequest: { id: 11, request } });
+		await view.setProps({ url: "" });
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(view.emitted("previewInspector")).toHaveLength(1);
+
+		await view.setProps({ url: "http://127.0.0.1:4321" });
+		await vi.runOnlyPendingTimersAsync();
+		vi.spyOn(view.get("iframe").element.contentWindow!, "postMessage").mockImplementation(() => {});
+		await view.setProps({ pauseRequest: { id: 8, paused: false },
+			poseRequest: { id: 4 }, inspectorRequest: { id: 12, request } });
+		expect(vi.getTimerCount()).toBe(3);
 		view.unmount();
 		unmounted = true;
 		expect(vi.getTimerCount()).toBe(0);
@@ -106,4 +119,30 @@ it("settles unanswered requests independently and releases pending work on unmou
 		post.mockRestore();
 		vi.useRealTimers();
 	}
+});
+
+it("accepts one bounded Inspector response for the current request and preview", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const view = mount(GameHost, { attachTo: document.body, props: { url: origin } });
+	try {
+		const child = view.get("iframe").element.contentWindow!;
+		const post = vi.spyOn(child, "postMessage");
+		const request = { sceneId: "moon", sourceIndex: 0, localEntityId: "player", componentName: "Player", field: "Health" };
+		await view.setProps({ inspectorRequest: { id: 1, request } });
+		expect(post).toHaveBeenCalledWith({ type: "cse-editor-preview-inspector-request", id: 1, request }, origin);
+		await view.setProps({ inspectorRequest: { id: 2, request } });
+		const receive = (id: number, snapshot: unknown, source = child, sender = origin) => {
+			window.dispatchEvent(new MessageEvent("message", {
+				data: { type: "cse-editor-preview-inspector-result", id, snapshot }, source, origin: sender,
+			}));
+		};
+		receive(1, { value: 42 });
+		receive(2, { value: {} });
+		receive(2, { value: 42 }, window);
+		receive(2, { value: 42 }, child, origin + "0");
+		expect(view.emitted("previewInspector")).toBeUndefined();
+		receive(2, { value: 0 });
+		receive(2, { value: 42 });
+		expect(view.emitted("previewInspector")).toEqual([[{ id: 2, snapshot: { value: 0 } }]]);
+	} finally { view.unmount(); }
 });

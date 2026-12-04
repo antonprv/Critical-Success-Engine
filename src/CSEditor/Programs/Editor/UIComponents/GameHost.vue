@@ -2,6 +2,17 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
 
+type FInspectorPreviewRequest = {
+	id: number;
+	request: {
+		sceneId: string;
+		sourceIndex: number;
+		localEntityId: string;
+		componentName: string;
+		field: string;
+	};
+};
+
 /** Owns one isolated game document until its address is cleared. */
 export default defineComponent({
 	name: "GameHost",
@@ -12,12 +23,20 @@ export default defineComponent({
 		active: { type: Boolean, default: false },
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
 		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string } | null, default: null },
+		inspectorRequest: { type: Object as () => FInspectorPreviewRequest | null, default: null },
 	},
-	emits: ["previewReady", "previewResult", "previewPoses"],
+	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector"],
 	setup(props, { emit }) {
 		const frame = ref<HTMLIFrameElement | null>(null);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let poseTimer: ReturnType<typeof setTimeout> | undefined;
+		let inspectorTimer: ReturnType<typeof setTimeout> | undefined;
+
+		function FinishInspector(id: number, snapshot: { value: string | number | boolean | null } | null): void {
+			clearTimeout(inspectorTimer);
+			inspectorTimer = undefined;
+			emit("previewInspector", { id, snapshot });
+		}
 
 		function Address(): URL | null {
 			try {
@@ -43,12 +62,23 @@ export default defineComponent({
 				clearTimeout(poseTimer);
 				emit("previewPoses", { id: result.id, snapshot: result.snapshot });
 			}
+			if (result?.type === "cse-editor-preview-inspector-result"
+				&& inspectorTimer !== undefined && result.id === props.inspectorRequest?.id) {
+				const value: unknown = result.snapshot?.value;
+				if (result.snapshot === null) FinishInspector(result.id, null);
+				else if (value === null || typeof value === "boolean"
+					|| typeof value === "number" && Number.isFinite(value)
+					|| typeof value === "string" && value.length <= 4096) {
+					FinishInspector(result.id, { value });
+				}
+			}
 		}
 
 		window.addEventListener("message", Receive);
 		onBeforeUnmount(() => {
 			clearTimeout(timer);
 			clearTimeout(poseTimer);
+			clearTimeout(inspectorTimer);
 			window.removeEventListener("message", Receive);
 		});
 		watch(() => props.pauseRequest, (request) => {
@@ -58,6 +88,15 @@ export default defineComponent({
 			if (!request || !origin || !target) return;
 			timer = setTimeout(() => emit("previewResult", { id: request.id, ok: false }), 12000);
 			target.postMessage({ type: "cse-editor-preview-request", ...request }, origin);
+		}, { flush: "post" });
+		watch([() => props.inspectorRequest, () => props.url], ([request], [previous]) => {
+			clearTimeout(inspectorTimer);
+			inspectorTimer = undefined;
+			const origin = Address()?.origin;
+			const target = frame.value?.contentWindow;
+			if (!request || request === previous || !origin || !target) return;
+			inspectorTimer = setTimeout(() => FinishInspector(request.id, null), 4000);
+			target.postMessage({ type: "cse-editor-preview-inspector-request", ...request }, origin);
 		}, { flush: "post" });
 		watch(() => props.poseRequest, (request) => {
 			clearTimeout(poseTimer);
