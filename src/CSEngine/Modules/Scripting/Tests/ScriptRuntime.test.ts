@@ -81,6 +81,17 @@ const World = ( poses: boolean ): IScriptHostWorld => ( {
 
 const Phase = { Elapsed: 2.5, FrameCount: 3, PhysicsStepCount: 4 };
 
+it( "reads Inspector enums only for live managed component ids", () => {
+	const read = vi.fn( () => "Running" );
+	const scripts = new CSScriptRuntime( { ...Recorder(), ReadInspectorEnum: read }, new DataStream(), World( true ) );
+	const id = scripts.Create( 10, "Probe", "Spinner", {} );
+	expect( scripts.ReadInspectorEnum( id, "Mode" ) ).toBe( "Running" );
+	expect( read ).toHaveBeenCalledExactlyOnceWith( id, "Mode" );
+	scripts.Destroy( id, 10 );
+	expect( scripts.ReadInspectorEnum( id, "Mode" ) ).toBeNull();
+	expect( read ).toHaveBeenCalledOnce();
+} );
+
 describe( "ScriptRuntime", () => {
 	it( "costs nothing without C# components or messages for C#", () => {
 		const backend = Recorder();
