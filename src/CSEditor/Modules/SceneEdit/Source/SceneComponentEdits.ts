@@ -102,11 +102,16 @@ export class CSSceneComponentEdits {
 		if (!row?.DictionaryMutable || !row.DictionaryScalar || row.DictionaryEntry) return "That dictionary cannot be edited.";
 		const dot = declared.lastIndexOf(".");
 		const type = declared.slice(0, dot);
-		const field = declared.slice(dot + 1);
+		const [field, ...path] = declared.slice(dot + 1).split("/") as [string, ...string[]];
 		const component = this._selected()?.Components.find(entry => entry.Type === type);
-		const source = component && this.CopySourceCollectionInternal(component, field, declared);
-		const empty = add && row.SourceEmptyDictionary && component && !Object.hasOwn(component.Props, field);
-		const dictionary = source ?? (empty ? {} : component?.Props[field]);
+		const source = path.length === 0 && component ? this.CopySourceCollectionInternal(component, field, declared) : undefined;
+		const empty = path.length === 0 && add && row.SourceEmptyDictionary && component && !Object.hasOwn(component.Props, field);
+		let dictionary = source ?? (empty ? {} : component?.Props[field]);
+		for (const segment of path) {
+			if (!dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)
+				|| !Object.hasOwn(dictionary, segment)) return "That dictionary is not on this entity.";
+			dictionary = dictionary[segment];
+		}
 		if (!component || !dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)) {
 			return "That dictionary is not on this entity.";
 		}

@@ -395,6 +395,20 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 				EnumNames: member.EnumNames,
 				Choices: member.EnumNames.map(name => ({ Value: name, Label: name })) });
 		} else if (item !== null && typeof item === "object") {
+			const dictionary = member?.Collection?.Kind === "dictionary" ? member.Collection : undefined;
+			const dictionaryScalar = ManagedCollectionScalar(dictionary);
+			if (dictionaryScalar && !Array.isArray(item)) {
+				const entries = Object.entries(item);
+				rows.push({ Name: label, Declared: declared, Editable: false, DictionaryMutable: editable,
+					Text: String(entries.length), DictionaryScalar: dictionaryScalar });
+				for (const [key, value] of entries) {
+					const canEdit = editable && IsDictionaryKey(key) && typeof value === dictionaryScalar;
+					rows.push({ ...FieldRow(key, `${declared}/${key}`, canEdit, value as FInspectorJsonValue),
+						DictionaryScalar: dictionaryScalar, DictionaryEntry: true,
+						ManagedInt32: dictionary?.ElementType === "System.Int32" });
+				}
+				continue;
+			}
 			const list = member?.Collection?.Kind === "list" ? member.Collection : undefined;
 			const scalar = ManagedCollectionScalar(list);
 			const int32 = list?.ElementType === "System.Int32";
