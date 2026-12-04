@@ -7,6 +7,7 @@ export type TInspectorListScalar = "string" | "number" | "boolean";
 export interface FInspectorFieldContract {
 	ListScalar?: TInspectorListScalar;
 	DictionaryScalar?: TInspectorListScalar;
+	SourceEmptyDictionary?: true;
 	Name: string;
 	Declared: string;
 	Editable: boolean;
@@ -46,6 +47,7 @@ export function FieldsFromTypeScript(source: string): FInspectorFieldScan {
 			Call: !rest.trimStart().startsWith(":") && rest.split("=")[0]!.includes("("),
 			ListScalar: /^:\s*(?:(string|number|boolean)\s*\[\s*\]|Array\s*<\s*(string|number|boolean)\s*>)\s*(?=[=;]|$)/.exec(rest.trimStart())?.slice(1).find(Boolean) as TInspectorListScalar | undefined,
 			DictionaryScalar: /^:\s*Record\s*<\s*string\s*,\s*(string|number|boolean)\s*>\s*(?=[=;]|$)/.exec(rest.trimStart())?.[1] as TInspectorListScalar | undefined,
+			SourceEmptyDictionary: /^[^=]*=\s*\{\s*\}\s*;?\s*$/.test(rest) ? true : undefined,
 			SourceDefault: ReadSourceDefault(rest),
 		};
 	});
@@ -87,6 +89,7 @@ type FInspectorScanMark = { Kind: "alias"; Name: string; } | { Kind: "expose"; }
 	SourceDefault?: FInspectorFieldContract["SourceDefault"];
 	ListScalar?: TInspectorListScalar | undefined;
 	DictionaryScalar?: TInspectorListScalar | undefined;
+	SourceEmptyDictionary?: true | undefined;
 };
 
 function Scan(source: string, read: (line: string) => FInspectorScanMark): FInspectorFieldScan {
@@ -104,7 +107,9 @@ function Scan(source: string, read: (line: string) => FInspectorScanMark): FInsp
 		if (keep) fields.push({
 			Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
 			...(alias ? { ExposeAlias: alias } : {}),
-			...(mark.DictionaryScalar ? { DictionaryScalar: mark.DictionaryScalar } : {}),
+			...(mark.DictionaryScalar ? { DictionaryScalar: mark.DictionaryScalar,
+				...(mark.SourceEmptyDictionary ? { SourceEmptyDictionary: true as const } : {}),
+			} : {}),
 			...(mark.ListScalar ? { ListScalar: mark.ListScalar } : {}),
 			...(mark.SourceDefault !== undefined ? { SourceDefault: mark.SourceDefault } : {}),
 		});

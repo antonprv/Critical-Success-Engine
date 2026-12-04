@@ -36,6 +36,7 @@ export interface FInspectorRow {
 	DictionaryScalar?: TInspectorListScalar;
 	DictionaryEntry?: true;
 	DictionaryMutable?: boolean;
+	SourceEmptyDictionary?: true;
 	SourceEmptyList?: true;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
@@ -227,9 +228,11 @@ export function BuildInspectorRows(
 			const authored = Object.hasOwn(component.Props, field.Declared);
 			const listScalar = "ListScalar" in field ? field.ListScalar : undefined;
 			const defaultValue = "SourceDefault" in field ? field.SourceDefault : undefined;
+			const sourceEmptyDictionary = !authored && "SourceEmptyDictionary" in field && field.SourceEmptyDictionary;
 			const value = authored
 				? component.Props[field.Declared]
-				: Array.isArray(defaultValue) && !listScalar ? undefined : defaultValue;
+				: sourceEmptyDictionary ? {}
+					: Array.isArray(defaultValue) && !listScalar ? undefined : defaultValue;
 			if ("EnumNames" in field && field.EnumNames) {
 				rows.push({ Name: field.Name, Declared: head, Editable: field.Editable, Text: TextOf(value),
 					Kind: "choice", EnumNames: field.EnumNames,
@@ -241,6 +244,7 @@ export function BuildInspectorRows(
 			if (dictionaryScalar && value && typeof value === "object" && !Array.isArray(value)) {
 				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: field.Editable,
 					Text: String(Object.keys(value).length), DictionaryScalar: dictionaryScalar,
+					...(sourceEmptyDictionary ? { SourceEmptyDictionary: true as const } : {}),
 					...(liveField ? { LiveField: liveField } : {}),
 				});
 				for (const [key, item] of Object.entries(value)) {

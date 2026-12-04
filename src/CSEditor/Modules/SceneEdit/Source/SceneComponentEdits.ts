@@ -99,7 +99,8 @@ export class CSSceneComponentEdits {
 		const type = declared.slice(0, dot);
 		const field = declared.slice(dot + 1);
 		const component = this._selected()?.Components.find(entry => entry.Type === type);
-		const dictionary = component?.Props[field];
+		const create = add && row.SourceEmptyDictionary && component && !Object.hasOwn(component.Props, field);
+		const dictionary = create ? {} : component?.Props[field];
 		if (!component || !dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)) {
 			return "That dictionary is not on this entity.";
 		}
@@ -109,6 +110,7 @@ export class CSSceneComponentEdits {
 		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (add) dictionary[key] = row.DictionaryScalar === "number" ? 0 : row.DictionaryScalar === "boolean" ? false : "";
 		else delete dictionary[key];
+		if (create) component.Props[field] = dictionary;
 		this.RememberInternal(component, type, declared, before);
 		return add ? "Dictionary entry added." : "Dictionary entry removed.";
 	}

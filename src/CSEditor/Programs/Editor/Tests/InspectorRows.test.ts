@@ -530,3 +530,33 @@ it("validates dictionary mutations before recording history and saves typed valu
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props.Scores).toEqual({ new: 100 });
 });
+
+it("materializes an explicitly initialized dictionary on the first valid add", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "dict", name: "Dict", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Existing: null } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{ Name: "CProbe", Language: "ts", Text:
+		"class CProbe {\n// @Expose\npublic Scores: Record<string, number> = {};\n"
+		+ "// @Expose\npublic Existing: Record<string, number> = {};\n"
+		+ "// @Expose\npublic Computed: Record<string, number> = Build();\n}",
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "CProbe.Scores")).toMatchObject({ DictionaryMutable: true, Text: "0" });
+	expect(props()).toEqual({ Existing: null });
+	expect(session.AddDictionaryEntry("CProbe.Scores", "a/b")).toContain("Invalid");
+	expect(session.RemoveDictionaryEntry("CProbe.Scores", "missing")).not.toMatch(/entry removed/);
+	expect(session.AddDictionaryEntry("CProbe.Existing", "key")).not.toMatch(/entry added/);
+	expect(session.AddDictionaryEntry("CProbe.Computed", "key")).not.toMatch(/entry added/);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.AddDictionaryEntry("CProbe.Scores", "key")).toContain("added");
+	expect(props()).toEqual({ Existing: null, Scores: { key: 0 } });
+	expect(session.Undo()).toContain("undone");
+	expect(props()).toEqual({ Existing: null });
+	expect(session.Redo()).toContain("redone");
+	expect(props().Scores).toEqual({ key: 0 });
+});
