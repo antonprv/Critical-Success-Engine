@@ -132,6 +132,29 @@ namespace CSEngine.Scripting.Tests
 		}
 	}
 
+	public sealed class CNestedBindingProbe : CScriptComponent
+	{
+		public sealed class FLeaf
+		{
+			public int Limit = 7;
+		}
+
+		public sealed class FSettings
+		{
+			public string Label = "default";
+			public FLeaf Child = new();
+			public List<FLeaf> Items = new();
+			public Dictionary<string, FLeaf> Entries = new();
+			public FLeaf? Optional = new();
+		}
+
+		[Expose]
+		public FSettings Settings = new();
+		public static FSettings? Seen;
+
+		public override void Awake() => Seen = Settings;
+	}
+
 	/// <summary>The host the TypeScript runtime drives (Core/Source/Engine/Scripting): commands in, results out.</summary>
 	public class ScriptHostTests
 	{
@@ -151,6 +174,44 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		private static FScriptResults RunInternal( CSScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
+
+		[Theory]
+		[InlineData( true )]
+		[InlineData( false )]
+		public void BindsNestedManagedObjectsBeforeAwake( bool valid )
+		{
+			CSScriptHost host = NewHostInternal();
+			CNestedBindingProbe.Seen = null;
+			var settings = new Dictionary<string, object?>
+			{
+				[ "Child" ] = new Dictionary<string, object?> { [ "Limit" ] = valid ? 3.0 : "invalid" },
+				[ "Items" ] = new List<object?> { new Dictionary<string, object?> { [ "Limit" ] = 11.0 } },
+				[ "Entries" ] = new Dictionary<string, object?> { [ "key" ] = new Dictionary<string, object?>() },
+				[ "Optional" ] = null,
+			};
+			var result = RunInternal( host, new CSScriptCommandWriter()
+				.Create( 1, 10, "Probe", nameof( CNestedBindingProbe ), new Dictionary<string, object?> { [ "Settings" ] = settings } )
+				.Lifecycle( 1, Lifecycle.Awake ) );
+
+			var seen = Assert.IsType<CNestedBindingProbe.FSettings>( CNestedBindingProbe.Seen );
+			Assert.Equal( "default", seen.Label );
+			if ( valid )
+			{
+				Assert.Empty( result.Errors );
+				Assert.Equal( 3, seen.Child.Limit );
+				Assert.Equal( 11, Assert.Single( seen.Items ).Limit );
+				Assert.Equal( 7, seen.Entries[ "key" ].Limit );
+				Assert.Null( seen.Optional );
+			}
+			else
+			{
+				Assert.Equal( 1, Assert.Single( result.Errors ).Component );
+				Assert.Equal( 7, seen.Child.Limit );
+				Assert.Empty( seen.Items );
+				Assert.Empty( seen.Entries );
+				Assert.NotNull( seen.Optional );
+			}
+		}
 
 		[Theory]
 		[InlineData( "authored" )]
