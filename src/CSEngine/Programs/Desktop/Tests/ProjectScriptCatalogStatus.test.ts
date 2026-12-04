@@ -13,6 +13,23 @@ const Entry = {
 	bRequiresTransform: false, bOwnsPhysicsBody: true, RenderOwnership: "Mesh Renderer",
 };
 const Ready = { state: "ready", revision: 2, completed: 2, successful: 2, error: null, entries: [Entry] };
+it("preserves typed enum choices through the Desktop catalog reader", async () => {
+	const fields = [{ Name: "Mode", Default: 1, Choices: [
+		{ Name: "Numeric", Value: 1 }, { Name: "String", Value: "1" },
+	] }];
+	const status = { ...Ready, entries: [{ ...Entry, EnumFields: fields }] };
+	expect(await Read(status)).toEqual({ status, managed: ManagedAbsent });
+});
+
+it.each([
+	[{ Name: "Mode", Choices: [] }],
+	[{ Name: "Mode", Choices: [{ Name: "One", Value: true }] }],
+	[{ Name: "Mode", Default: "1", Choices: [{ Name: "One", Value: 1 }] }],
+	[{ Name: "Mode", Choices: [{ Name: "One", Value: 1 }, { Name: "One", Value: 2 }] }],
+])("rejects malformed compiler enum metadata %j", async (...fields) => {
+	await expect(Read({ ...Ready, entries: [{ ...Entry, EnumFields: fields }] })).rejects.toThrow("invalid");
+});
+
 const ManagedEntry = {
 	Name: "BallWatcher",
 	FullName: "Game.Scripts.BallWatcher",

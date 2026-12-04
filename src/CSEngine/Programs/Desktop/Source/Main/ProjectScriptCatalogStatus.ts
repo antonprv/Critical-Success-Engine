@@ -11,6 +11,7 @@ import type {
 	FProjectScriptCatalogSnapshot,
 	FScriptCatalogEntry,
 	FScriptCatalogSnapshot,
+	FScriptEnumField,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { IsManagedEnumNames } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
@@ -30,6 +31,32 @@ function NonemptyString(value: unknown): value is string {
 
 function DisplayString(value: unknown): value is string {
 	return typeof value === "string" && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function IsEnumValue(value: unknown): value is string | number {
+	return typeof value === "string" || typeof value === "number" && Number.isFinite(value);
+}
+
+function ReadEnumFields(value: unknown): FScriptEnumField[] {
+	if (!Array.isArray(value) || value.length > 4096) return Invalid();
+	const names = new Set<string>();
+	return value.map(field => {
+		if (!Record(field) || !NonemptyString(field.Name) || names.has(field.Name)
+			|| !Array.isArray(field.Choices) || !field.Choices.length
+			|| field.Choices.length > 4096) return Invalid();
+		names.add(field.Name);
+		const choiceNames = new Set<string>();
+		const choices = field.Choices.map(choice => {
+			if (!Record(choice) || typeof choice.Name !== "string"
+				|| choiceNames.has(choice.Name) || !IsEnumValue(choice.Value)) return Invalid();
+			choiceNames.add(choice.Name);
+			return { Name: choice.Name, Value: choice.Value };
+		});
+		const defaultValue = field.Default;
+		if (defaultValue === undefined) return { Name: field.Name, Choices: choices };
+		if (!IsEnumValue(defaultValue) || !choices.some(choice => choice.Value === defaultValue)) return Invalid();
+		return { Name: field.Name, Choices: choices, Default: defaultValue };
+	});
 }
 
 function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
@@ -71,6 +98,7 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
+			...(entry.EnumFields !== undefined ? { EnumFields: ReadEnumFields(entry.EnumFields) } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});
 	}

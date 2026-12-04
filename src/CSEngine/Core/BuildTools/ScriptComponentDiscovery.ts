@@ -5,11 +5,9 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-interface FScriptEnumField {
-	Name: string;
-	Choices: { Name: string; Value: string | number }[];
-	Default?: string | number;
-}
+import type {
+	FScriptEnumField,
+} from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export interface FScriptComponentDeclaration {
 	Name: string;

@@ -4,6 +4,12 @@
 /**
  * Compiler-derived metadata, never a runtime constructor or evaluated script.
  */
+export interface FScriptEnumField {
+	Name: string;
+	Choices: readonly { Name: string; Value: string | number }[];
+	Default?: string | number;
+}
+
 export interface FScriptCatalogEntry {
 	Name: string;
 	File: string;
@@ -16,6 +22,7 @@ export interface FScriptCatalogEntry {
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
 	bAuthoredCollisionBody?: true;
+	EnumFields?: readonly FScriptEnumField[];
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 
