@@ -75,6 +75,7 @@ export class CSSceneComponentEdits {
 			catch { return `${found.Name} cannot be extended.`; }
 		}
 		found.List.push(next);
+		if (found.CreateField !== undefined) found.Component.Props[found.CreateField] = found.List;
 		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} extended`;
 	}
@@ -111,6 +112,7 @@ export class CSSceneComponentEdits {
 		List: FInspectorJsonValue[];
 		Index: number;
 		ListScalar?: FInspectorRow["ListScalar"];
+		CreateField?: string;
 	} {
 		if (!this._selected()) return "Select an entity first.";
 		const slash = declared.lastIndexOf("/");
@@ -127,7 +129,12 @@ export class CSSceneComponentEdits {
 		const fieldPath = head.slice(dot + 1).split("/");
 		const component = this._selected()?.Components.find((entry) => entry.Type === type);
 		if (!component) return "That list is not on this entity.";
-		let cursor: unknown = component.Props[fieldPath[0]!];
+		const field = fieldPath[0]!;
+		if (!item && row.SourceEmptyList && fieldPath.length === 1 && !Object.hasOwn(component.Props, field)) {
+			return { Name: row.Name, Type: type, Component: component, List: [], Index: -1,
+				ListScalar: row.ListScalar, CreateField: field };
+		}
+		let cursor: unknown = component.Props[field];
 		for (let step = 1; step < fieldPath.length; step++) {
 			if (cursor === null || typeof cursor !== "object") return "That list is not on this entity.";
 			const key = fieldPath[step]!;

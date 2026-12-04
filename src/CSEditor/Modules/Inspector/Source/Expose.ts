@@ -9,7 +9,7 @@ export interface FInspectorFieldContract {
 	Name: string;
 	Declared: string;
 	Editable: boolean;
-	SourceDefault?: string | number | boolean | null;
+	SourceDefault?: string | number | boolean | null | [];
 	ExposeAlias?: string;
 }
 
@@ -69,6 +69,7 @@ export function FieldsFromCSharp(source: string): FInspectorFieldScan {
 }
 
 function ReadSourceDefault(rest: string): FInspectorFieldContract["SourceDefault"] {
+	if (/^[^=]*=\s*\[\s*\]\s*;?\s*$/.test(rest)) return [];
 	const literal = /^[^=]*=\s*("(?:[^"\\]|\\.)*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*;?\s*$/.exec(rest);
 	if (!literal) return undefined;
 	try {

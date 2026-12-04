@@ -33,6 +33,7 @@ export interface FInspectorRow {
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	ListScalar?: TInspectorListScalar;
+	SourceEmptyList?: true;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
 	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
@@ -220,9 +221,12 @@ export function BuildInspectorRows(
 				});
 				continue;
 			}
-			const value = Object.hasOwn(component.Props, field.Declared)
+			const authored = Object.hasOwn(component.Props, field.Declared);
+			const listScalar = "ListScalar" in field ? field.ListScalar : undefined;
+			const defaultValue = "SourceDefault" in field ? field.SourceDefault : undefined;
+			const value = authored
 				? component.Props[field.Declared]
-				: "SourceDefault" in field ? field.SourceDefault : undefined;
+				: Array.isArray(defaultValue) && !listScalar ? undefined : defaultValue;
 			if ("EnumNames" in field && field.EnumNames) {
 				rows.push({ Name: field.Name, Declared: head, Editable: field.Editable, Text: TextOf(value),
 					Kind: "choice", EnumNames: field.EnumNames,
@@ -237,7 +241,10 @@ export function BuildInspectorRows(
 					continue;
 				}
 				const first = rows.length;
-				Flatten(rows, field.Name, head, value, field.Editable, "ListScalar" in field ? field.ListScalar : undefined);
+				Flatten(rows, field.Name, head, value, field.Editable, listScalar);
+				if (!authored && listScalar && Array.isArray(value) && !value.length) {
+					rows[first]!.SourceEmptyList = true;
+				}
 				if (liveField) {
 					if (rows.length === first) rows.push(FieldRow(field.Name, head, false, "{}"));
 					rows[first]!.LiveField = liveField;

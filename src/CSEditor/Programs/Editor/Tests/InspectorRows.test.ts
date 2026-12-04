@@ -465,3 +465,31 @@ it("appends and edits explicitly typed primitive list items", () => {
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual(props());
 });
+
+it("materializes an explicitly initialized empty list only on first append", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "lists", name: "Lists", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Existing: null } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{ Name: "CProbe", Language: "ts", Text:
+		"class CProbe {\n// @Expose\npublic Items: number[] = [];\n"
+		+ "// @Expose\npublic Existing: number[] = [];\n"
+		+ "// @Expose\npublic Computed: number[] = Build();\n}",
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "CProbe.Items")).toMatchObject({ Append: true, Text: "0" });
+	expect(props()).toEqual({ Existing: null });
+	expect(session.Append("CProbe.Existing")).not.toMatch(/ extended$/);
+	expect(session.Append("CProbe.Computed")).not.toMatch(/ extended$/);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Append("CProbe.Items")).toContain("extended");
+	expect(props()).toEqual({ Existing: null, Items: [0] });
+	expect(session.Undo()).toContain("undone");
+	expect(props()).toEqual({ Existing: null });
+	expect(session.Redo()).toContain("redone");
+	expect(props().Items).toEqual([0]);
+});
