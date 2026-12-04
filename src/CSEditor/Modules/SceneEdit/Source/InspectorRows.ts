@@ -4,6 +4,7 @@
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
+import { HasAmbiguousComponentAddress } from "./Components";
 import type { FManagedComponentMember } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
@@ -37,6 +38,7 @@ export interface FInspectorSource {
 	Text: string;
 	DisplayName?: string;
 	ScriptAliases?: readonly string[];
+	bCompilerComponent?: true;
 	MapKey?: string;
 	Category?: string;
 	Icon?: string;
@@ -50,9 +52,10 @@ export interface FInspectorSource {
 /** Projects the selected entity and its exposed component fields into inspector rows. */
 export function BuildInspectorRows(
 	entity: FTextEntity,
-	types: ReadonlyMap<string, FInspectorSource>,
+	types: ReadonlyMap<string, FInspectorSource | null>,
 	typescript: string,
 	csharp: string,
+	managedTypes: ReadonlyMap<string, FInspectorSource | null> = types,
 ): FInspectorRow[] {
 	const rows: FInspectorRow[] = [
 		{ Name: "Name", Declared: "Entity.Name", Editable: true, Text: entity.Name,
@@ -97,9 +100,25 @@ export function BuildInspectorRows(
 			{ Name: "Shape", Declared: "StaticBox.Shape", Editable: false, Text: "Box" },
 		);
 	}
+	const ambiguous = new Set<string>();
 	for (const component of entity.Components) {
+		if (HasAmbiguousComponentAddress(entity, component.Type)) {
+			if (!ambiguous.has(component.Type)) {
+				ambiguous.add(component.Type);
+				rows.push({ Name: component.Type + " (ambiguous)", Declared: component.Type,
+					Editable: false, Removable: false, Text: "comp / csharp", Kind: "component",
+					Icon: DefaultComponentPresentation.Icon, Subsystem: DefaultComponentPresentation.Subsystem });
+			}
+			continue;
+		}
 		const className = component.Type.slice(component.Type.lastIndexOf(".") + 1);
-		const known = types.get(component.Type) ?? types.get(className);
+		const language = component.Kind === "csharp" ? "csharp" : "ts";
+		const library = language === "csharp" ? managedTypes : types;
+		const exact = library.get(component.Type);
+		const short = library.get(className);
+		// Qualified compiler identities and aliases must resolve exactly.
+		const candidate = exact === undefined ? (short?.bCompilerComponent ? null : short) : exact;
+		const known = candidate?.Language === language ? candidate : undefined;
 		const defaultName = DefaultComponentDisplayName(className);
 		const label = component.Kind === "csharp"
 			? known?.DisplayName ?? defaultName
@@ -107,6 +126,8 @@ export function BuildInspectorRows(
 		rows.push({ Name: label, Declared: component.Type, Editable: false, Text: component.Kind, Removable: true,
 			Icon: known?.Icon ?? DefaultComponentPresentation.Icon,
 			Subsystem: known?.Subsystem ?? DefaultComponentPresentation.Subsystem });
+		// Do not expose editable fields from an arbitrary declaration or fallback.
+		if (candidate === null) continue;
 		if (entity.bMapEntity && IsCollisionBody(component)) {
 			const convex = component.Props.CollisionMode === "Convex";
 			rows.push({
@@ -152,7 +173,6 @@ export function BuildInspectorRows(
 			continue;
 		}
 		const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? csharp : typescript, className);
-		const language = known?.Language ?? component.Kind;
 		const fields = language === "csharp" && known?.Members
 			? {
 				Fields: known.Members.filter( member => member.Exposed ).map( member => ( {

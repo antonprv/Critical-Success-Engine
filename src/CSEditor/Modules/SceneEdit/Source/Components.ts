@@ -13,6 +13,7 @@ export interface FSceneComponentKind {
 	bOwnsPhysicsBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	MapKey?: string;
+	ScriptAliases?: readonly string[];
 	Icon?: string;
 	Subsystem?: EComponentSubsystem;
 }
@@ -56,7 +57,13 @@ export function MatchesComponentKind(component: FTextComponent, kind: FSceneComp
 	const key = kind.MapKey ?? kind.Name;
 	const legacy = DefaultComponentDisplayName(key);
 	return component.Kind === "comp" && kind.Language === "ts" &&
-		[ kind.Name, kind.MapKey, legacy, kind.DisplayName ].includes(component.Type);
+		[ kind.Name, kind.MapKey, legacy, kind.DisplayName, ...(kind.ScriptAliases ?? []) ].includes(component.Type);
+}
+
+/** Legacy Inspector addresses contain Type but not the script language. */
+export function HasAmbiguousComponentAddress(entity: FTextEntity, type: string): boolean {
+	return entity.Components.some(component => component.Type === type && component.Kind === "comp")
+		&& entity.Components.some(component => component.Type === type && component.Kind === "csharp");
 }
 
 /** These components currently share single entity-owned runtime resources. */

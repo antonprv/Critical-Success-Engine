@@ -636,3 +636,192 @@ it("refuses Transform removal for a compiler alias shared with a spatial compone
 	expect(entity).toEqual(before);
 	expect(session.CanUndo()).toBe(false);
 });
+
+it.each(["physics", "Mesh Renderer", "Material"] as const)(
+	"preserves exact compiler alias ownership of %s through Add and Redo",
+	(owner) => {
+		const traits = owner === "physics" ? { bOwnsPhysicsBody: true as const }
+			: { RenderOwnership: owner };
+		const types = ProjectScriptTypeBodies([
+			{
+				Name: "CExisting", File: "C:/Game/Source/Existing.ts",
+				Export: "CExisting", Module: "Game",
+				Text: "export class CExisting extends CBase {}",
+				ScriptAliases: ["CLegacy"], ...traits,
+			},
+			{
+				Name: "CNext", File: "C:/Game/Source/Next.ts",
+				Export: "CNext", Module: "Game",
+				Text: "export class CNext extends CBase {}", ...traits,
+			},
+			{
+				Name: "CIndependent", File: "C:/Game/Source/Independent.ts",
+				Export: "CIndependent", Module: "Game",
+				Text: "export class CIndependent extends CComponent {}",
+			},
+		]);
+		const session = new CSSceneEditorSession({
+			Entities: [{ Name: "Object", bMapEntity: true, Components: [] }],
+		}, "", "");
+		session.SetTypes(types);
+		expect(session.Add("CNext")).toBe("CNext added");
+		expect(session.Undo()).toContain("undone");
+		const entity = session.Scene.Entities[0]!;
+		entity.Components.push({ Kind: "comp", Type: "CLegacy", Props: { Value: 7 } });
+		const before = session.Write();
+		expect(session.AvailableCatalog().map(kind => kind.Name)).toEqual(["CIndependent"]);
+		expect(session.Add("CNext")).toContain("already has");
+		expect(session.Redo()).toContain("already has");
+		expect(session.Write()).toBe(before);
+		expect(session.CanRedo()).toBe(true);
+		// An alias is an exact key, not another display name.
+		entity.Components[0]!.Type = "Legacy";
+		expect(session.AvailableCatalog().map(kind => kind.Name)).toContain("CNext");
+		entity.Components[0]!.Type = "CLegacy";
+		entity.Components[0]!.Kind = "csharp";
+		expect(session.AvailableCatalog().map(kind => kind.Name)).toContain("CNext");
+	},
+);
+
+it("does not expose arbitrary Inspector fields for an ambiguous compiler alias", () => {
+	const types = ProjectScriptTypeBodies([
+		{
+			Name: "CFirst", File: "C:/Game/Source/First.ts",
+			Export: "CFirst", Module: "Game", ScriptAliases: ["Shared"],
+			Text: "class CFirst extends CComponent {\n @Expose\n public First = 1;\n}",
+		},
+		{
+			Name: "CSecond", File: "C:/Game/Source/Second.ts",
+			Export: "CSecond", Module: "Game", ScriptAliases: ["Shared"],
+			Text: "class CSecond extends CComponent {\n @Expose\n public Second = 2;\n}",
+		},
+	]);
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", bMapEntity: true,
+			Components: [{ Kind: "comp", Type: "Shared", Props: { First: 7, Second: 8 } }] }],
+	}, "", "");
+	for (const order of [types, [...types].reverse()]) {
+		session.SetTypes(order);
+		const before = session.Write();
+		expect(session.Rows().filter(row => row.Declared.startsWith("Shared."))).toEqual([]);
+		expect(session.Edit("Shared.First", "42")).toBe("That field is not on this entity.");
+		expect(session.Edit("Shared.Second", "42")).toBe("That field is not on this entity.");
+		expect(session.Write()).toBe(before);
+		expect(session.CanUndo()).toBe(false);
+	}
+	session.SetTypes([types[0]!]);
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: "Shared.First", Text: "7", Editable: true,
+	}));
+});
+
+it("resolves exact compiler aliases in the Inspector by component language", () => {
+	const fullName = "Game.Managed";
+	const types = ProjectScriptTypeBodies([{
+		Name: "CProject", File: "C:/Game/Source/Project.ts",
+		Export: "CProject", Module: "Game", ScriptAliases: ["Shared"],
+		Text: "class CProject extends CComponent {\n @Expose\n public ProjectValue = 1;\n}",
+	}], [{
+		Name: "Managed", FullName: fullName, DisplayName: "Managed",
+		ScriptAliases: ["Shared"], SourceLocations: [],
+		Members: [{ Name: "ManagedValue", DeclaringType: fullName, Type: "System.Int32",
+			Kind: "field", Writable: true, Exposed: true, DisplayName: null }],
+	}], ["Engine", "CSharpScripting"]);
+	const session = new CSSceneEditorSession({
+		Entities: [
+			{ Name: "Script", Components: [{ Kind: "comp", Type: "Shared", Props: { ProjectValue: 7 } }] },
+			{ Name: "Managed", Components: [{ Kind: "csharp", Type: "Shared", Props: { ManagedValue: 9 } }] },
+			{ Name: "Unknown", Components: [{ Kind: "csharp", Type: "Other.Shared", Props: { ManagedValue: 42 } }] },
+		],
+	}, "", "");
+	for (const order of [types, [...types].reverse()]) {
+		session.SetTypes(order);
+		session.Select("Script");
+		expect(session.Rows()).toContainEqual(expect.objectContaining({
+			Declared: "Shared.ProjectValue", Text: "7", Editable: true,
+		}));
+		expect(session.Rows().some(row => row.Declared === "Shared.ManagedValue")).toBe(false);
+		session.Select("Managed");
+		expect(session.Rows()).toContainEqual(expect.objectContaining({
+			Declared: "Shared.ManagedValue", Text: "9", Editable: true,
+		}));
+		expect(session.Rows().some(row => row.Declared === "Shared.ProjectValue")).toBe(false);
+		session.Select("Unknown");
+		expect(session.Rows().some(row => row.Declared.startsWith("Other.Shared."))).toBe(false);
+	}
+});
+
+it("refuses ambiguous component addresses shared by TS and C# on one entity", () => {
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", bMapEntity: true, Components: [
+			{ Kind: "comp", Type: "Shared", Props: { Value: 7 } },
+			{ Kind: "csharp", Type: "Shared", Props: { Value: 9 } },
+		] }],
+	}, "", "");
+	session.SetTypes([
+		{ Name: "CProject", Language: "ts", bCompilerComponent: true,
+			ScriptAliases: ["Shared"],
+			Text: "class CProject extends CComponent {\n @Expose\n public Value = 1;\n}" },
+		{ Name: "Game.Managed", Language: "csharp", bCompilerComponent: true,
+			ScriptAliases: ["Shared"], Text: "", Members: [
+				{ Name: "Value", DeclaringType: "Game.Managed", Type: "System.Int32",
+					Kind: "field", Writable: true, Exposed: true, DisplayName: null },
+			] },
+	]);
+	const before = session.Write();
+	expect(session.Rows().filter(row => row.Declared.startsWith("Shared."))).toEqual([]);
+	expect(session.Rows().filter(row => row.Declared === "Shared")).toEqual([
+		expect.objectContaining({ Editable: false, Removable: false, Kind: "component" }),
+	]);
+	expect(session.Edit("Shared.Value", "42")).toBe("That field is not on this entity.");
+	expect(session.Remove("Shared")).toContain("ambiguous");
+	expect(session.Write()).toBe(before);
+	expect(session.CanUndo()).toBe(false);
+});
+
+it("refuses an ambiguous managed compiler alias instead of adding an arbitrary class", () => {
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", bMapEntity: true, Components: [] }],
+	}, "", "");
+	const types = ProjectScriptTypeBodies([], ["Game.First", "Game.Second"].map(FullName => ({
+		Name: FullName.split(".")[1]!, FullName, DisplayName: null,
+		ScriptAliases: ["Shared"], Members: [], SourceLocations: [],
+	})), ["Engine", "CSharpScripting"]);
+	for (const order of [types, [...types].reverse()]) {
+		session.SetTypes(order);
+		expect(session.Add("Shared")).toContain("ambiguous");
+		expect(session.Scene.Entities[0]!.Components).toEqual([]);
+		expect(session.CanUndo()).toBe(false);
+	}
+	session.SetTypes([types[0]!]);
+	expect(session.Add("Shared")).toBe("Game.First added");
+});
+
+it("refuses ambiguous component field history until the address is unique again", () => {
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", Components: [{ Kind: "comp", Type: "Shared", Props: { Value: 7 } }] }],
+	}, "", "");
+	session.SetTypes([{
+		Name: "CProject", Language: "ts", bCompilerComponent: true,
+		ScriptAliases: ["Shared"],
+		Text: "class CProject extends CComponent {\n @Expose\n public Value = 1;\n}",
+	}]);
+	expect(session.Edit("Shared.Value", "8")).toContain("set to 8");
+	const entity = session.Scene.Entities[0]!;
+	const managed = { Kind: "csharp" as const, Type: "Shared", Props: { Value: 9 } };
+	entity.Components.unshift(managed);
+	const before = session.Write();
+	expect(session.Undo()).toContain("ambiguous");
+	expect(session.Write()).toBe(before);
+	expect(session.CanUndo()).toBe(true);
+	entity.Components.shift();
+	expect(session.Undo()).toContain("undone");
+	entity.Components.unshift(managed);
+	const undone = session.Write();
+	expect(session.Redo()).toContain("ambiguous");
+	expect(session.Write()).toBe(undone);
+	expect(session.CanRedo()).toBe(true);
+	entity.Components.shift();
+	expect(session.Redo()).toContain("redone");
+	expect(entity.Components[0]!.Props.Value).toBe(8);
+});

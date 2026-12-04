@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { EEntityPreset } from "./EntityPresets";
-import { ComponentCatalog, ComponentExportAliases, ComponentOwnershipConflict, MatchesComponentKind, type FSceneComponentKind } from "./Components";
+import { ComponentCatalog, ComponentExportAliases, ComponentOwnershipConflict, HasAmbiguousComponentAddress, MatchesComponentKind, type FSceneComponentKind } from "./Components";
 import { ReadScene, WriteScene, type FTextEntity, type FTextScene } from "./SceneText";
 import { BuildViewportMarks } from "./ViewportMarks";
 import { CSSceneClipboard } from "./SceneClipboard";
@@ -61,6 +61,10 @@ export class CSSceneEditorSession {
 	private readonly _typescript: string;
 	private readonly _csharp: string;
 	private readonly _types = new Map<string, FInspectorSource>();
+	private readonly _inspectorTypes = {
+		ts: new Map<string, FInspectorSource | null>(),
+		csharp: new Map<string, FInspectorSource | null>(),
+	};
 	private readonly _catalogConflicts = new Set<string>();
 	private readonly _nonSpatialMapKeys = new Set<string>();
 	private readonly _unavailableModules = new Map<string, string>();
@@ -95,8 +99,10 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
-	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; bCompilerComponent?: true; })[]): void {
+	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; })[]): void {
 		this._types.clear();
+		this._inspectorTypes.ts.clear();
+		this._inspectorTypes.csharp.clear();
 		this._catalogConflicts.clear();
 		this._nonSpatialMapKeys.clear();
 		this._unavailableModules.clear();
@@ -107,6 +113,7 @@ this._clipboard = new CSSceneClipboard(
 		const legacyTypeScript: string[] = [];
 		for (const entry of entries) {
 			this._types.set(entry.Name, entry);
+			this.BindInspectorTypeInternal(entry.Name, entry);
 			if (entry.UnavailableModule) this._unavailableModules.set(entry.Name, entry.UnavailableModule);
 			if (entry.bCompilerComponent) {
 				compilerComponents.push( { Name: entry.Name, Language: entry.Language } );
@@ -117,18 +124,19 @@ this._clipboard = new CSSceneClipboard(
 		}
 		for (const entry of entries) {
 			for (const alias of entry.ScriptAliases ?? []) {
-				if (!this._types.has(alias)) this._types.set(alias, entry);
+				this.BindInspectorTypeInternal(alias, entry);
 			}
 			if (entry.Language === "csharp") continue;
-			if (entry.MapKey && !this._types.has(entry.MapKey)) this._types.set(entry.MapKey, entry);
+			if (entry.MapKey) this.BindInspectorTypeInternal(entry.MapKey, entry);
 			const legacyKey = DefaultComponentDisplayName(entry.MapKey ?? entry.Name);
-			if (!this._types.has(legacyKey)) this._types.set(legacyKey, entry);
+			this.BindInspectorTypeInternal(legacyKey, entry);
 			const key = entry.DisplayName ?? legacyKey;
-			if (!this._types.has(key)) this._types.set(key, entry);
+			this.BindInspectorTypeInternal(key, entry);
 		}
 		for (const [name, alias] of ComponentExportAliases(legacyTypeScript.join("\n"))) {
-			const entry = this._types.get(name);
-			if (entry?.Language === "ts" && !this._types.has(alias)) this._types.set(alias, entry);
+			const entry = this._inspectorTypes.ts.get(name);
+			if (entry) this.BindInspectorTypeInternal(alias, entry);
+			else if (entry === null) this._inspectorTypes.ts.set(alias, null);
 		}
 		if (entries.length > 0) {
 			const candidates = [
@@ -171,6 +179,8 @@ this._clipboard = new CSSceneClipboard(
 						...(kind.Language === "ts" && source?.bOwnsPhysicsBody ? { bOwnsPhysicsBody: true as const } : {}),
 						...(kind.Language === "ts" && source?.RenderOwnership ? { RenderOwnership: source.RenderOwnership } : {}),
 						...(source?.MapKey ? { MapKey: source.MapKey } : {}),
+						...(kind.Language === "ts" && source?.bCompilerComponent && source.ScriptAliases
+							? { ScriptAliases: source.ScriptAliases } : {}),
 					};
 				});
 			// Runtime maps resolve registered keys, display names and exact generated aliases.
@@ -199,6 +209,14 @@ this._clipboard = new CSSceneClipboard(
 				}
 			}
 		}
+	}
+
+	/** An alias may bind only one declaration in its own script language. */
+	private BindInspectorTypeInternal(key: string, source: FInspectorSource): void {
+		const types = this._inspectorTypes[source.Language];
+		const previous = types.get(key);
+		types.set(key, previous === undefined || previous === source ? source : null);
+		if (!this._types.has(key)) this._types.set(key, source);
 	}
 
 	public Move(name: string, x: number, z: number): string {
@@ -291,7 +309,7 @@ this._clipboard = new CSSceneClipboard(
 
 	public Rows(): FInspectorRow[] {
 		const entity = this.EntityInternal();
-		return entity ? BuildInspectorRows(entity, this._types, this._typescript, this._csharp) : [];
+		return entity ? BuildInspectorRows(entity, this._inspectorTypes.ts, this._typescript, this._csharp, this._inspectorTypes.csharp) : [];
 	}
 
 	/** Writes one public field or a Position axis. A private field or a bad number is refused. */
@@ -385,6 +403,13 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	public Add(name: string): string {
+		const canonical = this.Catalog.find(kind => kind.Name === name);
+		const ts = this._inspectorTypes.ts.get(name);
+		const managed = this._inspectorTypes.csharp.get(name);
+		const ambiguous = canonical
+			? this._inspectorTypes[canonical.Language].get(name) === null
+			: ts === null || managed === null || (ts !== undefined && managed !== undefined);
+		if (ambiguous) return name + " is ambiguous, so it was not added.";
 		const source = this._types.get(name);
 		const key = source?.Language === "csharp" && source.Category === "Project"
 			? source.MapKey ?? name : name;
@@ -397,6 +422,10 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	public Remove(type: string): string {
+		const entity = this.EntityInternal();
+		if (entity && HasAmbiguousComponentAddress(entity, type)) {
+			return type + " is ambiguous, so it was not removed.";
+		}
 		return this._components.Remove(type);
 	}
 
@@ -436,6 +465,12 @@ this._clipboard = new CSSceneClipboard(
 
 	private HistoryRemovalConflictInternal(step: FSceneHistoryStep | undefined, forward: boolean): string | undefined {
 		if (!step) return undefined;
+		if (step.Kind === "field") {
+			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
+			if (entity && HasAmbiguousComponentAddress(entity, step.Type)) {
+				return step.Type + " is ambiguous, so the field was not changed.";
+			}
+		}
 		if (step.Kind === "transform-presence" && (forward ? step.After : step.Before).bHasTransform === false) {
 			const entity = this.Scene.Entities.find(row => row.Name === step.Name);
 			return entity ? this._transforms.RemovalConflict(entity) : undefined;
