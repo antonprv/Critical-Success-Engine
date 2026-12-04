@@ -10,6 +10,7 @@ type FInspectorPreviewRequest = {
 		sourceIndex: number;
 		localEntityId: string;
 		componentName: string;
+		managed?: true;
 		field: string;
 	};
 };
@@ -96,10 +97,10 @@ export default defineComponent({
 			if (!request || request === previous || !origin || !target) return;
 			inspectorTimer = setTimeout(() => FinishInspector(request.id, null), 4000);
 			// The widget props can contain Vue proxies. Send only plain wire data.
-			const { sceneId, sourceIndex, localEntityId, componentName, field } = request.request;
+			const { sceneId, sourceIndex, localEntityId, componentName, field, managed } = request.request;
 			target.postMessage({
 				type: "cse-editor-preview-inspector-request", id: request.id,
-				request: { sceneId, sourceIndex, localEntityId, componentName, field },
+				request: { sceneId, sourceIndex, localEntityId, componentName, field, ...(managed ? { managed: true } : {}) },
 			}, origin);
 		}, { flush: "post" });
 		watch(() => props.poseRequest, (request) => {

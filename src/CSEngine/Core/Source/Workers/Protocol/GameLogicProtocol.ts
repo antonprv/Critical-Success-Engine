@@ -11,6 +11,7 @@ export interface FInspectorFieldRequest {
 	sourceIndex: number;
 	localEntityId: string;
 	componentName: string;
+	managed?: true;
 	field: string;
 }
 

@@ -52,16 +52,19 @@ export function LinkEditorPreview(
 		if ( message?.type === "cse-editor-preview-inspector-request" ) {
 			const request = message.request;
 			if ( readingInspector || !game.CaptureInspectorField
+				|| ( request?.managed !== undefined && request.managed !== true )
 				|| !Number.isSafeInteger( message.id ) || !request
 				|| !Number.isSafeInteger( request.sourceIndex ) || request.sourceIndex < 0
 				|| ![request.sceneId, request.localEntityId, request.componentName, request.field]
 					.every( value => typeof value === "string" && value.length > 0 && value.length <= 256 ) ) {
 				return;
 			}
-			const { sceneId, sourceIndex, localEntityId, componentName, field } = request;
+			const { sceneId, sourceIndex, localEntityId, componentName, field, managed } = request;
 			readingInspector = true;
 			try {
-				const snapshot = await game.CaptureInspectorField( { sceneId, sourceIndex, localEntityId, componentName, field } );
+				const snapshot = await game.CaptureInspectorField( {
+					sceneId, sourceIndex, localEntityId, componentName, field, ...( managed ? { managed: true } : {} ),
+				} );
 				parent.postMessage( { type: "cse-editor-preview-inspector-result", id: message.id, snapshot }, origin );
 			} finally {
 				readingInspector = false;

@@ -134,7 +134,7 @@ it( "bounds Inspector reads to the hosting editor and one in-flight request", as
 	LinkEditorPreview( game, page as unknown as Window );
 	const request = {
 		sceneId: "scene", sourceIndex: 0, localEntityId: "entity",
-		componentName: "Example", field: "count",
+		componentName: "Example", field: "count", managed: true,
 	};
 	const send = ( sender: string, source: object, field: string ) => {
 		const event = new MessageEvent( "message", {

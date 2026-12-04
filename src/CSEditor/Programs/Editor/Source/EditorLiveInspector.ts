@@ -9,6 +9,7 @@ export interface FLiveInspectorTarget {
 	sourceIndex: number;
 	localEntityId: string;
 	componentName: string;
+	managed?: true;
 	field: string;
 	rowKey?: string;
 }

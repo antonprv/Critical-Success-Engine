@@ -24,10 +24,10 @@ export function DispatchMainMessage(
 		pause.AwaitPhysics( message.token );
 	}
 	else if ( message.type === EGameLogicMsg.CaptureInspectorField ) {
-		const { sceneId, sourceIndex, localEntityId, componentName, field } = message.request;
+		const { sceneId, sourceIndex, localEntityId, componentName, field, managed } = message.request;
 		try {
 			message.reply.postMessage( scenes.CaptureInspectorField(
-				sceneId, sourceIndex, localEntityId, componentName, field,
+				sceneId, sourceIndex, localEntityId, componentName, field, managed,
 			) );
 		} finally {
 			message.reply.close();

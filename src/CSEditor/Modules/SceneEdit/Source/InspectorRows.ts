@@ -18,7 +18,7 @@ export interface FInspectorRow {
 	Declared: string;
 	Editable: boolean;
 	Text: string;
-	LiveField?: { componentName: string; field: string; label: string; };
+	LiveField?: { componentName: string; field: string; label: string; managed?: true; };
 	Choices?: { Value: string; Label: string }[];
 	EnumNames?: readonly string[];
 	/** Explicit map Transform presence action on the identity row. */
@@ -206,6 +206,7 @@ export function BuildInspectorRows(
 			if ("EnumNames" in field && field.EnumNames) {
 				rows.push({ Name: field.Name, Declared: head, Editable: field.Editable, Text: TextOf(value),
 					Kind: "choice", EnumNames: field.EnumNames,
+					LiveField: { componentName: component.Type, field: field.Declared, label: field.Name, managed: true },
 					Choices: field.EnumNames.map(name => ({ Value: name, Label: name })) });
 				continue;
 			}
