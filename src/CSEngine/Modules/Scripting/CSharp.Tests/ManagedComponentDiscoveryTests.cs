@@ -90,6 +90,9 @@ namespace CSEngine.Scripting.Tests
 			Assert.True( readOnly.Exposed );
 			Assert.Null( readOnly.DisplayName );
 			Assert.False( readOnly.Writable );
+			Assert.Equal( new[] { "Idle", "Running" }, Assert.Single( entry.Members, member => member.Name == "Mode" ).EnumNames );
+			Assert.Equal( new[] { "Idle", "Running" }, Assert.Single( entry.Members, member => member.Name == "OptionalMode" ).EnumNames );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "HiddenMode" ).EnumNames );
 		}
 
 		[Fact]
@@ -236,6 +239,13 @@ namespace CSEngine.Scripting.Tests
 	{
 		[Expose]
 		public int Health;
+		public enum EMode { Running = 2, Idle = 0 }
+
+		[Expose]
+		public EMode Mode;
+		[Expose]
+		public EMode? OptionalMode { get; set; }
+		public EMode HiddenMode;
 
 		public int Hidden;
 

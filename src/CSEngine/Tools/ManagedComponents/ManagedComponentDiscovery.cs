@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 using System.Reflection;
+using System.Text.Json.Serialization;
 
 namespace CSEngine.Tools
 {
@@ -11,6 +12,8 @@ namespace CSEngine.Tools
 	{
 		public bool Exposed { get; init; }
 		public string? DisplayName { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public string[]? EnumNames { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
@@ -119,6 +122,7 @@ namespace CSEngine.Tools
 				{
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
+					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( field.FieldType ) : null,
 				} );
 			}
 			foreach ( PropertyInfo property in type.GetProperties( flags ) )
@@ -133,12 +137,31 @@ namespace CSEngine.Tools
 				{
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
+					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( property.PropertyType ) : null,
 				} );
 			}
 			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
 				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
 				.ThenBy( member => member.Kind, StringComparer.Ordinal )
 				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
+		}
+
+		private static string[]? ReadEnumNamesInternal( Type memberType )
+		{
+			// MetadataLoadContext types do not share runtime type identity.
+			Type type = memberType.IsConstructedGenericType
+				&& memberType.GetGenericTypeDefinition().FullName == "System.Nullable`1"
+				? memberType.GetGenericArguments()[ 0 ]
+				: memberType;
+			if ( !type.IsEnum )
+			{
+				return null;
+			}
+			return type.GetFields( BindingFlags.Public | BindingFlags.Static )
+				.Where( field => field.IsLiteral )
+				.Select( field => field.Name )
+				.OrderBy( name => name, StringComparer.Ordinal )
+				.ToArray();
 		}
 
 		// Inspector exposure is explicit; Writable only describes assignment eligibility.
