@@ -386,14 +386,14 @@ this._clipboard = new CSSceneClipboard(
 		}
 		if (row.CreateObject && text !== "{}") return "Create an empty object to use its constructor defaults.";
 		if (row.DictionaryScalar && !row.DictionaryEntry) return "Edit individual dictionary entries.";
-		const scalar = row.DictionaryEntry ? row.DictionaryScalar : row.Drop ? row.ListScalar : undefined;
+		const scalar = row.DictionaryEntry ? row.DictionaryScalar : row.Drop ? row.ListScalar : row.ManagedScalar;
 		if (scalar) {
 			const value = scalar === "string" ? text
 				: scalar === "boolean" ? (text === "true" || text === "false" ? text === "true" : undefined)
 				: text.trim() && Number.isFinite(Number(text)) ? Number(text) : undefined;
 			if (row.ManagedInt32 && (typeof value !== "number" || !Number.isInteger(value)
 				|| value < -2147483648 || value > 2147483647)) return `${row.Name} needs an Int32 value.`;
-			if (value === undefined) return `${row.Name} needs a ${scalar}.`;
+			if (value === undefined || (row.ManagedSingle && !Number.isFinite(Math.fround(Number(value))))) return `${row.Name} needs a ${scalar}.`;
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}
 		if (row.ScriptEnumChoices) {

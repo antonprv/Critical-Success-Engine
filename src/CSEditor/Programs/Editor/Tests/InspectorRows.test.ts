@@ -667,6 +667,13 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		expect(session.Edit(declared, "[]")).toContain("Create");
 		expect(session.Edit(declared, "{}")).toContain("set");
 		expect(props()[field]).toEqual({});
+		expect(session.Rows().find(row => row.Declared === declared + "/Enabled")).toMatchObject({ Kind: "choice", Editable: true });
+		expect(session.Edit(declared + "/Enabled", "invalid")).toContain("boolean");
+		expect(props()[field]).toEqual({});
+		expect(session.Edit(declared + "/Enabled", "true")).toContain("set");
+		expect(props()[field]).toEqual({ Enabled: true });
+		session.Undo();
+		expect(props()[field]).toEqual({});
 		session.Undo();
 		expect(props()[field]).toBe(original);
 		expect(Object.hasOwn(props(), field)).toBe(original === null);

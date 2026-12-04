@@ -37,6 +37,8 @@ export interface FInspectorRow {
 	DictionaryScalar?: TInspectorListScalar;
 	DictionaryEntry?: true;
 	ManagedInt32?: boolean;
+	ManagedScalar?: TInspectorListScalar;
+	ManagedSingle?: true;
 	Slider?: FManagedSliderBounds & { Type: string };
 	ScriptVectorAxis?: true;
 	DictionaryMutable?: boolean;
@@ -388,16 +390,23 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 		});
 		return;
 	}
-	for (const [key, item] of Object.entries(value)) {
+	const entries = Object.entries(value);
+	for (const member of objectMembers ?? []) {
+		if (IsDictionaryKey(member.Name) && !Object.hasOwn(value, member.Name) && !member.Collection) {
+			entries.push([member.Name, undefined]);
+		}
+	}
+	for (const [key, item] of entries) {
 		const declared = `${head}/${key}`;
 		const member = objectMembers?.find(candidate => candidate.Name === key);
 		const label = `${name}.${key}`;
-		if (editable && item === null && member?.ObjectMembers) {
+		if (editable && item == null && member?.ObjectMembers) {
 			rows.push({ ...FieldRow(label, declared, true, null), CreateObject: true });
-		} else if (member?.EnumNames && (item === null || typeof item === "string" || typeof item === "number")) {
+		} else if (member?.EnumNames && (item == null || typeof item === "string" || typeof item === "number")) {
 			rows.push({ ...FieldRow(label, declared, editable, item), Kind: "choice",
 				EnumNames: member.EnumNames,
-				Choices: member.EnumNames.map(name => ({ Value: name, Label: name })) });
+				Choices: [...(item == null ? [{ Value: "", Label: "Select value" }] : []),
+					...member.EnumNames.map(name => ({ Value: name, Label: name }))] });
 		} else if (item !== null && typeof item === "object") {
 			const dictionary = member?.Collection?.Kind === "dictionary" ? member.Collection : undefined;
 			const dictionaryScalar = ManagedCollectionScalar(dictionary);
@@ -420,7 +429,21 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 				&& (!int32 || (typeof entry === "number" && Number.isInteger(entry)
 					&& entry >= -2147483648 && entry <= 2147483647))));
 			Flatten(rows, label, declared, item, editable && valid, scalar, int32, member?.ObjectMembers);
-		} else rows.push(FieldRow(label, declared, editable, item as FInspectorJsonValue));
+		} else {
+			const row = FieldRow(label, declared, editable, item as FInspectorJsonValue);
+			if (member?.Type === "System.Boolean") {
+				row.Kind = "choice";
+				row.Choices = [{ Value: "", Label: "Select value" }, { Value: "true", Label: "True" }, { Value: "false", Label: "False" }];
+				row.ManagedScalar = "boolean";
+			} else if (member?.Type === "System.String") {
+				row.ManagedScalar = "string";
+			} else if (member?.Type === "System.Int32" || member?.Type === "System.Single" || member?.Type === "System.Double") {
+				row.ManagedScalar = "number";
+				row.ManagedInt32 = member.Type === "System.Int32";
+				if (member.Type === "System.Single") row.ManagedSingle = true;
+			}
+			rows.push(row);
+		}
 	}
 }
 
