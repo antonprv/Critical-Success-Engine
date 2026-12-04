@@ -18,6 +18,7 @@ const InspectorPane = defineComponent({
 	ui: { name: "Inspector pane", category: "Editor", size: [260, 360] },
 	props: {
 		rows: { type: String, default: "[]", ui: "Rows" },
+		liveFields: { type: String, default: "[]" },
 		catalog: { type: String, default: "[]", ui: "Catalog" },
 		models: { type: String, default: "[]" },
 		mapPreview: { type: String, default: "" },
@@ -150,6 +151,8 @@ const InspectorPane = defineComponent({
 				]);
 			}
 			const rows = JSON.parse(props.rows) as Row[];
+			const liveFields = new Map(JSON.parse(props.liveFields) as [string, string | number | boolean | null][]);
+			const liveRows = rows.filter(row => liveFields.has(row.Declared));
 			const catalog = JSON.parse(props.catalog) as FInspectorComponentChoice[];
 			const categories = new Map<string, FInspectorComponentChoice[]>();
 			const filter = query.value.trim().toLowerCase();
@@ -400,6 +403,13 @@ const InspectorPane = defineComponent({
 					? row.TransformAction === "add" ? "Добавить Transform" : "Удалить Transform"
 					: row.TransformAction === "add" ? "Add Transform" : "Remove Transform")),
 				...groups.map(renderGroup),
+				liveRows.length ? h("section", { key: "live-fields", class: "editor-inspector__group", "aria-label": "Play values" }, [
+					h("div", { class: "editor-inspector__heading" }, "Play values"),
+					...liveRows.map(row => h("div", { key: row.Declared, class: "editor-inspector__row" }, [
+						h("span", { title: row.Declared }, row.Name),
+						h("output", { "aria-label": row.Name }, String(liveFields.get(row.Declared))),
+					])),
+				]) : null,
 				h("div", {
 					class: "editor-inspector__add",
 					onKeydown: (event: KeyboardEvent) => {

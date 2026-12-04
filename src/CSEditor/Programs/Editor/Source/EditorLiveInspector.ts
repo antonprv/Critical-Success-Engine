@@ -9,6 +9,7 @@ export interface FLiveInspectorTarget {
 	localEntityId: string;
 	componentName: string;
 	field: string;
+	rowKey?: string;
 }
 
 export type FLiveInspectorValue = string | number | boolean | null;

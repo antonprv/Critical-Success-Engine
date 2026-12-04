@@ -19,6 +19,12 @@ export class CSEditorLivePoseScene {
 	public get ExpectedSceneId(): string | undefined { return this._scene?.Id; }
 	public get KnownMembershipRevision(): string { return this._membershipRevision; }
 
+	public InspectorAddress(text: string | undefined, localId: string | undefined): { sceneId: string; sourceIndex: number; localEntityId: string; } | null {
+		if (!this._scene || !localId || text === undefined || this.ReadSceneInternal(text)?.Id !== this._scene.Id) return null;
+		const sourceIndex = this._scene.Order.findIndex(entity => entity.LocalId === localId);
+		return sourceIndex < 0 ? null : { sceneId: this._scene.Id, sourceIndex, localEntityId: localId };
+	}
+
 	public Remember(text: string | undefined): void {
 		if (this._scene || text === undefined) return;
 		this._scene = this.ReadSceneInternal(text);

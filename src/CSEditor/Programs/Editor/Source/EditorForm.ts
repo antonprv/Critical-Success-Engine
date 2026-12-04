@@ -48,6 +48,8 @@ import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
+import { CSEditorLiveInspector, type FLiveInspectorRequest, type FLiveInspectorResult } from "./EditorLiveInspector";
+import type { FInspectorRow } from "../../../Modules/SceneEdit/Source/InspectorRows";
 import { CSContinuousProbeBake } from "./ContinuousProbeBake";
 import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
@@ -94,7 +96,7 @@ interface IEditorCodeSurface {
 }
 
 interface IEditorWidgetProps {
-	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | null): void;
+	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | FLiveInspectorRequest | null): void;
 	readonly Properties: Record<string, unknown>;
 }
 
@@ -116,6 +118,11 @@ export class CSEditorForm extends CSProgramForm {
 	private readonly _previewPause = new CSEditorPreviewPause();
 	private readonly _poseRequests = new CSEditorLivePoseRequests(() => this._previewRun.State === "open");
 	private readonly _liveScene = new CSEditorLivePoseScene();
+	private readonly _liveInspector = new CSEditorLiveInspector(
+		(request) => this.Widget<IEditorWidgetProps>("GameHost").SetProp("inspectorRequest", request),
+		(fields) => this.Widget<IEditorWidgetProps>("InspectorPane").SetProp("liveFields",
+			JSON.stringify(fields.map(({ request, value }) => [request.rowKey, value]))),
+	);
 	private _liveOverlay = false;
 	private readonly _projectPreview = new CSEditorProjectPreview();
 	private readonly _compileStatus = new CSEditorCompileStatus(
@@ -224,9 +231,12 @@ export class CSEditorForm extends CSProgramForm {
 			this.SyncPlayInternal();
 			this._liveScene.Remember(this._sceneDocuments.Current?.Text);
 			this.RequestLivePosesInternal(true);
+			this.UpdateLiveInspectorInternal(this._session.Rows());
+			this._liveInspector.Start();
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPauseInternal(result as { id: number; ok: boolean }));
 		this.On("GameHost", "previewPoses", (result) => this.FinishLivePosesInternal(result as { id: number; snapshot: unknown }));
+		this.On("GameHost", "previewInspector", (result) => this._liveInspector.Receive(result as FLiveInspectorResult));
 		this.On("BtnStop", "click", () => this.Stop());
 		this.On("BtnMove", "click", () => this.SetTool("move"));
 		this.On("BtnSelect", "click", () => this.SetTool("select"));
@@ -501,6 +511,7 @@ export class CSEditorForm extends CSProgramForm {
 		this.InvalidateTextOpensInternal();
 		this._previewRun.Stop();
 		this._poseRequests.Reset();
+		this._liveInspector.Stop();
 		this._lightingPreferenceRevision++;
 		this._bakeRevision = null;
 		this._continuousBake.Reset();
@@ -781,6 +792,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	private ClearLiveSceneInternal(): void {
+		this._liveInspector.Stop();
 		this._poseRequests.Reset();
 		this._liveScene.Reset();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("poseRequest", null);
@@ -1746,11 +1758,18 @@ export class CSEditorForm extends CSProgramForm {
 		pane.SetProp("mapPreview", "");
 		pane.SetProp("notice", notice);
 		for (const [key, value] of Object.entries(inspector)) pane.SetProp(key, value);
+		if (this._previewRun.State === "open") this.UpdateLiveInspectorInternal(JSON.parse(inspector.rows) as FInspectorRow[]);
 		pane.SetProp("models", JSON.stringify(this._content.filter((path) => /\.gltf$/i.test(path))));
 		const browser = this.Widget<IEditorWidgetProps>("BrowserList");
 		browser.SetProp("content", JSON.stringify(this._content));
 		browser.SetProp("source", JSON.stringify(this._source));
 		browser.SetProp("colors", JSON.stringify(this._folders.Rows()));
+	}
+
+	private UpdateLiveInspectorInternal(rows: readonly FInspectorRow[]): void {
+		const address = this._liveScene.InspectorAddress(this._sceneDocuments.Current?.Text, this._session.Address()?.LocalId);
+		this._liveInspector.Select(address ? rows.flatMap(row => row.LiveField
+			? [{ ...address, ...row.LiveField, rowKey: row.Declared }] : []) : []);
 	}
 
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */

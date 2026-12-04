@@ -18,6 +18,7 @@ export interface FInspectorRow {
 	Declared: string;
 	Editable: boolean;
 	Text: string;
+	LiveField?: { componentName: string; field: string; };
 	Choices?: { Value: string; Label: string }[];
 	/** Explicit map Transform presence action on the identity row. */
 	TransformAction?: "add" | "remove";
@@ -207,7 +208,9 @@ export function BuildInspectorRows(
 				Flatten(rows, field.Name, head, value, field.Editable);
 				continue;
 			}
-			rows.push(FieldRow(field.Name, head, field.Editable, value));
+			const row = FieldRow(field.Name, head, field.Editable, value);
+			if (language === "ts") row.LiveField = { componentName: known?.Name ?? className, field: field.Declared };
+			rows.push(row);
 		}
 	}
 	return rows;
