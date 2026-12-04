@@ -31,6 +31,7 @@ export function ProjectScriptTypeBodies(
 			...(entry.ScriptAliases?.length ? { ScriptAliases: [...entry.ScriptAliases] } : {}),
 			...(entry.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
+			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.RenderOwnership ? { RenderOwnership: entry.RenderOwnership } : {}),
 		};
 	} );

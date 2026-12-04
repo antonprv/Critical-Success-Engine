@@ -58,6 +58,8 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 				|| new Set(entry.ScriptAliases).size !== entry.ScriptAliases.length)
 			|| entry.bRequiresTransform !== undefined && entry.bRequiresTransform !== false
 			|| entry.bOwnsPhysicsBody !== undefined && entry.bOwnsPhysicsBody !== true
+			|| entry.bAuthoredCollisionBody !== undefined
+				&& (entry.bAuthoredCollisionBody !== true || entry.bOwnsPhysicsBody !== true)
 			|| entry.RenderOwnership !== undefined && entry.RenderOwnership !== "Mesh Renderer" && entry.RenderOwnership !== "Material") return Invalid();
 		names.add(entry.Name);
 		entries.push({
@@ -67,6 +69,7 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.ScriptAliases !== undefined ? { ScriptAliases: [...entry.ScriptAliases] } : {}),
 			...(entry.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
+			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});
 	}

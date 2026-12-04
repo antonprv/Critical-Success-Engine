@@ -32,7 +32,7 @@ export class CSSceneComponentEdits {
 		const entity = this._selected();
 		const component = entity?.Components.find((entry) => entry.Type === type);
 		if (!entity || !component) return "That field is not on this entity.";
-		if (entity.bMapEntity && IsCollisionBody(component)) {
+		if (entity.bMapEntity && IsCollisionBody(component, this._renderSources)) {
 			if (field === "CollisionMode" && value !== "Simple" && value !== "Convex") return "Choose Simple or Convex.";
 			if (field === "ShowCollision" && typeof value !== "boolean") return "Show collision is on or off.";
 			if (field === "CollisionShape" && value !== "" && !IsMapModelPath(value) && !ResolveMapMesh(value, "")) return "Choose a preset or a .gltf model in Content.";

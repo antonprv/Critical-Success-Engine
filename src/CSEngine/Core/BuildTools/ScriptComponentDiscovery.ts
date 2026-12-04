@@ -14,6 +14,7 @@ export interface FScriptComponentDeclaration {
 	ScriptAliases?: string[];
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
+	bAuthoredCollisionBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 
@@ -368,6 +369,12 @@ export function DiscoverScriptComponents(
 				"CMeshRenderer",
 				Canonical,
 			);
+			const authoredCollisionBody = ownsPhysicsBody && HasAncestor(
+				componentType,
+				PhysicsBodyFile,
+				"CAuthoredPhysicsBody",
+				Canonical,
+			);
 			const ownsMaterial = HasAncestor(
 				componentType,
 				MaterialFile,
@@ -387,6 +394,9 @@ export function DiscoverScriptComponents(
 					: {} ),
 				...( ownsPhysicsBody
 					? { bOwnsPhysicsBody: true as const }
+					: {} ),
+				...( authoredCollisionBody
+					? { bAuthoredCollisionBody: true as const }
 					: {} ),
 				...( ownsMeshRenderer
 					? { RenderOwnership: "Mesh Renderer" as const }

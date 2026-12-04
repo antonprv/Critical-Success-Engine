@@ -15,6 +15,7 @@ export interface FScriptCatalogEntry {
 	ScriptAliases?: string[];
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
+	bAuthoredCollisionBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 

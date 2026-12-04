@@ -62,6 +62,7 @@ export function MatchesComponentKind(component: FTextComponent, kind: FSceneComp
 
 /** Exact authoring metadata indexed by serialized TypeScript keys; null is ambiguous. */
 export type TRenderComponentSources = ReadonlyMap<string, (Pick<FSceneComponentKind, "Language" | "RenderOwnership"> & {
+	bAuthoredCollisionBody?: true;
 	bCompilerComponent?: true;
 	Selectable?: boolean;
 	UnavailableModule?: string;

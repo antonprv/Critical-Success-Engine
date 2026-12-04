@@ -5,9 +5,15 @@ import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/En
 import type { FTextComponent, FTextEntity } from "./SceneText";
 import { RenderOwnershipOf, type TRenderComponentSources } from "./Components";
 
-export function IsCollisionBody(component: FTextComponent): boolean {
+export function IsCollisionBody(component: FTextComponent, sources?: TRenderComponentSources): boolean {
+	if (component.Kind !== "comp") return false;
+	const source = sources?.get(component.Type);
+	if (source === null || source?.Language === "csharp") return false;
+	if (source?.bCompilerComponent) {
+		return source.Selectable !== false && !source.UnavailableModule && source.bAuthoredCollisionBody === true;
+	}
 	const name = DefaultComponentDisplayName(component.Type);
-	return component.Kind === "comp" && (name === "Static Body" || name === "Kinematic Body");
+	return name === "Static Body" || name === "Kinematic Body";
 }
 
 export function CollisionRenderers(entity: FTextEntity, sources?: TRenderComponentSources): FTextComponent[] {
@@ -21,7 +27,7 @@ export function CollisionRemovalConflict(entity: FTextEntity, component: FTextCo
 	if (!before.includes(component)) return undefined;
 	const after = before.filter(renderer => renderer !== component);
 	for (const body of entity.Components) {
-		if (!IsCollisionBody(body) || body.Props.CollisionMode !== "Convex") continue;
+		if (!IsCollisionBody(body, sources) || body.Props.CollisionMode !== "Convex") continue;
 		const index = body.Props.CollisionRenderer;
 		const previous = before[typeof index === "number" ? index : before.length - 1];
 		const next = after[typeof index === "number" ? index : after.length - 1];

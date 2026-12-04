@@ -72,7 +72,7 @@ function PhysicsShape(value: unknown, basis: number): FViewportShape | undefined
 }
 
 function CollisionOverlay(entity: FTextEntity, basis: number, sources?: TRenderComponentSources): FViewportShape | undefined {
-	const body = entity.Components.find(IsCollisionBody);
+	const body = entity.Components.find(component => IsCollisionBody(component, sources));
 	if (!body || body.Props.ShowCollision !== true) return undefined;
 	if (body.Props.CollisionMode === "Convex") {
 		const renderers = CollisionRenderers(entity, sources);

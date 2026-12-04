@@ -47,6 +47,7 @@ export interface FInspectorSource {
 	Subsystem?: EComponentSubsystem;
 	bRequiresTransform?: false;
 	bOwnsPhysicsBody?: true;
+	bAuthoredCollisionBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	Members?: readonly FManagedComponentMember[];
 }
@@ -131,7 +132,8 @@ export function BuildInspectorRows(
 		// Do not expose editable fields from an arbitrary declaration or fallback.
 		if (candidate === null || (known?.Language === "ts" && known.bCompilerComponent
 			&& (known.Selectable === false || known.UnavailableModule))) continue;
-		if (entity.bMapEntity && IsCollisionBody(component)) {
+		let specialFields: readonly string[] = [];
+		if (entity.bMapEntity && IsCollisionBody(component, types)) {
 			const convex = component.Props.CollisionMode === "Convex";
 			rows.push({
 				Name: "Collision mode", Declared: component.Type + ".CollisionMode",
@@ -162,10 +164,10 @@ export function BuildInspectorRows(
 					Editable: true, Text: String(component.Props.CollisionShape ?? ""), Kind: "collision-shape",
 				});
 			}
-			continue;
+			if (!known?.bCompilerComponent) continue;
+			specialFields = ["CollisionMode", "CollisionRenderer", "CollisionShape", "ShowCollision"];
 		}
 		const renderOwner = RenderOwnershipOf(component, types);
-		let specialFields: readonly string[] = [];
 		if (entity.bMapEntity && renderOwner === "Mesh Renderer") {
 			rows.push(
 				{ Name: "Preset", Declared: component.Type + ".Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },
