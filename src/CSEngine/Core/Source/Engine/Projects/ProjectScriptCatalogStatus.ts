@@ -54,7 +54,43 @@ type FManagedCollectionScalar = boolean | string | number;
 export type FManagedCollectionDefault = FManagedCollectionScalar[]
 	| Record<string, FManagedCollectionScalar>;
 
+export interface FManagedObjectMember {
+	Name: string;
+	Type: string;
+	EnumNames?: string[];
+	Collection?: FManagedCollectionShape;
+	ObjectMembers?: FManagedObjectMember[];
+}
+
+export function IsManagedObjectMembers( value: unknown, depth = 0 ): value is FManagedObjectMember[] {
+	if ( depth >= 4 || !Array.isArray( value ) || value.length === 0 || value.length > 64 ) {
+		return false;
+	}
+	const names = new Set<string>();
+	for ( const member of value ) {
+		if ( !member || typeof member !== "object"
+			|| typeof member.Name !== "string" || !member.Name || member.Name.length > 512
+			|| names.has( member.Name )
+			|| typeof member.Type !== "string" || !member.Type || member.Type.length > 1024
+			|| Object.keys( member ).some( key => !["Name", "Type", "EnumNames", "Collection", "ObjectMembers"].includes( key ) ) ) {
+			return false;
+		}
+		const shapes = [member.EnumNames, member.Collection, member.ObjectMembers]
+			.filter( shape => shape !== undefined );
+		if ( shapes.length > 1
+			|| ( member.EnumNames !== undefined && !IsManagedEnumNames( member.EnumNames ) )
+			|| ( member.Collection !== undefined && !IsManagedCollectionShape( member.Collection, member.Type ) )
+			|| ( member.ObjectMembers !== undefined && !IsManagedObjectMembers( member.ObjectMembers, depth + 1 ) )
+			|| ( shapes.length === 0 && !["System.Boolean", "System.String", "System.Int32", "System.Single", "System.Double"].includes( member.Type ) ) ) {
+			return false;
+		}
+		names.add( member.Name );
+	}
+	return true;
+}
+
 export interface FManagedComponentMember {
+	ObjectMembers?: FManagedObjectMember[];
 	Name: string;
 	DeclaringType: string;
 	Type: string;

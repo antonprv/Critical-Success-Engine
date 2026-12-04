@@ -15,7 +15,7 @@ import type {
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 import {
 	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
-	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames,
+	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames, IsManagedObjectMembers,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
@@ -156,6 +156,10 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 				"managed component member display name requires exposure",
 			);
 		}
+		const objectMembers = member.ObjectMembers;
+		if ( objectMembers !== undefined && ( !exposed || !IsManagedObjectMembers( objectMembers ) ) ) {
+			throw new Error( "managed component object members are invalid" );
+		}
 		const enumNames = member.EnumNames;
 
 		if ( enumNames !== undefined
@@ -202,6 +206,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			Writable: member.Writable,
 			Exposed: exposed,
 			DisplayName: displayName,
+			...( objectMembers === undefined ? {} : { ObjectMembers: objectMembers } ),
 			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
 			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
 			...( collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault } ),

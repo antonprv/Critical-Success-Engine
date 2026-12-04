@@ -207,6 +207,12 @@ it( "preserves only matching, exposed managed collection shapes", () => {
 		Object.assign( member, { DisplayHint: "Unknown" } );
 		expect( read() ).not.toHaveProperty( "DisplayHint" );
 		Reflect.deleteProperty( member, "DisplayHint" );
+		const objectMembers = [{ Name: "Value", Type: "System.Double" }];
+		Object.assign( member, { ObjectMembers: objectMembers } );
+		expect( read() ).toHaveProperty( "ObjectMembers", objectMembers );
+		Object.assign( member, { ObjectMembers: [...objectMembers, ...objectMembers] } );
+		expect( read ).toThrow( /object members/i );
+		Reflect.deleteProperty( member, "ObjectMembers" );
 		Object.assign( member, { Type: "System.Int32", Slider: { Minimum: 0, Maximum: 10, Default: -3 } } );
 		expect( read() ).toHaveProperty( "Slider", { Minimum: 0, Maximum: 10, Default: -3 } );
 		Object.assign( member, { Slider: { Minimum: 0, Maximum: 10, Default: 0.5 } } );
