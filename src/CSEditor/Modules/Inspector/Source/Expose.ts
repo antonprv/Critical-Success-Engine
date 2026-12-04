@@ -7,6 +7,7 @@ export interface FInspectorFieldContract {
 	Declared: string;
 	Editable: boolean;
 	SourceDefault?: string | number | boolean | null;
+	ExposeAlias?: string;
 }
 
 export interface FInspectorContractProblem {
@@ -93,6 +94,7 @@ function Scan(source: string, read: (line: string) => FInspectorScanMark): FInsp
 			&& expose;
 		if (keep) fields.push({
 			Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
+			...(alias ? { ExposeAlias: alias } : {}),
 			...(mark.SourceDefault !== undefined ? { SourceDefault: mark.SourceDefault } : {}),
 		});
 		expose = false;

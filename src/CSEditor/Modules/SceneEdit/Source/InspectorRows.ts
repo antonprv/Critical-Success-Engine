@@ -34,6 +34,7 @@ export interface FInspectorRow {
 }
 
 export interface FInspectorSource {
+	Name?: string;
 	Language: "ts" | "csharp";
 	Text: string;
 	DisplayName?: string;

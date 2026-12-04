@@ -8,6 +8,72 @@ import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session"
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
+it("keeps authored data on an exact ExposeAs rename and writes the new key", () => {
+	const map = JSON.stringify({
+		version: 1, id: "rename", name: "Rename", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "LegacyProbe", props: { oldName: "authored", untouched: 3 } },
+		] }, { localEntityId: "existing", name: "Existing", components: [
+			{ type: "LegacyProbe", props: { oldName: "old", newName: "existing" } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(map);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	const source = (name: string) => ({
+		Name: "CProbe", Language: "ts" as const, bCompilerComponent: true as const,
+		ScriptAliases: ["LegacyProbe"],
+		Text: `class CProbe {\n//@ExposeAs("Stable name") public ${name} = "default";\n}`,
+	});
+	session.SetTypes([source("oldName")]);
+	expect(session.Edit("LegacyProbe.oldName", "edited")).toContain("set to");
+	session.SetTypes([source("newName")]);
+	expect(session.Undo()).toContain("undone");
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: "LegacyProbe.newName", Text: "authored",
+	}));
+	const saved = PatchMapSceneSource(map, session.Scene.Entities);
+	if ("Error" in saved) throw new Error(saved.Error);
+	expect(JSON.parse(saved.Text).entities[0].components[0]).toEqual({
+		type: "LegacyProbe", props: { newName: "authored", untouched: 3 },
+	});
+	expect(JSON.parse(saved.Text).entities[1].components[0].props).toEqual({
+		oldName: "old", newName: "existing",
+	});
+	expect(session.Redo()).toContain("redone");
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: "LegacyProbe.newName", Text: "edited",
+	}));
+	session.SetTypes([]);
+	session.SetTypes([source("unprovenName")]);
+	expect(session.Scene.Entities[0]!.Components[0]!.Props).toEqual({ newName: "edited", untouched: 3 });
+});
+
+it.each(["component", "entity"])("restores a removed %s using the current ExposeAs field key", (target) => {
+	const map = JSON.stringify({
+		version: 1, id: "removed", name: "Removed", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { oldName: "authored" } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(map);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	const source = (name: string) => ({
+		Name: "CProbe", Language: "ts" as const, bCompilerComponent: true as const,
+		Text: `class CProbe {\n//@ExposeAs("Stable name") public ${name} = "default";\n}`,
+	});
+	session.SetTypes([source("oldName")]);
+	if (target === "component") expect(session.Remove("CProbe")).toContain("removed");
+	else {
+		session.Delete();
+		expect(session.Scene.Entities).toHaveLength(0);
+	}
+	session.SetTypes([source("newName")]);
+	expect(session.Undo()).toContain("undone");
+	expect(session.Scene.Entities[0]!.Components[0]!.Props).toEqual({ newName: "authored" });
+});
+
 it("shows literal TS defaults without replacing authored values or running expressions", () => {
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "defaults", name: "Defaults", description: "",

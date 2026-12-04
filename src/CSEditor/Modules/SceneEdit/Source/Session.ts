@@ -18,6 +18,7 @@ import { DefaultComponentPresentation } from "../../../../CSEngine/Core/Source/E
 import { ApplyHistoryStep, CSSceneHistory, type FSceneHistoryStep } from "./SceneHistory";
 import { CSSceneEntityEdits } from "./SceneEntityEdits";
 import { CollisionRemovalConflict } from "./CollisionAuthoring";
+import { FieldsFromTypeScript, type FInspectorJsonValue } from "../../Inspector/Source/Expose";
 /** The fixture project the shell edits until a real .cseproject is opened. */
 export const SampleSceneText = [
 	`Ent("Lamp", [Comp("MeshRenderer", {"Power":1,"Color":{"r":1,"g":0},"Tags":["lamp"]}), CSharp("Game.Lamp", {"Power":2})], { position: [0, 1, 0] })`,
@@ -100,6 +101,7 @@ this._clipboard = new CSSceneClipboard(
 
 	/** Class texts used instead of the fixture sources when the project has that class. */
 	public SetTypes(entries: readonly (FInspectorSource & { Name: string; Selectable?: boolean; UnavailableModule?: string; })[]): void {
+		const previousTypes = new Map(this._inspectorTypes.ts);
 		this._types.clear();
 		this._inspectorTypes.ts.clear();
 		this._inspectorTypes.csharp.clear();
@@ -206,6 +208,58 @@ this._clipboard = new CSSceneClipboard(
 				if (entry.Selectable === false || entry.UnavailableModule || entry.bRequiresTransform !== false) continue;
 				if (this.Catalog.some(kind => kind.Language === "ts" && kind.Name === entry.Name && kind.bRequiresTransform === false)) {
 					this._nonSpatialMapKeys.add(key);
+				}
+			}
+		}
+		this.MigrateExposedFieldsInternal(previousTypes);
+	}
+
+	private MigrateExposedFieldsInternal(previousTypes: ReadonlyMap<string, FInspectorSource | null>): void {
+		const history = this._history.Snapshot();
+		const steps = [...history.Undo, ...history.Redo];
+		const entities = [...this.Scene.Entities];
+		for (const step of steps) {
+			if (step.Kind === "delete" || step.Kind === "spawn") entities.push(step.Entity);
+			if (step.Kind === "add" || step.Kind === "remove") {
+				const entity = this.Scene.Entities.find(candidate => candidate.Name === step.Name);
+				if (entity && !entity.Components.includes(step.Component)) {
+					entities.push({ ...entity, Components: [...entity.Components, step.Component] });
+				}
+			}
+		}
+		for (const entity of entities) {
+			for (const component of entity.Components) {
+				if (component.Kind !== "comp" || HasAmbiguousComponentAddress(entity, component.Type)) continue;
+				const previous = previousTypes.get(component.Type);
+				const current = this._inspectorTypes.ts.get(component.Type);
+				if (!previous?.bCompilerComponent || !current?.bCompilerComponent
+					|| !previous.Name || previous.Name !== current.Name || previous.Text === current.Text
+					|| previous.Selectable === false || current.Selectable === false
+					|| previous.UnavailableModule || current.UnavailableModule) continue;
+				const before = FieldsFromTypeScript(previous.Text).Fields;
+				const after = FieldsFromTypeScript(current.Text).Fields;
+				for (const field of after) {
+					const alias = field.ExposeAlias;
+					if (!alias || after.filter(candidate => candidate.ExposeAlias === alias).length !== 1) continue;
+					const matches = before.filter(candidate => candidate.ExposeAlias === alias);
+					if (matches.length !== 1) continue;
+					const oldName = matches[0]!.Declared;
+					if (after.some(candidate => candidate.Declared === oldName)
+						|| before.some(candidate => candidate.Declared === field.Declared)
+						|| !Object.hasOwn(component.Props, oldName) || Object.hasOwn(component.Props, field.Declared)) continue;
+					Object.defineProperty(component.Props, field.Declared, {
+						value: component.Props[oldName], enumerable: true, configurable: true, writable: true,
+					});
+					delete component.Props[oldName];
+					for (const step of steps) {
+						if (step.Kind !== "field" || step.Name !== entity.Name || step.Type !== component.Type) continue;
+						step.Before = RenameHistoryField(step.Before, oldName, field.Declared);
+						step.After = RenameHistoryField(step.After, oldName, field.Declared);
+						const address = component.Type + "." + oldName;
+						if (step.Declared === address || step.Declared.startsWith(address + "/")) {
+							step.Declared = component.Type + "." + field.Declared + step.Declared.slice(address.length);
+						}
+					}
 				}
 			}
 		}
@@ -516,6 +570,15 @@ this._clipboard = new CSSceneClipboard(
 		const name = this.Rows().find((row) => row.Declared === step.Declared)?.Name ?? step.Declared;
 		return `${name} ${done}`;
 	}
+}
+
+function RenameHistoryField(
+	props: Record<string, FInspectorJsonValue>, before: string, after: string,
+): Record<string, FInspectorJsonValue> {
+	if (!Object.hasOwn(props, before) || Object.hasOwn(props, after)) return props;
+	const migrated = { ...props, [after]: props[before]! };
+	delete migrated[before];
+	return migrated;
 }
 
 /** @deprecated Use CSSceneEditorSession. */
