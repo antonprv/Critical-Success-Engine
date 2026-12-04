@@ -592,10 +592,19 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	}]);
 	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Defaults/0")).toMatchObject({
-		Text: "17", Editable: false,
+		Text: "17", Editable: true,
 	});
 	expect(session.Rows().some(row => row.Declared === "Game.Probe.Flags/0")).toBe(false);
 	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.Edit("Game.Probe.Defaults/0", "1.5")).toContain("Int32");
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.Edit("Game.Probe.Defaults/0", "23")).toContain("set");
+	expect(props().Defaults).toEqual([23]);
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.Append("Game.Probe.Defaults")).toContain("extended");
+	expect(props().Defaults).toEqual([17, 17]);
+	expect(session.Undo()).toContain("undone");
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },

@@ -51,13 +51,17 @@ export class CSSceneComponentEdits {
 			&& (!Array.isArray(value) || value.length !== 3 || !value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 1))) {
 			return "Choose a valid material color.";
 		}
-		if (rest.length > 0) {
-			const root = component.Props[field];
-			if (root === null || typeof root !== "object") return "That field is not on this entity.";
-		}
+		const source = rest.length === 1 ? this.CopySourceCollectionInternal(component, field, head) : undefined;
+		const root = source ?? component.Props[field];
+		if (rest.length > 0 && (root === null || typeof root !== "object"
+			|| (source && !Object.hasOwn(source, rest[0]!)))) return "That field is not on this entity.";
+		if (source && !Array.isArray(source) && !IsDictionaryKey(rest[0]!)) return "Invalid dictionary key.";
 		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (rest.length === 0) component.Props[field] = value;
-		else WriteAt(component.Props[field] as object, rest, value);
+		else {
+			WriteAt(root as object, rest, value);
+			if (source) component.Props[field] = source;
+		}
 		const after = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (JSON.stringify(before) !== JSON.stringify(after)) {
 			this._history.Record({ Kind: "field", Name: entity.Name, Type: type, Declared: declared, Before: before, After: after });
@@ -87,6 +91,7 @@ export class CSSceneComponentEdits {
 		if (typeof found === "string") return found;
 		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, FInspectorJsonValue>;
 		found.List.splice(found.Index, 1);
+		if (found.CreateField !== undefined) found.Component.Props[found.CreateField] = found.List;
 		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} removed`;
 	}
@@ -99,8 +104,9 @@ export class CSSceneComponentEdits {
 		const type = declared.slice(0, dot);
 		const field = declared.slice(dot + 1);
 		const component = this._selected()?.Components.find(entry => entry.Type === type);
-		const create = add && row.SourceEmptyDictionary && component && !Object.hasOwn(component.Props, field);
-		const dictionary = create ? {} : component?.Props[field];
+		const source = component && this.CopySourceCollectionInternal(component, field, declared);
+		const empty = add && row.SourceEmptyDictionary && component && !Object.hasOwn(component.Props, field);
+		const dictionary = source ?? (empty ? {} : component?.Props[field]);
 		if (!component || !dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)) {
 			return "That dictionary is not on this entity.";
 		}
@@ -110,7 +116,7 @@ export class CSSceneComponentEdits {
 		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
 		if (add) dictionary[key] = row.DictionaryScalar === "number" ? 0 : row.DictionaryScalar === "boolean" ? false : "";
 		else delete dictionary[key];
-		if (create) component.Props[field] = dictionary;
+		if (source || empty) component.Props[field] = dictionary;
 		this.RememberInternal(component, type, declared, before);
 		return add ? "Dictionary entry added." : "Dictionary entry removed.";
 	}
@@ -125,6 +131,7 @@ export class CSSceneComponentEdits {
 		const current = found.List[found.Index]!;
 		found.List[found.Index] = found.List[destination]!;
 		found.List[destination] = current;
+		if (found.CreateField !== undefined) found.Component.Props[found.CreateField] = found.List;
 		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} moved`;
 	}
@@ -159,7 +166,8 @@ export class CSSceneComponentEdits {
 			return { Name: row.Name, Type: type, Component: component, List: [], Index: -1,
 				ListScalar: row.ListScalar, CreateField: field };
 		}
-		let cursor: unknown = component.Props[field];
+		const source = fieldPath.length === 1 ? this.CopySourceCollectionInternal(component, field, head) : undefined;
+		let cursor: unknown = source ?? component.Props[field];
 		for (let step = 1; step < fieldPath.length; step++) {
 			if (cursor === null || typeof cursor !== "object") return "That list is not on this entity.";
 			const key = fieldPath[step]!;
@@ -168,7 +176,15 @@ export class CSSceneComponentEdits {
 		if (!Array.isArray(cursor)) return "That list is not on this entity.";
 		const index = item ? Number(indexText) : -1;
 		if (item && (index < 0 || index >= cursor.length)) return "That list is not on this entity.";
-		return { Name: row.Name, Type: type, Component: component, List: cursor as FInspectorJsonValue[], Index: index, ListScalar: row.ListScalar };
+		return { Name: row.Name, Type: type, Component: component, List: cursor as FInspectorJsonValue[], Index: index,
+			ListScalar: row.ListScalar, ...(source ? { CreateField: field } : {}) };
+	}
+
+	private CopySourceCollectionInternal(component: FTextComponent, field: string, declared: string): FInspectorRow["SourceCollection"] {
+		if (Object.hasOwn(component.Props, field)) return undefined;
+		const value = this._rows().find(row => row.Declared === declared)?.SourceCollection;
+		if (value) return Array.isArray(value) ? [...value] : { ...value };
+		return undefined;
 	}
 
 	/** Records a list mutation after it succeeds. */

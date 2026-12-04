@@ -39,6 +39,7 @@ export interface FInspectorRow {
 	DictionaryMutable?: boolean;
 	SourceEmptyDictionary?: true;
 	SourceEmptyList?: true;
+	SourceCollection?: FInspectorJsonValue[] | Record<string, FInspectorJsonValue>;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
 	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
@@ -203,6 +204,7 @@ export function BuildInspectorRows(
 					Editable: member.Writable,
 					EnumNames: member.EnumNames,
 					SourceDefault: member.EnumDefault ?? member.CollectionDefault,
+					SourceCollection: member.CollectionDefault,
 					Collection: member.Collection,
 					Kind: member.Kind,
 				} ) ),
@@ -239,7 +241,9 @@ export function BuildInspectorRows(
 			const listScalar = collection?.Kind === "list" ? managedScalar
 				: "ListScalar" in field ? field.ListScalar : undefined;
 			const defaultValue = "SourceDefault" in field ? field.SourceDefault : undefined;
-			const editable = field.Editable && !(collection && !authored && defaultValue !== undefined);
+			const editable = field.Editable;
+			const sourceCollection = !authored && collection && "SourceCollection" in field
+				? field.SourceCollection : undefined;
 			const sourceEmptyDictionary = !authored && "SourceEmptyDictionary" in field && field.SourceEmptyDictionary;
 			const value = authored
 				? component.Props[field.Declared]
@@ -258,6 +262,7 @@ export function BuildInspectorRows(
 				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: editable,
 					Text: String(Object.keys(value).length), DictionaryScalar: dictionaryScalar,
 					...(sourceEmptyDictionary ? { SourceEmptyDictionary: true as const } : {}),
+					...(sourceCollection ? { SourceCollection: sourceCollection } : {}),
 					...(liveField ? { LiveField: liveField } : {}),
 				});
 				for (const [key, item] of Object.entries(value)) {
@@ -275,6 +280,7 @@ export function BuildInspectorRows(
 				}
 				const first = rows.length;
 				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32);
+				if (sourceCollection && rows.length > first) rows[first]!.SourceCollection = sourceCollection;
 				if (editable && !authored && listScalar && Array.isArray(value) && !value.length) {
 					rows[first]!.SourceEmptyList = true;
 				}
