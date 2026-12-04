@@ -266,6 +266,8 @@ const InspectorPane = defineComponent({
 						? h("span", { class: "editor-inspector__actions" }, [
 						h("input", {
 							class: "win-textbox",
+								type: row.Kind === "number" ? "number" : undefined,
+								step: row.Kind === "number" ? "any" : undefined,
 								"aria-label": shortAxis ? row.Name : undefined,
 								value: transformDraft.value[row.Declared] ?? row.Text,
 								onInput: transform ? (event: Event) => {

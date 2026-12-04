@@ -42,7 +42,7 @@ export interface FInspectorRow {
 	SourceCollection?: FInspectorJsonValue[] | Record<string, FInspectorJsonValue>;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
-	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
+	Kind?: "bool" | "number" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
 }
 
 export interface FInspectorSource {
@@ -206,6 +206,7 @@ export function BuildInspectorRows(
 					SourceDefault: member.EnumDefault ?? member.CollectionDefault,
 					SourceCollection: member.CollectionDefault,
 					Collection: member.Collection,
+					ManagedType: member.Type,
 					Kind: member.Kind,
 				} ) ),
 			}
@@ -235,6 +236,20 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
+			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
+			if (managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
+				const axes = managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
+				const value = authored ? component.Props[field.Declared] : undefined;
+				const entries = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
+				for (const axis of axes) {
+					const matches = entries.filter(([key]) => key.toUpperCase() === axis);
+					const [key, number] = matches[0] ?? [axis, undefined];
+					const valid = matches.length === 1 && typeof number === "number" && Number.isFinite(Math.fround(number));
+					rows.push({ Name: `${field.Name} ${axis}`, Declared: `${head}/${key}`, Kind: "number",
+						Editable: field.Editable && valid, Text: valid ? String(number) : "" });
+				}
+				continue;
+			}
 			const managedScalar = collection?.ElementType === "System.String" ? "string"
 				: collection?.ElementType === "System.Boolean" ? "boolean" : collection ? "number" : undefined;
 			const managedInt32 = collection?.ElementType === "System.Int32";

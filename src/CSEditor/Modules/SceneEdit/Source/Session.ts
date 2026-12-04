@@ -372,6 +372,11 @@ this._clipboard = new CSSceneClipboard(
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		if (declared === "Entity.Name") return this.Rename(text);
+		if (row.Kind === "number") {
+			const value = Number(text);
+			if (!text.trim() || !Number.isFinite(Math.fround(value))) return `${row.Name} needs a finite Single value.`;
+			return this._components.Edit(declared, text, row.Name, false, value);
+		}
 		if (row.DictionaryScalar && !row.DictionaryEntry) return "Edit individual dictionary entries.";
 		const scalar = row.DictionaryEntry ? row.DictionaryScalar : row.Drop ? row.ListScalar : undefined;
 		if (scalar) {

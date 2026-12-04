@@ -566,7 +566,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		version: 1, id: "managed-lists", name: "Managed lists", description: "",
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
 			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: {
-				Scores: {}, Flags: [], ReadOnly: ["kept"],
+				Scores: {}, Flags: [], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 },
 			} } },
 		] }],
 	});
@@ -582,6 +582,10 @@ it("authors managed collections with CLR-safe scalar values", () => {
 			{ Name: "Flags", DeclaringType: "Game.Probe", Type: "System.Boolean[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "list", ElementType: "System.Boolean" }, CollectionDefault: [true] },
+			{ Name: "Offset", DeclaringType: "Game.Probe", Type: "System.Numerics.Vector2",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null },
+			{ Name: "Direction", DeclaringType: "Game.Probe", Type: "System.Numerics.Vector3",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null },
 			{ Name: "Defaults", DeclaringType: "Game.Probe", Type: "System.Int32[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "list", ElementType: "System.Int32" }, CollectionDefault: [17, 19] },
@@ -594,6 +598,16 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		],
 	}]);
 	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "Game.Probe.Offset/x")).toMatchObject({
+		Name: "Offset X", Kind: "number", Text: "1",
+	});
+	expect(session.Rows().find(row => row.Declared === "Game.Probe.Direction/Z")).toMatchObject({
+		Kind: "number", Text: "", Editable: false,
+	});
+	expect(session.Edit("Game.Probe.Offset/x", "1e100")).toContain("finite");
+	expect(session.Edit("Game.Probe.Offset/x", "1.25e1")).toContain("set");
+	expect(props().Offset).toEqual({ x: 12.5, Y: 2 });
+	expect(session.Undo()).toContain("undone");
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Defaults/0")).toMatchObject({
 		Text: "17", Editable: true,
 	});
@@ -640,7 +654,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	]);
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");
-	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"] });
+	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 } });
 	for (const text of ["0.5", "2147483648", "-2147483649"]) {
 		expect(session.Edit("Game.Probe.Scores/level", text)).toContain("Int32");
 	}
@@ -653,6 +667,6 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	const reopened = ReadMapSceneSource(saved.Text);
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual({
-		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"],
+		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 },
 	});
 });
