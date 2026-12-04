@@ -52,3 +52,24 @@ it("requests only base types for Desktop catalogs and preserves the direct-brows
 	expect(EditorTypeLibraryUrl(null, host)).toBe("/cse-types.json");
 	expect(EditorTypeLibraryUrl()).toBe("/cse-types.json");
 });
+
+it("keeps managed metadata unavailable when its module is disabled and no source hint exists", () => {
+	const fullName = "Game.Scripts.CManaged";
+	const managed = [{
+		Name: "CManaged", FullName: fullName, DisplayName: null,
+		ScriptAliases: ["CManaged"], Members: [], SourceLocations: [],
+	}];
+	const [type] = ProjectScriptTypeBodies([], managed, ["Engine"]);
+	expect(type).toMatchObject({
+		Name: fullName, MapKey: fullName, DisplayName: "CManaged",
+		Language: "csharp", Selectable: false, UnavailableModule: "CSharpScripting",
+		bCompilerComponent: true, Members: [],
+	});
+	expect(type).not.toHaveProperty("Path");
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", Components: [] }],
+	});
+	session.SetTypes([type!]);
+	expect(session.Add(fullName)).toContain("requires the disabled CSharpScripting module");
+	expect(session.Scene.Entities[0]!.Components).toEqual([]);
+});

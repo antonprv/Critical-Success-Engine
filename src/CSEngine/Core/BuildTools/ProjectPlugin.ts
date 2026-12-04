@@ -35,6 +35,9 @@ import {
 import type {
 	CSProjectScriptCatalogRevision,
 } from "./ProjectScriptCatalogRevision.ts";
+import type {
+	CSManagedComponentCatalogRevision,
+} from "./ManagedComponentCatalog.ts";
 import {
 	ResolveProject, type FResolvedProject,
 } from "./ProjectResolution.ts";
@@ -110,6 +113,8 @@ export interface FProjectPluginOptions {
 	 * Opt in to revisioned script discovery on the persistent game dev host.
 	 */
 	WatchScriptCatalog?: boolean;
+	/** Project-local C# catalog shared with ScriptsWasmPlugin. */
+	ManagedCatalog?: CSManagedComponentCatalogRevision;
 }
 
 /** Compare Vite's resolved file IDs, independently of slashes and queries. */
@@ -469,6 +474,7 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 						project, installed, await Rules(), signal,
 					),
 					"\0" + ScriptCatalogVirtualId,
+					options.ManagedCatalog,
 				);
 			}
 

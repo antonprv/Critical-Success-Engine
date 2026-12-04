@@ -9,7 +9,11 @@ import { dirname, join, resolve } from "node:path";
 import { createServer } from "vite";
 import { expect, it, vi } from "vitest";
 import { ProjectPlugin } from "../BuildTools/ProjectPlugin";
+import {
+	CSManagedComponentCatalogRevision,
+} from "../BuildTools/ManagedComponentCatalog";
 import type {
+	FProjectScriptCatalogSnapshot as FProjectSnapshot,
 	FScriptCatalogSnapshot as FSnapshot,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus";
 
@@ -28,6 +32,7 @@ async function Fixture(
 	name: string,
 	watch = true,
 	Target: "Game" | "Editor" = "Game",
+	ManagedCatalog?: CSManagedComponentCatalogRevision,
 ) {
 	const engine = resolve( import.meta.dirname, ".." );
 	const directory = join( sandbox, name );
@@ -73,6 +78,7 @@ async function Fixture(
 			Request: descriptor, Registry: join( sandbox, "registry.json" ),
 			Default: descriptor, EngineRoot: engine, Thread: "Main",
 			WatchScriptCatalog: watch, Target, PluginsDirectories: [plugins],
+			...( ManagedCatalog ? { ManagedCatalog } : {} ),
 		} )],
 		resolve: {
 			alias: {
@@ -96,14 +102,20 @@ async function Fixture(
 		new URL( path, origin ),
 		init,
 	);
-	const snapshot = async (): Promise<FSnapshot> => {
+	const catalogSnapshot = async (): Promise<FProjectSnapshot> => {
 		const response = await request( Endpoint );
 		expect( response.status ).toBe( 200 );
 		expect( response.headers.get( "Cache-Control" ) ).toBe( "no-store" );
-		return await response.json() as FSnapshot;
+		return await response.json() as FProjectSnapshot;
 	};
+	const snapshot = async (): Promise<FSnapshot> => (
+		( await catalogSnapshot() ).status
+	);
 
-	return { server, directory, source, file, request, snapshot, pluginSource };
+	return {
+		server, directory, source, file, request, snapshot, catalogSnapshot,
+		pluginSource,
+	};
 }
 const Wait = { timeout: 20000, interval: 100 };
 async function Ready(
@@ -288,7 +300,8 @@ it(
 				+ "AbortSignal.timeout(2000)});",
 						"  if (!response.ok) throw Error('HTTP ' + "
 						+ "response.status);",
-						"  const status = await response.json();",
+						"  const payload = await response.json();",
+						"  const status = payload.status;",
 						"  if (status.revision > Number(after)) {",
 						"   if (status.state === 'building') building = true;",
 						"   if (status.state === 'ready') { ready = true; "
@@ -413,6 +426,68 @@ it(
 			}
 			await server?.close();
 			rmSync( sandbox,{recursive:true,force:true} );
+		}
+	},
+);
+
+
+it(
+	"transports managed metadata beside the JS catalog and preserves its "
+		+ "last-good revision",
+	async () => {
+		const sandbox = mkdtempSync(
+			join( tmpdir(), "cse-script-managed-transport-" ),
+		);
+		const managed = new CSManagedComponentCatalogRevision();
+		let fixture: Awaited<ReturnType<typeof Fixture>> | undefined;
+
+		try {
+			fixture = await Fixture( sandbox, "Moon", true, "Game", managed );
+			const javascript = await Ready( fixture );
+			const initial = await fixture.catalogSnapshot();
+			expect( initial.status ).toEqual( javascript );
+			expect( initial.managed ).toEqual( {
+				state: "absent", revision: 0, completed: 0, successful: 0,
+				error: null, catalog: null,
+			} );
+
+			const catalog = {
+				AssemblyName: "Moon",
+				ModuleVersionId: "11111111-2222-4333-8444-555555555555",
+				Components: [{
+					Name: "BallWatcher",
+					FullName: "Moon.Scripts.BallWatcher",
+					DisplayName: null,
+					ScriptAliases: ["BallWatcher"],
+					Members: [],
+					SourceLocations: [],
+				}],
+			};
+			managed.Begin( 1 );
+			managed.Succeed( 1, catalog );
+			const ready = await vi.waitFor( async () => {
+				const snapshot = await fixture!.catalogSnapshot();
+				expect( snapshot.managed.state ).toBe( "ready" );
+				expect( snapshot.managed.catalog ).toEqual( catalog );
+				return snapshot;
+			}, Wait );
+
+			managed.Begin( 2 );
+			managed.Fail( 2, "managed compile failed" );
+			const failed = await vi.waitFor( async () => {
+				const snapshot = await fixture!.catalogSnapshot();
+				expect( snapshot.managed.state ).toBe( "failed" );
+				expect( snapshot.managed.revision ).toBe( 2 );
+				return snapshot;
+			}, Wait );
+			expect( failed.status ).toEqual( ready.status );
+			expect( failed.managed.successful ).toBe( 1 );
+			expect( failed.managed.catalog ).toEqual( catalog );
+			expect( failed.managed.error ).toBe( "managed compile failed" );
+		}
+		finally {
+			await fixture?.server.close();
+			rmSync( sandbox, { recursive: true, force: true } );
 		}
 	},
 );

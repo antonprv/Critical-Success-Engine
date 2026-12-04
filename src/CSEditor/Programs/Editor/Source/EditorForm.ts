@@ -32,7 +32,10 @@ import { CSContentFolderIndex } from "../../../Modules/ContentBrowser/Source/Fol
 import { CSEditorModelImports } from "./EditorModelImports";
 import { RenameEditorBrowserEntry } from "./EditorBrowserRename";
 import type { FProjectTypeBody } from "../ProjectServe";
-import type { FScriptCatalogEntry } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type {
+	FManagedComponentDeclaration,
+	FScriptCatalogEntry,
+} from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { BuildDesignerPreview } from "./EditorDesignerPreview";
 import type { FPreviewEdit } from "../../../Modules/SceneEdit/Source/PreviewGizmo";
 import type { EEntityPreset } from "../../../Modules/SceneEdit/Source/EntityPresets";
@@ -50,6 +53,7 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
+import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
 import { EditorTypeLibraryUrl, ProjectScriptTypeBodies } from "./EditorProjectScriptTypes";
 import { CSProjectPluginState, type FPluginPreference } from "./ProjectPlugins";
@@ -107,6 +111,8 @@ export class CSEditorForm extends CSProgramForm {
 	private _codeOpenRequest = 0;
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new CSEditorPreviewRun();
+	private _previewPreparationAbort: AbortController | undefined;
+	private _projectKind: "Game" | "Program" = "Game";
 	private readonly _previewPause = new CSEditorPreviewPause();
 	private readonly _poseRequests = new CSEditorLivePoseRequests(() => this._previewRun.State === "open");
 	private readonly _liveScene = new CSEditorLivePoseScene();
@@ -116,9 +122,17 @@ export class CSEditorForm extends CSProgramForm {
 		(options) => GetQuasarServices().Notify(options),
 		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
 	);
+	private readonly _moduleReadiness = new CSEditorModuleReadiness(
+		(options) => GetQuasarServices().Notify(options),
+		(message, detail) => {
+			this.StatusInternal(message);
+			if (detail) this.AppendConsoleInternal(detail);
+			this.SyncPlayInternal();
+		},
+	);
 	private readonly _scriptCatalog = new CSEditorScriptCatalog(
-		(entries) => this.UseProjectScriptCatalog(entries),
-		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
+		(entries, managed) => this.UseProjectScriptCatalog(entries, managed ?? []),
+		(message, detail) => { this.StatusInternal(message); this.AppendConsoleInternal(detail); },
 		() => this._previewRun.State === "stopped",
 		GetQuasarServices().Notify.bind(GetQuasarServices()),
 	);
@@ -152,6 +166,9 @@ export class CSEditorForm extends CSProgramForm {
 	private _types: FProjectTypeBody[] = [];
 	private _baseTypes: FProjectTypeBody[] = [];
 	private _projectScriptTypes: FProjectTypeBody[] = [];
+	private _projectScriptEntries: readonly FScriptCatalogEntry[] = [];
+	private _managedProjectComponents: readonly FManagedComponentDeclaration[] = [];
+	private _engineModules: readonly string[] = [];
 	private readonly _keys = new AbortController();
 	private readonly _pluginTabs = new CSEditorPluginTab();
 	private get _pluginTab(): FPluginTab | null { return this._pluginTabs.Current; }
@@ -466,6 +483,9 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	public override OnDisposed(): void {
+		this._previewPreparationAbort?.abort();
+		this._previewPreparationAbort = undefined;
+		this._moduleReadiness.SetProject();
 		this._compileStatus.SetProject();
 		this._scriptCatalog.SetProject();
 		if (this._consoleScrollFrame !== undefined) cancelAnimationFrame(this._consoleScrollFrame);
@@ -629,16 +649,33 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Opens an isolated copy of the current game. */
 	public async Play(): Promise<void> {
+		if (this._projectKind !== "Game") {
+			this.StatusInternal("Game preview is not available for Program projects.");
+			return;
+		}
 		if (this._previewRun.State !== "stopped") return;
-		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		if (!this._projectPreview.File || typeof host?.projects?.PrepareGamePreview !== "function") {
+		const host = (window as Window & {
+			cse?: { projects?: {
+				PrepareGamePreview?: unknown;
+				ReadGameModuleReadiness?: unknown;
+				RetryGameModulePreparation?: unknown;
+			}; };
+		}).cse;
+		if (!this._projectPreview.File
+			|| typeof host?.projects?.PrepareGamePreview !== "function"
+			|| typeof host?.projects?.ReadGameModuleReadiness !== "function"
+			|| (this._moduleReadiness.NeedsRetry
+				&& typeof host?.projects?.RetryGameModulePreparation !== "function")) {
 			this.StatusInternal("Game preview is not available yet.");
 			return;
 		}
+		this._previewPreparationAbort?.abort();
+		const abort = new AbortController();
+		this._previewPreparationAbort = abort;
 		const request = this._previewRun.Start();
 		this.SyncPlayInternal();
 		try {
-			const url = await this.PrepareGamePreview();
+			const url = await this.PrepareGamePreview(abort.signal);
 			if (!this._previewRun.IsCurrent(request)) return;
 			const address = new URL(url);
 			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
@@ -651,6 +688,11 @@ export class CSEditorForm extends CSProgramForm {
 			this._scriptCatalog.ApplyPending();
 			this.SyncPlayInternal();
 			this.StatusInternal(`Could not open game preview: ${(error as Error).message}`);
+		}
+		finally {
+			if (this._previewPreparationAbort === abort) {
+				this._previewPreparationAbort = undefined;
+			}
 		}
 	}
 
@@ -747,6 +789,8 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
+		this._previewPreparationAbort?.abort();
+		this._previewPreparationAbort = undefined;
 		this._previewRun.Stop();
 		this._scriptCatalog.ApplyPending();
 		this._previewPause.Reset(null);
@@ -758,8 +802,24 @@ export class CSEditorForm extends CSProgramForm {
 
 	private SyncPlayInternal(): void {
 		this.SyncContinuousBakeInternal();
-		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: unknown; }; }; }).cse;
-		this.Widget<CSButtonController>("BtnPlay").SetEnabled(this._previewRun.State === "stopped" && this._projectPreview.File !== null && typeof host?.projects?.PrepareGamePreview === "function");
+		const host = (window as Window & {
+			cse?: { projects?: {
+				PrepareGamePreview?: unknown;
+				ReadGameModuleReadiness?: unknown;
+				RetryGameModulePreparation?: unknown;
+			}; };
+		}).cse;
+		const play = this.Widget<CSButtonController>("BtnPlay");
+		play.Label = this._moduleReadiness.NeedsRetry ? "Retry" : "Play";
+		play.SetEnabled(
+			this._projectKind === "Game"
+				&& this._previewRun.State === "stopped"
+				&& this._projectPreview.File !== null
+				&& typeof host?.projects?.PrepareGamePreview === "function"
+				&& typeof host?.projects?.ReadGameModuleReadiness === "function"
+				&& (!this._moduleReadiness.NeedsRetry
+					|| typeof host?.projects?.RetryGameModulePreparation === "function"),
+		);
 		this.Widget<CSButtonController>("BtnStop").SetEnabled(this._previewRun.State !== "stopped");
 		const pause = this.Widget<CSButtonController>("BtnPause");
 		pause.Label = this._previewPause.Paused ? "Resume" : "Pause";
@@ -1523,6 +1583,10 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._projectKind = "Game";
+		this._previewPreparationAbort?.abort();
+		this._previewPreparationAbort = undefined;
+		this._moduleReadiness.SetProject();
 		this._projectPlugins.ResetProject();
 		this._browserMutationRevision++;
 		this._folderColors.ResetProject();
@@ -1531,6 +1595,9 @@ export class CSEditorForm extends CSProgramForm {
 		this.InvalidateProjectModulesInternal();
 		this._moduleRuleFiles = [];
 		this._moduleSummary = undefined;
+		this._engineModules = [];
+		this._projectScriptEntries = [];
+		this._managedProjectComponents = [];
 		this.SetLightingAvailableInternal(false);
 		this._previewRun.Stop();
 		this._previewPause.Reset(null);
@@ -1640,8 +1707,17 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	/** Applies compiler-derived project scripts without rereading source files. */
-	public UseProjectScriptCatalog(entries: readonly FScriptCatalogEntry[]): void {
-		this._projectScriptTypes = ProjectScriptTypeBodies(entries);
+	public UseProjectScriptCatalog(
+		entries: readonly FScriptCatalogEntry[],
+		managed: readonly FManagedComponentDeclaration[] = [],
+	): void {
+		this._projectScriptEntries = [...entries];
+		this._managedProjectComponents = [...managed];
+		this._projectScriptTypes = ProjectScriptTypeBodies(
+			this._projectScriptEntries,
+			this._managedProjectComponents,
+			this._engineModules,
+		);
 		this.RefreshTypesInternal();
 	}
 
@@ -1680,6 +1756,7 @@ export class CSEditorForm extends CSProgramForm {
 	/** Replaces the fixture file lists with a project on disk. An empty name is ignored. */
 	public ShowProject(name: string, content: readonly string[], source: readonly string[], projectFile?: string, modules: FEditorProjectModules = {}): void {
 		if (!name) return;
+		this._projectKind = modules.Kind ?? "Game";
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
 		this._projectPlugins.ResetProject();
@@ -1691,6 +1768,9 @@ export class CSEditorForm extends CSProgramForm {
 		this.InvalidateProjectModulesInternal();
 		this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 		this._moduleSummary = modules.ModuleSummary;
+		this._engineModules = modules.EngineModules ?? [];
+		this._projectScriptEntries = [];
+		this._managedProjectComponents = [];
 		this.SetLightingAvailableInternal(modules.EngineModules?.includes("BakedLighting") ?? false);
 		this._baseTypes = [];
 		this._projectScriptTypes = [];
@@ -1698,9 +1778,16 @@ export class CSEditorForm extends CSProgramForm {
 		this._session.SetTypes([]);
 		this._projectPreview.SetProject(projectFile);
 		const compileHost = (window as Window & {
-			cse?: { projects?: IEditorCompileStatusHost & IEditorScriptCatalogHost; };
+			cse?: {
+				projects?: IEditorCompileStatusHost
+					& IEditorModuleReadinessHost & IEditorScriptCatalogHost;
+			};
 		}).cse;
 		this._compileStatus.SetProject(projectFile, compileHost?.projects);
+		this._moduleReadiness.SetProject(
+			modules.Kind === "Program" ? undefined : projectFile,
+			compileHost?.projects,
+		);
 		this._scriptCatalog.SetProject(projectFile, compileHost?.projects);
 		this.SyncPlayInternal();
 		this._content = [...content];
@@ -1710,9 +1797,17 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	/** Requests the game server for the current project from the desktop host. */
-	public async PrepareGamePreview(): Promise<string> {
+	public async PrepareGamePreview(signal?: AbortSignal): Promise<string> {
+		if (this._projectKind !== "Game") {
+			throw new Error("Game preview is not available for Program projects.");
+		}
 		const host = (window as Window & { cse?: { projects?: { PrepareGamePreview?: (file: string) => Promise<string>; }; }; }).cse;
-		return this._projectPreview.Prepare(host?.projects);
+		const url = await this._projectPreview.Prepare(host?.projects);
+		if (this._moduleReadiness.NeedsRetry) {
+			await this._moduleReadiness.Retry(signal);
+		}
+		await this._moduleReadiness.WaitUntilReady(signal);
+		return url;
 	}
 
 	private ListInternal(): IEditorWidgetProps { return this.Widget<IEditorWidgetProps>("GraphList"); }
@@ -1747,10 +1842,15 @@ export class CSEditorForm extends CSProgramForm {
 			if (id !== this._moduleRefreshId || modules.ProjectFile !== file) return;
 			this._moduleRuleFiles = modules.ModuleRuleFiles ?? [];
 			this._moduleSummary = modules.ModuleSummary;
+			this._engineModules = modules.EngineModules ?? [];
 			const lighting = modules.EngineModules?.includes("BakedLighting") ?? false;
 			if (lighting !== this._lightingAvailable) this.SetLightingAvailableInternal(lighting);
 			else this.BuildMenuInternal(this.ThemeIndexInternal());
 			if (modules.Types) this.UseTypes(modules.Types);
+			this.UseProjectScriptCatalog(
+				this._projectScriptEntries,
+				this._managedProjectComponents,
+			);
 			if (modules.ComponentCatalogError) this.ReportComponentCatalogError(modules.ComponentCatalogError);
 			else if (modules.ModuleRulesError) this.ReportModuleRulesError(modules.ModuleRulesError);
 			else this.StatusInternal("Project modules updated.");

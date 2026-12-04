@@ -74,8 +74,16 @@ export interface FManagedComponentCatalogSnapshot {
 	catalog: FManagedComponentCatalog | null;
 }
 
-/** Revision numbers restart with the owning dev server generation. */
-export interface FGameScriptCatalogSnapshot {
-	server: number;
+/**
+ * One Vite endpoint transports both languages without conflating their loaders.
+ */
+export interface FProjectScriptCatalogSnapshot {
 	status: FScriptCatalogSnapshot;
+	managed: FManagedComponentCatalogSnapshot;
+}
+
+/** Revision numbers restart with the owning dev server generation. */
+export interface FGameScriptCatalogSnapshot
+	extends FProjectScriptCatalogSnapshot {
+	server: number;
 }

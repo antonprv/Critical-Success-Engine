@@ -244,7 +244,11 @@ export function ReadComponentLibrary(
 }
 
 export function ReadTypeBodies(
-	project: string, engine: string, modules: readonly string[], includeProjectTypeScript = true,
+	project: string,
+	engine: string,
+	modules: readonly string[],
+	includeProjectTypeScript = true,
+	includeProjectCSharp = true,
 ): FProjectTypeBody[] {
 	const types: FProjectTypeBody[] = [];
 	const files = new Map<string, ts.SourceFile>();
@@ -305,7 +309,7 @@ export function ReadTypeBodies(
 		walk(dir);
 	};
 	if (includeProjectTypeScript) take(join(project, "Source"), "ts", true);
-	take(join(project, "Source"), "csharp", true);
+	if (includeProjectCSharp) take(join(project, "Source"), "csharp", true);
 	take(engine, "ts", false);
 	for (const module of EngineModuleEntries) {
 		for (const registration of ReadRegistrationsInternal(module)) {

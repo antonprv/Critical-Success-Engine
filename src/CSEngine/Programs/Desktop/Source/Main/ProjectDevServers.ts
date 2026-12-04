@@ -10,7 +10,9 @@ import { CSTaskCompletionSource, type CSTask } from "@cse/task";
 import { StopDevProcess } from "./Processes";
 import { ReadCompileStatus } from "./ProjectCompileStatus";
 import { ReadScriptCatalog } from "./ProjectScriptCatalogStatus";
+import { ReadModuleReadiness, RetryModuleReadiness } from "./ProjectModuleReadiness";
 import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FGameModuleReadinessSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectModuleReadiness";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 
 /** pnpm's command: run through the shell on Windows, which finds whichever it is there - pnpm.exe (pnpm 11 and on), pnpm.cmd (npm's). */
@@ -91,12 +93,21 @@ export class CSProjectDevServers {
 		return this.ReadOwnedStatusInternal(file, ReadCompileStatus);
 	}
 
-	public ReadScriptCatalog(file: string): Promise<FGameScriptCatalogSnapshot | null> {
-		return this.ReadOwnedStatusInternal(file, ReadScriptCatalog);
+	public async ReadScriptCatalog(file: string): Promise<FGameScriptCatalogSnapshot | null> {
+		const result = await this.ReadOwnedStatusInternal(file, ReadScriptCatalog);
+		return result ? { server: result.server, ...result.status } : null;
+	}
+
+	public ReadModuleReadiness(file: string): Promise<FGameModuleReadinessSnapshot | null> {
+		return this.ReadOwnedStatusInternal(file, ReadModuleReadiness);
+	}
+
+	public RetryModuleReadiness(file: string): Promise<FGameModuleReadinessSnapshot | null> {
+		return this.ReadOwnedStatusInternal(file, RetryModuleReadiness);
 	}
 
 	private async ReadOwnedStatusInternal<T>(
-		file: string, read: (url: string) => Promise<T>,
+		file: string, read: (url: string) => Promise<T | null>,
 	): Promise<{ server: number; status: T; } | null> {
 		const key = ProjectKey(file);
 		const slot = this._dev.get(key);
@@ -105,7 +116,8 @@ export class CSProjectDevServers {
 		const current = (): boolean => this._dev.get(key) === slot && slot.EditorLease === lease;
 		try {
 			const status = await read(slot.Url);
-			return current() ? { server: slot.Generation, status } : null;
+			return current() && status !== null
+				? { server: slot.Generation, status } : null;
 		} catch (error) {
 			if (!current()) return null;
 			throw error;

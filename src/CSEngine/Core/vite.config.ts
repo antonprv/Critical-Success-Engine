@@ -27,6 +27,7 @@ import {
 import { RegistryPath } from "./BuildTools/Projects.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
 import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
+import { CSManagedComponentCatalogRevision } from "./BuildTools/ManagedComponentCatalog.ts";
 
 const RootDirectory = process.cwd();
 
@@ -246,6 +247,7 @@ export default defineConfig( ( { mode, command } ) => {
 	// shell).
 	const OutputDirectory = process.env["CSE_OUT_DIR"];
 	const Scripts = ScriptsProject();
+	const ManagedCatalog = new CSManagedComponentCatalogRevision();
 
 	return {
 		base: OutputDirectory ? "./" : "/",
@@ -297,6 +299,7 @@ export default defineConfig( ( { mode, command } ) => {
 			ProjectPlugin( {
 				...ProjectOptions, Thread: "Main", Warmup: true,
 				WatchScriptCatalog: true,
+				ManagedCatalog,
 			} ),
 			// Its .contract files: TypeScript and C# calling each other.
 			ContractsPlugin( {
@@ -308,6 +311,7 @@ export default defineConfig( ( { mode, command } ) => {
 				Directory: Scripts.Directory,
 				CSharp: Scripts.CSharp,
 				Modules: ProjectEngineModules( ProjectOptions, mode ),
+				ManagedCatalog,
 			} ),
 			// The UI plugin draws UI documents on the page with the toolkit's
 			// styles (its Tailwind kit too).

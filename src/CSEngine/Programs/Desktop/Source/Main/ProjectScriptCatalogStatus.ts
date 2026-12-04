@@ -1,20 +1,40 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { FScriptCatalogEntry, FScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import { isAbsolute } from "node:path";
+import type {
+	FManagedComponentCatalog,
+	FManagedComponentCatalogSnapshot,
+	FManagedComponentDeclaration,
+	FManagedComponentMember,
+	FManagedComponentSourceLocation,
+	FProjectScriptCatalogSnapshot,
+	FScriptCatalogEntry,
+	FScriptCatalogSnapshot,
+} from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
 
-const States = new Set(["building", "ready", "failed"]);
+const ScriptStates = new Set(["building", "ready", "failed"]);
+const ManagedStates = new Set(["absent", "building", "ready", "failed"]);
+const GuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const Invalid = (): never => { throw new Error("The script catalog response is invalid."); };
 
-function NonemptyString(value: unknown): value is string {
-	return typeof value === "string" && value.length > 0;
+function Record(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Fixed endpoint, read-only metadata. It is not safe to execute declaration text or open paths from it. */
-export async function ReadScriptCatalog(url: string): Promise<FScriptCatalogSnapshot> {
-	const status = await ReadProjectStatusJson(url, "/__cse/script-catalog", "script catalog", 4 * 1024 * 1024) as FScriptCatalogSnapshot | null;
-	if (!status || !States.has(status.state)
+function NonemptyString(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0 && value === value.trim();
+}
+
+function DisplayString(value: unknown): value is string {
+	return typeof value === "string" && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
+	if (!Record(value)) return Invalid();
+	const status = value as unknown as FScriptCatalogSnapshot;
+	if (!ScriptStates.has(status.state)
 		|| ![status.revision, status.completed, status.successful].every(n => Number.isSafeInteger(n) && n >= 0)
 		|| status.revision === 0 || status.successful > status.completed || status.completed > status.revision
 		|| !Array.isArray(status.entries) || (status.successful === 0 && status.entries.length !== 0)) return Invalid();
@@ -28,7 +48,7 @@ export async function ReadScriptCatalog(url: string): Promise<FScriptCatalogSnap
 	const names = new Set<string>();
 	const entries: FScriptCatalogEntry[] = [];
 	for (const entry of status.entries) {
-		if (!entry || !NonemptyString(entry.Name) || !NonemptyString(entry.File)
+		if (!Record(entry) || !NonemptyString(entry.Name) || !NonemptyString(entry.File)
 			|| !NonemptyString(entry.Export) || !NonemptyString(entry.Module)
 			|| typeof entry.Text !== "string" || names.has(entry.Name)
 			|| entry.Path !== undefined && !NonemptyString(entry.Path)
@@ -53,5 +73,132 @@ export async function ReadScriptCatalog(url: string): Promise<FScriptCatalogSnap
 	return {
 		state: status.state, revision: status.revision, completed: status.completed,
 		successful: status.successful, error: status.error, entries,
+	};
+}
+
+function ReadManagedMember(value: unknown): FManagedComponentMember {
+	if (!Record(value) || !NonemptyString(value.Name)
+		|| !NonemptyString(value.DeclaringType) || !NonemptyString(value.Type)
+		|| value.Kind !== "field" && value.Kind !== "property"
+		|| typeof value.Writable !== "boolean") return Invalid();
+	const exposed = value.Exposed === undefined ? false : value.Exposed;
+	if (typeof exposed !== "boolean") return Invalid();
+	const displayName = value.DisplayName === null || value.DisplayName === undefined
+		? null : value.DisplayName;
+	if (displayName !== null && (!NonemptyString(displayName)
+		|| !DisplayString(displayName) || !exposed)) return Invalid();
+	return {
+		Name: value.Name,
+		DeclaringType: value.DeclaringType,
+		Type: value.Type,
+		Kind: value.Kind,
+		Writable: value.Writable,
+		Exposed: exposed,
+		DisplayName: displayName,
+	};
+}
+
+function SafeSourcePath(value: unknown): value is string {
+	if (typeof value !== "string" || !value.startsWith("Source/")
+		|| value.includes("\\") || value.startsWith("/") || isAbsolute(value)) return false;
+	return value.split("/").every(part => part.length > 0 && part !== "." && part !== ".."
+		&& !part.includes(":") && !/[\u0000-\u001f\u007f]/.test(part));
+}
+
+function ReadManagedLocation(value: unknown): FManagedComponentSourceLocation {
+	if (!Record(value) || !SafeSourcePath(value.File)
+		|| !Number.isSafeInteger(value.Line) || (value.Line as number) <= 0
+		|| !Number.isSafeInteger(value.Column) || (value.Column as number) <= 0) return Invalid();
+	return { File: value.File, Line: value.Line as number, Column: value.Column as number };
+}
+
+function ReadManagedDeclaration(value: unknown): FManagedComponentDeclaration {
+	if (!Record(value) || !NonemptyString(value.Name) || !NonemptyString(value.FullName)
+		|| value.DisplayName !== null && value.DisplayName !== undefined && !DisplayString(value.DisplayName)
+		|| !Array.isArray(value.ScriptAliases) || value.ScriptAliases.length > 128
+		|| !Array.isArray(value.Members) || value.Members.length > 4096
+		|| !Array.isArray(value.SourceLocations) || value.SourceLocations.length > 2048) return Invalid();
+	const aliases: string[] = [];
+	const aliasSet = new Set<string>();
+	for (const alias of value.ScriptAliases) {
+		if (!NonemptyString(alias) || alias.includes(",") || aliasSet.has(alias)) return Invalid();
+		if (alias !== value.FullName) {
+			aliasSet.add(alias);
+			aliases.push(alias);
+		}
+	}
+	return {
+		Name: value.Name,
+		FullName: value.FullName,
+		DisplayName: value.DisplayName === undefined ? null : value.DisplayName as string | null,
+		ScriptAliases: aliases,
+		Members: value.Members.map(ReadManagedMember),
+		SourceLocations: value.SourceLocations.map(ReadManagedLocation),
+	};
+}
+
+function ReadManagedCatalog(value: unknown): FManagedComponentCatalog {
+	if (!Record(value) || !NonemptyString(value.AssemblyName)
+		|| value.AssemblyName.includes("/") || value.AssemblyName.includes("\\")
+		|| value.AssemblyName.includes(":") || !NonemptyString(value.ModuleVersionId)
+		|| !GuidPattern.test(value.ModuleVersionId)
+		|| !Array.isArray(value.Components) || value.Components.length > 10000) return Invalid();
+	const components = value.Components.map(ReadManagedDeclaration);
+	const fullNames = new Set<string>();
+	const keys = new Map<string, string>();
+	for (const component of components) {
+		if (fullNames.has(component.FullName)) return Invalid();
+		fullNames.add(component.FullName);
+		for (const key of [component.FullName, ...component.ScriptAliases]) {
+			const owner = keys.get(key);
+			if (owner !== undefined && owner !== component.FullName) return Invalid();
+			keys.set(key, component.FullName);
+		}
+	}
+	return {
+		AssemblyName: value.AssemblyName,
+		ModuleVersionId: value.ModuleVersionId.toLowerCase(),
+		Components: components,
+	};
+}
+
+function ReadManagedStatus(value: unknown): FManagedComponentCatalogSnapshot {
+	if (!Record(value) || typeof value.state !== "string" || !ManagedStates.has(value.state)) return Invalid();
+	const revision = value.revision;
+	const completed = value.completed;
+	const successful = value.successful;
+	if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0
+		|| typeof completed !== "number" || !Number.isSafeInteger(completed) || completed < 0
+		|| typeof successful !== "number" || !Number.isSafeInteger(successful) || successful < 0
+		|| successful > completed || completed > revision
+		|| value.error !== null && (typeof value.error !== "string" || value.error.length > 4096)) return Invalid();
+	const state = value.state as FManagedComponentCatalogSnapshot["state"];
+	const catalog = value.catalog === null ? null : ReadManagedCatalog(value.catalog);
+	if (state === "absent") {
+		if (revision !== 0 || completed !== 0 || successful !== 0
+			|| value.error !== null || catalog !== null) return Invalid();
+	} else if (state === "building") {
+		if (revision === 0 || completed === revision || value.error !== null
+			|| (successful === 0) !== (catalog === null)) return Invalid();
+	} else if (state === "ready") {
+		if (revision === 0 || completed !== revision
+			|| successful !== revision || value.error !== null || catalog === null) return Invalid();
+	} else if (revision === 0 || completed !== revision
+		|| successful === revision || typeof value.error !== "string"
+		|| (successful === 0) !== (catalog === null)) return Invalid();
+	return {
+		state, revision, completed, successful, error: value.error as string | null, catalog,
+	};
+}
+
+/** Fixed endpoint, read-only metadata. It is not safe to execute declaration text or open paths from it. */
+export async function ReadScriptCatalog(url: string): Promise<FProjectScriptCatalogSnapshot> {
+	const response = await ReadProjectStatusJson(
+		url, "/__cse/script-catalog", "script catalog", 16 * 1024 * 1024,
+	) as FProjectScriptCatalogSnapshot | null;
+	if (!Record(response)) return Invalid();
+	return {
+		status: ReadScriptStatus(response.status),
+		managed: ReadManagedStatus(response.managed),
 	};
 }

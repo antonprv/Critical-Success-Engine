@@ -1,9 +1,16 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	mkdtempSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
 	createServer,
 	type IncomingMessage,
@@ -17,6 +24,9 @@ import {
 	type FBuildRunDevCommand, type FBuildRunCommand,
 	type FScriptsWasmPluginOptions,
 } from "../BuildTools/ScriptsWasmPlugin";
+import {
+	CSManagedComponentCatalogRevision, ManagedComponentManifestPath,
+} from "../BuildTools/ManagedComponentCatalog";
 
 type FResult = ReturnType<FBuildRunCommand>;
 
@@ -45,11 +55,10 @@ async function Fixture(
 	const sync = vi.fn<FBuildRunCommand>(
 		() => ( { status: 1, stdout: "", stderr: "" } ),
 	);
-	const plugin = ScriptsWasmPlugin(
-		configure( {
-			Directory: directory, CSharp: csproj, Run: sync, RunDev: run,
-		} ),
-	);
+	const options = configure( {
+		Directory: directory, CSharp: csproj, Run: sync, RunDev: run,
+	} );
+	const plugin = ScriptsWasmPlugin( options );
 	const logger = { info: vi.fn(), error: vi.fn() };
 	( plugin.configResolved as ( c: ResolvedConfig ) => void )( {
 		command: "serve", logger, root: directory, build: { outDir: "dist" },
@@ -93,6 +102,37 @@ async function Fixture(
 	const ready = url + "/__cse/scripts-ready";
 	const artifact = url + ScriptsWasmUrlPrefix + "dotnet.js";
 	const complete = ( index: number, status = 0 ): void => {
+		if ( status === 0 && options.ManagedCatalog && csproj ) {
+			const output = join(
+				directory, "Binaries", "Scripts", "Debug",
+				"net10.0", "browser-wasm",
+			);
+			mkdirSync( output, { recursive: true } );
+			const assembly = join( output, "Game.dll" );
+			writeFileSync( assembly, "managed assembly " + index );
+			const manifest = ManagedComponentManifestPath(
+				directory, csproj, "Debug",
+			);
+			mkdirSync( dirname( manifest ), { recursive: true } );
+			writeFileSync( manifest, JSON.stringify( {
+				AssemblyName: "Game",
+				ModuleVersionId: "11111111-2222-4333-8444-" + String( index )
+					.padStart( 12, "0" ),
+				AssemblyFile:
+					"Binaries/Scripts/Debug/net10.0/browser-wasm/Game.dll",
+				AssemblySha256: createHash( "sha256" )
+					.update( readFileSync( assembly ) )
+					.digest( "hex" ),
+				Components: [{
+					Name: "BallWatcher",
+					FullName: "Game.Scripts.BallWatcher",
+					DisplayName: null,
+					ScriptAliases: ["BallWatcher"],
+					Members: [],
+					SourceLocations: [],
+				}],
+			} ) );
+		}
 		builds[index]!.Resolve(
 			{ status, stdout: status ? "error CS1002" : "", stderr: "" },
 		);
@@ -393,147 +433,370 @@ it( "default publisher refuses missing projects", async () => {
 	}
 } );
 
-it( "publishes versioned compile status with bounded errors and recovery", async () => {
-	const f = await Fixture();
-	const status = f.url + "/__cse/scripts-status";
-	const read = async () => {
-		const response = await fetch( status );
-		expect( response.status ).toBe( 200 );
-		expect( response.headers.get( "Cache-Control" ) ).toBe( "no-store" );
-		expect( response.headers.get( "Content-Type" ) ).toContain(
-			"application/json",
-		);
-		return response.json();
-	};
+it(
+	"publishes versioned compile status with bounded errors and recovery",
+	async () => {
+		const f = await Fixture();
+		const status = f.url + "/__cse/scripts-status";
+		const read = async () => {
+			const response = await fetch( status );
+			expect( response.status ).toBe( 200 );
+			expect( response.headers.get( "Cache-Control" ) )
+				.toBe( "no-store" );
+			expect( response.headers.get( "Content-Type" ) ).toContain(
+				"application/json",
+			);
+			return response.json();
+		};
 
-	try {
-		expect( await read() ).toEqual( {
-			state: "building", revision: 1, completed: 0, successful: 0,
-			error: null,
-		} );
-		const wrong = await fetch( status, { method: "POST" } );
-		expect( wrong.status ).toBe( 405 );
-		expect( wrong.headers.get( "Allow" ) ).toBe( "GET" );
-		f.complete( 0 );
-		await vi.waitFor( async () => expect( await read() ).toEqual( {
-			state: "ready", revision: 1, completed: 1, successful: 1,
-			error: null,
-		} ) );
-		f.watchers.get( "change" )!( join( f.directory, "Source/Game.cs" ) );
-		await vi.waitFor( () => expect( f.builds ).toHaveLength( 2 ) );
-		expect( await read() ).toEqual( {
-			state: "building", revision: 2, completed: 1, successful: 1,
-			error: null,
-		} );
-		f.complete( 1, 1 );
-		await vi.waitFor( async () => expect( await read() ).toEqual( {
-			state: "failed", revision: 2, completed: 2, successful: 1,
-			error: "error CS1002",
-		} ) );
-		f.watchers.get( "change" )!( join( f.directory, "Source/Game.cs" ) );
-		await vi.waitFor( () => expect( f.builds ).toHaveLength( 3 ) );
-		f.complete( 2 );
-		await vi.waitFor( async () => expect( await read() ).toEqual( {
-			state: "ready", revision: 3, completed: 3, successful: 3,
-			error: null,
-		} ) );
-		( f.plugin.closeBundle as () => void )();
-		expect( await read() ).toEqual( {
-			state: "cancelled", revision: 3, completed: 3, successful: 3,
-			error: null,
-		} );
-	}
-	finally {
-		await f.dispose();
-	}
-} );
-
-it( "does not report compilation for a project without C# scripts", async () => {
-	const f = await Fixture( null );
-
-	try {
-		const response = await fetch( f.url + "/__cse/scripts-status" );
-		expect( response.status ).toBe( 200 );
-		expect( await response.json() ).toEqual( {
-			state: "absent", revision: 0, completed: 0, successful: 0,
-			error: null,
-		} );
-		expect( f.run ).not.toHaveBeenCalled();
-		expect( ( await fetch( f.url + "/__cse/scripts-status", {
-			method: "POST",
-		} ) ).status ).toBe( 405 );
-	}
-	finally {
-		await f.dispose();
-	}
-} );
-
-it( "bounds diagnostic payloads and isolates revisions per project", async () => {
-	const detail = "error " + "x".repeat( 8000 );
-	const failed = await Fixture( "Game.csproj", options => ( {
-		...options,
-		RunDev: async () => ( { status: 1, stdout: detail, stderr: "" } ),
-	} ) );
-	const other = await Fixture();
-
-	try {
-		await vi.waitFor( async () => {
-			const result = await ( await fetch(
-				failed.url + "/__cse/scripts-status",
-			) ).json();
-
-			expect( result ).toEqual( {
-				state: "failed", revision: 1, completed: 1, successful: 0,
-				error: detail.slice( 0, 4096 ),
+		try {
+			expect( await read() ).toEqual( {
+				state: "building", revision: 1, completed: 0, successful: 0,
+				error: null,
 			} );
-		} );
-		expect( await ( await fetch(
-			other.url + "/__cse/scripts-status",
-		) ).json() ).toEqual( {
-			state: "building", revision: 1, completed: 0, successful: 0,
-			error: null,
-		} );
-		expect( failed.logger.error ).toHaveBeenCalledWith(
-			expect.stringContaining( detail ),
-		);
-	}
-	finally {
-		await failed.dispose();
-		await other.dispose();
-	}
-} );
+			const wrong = await fetch( status, { method: "POST" } );
+			expect( wrong.status ).toBe( 405 );
+			expect( wrong.headers.get( "Allow" ) ).toBe( "GET" );
+			f.complete( 0 );
+			await vi.waitFor( async () => expect( await read() ).toEqual( {
+				state: "ready", revision: 1, completed: 1, successful: 1,
+				error: null,
+			} ) );
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 2 ) );
+			expect( await read() ).toEqual( {
+				state: "building", revision: 2, completed: 1, successful: 1,
+				error: null,
+			} );
+			f.complete( 1, 1 );
+			await vi.waitFor( async () => expect( await read() ).toEqual( {
+				state: "failed", revision: 2, completed: 2, successful: 1,
+				error: "error CS1002",
+			} ) );
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 3 ) );
+			f.complete( 2 );
+			await vi.waitFor( async () => expect( await read() ).toEqual( {
+				state: "ready", revision: 3, completed: 3, successful: 3,
+				error: null,
+			} ) );
+			( f.plugin.closeBundle as () => void )();
+			expect( await read() ).toEqual( {
+				state: "cancelled", revision: 3, completed: 3, successful: 3,
+				error: null,
+			} );
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
 
-it( "publishes contract diagnostics without launching another publisher", async () => {
-	const f = await Fixture();
-	const contract = join( f.directory, "Source/Score.contract" );
+it(
+	"does not report compilation for a project without C# scripts",
+	async () => {
+		const f = await Fixture( null );
 
-	try {
-		f.complete( 0 );
-		await vi.waitFor( async () => expect(
-			( await fetch( f.ready ) ).status,
-		).toBe( 200 ) );
-		mkdirSync( join( f.directory, "Source" ), { recursive: true } );
-		writeFileSync( contract, "contract {" );
-		f.watchers.get( "change" )!( contract );
-		await vi.waitFor( async () => {
+		try {
+			const response = await fetch( f.url + "/__cse/scripts-status" );
+			expect( response.status ).toBe( 200 );
+			expect( await response.json() ).toEqual( {
+				state: "absent", revision: 0, completed: 0, successful: 0,
+				error: null,
+			} );
+			expect( f.run ).not.toHaveBeenCalled();
+			expect( ( await fetch( f.url + "/__cse/scripts-status", {
+				method: "POST",
+			} ) ).status ).toBe( 405 );
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
+
+it(
+	"bounds diagnostic payloads and isolates revisions per project",
+	async () => {
+		const detail = "error " + "x".repeat( 8000 );
+		const failed = await Fixture( "Game.csproj", options => ( {
+			...options,
+			RunDev: async () => ( { status: 1, stdout: detail, stderr: "" } ),
+		} ) );
+		const other = await Fixture();
+
+		try {
+			await vi.waitFor( async () => {
+				const result = await ( await fetch(
+					failed.url + "/__cse/scripts-status",
+				) ).json();
+
+				expect( result ).toEqual( {
+					state: "failed", revision: 1, completed: 1, successful: 0,
+					error: detail.slice( 0, 4096 ),
+				} );
+			} );
+			expect( await ( await fetch(
+				other.url + "/__cse/scripts-status",
+			) ).json() ).toEqual( {
+				state: "building", revision: 1, completed: 0, successful: 0,
+				error: null,
+			} );
+			expect( failed.logger.error ).toHaveBeenCalledWith(
+				expect.stringContaining( detail ),
+			);
+		}
+		finally {
+			await failed.dispose();
+			await other.dispose();
+		}
+	},
+);
+
+it(
+	"publishes contract diagnostics without launching another publisher",
+	async () => {
+		const f = await Fixture();
+		const contract = join( f.directory, "Source/Score.contract" );
+
+		try {
+			f.complete( 0 );
+			await vi.waitFor( async () => expect(
+				( await fetch( f.ready ) ).status,
+			).toBe( 200 ) );
+			mkdirSync( join( f.directory, "Source" ), { recursive: true } );
+			writeFileSync( contract, "contract {" );
+			f.watchers.get( "change" )!( contract );
+			await vi.waitFor( async () => {
+				expect( await ( await fetch(
+					f.url + "/__cse/scripts-status",
+				) ).json() ).toEqual( {
+					state: "failed", revision: 2, completed: 2, successful: 1,
+					error: expect.stringContaining(
+						"Expected a contract name",
+					),
+				} );
+			} );
+			expect( f.run ).toHaveBeenCalledOnce();
+			expect( f.logger.error ).toHaveBeenCalledWith(
+				expect.stringContaining( "the .contract files have problems" ),
+			);
+			expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+			( f.plugin.closeBundle as () => void )();
+			expect( await ( await fetch(
+				f.url + "/__cse/scripts-status",
+			) ).json() ).toMatchObject( { state: "cancelled", error: null } );
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
+
+
+it(
+	"publishes the current managed catalog and retains last-good metadata on "
+		+ "failure",
+	async () => {
+		const managed = new CSManagedComponentCatalogRevision();
+		const f = await Fixture( "Game.csproj", options => ( {
+			...options, ManagedCatalog: managed,
+		} ) );
+
+		try {
+			expect( managed.Snapshot ).toMatchObject( {
+				state: "building", revision: 1, completed: 0, successful: 0,
+				catalog: null,
+			} );
+			f.complete( 0 );
+			await vi.waitFor(
+				() => expect( managed.Snapshot.state ).toBe( "ready" ),
+			);
+			const first = managed.Snapshot.catalog;
+			expect( first?.AssemblyName ).toBe( "Game" );
+			expect( first?.Components[0]?.FullName )
+				.toBe( "Game.Scripts.BallWatcher" );
+
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 2 ) );
+			expect( managed.Snapshot ).toMatchObject( {
+				state: "building", revision: 2, completed: 1, successful: 1,
+				catalog: first,
+			} );
+			f.complete( 1, 1 );
+			await vi.waitFor( () => expect( managed.Snapshot ).toMatchObject( {
+				state: "failed", revision: 2, completed: 2, successful: 1,
+				error: "error CS1002", catalog: first,
+			} ) );
+
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 3 ) );
+			f.complete( 2 );
+			await vi.waitFor( () => expect( managed.Snapshot ).toMatchObject( {
+				state: "ready", revision: 3, completed: 3, successful: 3,
+				error: null,
+			} ) );
+			expect( managed.Snapshot.catalog?.ModuleVersionId )
+				.not.toBe( first?.ModuleVersionId );
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
+
+it(
+	"rejects a successful publish with a mismatched managed manifest",
+	async () => {
+		const managed = new CSManagedComponentCatalogRevision();
+		const f = await Fixture( "Game.csproj", options => ( {
+			...options, ManagedCatalog: managed,
+		} ) );
+
+		try {
+			f.complete( 0 );
+			await vi.waitFor(
+				() => expect( managed.Snapshot.state ).toBe( "ready" ),
+			);
+			const first = managed.Snapshot.catalog;
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 2 ) );
+			f.complete( 1 );
+			// Tamper with the actual compiler output before the awaiting
+			// publisher continuation validates the manifest.
+			writeFileSync(
+				join(
+					f.directory,
+					"Binaries/Scripts/Debug/net10.0/browser-wasm/Game.dll",
+				),
+				"not the assembly described by the manifest",
+			);
+			await vi.waitFor( () => expect( managed.Snapshot ).toEqual( {
+				state: "failed", revision: 2, completed: 2, successful: 1,
+				error: expect.stringContaining(
+					"assembly hash does not match",
+				),
+				catalog: first,
+			} ) );
+			const status = await ( await fetch(
+				f.url + "/__cse/scripts-status",
+			) ).json();
+			expect( status ).toEqual( {
+				state: "failed", revision: 2, completed: 2, successful: 1,
+				error: managed.Snapshot.error,
+			} );
+			expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+			expect( f.send ).not.toHaveBeenCalled();
+			f.watchers.get( "change" )!(
+				join( f.directory, "Source/Game.cs" ),
+			);
+			await vi.waitFor( () => expect( f.builds ).toHaveLength( 3 ) );
+			f.complete( 2 );
+			await vi.waitFor( () => expect( managed.Snapshot ).toMatchObject( {
+				state: "ready", revision: 3, completed: 3, successful: 3,
+				error: null,
+			} ) );
+			expect( managed.Snapshot.catalog?.ModuleVersionId )
+				.not.toBe( first?.ModuleVersionId );
+			expect( ( await fetch( f.artifact ) ).status ).toBe( 200 );
+			expect( f.send ).toHaveBeenCalledOnce();
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
+
+it(
+	"validates the managed manifest before copying a built site",
+	async () => {
+		const managed = new CSManagedComponentCatalogRevision();
+		const f = await Fixture( "Game.csproj", options => ( {
+			...options, ManagedCatalog: managed,
+		} ) );
+
+		try {
+			f.complete( 0 );
+			await vi.waitFor(
+				() => expect( managed.Snapshot.state ).toBe( "ready" ),
+			);
+			const configureBuild = ( outDir: string ): void => {
+				( f.plugin.configResolved as ( c: ResolvedConfig ) => void )( {
+					command: "build", mode: "development",
+					root: f.directory, build: { outDir }, logger: f.logger,
+				} as unknown as ResolvedConfig );
+			};
+			f.sync.mockReturnValue( { status: 0, stdout: "", stderr: "" } );
+			configureBuild( "valid-site" );
+			( f.plugin.writeBundle as () => void )();
+			expect( f.sync.mock.lastCall![1] ).toContain( "Debug" );
+			expect( readFileSync( join(
+				f.directory, "valid-site/scripts-wasm/_framework/dotnet.js",
+			), "utf8" ) ).toBe( "stale" );
+			writeFileSync(
+				ManagedComponentManifestPath(
+					f.directory,
+					"Game.csproj",
+					"Debug",
+				),
+				"{ invalid JSON",
+			);
+			configureBuild( "invalid-site" );
+			( f.plugin.writeBundle as () => void )();
+			expect( f.sync ).toHaveBeenCalledTimes( 2 );
+			expect( f.logger.error ).toHaveBeenCalledWith(
+				expect.stringContaining(
+					"managed component manifest is invalid",
+				),
+			);
+			expect( () => readFileSync( join(
+				f.directory, "invalid-site/scripts-wasm/_framework/dotnet.js",
+			) ) ).toThrow( /ENOENT/ );
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);
+
+it(
+	"reports a rejected publisher without diagnostics as failed",
+	async () => {
+		const managed = new CSManagedComponentCatalogRevision();
+		const f = await Fixture( "Game.csproj", options => ( {
+			...options, ManagedCatalog: managed,
+			RunDev: async () => Promise.reject( "" ),
+		} ) );
+
+		try {
+			await vi.waitFor( () => expect( managed.Snapshot ).toEqual( {
+				state: "failed", revision: 1, completed: 1, successful: 0,
+				error: "managed scripts did not build", catalog: null,
+			} ) );
 			expect( await ( await fetch(
 				f.url + "/__cse/scripts-status",
 			) ).json() ).toEqual( {
-				state: "failed", revision: 2, completed: 2, successful: 1,
-				error: expect.stringContaining( "Expected a contract name" ),
+				state: "failed", revision: 1, completed: 1, successful: 0,
+				error: "managed scripts did not build",
 			} );
-		} );
-		expect( f.run ).toHaveBeenCalledOnce();
-		expect( f.logger.error ).toHaveBeenCalledWith(
-			expect.stringContaining( "the .contract files have problems" ),
-		);
-		expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
-		( f.plugin.closeBundle as () => void )();
-		expect( await ( await fetch(
-			f.url + "/__cse/scripts-status",
-		) ).json() ).toMatchObject( { state: "cancelled", error: null } );
-	}
-	finally {
-		await f.dispose();
-	}
-} );
+			expect( ( await fetch( f.artifact ) ).status ).toBe( 503 );
+			expect( f.send ).not.toHaveBeenCalled();
+			expect( f.logger.error ).toHaveBeenCalledWith(
+				expect.stringContaining( "managed scripts did not build" ),
+			);
+		}
+		finally {
+			await f.dispose();
+		}
+	},
+);

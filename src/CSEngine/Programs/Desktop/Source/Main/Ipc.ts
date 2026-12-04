@@ -36,6 +36,8 @@ export const ProjectChannels = {
 	PrepareGamePreview: "projects:prepare-game-preview",
 	ReadGameCompileStatus: "projects:read-game-compile-status",
 	ReadGameScriptCatalog: "projects:read-game-script-catalog",
+	ReadGameModuleReadiness: "projects:read-game-module-readiness",
+	RetryGameModulePreparation: "projects:retry-game-module-preparation",
 	Build: "projects:build",
 } as const;
 
@@ -110,7 +112,12 @@ export function RegisterProjectIpc(
 	const Runner = (): CSProjectRunner => { if (!runner) throw new Error("Running and building projects is not available here"); return runner; };
 	ipc.handle(ProjectChannels.RunModes, (_event, file: string) => Answer(() => Runner().Availability(file)));
 	ipc.handle(ProjectChannels.Run, (_event, file: string, mode: FRunMode) => Answer(() => Runner().Run(file, mode)));
-	ipc.handle(ProjectChannels.PrepareGamePreview, (_event, file: string) => Answer(() => Runner().PrepareGamePreview(file)));
+	ipc.handle(ProjectChannels.PrepareGamePreview, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) {
+			throw new Error("Not the project's editor.");
+		}
+		return Runner().PrepareGamePreview(file);
+	}));
 	ipc.handle(ProjectChannels.ReadGameCompileStatus, (event, file: string) => Answer(() => {
 		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
 		return Runner().ReadGameCompileStatus(file);
@@ -118,6 +125,14 @@ export function RegisterProjectIpc(
 	ipc.handle(ProjectChannels.ReadGameScriptCatalog, (event, file: string) => Answer(() => {
 		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
 		return Runner().ReadGameScriptCatalog(file);
+	}));
+	ipc.handle(ProjectChannels.ReadGameModuleReadiness, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		return Runner().ReadGameModuleReadiness(file);
+	}));
+	ipc.handle(ProjectChannels.RetryGameModulePreparation, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		return Runner().RetryGameModulePreparation(file);
 	}));
 	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: FBuildPlatform, configuration: FBuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }

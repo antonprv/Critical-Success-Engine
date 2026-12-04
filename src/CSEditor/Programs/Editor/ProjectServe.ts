@@ -3,6 +3,7 @@
 
 import { ReadOptions } from "../../Modules/SceneEdit/Source/SceneText";
 import type { EComponentSubsystem } from "../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation.ts";
+import type { FManagedComponentMember } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 /** Selects a project only when exactly one descriptor is in the project root. */
 export function ProjectDescriptorPath(files: readonly string[], selected?: string): string | null {
@@ -250,7 +251,25 @@ function ReadLiteral(text: string): FProjectServeJsonValue | null {
 	return null;
 }
 
-export interface FProjectTypeBody { Name: string; Language: "ts" | "csharp"; Text: string; DisplayName?: string; ScriptAliases?: string[]; MapKey?: string; Icon?: string; Subsystem?: EComponentSubsystem; UnavailableModule?: string; Path?: string; Category?: string; Selectable?: boolean; bCompilerComponent?: true; bRequiresTransform?: false; bOwnsPhysicsBody?: true; RenderOwnership?: "Mesh Renderer" | "Material"; }
+export interface FProjectTypeBody {
+	Name: string;
+	Language: "ts" | "csharp";
+	Text: string;
+	DisplayName?: string;
+	ScriptAliases?: string[];
+	MapKey?: string;
+	Icon?: string;
+	Subsystem?: EComponentSubsystem;
+	UnavailableModule?: string;
+	Path?: string;
+	Category?: string;
+	Selectable?: boolean;
+	bCompilerComponent?: true;
+	bRequiresTransform?: false;
+	bOwnsPhysicsBody?: true;
+	RenderOwnership?: "Mesh Renderer" | "Material";
+	Members?: readonly FManagedComponentMember[];
+}
 
 /** One class body per class declaration, so the inspector can read its fields. */
 export function TypeBodies(source: string, language: "ts" | "csharp"): FProjectTypeBody[] {

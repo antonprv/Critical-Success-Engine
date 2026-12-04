@@ -108,11 +108,11 @@ this._clipboard = new CSSceneClipboard(
 		for (const entry of entries) {
 			this._types.set(entry.Name, entry);
 			if (entry.UnavailableModule) this._unavailableModules.set(entry.Name, entry.UnavailableModule);
-			if (entry.Language === "csharp") csharp.push(entry.Text);
-			else {
-				if (entry.bCompilerComponent) compilerComponents.push({ Name: entry.Name, Language: "ts" });
-				else legacyTypeScript.push(entry.Text);
+			if (entry.bCompilerComponent) {
+				compilerComponents.push( { Name: entry.Name, Language: entry.Language } );
 			}
+			else if (entry.Language === "csharp") csharp.push( entry.Text );
+			else legacyTypeScript.push( entry.Text );
 			if (entry.Selectable !== false) selectable.add(`${entry.Language}:${entry.Name}`);
 		}
 		for (const entry of entries) {
@@ -209,7 +209,6 @@ this._clipboard = new CSSceneClipboard(
 
 	public CanUndo(): boolean { return this._history.CanUndo(); }
 	public CanRedo(): boolean { return this._history.CanRedo(); }
-
 	public Undo(): string {
 		const conflict = this.HistoryRemovalConflictInternal(this._history.Snapshot().Undo.at(-1), false);
 		if (conflict) return conflict;
@@ -380,10 +379,15 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	public Add(name: string): string {
-		if (this._catalogConflicts.has(name)) return `${name} is ambiguous, so it was not added.`;
-		const module = this._unavailableModules.get(name);
+		const source = this._types.get(name);
+		const key = source?.Language === "csharp" && source.Category === "Project"
+			? source.MapKey ?? name : name;
+		if (this._catalogConflicts.has(name) || this._catalogConflicts.has(key)) {
+			return `${name} is ambiguous, so it was not added.`;
+		}
+		const module = this._unavailableModules.get(name) ?? this._unavailableModules.get(key);
 		if (module) return name + " requires the disabled " + module + " module, so it was not added.";
-		return this._components.Add(name, this.Catalog);
+		return this._components.Add(key, this.Catalog);
 	}
 
 	public Remove(type: string): string {

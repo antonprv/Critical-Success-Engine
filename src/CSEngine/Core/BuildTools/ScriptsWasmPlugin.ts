@@ -6,7 +6,9 @@ import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { FScriptsCompileStatus } from "../Source/Engine/Projects/ProjectCompileStatus.ts";
+import type {
+	FScriptsCompileStatus,
+} from "../Source/Engine/Projects/ProjectCompileStatus.ts";
 import {
 	RunDevBuild, type FBuildRunDevCommand, type FScriptsBuildResult,
 } from "./ScriptsDevBuild.ts";
@@ -14,6 +16,9 @@ import { GenerateContracts } from "./ContractsPlugin.ts";
 import {
 	CopyPhysicsWasm, CreatePhysicsWasmMiddleware,
 } from "./PhysicsWasmPlugin.ts";
+import {
+	ReadManagedComponentManifest, type CSManagedComponentCatalogRevision,
+} from "./ManagedComponentCatalog.ts";
 
 export type { FBuildRunDevCommand } from "./ScriptsDevBuild.ts";
 
@@ -112,7 +117,9 @@ export function BuildScripts(
 	) );
 }
 
-export type { FScriptsCompileStatus } from "../Source/Engine/Projects/ProjectCompileStatus.ts";
+export type {
+	FScriptsCompileStatus,
+} from "../Source/Engine/Projects/ProjectCompileStatus.ts";
 
 function SendCompileStatus(
 	request: IncomingMessage,
@@ -131,6 +138,11 @@ function SendCompileStatus(
 	response.end( JSON.stringify( status ) );
 }
 
+type FDevCompileResult =
+	| { state: "ready"; }
+	| { state: "failed"; error: string; }
+	| { state: "cancelled"; };
+
 export interface FScriptsWasmPluginOptions {
 	/** The project's folder. */
 	Directory: string;
@@ -140,6 +152,10 @@ export interface FScriptsWasmPluginOptions {
 	RunDev?: FBuildRunDevCommand;
 	/** The engine modules of the build (ProjectPlugin.ProjectEngineModules). */
 	Modules?: () => Promise<readonly string[]>;
+	/**
+	 * Shared with ProjectPlugin: the managed half of the authoritative catalog.
+	 */
+	ManagedCatalog?: CSManagedComponentCatalogRevision;
 }
 
 /**
@@ -181,7 +197,7 @@ export function ScriptsWasmPlugin(
 		return false;
 	};
 	const ReportBuild = ( project: string, errors: string | null ): boolean => {
-		if ( errors ) {
+		if ( errors !== null ) {
 			config.logger.error(
 				`scripts-wasm: ${ project } did not build - the game runs `
 					+ `without its C# components:\n${ errors }`,
@@ -193,18 +209,38 @@ export function ScriptsWasmPlugin(
 		);
 		return true;
 	};
-	const build = (): boolean => (
-		csproj !== null && BuildContracts( csproj ) && ReportBuild(
+	const build = (): boolean => {
+		if ( csproj === null || !BuildContracts( csproj ) ) {
+			return false;
+		}
+		const errors = BuildScripts(
+			directory,
 			csproj,
-			BuildScripts(
-				directory,
-				csproj,
-				configuration,
-				options.Run,
-				modules,
-			),
-		)
-	);
+			configuration,
+			options.Run,
+			modules,
+		);
+
+		if ( errors !== null ) {
+			return ReportBuild( csproj, errors );
+		}
+		if ( options.ManagedCatalog ) {
+			try {
+				ReadManagedComponentManifest(
+					directory,
+					csproj,
+					configuration,
+				);
+			}
+			catch ( error ) {
+				return ReportBuild(
+					csproj,
+					"managed component manifest is invalid: " + String( error ),
+				);
+			}
+		}
+		return ReportBuild( csproj, null );
+	};
 
 	return {
 		name: "scripts-wasm",
@@ -224,6 +260,7 @@ export function ScriptsWasmPlugin(
 
 		async configureServer( server ) {
 			if ( !csproj ) {
+				options.ManagedCatalog?.SetAbsent();
 				server.middlewares.use( ( request, response, next ) => {
 					if ( request.url?.split( "?" )[0]
 						=== "/__cse/scripts-status" ) {
@@ -268,24 +305,30 @@ export function ScriptsWasmPlugin(
 					},
 				)
 				: RunDevBuild );
-			const report = ( errors: string | null ): boolean => {
-				failure = errors === null ? null : errors.slice( 0, 4096 );
-				return ReportBuild( project, errors );
+			const report = ( errors: string | null ): FDevCompileResult => {
+				ReportBuild( project, errors );
+				return errors === null
+					? { state: "ready" }
+					: { state: "failed", error: errors.slice( 0, 4096 ) };
 			};
-			const compile = async (): Promise<boolean> => {
+			const compile = async (
+				target: number,
+			): Promise<FDevCompileResult> => {
 				try {
 					if ( options.Modules ) {
 						await ReadModules();
 					}
 					if ( controller.signal.aborted ) {
-						return false;
+						return { state: "cancelled" };
 					}
 					const contractErrors = ContractErrors();
 
 					if ( contractErrors !== null ) {
-						failure = contractErrors.slice( 0, 4096 );
 						ReportContractErrors( project, contractErrors );
-						return false;
+						return {
+							state: "failed",
+							error: contractErrors.slice( 0, 4096 ),
+						};
 					}
 					const result = await run(
 						"dotnet",
@@ -300,7 +343,7 @@ export function ScriptsWasmPlugin(
 					);
 
 					if ( controller.signal.aborted ) {
-						return false;
+						return { state: "cancelled" };
 					}
 					const errors = BuildErrors( result );
 
@@ -310,16 +353,33 @@ export function ScriptsWasmPlugin(
 					if ( !existsSync( join( bundle, "dotnet.js" ) ) ) {
 						return report( "the publish left no managed runtime" );
 					}
+					if ( options.ManagedCatalog ) {
+						try {
+							const catalog = ReadManagedComponentManifest(
+								directory, project, configuration,
+							);
+							options.ManagedCatalog.Succeed( target, catalog );
+						}
+						catch ( error ) {
+							return report(
+								"managed component manifest is invalid: "
+									+ String( error ),
+							);
+						}
+					}
 					return report( null );
 				}
 				catch ( error ) {
 					return controller.signal.aborted
-						? false
-						: report( String( error ) );
+						? { state: "cancelled" }
+						: report(
+							String( error ) || "managed scripts did not build",
+						);
 				}
 			};
 			const rebuild = (): Promise<void> => {
 				revision++;
+				options.ManagedCatalog?.Begin( revision );
 				state = "building";
 				failure = null;
 				pending ??= Promise.resolve().then( async () => {
@@ -327,10 +387,23 @@ export function ScriptsWasmPlugin(
 						while ( completed < revision
 							&& !controller.signal.aborted ) {
 							const target = revision;
-							const success = await compile();
+							const result = await compile( target );
 							completed = target;
+							const success = result.state === "ready";
+
 							if ( success ) {
 								successful = target;
+								failure = null;
+							}
+							else if ( result.state === "failed" ) {
+								// Keep diagnostics bound to the completed
+								// attempt. A closed catalog ignores a late
+								// completion.
+								failure = result.error;
+								options.ManagedCatalog?.Fail(
+									target,
+									result.error,
+								);
 							}
 							if ( completed === revision
 								&& !controller.signal.aborted ) {
@@ -401,9 +474,8 @@ export function ScriptsWasmPlugin(
 					.replaceAll( "\\", "/" );
 
 				if ( path.startsWith( "../" ) || isAbsolute( path )
-					|| /^(?:obj|bin|Binaries|Saved|Content|node_modules)\//.test(
-						path,
-					)
+					|| /^(?:obj|bin|Binaries|Saved|Content|node_modules)\//
+						.test( path )
 					|| path.endsWith( ".contract.cs" ) ) {
 					return;
 				}
@@ -419,12 +491,16 @@ export function ScriptsWasmPlugin(
 			server.watcher.on( "change", changed );
 			server.watcher.on( "add", changed );
 			server.watcher.on( "unlink", changed );
-			server.httpServer?.once( "close", () => controller.abort() );
+			server.httpServer?.once( "close", () => {
+				controller.abort();
+				options.ManagedCatalog?.Close();
+			} );
 			void rebuild();
 		},
 
 		closeBundle() {
 			devController?.abort();
+			options.ManagedCatalog?.Close();
 		},
 
 		writeBundle() {

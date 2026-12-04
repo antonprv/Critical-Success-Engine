@@ -467,3 +467,85 @@ it("resolves legacy serialized display keys after a project component adds a Sho
 		Declared: "Foo.Speed", Text: "7",
 	}));
 });
+
+
+it("excludes project C# source scans from the desktop base library", () => {
+	const root = mkdtempSync(join(tmpdir(), "cse-component-base-library-"));
+	try {
+		const source = join(root, "Source");
+		mkdirSync(source);
+		writeFileSync(join(source, "Project.ts"), "export class CProject extends CComponent {}");
+		writeFileSync(join(source, "Managed.cs"), "public sealed class CManagedSource : CScriptComponent {}");
+
+		const base = ReadTypeBodies(root, Engine, ["Engine", "CSharpScripting"], false, false);
+		const names = base.map(entry => entry.Name);
+		expect(names).not.toContain("CProject");
+		expect(names).not.toContain("CManagedSource");
+
+		const fallback = ReadTypeBodies(root, Engine, ["Engine", "CSharpScripting"]);
+		expect(fallback.map(entry => entry.Name)).toEqual(
+			expect.arrayContaining(["CProject", "CManagedSource"]),
+		);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("adds compiled managed declarations to the Inspector without source parsing or runtime imports", () => {
+	const fullName = "Game.Scripts.BallWatcher";
+	const managed = [{
+		Name: "BallWatcher",
+		FullName: fullName,
+		DisplayName: "Ball Watcher",
+		ScriptAliases: ["BallWatcher", "Watcher"],
+		Members: [{
+			Name: "HudKey", DeclaringType: fullName, Type: "System.String",
+			Kind: "field" as const, Writable: true, Exposed: true, DisplayName: "HUD key",
+		}, {
+			Name: "InternalState", DeclaringType: fullName, Type: "System.Int32",
+			Kind: "field" as const, Writable: true, Exposed: false, DisplayName: null,
+		}, {
+			Name: "ReadOnly", DeclaringType: fullName, Type: "System.Int32",
+			Kind: "property" as const, Writable: false, Exposed: true, DisplayName: null,
+		}],
+		SourceLocations: [{ File: "Source/Scripts/BallWatcher.cs", Line: 19, Column: 2 }],
+	}];
+	const types = ProjectScriptTypeBodies([], managed, ["Engine", "CSharpScripting"]);
+	const type = types.find(entry => entry.Language === "csharp");
+	expect(type).toMatchObject({
+		Name: fullName,
+		Language: "csharp",
+		Text: "",
+		Category: "Project",
+		MapKey: fullName,
+		DisplayName: "Ball Watcher",
+		ScriptAliases: ["BallWatcher", "Watcher"],
+		Path: "Source/Scripts/BallWatcher.cs",
+		Selectable: true,
+		bCompilerComponent: true,
+		Members: managed[0]!.Members,
+	});
+
+	const session = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", Components: [] }],
+	});
+	session.SetTypes(types);
+	expect(session.Catalog).toContainEqual(expect.objectContaining({
+		Name: fullName, Language: "csharp", DisplayName: "Ball Watcher",
+	}));
+	expect(session.Add(fullName)).toBe(fullName + " added");
+	const aliasSession = new CSSceneEditorSession({
+		Entities: [{ Name: "Object", Components: [] }],
+	});
+	aliasSession.SetTypes(types);
+	expect(aliasSession.Add("Watcher")).toBe(fullName + " added");
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: fullName + ".HudKey", Name: "HUD key", Editable: true,
+	}));
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: fullName + ".ReadOnly", Name: "ReadOnly", Editable: false,
+	}));
+	expect(session.Rows().some(row => row.Declared === fullName + ".InternalState")).toBe(false);
+	expect(session.Edit(fullName + ".HudKey", "score")).toBe("HUD key set to score");
+	const saved = session.Write();
+	expect(saved).toContain("Game.Scripts.BallWatcher");
+	expect(saved).toContain("HudKey");
+});

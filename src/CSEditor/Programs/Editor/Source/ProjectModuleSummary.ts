@@ -1,4 +1,5 @@
 import type { FBuildProjectRules } from "../../../../CSEngine/Core/BuildTools/ProjectModuleRules.ts";
+import type { FCseProject } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { CoreModuleName } from "../../../../CSEngine/Core/Source/Engine/Modules/ModuleRules.ts";
 
 export interface FProjectModuleSummary {
@@ -8,11 +9,16 @@ export interface FProjectModuleSummary {
 }
 
 export interface FEditorProjectModules {
+	Kind?: "Game" | "Program";
 	EngineModules?: readonly string[];
 	ModuleSummary?: FProjectModuleSummary;
 	ModuleRulesError?: string;
 	ComponentCatalogError?: string;
 	ModuleRuleFiles?: readonly string[];
+}
+
+export function ProjectKindOf(project: FCseProject): "Game" | "Program" {
+	return project.Kind === "Program" ? "Program" : "Game";
 }
 
 export function SummarizeProjectModules(rules: FBuildProjectRules): FProjectModuleSummary {

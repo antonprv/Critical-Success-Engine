@@ -11,7 +11,9 @@ import { QuasarDefines } from "../../../CSEngine/Modules/Engine/UI/Build/QuasarB
 import { EngineTypesPlugin } from "../../../CSEngine/Core/BuildTools/EngineTypes.ts";
 import { ProjectRules, ResolveProject } from "../../../CSEngine/Core/BuildTools/ProjectPlugin.ts";
 import { RulesFileOf, RulesTargetOf } from "../../../CSEngine/Core/BuildTools/ModuleRulesFiles.ts";
-import { SummarizeProjectModules, type FEditorProjectModules } from "./Source/ProjectModuleSummary.ts";
+import {
+	ProjectKindOf, SummarizeProjectModules, type FEditorProjectModules,
+} from "./Source/ProjectModuleSummary.ts";
 import { ReadProjectModuleSelection, WriteProjectModuleSelection } from "./Source/ProjectModuleSelectionHost.ts";
 import { ParseProject } from "../../../CSEngine/Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -105,21 +107,24 @@ function ReadDefaultScene(root: string): ReturnType<typeof ReadSceneDocument> {
 async function ReadProjectEngineModules(file: string | undefined): Promise<FEditorProjectModules & { EngineModules: readonly string[] }> {
 	if (file) {
 		let ModuleRuleFiles: string[] = [];
+		let Kind: "Game" | "Program" = "Game";
 		try {
 			const project = ResolveProject(file, { Registry: "", Default: "" });
+			Kind = ProjectKindOf(project.Project);
 			ModuleRuleFiles = project.Project.Modules.map(({ Name, Entry, Rules }) =>
 				relative(project.Directory, resolve(project.Directory, Rules ?? RulesFileOf(Name, Entry))).replaceAll("\\", "/"));
 			const rules = await ProjectRules(project, [resolve(Engine, "Modules/Engine")], RulesTargetOf("development"));
-			return { EngineModules: rules.EnabledEngine, ModuleSummary: SummarizeProjectModules(rules), ModuleRuleFiles };
+			return { Kind, EngineModules: rules.EnabledEngine, ModuleSummary: SummarizeProjectModules(rules), ModuleRuleFiles };
 		} catch (error) {
 			return {
+				Kind,
 				EngineModules: [],
 				ModuleRulesError: error instanceof Error ? error.message : String(error),
 				ModuleRuleFiles,
 			};
 		}
 	}
-	return { EngineModules: [] };
+	return { Kind: "Game", EngineModules: [] };
 }
 
 /** Serves the open project's asset and source lists. Missing folder returns an empty project. */
@@ -275,7 +280,11 @@ function ProjectFiles() {
 				response.end(JSON.stringify({
 					ProjectFile, ...rules,
 					...ReadComponentLibrary(ProjectRoot, EngineComponents, rules.EngineModules,
-						(project, engine, modules) => ReadTypeBodies(project, engine, modules, query.get("base") !== "1")),
+						(project, engine, modules) => ReadTypeBodies(
+							project, engine, modules,
+							query.get("base") !== "1",
+							query.get("base") !== "1",
+						)),
 				}));
 			});
 			server.middlewares.use("/cse-text", (request, response) => {

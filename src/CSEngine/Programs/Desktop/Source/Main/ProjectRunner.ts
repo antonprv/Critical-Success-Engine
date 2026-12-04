@@ -10,6 +10,7 @@ import { type FPackageOptions } from "./Packager";
 import { CSProjectDevServers } from "./ProjectDevServers";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FGameModuleReadinessSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectModuleReadiness";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
@@ -17,7 +18,7 @@ import { CSProjectBuilder } from "./ProjectBuilder";
 
 import {
 	BuildDirectory, BuildModes, DesktopPlatformOf, ExecutableName,
-	IsProgram, ProjectRunAvailability, ShellDirectory, SiteDirectory,
+	IsProgram, ProjectRunAvailability,
 	type FBuildConfiguration, type FBuildPlatform, type FDesktopPlatform,
 	type FRunAvailability, type FRunMode,
 } from "./ProjectBuildLayout";
@@ -125,6 +126,14 @@ export class CSProjectRunner {
 
 	public ReadGameScriptCatalog(file: string): Promise<FGameScriptCatalogSnapshot | null> {
 		return this._devServers.ReadScriptCatalog(file);
+	}
+
+	public ReadGameModuleReadiness(file: string): Promise<FGameModuleReadinessSnapshot | null> {
+		return this._devServers.ReadModuleReadiness(file);
+	}
+
+	public RetryGameModulePreparation(file: string): Promise<FGameModuleReadinessSnapshot | null> {
+		return this._devServers.RetryModuleReadiness(file);
 	}
 
 	public ReleaseGamePreview(file: string): void { this._devServers.Release(file, "editor"); }

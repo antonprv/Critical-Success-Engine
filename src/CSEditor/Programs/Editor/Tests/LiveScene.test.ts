@@ -143,7 +143,10 @@ describe("live scene poses", () => {
 	});
 
 	it("keeps graph hierarchy edits in scene history and blocks detaching while live poses are shown", async () => {
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/"),
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open();
 		try {
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
@@ -213,7 +216,10 @@ describe("live scene poses", () => {
 	});
 
 	it("asks GameHost for a snapshot and applies it only for the current scene order", async () => {
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/"),
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open();
 		try {
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
@@ -304,7 +310,10 @@ describe("live scene poses", () => {
 		if ("Error" in read) throw new Error(read.Error);
 		expect(JSON.parse(text).id).toBe("bouncing-ball");
 		expect(read.Entities.map((entity) => entity.Name)).toEqual(["Ground", "Ball", "Camera", "Hints"]);
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/") } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: vi.fn(async () => "http://127.0.0.1:1234/"),
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open();
 		try {
 			first.form.ShowProject("Blank", [], [], "C:/Blank/Blank.cseproject");

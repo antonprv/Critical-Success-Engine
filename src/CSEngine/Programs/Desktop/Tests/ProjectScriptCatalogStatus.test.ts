@@ -13,6 +13,36 @@ const Entry = {
 	bRequiresTransform: false, bOwnsPhysicsBody: true, RenderOwnership: "Mesh Renderer",
 };
 const Ready = { state: "ready", revision: 2, completed: 2, successful: 2, error: null, entries: [Entry] };
+const ManagedEntry = {
+	Name: "BallWatcher",
+	FullName: "Game.Scripts.BallWatcher",
+	DisplayName: "Ball Watcher",
+	ScriptAliases: ["BallWatcher"],
+	Members: [{
+		Name: "HudKey", DeclaringType: "Game.Scripts.BallWatcher",
+		Type: "System.String", Kind: "field", Writable: true,
+		Exposed: true, DisplayName: "HUD key",
+	}, {
+		Name: "InternalState", DeclaringType: "Game.Scripts.BallWatcher",
+		Type: "System.Int32", Kind: "field", Writable: true,
+		Exposed: false, DisplayName: null,
+	}],
+	SourceLocations: [{ File: "Source/Scripts/BallWatcher.cs", Line: 19, Column: 2 }],
+};
+const ManagedCatalog = {
+	AssemblyName: "Game",
+	ModuleVersionId: "11111111-2222-4333-8444-555555555555",
+	Components: [ManagedEntry],
+};
+const ManagedAbsent = {
+	state: "absent", revision: 0, completed: 0, successful: 0,
+	error: null, catalog: null,
+};
+const ManagedReady = {
+	state: "ready", revision: 1, completed: 1, successful: 1,
+	error: null, catalog: ManagedCatalog,
+};
+
 async function WithServer(listener: RequestListener, test: (url: string) => Promise<void>): Promise<void> {
 	const server = createServer(listener);
 	try {
@@ -20,16 +50,18 @@ async function WithServer(listener: RequestListener, test: (url: string) => Prom
 		await test("http://127.0.0.1:" + (server.address() as AddressInfo).port + "/");
 	} finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 }
-async function Read(value: unknown): Promise<unknown> {
+
+async function Read(status: unknown, managed: unknown = ManagedAbsent): Promise<unknown> {
 	let result: unknown;
 	await WithServer((request, response) => {
 		expect(request.url).toBe("/__cse/script-catalog");
 		expect(request.method).toBe("GET");
 		response.setHeader("Content-Type", "application/json");
-		response.end(JSON.stringify(value));
+		response.end(JSON.stringify({ status, managed }));
 	}, async url => { result = await ReadScriptCatalog(url); });
 	return result;
 }
+
 it.each([
 	Ready,
 	{ ...Ready, state: "building", revision: 3 },
@@ -38,41 +70,208 @@ it.each([
 	{ state: "failed", revision: 1, completed: 1, successful: 0, error: "", entries: [] },
 	{ ...Ready, entries: [] },
 ])("returns a validated complete last-good snapshot (%j)", async status => {
-	expect(await Read(status)).toEqual(status);
+	expect(await Read(status)).toEqual({ status, managed: ManagedAbsent });
 });
+
 it("copies only recognized metadata properties", async () => {
-	expect(await Read({ ...Ready, extra: true, entries: [{ ...Entry, Extra: "ignored" }] })).toEqual(Ready);
+	const status = { ...Ready, extra: true, entries: [{ ...Entry, Extra: "ignored" }] };
+	const managed = { ...ManagedReady, extra: true, catalog: {
+		...ManagedCatalog, Extra: "ignored",
+		Components: [{ ...ManagedEntry, Extra: "ignored" }],
+	} };
+	expect(await Read(status, managed)).toEqual({
+		status: Ready,
+		managed: ManagedReady,
+	});
 });
+
+it("transports a managed catalog and retains it during a later failed revision", async () => {
+	const building = {
+		state: "building", revision: 2, completed: 1, successful: 1,
+		error: null, catalog: ManagedCatalog,
+	};
+	const failed = {
+		state: "failed", revision: 3, completed: 3, successful: 1,
+		error: "compile failed", catalog: ManagedCatalog,
+	};
+	expect(await Read(Ready, building)).toEqual({
+		status: Ready,
+		managed: building,
+	});
+	expect(await Read(Ready, failed)).toEqual({
+		status: Ready,
+		managed: failed,
+	});
+});
+
 it.each([
-	null, 7, {...Ready, state:"unknown"}, {...Ready, revision:0}, {...Ready, revision:1.5},
-	{...Ready, completed:-1}, {...Ready, successful:3}, {...Ready, completed:3},
-	{...Ready, revision:3}, {...Ready, successful:1}, {...Ready, error:"unexpected"},
-	{...Ready, state:"building"}, {...Ready,state:"building",revision:3,error:"unexpected"},
-	{...Ready, state:"failed"}, {...Ready,state:"failed",revision:3,completed:3,error:null},
-	{...Ready,state:"failed",revision:3,completed:3,error:"x".repeat(4097)},
-	{...Ready,state:"failed",successful:0,error:"first error"},
-	{...Ready,entries:null}, {...Ready,entries:[null]}, {...Ready,entries:[1]},
-	{...Ready,entries:[{...Entry,Name:""}]}, {...Ready,entries:[{...Entry,File:1}]},
-	{...Ready,entries:[{...Entry,Path:""}]}, {...Ready,entries:[{...Entry,DisplayName:""}]},
-	{...Ready,entries:[{...Entry,ScriptAliases:[""]}]},
-	{...Ready,entries:[{...Entry,ScriptAliases:["Alias","Alias"]}]},
-	{...Ready,entries:[{...Entry,bRequiresTransform:true}]},
-	{...Ready,entries:[{...Entry,bOwnsPhysicsBody:false}]},
-	{...Ready,entries:[{...Entry,RenderOwnership:"Unknown"}]},
-	{...Ready,entries:[{...Entry,Export:""}]}, {...Ready,entries:[{...Entry,Module:""}]},
-	{...Ready,entries:[{...Entry,Text:false}]}, {...Ready,entries:[Entry,Entry]},
-])("rejects malformed or inconsistent metadata (%j)", async status => {
+	null, 7, { ...Ready, state: "unknown" }, { ...Ready, revision: 0 }, { ...Ready, revision: 1.5 },
+	{ ...Ready, completed: -1 }, { ...Ready, successful: 3 }, { ...Ready, completed: 3 },
+	{ ...Ready, revision: 3 }, { ...Ready, successful: 1 }, { ...Ready, error: "unexpected" },
+	{ ...Ready, state: "building" }, { ...Ready, state: "building", revision: 3, error: "unexpected" },
+	{ ...Ready, state: "failed" }, { ...Ready, state: "failed", revision: 3, completed: 3, error: null },
+	{ ...Ready, state: "failed", revision: 3, completed: 3, error: "x".repeat(4097) },
+	{ ...Ready, state: "failed", successful: 0, error: "first error" },
+	{ ...Ready, entries: null }, { ...Ready, entries: [null] }, { ...Ready, entries: [1] },
+	{ ...Ready, entries: [{ ...Entry, Name: "" }] }, { ...Ready, entries: [{ ...Entry, File: 1 }] },
+	{ ...Ready, entries: [{ ...Entry, Path: "" }] }, { ...Ready, entries: [{ ...Entry, DisplayName: "" }] },
+	{ ...Ready, entries: [{ ...Entry, ScriptAliases: [""] }] },
+	{ ...Ready, entries: [{ ...Entry, ScriptAliases: ["Alias", "Alias"] }] },
+	{ ...Ready, entries: [{ ...Entry, bRequiresTransform: true }] },
+	{ ...Ready, entries: [{ ...Entry, bOwnsPhysicsBody: false }] },
+	{ ...Ready, entries: [{ ...Entry, RenderOwnership: "Unknown" }] },
+	{ ...Ready, entries: [{ ...Entry, Export: "" }] }, { ...Ready, entries: [{ ...Entry, Module: "" }] },
+	{ ...Ready, entries: [{ ...Entry, Text: false }] }, { ...Ready, entries: [Entry, Entry] },
+])("rejects malformed or inconsistent JS metadata (%j)", async status => {
 	await expect(Read(status)).rejects.toThrow("invalid");
 });
-it("rejects oversized metadata instead of publishing a partial catalog", async () => {
-	await WithServer((_request,response)=>{
-		response.setHeader("Content-Type","application/json");
-		response.end(JSON.stringify({...Ready,entries:[{...Entry,Text:"x".repeat(4*1024*1024)}]}));
-	}, async url=>{await expect(ReadScriptCatalog(url)).rejects.toThrow("too large");});
+
+it.each([
+	null,
+	{ ...ManagedReady, state: "unknown" },
+	{ ...ManagedReady, revision: 0 },
+	{ ...ManagedReady, successful: 0 },
+	{ ...ManagedReady, catalog: null },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, ModuleVersionId: "not-a-guid" } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [ManagedEntry, ManagedEntry] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, ScriptAliases: ["Same", "Same"],
+	}] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, SourceLocations: [{
+			File: "Source/../outside.cs", Line: 1, Column: 1,
+		}],
+	}] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, Members: [{
+			Name: "Value", DeclaringType: "Game.Scripts.BallWatcher",
+			Type: "System.Int32", Kind: "method", Writable: true,
+			Exposed: true, DisplayName: null,
+		}],
+	}] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, Members: [{
+			...ManagedEntry.Members[0], Exposed: "yes",
+		}],
+	}] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, Members: [{
+			...ManagedEntry.Members[0], Exposed: false, DisplayName: "Alias",
+		}],
+	}] } },
+	{ ...ManagedReady, catalog: { ...ManagedCatalog, Components: [{
+		...ManagedEntry, Members: [{
+			...ManagedEntry.Members[0], DisplayName: "",
+		}],
+	}] } },
+	{ ...ManagedReady, state: "building", revision: 2, completed: 1, successful: 1, error: "unexpected" },
+	{ ...ManagedReady, state: "failed", revision: 3, completed: 3, successful: 1, error: null },
+	{ ...ManagedReady, state: "absent", revision: 1 },
+])("rejects malformed or inconsistent managed metadata (%j)", async managed => {
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
 });
+
+it("rejects oversized metadata instead of publishing a partial catalog", async () => {
+	await WithServer((_request, response) => {
+		response.setHeader("Content-Type", "application/json");
+		response.end(JSON.stringify({
+			status: { ...Ready, entries: [{ ...Entry, Text: "x".repeat(17 * 1024 * 1024) }] },
+			managed: ManagedAbsent,
+		}));
+	}, async url => { await expect(ReadScriptCatalog(url)).rejects.toThrow("too large"); });
+});
+
 it("does not follow a catalog redirect", async () => {
 	let requests = 0;
-	await WithServer((_request,response)=>{requests++;response.writeHead(302,{Location:"/elsewhere"}).end();},
-		async url=>{await expect(ReadScriptCatalog(url)).rejects.toThrow();});
+	await WithServer((_request, response) => {
+		requests++;
+		response.writeHead(302, { Location: "/elsewhere" }).end();
+	}, async url => { await expect(ReadScriptCatalog(url)).rejects.toThrow(); });
 	expect(requests).toBe(1);
+});
+
+it("defaults older managed member records to non-exposed", async () => {
+	const legacy = { ...ManagedEntry.Members[0] } as Record<string, unknown>;
+	delete legacy["Exposed"];
+	delete legacy["DisplayName"];
+	const managed = {
+		...ManagedReady,
+		catalog: {
+			...ManagedCatalog,
+			Components: [{ ...ManagedEntry, Members: [legacy] }],
+		},
+	};
+	expect(await Read(Ready, managed)).toMatchObject({
+		managed: {
+			catalog: {
+				Components: [{
+					Members: [{ Exposed: false, DisplayName: null }],
+				}],
+			},
+		},
+	});
+});
+
+it.each([
+	17, "/Source/Probe.cs", "Elsewhere/Probe.cs", "Source/Scripts\\Probe.cs",
+	"Source/C:/Probe.cs", "Source//Probe.cs", "Source/./Probe.cs", "Source/Bad\u0001.cs",
+])("rejects invalid source hint paths (%j)", async File => {
+	const managed = { ...ManagedReady, catalog: {
+		...ManagedCatalog, Components: [{
+			...ManagedEntry, SourceLocations: [{ File, Line: 1, Column: 1 }],
+		}],
+	} };
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
+});
+
+it.each([
+	null, { ...ManagedEntry, Name: "" }, { ...ManagedEntry, FullName: "" },
+	{ ...ManagedEntry, DisplayName: "Bad\u0001label" },
+	{ ...ManagedEntry, SourceLocations: null },
+	{ ...ManagedEntry, SourceLocations: Array(2049).fill(ManagedEntry.SourceLocations[0]) },
+	{ ...ManagedEntry, ScriptAliases: Array(129).fill("Alias") },
+	{ ...ManagedEntry, Members: null },
+])("rejects invalid managed declaration shapes (%#)", async component => {
+	await expect(Read(Ready, { ...ManagedReady, catalog: {
+		...ManagedCatalog, Components: [component],
+	} })).rejects.toThrow("invalid");
+});
+
+it("normalizes optional display names and redundant full-name aliases", async () => {
+	const legacy: Partial<typeof ManagedEntry> = { ...ManagedEntry };
+	delete legacy.DisplayName;
+	const component = {
+		...legacy, ScriptAliases: [ManagedEntry.FullName, "BallWatcher"],
+	};
+	const managed = { ...ManagedReady, catalog: {
+		...ManagedCatalog, Components: [component],
+	} };
+	expect(await Read(Ready, managed)).toEqual({ status: Ready, managed: {
+		...ManagedReady, catalog: {
+			...ManagedCatalog, Components: [{ ...ManagedEntry, DisplayName: null }],
+		},
+	} });
+});
+
+it("rejects colliding keys across distinct managed components", async () => {
+	const second = { ...ManagedEntry, Name: "Other", FullName: "Game.Other" };
+	await expect(Read(Ready, { ...ManagedReady, catalog: {
+		...ManagedCatalog, Components: [ManagedEntry, second],
+	} })).rejects.toThrow("invalid");
+});
+
+it.each([null, [], 42])("rejects a non-record catalog envelope (%j)", async envelope => {
+	await WithServer((_request, response) => {
+		response.setHeader("Content-Type", "application/json");
+		response.end(JSON.stringify(envelope));
+	}, async url => { await expect(ReadScriptCatalog(url)).rejects.toThrow("invalid"); });
+});
+
+it("preserves a declaration without optional presentation metadata", async () => {
+	const entry = {
+		Name: Entry.Name, File: Entry.File, Export: Entry.Export,
+		Module: Entry.Module, Text: Entry.Text,
+	};
+	const status = { ...Ready, entries: [entry] };
+	expect(await Read(status)).toEqual({ status, managed: ManagedAbsent });
 });

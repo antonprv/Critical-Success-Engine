@@ -11,7 +11,7 @@ import type { FSceneFile } from "../../../Modules/SceneEdit/Source/SceneDocument
 import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, ProgramLook, StartProgram } from "@cse/program";
 import type { ButtonController, CheckBoxController, MenuController, ProjectComponentController, SplitController, SpinnerController, StatusBarController, CSUiDocument, UiManifest, WindowController } from "@cse/ui";
-import { MessageBoxResult, EWinKit } from "@cse/ui";
+import { MessageBoxResult, EWinKit, GetQuasarServices } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import DesignerHost from "../UIComponents/DesignerHost.vue";
@@ -1653,10 +1653,220 @@ describe("editor shell", () => {
 		} finally { first.unmount(); vi.useRealTimers(); }
 	});
 
+	it(
+		"waits for module preparation before mounting the game",
+		async () => {
+			const origin = "http://127.0.0.1:1234/";
+			let readiness: {
+				server: number;
+				status: { state: "preparing" | "ready"; };
+			} = {
+				server: 1,
+				status: { state: "preparing" },
+			};
+			const prepare = vi.fn(async () => origin);
+			const read = vi.fn(async () => readiness);
+			vi.stubGlobal("cse", { projects: {
+				PrepareGamePreview: prepare,
+				ReadGameModuleReadiness: read,
+			} });
+			const first = await Open(new KeepingBackend({}));
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			try {
+				first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+				const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+				const playing = first.form.Play();
+				await flushPromises();
+				expect(prepare).toHaveBeenCalledOnce();
+				expect(read).toHaveBeenCalled();
+				expect(host.Properties["url"]).toBe("");
+
+				readiness = { server: 1, status: { state: "ready" } };
+				await vi.advanceTimersByTimeAsync(1000);
+				await flushPromises();
+				await playing;
+				expect(host.Properties["url"]).toBe(origin);
+			}
+			finally {
+				first.form.Stop();
+				first.unmount();
+				vi.useRealTimers();
+				vi.unstubAllGlobals();
+			}
+		},
+	);
+
+	it(
+		"retries failed module preparation before opening the game",
+		async () => {
+			const origin = "http://127.0.0.1:1234/";
+			let readiness: {
+				server: number;
+				status:
+					| { state: "preparing" | "ready"; }
+					| { state: "failed"; error: string; };
+			} = {
+				server: 1,
+				status: { state: "failed", error: "broken import" },
+			};
+			const prepare = vi.fn(async () => origin);
+			const read = vi.fn(async () => readiness);
+			const retry = vi.fn(async () => {
+				readiness = { server: 1, status: { state: "preparing" } };
+				return readiness;
+			});
+			vi.stubGlobal("cse", { projects: {
+				PrepareGamePreview: prepare,
+				ReadGameModuleReadiness: read,
+				RetryGameModulePreparation: retry,
+			} });
+			const first = await Open(new KeepingBackend({}));
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			try {
+				first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+				await flushPromises();
+				expect(first.doc.Controller<{ Label: string; }>("BtnPlay").Label).toBe("Retry");
+				const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+				const playing = first.form.Play();
+				await flushPromises();
+				expect(retry).toHaveBeenCalledOnce();
+				expect(host.Properties["url"]).toBe("");
+				readiness = { server: 1, status: { state: "ready" } };
+				await vi.advanceTimersByTimeAsync(500);
+				await flushPromises();
+				await playing;
+				expect(host.Properties["url"]).toBe(origin);
+			}
+			finally {
+				first.form.Stop();
+				first.unmount();
+				vi.useRealTimers();
+				vi.unstubAllGlobals();
+			}
+		},
+	);
+
+	it(
+		"does not poll or offer a game preview for Program projects",
+		async () => {
+			const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
+			const read = vi.fn(async () => null);
+			vi.stubGlobal("cse", { projects: {
+				PrepareGamePreview: prepare,
+				ReadGameModuleReadiness: read,
+			} });
+			const first = await Open(new KeepingBackend({}));
+			try {
+				first.form.ShowProject(
+					"Tools", [], [], "C:/Tools/Tools.cseproject",
+					{ Kind: "Program" },
+				);
+				await flushPromises();
+				expect(read).not.toHaveBeenCalled();
+				expect(first.doc.Controller<{ Enabled: boolean; }>("BtnPlay").Enabled)
+					.toBe(false);
+				await first.form.Play();
+				expect(prepare).not.toHaveBeenCalled();
+				await expect(first.form.PrepareGamePreview()).rejects.toThrow(
+					"not available for Program projects",
+				);
+				expect(read).not.toHaveBeenCalled();
+			}
+			finally {
+				first.unmount();
+				vi.unstubAllGlobals();
+			}
+		},
+	);
+
+
+	it("routes owned compile and catalog diagnostics to the form and applies last-good types", async () => {
+		let compile: import("../../../../CSEngine/Core/Source/Engine/Projects/ProjectCompileStatus").FGameCompileSnapshot = {
+			server: 1, status: { state: "building", revision: 1, completed: 0, successful: 0, error: null },
+		};
+		let catalog: import("../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus").FGameScriptCatalogSnapshot = {
+			server: 1,
+			status: { state: "ready", revision: 1, completed: 1, successful: 1, error: null, entries: [{
+				Name: "CObserved", File: "/Moon/Source/Observed.ts", Path: "Source/Observed.ts",
+				Export: "CObserved", Module: "Game", Text: "export class CObserved extends CComponent {}",
+				bRequiresTransform: false,
+			}] },
+			managed: { state: "absent", revision: 0, completed: 0, successful: 0, error: null, catalog: null },
+		};
+		const readCompile = vi.fn(async () => compile);
+		const readCatalog = vi.fn(async () => catalog);
+		vi.stubGlobal("cse", { projects: { ReadGameCompileStatus: readCompile, ReadGameScriptCatalog: readCatalog } });
+		const first = await Open(new KeepingBackend({}));
+		await GetQuasarServices().Ready();
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const file = "C:/Moon/Moon.cseproject";
+			first.form.ShowProject("Moon", [], [], file);
+			first.form.UseOutline([{ Name: "Object", Components: [] }]);
+			await flushPromises();
+			expect(readCompile).toHaveBeenCalledWith(file);
+			expect(readCatalog).toHaveBeenCalledWith(file);
+			expect(Status(first.doc)).toBe("Compiling C# scripts…");
+			first.form.AddToSelection("CObserved");
+			expect(Status(first.doc)).toBe("CObserved added");
+
+			compile = { server: 1, status: {
+				state: "failed", revision: 1, completed: 1, successful: 0, error: "Probe.cs(1): error CS1029",
+			} };
+			catalog = { ...catalog, status: {
+				...catalog.status, state: "failed", revision: 2, completed: 2, error: "Probe.ts(1): error TS1005",
+			} };
+			await vi.advanceTimersByTimeAsync(500);
+			await flushPromises();
+			const output = first.doc.Controller<{ Value: string; }>("PageConsole");
+			await vi.waitFor(() => {
+				expect(output.Value).toContain("Probe.cs(1): error CS1029");
+				expect(output.Value).toContain("Probe.ts(1): error TS1005");
+			});
+			const rows = first.doc.Controller<{ Properties: Record<string, string>; }>("InspectorPane").Properties["rows"];
+			expect(rows).toContain("CObserved");
+		} finally {
+			first.unmount();
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("ignores a successfully resolved preview request after Stop invalidates it", async () => {
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => "http://127.0.0.1:1234/",
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			await flushPromises();
+			const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+			let finish!: (url: string) => void;
+			const prepare = vi.spyOn(first.form, "PrepareGamePreview").mockImplementation(
+				() => new Promise<string>(resolve => { finish = resolve; }),
+			);
+			const play = first.form.Play();
+			expect(prepare).toHaveBeenCalledOnce();
+			first.form.Stop();
+			finish("http://127.0.0.1:1234/");
+			await play;
+			expect(host.Properties["url"]).toBe("");
+			expect(first.doc.Controller<{ Enabled: boolean; }>("BtnStop").Enabled).toBe(false);
+			prepare.mockRestore();
+		} finally {
+			first.unmount();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("starts and stops one game preview, including cancellation during startup", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: prepare,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		try {
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
@@ -1687,7 +1897,10 @@ describe("editor shell", () => {
 		const prepare = vi.fn<(file: string) => Promise<string>>()
 			.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectStopped = reject; }))
 			.mockImplementationOnce(() => new Promise((resolve) => { finishReplacement = resolve; }));
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: prepare,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		try {
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
@@ -1852,7 +2065,10 @@ describe("editor shell", () => {
 
 	it("keeps verified pose overlays and stable graph membership across motion, cancelling polling on dispose", async () => {
 		const prepare = vi.fn(async () => "http://127.0.0.1:1234/");
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: prepare,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
@@ -1946,7 +2162,10 @@ describe("editor shell", () => {
 	it("ignores a preview launch that completes after document disposal", async () => {
 		let finish!: (url: string) => void;
 		const prepare = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: prepare,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		try {
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
@@ -1962,7 +2181,10 @@ describe("editor shell", () => {
 
 	it("tracks pause acknowledgements from the active frame and clears pending requests on stop", async () => {
 		const origin = "http://127.0.0.1:1234";
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: async () => origin } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => origin,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
@@ -2046,7 +2268,10 @@ describe("editor shell", () => {
 
 	it("prepares the current project's game through the desktop host and rejects stale results", async () => {
 		const prepare = vi.fn(async (_file: string) => "http://127.0.0.1:1234/");
-		vi.stubGlobal("cse", { projects: { PrepareGamePreview: prepare } });
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: prepare,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" as const } }),
+		} });
 		const first = await Open(new KeepingBackend({}));
 		try {
 			await expect(first.form.PrepareGamePreview()).rejects.toThrow("Open a project");

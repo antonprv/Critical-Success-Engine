@@ -3,8 +3,12 @@
 
 import type { ViteDevServer } from "vite";
 import type {
+	FManagedComponentCatalogSnapshot, FProjectScriptCatalogSnapshot,
 	FScriptCatalogEntry,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
+import type {
+	CSManagedComponentCatalogRevision,
+} from "./ManagedComponentCatalog.ts";
 import type { FScriptCatalogWatchScope } from "./ProjectScriptCatalog.ts";
 import {
 	CSProjectScriptCatalogRevision,
@@ -12,10 +16,16 @@ import {
 
 export const ScriptCatalogEndpoint = "/__cse/script-catalog";
 
+const AbsentManagedCatalog: FManagedComponentCatalogSnapshot = {
+	state: "absent", revision: 0, completed: 0, successful: 0,
+	error: null, catalog: null,
+};
+
 export function ConfigureScriptCatalogDev(
 	server: ViteDevServer, scope: FScriptCatalogWatchScope,
 	build: ( signal: AbortSignal ) => Promise<readonly FScriptCatalogEntry[]>,
 	virtualId: string,
+	managedCatalog?: CSManagedComponentCatalogRevision,
 ): CSProjectScriptCatalogRevision {
 	const invalidate = (): void => {
 		for ( const environment of Object.values( server.environments ) ) {
@@ -62,7 +72,11 @@ export function ConfigureScriptCatalogDev(
 		}
 		response.setHeader( "Content-Type", "application/json" );
 		response.statusCode = 200;
-		response.end( JSON.stringify( catalog.Snapshot ) );
+		const snapshot: FProjectScriptCatalogSnapshot = {
+			status: catalog.Snapshot,
+			managed: managedCatalog?.Snapshot ?? AbsentManagedCatalog,
+		};
+		response.end( JSON.stringify( snapshot ) );
 	} );
 	return catalog;
 }

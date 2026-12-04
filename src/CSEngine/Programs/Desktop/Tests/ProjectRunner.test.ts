@@ -227,6 +227,63 @@ describe( "ProjectRunner: what can run", () => {
 } );
 
 describe( "ProjectRunner: running", () => {
+	it(
+		"reads module readiness only while the editor owns the project server",
+		async () => {
+			const { Spawn, children } = Spawner( ( call, child ) => {
+				let state: "failed" | "preparing" = "failed";
+				const server = createServer( ( request, response ) => {
+					if ( request.url === "/__cse/modules-ready/retry" ) {
+						expect( request.method ).toBe( "POST" );
+						response.statusCode = state === "failed" ? 202 : 409;
+						state = "preparing";
+						response.setHeader( "Content-Type", "application/json" );
+						response.end( JSON.stringify( { state } ) );
+					}
+					else if ( request.url === "/__cse/modules-ready" ) {
+						response.statusCode = state === "failed" ? 500 : 202;
+						response.setHeader( "Content-Type", "application/json" );
+						response.setHeader( "Cache-Control", "no-store" );
+						response.end( JSON.stringify( state === "failed"
+							? { state, error: "broken import" } : { state } ) );
+					}
+					else response.end( "dev" );
+				} );
+				AnnounceDevServer( server, call.args, child );
+				server.listen(
+					Number( call.args[call.args.indexOf( "--port" ) + 1] ),
+					"127.0.0.1",
+				);
+				servers.push( server );
+			} );
+			const open = vi.fn();
+			const runner = new ProjectRunner( {
+				CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5,
+			} );
+			const file = Project();
+			writeFileSync( file, JSON.stringify( { Name: "Moon" } ) );
+			try {
+				const url = await runner.PrepareGamePreview( file );
+				expect( await runner.ReadGameModuleReadiness( file ) ).toEqual( {
+					server: 1, status: { state: "failed", error: "broken import" },
+				} );
+				expect( await runner.RetryGameModulePreparation( file ) ).toEqual( {
+					server: 1, status: { state: "preparing" },
+				} );
+				expect( await runner.RetryGameModulePreparation( file ) ).toBeNull();
+				expect( await runner.ReadGameModuleReadiness( file ) ).toEqual( {
+					server: 1, status: { state: "preparing" },
+				} );
+				await runner.Run( file, "dev" );
+				expect( open ).toHaveBeenCalledWith( url );
+				runner.ReleaseGamePreview( file );
+				expect( await runner.ReadGameModuleReadiness( file ) ).toBeNull();
+				expect( children[0]!.kill ).not.toHaveBeenCalled();
+			}
+			finally { runner.Dispose(); }
+		},
+	);
+
 	it( "releases an editor-only game server and starts a fresh server on reopen", async () => {
 		const { Spawn, calls, children } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
 		const runner = new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5 } );
@@ -821,6 +878,16 @@ describe.each( [
 		state: "building", revision: 1, completed: 0, successful: 0,
 		error: null, ...extra,
 	};
+	const managed = {
+		state: "absent", revision: 0, completed: 0, successful: 0,
+		error: null, catalog: null,
+	};
+	const responseFor = (revision: number) => method === "ReadGameScriptCatalog"
+		? { status: { ...status, revision }, managed }
+		: { ...status, revision };
+	const expectedFor = (revision: number) => method === "ReadGameScriptCatalog"
+		? { server: expect.any(Number), status: { ...status, revision }, managed }
+		: { server: expect.any(Number), status: { ...status, revision } };
 
 	it( "reads only the existing project server, never opens or starts one", async () => {
 		const seen: string[] = [];
@@ -830,9 +897,9 @@ describe.each( [
 				if ( request.url === endpoint ) {
 					seen.push( name );
 					response.setHeader( "Content-Type", "application/json" );
-					response.end( JSON.stringify( {
-						...status, revision: name.includes( "Sun" ) ? 2 : 1,
-					} ) );
+					response.end( JSON.stringify(
+						responseFor( name.includes( "Sun" ) ? 2 : 1 ),
+					) );
 				}
 				else response.end( "dev" );
 			} );
@@ -854,10 +921,10 @@ describe.each( [
 			expect( await runner[method]( moon ) ).toBeNull();
 			await start;
 			const first = await runner[method]( moon );
-			expect( first ).toEqual( { server: expect.any( Number ), status } );
+			expect( first ).toEqual( expectedFor( 1 ) );
 			await runner.PrepareGamePreview( sun );
 			const second = await runner[method]( sun );
-			expect( second ).toEqual( { server: expect.any( Number ), status: { ...status, revision: 2 } } );
+			expect( second ).toEqual( expectedFor( 2 ) );
 			expect( second!.server ).not.toBe( first!.server );
 			expect( await runner[method]( moon ) ).toEqual( first );
 			await runner.Run( moon, "dev" );
@@ -879,7 +946,7 @@ describe.each( [
 			const server = createServer( ( request, response ) => {
 				if ( request.url === endpoint ) {
 					requested = true;
-					finish = () => response.end( JSON.stringify( status ) );
+					finish = () => response.end( JSON.stringify( responseFor( 1 ) ) );
 					response.setHeader( "Content-Type", "application/json" );
 				}
 				else response.end( "dev" );
