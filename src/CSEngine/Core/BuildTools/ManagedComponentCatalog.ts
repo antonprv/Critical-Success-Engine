@@ -14,7 +14,8 @@ import type {
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 import {
-	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault, IsManagedCollectionShape, IsManagedEnumNames,
+	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
+	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
@@ -206,6 +207,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			...( collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault } ),
 			...( vectorDefault === undefined ? {} : { VectorDefault: vectorDefault } ),
 			...( slider === undefined ? {} : { Slider: slider } ),
+			...( exposed && IsManagedDisplayHint( member.DisplayHint ) ? { DisplayHint: member.DisplayHint } : {} ),
 			...( collection === undefined ? {} : { Collection: {
 				Kind: collection.Kind, ElementType: collection.ElementType,
 			} } ),

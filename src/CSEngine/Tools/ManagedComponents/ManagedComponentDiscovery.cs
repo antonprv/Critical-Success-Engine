@@ -36,6 +36,8 @@ namespace CSEngine.Tools
 		public Dictionary<string, float>? VectorDefault { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public FManagedSliderBounds? Slider { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public string? DisplayHint { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
@@ -133,6 +135,7 @@ namespace CSEngine.Tools
 		{
 			const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
 			Type? sliderAttribute = component.Assembly.GetType( "CSEngine.InspectorSliderAttribute" );
+			Type? displayHintAttribute = component.Assembly.GetType( "CSEngine.InspectorDisplayAttribute" );
 			List<FManagedComponentMember> members = new();
 			foreach ( FieldInfo field in type.GetFields( flags ) )
 			{
@@ -148,6 +151,7 @@ namespace CSEngine.Tools
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( field.FieldType ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( field.FieldType ) : null,
 					Slider = exposure.Exposed ? ReadSliderInternal( field, field.FieldType, sliderAttribute ) : null,
+					DisplayHint = exposure.Exposed ? ReadDisplayHintInternal( field, displayHintAttribute ) : null,
 				} );
 			}
 			foreach ( PropertyInfo property in type.GetProperties( flags ) )
@@ -165,12 +169,24 @@ namespace CSEngine.Tools
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( property.PropertyType ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( property.PropertyType ) : null,
 					Slider = exposure.Exposed ? ReadSliderInternal( property, property.PropertyType, sliderAttribute ) : null,
+					DisplayHint = exposure.Exposed ? ReadDisplayHintInternal( property, displayHintAttribute ) : null,
 				} );
 			}
 			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
 				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
 				.ThenBy( member => member.Kind, StringComparer.Ordinal )
 				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
+		}
+
+		private static string? ReadDisplayHintInternal( MemberInfo member, Type? hintAttribute )
+		{
+			if ( hintAttribute is null )
+			{
+				return null;
+			}
+			var hints = member.GetCustomAttributesData().Where( entry => entry.AttributeType == hintAttribute ).ToArray();
+			return hints.Length == 1 && hints[ 0 ].ConstructorArguments is [{ Value: string kind }]
+				&& kind is "Vector2" or "Vector3" ? kind : null;
 		}
 
 		private static FManagedSliderBounds? ReadSliderInternal( MemberInfo member, Type type, Type? sliderAttribute )

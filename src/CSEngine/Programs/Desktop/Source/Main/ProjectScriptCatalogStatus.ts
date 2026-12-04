@@ -14,7 +14,8 @@ import type {
 	FScriptEnumField,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import {
-	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault, IsManagedCollectionShape, IsManagedEnumNames,
+	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
+	IsManagedCollectionShape, IsManagedDisplayHint, IsManagedEnumNames,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
 
@@ -160,6 +161,7 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		...(collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault }),
 		...(vectorDefault === undefined ? {} : { VectorDefault: vectorDefault }),
 		...(slider === undefined ? {} : { Slider: slider }),
+		...(exposed && IsManagedDisplayHint(value.DisplayHint) ? { DisplayHint: value.DisplayHint } : {}),
 		...(collection === undefined ? {} : { Collection: {
 			Kind: collection.Kind, ElementType: collection.ElementType,
 		} }),

@@ -68,6 +68,13 @@ export interface FManagedComponentMember {
 	CollectionDefault?: FManagedCollectionDefault;
 	VectorDefault?: Record<string, number>;
 	Slider?: FManagedSliderBounds;
+	DisplayHint?: TManagedDisplayHint;
+}
+
+export type TManagedDisplayHint = "Vector2" | "Vector3";
+
+export function IsManagedDisplayHint( value: unknown ): value is TManagedDisplayHint {
+	return value === "Vector2" || value === "Vector3";
 }
 
 export interface FManagedSliderBounds {

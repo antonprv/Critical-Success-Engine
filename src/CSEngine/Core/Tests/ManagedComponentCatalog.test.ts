@@ -202,6 +202,11 @@ it( "preserves only matching, exposed managed collection shapes", () => {
 		Object.assign( member, { VectorDefault: { X: 1e100, Y: -2 } } );
 		expect( read ).toThrow( /vector default/i );
 		Reflect.deleteProperty( member, "VectorDefault" );
+		Object.assign( member, { Type: "Game.CustomAxes", DisplayHint: "Vector2" } );
+		expect( read() ).toHaveProperty( "DisplayHint", "Vector2" );
+		Object.assign( member, { DisplayHint: "Unknown" } );
+		expect( read() ).not.toHaveProperty( "DisplayHint" );
+		Reflect.deleteProperty( member, "DisplayHint" );
 		Object.assign( member, { Type: "System.Int32", Slider: { Minimum: 0, Maximum: 10, Default: -3 } } );
 		expect( read() ).toHaveProperty( "Slider", { Minimum: 0, Maximum: 10, Default: -3 } );
 		Object.assign( member, { Slider: { Minimum: 0, Maximum: 10, Default: 0.5 } } );

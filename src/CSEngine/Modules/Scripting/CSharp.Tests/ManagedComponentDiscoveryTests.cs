@@ -123,6 +123,9 @@ namespace CSEngine.Scripting.Tests
 			Assert.False( hidden.Exposed );
 			Assert.True( hidden.Writable );
 			Assert.Null( hidden.Slider );
+			Assert.Equal( "Vector2", Assert.Single( entry.Members, member => member.Name == "CustomAxes" ).DisplayHint );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "HiddenAxes" ).DisplayHint );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "UnknownDisplay" ).DisplayHint );
 
 			FManagedComponentMember alias = Assert.Single( entry.Members, member => member.Name == "HudLabel" );
 			Assert.True( alias.Exposed );
@@ -312,6 +315,19 @@ namespace CSEngine.Scripting.Tests
 
 		[InspectorSlider( 0, 100 )]
 		public int Hidden;
+
+		public sealed class FTestAxes
+		{
+			public double X;
+			public double Y;
+		}
+
+		[Expose, InspectorDisplay( "Vector2" )]
+		public FTestAxes CustomAxes = new();
+		[InspectorDisplay( "Vector2" )]
+		public FTestAxes HiddenAxes = new();
+		[Expose, InspectorDisplay( "Unknown" )]
+		public FTestAxes UnknownDisplay = new();
 
 		[ExposeAs( "HUD Label" )]
 		public string HudLabel { get; set; } = "";
