@@ -86,6 +86,29 @@ namespace CSEngine.Scripting.Tests
 	{
 	}
 
+	public sealed class CCollectionBindingProbe : CScriptComponent
+	{
+		[Expose]
+		public Dictionary<string, int> Scores = new() { [ "default" ] = 7 };
+
+		[Expose]
+		public Dictionary<string, string> Labels = new();
+
+		[Expose]
+		public List<bool> Flags = new();
+
+		public static Dictionary<string, int>? SeenScores;
+		public static Dictionary<string, string>? SeenLabels;
+		public static List<bool>? SeenFlags;
+
+		public override void Awake()
+		{
+			SeenScores = Scores;
+			SeenLabels = Labels;
+			SeenFlags = Flags;
+		}
+	}
+
 	/// <summary>The host the TypeScript runtime drives (Core/Source/Engine/Scripting): commands in, results out.</summary>
 	public class ScriptHostTests
 	{
@@ -105,6 +128,46 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		private static FScriptResults RunInternal( CSScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
+
+		[Theory]
+		[InlineData( "authored" )]
+		[InlineData( "empty" )]
+		[InlineData( "missing" )]
+		[InlineData( "invalid" )]
+		public void BindsPrimitiveCollectionsBeforeAwake( string scenario )
+		{
+			CSScriptHost host = NewHostInternal();
+			CCollectionBindingProbe.SeenScores = null;
+			CCollectionBindingProbe.SeenLabels = null;
+			CCollectionBindingProbe.SeenFlags = null;
+			Dictionary<string, object?> fields = new();
+			if ( scenario != "missing" )
+			{
+				fields[ "Scores" ] = scenario == "empty" ? new Dictionary<string, object?>()
+					: new Dictionary<string, object?> { [ "level" ] = scenario == "invalid" ? "bad" : 42.0 };
+			}
+			if ( scenario == "authored" )
+			{
+				fields[ "Labels" ] = new Dictionary<string, object?> { [ "level" ] = "42" };
+				fields[ "Flags" ] = new List<object?> { false, true };
+			}
+
+			var results = RunInternal( host, new CSScriptCommandWriter()
+				.Create( 1, 10, "Probe", nameof( CCollectionBindingProbe ), fields )
+				.Lifecycle( 1, Lifecycle.Awake ) );
+
+			var scores = Assert.IsType<Dictionary<string, int>>( CCollectionBindingProbe.SeenScores );
+			if ( scenario == "invalid" ) Assert.Equal( 1, Assert.Single( results.Errors ).Component );
+			else Assert.Empty( results.Errors );
+			if ( scenario == "empty" ) Assert.Empty( scores );
+			else if ( scenario == "authored" ) Assert.Equal( 42, scores[ "level" ] );
+			else Assert.Equal( 7, scores[ "default" ] );
+			if ( scenario == "authored" )
+			{
+				Assert.Equal( "42", CCollectionBindingProbe.SeenLabels![ "level" ] );
+				Assert.Equal( new[] { false, true }, CCollectionBindingProbe.SeenFlags );
+			}
+		}
 
 		[Fact]
 		public void ReadsOnlyExposedEnumFieldsOnLiveComponents()
