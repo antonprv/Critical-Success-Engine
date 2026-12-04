@@ -23,6 +23,31 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		[Theory]
+		[InlineData( true )]
+		[InlineData( false )]
+		public void ReadsOnlyMatchingProjectSource( bool modify )
+		{
+			var catalog = CSManagedComponentDiscovery.Read( typeof( CSourceFixture ).Assembly.Location );
+			var component = Assert.Single( catalog.Components, entry => entry.FullName == typeof( CSourceFixture ).FullName );
+			var original = Assert.Single( component.SourceLocations );
+			DirectoryInfo directory = Directory.CreateTempSubdirectory( "cse-verified-source-" );
+			try
+			{
+				string copy = Path.Combine( directory.CreateSubdirectory( "Source" ).FullName, "Fixture.cs" );
+				File.Copy( original.File, copy );
+				if ( modify ) File.AppendAllText( copy, "\n// changed after compilation" );
+				var source = original with { File = copy };
+				string? text = CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, source );
+				Assert.Equal( modify ? null : File.ReadAllText( original.File ), text );
+				Assert.Null( CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, original ) );
+			}
+			finally
+			{
+				directory.Delete( true );
+			}
+		}
+
+		[Theory]
 		[InlineData( "missing" )]
 		[InlineData( "mismatched" )]
 		[InlineData( "corrupt" )]

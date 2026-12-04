@@ -4,12 +4,55 @@
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace CSEngine.Tools
 {
 	/// <summary>Optional navigation hints from a matching sidecar portable PDB, never from executing game code.</summary>
 	internal static class CSManagedComponentSourceReader
 	{
+		private static readonly Guid Sha256DocumentHash = new( "8829d00f-11b8-4213-878b-770e8597ac16" );
+		private const int SourceByteLimit = 1024 * 1024;
+
+		internal static string? ReadVerifiedText( string projectRoot, FManagedComponentSourceLocation location )
+		{
+			if ( location.ChecksumAlgorithm != Sha256DocumentHash || location.Checksum.Length != 32
+				|| !Path.IsPathFullyQualified( location.File ) )
+			{
+				return null;
+			}
+			try
+			{
+				string root = Path.GetFullPath( projectRoot );
+				string relative = Path.GetRelativePath( root, location.File );
+				string[] segments = relative.Split( Path.DirectorySeparatorChar );
+				if ( segments.Length < 2 || segments[ 0 ] != "Source"
+					|| segments.Any( segment => segment is "" or "." or ".." || segment.Contains( ':' ) )
+					|| !Path.GetExtension( relative ).Equals( ".cs", StringComparison.OrdinalIgnoreCase ) )
+				{
+					return null;
+				}
+				string path = root;
+				foreach ( string segment in segments )
+				{
+					path = Path.Combine( path, segment );
+					if ( ( File.GetAttributes( path ) & FileAttributes.ReparsePoint ) != 0 ) return null;
+				}
+				using FileStream stream = File.OpenRead( path );
+				if ( stream.Length > SourceByteLimit ) return null;
+				byte[] bytes = new byte[ (int)stream.Length ];
+				stream.ReadExactly( bytes );
+				if ( stream.ReadByte() != -1 || !SHA256.HashData( bytes ).AsSpan().SequenceEqual( location.Checksum ) ) return null;
+				ReadOnlySpan<byte> text = bytes;
+				if ( text.StartsWith( Encoding.UTF8.Preamble ) ) text = text[ Encoding.UTF8.Preamble.Length.. ];
+				return new UTF8Encoding( false, true ).GetString( text );
+			}
+			catch ( Exception error ) when ( error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException )
+			{
+				return null;
+			}
+		}
 		public static Dictionary<int, FManagedComponentSourceLocation[]> Read( string assemblyFile, Guid moduleVersionId, IEnumerable<int> typeTokens )
 		{
 			try
