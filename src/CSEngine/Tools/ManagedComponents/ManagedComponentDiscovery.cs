@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace CSEngine.Tools
@@ -24,6 +25,8 @@ namespace CSEngine.Tools
 		public string? EnumDefault { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public FManagedCollectionShape? Collection { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public JsonElement? CollectionDefault { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )

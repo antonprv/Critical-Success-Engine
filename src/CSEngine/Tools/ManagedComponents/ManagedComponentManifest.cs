@@ -16,7 +16,7 @@ namespace CSEngine.Tools
 			string root = Path.GetFullPath( projectDirectory );
 			var components = catalog.Components.Select( entry => entry with
 			{
-				Members = CSManagedEnumDefaults.Read( root, entry ),
+				Members = CSManagedSourceDefaults.Read( root, entry ),
 				SourceLocations = entry.SourceLocations.Select( location => ProjectLocationInternal( root, location ) )
 					.OfType<FManagedComponentSourceLocation>().ToArray(),
 			} ).ToArray();

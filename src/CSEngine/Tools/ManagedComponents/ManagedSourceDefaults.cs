@@ -7,11 +7,11 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CSEngine.Tools
 {
-	internal static class CSManagedEnumDefaults
+	internal static class CSManagedSourceDefaults
 	{
 		internal static FManagedComponentMember[] Read( string root, FManagedComponentDeclaration entry )
 		{
-			if ( !entry.Members.Any( member => member.EnumNames is not null ) ) return entry.Members;
+			if ( !entry.Members.Any( member => member.EnumNames is not null || member.Collection is not null ) ) return entry.Members;
 			var declarations = new List<ClassDeclarationSyntax>();
 			foreach ( var location in entry.SourceLocations )
 			{
@@ -31,8 +31,13 @@ namespace CSEngine.Tools
 			return entry.Members.Select( member =>
 			{
 				var matches = fields[ member.Name ].ToArray();
-				if ( member.EnumNames is null || member.Kind != "field" || member.DeclaringType != entry.FullName
-					|| matches.Length != 1 || matches[ 0 ].Initializer?.Value is not MemberAccessExpressionSyntax
+				if ( member.Kind != "field" || member.DeclaringType != entry.FullName
+					|| matches.Length != 1 || matches[ 0 ].Initializer?.Value is not ExpressionSyntax initializer ) return member;
+				if ( member.Collection is { } collection )
+				{
+					return member with { CollectionDefault = CSManagedCollectionDefaults.Read( collection, initializer ) };
+				}
+				if ( member.EnumNames is null || initializer is not MemberAccessExpressionSyntax
 					{
 						Expression: IdentifierNameSyntax enumType, Name: IdentifierNameSyntax value
 					} ) return member;

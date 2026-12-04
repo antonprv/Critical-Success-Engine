@@ -40,8 +40,14 @@ namespace CSEngine.Scripting.Tests
 				string? text = CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, source );
 				Assert.Equal( modify ? null : File.ReadAllText( original.File ), text );
 				Assert.Null( CSManagedComponentSourceReader.ReadVerifiedText( directory.FullName, original ) );
-				var members = CSManagedEnumDefaults.Read( directory.FullName, component with { SourceLocations = [source] } );
+				var members = CSManagedSourceDefaults.Read( directory.FullName, component with { SourceLocations = [source] } );
 				Assert.Equal( modify ? null : "Running", Assert.Single( members, member => member.Name == "Mode" ).EnumDefault );
+				Assert.Equal( modify ? null : "[true,false]", Assert.Single( members, member => member.Name == "Flags" ).CollectionDefault?.GetRawText() );
+				Assert.Equal( modify ? null : "{\"level\":-7}", Assert.Single( members, member => member.Name == "Scores" ).CollectionDefault?.GetRawText() );
+				Assert.Equal( modify ? null : "[]", Assert.Single( members, member => member.Name == "Empty" ).CollectionDefault?.GetRawText() );
+				Assert.Null( Assert.Single( members, member => member.Name == "Computed" ).CollectionDefault );
+				Assert.Null( Assert.Single( members, member => member.Name == "Spread" ).CollectionDefault );
+				Assert.Null( Assert.Single( members, member => member.Name == "Hidden" ).CollectionDefault );
 			}
 			finally
 			{
@@ -91,6 +97,18 @@ namespace CSEngine.Scripting.Tests
 		public enum EMode { Idle, Running }
 		[Expose]
 		public EMode Mode = EMode.Running;
+		[Expose]
+		public bool[] Flags = [ true, false ];
+		[Expose]
+		public Dictionary<string, int> Scores = new() { [ "level" ] = -7 };
+		[Expose]
+		public List<string> Empty = new();
+		[Expose]
+		public List<int> Computed = Build();
+		[Expose]
+		public List<int> Spread = [ 1, .. Build() ];
+		public List<int> Hidden = [ 1 ];
+		private static List<int> Build() => [ 2 ];
 		public override void Awake() => throw new InvalidOperationException( "Source discovery must not execute methods." );
 	}
 }
