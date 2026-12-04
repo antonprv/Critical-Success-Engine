@@ -10,6 +10,7 @@ import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { CSUiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
 import type { FInspectorFieldRequest, FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
+import type { FInspectorSnapshotValue } from "./Protocol/InspectorSnapshot";
 
 /**
  * Composition root of the five workers. Holds no game state: gameplay belongs
@@ -82,7 +83,7 @@ export class CSGameOrchestrator {
 		} ) );
 	}
 
-	public CaptureInspectorField( request: FInspectorFieldRequest ): Promise<{ value: string | number | boolean | null } | null> {
+	public CaptureInspectorField( request: FInspectorFieldRequest ): Promise<{ value: FInspectorSnapshotValue } | null> {
 		return this.RequestGameLogicSnapshot( reply => ( {
 			type: EGameLogicMsg.CaptureInspectorField, reply, request,
 		} ) );

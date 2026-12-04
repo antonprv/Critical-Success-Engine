@@ -509,6 +509,7 @@ describe( "SceneManager - the corners", () => {
 	it( "reads a changed own field only from the requested authored scene and entity", async () => {
 		class InspectorProbe extends Component {
 			public Value = "initial";
+			public Nested: unknown = { values: [1, { enabled: false }] };
 			public get Unsafe(): never { throw new Error( "getter executed" ); }
 		}
 		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
@@ -529,6 +530,19 @@ describe( "SceneManager - the corners", () => {
 		} );
 		expect( reply.postMessage ).toHaveBeenCalledExactlyOnceWith( { value: "changed" } );
 		expect( reply.close ).toHaveBeenCalledOnce();
+		const probe = World.FindByName( "Probe" )!.GetComponent( InspectorProbe )!;
+		const readNested = () => Scenes.CaptureInspectorField( "a", 0, "probe", "InspectorProbe", "Nested" );
+		const snapshot = readNested();
+		expect( snapshot ).toEqual( { value: { values: [1, { enabled: false }] } } );
+		const original = probe.Nested as { values: unknown[] };
+		original.values.push( 2 );
+		expect( snapshot ).toEqual( { value: { values: [1, { enabled: false }] } } );
+		original.values.push( original );
+		expect( readNested() ).toBeNull();
+		probe.Nested = { get key() { throw new Error( "getter executed" ); } };
+		expect( readNested() ).toBeNull();
+		probe.Nested = Array( 1024 ).fill( true );
+		expect( readNested() ).toBeNull();
 	} );
 
 	it( "captures only surviving authored poses in Blender axes", async () => {

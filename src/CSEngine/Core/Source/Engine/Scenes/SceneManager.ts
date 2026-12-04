@@ -14,6 +14,7 @@ import { IMapLoader } from "../DI/Contracts";
 import { ReadSceneGravity, ToRuntimeScene } from "./SceneCoordinates";
 import type { FVec3Tuple } from "../Math/Vec3";
 import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
+import { CopyInspectorSnapshot, type FInspectorSnapshotValue } from "../../Workers/Protocol/InspectorSnapshot";
 
 export interface FScenePoseSnapshot {
 	sceneId: string;
@@ -110,7 +111,7 @@ export class CSSceneManager {
 	public CaptureInspectorField(
 		sceneId: string, sourceIndex: number, localEntityId: string,
 		componentName: string, field: string,
-	): { value: string | number | boolean | null } | null {
+	): { value: FInspectorSnapshotValue } | null {
 		if ( this._loading || this._currentId !== sceneId || !localEntityId ) return null;
 		const id = this._authoredEntityIds?.[sourceIndex];
 		const entity = id === undefined ? undefined : this._engine.World.Get( id );
@@ -118,10 +119,7 @@ export class CSSceneManager {
 		const matches = entity.Components.filter( component => component.constructor.name === componentName );
 		if ( matches.length !== 1 ) return null;
 		const value: unknown = Object.getOwnPropertyDescriptor( matches[0]!, field )?.value;
-		if ( value === null || typeof value === "boolean"
-			|| typeof value === "number" && Number.isFinite( value )
-			|| typeof value === "string" && value.length <= 4096 ) return { value };
-		return null;
+		return CopyInspectorSnapshot( value );
 	}
 
 	/** Detached Blender poses in loaded manifest order. */
