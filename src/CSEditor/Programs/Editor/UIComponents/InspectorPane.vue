@@ -257,11 +257,13 @@ const InspectorPane = defineComponent({
 					? row.Slider : undefined;
 				return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", shortAxis ? row.Name.split(".").at(-1)?.toUpperCase() : row.Name),
-					row.CreateObject
+					row.CreateObject || row.CreateCollection
 						? h("button", {
 							type: "button", class: "editor-inspector__remove",
-							onClick: () => emit("edit", JSON.stringify({ Declared: row.Declared, Text: "{}" })),
-						}, "Create object")
+							onClick: () => emit("edit", JSON.stringify({
+								Declared: row.Declared, Text: row.CreateCollection === "list" ? "[]" : "{}",
+							})),
+						}, `Create ${row.CreateCollection ?? "object"}`)
 						: row.Editable && row.Kind === "bool"
 						? h("input", {
 							type: "checkbox",

@@ -621,7 +621,9 @@ it("authors managed collections with CLR-safe scalar values", () => {
 			...["MissingSettings", "NullSettings"].map(Name => ({
 				Name, DeclaringType: "Game.Probe", Type: "Game.Settings", Kind: "field" as const,
 				Writable: true, Exposed: true, DisplayName: null,
-				ObjectMembers: [{ Name: "Enabled", Type: "System.Boolean" }],
+				ObjectMembers: [{ Name: "Enabled", Type: "System.Boolean" },
+					{ Name: "Items", Type: "System.Int32[]", Collection: { Kind: "list" as const, ElementType: "System.Int32" as const } },
+					{ Name: "Lookup", Type: "Dictionary", Collection: { Kind: "dictionary" as const, ElementType: "System.Int32" as const } }],
 			})),
 			{ Name: "Fallback", DeclaringType: "Game.Probe", Type: "Game.RichPair",
 				ObjectMembers: [{ Name: "Note", Type: "Game.Note", EnumNames: ["kept", "other"] },
@@ -667,6 +669,15 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		expect(session.Edit(declared, "[]")).toContain("Create");
 		expect(session.Edit(declared, "{}")).toContain("set");
 		expect(props()[field]).toEqual({});
+		for (const [name, kind, json, wrong] of [["Items", "list", "[]", "{}"], ["Lookup", "dictionary", "{}", "[]"]] as const) {
+			const path = declared + "/" + name;
+			expect(session.Rows().find(row => row.Declared === path)).toMatchObject({ CreateCollection: kind });
+			expect(session.Edit(path, wrong)).toContain("Create");
+			expect(props()[field]).toEqual({});
+			expect(session.Edit(path, json)).toContain("set");
+			expect(props()[field]).toEqual({ [name]: JSON.parse(json) });
+			session.Undo();
+		}
 		expect(session.Rows().find(row => row.Declared === declared + "/Enabled")).toMatchObject({ Kind: "choice", Editable: true });
 		expect(session.Edit(declared + "/Enabled", "invalid")).toContain("boolean");
 		expect(props()[field]).toEqual({});

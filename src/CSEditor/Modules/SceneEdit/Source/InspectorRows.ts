@@ -31,6 +31,7 @@ export interface FInspectorRow {
 	/** An editable list can grow by one copied item. */
 	Append?: boolean;
 	CreateObject?: true;
+	CreateCollection?: "list" | "dictionary";
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	ListScalar?: TInspectorListScalar;
@@ -392,7 +393,7 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 	}
 	const entries = Object.entries(value);
 	for (const member of objectMembers ?? []) {
-		if (IsDictionaryKey(member.Name) && !Object.hasOwn(value, member.Name) && !member.Collection) {
+		if (IsDictionaryKey(member.Name) && !Object.hasOwn(value, member.Name)) {
 			entries.push([member.Name, undefined]);
 		}
 	}
@@ -400,7 +401,9 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 		const declared = `${head}/${key}`;
 		const member = objectMembers?.find(candidate => candidate.Name === key);
 		const label = `${name}.${key}`;
-		if (editable && item == null && member?.ObjectMembers) {
+		if (editable && item == null && member?.Collection) {
+			rows.push({ ...FieldRow(label, declared, true, item), CreateCollection: member.Collection.Kind });
+		} else if (editable && item == null && member?.ObjectMembers) {
 			rows.push({ ...FieldRow(label, declared, true, null), CreateObject: true });
 		} else if (member?.EnumNames && (item == null || typeof item === "string" || typeof item === "number")) {
 			rows.push({ ...FieldRow(label, declared, editable, item), Kind: "choice",
