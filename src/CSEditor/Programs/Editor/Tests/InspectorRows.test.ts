@@ -584,7 +584,10 @@ it("authors managed collections with CLR-safe scalar values", () => {
 				Collection: { Kind: "list", ElementType: "System.Boolean" }, CollectionDefault: [true] },
 			{ Name: "Defaults", DeclaringType: "Game.Probe", Type: "System.Int32[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
-				Collection: { Kind: "list", ElementType: "System.Int32" }, CollectionDefault: [17] },
+				Collection: { Kind: "list", ElementType: "System.Int32" }, CollectionDefault: [17, 19] },
+			{ Name: "DefaultScores", DeclaringType: "Game.Probe", Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Collection: { Kind: "dictionary", ElementType: "System.Int32" }, CollectionDefault: { first: 3, second: 5 } },
 			{ Name: "ReadOnly", DeclaringType: "Game.Probe", Type: "System.String[]",
 				Kind: "property", Writable: false, Exposed: true, DisplayName: null,
 				Collection: { Kind: "list", ElementType: "System.String" } },
@@ -599,16 +602,41 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(session.Edit("Game.Probe.Defaults/0", "1.5")).toContain("Int32");
 	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
 	expect(session.Edit("Game.Probe.Defaults/0", "23")).toContain("set");
-	expect(props().Defaults).toEqual([23]);
+	expect(props().Defaults).toEqual([23, 19]);
 	expect(session.Undo()).toContain("undone");
 	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
 	expect(session.Append("Game.Probe.Defaults")).toContain("extended");
-	expect(props().Defaults).toEqual([17, 17]);
+	expect(props().Defaults).toEqual([17, 19, 19]);
 	expect(session.Undo()).toContain("undone");
+	expect(session.MoveListItem("Game.Probe.Defaults/0", -1)).toContain("outside");
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.MoveListItem("Game.Probe.Defaults/0", 1)).toContain("moved");
+	expect(props().Defaults).toEqual([19, 17]);
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.DropItem("Game.Probe.Defaults/0")).toContain("removed");
+	expect(props().Defaults).toEqual([19]);
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
+	expect(session.AddDictionaryEntry("Game.Probe.DefaultScores", "first")).toContain("already exists");
+	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
+	expect(session.AddDictionaryEntry("Game.Probe.DefaultScores", "third")).toContain("added");
+	expect(props().DefaultScores).toEqual({ first: 3, second: 5, third: 0 });
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
+	expect(session.RemoveDictionaryEntry("Game.Probe.DefaultScores", "first")).toContain("removed");
+	expect(props().DefaultScores).toEqual({ second: 5 });
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
+	expect(session.Edit("Game.Probe.DefaultScores/first", "7")).toContain("set");
+	expect(props().DefaultScores).toEqual({ first: 7, second: 5 });
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
 		{ componentName: "Game.Probe", field: "Defaults", label: "Defaults", managed: true },
+		{ componentName: "Game.Probe", field: "DefaultScores", label: "DefaultScores", managed: true },
 	]);
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");
