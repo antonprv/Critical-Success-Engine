@@ -27,6 +27,8 @@ namespace CSEngine.Tools
 		public FManagedCollectionShape? Collection { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public JsonElement? CollectionDefault { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public Dictionary<string, float>? VectorDefault { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )

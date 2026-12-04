@@ -47,6 +47,13 @@ namespace CSEngine.Scripting.Tests
 				Assert.Equal( modify ? null : "[]", Assert.Single( members, member => member.Name == "Empty" ).CollectionDefault?.GetRawText() );
 				Assert.Null( Assert.Single( members, member => member.Name == "Computed" ).CollectionDefault );
 				Assert.Null( Assert.Single( members, member => member.Name == "Spread" ).CollectionDefault );
+				var offset = Assert.Single( members, member => member.Name == "Offset" ).VectorDefault;
+				if ( modify ) Assert.Null( offset );
+				else Assert.Equal( new Dictionary<string, float> { [ "X" ] = 1.5f, [ "Y" ] = -2f }, offset );
+				var direction = Assert.Single( members, member => member.Name == "Direction" ).VectorDefault;
+				if ( modify ) Assert.Null( direction );
+				else Assert.Equal( new Dictionary<string, float> { [ "X" ] = 0f, [ "Y" ] = 2f, [ "Z" ] = -3.25f }, direction );
+				Assert.Null( Assert.Single( members, member => member.Name == "ComputedVector" ).VectorDefault );
 				Assert.Null( Assert.Single( members, member => member.Name == "Hidden" ).CollectionDefault );
 			}
 			finally
@@ -108,6 +115,12 @@ namespace CSEngine.Scripting.Tests
 		[Expose]
 		public List<int> Spread = [ 1, .. Build() ];
 		public List<int> Hidden = [ 1 ];
+		[Expose]
+		public System.Numerics.Vector2 Offset = new( 1.5f, -2 );
+		[Expose]
+		public System.Numerics.Vector3 Direction = new( 0, 2, -3.25f );
+		[Expose]
+		public System.Numerics.Vector3 ComputedVector = new( 1, 2, MathF.Abs( -3 ) );
 		private static List<int> Build() => [ 2 ];
 		public override void Awake() => throw new InvalidOperationException( "Source discovery must not execute methods." );
 	}

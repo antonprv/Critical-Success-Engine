@@ -11,7 +11,8 @@ namespace CSEngine.Tools
 	{
 		internal static FManagedComponentMember[] Read( string root, FManagedComponentDeclaration entry )
 		{
-			if ( !entry.Members.Any( member => member.EnumNames is not null || member.Collection is not null ) ) return entry.Members;
+			if ( !entry.Members.Any( member => member.EnumNames is not null || member.Collection is not null
+				|| ( member.Exposed && VectorAxesInternal( member.Type ) is not null ) ) ) return entry.Members;
 			var declarations = new List<ClassDeclarationSyntax>();
 			foreach ( var location in entry.SourceLocations )
 			{
@@ -37,6 +38,10 @@ namespace CSEngine.Tools
 				{
 					return member with { CollectionDefault = CSManagedCollectionDefaults.Read( collection, initializer ) };
 				}
+				if ( member.Exposed && VectorAxesInternal( member.Type ) is { } axes )
+				{
+					return member with { VectorDefault = ReadVectorInternal( initializer, axes ) };
+				}
 				if ( member.EnumNames is null || initializer is not MemberAccessExpressionSyntax
 					{
 						Expression: IdentifierNameSyntax enumType, Name: IdentifierNameSyntax value
@@ -49,6 +54,40 @@ namespace CSEngine.Tools
 					? member with { EnumDefault = valueName }
 					: member;
 			} ).ToArray();
+		}
+
+		private static string[]? VectorAxesInternal( string type ) => type switch
+		{
+			"System.Numerics.Vector2" => [ "X", "Y" ],
+			"System.Numerics.Vector3" => [ "X", "Y", "Z" ],
+			_ => null,
+		};
+
+		private static Dictionary<string, float>? ReadVectorInternal( ExpressionSyntax initializer, string[] axes )
+		{
+			// The verified field type determines which target-typed constructor this calls.
+			if ( initializer is not ImplicitObjectCreationExpressionSyntax { Initializer: null } creation
+				|| creation.ArgumentList.Arguments.Count != axes.Length ) return null;
+
+			var values = new Dictionary<string, float>( StringComparer.Ordinal );
+			for ( int i = 0; i < axes.Length; i++ )
+			{
+				var argument = creation.ArgumentList.Arguments[ i ];
+				if ( argument.NameColon is not null || argument.RefKindKeyword.RawKind != 0 ) return null;
+				var expression = argument.Expression;
+				bool negative = expression is PrefixUnaryExpressionSyntax prefix && prefix.IsKind( SyntaxKind.UnaryMinusExpression );
+				if ( negative ) expression = ( (PrefixUnaryExpressionSyntax)expression ).Operand;
+				if ( expression is not LiteralExpressionSyntax literal ) return null;
+				float value = literal.Token.Value switch
+				{
+					float single => single,
+					int integer => integer,
+					_ => float.NaN,
+				};
+				if ( !float.IsFinite( value ) ) return null;
+				values.Add( axes[ i ], negative ? -value : value );
+			}
+			return values;
 		}
 
 		private static string FullNameInternal( ClassDeclarationSyntax type ) =>
