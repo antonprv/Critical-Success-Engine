@@ -223,6 +223,20 @@ it("preserves enum names through the Desktop catalog reader", async () => {
 	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
 });
 
+it("validates and preserves managed collection shapes across the catalog reader", async () => {
+	const member = { ...ManagedEntry.Members[0], Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
+		Collection: { Kind: "dictionary", ElementType: "System.Int32" } };
+	const managed = {
+		...ManagedReady,
+		catalog: { ...ManagedCatalog, Components: [{ ...ManagedEntry, Members: [member] }] },
+	};
+	expect(await Read(Ready, managed)).toMatchObject({
+		managed: { catalog: { Components: [{ Members: [member] }] } },
+	});
+	member.Collection.Kind = "list";
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
+});
+
 it("defaults older managed member records to non-exposed", async () => {
 	const legacy = { ...ManagedEntry.Members[0] } as Record<string, unknown>;
 	delete legacy["Exposed"];

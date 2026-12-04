@@ -13,7 +13,7 @@ import type {
 	FManagedComponentMember,
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
-import { IsManagedEnumNames } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
+import { IsManagedCollectionShape, IsManagedEnumNames } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
 
@@ -166,6 +166,12 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			|| !enumNames?.includes( enumDefault ) ) ) {
 			throw new Error( "managed component member enum default is invalid" );
 		}
+		const collection = member.Collection;
+
+		if ( collection !== undefined && ( !exposed || enumNames !== undefined
+			|| !IsManagedCollectionShape( collection, type ) ) ) {
+			throw new Error( "managed component member collection is invalid" );
+		}
 		return {
 			Name: name,
 			DeclaringType: declaringType,
@@ -176,6 +182,9 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			DisplayName: displayName,
 			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
 			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
+			...( collection === undefined ? {} : { Collection: {
+				Kind: collection.Kind, ElementType: collection.ElementType,
+			} } ),
 		};
 	} );
 }

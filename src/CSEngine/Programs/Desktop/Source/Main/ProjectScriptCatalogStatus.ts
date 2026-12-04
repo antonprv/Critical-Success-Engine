@@ -13,7 +13,7 @@ import type {
 	FScriptCatalogSnapshot,
 	FScriptEnumField,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
-import { IsManagedEnumNames } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import { IsManagedCollectionShape, IsManagedEnumNames } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
 
 const ScriptStates = new Set(["building", "ready", "failed"]);
@@ -124,6 +124,9 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 	const enumDefault = value.EnumDefault;
 	if (enumDefault !== undefined && (value.Kind !== "field"
 		|| typeof enumDefault !== "string" || !enumNames?.includes(enumDefault))) return Invalid();
+	const collection = value.Collection;
+	if (collection !== undefined && (!exposed || enumNames !== undefined
+		|| !IsManagedCollectionShape(collection, value.Type))) return Invalid();
 	return {
 		Name: value.Name,
 		DeclaringType: value.DeclaringType,
@@ -134,6 +137,9 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		DisplayName: displayName,
 		...(enumNames === undefined ? {} : { EnumNames: enumNames }),
 		...(enumDefault === undefined ? {} : { EnumDefault: enumDefault }),
+		...(collection === undefined ? {} : { Collection: {
+			Kind: collection.Kind, ElementType: collection.ElementType,
+		} }),
 	};
 }
 

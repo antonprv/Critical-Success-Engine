@@ -44,6 +44,11 @@ export interface FManagedComponentSourceLocation {
 	Column: number;
 }
 
+export interface FManagedCollectionShape {
+	Kind: "list" | "dictionary";
+	ElementType: "System.Boolean" | "System.String" | "System.Int32" | "System.Double";
+}
+
 export interface FManagedComponentMember {
 	Name: string;
 	DeclaringType: string;
@@ -54,6 +59,29 @@ export interface FManagedComponentMember {
 	DisplayName: string | null;
 	EnumNames?: readonly string[];
 	EnumDefault?: string;
+	Collection?: FManagedCollectionShape;
+}
+
+export function IsManagedCollectionShape(
+	value: unknown, type: string,
+): value is FManagedCollectionShape {
+	if ( !value || typeof value !== "object" || Array.isArray( value ) ) {
+		return false;
+	}
+	const { Kind, ElementType } = value as Partial<FManagedCollectionShape>;
+
+	if ( ElementType !== "System.Boolean" && ElementType !== "System.String"
+		&& ElementType !== "System.Int32" && ElementType !== "System.Double" ) {
+		return false;
+	}
+
+	if ( Kind === "dictionary" ) {
+		return type === "System.Collections.Generic.Dictionary`2[System.String,"
+			+ ElementType + "]";
+	}
+
+	return Kind === "list" && ( type === ElementType + "[]"
+		|| type === "System.Collections.Generic.List`1[" + ElementType + "]" );
 }
 
 export function IsManagedEnumNames( value: unknown ): value is string[] {

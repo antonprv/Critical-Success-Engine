@@ -181,6 +181,32 @@ it( "defaults older manifests to non-exposed managed members", () => {
 	}
 } );
 
+it( "preserves only matching, exposed managed collection shapes", () => {
+	const fixture = Fixture();
+
+	try {
+		const member = fixture.manifest.Components[0]!.Members[0]!;
+		const read = () => {
+			fixture.writeManifest();
+			const catalog = ReadManagedComponentManifest(
+				fixture.directory, "Game.csproj", Configuration,
+			);
+
+			return catalog.Components[0]!.Members[0];
+		};
+		const collection = { Kind: "list", ElementType: "System.Int32" };
+
+		Object.assign( member, { Type: "System.Int32[]", Collection: collection } );
+		expect( read() ).toHaveProperty( "Collection", collection );
+		Object.assign( member, { Type: "System.String[]" } );
+		expect( read ).toThrow( /collection/i );
+		Object.assign( member, { Type: "System.Int32[]", Exposed: false, DisplayName: null } );
+		expect( read ).toThrow( /collection/i );
+	} finally {
+		fixture.dispose();
+	}
+} );
+
 it( "preserves and validates exposed enum names and defaults", () => {
 	const fixture = Fixture();
 
