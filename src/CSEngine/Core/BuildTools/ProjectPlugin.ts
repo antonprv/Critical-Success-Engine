@@ -346,7 +346,15 @@ function StaticImportUrls( code: string, importer: string ): string[] {
 export async function WarmupProjectFiles(
 	server: ViteDevServer,
 	files: readonly string[],
+	bRetry = false,
 ): Promise<void> {
+	// Retry must not depend on the arrival of filesystem watcher events.
+	// Invalidate only the owning project's server, before traversing imports.
+	if ( bRetry ) {
+		for ( const environment of Object.values( server.environments ) ) {
+			environment.moduleGraph.invalidateAll();
+		}
+	}
 	const pending = files.map( ( file ) => {
 		const relativeFile = relative( server.config.root, file );
 		const outsideRoot = relativeFile === ".."
@@ -472,45 +480,74 @@ export function ProjectPlugin( options: FProjectPluginOptions ): Plugin {
 				| { state: "preparing" }
 				| { state: "ready" }
 				| { state: "failed"; error: string } = { state: "preparing" };
+			let warmupTask: Promise<void> | null = null;
+			const warmup = ( bRetry = false ): Promise<void> => {
+				readiness = { state: "preparing" };
+				warmupTask = ( async () => {
+					try {
+						const files = ProjectWarmupFiles(
+							project, installed, enabled, await Rules(), target,
+						);
+						await WarmupProjectFiles( server, files, bRetry );
+						readiness = { state: "ready" };
+						server.config.logger.info(
+							"[cse-project-warmup] ready",
+						);
+					}
+					catch ( error ) {
+						const message = error instanceof Error
+							? error.message : String( error );
+						readiness = {
+							state: "failed", error: message.slice( 0, 2048 ),
+						};
+						const detail = error instanceof Error
+							? error.stack ?? error.message : String( error );
+						server.config.logger.error(
+							"[cse-project-warmup] " + detail,
+						);
+					}
+				} )().finally( () => {
+					warmupTask = null;
+				} );
+				return warmupTask;
+			};
 			server.middlewares.use( ( request, response, next ) => {
-				if ( request.url?.split( "?" )[0] !== "/__cse/modules-ready" ) {
+				const path = request.url?.split( "?" )[0];
+
+				if ( path !== "/__cse/modules-ready"
+					&& path !== "/__cse/modules-ready/retry" ) {
 					next();
 					return;
 				}
 				response.setHeader( "Cache-Control", "no-store" );
+				response.setHeader( "Content-Type", "application/json" );
+				if ( path === "/__cse/modules-ready/retry" ) {
+					if ( request.method !== "POST" ) {
+						response.setHeader( "Allow", "POST" );
+						response.statusCode = 405;
+						response.end();
+						return;
+					}
+					if ( readiness.state !== "failed" || warmupTask ) {
+						response.statusCode = 409;
+						response.end( JSON.stringify( readiness ) );
+						return;
+					}
+					void warmup( true );
+					response.statusCode = 202;
+					response.end( JSON.stringify( { state: "preparing" } ) );
+					return;
+				}
 				if ( request.method !== "GET" ) {
 					response.setHeader( "Allow", "GET" );
 					response.statusCode = 405;
 					response.end();
 					return;
 				}
-				response.setHeader( "Content-Type", "application/json" );
 				response.statusCode = readiness.state === "preparing" ? 202
 					: readiness.state === "failed" ? 500 : 200;
 				response.end( JSON.stringify( readiness ) );
 			} );
-			const warmup = async () => {
-				try {
-					const files = ProjectWarmupFiles(
-						project, installed, enabled, await Rules(), target,
-					);
-					await WarmupProjectFiles( server, files );
-					readiness = { state: "ready" };
-					server.config.logger.info( "[cse-project-warmup] ready" );
-				}
-				catch ( error ) {
-					const message = error instanceof Error
-						? error.message : String( error );
-					readiness = {
-						state: "failed", error: message.slice( 0, 2048 ),
-					};
-					const detail = error instanceof Error
-						? error.stack ?? error.message : String( error );
-					server.config.logger.error(
-						"[cse-project-warmup] " + detail,
-					);
-				}
-			};
 			server.httpServer.once( "listening", () => {
 				void warmup();
 			} );

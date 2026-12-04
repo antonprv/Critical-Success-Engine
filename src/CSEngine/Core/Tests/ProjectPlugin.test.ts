@@ -471,6 +471,11 @@ describe( "ProjectPlugin", () => {
 			)
 				.toBeUndefined();
 			expect( calls ).toHaveLength( 3 );
+			await expect( plugin.resolveId.call(
+				{ resolve: async () => undefined },
+				"@cse/core/missing",
+				fromProject,
+			) ).resolves.toBeUndefined();
 			const lightBaker = resolve(
 				import.meta.dirname, "../../Modules/Editor/LightBaker/Source/CaptureMapProbe.ts",
 			);
@@ -807,6 +812,15 @@ describe(
 				resolvedId = join( sandbox, "Outside.ts" );
 				await expect(
 					plugin.resolveId.call( context, "./README", importer ),
+				).resolves.toEqual( { id: resolvedId } );
+				const installedImporter = join(
+					pluginFolder, "Source/Disabled.ts",
+				);
+				resolvedId = join( engine, "Shared.ts" );
+				await expect(
+					plugin.resolveId.call(
+						context, "@cse/core/modules", installedImporter,
+					),
 				).resolves.toEqual( { id: resolvedId } );
 			},
 		);

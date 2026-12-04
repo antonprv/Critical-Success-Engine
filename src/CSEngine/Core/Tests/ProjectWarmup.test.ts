@@ -94,6 +94,7 @@ function FakeServer(
 	result: { code: string } | null = { code: "" },
 ) {
 	const transformRequest = vi.fn( async ( _url: string ) => result );
+	const invalidateAll = vi.fn();
 	const loggerInfo = vi.fn();
 	const loggerError = vi.fn();
 	const middlewareUse = vi.fn<( middleware: (
@@ -106,12 +107,13 @@ function FakeServer(
 			logger: { error: loggerError, info: loggerInfo },
 		},
 		middlewares: { use: middlewareUse },
+		environments: { client: { moduleGraph: { invalidateAll } } },
 		transformRequest,
 	} as unknown as ViteDevServer;
 
 	return {
 		server, transformRequest, loggerInfo, loggerError,
-		middlewareUse,
+		middlewareUse, invalidateAll,
 	};
 }
 
@@ -651,6 +653,100 @@ it( "accepts only GET at the exact readiness path", () => {
 } );
 
 it(
+	"retries a failed module warmup through the owned local server",
+	async () => {
+		const handlers: Array<(
+			request: IncomingMessage, response: ServerResponse,
+			next: () => void,
+		) => void> = [];
+		const httpServer = createHttpServer( ( request, response ) => {
+			let index = 0;
+			const next = (): void => {
+				const middleware = handlers[index++];
+
+				if ( middleware ) {
+					middleware( request, response, next );
+				}
+				else {
+					response.statusCode = 404;
+					response.end();
+				}
+			};
+			next();
+		} );
+		const fake = FakeServer( httpServer );
+		fake.middlewareUse.mockImplementation( middleware => {
+			handlers.push( middleware );
+		} );
+		let attempts = 0;
+		let releaseRetry!: () => void;
+		const retryGate = new Promise<void>( resolveGate => {
+			releaseRetry = resolveGate;
+		} );
+		fake.transformRequest.mockImplementation( async () => {
+			attempts++;
+
+			if ( attempts === 1 ) {
+				throw new Error( "broken import" );
+			}
+			await retryGate;
+			return { code: "" };
+		} );
+		ConfigureServer( ProjectPluginFor( "Game" ), fake.server );
+
+		try {
+			await new Promise<void>( ( resolveListen, rejectListen ) => {
+				httpServer.once( "error", rejectListen );
+				httpServer.listen( 0, "127.0.0.1", resolveListen );
+			} );
+			const address = httpServer.address();
+
+			if ( !address || typeof address === "string" ) {
+				throw new Error( "HTTP fixture did not bind a TCP port" );
+			}
+			const base = `http://127.0.0.1:${ address.port }`;
+			const statusUrl = base + "/__cse/modules-ready";
+			const retryUrl = base + "/__cse/modules-ready/retry";
+			await vi.waitFor( async () => {
+				const failed = await fetch( statusUrl );
+				expect( failed.status ).toBe( 500 );
+				expect( await failed.json() ).toEqual( {
+					state: "failed", error: "broken import",
+				} );
+			}, { timeout: 10000, interval: 20 } );
+
+			const wrongMethod = await fetch( retryUrl );
+			expect( wrongMethod.status ).toBe( 405 );
+			expect( wrongMethod.headers.get( "allow" ) ).toBe( "POST" );
+
+			expect( fake.invalidateAll ).not.toHaveBeenCalled();
+			const retry = await fetch( retryUrl, { method: "POST" } );
+			expect( fake.invalidateAll ).toHaveBeenCalledOnce();
+			expect( retry.status ).toBe( 202 );
+			expect( await retry.json() ).toEqual( { state: "preparing" } );
+			const duplicate = await fetch( retryUrl, { method: "POST" } );
+			expect( duplicate.status ).toBe( 409 );
+			expect( await duplicate.json() ).toEqual( { state: "preparing" } );
+
+			releaseRetry();
+			await vi.waitFor( async () => {
+				const ready = await fetch( statusUrl );
+				expect( ready.status ).toBe( 200 );
+				expect( await ready.json() ).toEqual( { state: "ready" } );
+			}, { timeout: 10000, interval: 50 } );
+			expect( attempts ).toBeGreaterThan( 1 );
+		}
+		finally {
+			releaseRetry();
+			await new Promise<void>( resolveClose => {
+				httpServer.close( () => resolveClose() );
+			} );
+		}
+	},
+	30000,
+);
+
+it(
 	"serves module readiness over an actual HTTP listener",
 	async () => {
 		const handlers: Array<(
@@ -722,6 +818,57 @@ it(
 			await new Promise<void>( resolveClose => {
 				httpServer.close( () => resolveClose() );
 			} );
+		}
+	},
+	30000,
+);
+
+it(
+	"retries with a fresh static graph before a watcher event",
+	async () => {
+		sandbox = mkdtempSync( join( tmpdir(), "cse-warmup-retry-graph-" ) );
+		const entry = join( sandbox, "entry.ts" );
+		const bridge = join( sandbox, "bridge.ts" );
+		const invalid = join( sandbox, "invalid.ts" );
+		marker = "__CSE_RETRY_GRAPH_EXECUTED__";
+		Reflect.deleteProperty( globalThis, marker );
+		writeFileSync( entry, "export { value } from './bridge.ts';" );
+		writeFileSync( bridge, "export { value } from './invalid.ts';" );
+		writeFileSync( invalid, "export { value } from './missing.ts';" );
+		const server = await createServer( {
+			configFile: false, root: sandbox, logLevel: "silent",
+			server: {
+				host: "127.0.0.1", port: 0, hmr: false,
+				preTransformRequests: false,
+				// Model the interval before the filesystem change reaches Vite.
+				watch: null,
+			},
+		} );
+
+		try {
+			await server.listen( 0 );
+			await expect( WarmupProjectFiles( server, [entry] ) )
+				.rejects.toThrow( /missing\.ts/ );
+			const graph = server.environments.client.moduleGraph;
+			const cached = await graph.getModuleByUrl( "/bridge.ts" );
+			expect( cached?.transformResult?.code ).toContain( "invalid.ts" );
+
+			writeFileSync(
+				bridge,
+				"globalThis." + marker + " = true; export const value = 42;",
+			);
+			expect( cached?.transformResult?.code ).toContain( "invalid.ts" );
+			// Retry must read the corrected graph even without a watcher event.
+			await expect( WarmupProjectFiles( server, [entry], true ) )
+				.resolves.toBeUndefined();
+			expect( cached?.transformResult?.code ).toContain( "42" );
+			expect( cached?.transformResult?.code ).not.toContain(
+				"invalid.ts",
+			);
+			expect( Reflect.get( globalThis, marker ) ).toBeUndefined();
+		}
+		finally {
+			await server.close();
 		}
 	},
 	30000,
