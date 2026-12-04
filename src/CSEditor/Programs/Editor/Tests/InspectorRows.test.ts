@@ -429,3 +429,39 @@ it("reorders a list without changing scalar types and saves the authored order",
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props.Items).toEqual(["20", 20, false]);
 });
+
+it("appends and edits explicitly typed primitive list items", () => {
+	const source = JSON.stringify({
+		version: 1, id: "lists", name: "Lists", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Numbers: [], Words: [], Flags: [] } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{ Name: "CProbe", Language: "ts", Text:
+		"class CProbe {\n// @Expose\npublic Numbers: number[] = [];\n"
+		+ "// @Expose\npublic Words: Array<string> = [];\n"
+		+ "// @Expose\npublic Flags: boolean[] = [];\n}",
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	for (const field of ["Numbers", "Words", "Flags"]) {
+		expect(session.Append("CProbe." + field)).toContain("extended");
+	}
+	expect(props()).toEqual({ Numbers: [0], Words: [""], Flags: [false] });
+	expect(session.Edit("CProbe.Numbers/0", "bad")).toContain("number");
+	expect(props().Numbers).toEqual([0]);
+	session.Edit("CProbe.Numbers/0", "1e3");
+	session.Edit("CProbe.Words/0", "true");
+	session.Edit("CProbe.Flags/0", "true");
+	expect(props()).toEqual({ Numbers: [1000], Words: ["true"], Flags: [true] });
+	expect(session.DropItem("CProbe.Flags/0")).toContain("removed");
+	expect(props().Flags).toEqual([]);
+	expect(session.Undo()).toContain("undone");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual(props());
+});

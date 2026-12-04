@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue } from "../../Inspector/Source/Expose";
+import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue, type TInspectorListScalar } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
@@ -32,6 +32,7 @@ export interface FInspectorRow {
 	Append?: boolean;
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
+	ListScalar?: TInspectorListScalar;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
 	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
@@ -236,7 +237,7 @@ export function BuildInspectorRows(
 					continue;
 				}
 				const first = rows.length;
-				Flatten(rows, field.Name, head, value, field.Editable);
+				Flatten(rows, field.Name, head, value, field.Editable, "ListScalar" in field ? field.ListScalar : undefined);
 				if (liveField) {
 					if (rows.length === first) rows.push(FieldRow(field.Name, head, false, "{}"));
 					rows[first]!.LiveField = liveField;
@@ -251,9 +252,9 @@ export function BuildInspectorRows(
 	return rows;
 }
 
-function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean): void {
+function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar): void {
 	if (Array.isArray(value)) {
-		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable });
+		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable, ...(listScalar ? { ListScalar: listScalar } : {}) });
 		value.forEach((item, index) => {
 			const declared = `${head}/${index}`;
 			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
@@ -261,6 +262,7 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 				const row = FieldRow(`${name}[${index}]`, declared, editable, item as FInspectorJsonValue);
 				if (editable) {
 					row.Drop = true;
+					if (listScalar) row.ListScalar = listScalar;
 					if (value.length > 1) row.ListMovement = { Up: index > 0, Down: index < value.length - 1 };
 				}
 				rows.push(row);

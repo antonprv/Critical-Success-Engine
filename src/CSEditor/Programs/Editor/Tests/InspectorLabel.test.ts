@@ -176,5 +176,7 @@ it("emits adjacent list movement and disables the boundary direction", async () 
 		expect(down.attributes("disabled")).toBeUndefined();
 		await down.trigger("click");
 		expect(pane.emitted("moveListDown")).toEqual([["CProbe.Items/0"]]);
+		await pane.get("button.editor-inspector__remove").trigger("click");
+		expect(pane.emitted("drop")).toEqual([["CProbe.Items/0"]]);
 	} finally { pane.unmount(); }
 });

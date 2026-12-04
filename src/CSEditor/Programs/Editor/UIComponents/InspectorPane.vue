@@ -286,6 +286,10 @@ const InspectorPane = defineComponent({
 								onClick: () => emit("append", row.Declared),
 							}, "Add item")
 							: h("span", row.Text),
+					row.Kind === "bool" && row.Drop ? h("button", {
+						type: "button", class: "editor-inspector__remove",
+						onClick: () => emit("drop", row.Declared),
+					}, "Remove") : null,
 					row.ListMovement ? h("span", { class: "editor-inspector__actions" }, [
 						h("button", {
 							type: "button", class: "win-button editor-inspector__move-item",

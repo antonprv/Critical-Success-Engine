@@ -20,7 +20,7 @@ export class CSSceneComponentEdits {
 		private readonly _renderSources?: TRenderComponentSources,
 	) {}
 
-	public Edit(declared: string, text: string, label: string, literal = false, enumValue?: string | number): string {
+	public Edit(declared: string, text: string, label: string, literal = false, enumValue?: string | number | boolean): string {
 		let value = enumValue ?? (literal ? text : ParseText(text));
 		if (value === undefined) return `${label} needs a number or text.`;
 		const slash = declared.indexOf("/");
@@ -69,7 +69,7 @@ export class CSSceneComponentEdits {
 		const found = this.ListAtInternal(declared, false);
 		if (typeof found === "string") return found;
 		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, FInspectorJsonValue>;
-		let next: FInspectorJsonValue = "";
+		let next: FInspectorJsonValue = found.ListScalar === "number" ? 0 : found.ListScalar === "boolean" ? false : "";
 		if (found.List.length > 0) {
 			try { next = JSON.parse(JSON.stringify(found.List[found.List.length - 1])) as FInspectorJsonValue; }
 			catch { return `${found.Name} cannot be extended.`; }
@@ -110,6 +110,7 @@ export class CSSceneComponentEdits {
 		Component: FTextComponent;
 		List: FInspectorJsonValue[];
 		Index: number;
+		ListScalar?: FInspectorRow["ListScalar"];
 	} {
 		if (!this._selected()) return "Select an entity first.";
 		const slash = declared.lastIndexOf("/");
@@ -135,7 +136,7 @@ export class CSSceneComponentEdits {
 		if (!Array.isArray(cursor)) return "That list is not on this entity.";
 		const index = item ? Number(indexText) : -1;
 		if (item && (index < 0 || index >= cursor.length)) return "That list is not on this entity.";
-		return { Name: row.Name, Type: type, Component: component, List: cursor as FInspectorJsonValue[], Index: index };
+		return { Name: row.Name, Type: type, Component: component, List: cursor as FInspectorJsonValue[], Index: index, ListScalar: row.ListScalar };
 	}
 
 	/** Records a list mutation after it succeeds. */

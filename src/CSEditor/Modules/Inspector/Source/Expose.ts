@@ -2,7 +2,10 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 /** One instance field the inspector may show. */
+export type TInspectorListScalar = "string" | "number" | "boolean";
+
 export interface FInspectorFieldContract {
+	ListScalar?: TInspectorListScalar;
 	Name: string;
 	Declared: string;
 	Editable: boolean;
@@ -39,7 +42,8 @@ export function FieldsFromTypeScript(source: string): FInspectorFieldScan {
 			Static: Boolean(field[2]),
 			Hash: line.includes("#"),
 			Name: field[3]!,
-			Call: rest.split("=")[0]!.includes("("),
+			Call: !rest.trimStart().startsWith(":") && rest.split("=")[0]!.includes("("),
+			ListScalar: /^:\s*(?:(string|number|boolean)\s*\[\s*\]|Array\s*<\s*(string|number|boolean)\s*>)\s*(?=[=;]|$)/.exec(rest.trimStart())?.slice(1).find(Boolean) as TInspectorListScalar | undefined,
 			SourceDefault: ReadSourceDefault(rest),
 		};
 	});
@@ -78,6 +82,7 @@ function ReadSourceDefault(rest: string): FInspectorFieldContract["SourceDefault
 type FInspectorScanMark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "other"; } | { Kind: "none"; } | {
 	Kind: "field"; Access: "public" | "private" | "protected"; Static: boolean; Hash: boolean; Name: string; Call: boolean;
 	SourceDefault?: FInspectorFieldContract["SourceDefault"];
+	ListScalar?: TInspectorListScalar | undefined;
 };
 
 function Scan(source: string, read: (line: string) => FInspectorScanMark): FInspectorFieldScan {
@@ -95,6 +100,7 @@ function Scan(source: string, read: (line: string) => FInspectorScanMark): FInsp
 		if (keep) fields.push({
 			Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
 			...(alias ? { ExposeAlias: alias } : {}),
+			...(mark.ListScalar ? { ListScalar: mark.ListScalar } : {}),
 			...(mark.SourceDefault !== undefined ? { SourceDefault: mark.SourceDefault } : {}),
 		});
 		expose = false;
