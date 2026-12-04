@@ -581,16 +581,25 @@ it("authors managed collections with CLR-safe scalar values", () => {
 				Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
 			{ Name: "Flags", DeclaringType: "Game.Probe", Type: "System.Boolean[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
-				Collection: { Kind: "list", ElementType: "System.Boolean" } },
+				Collection: { Kind: "list", ElementType: "System.Boolean" }, CollectionDefault: [true] },
+			{ Name: "Defaults", DeclaringType: "Game.Probe", Type: "System.Int32[]",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Collection: { Kind: "list", ElementType: "System.Int32" }, CollectionDefault: [17] },
 			{ Name: "ReadOnly", DeclaringType: "Game.Probe", Type: "System.String[]",
 				Kind: "property", Writable: false, Exposed: true, DisplayName: null,
 				Collection: { Kind: "list", ElementType: "System.String" } },
 		],
 	}]);
 	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "Game.Probe.Defaults/0")).toMatchObject({
+		Text: "17", Editable: false,
+	});
+	expect(session.Rows().some(row => row.Declared === "Game.Probe.Flags/0")).toBe(false);
+	expect(Object.hasOwn(props(), "Defaults")).toBe(false);
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
+		{ componentName: "Game.Probe", field: "Defaults", label: "Defaults", managed: true },
 	]);
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");

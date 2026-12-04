@@ -202,7 +202,7 @@ export function BuildInspectorRows(
 					Declared: member.Name,
 					Editable: member.Writable,
 					EnumNames: member.EnumNames,
-					SourceDefault: member.EnumDefault,
+					SourceDefault: member.EnumDefault ?? member.CollectionDefault,
 					Collection: member.Collection,
 					Kind: member.Kind,
 				} ) ),
@@ -239,6 +239,7 @@ export function BuildInspectorRows(
 			const listScalar = collection?.Kind === "list" ? managedScalar
 				: "ListScalar" in field ? field.ListScalar : undefined;
 			const defaultValue = "SourceDefault" in field ? field.SourceDefault : undefined;
+			const editable = field.Editable && !(collection && !authored && defaultValue !== undefined);
 			const sourceEmptyDictionary = !authored && "SourceEmptyDictionary" in field && field.SourceEmptyDictionary;
 			const value = authored
 				? component.Props[field.Declared]
@@ -254,14 +255,14 @@ export function BuildInspectorRows(
 			const dictionaryScalar = collection?.Kind === "dictionary" ? managedScalar
 				: "DictionaryScalar" in field ? field.DictionaryScalar : undefined;
 			if (dictionaryScalar && value && typeof value === "object" && !Array.isArray(value)) {
-				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: field.Editable,
+				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: editable,
 					Text: String(Object.keys(value).length), DictionaryScalar: dictionaryScalar,
 					...(sourceEmptyDictionary ? { SourceEmptyDictionary: true as const } : {}),
 					...(liveField ? { LiveField: liveField } : {}),
 				});
 				for (const [key, item] of Object.entries(value)) {
-					const editable = field.Editable && IsDictionaryKey(key) && typeof item === dictionaryScalar;
-					rows.push({ ...FieldRow(key, `${head}/${key}`, editable, item),
+					const entryEditable = editable && IsDictionaryKey(key) && typeof item === dictionaryScalar;
+					rows.push({ ...FieldRow(key, `${head}/${key}`, entryEditable, item),
 						DictionaryScalar: dictionaryScalar, DictionaryEntry: true, ManagedInt32: managedInt32 });
 				}
 				continue;
@@ -273,8 +274,8 @@ export function BuildInspectorRows(
 					continue;
 				}
 				const first = rows.length;
-				Flatten(rows, field.Name, head, value, field.Editable, listScalar, managedInt32);
-				if (!authored && listScalar && Array.isArray(value) && !value.length) {
+				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32);
+				if (editable && !authored && listScalar && Array.isArray(value) && !value.length) {
 					rows[first]!.SourceEmptyList = true;
 				}
 				if (liveField) {
