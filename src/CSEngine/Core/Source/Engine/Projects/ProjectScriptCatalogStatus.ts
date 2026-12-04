@@ -65,6 +65,34 @@ export interface FManagedComponentMember {
 	EnumDefault?: string;
 	Collection?: FManagedCollectionShape;
 	CollectionDefault?: FManagedCollectionDefault;
+	VectorDefault?: Record<string, number>;
+}
+
+export function ManagedVectorAxes( type: string ): readonly string[] | undefined {
+	if ( type === "System.Numerics.Vector2" ) {
+		return ["X", "Y"];
+	}
+	return type === "System.Numerics.Vector3" ? ["X", "Y", "Z"] : undefined;
+}
+
+export function CopyManagedVectorDefault( value: unknown, type: string ): Record<string, number> | undefined {
+	const axes = ManagedVectorAxes( type );
+
+	if ( !axes || !value || typeof value !== "object" || Array.isArray( value )
+		|| Object.keys( value ).length !== axes.length ) {
+		return undefined;
+	}
+	const result: Record<string, number> = {};
+
+	for ( const axis of axes ) {
+		const coordinate = Object.getOwnPropertyDescriptor( value, axis )?.value;
+
+		if ( typeof coordinate !== "number" || !Number.isFinite( Math.fround( coordinate ) ) ) {
+			return undefined;
+		}
+		result[axis] = coordinate;
+	}
+	return result;
 }
 
 /** Copies a parsed catalog default within the managed Inspector snapshot budget. */

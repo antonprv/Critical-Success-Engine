@@ -195,6 +195,13 @@ it( "preserves only matching, exposed managed collection shapes", () => {
 			return catalog.Components[0]!.Members[0];
 		};
 		const collection = { Kind: "list", ElementType: "System.Int32" };
+		Object.assign( member, { Type: "System.Numerics.Vector2", VectorDefault: { X: 1.5, Y: -2 } } );
+		expect( read() ).toHaveProperty( "VectorDefault", { X: 1.5, Y: -2 } );
+		Object.assign( member, { VectorDefault: { X: 1.5, Y: -2, Z: 0 } } );
+		expect( read ).toThrow( /vector default/i );
+		Object.assign( member, { VectorDefault: { X: 1e100, Y: -2 } } );
+		expect( read ).toThrow( /vector default/i );
+		Reflect.deleteProperty( member, "VectorDefault" );
 
 		Object.assign( member, {
 			Type: "System.Int32[]", Collection: collection, CollectionDefault: [0, -7],

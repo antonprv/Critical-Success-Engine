@@ -14,7 +14,7 @@ import type {
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 import {
-	CopyManagedCollectionDefault, IsManagedCollectionShape, IsManagedEnumNames,
+	CopyManagedCollectionDefault, CopyManagedVectorDefault, IsManagedCollectionShape, IsManagedEnumNames,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
@@ -181,6 +181,12 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 		if ( member.CollectionDefault !== undefined && collectionDefault === undefined ) {
 			throw new Error( "managed component member collection default is invalid" );
 		}
+		const vectorDefault = exposed && member.Kind === "field" && enumNames === undefined && collection === undefined
+			? CopyManagedVectorDefault( member.VectorDefault, type ) : undefined;
+
+		if ( member.VectorDefault !== undefined && vectorDefault === undefined ) {
+			throw new Error( "managed component member vector default is invalid" );
+		}
 		return {
 			Name: name,
 			DeclaringType: declaringType,
@@ -192,6 +198,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
 			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
 			...( collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault } ),
+			...( vectorDefault === undefined ? {} : { VectorDefault: vectorDefault } ),
 			...( collection === undefined ? {} : { Collection: {
 				Kind: collection.Kind, ElementType: collection.ElementType,
 			} } ),

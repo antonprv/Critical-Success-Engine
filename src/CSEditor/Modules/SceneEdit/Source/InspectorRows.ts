@@ -207,6 +207,7 @@ export function BuildInspectorRows(
 					SourceCollection: member.CollectionDefault,
 					Collection: member.Collection,
 					ManagedType: member.Type,
+					VectorDefault: member.VectorDefault,
 					Kind: member.Kind,
 				} ) ),
 			}
@@ -239,7 +240,11 @@ export function BuildInspectorRows(
 			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
 			if (managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
 				const axes = managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
-				const value = authored ? component.Props[field.Declared] : undefined;
+				const source = !authored && "VectorDefault" in field ? field.VectorDefault : undefined;
+				const value = authored ? component.Props[field.Declared] : source;
+				if (source && field.Editable) {
+					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: "", SourceCollection: source });
+				}
 				const entries = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
 				for (const axis of axes) {
 					const matches = entries.filter(([key]) => key.toUpperCase() === axis);

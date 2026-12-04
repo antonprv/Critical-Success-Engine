@@ -585,7 +585,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 			{ Name: "Offset", DeclaringType: "Game.Probe", Type: "System.Numerics.Vector2",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null },
 			{ Name: "Direction", DeclaringType: "Game.Probe", Type: "System.Numerics.Vector3",
-				Kind: "field", Writable: true, Exposed: true, DisplayName: null },
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null, VectorDefault: { X: 0, Y: 2, Z: -3.25 } },
 			{ Name: "Defaults", DeclaringType: "Game.Probe", Type: "System.Int32[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "list", ElementType: "System.Int32" }, CollectionDefault: [17, 19] },
@@ -602,8 +602,14 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		Name: "Offset X", Kind: "number", Text: "1",
 	});
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Direction/Z")).toMatchObject({
-		Kind: "number", Text: "", Editable: false,
+		Kind: "number", Text: "-3.25", Editable: true,
 	});
+	expect(session.Edit("Game.Probe.Direction/Z", "1e100")).toContain("finite");
+	expect(Object.hasOwn(props(), "Direction")).toBe(false);
+	expect(session.Edit("Game.Probe.Direction/Z", "7")).toContain("set");
+	expect(props().Direction).toEqual({ X: 0, Y: 2, Z: 7 });
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "Direction")).toBe(false);
 	expect(session.Edit("Game.Probe.Offset/x", "1e100")).toContain("finite");
 	expect(session.Edit("Game.Probe.Offset/x", "1.25e1")).toContain("set");
 	expect(props().Offset).toEqual({ x: 12.5, Y: 2 });
