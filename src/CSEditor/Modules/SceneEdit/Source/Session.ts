@@ -397,6 +397,10 @@ this._clipboard = new CSSceneClipboard(
 		return this._components.Append(declared);
 	}
 
+	public MoveListItem(declared: string, direction: -1 | 1): string {
+		return this._components.MoveListItem(declared, direction);
+	}
+
 	public DropItem(declared: string): string {
 		return this._components.DropItem(declared);
 	}

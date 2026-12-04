@@ -398,3 +398,34 @@ it("writes compiler enum values with their original types", () => {
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props.Mode).toBe(1e30);
 });
+
+it("reorders a list without changing scalar types and saves the authored order", () => {
+	const source = JSON.stringify({
+		version: 1, id: "lists", name: "Lists", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Items: [20, "20", false] } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "CProbe", Language: "ts",
+		Text: "class CProbe {\n// @Expose\npublic Items = [];\n}",
+	}]);
+	const current = () => session.Scene.Entities[0]!.Components[0]!.Props.Items;
+	expect(session.MoveListItem("CProbe.Items/0", -1)).toContain("outside");
+	expect(current()).toEqual([20, "20", false]);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.MoveListItem("CProbe.Items/0", 1)).toContain("moved");
+	expect(current()).toEqual(["20", 20, false]);
+	expect(session.Undo()).toContain("undone");
+	expect(current()).toEqual([20, "20", false]);
+	expect(session.Redo()).toContain("redone");
+	expect(current()).toEqual(["20", 20, false]);
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props.Items).toEqual(["20", 20, false]);
+});

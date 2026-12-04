@@ -89,6 +89,20 @@ export class CSSceneComponentEdits {
 		return `${found.Name} removed`;
 	}
 
+	/** Moves an editable item one position without converting its value. */
+	public MoveListItem(declared: string, direction: -1 | 1): string {
+		const found = this.ListAtInternal(declared, true);
+		if (typeof found === "string") return found;
+		const destination = found.Index + direction;
+		if (destination < 0 || destination >= found.List.length) return "Cannot move outside the list.";
+		const before = JSON.parse(JSON.stringify(found.Component.Props)) as Record<string, FInspectorJsonValue>;
+		const current = found.List[found.Index]!;
+		found.List[found.Index] = found.List[destination]!;
+		found.List[destination] = current;
+		this.RememberInternal(found.Component, found.Type, declared, before);
+		return `${found.Name} moved`;
+	}
+
 	/** Finds an editable list. Item paths end with a numeric index. */
 	private ListAtInternal(declared: string, item: boolean): string | {
 		Name: string;
