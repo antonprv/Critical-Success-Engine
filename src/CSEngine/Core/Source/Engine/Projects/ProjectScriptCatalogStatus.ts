@@ -23,6 +23,7 @@ export interface FScriptCatalogEntry {
 	bOwnsPhysicsBody?: true;
 	bAuthoredCollisionBody?: true;
 	EnumFields?: readonly FScriptEnumField[];
+	VectorFields?: readonly string[];
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 

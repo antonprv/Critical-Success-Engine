@@ -64,6 +64,7 @@ export interface FInspectorSource {
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	Members?: readonly FManagedComponentMember[];
 	EnumFields?: readonly FScriptEnumField[];
+	VectorFields?: readonly string[];
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */

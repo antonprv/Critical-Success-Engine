@@ -30,6 +30,14 @@ it.each([
 	await expect(Read({ ...Ready, entries: [{ ...Entry, EnumFields: fields }] })).rejects.toThrow("invalid");
 });
 
+it("preserves canonical vector field names through the Desktop catalog reader", async () => {
+	const status = { ...Ready, entries: [{ ...Entry, VectorFields: ["Position", "Offset"] }] };
+	expect(await Read(status)).toEqual({ status, managed: ManagedAbsent });
+	for (const fields of [["Position", "Position"], ["invalid/path"], [42], "Offset"]) {
+		await expect(Read({ ...Ready, entries: [{ ...Entry, VectorFields: fields }] })).rejects.toThrow("invalid");
+	}
+});
+
 const ManagedEntry = {
 	Name: "BallWatcher",
 	FullName: "Game.Scripts.BallWatcher",

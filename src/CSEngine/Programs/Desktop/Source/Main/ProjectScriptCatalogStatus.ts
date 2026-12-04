@@ -61,6 +61,14 @@ function ReadEnumFields(value: unknown): FScriptEnumField[] {
 	});
 }
 
+function ReadVectorFields(value: unknown): string[] {
+	if (!Array.isArray(value) || value.length > 4096
+		|| value.some(name => typeof name !== "string" || name.length > 256
+			|| !/^[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*$/u.test(name))
+		|| new Set(value).size !== value.length) return Invalid();
+	return [...value] as string[];
+}
+
 function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 	if (!Record(value)) return Invalid();
 	const status = value as unknown as FScriptCatalogSnapshot;
@@ -101,6 +109,7 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.EnumFields !== undefined ? { EnumFields: ReadEnumFields(entry.EnumFields) } : {}),
+			...(entry.VectorFields !== undefined ? { VectorFields: ReadVectorFields(entry.VectorFields) } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});
 	}
