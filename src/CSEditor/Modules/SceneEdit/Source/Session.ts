@@ -82,7 +82,7 @@ export class CSSceneEditorSession {
 		this._csharp = csharp;
 		this.Selected = this.Scene.Entities[0]?.Name ?? "";
 		this._components = new CSSceneComponentEdits(
-			this.Scene, () => this.EntityInternal(), () => this.Rows(), this._history,
+			this.Scene, () => this.EntityInternal(), () => this.Rows(), this._history, this._inspectorTypes.ts,
 		);
 this._clipboard = new CSSceneClipboard(
 			this.Scene, this._history, () => this.EntityInternal(),
@@ -266,7 +266,7 @@ this._clipboard = new CSSceneClipboard(
 	}
 
 	public Marks(): FViewportMark[] {
-		return BuildViewportMarks(this.Scene.Entities);
+		return BuildViewportMarks(this.Scene.Entities, this._inspectorTypes.ts);
 	}
 
 	public KeptText(): string[] {
@@ -486,12 +486,12 @@ this._clipboard = new CSSceneClipboard(
 			const matches = (component: FTextEntity["Components"][number] | undefined): boolean =>
 				component?.Type === step.Component.Type && component.Kind === step.Component.Kind;
 			if (step.Kind === "remove" && matches(entity.Components[step.Index])) {
-				return CollisionRemovalConflict(entity, entity.Components[step.Index]!);
+				return CollisionRemovalConflict(entity, entity.Components[step.Index]!, this._inspectorTypes.ts);
 			}
 			// ApplyHistoryStep removes the last matching component for add undo or a stale removal index.
 			for (let index = entity.Components.length - 1; index >= 0; index--) {
 				const component = entity.Components[index]!;
-				if (matches(component)) return CollisionRemovalConflict(entity, component);
+				if (matches(component)) return CollisionRemovalConflict(entity, component, this._inspectorTypes.ts);
 			}
 		}
 		return undefined;

@@ -2,13 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
-import { AddComponent, type FSceneComponentKind } from "./Components";
+import { AddComponent, RenderOwnershipOf, type FSceneComponentKind, type TRenderComponentSources } from "./Components";
 import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
 import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
 import { CollisionRemovalConflict, CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
-import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 
 /** Applies component edits from the inspector and records their history. */
@@ -18,6 +17,7 @@ export class CSSceneComponentEdits {
 		private readonly _selected: () => FTextEntity | undefined,
 		private readonly _rows: () => FInspectorRow[],
 		private readonly _history: CSSceneHistory,
+		private readonly _renderSources?: TRenderComponentSources,
 	) {}
 
 	public Edit(declared: string, text: string, label: string): string {
@@ -38,15 +38,15 @@ export class CSSceneComponentEdits {
 			if (field === "CollisionShape" && value !== "" && !IsMapModelPath(value) && !ResolveMapMesh(value, "")) return "Choose a preset or a .gltf model in Content.";
 			if (field === "CollisionRenderer") {
 				if (value === "") value = null;
-				else if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= CollisionRenderers(entity).length) return "Choose a renderer from this entity.";
+				else if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value >= CollisionRenderers(entity, this._renderSources).length) return "Choose a renderer from this entity.";
 			}
 		}
-		const displayName = DefaultComponentDisplayName(type);
-		if (entity.bMapEntity && component.Kind === "comp" && displayName === "Mesh Renderer") {
+		const renderOwner = RenderOwnershipOf(component, this._renderSources);
+		if (entity.bMapEntity && renderOwner === "Mesh Renderer") {
 			if (field === "Preset" && value !== "" && !ResolveMapMesh(value, "")) return "Choose a mesh preset.";
 			if (field === "Model" && value !== "" && !ResolveMapMesh("Box", typeof value === "string" ? value : "invalid")) return "Choose a .gltf model in Content.";
 		}
-		if (component.Kind === "comp" && field === "Color" && (type === "CMaterial" || entity.bMapEntity && displayName === "Material")
+		if (field === "Color" && renderOwner === "Material" && (entity.bMapEntity || type === "CMaterial")
 			&& (!Array.isArray(value) || value.length !== 3 || !value.every((channel) => typeof channel === "number" && channel >= 0 && channel <= 1))) {
 			return "Choose a valid material color.";
 		}
@@ -150,7 +150,7 @@ export class CSSceneComponentEdits {
 		const index = entity.Components.findIndex((entry) => entry.Type === type);
 		if (index < 0) return "That component is not on this entity.";
 		const component = entity.Components[index]!;
-		const conflict = CollisionRemovalConflict(entity, component);
+		const conflict = CollisionRemovalConflict(entity, component, this._renderSources);
 		if (conflict) return conflict;
 		entity.Components.splice(index, 1);
 		this._history.Record({

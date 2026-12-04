@@ -60,6 +60,24 @@ export function MatchesComponentKind(component: FTextComponent, kind: FSceneComp
 		[ kind.Name, kind.MapKey, legacy, kind.DisplayName, ...(kind.ScriptAliases ?? []) ].includes(component.Type);
 }
 
+/** Exact authoring metadata indexed by serialized TypeScript keys; null is ambiguous. */
+export type TRenderComponentSources = ReadonlyMap<string, (Pick<FSceneComponentKind, "Language" | "RenderOwnership"> & {
+	bCompilerComponent?: true;
+	Selectable?: boolean;
+	UnavailableModule?: string;
+}) | null>;
+
+/** Compiler declarations are authoritative; legacy built-in keys retain their original meaning. */
+export function RenderOwnershipOf(component: FTextComponent, sources?: TRenderComponentSources): FSceneComponentKind["RenderOwnership"] {
+	if (component.Kind !== "comp") return undefined;
+	const source = sources?.get(component.Type);
+	if (source === null || source?.Language === "csharp") return undefined;
+	if (source?.bCompilerComponent) return source.Selectable === false || source.UnavailableModule ? undefined : source.RenderOwnership;
+	if (source?.RenderOwnership) return source.RenderOwnership;
+	const name = DefaultComponentDisplayName(component.Type);
+	return name === "Mesh Renderer" || name === "Material" ? name : undefined;
+}
+
 /** Legacy Inspector addresses contain Type but not the script language. */
 export function HasAmbiguousComponentAddress(entity: FTextEntity, type: string): boolean {
 	return entity.Components.some(component => component.Type === type && component.Kind === "comp")

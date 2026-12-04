@@ -4,7 +4,7 @@
 import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
-import { HasAmbiguousComponentAddress } from "./Components";
+import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
 import type { FManagedComponentMember } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
@@ -39,6 +39,8 @@ export interface FInspectorSource {
 	DisplayName?: string;
 	ScriptAliases?: readonly string[];
 	bCompilerComponent?: true;
+	Selectable?: boolean;
+	UnavailableModule?: string;
 	MapKey?: string;
 	Category?: string;
 	Icon?: string;
@@ -127,7 +129,8 @@ export function BuildInspectorRows(
 			Icon: known?.Icon ?? DefaultComponentPresentation.Icon,
 			Subsystem: known?.Subsystem ?? DefaultComponentPresentation.Subsystem });
 		// Do not expose editable fields from an arbitrary declaration or fallback.
-		if (candidate === null) continue;
+		if (candidate === null || (known?.Language === "ts" && known.bCompilerComponent
+			&& (known.Selectable === false || known.UnavailableModule))) continue;
 		if (entity.bMapEntity && IsCollisionBody(component)) {
 			const convex = component.Props.CollisionMode === "Convex";
 			rows.push({
@@ -140,7 +143,7 @@ export function BuildInspectorRows(
 				Editable: true, Text: component.Props.ShowCollision === true ? "true" : "false", Kind: "bool",
 			});
 			if (convex) {
-				const renderers = CollisionRenderers(entity).map(({ Props }, index) => ({
+				const renderers = CollisionRenderers(entity, types).map(({ Props }, index) => ({
 					Value: String(index),
 					Label: String(Props.Model || Props.Preset || "Mesh Renderer").split("/").at(-1)!,
 				}));
@@ -161,16 +164,20 @@ export function BuildInspectorRows(
 			}
 			continue;
 		}
-		if (entity.bMapEntity && component.Kind === "comp" && defaultName === "Mesh Renderer") {
+		const renderOwner = RenderOwnershipOf(component, types);
+		let specialFields: readonly string[] = [];
+		if (entity.bMapEntity && renderOwner === "Mesh Renderer") {
 			rows.push(
 				{ Name: "Preset", Declared: component.Type + ".Preset", Editable: true, Text: String(component.Props.Preset ?? ""), Kind: "mesh-preset" },
 				{ Name: "Model", Declared: component.Type + ".Model", Editable: true, Text: String(component.Props.Model ?? ""), Kind: "mesh-model" },
 			);
-			continue;
+			if (!known?.bCompilerComponent) continue;
+			specialFields = ["Preset", "Model"];
 		}
-		if (component.Kind === "comp" && (component.Type === "CMaterial" || entity.bMapEntity && defaultName === "Material")) {
+		if (renderOwner === "Material" && (entity.bMapEntity || component.Type === "CMaterial")) {
 			rows.push({ Name: "Color", Declared: component.Type + ".Color", Editable: true, Text: JSON.stringify(component.Props.Color ?? [0.75, 0.78, 0.82]), Kind: "material-color" });
-			continue;
+			if (!known?.bCompilerComponent) continue;
+			specialFields = ["Color"];
 		}
 		const text = known?.Text ?? ClassBody(component.Kind === "csharp" ? csharp : typescript, className);
 		const fields = language === "csharp" && known?.Members
@@ -183,6 +190,7 @@ export function BuildInspectorRows(
 			}
 			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
 		for (const field of fields.Fields) {
+			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
 			const value = component.Props[field.Declared];
 			if (value !== null && typeof value === "object") {

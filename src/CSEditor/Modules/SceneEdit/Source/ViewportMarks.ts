@@ -3,7 +3,7 @@
 
 import { BlenderToLegacyExtents, BlenderToLegacyPoints } from "../../../../CSEngine/Core/Source/Engine/Math/WorldBasis";
 import { ResolveMapMesh } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
-import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
+import { RenderOwnershipOf, type TRenderComponentSources } from "./Components";
 import { EPhysShape, ERendMesh } from "../../../../CSEngine/Core/Source/Workers/Common/CommonEnums";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { ScaledViewportShape, type FViewportShape, type FViewportMark } from "./EditorViewport";
@@ -71,11 +71,11 @@ function PhysicsShape(value: unknown, basis: number): FViewportShape | undefined
 	return undefined;
 }
 
-function CollisionOverlay(entity: FTextEntity, basis: number): FViewportShape | undefined {
+function CollisionOverlay(entity: FTextEntity, basis: number, sources?: TRenderComponentSources): FViewportShape | undefined {
 	const body = entity.Components.find(IsCollisionBody);
 	if (!body || body.Props.ShowCollision !== true) return undefined;
 	if (body.Props.CollisionMode === "Convex") {
-		const renderers = CollisionRenderers(entity);
+		const renderers = CollisionRenderers(entity, sources);
 		const chosen = typeof body.Props.CollisionRenderer === "number" ? body.Props.CollisionRenderer : renderers.length - 1;
 		return ReadMapPrimitive(ComponentMesh(renderers[chosen]), basis);
 	}
@@ -87,15 +87,13 @@ function CollisionOverlay(entity: FTextEntity, basis: number): FViewportShape | 
 }
 
 /** Top-view marks in viewport axes. Renderable map entities default to the runtime origin. */
-export function BuildViewportMarks(entities: readonly FTextEntity[]): FViewportMark[] {
+export function BuildViewportMarks(entities: readonly FTextEntity[], sources?: TRenderComponentSources): FViewportMark[] {
 	const marks: FViewportMark[] = [];
 	for (const entity of entities) {
 		if (entity.bHasTransform === false || (!entity.Position && !entity.bMapEntity)) continue;
 		const world = SceneWorldPose(entities, entity);
-		const renderer = entity.Components.find((component) => component.Kind === "comp"
-			&& DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
-		const material = entity.Components.find((component) => component.Kind === "comp"
-			&& DefaultComponentDisplayName(component.Type) === "Material");
+		const renderer = entity.Components.find(component => RenderOwnershipOf(component, sources) === "Mesh Renderer");
+		const material = entity.Components.find(component => RenderOwnershipOf(component, sources) === "Material");
 		const mesh = ComponentMesh(renderer);
 		const primitive = entity.bMapEntity
 			? ReadMapPrimitive(mesh as Record<string, unknown> | undefined, renderer?.PreviewBasis ?? 2)
@@ -111,7 +109,7 @@ export function BuildViewportMarks(entities: readonly FTextEntity[]): FViewportM
 		})() : undefined;
 		const gltf = mesh?.shape === ERendMesh.Gltf && typeof mesh.rootUrl === "string" && typeof mesh.sceneFilename === "string"
 			? { RootUrl: mesh.rootUrl, Filename: mesh.sceneFilename } : undefined;
-		const collision = entity.bMapEntity ? CollisionOverlay(entity, renderer?.PreviewBasis ?? 2) : undefined;
+		const collision = entity.bMapEntity ? CollisionOverlay(entity, renderer?.PreviewBasis ?? 2, sources) : undefined;
 		const scale = entity.bMapEntity ? entity.Scale ?? [1, 1, 1] as [number, number, number] : undefined;
 		const shaped = primitive && scale ? ScaledViewportShape(primitive, scale) : primitive;
 		const collisionScaled = collision && scale ? ScaledViewportShape(collision, scale) : collision;

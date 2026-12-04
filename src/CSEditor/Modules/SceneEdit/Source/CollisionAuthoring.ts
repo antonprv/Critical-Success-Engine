@@ -3,21 +3,21 @@
 
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import type { FTextComponent, FTextEntity } from "./SceneText";
+import { RenderOwnershipOf, type TRenderComponentSources } from "./Components";
 
 export function IsCollisionBody(component: FTextComponent): boolean {
 	const name = DefaultComponentDisplayName(component.Type);
 	return component.Kind === "comp" && (name === "Static Body" || name === "Kinematic Body");
 }
 
-export function CollisionRenderers(entity: FTextEntity): FTextComponent[] {
-	return entity.Components.filter((component) =>
-		component.Kind === "comp" && DefaultComponentDisplayName(component.Type) === "Mesh Renderer");
+export function CollisionRenderers(entity: FTextEntity, sources?: TRenderComponentSources): FTextComponent[] {
+	return entity.Components.filter(component => RenderOwnershipOf(component, sources) === "Mesh Renderer");
 }
 
 /** Do not delete or silently retarget the renderer used by an authored convex body. */
-export function CollisionRemovalConflict(entity: FTextEntity, component: FTextComponent): string | undefined {
+export function CollisionRemovalConflict(entity: FTextEntity, component: FTextComponent, sources?: TRenderComponentSources): string | undefined {
 	if (!entity.bMapEntity) return undefined;
-	const before = CollisionRenderers(entity);
+	const before = CollisionRenderers(entity, sources);
 	if (!before.includes(component)) return undefined;
 	const after = before.filter(renderer => renderer !== component);
 	for (const body of entity.Components) {
