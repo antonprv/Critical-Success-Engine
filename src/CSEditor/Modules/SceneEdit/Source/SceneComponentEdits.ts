@@ -3,6 +3,7 @@
 
 import type { FInspectorJsonValue } from "../../Inspector/Source/Expose";
 import { AddComponent, RenderOwnershipOf, type FSceneComponentKind, type TRenderComponentSources } from "./Components";
+import { IsDictionaryKey } from "../../Inspector/Source/Expose";
 import type { FInspectorRow } from "./InspectorRows";
 import type { CSSceneHistory } from "./SceneHistory";
 import type { FTextComponent, FTextEntity, FTextScene } from "./SceneText";
@@ -88,6 +89,28 @@ export class CSSceneComponentEdits {
 		found.List.splice(found.Index, 1);
 		this.RememberInternal(found.Component, found.Type, declared, before);
 		return `${found.Name} removed`;
+	}
+
+	public ChangeDictionaryEntry(declared: string, key: string, add: boolean): string {
+		if (!IsDictionaryKey(key)) return "Invalid dictionary key.";
+		const row = this._rows().find(entry => entry.Declared === declared);
+		if (!row?.DictionaryMutable || !row.DictionaryScalar || row.DictionaryEntry) return "That dictionary cannot be edited.";
+		const dot = declared.lastIndexOf(".");
+		const type = declared.slice(0, dot);
+		const field = declared.slice(dot + 1);
+		const component = this._selected()?.Components.find(entry => entry.Type === type);
+		const dictionary = component?.Props[field];
+		if (!component || !dictionary || typeof dictionary !== "object" || Array.isArray(dictionary)) {
+			return "That dictionary is not on this entity.";
+		}
+		const exists = Object.hasOwn(dictionary, key);
+		if (add && exists) return "That dictionary key already exists.";
+		if (!add && !exists) return "That dictionary key does not exist.";
+		const before = JSON.parse(JSON.stringify(component.Props)) as Record<string, FInspectorJsonValue>;
+		if (add) dictionary[key] = row.DictionaryScalar === "number" ? 0 : row.DictionaryScalar === "boolean" ? false : "";
+		else delete dictionary[key];
+		this.RememberInternal(component, type, declared, before);
+		return add ? "Dictionary entry added." : "Dictionary entry removed.";
 	}
 
 	/** Moves an editable item one position without converting its value. */

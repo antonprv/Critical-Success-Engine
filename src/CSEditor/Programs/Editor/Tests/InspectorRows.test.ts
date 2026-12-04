@@ -493,3 +493,40 @@ it("materializes an explicitly initialized empty list only on first append", () 
 	expect(session.Redo()).toContain("redone");
 	expect(props().Items).toEqual([0]);
 });
+
+it("validates dictionary mutations before recording history and saves typed values", () => {
+	const source = JSON.stringify({
+		version: 1, id: "dict", name: "Dict", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Scores: { old: 4 } } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{ Name: "CProbe", Language: "ts",
+		Text: "class CProbe {\n// @Expose\npublic Scores: Record<string, number> = {};\n}",
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "CProbe.Scores")).toMatchObject({ DictionaryScalar: "number" });
+	for (const key of ["", " old ", "__proto__", "a/b"]) {
+		expect(session.AddDictionaryEntry("CProbe.Scores", key)).toContain("Invalid");
+	}
+	expect(session.AddDictionaryEntry("CProbe.Scores", "old")).toContain("already");
+	expect(session.CanUndo()).toBe(false);
+	expect(props().Scores).toEqual({ old: 4 });
+	expect(session.AddDictionaryEntry("CProbe.Scores", "new")).toContain("added");
+	expect(props().Scores).toEqual({ old: 4, new: 0 });
+	expect(session.Edit("CProbe.Scores/new", "bad")).toContain("number");
+	session.Edit("CProbe.Scores/new", "1e2");
+	expect(session.RemoveDictionaryEntry("CProbe.Scores", "old")).toContain("removed");
+	expect(props().Scores).toEqual({ new: 100 });
+	expect(session.Undo()).toContain("undone");
+	expect(props().Scores).toEqual({ old: 4, new: 100 });
+	expect(session.Redo()).toContain("redone");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props.Scores).toEqual({ new: 100 });
+});

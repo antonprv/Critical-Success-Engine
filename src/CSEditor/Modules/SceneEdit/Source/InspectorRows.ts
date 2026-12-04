@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue, type TInspectorListScalar } from "../../Inspector/Source/Expose";
+import { CopyValue, IsDictionaryKey, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonValue, type TInspectorListScalar } from "../../Inspector/Source/Expose";
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
@@ -33,6 +33,9 @@ export interface FInspectorRow {
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	ListScalar?: TInspectorListScalar;
+	DictionaryScalar?: TInspectorListScalar;
+	DictionaryEntry?: true;
+	DictionaryMutable?: boolean;
 	SourceEmptyList?: true;
 	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
@@ -232,6 +235,19 @@ export function BuildInspectorRows(
 					Kind: "choice", EnumNames: field.EnumNames,
 					LiveField: { componentName: component.Type, field: field.Declared, label: field.Name, managed: true },
 					Choices: field.EnumNames.map(name => ({ Value: name, Label: name })) });
+				continue;
+			}
+			const dictionaryScalar = "DictionaryScalar" in field ? field.DictionaryScalar : undefined;
+			if (dictionaryScalar && value && typeof value === "object" && !Array.isArray(value)) {
+				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: field.Editable,
+					Text: String(Object.keys(value).length), DictionaryScalar: dictionaryScalar,
+					...(liveField ? { LiveField: liveField } : {}),
+				});
+				for (const [key, item] of Object.entries(value)) {
+					const editable = field.Editable && IsDictionaryKey(key) && typeof item === dictionaryScalar;
+					rows.push({ ...FieldRow(key, `${head}/${key}`, editable, item),
+						DictionaryScalar: dictionaryScalar, DictionaryEntry: true });
+				}
 				continue;
 			}
 			if (value !== null && typeof value === "object") {

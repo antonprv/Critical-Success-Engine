@@ -372,11 +372,13 @@ this._clipboard = new CSSceneClipboard(
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		if (declared === "Entity.Name") return this.Rename(text);
-		if (row.ListScalar && row.Drop) {
-			const value = row.ListScalar === "string" ? text
-				: row.ListScalar === "boolean" ? (text === "true" || text === "false" ? text === "true" : undefined)
+		if (row.DictionaryScalar && !row.DictionaryEntry) return "Edit individual dictionary entries.";
+		const scalar = row.DictionaryEntry ? row.DictionaryScalar : row.Drop ? row.ListScalar : undefined;
+		if (scalar) {
+			const value = scalar === "string" ? text
+				: scalar === "boolean" ? (text === "true" || text === "false" ? text === "true" : undefined)
 				: text.trim() && Number.isFinite(Number(text)) ? Number(text) : undefined;
-			if (value === undefined) return `${row.Name} needs a ${row.ListScalar}.`;
+			if (value === undefined) return `${row.Name} needs a ${scalar}.`;
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}
 		if (row.ScriptEnumChoices) {
@@ -402,6 +404,14 @@ this._clipboard = new CSSceneClipboard(
 
 	public Append(declared: string): string {
 		return this._components.Append(declared);
+	}
+
+	public AddDictionaryEntry(declared: string, key: string): string {
+		return this._components.ChangeDictionaryEntry(declared, key, true);
+	}
+
+	public RemoveDictionaryEntry(declared: string, key: string): string {
+		return this._components.ChangeDictionaryEntry(declared, key, false);
 	}
 
 	public MoveListItem(declared: string, direction: -1 | 1): string {
