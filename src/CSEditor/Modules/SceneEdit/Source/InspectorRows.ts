@@ -20,6 +20,7 @@ export interface FInspectorRow {
 	Text: string;
 	LiveField?: { componentName: string; field: string; label: string; };
 	Choices?: { Value: string; Label: string }[];
+	EnumNames?: readonly string[];
 	/** Explicit map Transform presence action on the identity row. */
 	TransformAction?: "add" | "remove";
 	/** Component header rows can be removed from the entity. */
@@ -190,6 +191,7 @@ export function BuildInspectorRows(
 					Name: member.DisplayName ?? member.Name,
 					Declared: member.Name,
 					Editable: member.Writable,
+					EnumNames: member.EnumNames,
 				} ) ),
 			}
 			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
@@ -201,6 +203,12 @@ export function BuildInspectorRows(
 			const value = Object.hasOwn(component.Props, field.Declared)
 				? component.Props[field.Declared]
 				: "SourceDefault" in field ? field.SourceDefault : undefined;
+			if ("EnumNames" in field && field.EnumNames) {
+				rows.push({ Name: field.Name, Declared: head, Editable: field.Editable, Text: TextOf(value),
+					Kind: "choice", EnumNames: field.EnumNames,
+					Choices: field.EnumNames.map(name => ({ Value: name, Label: name })) });
+				continue;
+			}
 			if (value !== null && typeof value === "object") {
 				const copied = CopyValue(value);
 				if (copied.Problem) {

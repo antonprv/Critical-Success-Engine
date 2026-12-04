@@ -372,6 +372,7 @@ this._clipboard = new CSSceneClipboard(
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		if (declared === "Entity.Name") return this.Rename(text);
+		if (row.EnumNames && !row.EnumNames.includes(text)) return "Choose a declared enum value.";
 		if (declared.startsWith("Transform.Position/")) {
 			return this._transforms.EditPosition(row.Name, declared, text);
 		}
@@ -384,7 +385,7 @@ this._clipboard = new CSSceneClipboard(
 		if (declared.startsWith("Transform.Rotation/")) {
 			return this._transforms.EditRotation(row.Name, declared, text);
 		}
-		return this._components.Edit(declared, text, row.Name);
+		return this._components.Edit(declared, text, row.Name, row.EnumNames !== undefined);
 	}
 
 	public Append(declared: string): string {

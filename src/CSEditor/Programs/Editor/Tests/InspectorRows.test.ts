@@ -8,6 +8,37 @@ import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session"
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
+it("offers managed enum names and persists only valid choices as strings", () => {
+	const source = JSON.stringify({
+		version: 1, id: "enums", name: "Enums", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: { Mode: "Idle" } } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "Game.Probe", MapKey: "Game.Probe", Language: "csharp", Text: "", bCompilerComponent: true,
+		Members: [{ Name: "Mode", DeclaringType: "Game.Probe", Type: "Game.Mode", Kind: "field", Writable: true,
+			Exposed: true, DisplayName: null, EnumNames: ["Idle", "true"] }],
+	}]);
+	expect(session.Rows()).toContainEqual(expect.objectContaining({
+		Declared: "Game.Probe.Mode", Kind: "choice", Text: "Idle",
+		Choices: [{ Value: "Idle", Label: "Idle" }, { Value: "true", Label: "true" }],
+	}));
+	expect(session.Edit("Game.Probe.Mode", "bogus")).toContain("enum");
+	expect(session.Scene.Entities[0]!.Components[0]!.Props.Mode).toBe("Idle");
+	session.Edit("Game.Probe.Mode", "true");
+	expect(session.Scene.Entities[0]!.Components[0]!.Props.Mode).toBe("true");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	expect(saved).toHaveProperty("Text");
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props.Mode).toBe("true");
+});
+
 it("keeps authored data on an exact ExposeAs rename and writes the new key", () => {
 	const map = JSON.stringify({
 		version: 1, id: "rename", name: "Rename", description: "",
