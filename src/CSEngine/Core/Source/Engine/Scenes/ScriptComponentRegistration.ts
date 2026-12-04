@@ -9,6 +9,7 @@ import type { CSSceneRegistry } from "./SceneRegistry";
 export interface FScriptComponentLoader {
 	Name: string;
 	Module: string;
+	ScriptAliases?: readonly string[];
 	Load: () => Promise<unknown>;
 }
 
@@ -38,6 +39,11 @@ export async function RegisterScriptComponents(
 		] ) ) {
 			scenes.RegisterMapComponent(
 				key, constructor as TComponentConstructor,
+			);
+		}
+		for ( const alias of entry.ScriptAliases ?? [] ) {
+			scenes.RegisterMapComponentAlias(
+				alias, constructor as TComponentConstructor,
 			);
 		}
 	}

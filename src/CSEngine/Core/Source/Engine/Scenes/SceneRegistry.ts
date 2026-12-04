@@ -91,13 +91,7 @@ export class CSSceneRegistry {
 		const displayName = GetComponentDisplayName( type, constructor );
 
 		for ( const key of [type, displayName] ) {
-			const previous = this._mapComponents.get( key );
-
-			if ( previous && previous !== constructor ) {
-				throw new Error(
-					`Map component "${ key }" is already registered.`,
-				);
-			}
+			this.AssertMapComponentKeyInternal( key, constructor );
 		}
 		this._mapComponents.set( type, constructor );
 		this._mapComponents.set( displayName, constructor );
@@ -105,6 +99,26 @@ export class CSSceneRegistry {
 			this._mapComponentPresentations.set(
 				constructor,
 				Object.freeze( { ...presentation } ),
+			);
+		}
+	}
+
+	/** Preserve an exact serialized alias without deriving a display key. */
+	public RegisterMapComponentAlias(
+		alias: string, constructor: TComponentConstructor,
+	): void {
+		this.AssertMapComponentKeyInternal( alias, constructor );
+		this._mapComponents.set( alias, constructor );
+	}
+
+	private AssertMapComponentKeyInternal(
+		key: string, constructor: TComponentConstructor,
+	): void {
+		const previous = this._mapComponents.get( key );
+
+		if ( previous && previous !== constructor ) {
+			throw new Error(
+				`Map component "${ key }" is already registered.`,
 			);
 		}
 	}

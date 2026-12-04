@@ -201,7 +201,7 @@ it( "rejects duplicate authored display keys before publication", async () => {
 		.toThrow( /Duplicate component key Shared/ );
 } );
 
-it( "rejects custom labels that collide with another component's legacy display key", async () => {
+it( "rejects labels colliding with another legacy display key", async () => {
 	const project = Project();
 	const prefix = base
 		+ "import { ShowAs } from \"@cse/core/Engine/Core/Component\";\n";
@@ -301,21 +301,30 @@ it.each( ["development", "test", "production"] )(
 			"Game/Source/Scripts/New.ts",
 			base
 				+ "export class CNew extends CComponent { Value() { return 17; "
-				+ "} }",
+				+ "} }\nexport { CNew as LegacyNew };",
 		);
 		Put(
 			"Game/Source/Scripts/Other.js",
 			base
 			+ "export default class COther extends CComponent { Value() { "
-			+ "return 23; } }",
+			+ "return 23; } }\nexport { COther as LegacyOther };",
 		);
 		Plugin( "Enabled", true );
+		Put( "Plugins/Enabled/Source/Script.ts", base
+			+ "export class CEnabled extends CComponent {}\n"
+			+ "export { CEnabled as LegacyEnabled };" );
 		Plugin( "Disabled", false );
+		Put( "Plugins/Disabled/Source/Script.ts", base
+			+ "export class CDisabled extends CComponent {}\n"
+			+ "export { CDisabled as LegacyDisabled };" );
 		const map = Put( "Game/Content/Maps/Auto.csemap", JSON.stringify( {
 			version: 1, id: "auto", name: "Auto", description: "",
 			entities: [{ name: "Auto", localEntityId: "auto", components: [
 				{ type: "CNew", props: {} }, { type: "Other", props: {} },
+				{ type: "LegacyNew", props: {} },
+				{ type: "LegacyOther", props: {} },
 				{ type: "CEnabled", props: {} },
+				{ type: "LegacyEnabled", props: {} },
 			] }],
 		} ) );
 		const Path = ( file: string ): string => JSON.stringify(
@@ -344,12 +353,17 @@ it.each( ["development", "test", "production"] )(
 			"const registry = new CSSceneRegistry();",
 			"const modules = new CSModuleManager();",
 			"for(const Name of ['Game','EnabledModule']) { "
-			+ "modules.Register({Name,Type:'Runtime',LoadingPhase:'Default',Load:async()=>({default:Module})}); await modules.LoadModuleChecked(Name); }",
+			+ "modules.Register({Name,Type:'Runtime',LoadingPhase:'Default',"
+			+ "Load:async()=>({default:Module})}); "
+			+ "await modules.LoadModuleChecked(Name); }",
 			"await RegisterScriptComponents(registry, modules, Components);",
 			"if(Components.some(c => c.Name === 'CDisabled')) throw "
 			+ "Error('Disabled plugin leaked');",
+			"if(Components.some(c => c.ScriptAliases?.includes("
+			+ "'LegacyDisabled'))) throw Error('Disabled alias leaked');",
 			"const manifest = "
-			+ "registry.ResolveMapManifest(ValidateMapDocument(JSON.parse(map)));",
+			+ "registry.ResolveMapManifest("
+			+ "ValidateMapDocument(JSON.parse(map)));",
 			"console.log(JSON.stringify(manifest.entities[0].components.map(c "
 				+ "=> "
 			+ "new c.type().Value?.() ?? 'plugin')));",
@@ -392,7 +406,8 @@ it.each( ["development", "test", "production"] )(
 
 		expect( run.stderr ).toBe( "" );
 		expect( run.status ).toBe( 0 );
-		expect( JSON.parse( run.stdout ) ).toEqual( [17, 23, "plugin"] );
+		expect( JSON.parse( run.stdout ) )
+			.toEqual( [17, 23, 17, 23, "plugin", "plugin"] );
 	},
 	30000,
 );
@@ -512,3 +527,32 @@ it(
 		).toBe( true );
 	},
 );
+
+it.each( ["CExisting", "Existing", "Legacy"] )(
+	"rejects an exported alias colliding with component key %s",
+	async key => {
+		const project = Project();
+		Put( "Game/Source/Existing.ts", base
+			+ "import { ShowAs } from \"@cse/core/Engine/Core/Component\";\n"
+			+ "@ShowAs(\"Legacy\")\n"
+			+ "export class CExisting extends CComponent {}" );
+		Put( "Game/Source/Alias.ts", base
+			+ "export class CAlias extends CComponent {}\n"
+			+ "export { CAlias as " + key + " };" );
+		await expect( Catalog( project ) ).rejects
+			.toThrow( "Duplicate component key " + key );
+	},
+);
+
+it( "rejects duplicate project/plugin aliases", async () => {
+	const project = Project();
+	Put( "Game/Source/Script.ts", base
+		+ "export class CProject extends CComponent {}\n"
+		+ "export { CProject as LegacyShared };" );
+	Plugin( "Enabled", true );
+	Put( "Plugins/Enabled/Source/Script.ts", base
+		+ "export class CPlugin extends CComponent {}\n"
+		+ "export { CPlugin as LegacyShared };" );
+	await expect( Catalog( project ) ).rejects
+		.toThrow( "Duplicate component key LegacyShared" );
+} );

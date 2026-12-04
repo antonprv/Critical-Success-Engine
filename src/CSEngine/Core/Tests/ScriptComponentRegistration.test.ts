@@ -81,7 +81,7 @@ it(
 );
 
 
-it( "keeps the original serialized display key after adding ShowAs", async () => {
+it( "preserves the original display key after ShowAs", async () => {
 	const { modules, scenes } = await Fixture();
 	@ShowAs( "Renamed Foo" )
 	class CFoo extends CComponent {
@@ -100,4 +100,40 @@ it( "keeps the original serialized display key after adding ShowAs", async () =>
 	} );
 	expect( map.entities[0]!.components.map( c=>c.type ) )
 		.toEqual( [CFoo,CFoo,CFoo] );
+} );
+
+it( "resolves exact aliases without inventing display keys", async () => {
+	const { modules, scenes } = await Fixture();
+	class CNew extends CComponent {
+	}
+	const entry = {
+		Name: "CNew", Module: "Game", ScriptAliases: ["CLegacy", "CNew"],
+		Load: async () => CNew,
+	};
+	await RegisterScriptComponents( scenes, modules, [entry] );
+	const map = ( type: string ) => scenes.ResolveMapManifest( {
+		version: 1, id: "scene", name: "Scene", description: "",
+		entities: [{
+			name: "test", localEntityId: "test",
+			components: [{ type, props: {} }],
+		}],
+	} );
+	expect( map( "CLegacy" ).entities[0]!.components[0]!.type ).toBe( CNew );
+	expect( () => map( "Legacy" ) )
+		.toThrow( "Unknown map component \"Legacy\"" );
+} );
+
+it( "refuses an alias conflicting with an existing key", async () => {
+	const { modules, scenes } = await Fixture();
+	class COld extends CComponent {
+	}
+	class CNew extends CComponent {
+	}
+	scenes.RegisterMapComponent( "Legacy", COld );
+	const entry = {
+		Name: "CNew", Module: "Game", ScriptAliases: ["Legacy"],
+		Load: async () => CNew,
+	};
+	await expect( RegisterScriptComponents( scenes, modules, [entry] ) )
+		.rejects.toThrow( "Map component \"Legacy\" is already registered." );
 } );

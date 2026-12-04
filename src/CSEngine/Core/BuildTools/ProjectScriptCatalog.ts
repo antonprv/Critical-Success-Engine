@@ -224,6 +224,7 @@ export function ProjectScriptCatalog(
 				DefaultComponentDisplayName( component.Name ),
 				component.DisplayName
 				?? DefaultComponentDisplayName( component.Name ),
+				...( component.ScriptAliases ?? [] ),
 			],
 		) ) {
 			const previous=names.get( key );
@@ -258,12 +259,13 @@ export function ProjectScriptCatalog(
 export function ScriptCatalogSource(
 	entries: readonly Pick<
 		FProjectScriptComponent,
-		"Name" | "Module" | "File" | "Export"
+		"Name" | "Module" | "File" | "Export" | "ScriptAliases"
 	>[],
 ): string {
 	return "export const Components = [\n"
 		+entries.map( entry=> "{Name:"+JSON.stringify( entry.Name )+",Module:"
 		+JSON.stringify( entry.Module )
+			+",ScriptAliases:"+JSON.stringify( entry.ScriptAliases ?? [] )
 			+",Load: async () => (await import("
 			+JSON.stringify( entry.File.replaceAll( "\\","/" ) )+"))["
 			+JSON.stringify( entry.Export )+"]}",
