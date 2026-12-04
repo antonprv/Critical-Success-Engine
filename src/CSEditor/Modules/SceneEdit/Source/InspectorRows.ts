@@ -211,6 +211,7 @@ export function BuildInspectorRows(
 					Collection: member.Collection,
 					ManagedType: member.Type,
 					Slider: member.Slider,
+					DisplayHint: member.DisplayHint,
 					VectorDefault: member.VectorDefault,
 					Kind: member.Kind,
 				} ) ),
@@ -305,6 +306,8 @@ export function BuildInspectorRows(
 				continue;
 			}
 			if (value !== null && typeof value === "object") {
+				const displayHint = "DisplayHint" in field ? field.DisplayHint : undefined;
+				if (displayHint && AppendHintedAxes(rows, field.Name, head, value, displayHint)) continue;
 				const copied = CopyValue(value);
 				if (copied.Problem) {
 					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: copied.Problem.Message });
@@ -335,6 +338,25 @@ export function BuildInspectorRows(
 		}
 	}
 	return rows;
+}
+
+function AppendHintedAxes(
+	rows: FInspectorRow[], name: string, head: string, value: object,
+	hint: NonNullable<FManagedComponentMember["DisplayHint"]>,
+): boolean {
+	if (Array.isArray(value)) return false;
+	const axes = hint === "Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
+	const entries = Object.entries(value);
+	if (entries.length !== axes.length) return false;
+	const ordered = axes.map(axis => entries.find(([key]) => key.toUpperCase() === axis));
+	if (ordered.some(entry => typeof entry?.[1] !== "number" || !Number.isFinite(entry[1]))) return false;
+
+	// A presentation hint does not describe the CLR types of the nested members.
+	for (const [index, axis] of axes.entries()) {
+		const [key, number] = ordered[index]!;
+		rows.push({ Name: `${name} ${axis}`, Declared: `${head}/${key}`, Kind: "number", Editable: false, Text: String(number) });
+	}
+	return true;
 }
 
 function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar, managedInt32 = false): void {
