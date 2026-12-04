@@ -549,3 +549,90 @@ it("adds compiled managed declarations to the Inspector without source parsing o
 	expect(saved).toContain("Game.Scripts.BallWatcher");
 	expect(saved).toContain("HudKey");
 });
+
+it.each(["CExisting", "Existing", "Custom", "LegacyShared"])(
+	"rejects compiler alias collisions with %s in the editor",
+	(key) => {
+		const session = new CSSceneEditorSession({
+			Entities: [{ Name: "Object", bMapEntity: true, Components: [] }],
+		}, "", "");
+		session.SetTypes(ProjectScriptTypeBodies([
+			{
+				Name: "CExisting", File: "C:/Game/Source/Existing.ts",
+				Export: "CExisting", Module: "Game",
+				Text: "export class CExisting extends CComponent {}",
+				DisplayName: "Custom", ScriptAliases: ["LegacyShared"],
+			},
+			{
+				Name: "CPlugin", File: "C:/Plugins/Source/Plugin.ts",
+				Export: "CPlugin", Module: "Plugin",
+				Text: "export class CPlugin extends CComponent {}",
+				ScriptAliases: [key],
+			},
+		]));
+		expect(session.Catalog).toEqual([]);
+		expect(session.Add("CExisting")).toContain("ambiguous");
+		expect(session.Add("CPlugin")).toContain("ambiguous");
+		expect(session.Scene.Entities[0]!.Components).toEqual([]);
+		expect(session.CanUndo()).toBe(false);
+	},
+);
+
+it("uses exact compiler aliases for non-spatial Transform removal and history", () => {
+	const session = new CSSceneEditorSession({
+		Entities: [{
+			Name: "Group", bMapEntity: true, bHasTransform: true,
+			Position: [2, 3, 4],
+			Components: [{ Kind: "comp", Type: "CLegacy", Props: { Count: 7 } }],
+		}],
+	}, "", "");
+	const types = ProjectScriptTypeBodies([{
+		Name: "CBootstrap", File: "C:/Game/Source/Bootstrap.ts",
+		Export: "CBootstrap", Module: "Game",
+		Text: "export class CBootstrap extends CBase {}",
+		ScriptAliases: ["CLegacy"], bRequiresTransform: false,
+	}]);
+	session.SetTypes(types);
+	const entity = session.Scene.Entities[0]!;
+	const before = structuredClone(entity);
+	expect(session.SetTransformPresence(false)).toBe("Transform removed");
+	expect(entity.Components).toEqual(before.Components);
+	expect(session.Undo()).toBe("Group undone");
+	expect(entity).toEqual(before);
+	session.SetTypes([{ ...types[0]!, Selectable: false, UnavailableModule: "Plugin" }]);
+	expect(session.Redo()).toContain("CLegacy requires Transform");
+	expect(entity).toEqual(before);
+	session.SetTypes(types);
+	expect(session.Redo()).toBe("Group redone");
+	expect(session.Undo()).toBe("Group undone");
+	entity.Components[0]!.Type = "Legacy";
+	expect(session.SetTransformPresence(false)).toContain("Legacy requires Transform");
+});
+
+it("refuses Transform removal for a compiler alias shared with a spatial component", () => {
+	const session = new CSSceneEditorSession({
+		Entities: [{
+			Name: "Object", bMapEntity: true, bHasTransform: true,
+			Components: [{ Kind: "comp", Type: "Shared", Props: {} }],
+		}],
+	}, "", "");
+	session.SetTypes(ProjectScriptTypeBodies([
+		{
+			Name: "CBootstrap", File: "C:/Game/Source/Bootstrap.ts",
+			Export: "CBootstrap", Module: "Game",
+			Text: "export class CBootstrap extends CComponent {}",
+			ScriptAliases: ["Shared"], bRequiresTransform: false,
+		},
+		{
+			Name: "CSpatial", File: "C:/Plugins/Source/Spatial.ts",
+			Export: "CSpatial", Module: "Plugin",
+			Text: "export class CSpatial extends CComponent {}",
+			ScriptAliases: ["Shared"],
+		},
+	]));
+	const entity = session.Scene.Entities[0]!;
+	const before = structuredClone(entity);
+	expect(session.SetTransformPresence(false)).toContain("Shared requires Transform");
+	expect(entity).toEqual(before);
+	expect(session.CanUndo()).toBe(false);
+});

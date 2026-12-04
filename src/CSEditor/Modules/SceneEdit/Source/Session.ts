@@ -141,7 +141,10 @@ this._clipboard = new CSSceneClipboard(
 				const entry = entries.find((source) => source.Name === kind.Name && source.Language === kind.Language);
 				const key = entry?.MapKey ?? kind.Name;
 				const legacy = DefaultComponentDisplayName(key);
-				return new Set([entry?.Name ?? kind.Name, key, legacy, entry?.DisplayName ?? legacy]);
+				return new Set([
+					entry?.Name ?? kind.Name, key, legacy, entry?.DisplayName ?? legacy,
+					...(entry?.bCompilerComponent ? entry.ScriptAliases ?? [] : []),
+				]);
 			};
 			for (const kind of candidates) {
 				counts.set(kind.Name, (counts.get(kind.Name) ?? 0) + 1);
@@ -170,7 +173,7 @@ this._clipboard = new CSSceneClipboard(
 						...(source?.MapKey ? { MapKey: source.MapKey } : {}),
 					};
 				});
-			// Runtime maps resolve registered keys and display names, not arbitrary source aliases.
+			// Runtime maps resolve registered keys, display names and exact generated aliases.
 			// Include disabled/ambiguous declarations when detecting collisions; only an
 			// enabled, selectable, unique non-spatial candidate can authorize removal.
 			const keys = new Map<string, Set<(typeof entries)[number]>>();
@@ -178,7 +181,10 @@ this._clipboard = new CSSceneClipboard(
 				if (entry.Language !== "ts") continue;
 				const key = entry.MapKey ?? entry.Name;
 				const legacy = DefaultComponentDisplayName(key);
-				for (const alias of new Set([key, legacy, entry.DisplayName ?? legacy])) {
+				for (const alias of new Set([
+					key, legacy, entry.DisplayName ?? legacy,
+					...(entry.bCompilerComponent ? entry.ScriptAliases ?? [] : []),
+				])) {
 					const matches = keys.get(alias) ?? new Set<(typeof entries)[number]>();
 					matches.add(entry);
 					keys.set(alias, matches);
