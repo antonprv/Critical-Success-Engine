@@ -4,12 +4,47 @@
 using CSEngine.Tools;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text.Json;
 using Xunit;
 
 namespace CSEngine.Scripting.Tests
 {
 	public class ManagedComponentDiscoveryTests
 	{
+		[Fact]
+		public void PublishesExposedPrimitiveCollectionShapes()
+		{
+			var directory = Directory.CreateTempSubdirectory( "cse-collection-manifest-" );
+			try
+			{
+				string file = Path.Combine( directory.FullName, "manifest.json" );
+				CSManagedComponentManifest.Write( typeof( CManagedExposureFixture ).Assembly.Location, directory.FullName, file );
+				using var manifest = JsonDocument.Parse( File.ReadAllText( file ) );
+				var members = manifest.RootElement.GetProperty( "Components" ).EnumerateArray()
+					.Single( entry => entry.GetProperty( "Name" ).GetString() == nameof( CManagedExposureFixture ) )
+					.GetProperty( "Members" ).EnumerateArray()
+					.ToDictionary( item => item.GetProperty( "Name" ).GetString()! );
+
+				AssertShapeInternal( members["Scores"], "dictionary", "System.Int32" );
+				AssertShapeInternal( members["Flags"], "list", "System.Boolean" );
+				AssertShapeInternal( members["Labels"], "list", "System.String" );
+				Assert.False( members["HiddenScores"].TryGetProperty( "Collection", out _ ) );
+				Assert.False( members["NonStringKeys"].TryGetProperty( "Collection", out _ ) );
+				Assert.False( members["NestedValues"].TryGetProperty( "Collection", out _ ) );
+			}
+			finally
+			{
+				directory.Delete( recursive: true );
+			}
+		}
+
+		private static void AssertShapeInternal( JsonElement member, string kind, string elementType )
+		{
+			Assert.True( member.TryGetProperty( "Collection", out var shape ) );
+			Assert.Equal( kind, shape.GetProperty( "Kind" ).GetString() );
+			Assert.Equal( elementType, shape.GetProperty( "ElementType" ).GetString() );
+		}
+
 		[Fact]
 		public void ReadsCompiledComponentsAndPreservesRuntimeIdentifiers()
 		{
@@ -237,6 +272,13 @@ namespace CSEngine.Scripting.Tests
 
 	public sealed class CManagedExposureFixture : CScriptComponent
 	{
+		[Expose] public Dictionary<string, int> Scores = new();
+		[Expose] public List<bool> Flags = new();
+		[Expose] public string[] Labels = [];
+		public Dictionary<string, int> HiddenScores = new();
+		[Expose] public Dictionary<int, int> NonStringKeys = new();
+		[Expose] public Dictionary<string, List<int>> NestedValues = new();
+
 		[Expose]
 		public int Health;
 		public enum EMode { Running = 2, Idle = 0 }

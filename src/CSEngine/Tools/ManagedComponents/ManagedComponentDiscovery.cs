@@ -12,6 +12,8 @@ namespace CSEngine.Tools
 		internal byte[] Checksum { get; init; } = [];
 	}
 
+	public sealed record FManagedCollectionShape( string Kind, string ElementType );
+
 	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable )
 	{
 		public bool Exposed { get; init; }
@@ -20,6 +22,8 @@ namespace CSEngine.Tools
 		public string[]? EnumNames { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public string? EnumDefault { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public FManagedCollectionShape? Collection { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
@@ -129,6 +133,7 @@ namespace CSEngine.Tools
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( field.FieldType ) : null,
+					Collection = exposure.Exposed ? ReadCollectionInternal( field.FieldType ) : null,
 				} );
 			}
 			foreach ( PropertyInfo property in type.GetProperties( flags ) )
@@ -144,12 +149,36 @@ namespace CSEngine.Tools
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( property.PropertyType ) : null,
+					Collection = exposure.Exposed ? ReadCollectionInternal( property.PropertyType ) : null,
 				} );
 			}
 			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
 				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
 				.ThenBy( member => member.Kind, StringComparer.Ordinal )
 				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
+		}
+
+		private static FManagedCollectionShape? ReadCollectionInternal( Type memberType )
+		{
+			string kind = "list";
+			Type? element = memberType.IsSZArray ? memberType.GetElementType() : null;
+			if ( memberType.IsConstructedGenericType )
+			{
+				string? definition = memberType.GetGenericTypeDefinition().FullName;
+				Type[] arguments = memberType.GetGenericArguments();
+				if ( definition == "System.Collections.Generic.List`1" )
+				{
+					element = arguments[ 0 ];
+				}
+				else if ( definition == "System.Collections.Generic.Dictionary`2" && arguments[ 0 ].FullName == "System.String" )
+				{
+					kind = "dictionary";
+					element = arguments[ 1 ];
+				}
+			}
+
+			return element?.FullName is "System.Boolean" or "System.String" or "System.Int32" or "System.Double"
+				? new( kind, element.FullName ) : null;
 		}
 
 		private static string[]? ReadEnumNamesInternal( Type memberType )
