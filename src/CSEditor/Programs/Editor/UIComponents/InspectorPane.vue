@@ -6,6 +6,8 @@ import type { EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engin
 import { MapMeshPresets } from "../../../../CSEngine/Core/Source/Engine/Components/MapMeshSelection";
 import { IsMapModelPath } from "../../../../CSEngine/Core/Source/Engine/Projects/MapModelPath";
 import { ComponentActionLabel } from "../Source/SceneActionLabels";
+import { RenderInspectorLiveValue } from "../Source/InspectorLiveValueView";
+import type { FLiveInspectorValue } from "../Source/EditorLiveInspector";
 import ContentModelDialog from "./ContentModelDialog.vue";
 import type { FInspectorRow as Row } from "../../../Modules/SceneEdit/Source/InspectorRows";
 
@@ -151,7 +153,7 @@ const InspectorPane = defineComponent({
 				]);
 			}
 			const rows = JSON.parse(props.rows) as Row[];
-			const liveFields = new Map(JSON.parse(props.liveFields) as [string, string | number | boolean | null][]);
+			const liveFields = new Map(JSON.parse(props.liveFields) as [string, FLiveInspectorValue][]);
 			const liveRows = rows.filter(row => liveFields.has(row.Declared));
 			const catalog = JSON.parse(props.catalog) as FInspectorComponentChoice[];
 			const categories = new Map<string, FInspectorComponentChoice[]>();
@@ -406,8 +408,8 @@ const InspectorPane = defineComponent({
 				liveRows.length ? h("section", { key: "live-fields", class: "editor-inspector__group", "aria-label": "Play values" }, [
 					h("div", { class: "editor-inspector__heading" }, "Play values"),
 					...liveRows.map(row => h("div", { key: row.Declared, class: "editor-inspector__row" }, [
-						h("span", { title: row.Declared }, row.Name),
-						h("output", { "aria-label": row.Name }, String(liveFields.get(row.Declared))),
+						h("span", { title: row.Declared }, row.LiveField?.label ?? row.Name),
+						RenderInspectorLiveValue(liveFields.get(row.Declared)!, row.LiveField?.label ?? row.Name),
 					])),
 				]) : null,
 				h("div", {

@@ -18,7 +18,7 @@ export interface FInspectorRow {
 	Declared: string;
 	Editable: boolean;
 	Text: string;
-	LiveField?: { componentName: string; field: string; };
+	LiveField?: { componentName: string; field: string; label: string; };
 	Choices?: { Value: string; Label: string }[];
 	/** Explicit map Transform presence action on the identity row. */
 	TransformAction?: "add" | "remove";
@@ -196,6 +196,8 @@ export function BuildInspectorRows(
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
+			const liveField = language === "ts"
+				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name } : undefined;
 			const value = Object.hasOwn(component.Props, field.Declared)
 				? component.Props[field.Declared]
 				: "SourceDefault" in field ? field.SourceDefault : undefined;
@@ -205,11 +207,16 @@ export function BuildInspectorRows(
 					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: copied.Problem.Message });
 					continue;
 				}
+				const first = rows.length;
 				Flatten(rows, field.Name, head, value, field.Editable);
+				if (liveField) {
+					if (rows.length === first) rows.push(FieldRow(field.Name, head, false, "{}"));
+					rows[first]!.LiveField = liveField;
+				}
 				continue;
 			}
 			const row = FieldRow(field.Name, head, field.Editable, value);
-			if (language === "ts") row.LiveField = { componentName: known?.Name ?? className, field: field.Declared };
+			if (liveField) row.LiveField = liveField;
 			rows.push(row);
 		}
 	}

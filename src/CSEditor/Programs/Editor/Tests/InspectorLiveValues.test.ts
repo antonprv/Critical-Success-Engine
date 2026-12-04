@@ -18,6 +18,11 @@ it("shows live values as read-only output beside the authored fields", async () 
 		expect(pane.findAll("output").map(output => output.text())).toEqual(["0"]);
 		expect(pane.findAll("input").some(input => input.element.value === "100")).toBe(true);
 		expect(pane.emitted("edit")).toBeUndefined();
+		await pane.setProps({ liveFields: JSON.stringify([["Player.health", { levels: [0, { enabled: false }] }]]) });
+		expect(pane.get('details[aria-label="Health"]').text()).toContain("levels");
+		expect(pane.get('output[aria-label="Health.levels.1.enabled"]').text()).toBe("false");
+		expect(pane.findAll("input").some(input => input.element.value === "100")).toBe(true);
+		expect(pane.emitted("edit")).toBeUndefined();
 		await pane.setProps({ liveFields: "[]" });
 		expect(pane.find("output").exists()).toBe(false);
 	} finally { pane.unmount(); root.remove(); }

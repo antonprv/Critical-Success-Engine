@@ -139,12 +139,12 @@ it("accepts one bounded Inspector response for the current request and preview",
 			}));
 		};
 		receive(1, { value: 42 });
-		receive(2, { value: {} });
+		receive(2, { value: new Date() });
 		receive(2, { value: 42 }, window);
 		receive(2, { value: 42 }, child, origin + "0");
 		expect(view.emitted("previewInspector")).toBeUndefined();
-		receive(2, { value: 0 });
+		receive(2, { value: { levels: [0, { enabled: false }] } });
 		receive(2, { value: 42 });
-		expect(view.emitted("previewInspector")).toEqual([[{ id: 2, snapshot: { value: 0 } }]]);
+		expect(view.emitted("previewInspector")).toEqual([[{ id: 2, snapshot: { value: { levels: [0, { enabled: false }] } } }]]);
 	} finally { view.unmount(); }
 });

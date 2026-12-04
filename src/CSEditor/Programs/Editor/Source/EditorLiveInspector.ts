@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { CSEditorLivePoseRequests } from "./EditorLivePoseRequests";
+import type { FInspectorSnapshotValue } from "../../../../CSEngine/Core/Source/Workers/Protocol/InspectorSnapshot";
 
 export interface FLiveInspectorTarget {
 	sceneId: string;
@@ -12,7 +13,7 @@ export interface FLiveInspectorTarget {
 	rowKey?: string;
 }
 
-export type FLiveInspectorValue = string | number | boolean | null;
+export type FLiveInspectorValue = FInspectorSnapshotValue;
 export type FLiveInspectorRequest = { id: number; request: FLiveInspectorTarget; };
 export type FLiveInspectorResult = { id: number; snapshot: { value: FLiveInspectorValue; } | null; };
 export type FLiveInspectorField = { request: FLiveInspectorTarget; value: FLiveInspectorValue; };

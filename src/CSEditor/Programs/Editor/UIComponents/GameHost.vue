@@ -1,6 +1,7 @@
 <!-- Created by Anton Piruev in 2026. Any direct commercial use of derivative work is strictly prohibited. -->
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
+import { CopyInspectorSnapshot, type FInspectorSnapshotValue } from "../../../../CSEngine/Core/Source/Workers/Protocol/InspectorSnapshot";
 
 type FInspectorPreviewRequest = {
 	id: number;
@@ -32,7 +33,7 @@ export default defineComponent({
 		let poseTimer: ReturnType<typeof setTimeout> | undefined;
 		let inspectorTimer: ReturnType<typeof setTimeout> | undefined;
 
-		function FinishInspector(id: number, snapshot: { value: string | number | boolean | null } | null): void {
+		function FinishInspector(id: number, snapshot: { value: FInspectorSnapshotValue } | null): void {
 			clearTimeout(inspectorTimer);
 			inspectorTimer = undefined;
 			emit("previewInspector", { id, snapshot });
@@ -64,12 +65,10 @@ export default defineComponent({
 			}
 			if (result?.type === "cse-editor-preview-inspector-result"
 				&& inspectorTimer !== undefined && result.id === props.inspectorRequest?.id) {
-				const value: unknown = result.snapshot?.value;
 				if (result.snapshot === null) FinishInspector(result.id, null);
-				else if (value === null || typeof value === "boolean"
-					|| typeof value === "number" && Number.isFinite(value)
-					|| typeof value === "string" && value.length <= 4096) {
-					FinishInspector(result.id, { value });
+				else if (result.snapshot && typeof result.snapshot === "object") {
+					const snapshot = CopyInspectorSnapshot(Object.getOwnPropertyDescriptor(result.snapshot, "value")?.value);
+					if (snapshot) FinishInspector(result.id, snapshot);
 				}
 			}
 		}
