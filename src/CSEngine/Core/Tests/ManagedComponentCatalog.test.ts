@@ -181,8 +181,9 @@ it( "defaults older manifests to non-exposed managed members", () => {
 	}
 } );
 
-it( "preserves and validates exposed enum names", () => {
+it( "preserves and validates exposed enum names and defaults", () => {
 	const fixture = Fixture();
+
 	try {
 		const member = fixture.manifest.Components[0]!.Members[0]!;
 		const read = () => {
@@ -191,6 +192,20 @@ it( "preserves and validates exposed enum names", () => {
 		};
 		Object.assign( member, { Type: "Game.Mode", EnumNames: ["Idle", "Running"] } );
 		expect( read() ).toMatchObject( { Type: "Game.Mode", EnumNames: ["Idle", "Running"] } );
+		expect( read() ).not.toHaveProperty( "EnumDefault" );
+		Object.assign( member, { EnumDefault: "Running" } );
+		expect( read() ).toHaveProperty( "EnumDefault", "Running" );
+		Object.assign( member, { EnumDefault: "running" } );
+		expect( read ).toThrow( /enum/i );
+		Object.assign( member, { EnumDefault: 1 } );
+		expect( read ).toThrow( /enum/i );
+		Object.assign( member, { EnumNames: undefined, EnumDefault: "Running" } );
+		expect( read ).toThrow( /enum/i );
+		Object.assign( member, {
+			EnumNames: ["Idle", "Running"], Kind: "property",
+		} );
+		expect( read ).toThrow( /enum/i );
+		Object.assign( member, { EnumDefault: undefined, Kind: "field" } );
 		Object.assign( member, { EnumNames: ["Idle", "Idle"] } );
 		expect( read ).toThrow( /enum/i );
 	} finally {

@@ -191,7 +191,7 @@ it("does not follow a catalog redirect", async () => {
 });
 
 it("preserves enum names through the Desktop catalog reader", async () => {
-	const member = { ...ManagedEntry.Members[0], Type: "Game.Mode", EnumNames: ["Idle", "Running"] };
+	const member = { ...ManagedEntry.Members[0], Type: "Game.Mode", EnumNames: ["Idle", "Running"], EnumDefault: "Running" };
 	const managed = {
 		...ManagedReady,
 		catalog: { ...ManagedCatalog, Components: [{ ...ManagedEntry, Members: [member] }] },
@@ -199,6 +199,9 @@ it("preserves enum names through the Desktop catalog reader", async () => {
 	expect(await Read(Ready, managed)).toMatchObject({
 		managed: { catalog: { Components: [{ Members: [member] }] } },
 	});
+	member.EnumDefault = "running";
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
+	member.EnumDefault = "Running";
 	member.EnumNames = ["Idle", "Idle"];
 	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
 });

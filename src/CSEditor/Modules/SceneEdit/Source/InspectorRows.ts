@@ -192,6 +192,7 @@ export function BuildInspectorRows(
 					Declared: member.Name,
 					Editable: member.Writable,
 					EnumNames: member.EnumNames,
+					SourceDefault: member.EnumDefault,
 				} ) ),
 			}
 			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);

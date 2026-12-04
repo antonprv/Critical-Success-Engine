@@ -154,8 +154,17 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			);
 		}
 		const enumNames = member.EnumNames;
-		if ( enumNames !== undefined && ( !exposed || !IsManagedEnumNames( enumNames ) ) ) {
+
+		if ( enumNames !== undefined
+			&& ( !exposed || !IsManagedEnumNames( enumNames ) ) ) {
 			throw new Error( "managed component member enum names are invalid" );
+		}
+		const enumDefault = member.EnumDefault;
+
+		if ( enumDefault !== undefined && ( member.Kind !== "field"
+			|| typeof enumDefault !== "string"
+			|| !enumNames?.includes( enumDefault ) ) ) {
+			throw new Error( "managed component member enum default is invalid" );
 		}
 		return {
 			Name: name,
@@ -166,6 +175,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			Exposed: exposed,
 			DisplayName: displayName,
 			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
+			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
 		};
 	} );
 }
