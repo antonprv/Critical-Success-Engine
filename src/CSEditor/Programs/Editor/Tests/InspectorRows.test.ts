@@ -399,7 +399,7 @@ it("writes compiler enum values with their original types", () => {
 	expect(reopened.Entities[0]!.Components[0]!.Props.Mode).toBe(1e30);
 });
 
-it("edits canonical script vector axes as finite JavaScript numbers", () => {
+it.each(["public ", ""])("edits canonical script vector axes with access prefix %j", (access) => {
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "vector", name: "Vector", description: "",
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
@@ -410,7 +410,7 @@ it("edits canonical script vector axes as finite JavaScript numbers", () => {
 	const session = new CSSceneEditorSession(scene);
 	session.SetTypes(ProjectScriptTypeBodies([{
 		Name: "CProbe", File: "Probe.ts", Export: "CProbe", Module: "Game",
-		Text: "class CProbe {\n// @Expose\npublic Offset = new FVec3();\n}",
+		Text: `class CProbe {\n// @Expose\n${access}Offset = new FVec3();\n}`,
 		VectorFields: ["Offset"],
 	}]));
 	expect(session.Rows().find(row => row.Declared === "CProbe.Offset/Z"))

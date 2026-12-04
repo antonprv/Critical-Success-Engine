@@ -213,7 +213,7 @@ export function BuildInspectorRows(
 					Kind: member.Kind,
 				} ) ),
 			}
-			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
+			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, known?.VectorFields);
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
