@@ -207,8 +207,11 @@ beforeEach( () => {
 	vi.stubGlobal( "AudioContext", FakeAudioContext );
 	document.body.innerHTML = "";
 } );
-afterEach( () => {
+afterEach( async () => {
+	// Keep the mocks and module instances alive until pending imports settle.
+	await vi.dynamicImportSettled();
 	vi.doUnmock( "../Source/Workers/Orchestrator" );
+	vi.doUnmock( "../Source/Project" );
 	vi.resetModules();
 	delete ( document as unknown as {
 		pointerLockElement?: unknown;
@@ -1976,6 +1979,15 @@ describe( "App.ts (page bootstrap)", () => {
 			+ "(a browser without the API: nothing)",
 		async () => {
 			const log = SilenceConsole();
+			const storageDescriptor = Object.getOwnPropertyDescriptor( navigator, "storage" );
+			onTestFinished( () => {
+				if ( storageDescriptor ) {
+					Object.defineProperty( navigator, "storage", storageDescriptor );
+				}
+				else {
+					Reflect.deleteProperty( navigator, "storage" );
+				}
+			} );
 			const orchestrator = vi.fn();
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
@@ -2044,9 +2056,10 @@ describe( "App.ts (page bootstrap)", () => {
 			+ "not enable",
 		async () => {
 			const log = SilenceConsole();
+			const orchestrator = vi.fn();
 			vi.doMock(
 				"../Source/Workers/Orchestrator",
-				() => ( { CSGameOrchestrator: vi.fn() } ),
+				() => ( { CSGameOrchestrator: orchestrator } ),
 			);
 			vi.doMock( "../Source/Project", async ( original ) => {
 				const real = await original<
@@ -2073,6 +2086,12 @@ describe( "App.ts (page bootstrap)", () => {
 				};
 			} );
 			await import( "../Source/App" );
+			// Diagnostics are emitted before the final dynamic import. Wait for
+			// the same bootstrap instance to finish before resetting its mocks.
+			await vi.waitFor(
+				() => expect( orchestrator ).toHaveBeenCalledOnce(),
+				{ timeout: 10_000 },
+			);
 			await vi.waitFor(
 				() => expect(
 					log.error.mock.calls.map( ( c ) => String( c[0] ) ),
@@ -2089,7 +2108,6 @@ describe( "App.ts (page bootstrap)", () => {
 						),
 					] ) ),
 			);
-			vi.doUnmock( "../Source/Project" );
 		},
 	);
 
