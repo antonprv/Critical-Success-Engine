@@ -37,6 +37,24 @@ type FEntityHookName = typeof Hooks[number];
  */
 const HookFlags = new Map<unknown, boolean[]>();
 
+function HydrateVectorAxes( value: unknown ): FVec3 | undefined {
+	if ( value === null || typeof value !== "object" ) {
+		return undefined;
+	}
+	const prototype = Object.getPrototypeOf( value );
+
+	if ( ( prototype !== null && prototype !== Object.prototype )
+		|| Object.keys( value ).length !== 3 ) {
+		return undefined;
+	}
+	const x = Object.getOwnPropertyDescriptor( value, "X" )?.value;
+	const y = Object.getOwnPropertyDescriptor( value, "Y" )?.value;
+	const z = Object.getOwnPropertyDescriptor( value, "Z" )?.value;
+
+	return Number.isFinite( x ) && Number.isFinite( y ) && Number.isFinite( z )
+		? new FVec3( x, y, z ) : undefined;
+}
+
 function HasHook( component: CComponent, hook: number ): boolean {
 	const type = component.constructor;
 	let flags = HookFlags.get( type );
@@ -250,7 +268,16 @@ export class CSEntityWorld {
 				const component = new definition.type();
 
 				if ( definition.props ) {
-					Object.assign( component, definition.props );
+					const props = { ...definition.props };
+
+					for ( const [key, value] of Object.entries( props ) ) {
+						const initial = Object.getOwnPropertyDescriptor( component, key )?.value;
+
+						if ( initial instanceof FVec3 && Object.getPrototypeOf( initial ) === FVec3.prototype ) {
+							props[key] = HydrateVectorAxes( value ) ?? value;
+						}
+					}
+					Object.assign( component, props );
 				}
 				entity.AddComponent( component );
 			}

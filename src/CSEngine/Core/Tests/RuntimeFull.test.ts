@@ -12,6 +12,7 @@ import {
 	CSGameLogicRuntime,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	EGameLogicMsg,
 	EInputEvtType,
@@ -506,6 +507,35 @@ describe( "SceneManager - an SDF scene", () => {
 } );
 
 describe( "SceneManager - the corners", () => {
+	it( "hydrates authored engine vector axes before Awake", async () => {
+		class VectorProbe extends Component {
+			public Offset = new FVec3( 1, 2, 3 );
+			public Plain = { X: 0, Y: 0, Z: 0 };
+			public AwakeLength = -1;
+
+			public override Awake(): void {
+				this.AwakeLength = this.Offset instanceof FVec3
+					? this.Offset.Length() : -1;
+			}
+		}
+		const offset = { X: 3, Y: 4, Z: 12 };
+		const plain = { X: 5, Y: 6, Z: 7 };
+		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
+			Ent( "Authored", [{ type: VectorProbe, props: { Offset: offset, Plain: plain } }] ),
+			Ent( "Default", [Comp( VectorProbe )] ),
+		] ) ) );
+		await harness.BootToScene();
+		const { World } = harness.runtime.Context;
+		const probe = World.FindByName( "Authored" )!.GetComponent( VectorProbe )!;
+		expect( probe.AwakeLength ).toBe( 13 );
+		expect( probe.Offset ).toBeInstanceOf( FVec3 );
+		expect( probe.Plain ).not.toBeInstanceOf( FVec3 );
+		expect( World.FindByName( "Default" )!.GetComponent( VectorProbe )!.Offset )
+			.toEqual( new FVec3( 1, 2, 3 ) );
+		probe.Offset.X = 99;
+		expect( offset.X ).toBe( 3 );
+	} );
+
 	it( "reads a changed own field only from the requested authored scene and entity", async () => {
 		class InspectorProbe extends Component {
 			public Value = "initial";
