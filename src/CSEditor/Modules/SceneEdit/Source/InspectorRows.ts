@@ -35,6 +35,7 @@ export interface FInspectorRow {
 	ListScalar?: TInspectorListScalar;
 	DictionaryScalar?: TInspectorListScalar;
 	DictionaryEntry?: true;
+	ManagedInt32?: boolean;
 	DictionaryMutable?: boolean;
 	SourceEmptyDictionary?: true;
 	SourceEmptyList?: true;
@@ -202,6 +203,7 @@ export function BuildInspectorRows(
 					Editable: member.Writable,
 					EnumNames: member.EnumNames,
 					SourceDefault: member.EnumDefault,
+					Collection: member.Collection,
 				} ) ),
 			}
 			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
@@ -226,7 +228,12 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
-			const listScalar = "ListScalar" in field ? field.ListScalar : undefined;
+			const collection = "Collection" in field ? field.Collection : undefined;
+			const managedScalar = collection?.ElementType === "System.String" ? "string"
+				: collection?.ElementType === "System.Boolean" ? "boolean" : collection ? "number" : undefined;
+			const managedInt32 = collection?.ElementType === "System.Int32";
+			const listScalar = collection?.Kind === "list" ? managedScalar
+				: "ListScalar" in field ? field.ListScalar : undefined;
 			const defaultValue = "SourceDefault" in field ? field.SourceDefault : undefined;
 			const sourceEmptyDictionary = !authored && "SourceEmptyDictionary" in field && field.SourceEmptyDictionary;
 			const value = authored
@@ -240,7 +247,8 @@ export function BuildInspectorRows(
 					Choices: field.EnumNames.map(name => ({ Value: name, Label: name })) });
 				continue;
 			}
-			const dictionaryScalar = "DictionaryScalar" in field ? field.DictionaryScalar : undefined;
+			const dictionaryScalar = collection?.Kind === "dictionary" ? managedScalar
+				: "DictionaryScalar" in field ? field.DictionaryScalar : undefined;
 			if (dictionaryScalar && value && typeof value === "object" && !Array.isArray(value)) {
 				rows.push({ Name: field.Name, Declared: head, Editable: false, DictionaryMutable: field.Editable,
 					Text: String(Object.keys(value).length), DictionaryScalar: dictionaryScalar,
@@ -250,7 +258,7 @@ export function BuildInspectorRows(
 				for (const [key, item] of Object.entries(value)) {
 					const editable = field.Editable && IsDictionaryKey(key) && typeof item === dictionaryScalar;
 					rows.push({ ...FieldRow(key, `${head}/${key}`, editable, item),
-						DictionaryScalar: dictionaryScalar, DictionaryEntry: true });
+						DictionaryScalar: dictionaryScalar, DictionaryEntry: true, ManagedInt32: managedInt32 });
 				}
 				continue;
 			}
@@ -261,7 +269,7 @@ export function BuildInspectorRows(
 					continue;
 				}
 				const first = rows.length;
-				Flatten(rows, field.Name, head, value, field.Editable, listScalar);
+				Flatten(rows, field.Name, head, value, field.Editable, listScalar, managedInt32);
 				if (!authored && listScalar && Array.isArray(value) && !value.length) {
 					rows[first]!.SourceEmptyList = true;
 				}
@@ -279,7 +287,7 @@ export function BuildInspectorRows(
 	return rows;
 }
 
-function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar): void {
+function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar, managedInt32 = false): void {
 	if (Array.isArray(value)) {
 		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable, ...(listScalar ? { ListScalar: listScalar } : {}) });
 		value.forEach((item, index) => {
@@ -290,6 +298,7 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 				if (editable) {
 					row.Drop = true;
 					if (listScalar) row.ListScalar = listScalar;
+					if (managedInt32) row.ManagedInt32 = true;
 					if (value.length > 1) row.ListMovement = { Up: index > 0, Down: index < value.length - 1 };
 				}
 				rows.push(row);

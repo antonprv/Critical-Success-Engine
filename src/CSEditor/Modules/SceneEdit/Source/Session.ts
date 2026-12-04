@@ -378,6 +378,8 @@ this._clipboard = new CSSceneClipboard(
 			const value = scalar === "string" ? text
 				: scalar === "boolean" ? (text === "true" || text === "false" ? text === "true" : undefined)
 				: text.trim() && Number.isFinite(Number(text)) ? Number(text) : undefined;
+			if (row.ManagedInt32 && (typeof value !== "number" || !Number.isInteger(value)
+				|| value < -2147483648 || value > 2147483647)) return `${row.Name} needs an Int32 value.`;
 			if (value === undefined) return `${row.Name} needs a ${scalar}.`;
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}

@@ -560,3 +560,49 @@ it("materializes an explicitly initialized dictionary on the first valid add", (
 	expect(session.Redo()).toContain("redone");
 	expect(props().Scores).toEqual({ key: 0 });
 });
+
+it("authors managed collections with CLR-safe scalar values", () => {
+	const source = JSON.stringify({
+		version: 1, id: "managed-lists", name: "Managed lists", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: {
+				Scores: {}, Flags: [], ReadOnly: ["kept"],
+			} } },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "Game.Probe", MapKey: "Game.Probe", Language: "csharp", Text: "", bCompilerComponent: true,
+		Members: [
+			{ Name: "Scores", DeclaringType: "Game.Probe", Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
+			{ Name: "Flags", DeclaringType: "Game.Probe", Type: "System.Boolean[]",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Collection: { Kind: "list", ElementType: "System.Boolean" } },
+			{ Name: "ReadOnly", DeclaringType: "Game.Probe", Type: "System.String[]",
+				Kind: "property", Writable: false, Exposed: true, DisplayName: null,
+				Collection: { Kind: "list", ElementType: "System.String" } },
+		],
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
+	expect(session.Append("Game.Probe.Flags")).toContain("extended");
+	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"] });
+	for (const text of ["0.5", "2147483648", "-2147483649"]) {
+		expect(session.Edit("Game.Probe.Scores/level", text)).toContain("Int32");
+	}
+	expect(session.Edit("Game.Probe.ReadOnly/0", "replace")).toContain("cannot be edited");
+	expect(props().Scores).toEqual({ level: 0 });
+	session.Edit("Game.Probe.Scores/level", "-2147483648");
+	session.Edit("Game.Probe.Flags/0", "true");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual({
+		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"],
+	});
+});
