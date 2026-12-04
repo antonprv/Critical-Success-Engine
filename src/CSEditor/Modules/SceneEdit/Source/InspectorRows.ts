@@ -30,6 +30,7 @@ export interface FInspectorRow {
 	Subsystem?: EComponentSubsystem;
 	/** An editable list can grow by one copied item. */
 	Append?: boolean;
+	CreateObject?: true;
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
 	ListScalar?: TInspectorListScalar;
@@ -327,6 +328,7 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const row = FieldRow(field.Name, head, field.Editable, value);
+			if (editable && value == null && "ObjectMembers" in field && field.ObjectMembers) row.CreateObject = true;
 			if (managedType && "Slider" in field && field.Slider) {
 				row.Kind = "number";
 				row.Slider = { ...field.Slider, Type: managedType };
@@ -390,7 +392,9 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 		const declared = `${head}/${key}`;
 		const member = objectMembers?.find(candidate => candidate.Name === key);
 		const label = `${name}.${key}`;
-		if (member?.EnumNames && (item === null || typeof item === "string" || typeof item === "number")) {
+		if (editable && item === null && member?.ObjectMembers) {
+			rows.push({ ...FieldRow(label, declared, true, null), CreateObject: true });
+		} else if (member?.EnumNames && (item === null || typeof item === "string" || typeof item === "number")) {
 			rows.push({ ...FieldRow(label, declared, editable, item), Kind: "choice",
 				EnumNames: member.EnumNames,
 				Choices: member.EnumNames.map(name => ({ Value: name, Label: name })) });

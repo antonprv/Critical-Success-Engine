@@ -384,6 +384,7 @@ this._clipboard = new CSSceneClipboard(
 			}
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}
+		if (row.CreateObject && text !== "{}") return "Create an empty object to use its constructor defaults.";
 		if (row.DictionaryScalar && !row.DictionaryEntry) return "Edit individual dictionary entries.";
 		const scalar = row.DictionaryEntry ? row.DictionaryScalar : row.Drop ? row.ListScalar : undefined;
 		if (scalar) {
