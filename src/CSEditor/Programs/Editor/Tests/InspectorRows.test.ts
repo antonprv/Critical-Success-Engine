@@ -590,7 +590,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
 			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: {
 				Scores: {}, Flags: [], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 }, Speed: 4,
-				Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept" },
+				Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept", Scores: [] },
 			} } },
 		] }],
 	});
@@ -619,7 +619,8 @@ it("authors managed collections with CLR-safe scalar values", () => {
 			{ Name: "Custom", DeclaringType: "Game.Probe", Type: "Game.AxisPair",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null, DisplayHint: "Vector2" },
 			{ Name: "Fallback", DeclaringType: "Game.Probe", Type: "Game.RichPair",
-				ObjectMembers: [{ Name: "Note", Type: "Game.Note", EnumNames: ["kept", "other"] }],
+				ObjectMembers: [{ Name: "Note", Type: "Game.Note", EnumNames: ["kept", "other"] },
+					{ Name: "Scores", Type: "System.Int32[]", Collection: { Kind: "list", ElementType: "System.Int32" } }],
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null, DisplayHint: "Vector2" },
 			{ Name: "Defaults", DeclaringType: "Game.Probe", Type: "System.Int32[]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
@@ -641,7 +642,11 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		.toMatchObject({ Text: "kept", Kind: "choice", EnumNames: ["kept", "other"] });
 	expect(session.Edit("Game.Probe.Fallback/Note", "invalid")).toContain("declared enum");
 	expect(session.Edit("Game.Probe.Fallback/Note", "other")).toContain("set");
-	expect(props().Fallback).toEqual({ X: 1, Y: 2, Note: "other" });
+	expect(props().Fallback).toEqual({ X: 1, Y: 2, Note: "other", Scores: [] });
+	session.Undo();
+	expect(session.Append("Game.Probe.Fallback/Scores")).toContain("extended");
+	expect(props().Fallback).toMatchObject({ Scores: [0] });
+	expect(session.Edit("Game.Probe.Fallback/Scores/0", "1.5")).toContain("Int32");
 	session.Undo();
 	expect(session.Edit("Game.Probe.Custom/x", "9")).toContain("cannot be edited");
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Speed")).toMatchObject({
@@ -728,7 +733,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");
 	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 },
-		Speed: 4, Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept" } });
+		Speed: 4, Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept", Scores: [] } });
 	for (const text of ["0.5", "2147483648", "-2147483649"]) {
 		expect(session.Edit("Game.Probe.Scores/level", text)).toContain("Int32");
 	}
@@ -742,6 +747,6 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual({
 		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 }, Speed: 4,
-		Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept" },
+		Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept", Scores: [] },
 	});
 });

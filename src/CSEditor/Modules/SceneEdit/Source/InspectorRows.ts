@@ -269,8 +269,7 @@ export function BuildInspectorRows(
 				}
 				continue;
 			}
-			const managedScalar = collection?.ElementType === "System.String" ? "string"
-				: collection?.ElementType === "System.Boolean" ? "boolean" : collection ? "number" : undefined;
+			const managedScalar = ManagedCollectionScalar(collection);
 			const managedInt32 = collection?.ElementType === "System.Int32";
 			const listScalar = collection?.Kind === "list" ? managedScalar
 				: "ListScalar" in field ? field.ListScalar : undefined;
@@ -361,6 +360,13 @@ function AppendHintedAxes(
 	return true;
 }
 
+function ManagedCollectionScalar(collection: FManagedObjectMember["Collection"]): TInspectorListScalar | undefined {
+	if (!collection) return undefined;
+	if (collection.ElementType === "System.String") return "string";
+	if (collection.ElementType === "System.Boolean") return "boolean";
+	return "number";
+}
+
 function Flatten(rows: FInspectorRow[], name: string, head: string, value: object, editable: boolean, listScalar?: TInspectorListScalar, managedInt32 = false, objectMembers?: readonly FManagedObjectMember[]): void {
 	if (Array.isArray(value)) {
 		rows.push({ Name: name, Declared: head, Editable: false, Text: String(value.length), Append: editable, ...(listScalar ? { ListScalar: listScalar } : {}) });
@@ -389,7 +395,13 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 				EnumNames: member.EnumNames,
 				Choices: member.EnumNames.map(name => ({ Value: name, Label: name })) });
 		} else if (item !== null && typeof item === "object") {
-			Flatten(rows, label, declared, item, editable, undefined, false, member?.ObjectMembers);
+			const list = member?.Collection?.Kind === "list" ? member.Collection : undefined;
+			const scalar = ManagedCollectionScalar(list);
+			const int32 = list?.ElementType === "System.Int32";
+			const valid = !list || (Array.isArray(item) && item.every(entry => typeof entry === scalar
+				&& (!int32 || (typeof entry === "number" && Number.isInteger(entry)
+					&& entry >= -2147483648 && entry <= 2147483647))));
+			Flatten(rows, label, declared, item, editable && valid, scalar, int32, member?.ObjectMembers);
 		} else rows.push(FieldRow(label, declared, editable, item as FInspectorJsonValue));
 	}
 }
