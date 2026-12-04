@@ -6,7 +6,11 @@ using System.Text.Json.Serialization;
 
 namespace CSEngine.Tools
 {
-	public sealed record FManagedComponentSourceLocation( string File, int Line, int Column );
+	public sealed record FManagedComponentSourceLocation( string File, int Line, int Column )
+	{
+		internal Guid ChecksumAlgorithm { get; init; }
+		internal byte[] Checksum { get; init; } = [];
+	}
 
 	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable )
 	{

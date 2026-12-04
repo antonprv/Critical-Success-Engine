@@ -17,6 +17,8 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( "ManagedComponentSourceTests.cs", Path.GetFileName( location.File ) );
 			Assert.True( location.Line > 0 );
 			Assert.True( location.Column > 0 );
+			Assert.Equal( new Guid( "8829d00f-11b8-4213-878b-770e8597ac16" ), location.ChecksumAlgorithm );
+			Assert.Equal( System.Security.Cryptography.SHA256.HashData( File.ReadAllBytes( location.File ) ), location.Checksum );
 			Assert.DoesNotContain( entry.SourceLocations, source => source.File.EndsWith( "Component.cs", StringComparison.Ordinal ) );
 		}
 

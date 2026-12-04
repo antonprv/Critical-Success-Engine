@@ -63,10 +63,15 @@ namespace CSEngine.Tools
 							{
 								continue;
 							}
-							string file = debug.GetString( debug.GetDocument( document ).Name );
+							Document source = debug.GetDocument( document );
+							string file = debug.GetString( source.Name );
 							if ( !string.IsNullOrEmpty( file ) )
 							{
-								locations.Add( new( file, point.StartLine, point.StartColumn ) );
+								locations.Add( new( file, point.StartLine, point.StartColumn )
+								{
+									ChecksumAlgorithm = source.HashAlgorithm.IsNil ? Guid.Empty : debug.GetGuid( source.HashAlgorithm ),
+									Checksum = source.Hash.IsNil ? [] : debug.GetBlobBytes( source.Hash ),
+								} );
 							}
 						}
 					}

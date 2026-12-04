@@ -6,6 +6,7 @@
 		<Nullable>enable</Nullable>
 	</PropertyGroup>
 	<ItemGroup>
+		<InternalsVisibleTo Include="CSEngine.Scripting.Tests" />
 		<Reference Include="System.Reflection.MetadataLoadContext">
 			<HintPath>$(MSBuildSDKsPath)/../System.Reflection.MetadataLoadContext.dll</HintPath>
 			<Private>true</Private>
