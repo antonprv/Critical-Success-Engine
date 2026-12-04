@@ -399,6 +399,29 @@ it("writes compiler enum values with their original types", () => {
 	expect(reopened.Entities[0]!.Components[0]!.Props.Mode).toBe(1e30);
 });
 
+it("edits canonical script vector axes as finite JavaScript numbers", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "vector", name: "Vector", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 } } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes(ProjectScriptTypeBodies([{
+		Name: "CProbe", File: "Probe.ts", Export: "CProbe", Module: "Game",
+		Text: "class CProbe {\n// @Expose\npublic Offset = new FVec3();\n}",
+		VectorFields: ["Offset"],
+	}]));
+	expect(session.Rows().find(row => row.Declared === "CProbe.Offset/Z"))
+		.toMatchObject({ Kind: "number", Name: "Offset Z", Text: "3" });
+	expect(session.Edit("CProbe.Offset/Z", "1e309")).toContain("finite");
+	expect(session.Edit("CProbe.Offset/Z", "1e100")).toContain("set");
+	expect(scene.Entities[0]!.Components[0]!.Props.Offset).toEqual({ X: 1, Y: 2, Z: 1e100 });
+	expect(session.Undo()).toContain("undone");
+	expect(scene.Entities[0]!.Components[0]!.Props.Offset).toEqual({ X: 1, Y: 2, Z: 3 });
+});
+
 it("reorders a list without changing scalar types and saves the authored order", () => {
 	const source = JSON.stringify({
 		version: 1, id: "lists", name: "Lists", description: "",

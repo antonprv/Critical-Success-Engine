@@ -521,11 +521,11 @@ describe( "SceneManager - the corners", () => {
 		const offset = { X: 3, Y: 4, Z: 12 };
 		const plain = { X: 5, Y: 6, Z: 7 };
 		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
-			Ent( "Authored", [{ type: VectorProbe, props: { Offset: offset, Plain: plain } }] ),
+			Ent( "Authored", [{ type: VectorProbe, props: { Offset: offset, Plain: plain } }], { localEntityId: "authored" } ),
 			Ent( "Default", [Comp( VectorProbe )] ),
 		] ) ) );
 		await harness.BootToScene();
-		const { World } = harness.runtime.Context;
+		const { World, Scenes } = harness.runtime.Context;
 		const probe = World.FindByName( "Authored" )!.GetComponent( VectorProbe )!;
 		expect( probe.AwakeLength ).toBe( 13 );
 		expect( probe.Offset ).toBeInstanceOf( FVec3 );
@@ -534,6 +534,14 @@ describe( "SceneManager - the corners", () => {
 			.toEqual( new FVec3( 1, 2, 3 ) );
 		probe.Offset.X = 99;
 		expect( offset.X ).toBe( 3 );
+		const capture = () => Scenes.CaptureInspectorField( "a", 0, "authored", "VectorProbe", "Offset" );
+		const snapshot = capture();
+		expect( snapshot ).toEqual( { value: { X: 99, Y: 4, Z: 12 } } );
+		probe.Offset.Z = Number.NaN;
+		expect( capture() ).toBeNull();
+		expect( snapshot ).toEqual( { value: { X: 99, Y: 4, Z: 12 } } );
+		Object.defineProperty( probe.Offset, "Z", { get: () => { throw new Error( "getter executed" ); } } );
+		expect( capture() ).toBeNull();
 	} );
 
 	it( "reads a changed own field only from the requested authored scene and entity", async () => {

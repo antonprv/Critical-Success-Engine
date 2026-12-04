@@ -374,7 +374,9 @@ this._clipboard = new CSSceneClipboard(
 		if (declared === "Entity.Name") return this.Rename(text);
 		if (row.Kind === "number") {
 			const value = Number(text);
-			if (!text.trim() || !Number.isFinite(Math.fround(value))) return `${row.Name} needs a finite Single value.`;
+			if (!text.trim() || !Number.isFinite(row.ScriptVectorAxis ? value : Math.fround(value))) {
+				return `${row.Name} needs a finite number.`;
+			}
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}
 		if (row.DictionaryScalar && !row.DictionaryEntry) return "Edit individual dictionary entries.";

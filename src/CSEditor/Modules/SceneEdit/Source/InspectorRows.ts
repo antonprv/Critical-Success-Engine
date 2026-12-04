@@ -36,6 +36,7 @@ export interface FInspectorRow {
 	DictionaryScalar?: TInspectorListScalar;
 	DictionaryEntry?: true;
 	ManagedInt32?: boolean;
+	ScriptVectorAxis?: true;
 	DictionaryMutable?: boolean;
 	SourceEmptyDictionary?: true;
 	SourceEmptyList?: true;
@@ -239,11 +240,12 @@ export function BuildInspectorRows(
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
 			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
-			if (managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
+			const scriptVector = language === "ts" && known?.VectorFields?.includes(field.Declared);
+			if (scriptVector || managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
 				const axes = managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
 				const source = !authored && "VectorDefault" in field ? field.VectorDefault : undefined;
 				const value = authored ? component.Props[field.Declared] : source;
-				const target = "Kind" in field && field.Kind === "field"
+				const target = scriptVector ? liveField : "Kind" in field && field.Kind === "field"
 					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
 					: undefined;
 				if (target || (source && field.Editable)) {
@@ -253,10 +255,12 @@ export function BuildInspectorRows(
 				}
 				const entries = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
 				for (const axis of axes) {
-					const matches = entries.filter(([key]) => key.toUpperCase() === axis);
+					const matches = entries.filter(([key]) => (scriptVector ? key : key.toUpperCase()) === axis);
 					const [key, number] = matches[0] ?? [axis, undefined];
-					const valid = matches.length === 1 && typeof number === "number" && Number.isFinite(Math.fround(number));
+					const valid = matches.length === 1 && typeof number === "number"
+						&& Number.isFinite(scriptVector ? number : Math.fround(number));
 					rows.push({ Name: `${field.Name} ${axis}`, Declared: `${head}/${key}`, Kind: "number",
+						...(scriptVector ? { ScriptVectorAxis: true as const } : {}),
 						Editable: field.Editable && valid, Text: valid ? String(number) : "" });
 				}
 				continue;
