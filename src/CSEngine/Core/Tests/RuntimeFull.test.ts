@@ -506,6 +506,31 @@ describe( "SceneManager - an SDF scene", () => {
 } );
 
 describe( "SceneManager - the corners", () => {
+	it( "reads a changed own field only from the requested authored scene and entity", async () => {
+		class InspectorProbe extends Component {
+			public Value = "initial";
+			public get Unsafe(): never { throw new Error( "getter executed" ); }
+		}
+		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
+			Ent( "Probe", [Comp( InspectorProbe )], { localEntityId: "probe" } ),
+		] ) ) );
+		await harness.BootToScene();
+		const { Scenes, World } = harness.runtime.Context;
+		World.FindByName( "Probe" )!.GetComponent( InspectorProbe )!.Value = "changed";
+		expect( Scenes.CaptureInspectorField( "a", 0, "probe", "InspectorProbe", "Value" ) ).toEqual( { value: "changed" } );
+		expect( Scenes.CaptureInspectorField( "b", 0, "probe", "InspectorProbe", "Value" ) ).toBeNull();
+		expect( Scenes.CaptureInspectorField( "a", 0, "other", "InspectorProbe", "Value" ) ).toBeNull();
+		expect( Scenes.CaptureInspectorField( "a", 0, "probe", "InspectorProbe", "Unsafe" ) ).toBeNull();
+		const reply = { postMessage: vi.fn(), close: vi.fn() };
+		harness.runtime.HandleMainMessage( {
+			type: EGameLogicMsg.CaptureInspectorField,
+			reply: reply as unknown as MessagePort,
+			request: { sceneId: "a", sourceIndex: 0, localEntityId: "probe", componentName: "InspectorProbe", field: "Value" },
+		} );
+		expect( reply.postMessage ).toHaveBeenCalledExactlyOnceWith( { value: "changed" } );
+		expect( reply.close ).toHaveBeenCalledOnce();
+	} );
+
 	it( "captures only surviving authored poses in Blender axes", async () => {
 		const harness = new Harness( new SceneRegistry()
 			.Register( Scene( "a", [

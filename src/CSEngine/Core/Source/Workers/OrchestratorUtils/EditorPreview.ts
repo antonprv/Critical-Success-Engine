@@ -25,7 +25,8 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
-	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames"> & {
+	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames">
+		& Partial<Pick<CSGameOrchestrator, "CaptureInspectorField">> & {
 		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
 	},
 	page: Window = window,
@@ -40,6 +41,7 @@ export function LinkEditorPreview(
 	}
 	let pending = false;
 	let capturing = false;
+	let readingInspector = false;
 
 	page.addEventListener( "message", async ( event ) => {
 		if ( event.source !== parent || event.origin !== origin ) {
@@ -47,6 +49,25 @@ export function LinkEditorPreview(
 		}
 		const message = event.data;
 
+		if ( message?.type === "cse-editor-preview-inspector-request" ) {
+			const request = message.request;
+			if ( readingInspector || !game.CaptureInspectorField
+				|| !Number.isSafeInteger( message.id ) || !request
+				|| !Number.isSafeInteger( request.sourceIndex ) || request.sourceIndex < 0
+				|| ![request.sceneId, request.localEntityId, request.componentName, request.field]
+					.every( value => typeof value === "string" && value.length > 0 && value.length <= 256 ) ) {
+				return;
+			}
+			const { sceneId, sourceIndex, localEntityId, componentName, field } = request;
+			readingInspector = true;
+			try {
+				const snapshot = await game.CaptureInspectorField( { sceneId, sourceIndex, localEntityId, componentName, field } );
+				parent.postMessage( { type: "cse-editor-preview-inspector-result", id: message.id, snapshot }, origin );
+			} finally {
+				readingInspector = false;
+			}
+			return;
+		}
 		if ( message?.type === "cse-editor-preview-pose-request"
 			&& Number.isSafeInteger( message.id )
 			&& ( message.expectedSceneId === undefined || typeof message.expectedSceneId === "string" )

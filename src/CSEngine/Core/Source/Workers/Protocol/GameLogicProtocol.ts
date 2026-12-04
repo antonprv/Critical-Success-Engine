@@ -6,6 +6,14 @@ import type {
 	EInputEvtType as InputEvt,
 } from "../Common/CommonEnums";
 
+export interface FInspectorFieldRequest {
+	sceneId: string;
+	sourceIndex: number;
+	localEntityId: string;
+	componentName: string;
+	field: string;
+}
+
 export type FInputEvent =
 	| { kind: InputEvt.KeyDown; code: string; }
 	| { kind: InputEvt.KeyUp; code: string; }
@@ -55,6 +63,7 @@ export type FMainToGameLogicMessage =
 	/** Use a new token each time; wait for its physics stop before freezing. */
 	| { type: EGameLogicMsg.AwaitPhysicsPause; token: number; }
 	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string; }
+	| { type: EGameLogicMsg.CaptureInspectorField; reply: MessagePort; request: FInspectorFieldRequest; }
 	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
 
 export type FGameLogicToMainMessage =

@@ -9,7 +9,7 @@ import { CSDomInputBridge } from "./OrchestratorUtils/DomInputBridge";
 import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { CSUiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
-import type { FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
+import type { FInspectorFieldRequest, FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
 
 /**
  * Composition root of the five workers. Holds no game state: gameplay belongs
@@ -73,29 +73,37 @@ export class CSGameOrchestrator {
 	public CaptureAuthoredPoses( expectedSceneId?: string ): Promise<FScenePoseSnapshot | null>;
 	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
 	public CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly = false, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null> {
+		return this.RequestGameLogicSnapshot( reply => ( {
+			type: EGameLogicMsg.CaptureAuthoredPoses, reply,
+			...( expectedSceneId === undefined ? {} : { expectedSceneId } ),
+			...( membershipOnly ? { membershipOnly: true } : {} ),
+			...( membershipOnly && knownMembershipRevision !== undefined
+				? { knownMembershipRevision } : {} ),
+		} ) );
+	}
+
+	public CaptureInspectorField( request: FInspectorFieldRequest ): Promise<{ value: string | number | boolean | null } | null> {
+		return this.RequestGameLogicSnapshot( reply => ( {
+			type: EGameLogicMsg.CaptureInspectorField, reply, request,
+		} ) );
+	}
+
+	private RequestGameLogicSnapshot<T>( createRequest: ( reply: MessagePort ) => FMainToGameLogicMessage ): Promise<T | null> {
 		const { port1, port2 } = new MessageChannel();
 
 		return new Promise( ( resolve ) => {
-			const finish = ( snapshot: FScenePreviewSnapshot | null ) => {
+			const finish = ( snapshot: T | null ) => {
 				clearTimeout( timer );
 				port1.close();
 				resolve( snapshot );
 			};
 			const timer = setTimeout( () => finish( null ), 2000 );
-			const request: FMainToGameLogicMessage = {
-				type: EGameLogicMsg.CaptureAuthoredPoses, reply: port2,
-				...( expectedSceneId === undefined ? {} : { expectedSceneId } ),
-				...( membershipOnly ? { membershipOnly: true } : {} ),
-				...( membershipOnly && knownMembershipRevision !== undefined
-					? { knownMembershipRevision } : {} ),
-			};
-
-			port1.onmessage = ( event: MessageEvent<FScenePreviewSnapshot> ) => {
+			port1.onmessage = ( event: MessageEvent<T> ) => {
 				finish( event.data );
 			};
 			port1.onmessageerror = () => finish( null );
 			try {
-				this._workers.GameLogicWorker.postMessage( request, [port2] );
+				this._workers.GameLogicWorker.postMessage( createRequest( port2 ), [port2] );
 			} catch {
 				port2.close();
 				finish( null );

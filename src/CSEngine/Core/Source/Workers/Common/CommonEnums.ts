@@ -223,6 +223,7 @@ export const enum EGameLogicMsg {
 	AwaitPhysicsPause,
 	CaptureAuthoredPoses,
 	PrepareForExit,
+	CaptureInspectorField,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */

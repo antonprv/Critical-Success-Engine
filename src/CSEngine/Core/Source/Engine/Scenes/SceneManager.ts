@@ -107,6 +107,23 @@ export class CSSceneManager {
 		return this._loading;
 	}
 
+	public CaptureInspectorField(
+		sceneId: string, sourceIndex: number, localEntityId: string,
+		componentName: string, field: string,
+	): { value: string | number | boolean | null } | null {
+		if ( this._loading || this._currentId !== sceneId || !localEntityId ) return null;
+		const id = this._authoredEntityIds?.[sourceIndex];
+		const entity = id === undefined ? undefined : this._engine.World.Get( id );
+		if ( !entity || entity.IsDestroyed || entity.LocalEntityId !== localEntityId ) return null;
+		const matches = entity.Components.filter( component => component.constructor.name === componentName );
+		if ( matches.length !== 1 ) return null;
+		const value: unknown = Object.getOwnPropertyDescriptor( matches[0]!, field )?.value;
+		if ( value === null || typeof value === "boolean"
+			|| typeof value === "number" && Number.isFinite( value )
+			|| typeof value === "string" && value.length <= 4096 ) return { value };
+		return null;
+	}
+
 	/** Detached Blender poses in loaded manifest order. */
 	public CaptureAuthoredPoses( expectedSceneId?: string ): FScenePoseSnapshot | null;
 	public CaptureAuthoredPoses( expectedSceneId: string | undefined, membershipOnly: boolean | undefined, knownMembershipRevision?: string ): FScenePreviewSnapshot | null;

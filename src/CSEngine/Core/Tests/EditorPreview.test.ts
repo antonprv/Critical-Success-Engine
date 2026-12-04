@@ -118,3 +118,43 @@ it( "rejects overlapping transport and can retry a failed pause", async () => {
 	await vi.waitFor( () => expectReply( 3, true ) );
 	expect( document.exitPointerLock ).not.toHaveBeenCalled();
 } );
+
+it( "bounds Inspector reads to the hosting editor and one in-flight request", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const parent = { postMessage: vi.fn() };
+	const page = Object.assign( new EventTarget(), {
+		parent, location: { search: "?cseEditorOrigin=" + origin },
+	} );
+	const game = {
+		PauseFrames: vi.fn(),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+		CaptureInspectorField: vi.fn().mockResolvedValue( { value: 42 } ),
+	};
+	LinkEditorPreview( game, page as unknown as Window );
+	const request = {
+		sceneId: "scene", sourceIndex: 0, localEntityId: "entity",
+		componentName: "Example", field: "count",
+	};
+	const send = ( sender: string, source: object, field: string ) => {
+		const event = new MessageEvent( "message", {
+			origin: sender, data: {
+				type: "cse-editor-preview-inspector-request", id: 8,
+				request: { ...request, field },
+			},
+		} );
+		Object.defineProperty( event, "source", { value: source } );
+		page.dispatchEvent( event );
+	};
+	send( origin + "0", parent, "count" );
+	send( origin, {}, "count" );
+	send( origin, parent, "a".repeat( 257 ) );
+	expect( game.CaptureInspectorField ).not.toHaveBeenCalled();
+	send( origin, parent, "count" );
+	send( origin, parent, "count" );
+	await Promise.resolve();
+	expect( game.CaptureInspectorField ).toHaveBeenCalledExactlyOnceWith( request );
+	expect( parent.postMessage ).toHaveBeenCalledWith(
+		{ type: "cse-editor-preview-inspector-result", id: 8, snapshot: { value: 42 } }, origin,
+	);
+} );
