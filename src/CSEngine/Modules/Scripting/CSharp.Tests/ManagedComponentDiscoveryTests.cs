@@ -26,8 +26,10 @@ namespace CSEngine.Scripting.Tests
 					.ToDictionary( item => item.GetProperty( "Name" ).GetString()! );
 
 				Assert.True( members["CustomAxes"].TryGetProperty( "ObjectMembers", out var axes ) );
-				Assert.Equal( new[] { "X", "Y" }, axes.EnumerateArray()
+				Assert.Equal( new[] { "Mode", "Scores", "X", "Y" }, axes.EnumerateArray()
 					.Select( member => member.GetProperty( "Name" ).GetString() ) );
+				Assert.Equal( new[] { "Idle", "Running" }, axes[0].GetProperty( "EnumNames" ).EnumerateArray().Select( item => item.GetString() ) );
+				AssertShapeInternal( axes[1], "dictionary", "System.Int32" );
 				Assert.False( members["HiddenAxes"].TryGetProperty( "ObjectMembers", out _ ) );
 				AssertShapeInternal( members["Scores"], "dictionary", "System.Int32" );
 				AssertShapeInternal( members["Flags"], "list", "System.Boolean" );
@@ -324,6 +326,8 @@ namespace CSEngine.Scripting.Tests
 		{
 			public double X;
 			public double Y;
+			public EMode? Mode;
+			public Dictionary<string, int> Scores = new();
 			public FTestAxes? Parent;
 			public readonly double Constant;
 		}

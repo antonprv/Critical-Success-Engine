@@ -18,6 +18,10 @@ namespace CSEngine.Tools
 	{
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public FManagedObjectMember[]? ObjectMembers { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public string[]? EnumNames { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public FManagedCollectionShape? Collection { get; init; }
 	}
 	public sealed record FManagedSliderBounds( double Minimum, double Maximum )
 	{
@@ -254,10 +258,17 @@ namespace CSEngine.Tools
 				}
 				Type memberType = member.First().Type;
 				var children = ReadObjectMembersInternal( memberType, path, depth + 1 );
-				if ( children is not null || memberType.FullName is "System.Boolean" or "System.String"
+				var enumNames = ReadEnumNamesInternal( memberType );
+				var collection = ReadCollectionInternal( memberType );
+				if ( children is not null || enumNames is not null || collection is not null
+					|| memberType.FullName is "System.Boolean" or "System.String"
 					or "System.Int32" or "System.Single" or "System.Double" )
 				{
-					members.Add( new( member.Key, memberType.ToString() ) { ObjectMembers = children } );
+					members.Add( new( member.Key, memberType.ToString() ) {
+						ObjectMembers = children,
+						EnumNames = enumNames,
+						Collection = collection,
+					} );
 				}
 			}
 			path.Remove( type );
