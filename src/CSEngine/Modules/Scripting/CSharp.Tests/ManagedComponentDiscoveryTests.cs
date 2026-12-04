@@ -111,10 +111,18 @@ namespace CSEngine.Scripting.Tests
 			Assert.True( health.Exposed );
 			Assert.Null( health.DisplayName );
 			Assert.True( health.Writable );
+			Assert.Equal( new FManagedSliderBounds( 0, 100 ), health.Slider );
+			Assert.Equal( new FManagedSliderBounds( -0.5, 1.5 ), Assert.Single( entry.Members, member => member.Name == "Gain" ).Slider );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "InvalidSlider" ).Slider );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "ReversedSlider" ).Slider );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "WrongSliderType" ).Slider );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "NonFiniteSlider" ).Slider );
+			Assert.Null( Assert.Single( entry.Members, member => member.Name == "CollapsedSlider" ).Slider );
 
 			FManagedComponentMember hidden = Assert.Single( entry.Members, member => member.Name == "Hidden" );
 			Assert.False( hidden.Exposed );
 			Assert.True( hidden.Writable );
+			Assert.Null( hidden.Slider );
 
 			FManagedComponentMember alias = Assert.Single( entry.Members, member => member.Name == "HudLabel" );
 			Assert.True( alias.Exposed );
@@ -280,7 +288,20 @@ namespace CSEngine.Scripting.Tests
 		[Expose] public Dictionary<string, List<int>> NestedValues = new();
 
 		[Expose]
+		[InspectorSlider( 0, 100 )]
 		public int Health;
+		[Expose, InspectorSlider( -0.5, 1.5 )]
+		public double Gain { get; set; }
+		[Expose, InspectorSlider( 0.5, 10 )]
+		public int InvalidSlider;
+		[Expose, InspectorSlider( 2, 1 )]
+		public double ReversedSlider;
+		[Expose, InspectorSlider( 0, 1 )]
+		public string WrongSliderType = "";
+		[Expose, InspectorSlider( double.NaN, 1 )]
+		public double NonFiniteSlider;
+		[Expose, InspectorSlider( 1, 1.00000001 )]
+		public float CollapsedSlider;
 		public enum EMode { Running = 2, Idle = 0 }
 
 		[Expose]
@@ -289,6 +310,7 @@ namespace CSEngine.Scripting.Tests
 		public EMode? OptionalMode { get; set; }
 		public EMode HiddenMode;
 
+		[InspectorSlider( 0, 100 )]
 		public int Hidden;
 
 		[ExposeAs( "HUD Label" )]

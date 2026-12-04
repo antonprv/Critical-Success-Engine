@@ -14,6 +14,7 @@ namespace CSEngine.Tools
 	}
 
 	public sealed record FManagedCollectionShape( string Kind, string ElementType );
+	public sealed record FManagedSliderBounds( double Minimum, double Maximum );
 
 	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable )
 	{
@@ -29,6 +30,8 @@ namespace CSEngine.Tools
 		public JsonElement? CollectionDefault { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public Dictionary<string, float>? VectorDefault { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public FManagedSliderBounds? Slider { get; init; }
 	}
 
 	public sealed record FManagedComponentDeclaration( string Name, string FullName, string? DisplayName, string[] ScriptAliases )
@@ -125,6 +128,7 @@ namespace CSEngine.Tools
 		private static FManagedComponentMember[] ReadMembersInternal( Type type, Type component )
 		{
 			const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+			Type? sliderAttribute = component.Assembly.GetType( "CSEngine.InspectorSliderAttribute" );
 			List<FManagedComponentMember> members = new();
 			foreach ( FieldInfo field in type.GetFields( flags ) )
 			{
@@ -139,6 +143,7 @@ namespace CSEngine.Tools
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( field.FieldType ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( field.FieldType ) : null,
+					Slider = exposure.Exposed ? ReadSliderInternal( field, field.FieldType, sliderAttribute ) : null,
 				} );
 			}
 			foreach ( PropertyInfo property in type.GetProperties( flags ) )
@@ -155,12 +160,40 @@ namespace CSEngine.Tools
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( property.PropertyType ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( property.PropertyType ) : null,
+					Slider = exposure.Exposed ? ReadSliderInternal( property, property.PropertyType, sliderAttribute ) : null,
 				} );
 			}
 			return members.OrderBy( member => member.Name, StringComparer.Ordinal )
 				.ThenBy( member => member.DeclaringType, StringComparer.Ordinal )
 				.ThenBy( member => member.Kind, StringComparer.Ordinal )
 				.ThenBy( member => member.Type, StringComparer.Ordinal ).ToArray();
+		}
+
+		private static FManagedSliderBounds? ReadSliderInternal( MemberInfo member, Type type, Type? sliderAttribute )
+		{
+			if ( sliderAttribute is null || type.FullName is not ( "System.Int32" or "System.Single" or "System.Double" ) )
+			{
+				return null;
+			}
+			var attributes = member.GetCustomAttributesData().Where( entry => entry.AttributeType == sliderAttribute ).ToArray();
+			if ( attributes.Length != 1 || attributes[ 0 ].ConstructorArguments is not
+				[{ Value: double minimum }, { Value: double maximum }]
+				|| !double.IsFinite( minimum ) || !double.IsFinite( maximum )
+				|| minimum >= maximum || !double.IsFinite( maximum - minimum ) )
+			{
+				return null;
+			}
+			if ( type.FullName == "System.Int32" && ( minimum < int.MinValue || maximum > int.MaxValue
+				|| Math.Truncate( minimum ) != minimum || Math.Truncate( maximum ) != maximum ) )
+			{
+				return null;
+			}
+			if ( type.FullName == "System.Single" && ( minimum < -float.MaxValue || maximum > float.MaxValue
+				|| (float)minimum >= (float)maximum ) )
+			{
+				return null;
+			}
+			return new( minimum, maximum );
 		}
 
 		private static FManagedCollectionShape? ReadCollectionInternal( Type memberType )
