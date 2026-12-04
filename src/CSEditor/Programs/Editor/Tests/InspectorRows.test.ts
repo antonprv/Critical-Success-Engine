@@ -8,6 +8,34 @@ import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session"
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { TypeBodies } from "../ProjectServe";
 
+it("shows literal TS defaults without replacing authored values or running expressions", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "defaults", name: "Defaults", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CDefaults", props: { authored: "" } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "CDefaults", Language: "ts", Text: [
+			"class CDefaults {",
+			'//@Expose public label: string = "literal value";',
+			'//@Expose public authored: string = "fallback";',
+			"//@Expose public count = 0;",
+			"//@Expose public computed = FetchValue();",
+			"}",
+		].join("\n"),
+	}]);
+	const before = session.Write();
+	const value = (name: string) => session.Rows().find((row) => row.Declared === "CDefaults." + name)?.Text;
+	expect(value("label")).toBe("literal value");
+	expect(value("authored")).toBe("");
+	expect(value("count")).toBe("0");
+	expect(value("computed")).toBe("");
+	expect(session.Write()).toBe(before);
+});
+
 it("carries registry presentation into component headers and uses a custom fallback for unknown components", () => {
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "component-icons", name: "Component Icons", description: "",

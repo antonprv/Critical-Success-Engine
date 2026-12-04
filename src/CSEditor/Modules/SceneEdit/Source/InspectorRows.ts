@@ -194,7 +194,9 @@ export function BuildInspectorRows(
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
-			const value = component.Props[field.Declared];
+			const value = Object.hasOwn(component.Props, field.Declared)
+				? component.Props[field.Declared]
+				: "SourceDefault" in field ? field.SourceDefault : undefined;
 			if (value !== null && typeof value === "object") {
 				const copied = CopyValue(value);
 				if (copied.Problem) {

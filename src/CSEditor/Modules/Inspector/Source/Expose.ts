@@ -6,6 +6,7 @@ export interface FInspectorFieldContract {
 	Name: string;
 	Declared: string;
 	Editable: boolean;
+	SourceDefault?: string | number | boolean | null;
 }
 
 export interface FInspectorContractProblem {
@@ -28,7 +29,7 @@ export function FieldsFromTypeScript(source: string): FInspectorFieldScan {
 		const named = /@ExposeAs\(\s*["']([^"']+)["']\s*\)/.exec(line);
 		if (named) return { Kind: "alias", Name: named[1]! };
 		if (/@Expose\b/.test(line)) return { Kind: "expose" };
-		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b([^;{]*)/.exec(line.trim());
+		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)/.exec(line.trim());
 		if (!field) return line.trim().startsWith("@") ? { Kind: "other" } : { Kind: "none" };
 		const rest = field[4] ?? "";
 		return {
@@ -37,7 +38,8 @@ export function FieldsFromTypeScript(source: string): FInspectorFieldScan {
 			Static: Boolean(field[2]),
 			Hash: line.includes("#"),
 			Name: field[3]!,
-			Call: rest.includes("("),
+			Call: rest.split("=")[0]!.includes("("),
+			SourceDefault: ReadSourceDefault(rest),
 		};
 	});
 }
@@ -61,15 +63,27 @@ export function FieldsFromCSharp(source: string): FInspectorFieldScan {
 	});
 }
 
+function ReadSourceDefault(rest: string): FInspectorFieldContract["SourceDefault"] {
+	const literal = /^[^=]*=\s*("(?:[^"\\]|\\.)*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*;?\s*$/.exec(rest);
+	if (!literal) return undefined;
+	try {
+		const value = JSON.parse(literal[1]!);
+		return typeof value === "number" && !Number.isFinite(value) ? undefined : value;
+	} catch {
+		return undefined;
+	}
+}
+
 type FInspectorScanMark = { Kind: "alias"; Name: string; } | { Kind: "expose"; } | { Kind: "other"; } | { Kind: "none"; } | {
 	Kind: "field"; Access: "public" | "private" | "protected"; Static: boolean; Hash: boolean; Name: string; Call: boolean;
+	SourceDefault?: FInspectorFieldContract["SourceDefault"];
 };
 
 function Scan(source: string, read: (line: string) => FInspectorScanMark): FInspectorFieldScan {
 	const fields: FInspectorFieldContract[] = [];
 	let expose = false;
 	let alias = "";
-	const declarations = source.replace(/(^[ \t]*(?:@Expose(?:As\([^\n]*?\))?|\[Expose(?:As\([^\n]*?\))?\]))[ \t]+(?=(?:public|private|protected)\b)/gm, "$1\n");
+	const declarations = source.replace(/(^[ \t]*(?:(?:\/\/\s*)?@Expose(?:As\([^\n]*?\))?|\[Expose(?:As\([^\n]*?\))?\]))[ \t]+(?=(?:public|private|protected)\b)/gm, "$1\n");
 	for (const line of declarations.split(/\r?\n/)) {
 		const mark = read(line);
 		if (mark.Kind === "alias") { alias = mark.Name; expose = true; continue; }
@@ -77,7 +91,10 @@ function Scan(source: string, read: (line: string) => FInspectorScanMark): FInsp
 		if (mark.Kind !== "field") continue;
 		const keep = !mark.Static && !mark.Hash && !mark.Call && !Skip.has(mark.Name)
 			&& expose;
-		if (keep) fields.push({ Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public" });
+		if (keep) fields.push({
+			Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
+			...(mark.SourceDefault !== undefined ? { SourceDefault: mark.SourceDefault } : {}),
+		});
 		expose = false;
 		alias = "";
 	}
