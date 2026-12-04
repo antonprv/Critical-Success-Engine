@@ -30,6 +30,50 @@ export interface FScriptCatalogSnapshot {
 	entries: readonly FScriptCatalogEntry[];
 }
 
+export interface FManagedComponentSourceLocation {
+	File: string;
+	Line: number;
+	Column: number;
+}
+
+export interface FManagedComponentMember {
+	Name: string;
+	DeclaringType: string;
+	Type: string;
+	Kind: "field" | "property";
+	Writable: boolean;
+	Exposed: boolean;
+	DisplayName: string | null;
+}
+
+export interface FManagedComponentDeclaration {
+	Name: string;
+	FullName: string;
+	DisplayName: string | null;
+	ScriptAliases: readonly string[];
+	Members: readonly FManagedComponentMember[];
+	SourceLocations: readonly FManagedComponentSourceLocation[];
+}
+
+/** Metadata for the current compiled C# game assembly, never imported as JS. */
+export interface FManagedComponentCatalog {
+	AssemblyName: string;
+	ModuleVersionId: string;
+	Components: readonly FManagedComponentDeclaration[];
+}
+
+/**
+ * The last successful managed catalog remains available during a later failure.
+ */
+export interface FManagedComponentCatalogSnapshot {
+	state: "absent" | "building" | "ready" | "failed";
+	revision: number;
+	completed: number;
+	successful: number;
+	error: string | null;
+	catalog: FManagedComponentCatalog | null;
+}
+
 /** Revision numbers restart with the owning dev server generation. */
 export interface FGameScriptCatalogSnapshot {
 	server: number;
