@@ -40,20 +40,38 @@ namespace CSEngine
 		public CSScriptRegistry Registry { get; } = new();
 
 		/// <summary>Reads the declared name of an exposed enum field on an existing component.</summary>
-		[UnconditionalSuppressMessage( "Trimming", "IL2075", Justification = "The game assembly is rooted by CSEngine.Game.targets." )]
 		public string? ReadInspectorEnum( int componentId, string fieldName )
 		{
-			if ( fieldName.Length is 0 or > 256 || !_components.TryGetValue( componentId, out Component? component ) )
-			{
-				return null;
-			}
-			FieldInfo? field = component.GetType().GetField( fieldName, BindingFlags.Instance | BindingFlags.Public );
-			if ( field is null || !( Nullable.GetUnderlyingType( field.FieldType ) ?? field.FieldType ).IsEnum
-				|| !( field.IsDefined( typeof( ExposeAttribute ), false ) || field.IsDefined( typeof( ExposeAsAttribute ), false ) ) )
+			if ( !TryGetInspectorFieldInternal( componentId, fieldName, out var component, out var field )
+				|| !( Nullable.GetUnderlyingType( field.FieldType ) ?? field.FieldType ).IsEnum )
 			{
 				return null;
 			}
 			return field.GetValue( component ) is Enum value ? Enum.GetName( value.GetType(), value ) : null;
+		}
+
+		[UnconditionalSuppressMessage( "Trimming", "IL2075", Justification = "The game assembly is rooted by CSEngine.Game.targets." )]
+		private bool TryGetInspectorFieldInternal( int componentId, string fieldName,
+			[NotNullWhen( true )] out Component? component, [NotNullWhen( true )] out FieldInfo? field )
+		{
+			field = null;
+			if ( !_components.TryGetValue( componentId, out component ) || fieldName.Length is 0 or > 256 )
+			{
+				return false;
+			}
+			field = component.GetType().GetField( fieldName, BindingFlags.Instance | BindingFlags.Public );
+			return field is not null && ( field.IsDefined( typeof( ExposeAttribute ), false ) || field.IsDefined( typeof( ExposeAsAttribute ), false ) );
+		}
+
+		/// <summary>Copies an exposed primitive collection into bounded JSON for Inspector readback.</summary>
+		public string? ReadInspectorCollection( int componentId, string fieldName )
+		{
+			if ( !TryGetInspectorFieldInternal( componentId, fieldName, out var component, out var field )
+				|| field.GetValue( component ) is not object value || value.GetType() != field.FieldType )
+			{
+				return null;
+			}
+			return InspectorCollectionSnapshot.Copy( field.FieldType, value );
 		}
 
 		/// <summary>Calls between C# and TypeScript through contracts (.contract files).</summary>

@@ -97,6 +97,14 @@ namespace CSEngine.Scripting.Tests
 		[Expose]
 		public List<bool> Flags = new();
 
+		[ExposeAs( "Samples" )]
+		public double[] Samples = [ 1.5, 2.5 ];
+
+		[Expose]
+		public List<List<int>> Nested = new();
+
+		public List<int> Hidden = new();
+
 		public static Dictionary<string, int>? SeenScores;
 		public static Dictionary<string, string>? SeenLabels;
 		public static List<bool>? SeenFlags;
@@ -167,6 +175,30 @@ namespace CSEngine.Scripting.Tests
 				Assert.Equal( "42", CCollectionBindingProbe.SeenLabels![ "level" ] );
 				Assert.Equal( new[] { false, true }, CCollectionBindingProbe.SeenFlags );
 			}
+		}
+
+		[Fact]
+		public void ReadsBoundedDetachedPrimitiveCollectionsOnLiveComponents()
+		{
+			CSScriptHost host = NewHostInternal();
+			RunInternal( host, new CSScriptCommandWriter()
+				.Create( 1, 10, "Probe", nameof( CCollectionBindingProbe ), new Dictionary<string, object?>() )
+				.Lifecycle( 1, Lifecycle.Awake ) );
+
+			string? snapshot = host.ReadInspectorCollection( 1, "Scores" );
+			CCollectionBindingProbe.SeenScores![ "default" ] = 42;
+			Assert.Equal( "{\"default\":7}", snapshot );
+			Assert.Equal( "{\"default\":42}", host.ReadInspectorCollection( 1, "Scores" ) );
+			Assert.Equal( "[1.5,2.5]", host.ReadInspectorCollection( 1, "Samples" ) );
+			Assert.Equal( "[]", host.ReadInspectorCollection( 1, "Flags" ) );
+			Assert.Null( host.ReadInspectorCollection( 1, "Nested" ) );
+			Assert.Null( host.ReadInspectorCollection( 1, "Hidden" ) );
+			CCollectionBindingProbe.SeenLabels![ "oversized" ] = new string( 'a', 4097 );
+			Assert.Null( host.ReadInspectorCollection( 1, "Labels" ) );
+			CCollectionBindingProbe.SeenFlags!.AddRange( new bool[ 256 ] );
+			Assert.Null( host.ReadInspectorCollection( 1, "Flags" ) );
+			RunInternal( host, new CSScriptCommandWriter().Destroy( 1 ) );
+			Assert.Null( host.ReadInspectorCollection( 1, "Scores" ) );
 		}
 
 		[Fact]

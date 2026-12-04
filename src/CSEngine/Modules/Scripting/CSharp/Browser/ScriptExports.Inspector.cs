@@ -10,5 +10,9 @@ namespace CSEngine.Browser
 		[JSExport]
 		public static string? ReadInspectorEnum( int componentId, string fieldName ) =>
 			Host.ReadInspectorEnum( componentId, fieldName );
+
+		[JSExport]
+		public static string? ReadInspectorCollection( int componentId, string fieldName ) =>
+			Host.ReadInspectorCollection( componentId, fieldName );
 	}
 }
