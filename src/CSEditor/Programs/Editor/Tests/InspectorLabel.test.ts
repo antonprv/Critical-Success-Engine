@@ -15,6 +15,17 @@ beforeEach(() => {
 });
 afterEach(() => root.remove());
 
+it("selects the authored enum when catalog rows replace an empty Inspector", async () => {
+	const pane = mount(InspectorPane, { attachTo: root });
+	try {
+		await pane.setProps({ rows: JSON.stringify([
+			{ Name: "Mode", Declared: "Game.Probe.Mode", Kind: "choice", Text: "Running", Editable: true,
+				Choices: [{ Value: "Idle", Label: "Idle" }, { Value: "Running", Label: "Running" }] },
+		]) });
+		expect(pane.get("select").element.value).toBe("Running");
+	} finally { pane.unmount(); }
+});
+
 it("names the inspector add command in plain words", () => {
 	const pane = mount(InspectorPane);
 	const add = pane.get("button.editor-inspector__add-button");
