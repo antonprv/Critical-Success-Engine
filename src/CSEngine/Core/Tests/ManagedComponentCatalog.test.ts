@@ -181,6 +181,23 @@ it( "defaults older manifests to non-exposed managed members", () => {
 	}
 } );
 
+it( "preserves and validates exposed enum names", () => {
+	const fixture = Fixture();
+	try {
+		const member = fixture.manifest.Components[0]!.Members[0]!;
+		const read = () => {
+			fixture.writeManifest();
+			return ReadManagedComponentManifest( fixture.directory, "Game.csproj", Configuration ).Components[0]!.Members[0];
+		};
+		Object.assign( member, { Type: "Game.Mode", EnumNames: ["Idle", "Running"] } );
+		expect( read() ).toMatchObject( { Type: "Game.Mode", EnumNames: ["Idle", "Running"] } );
+		Object.assign( member, { EnumNames: ["Idle", "Idle"] } );
+		expect( read ).toThrow( /enum/i );
+	} finally {
+		fixture.dispose();
+	}
+} );
+
 it( "rejects a stale manifest after the managed assembly changes", () => {
 	const fixture = Fixture();
 

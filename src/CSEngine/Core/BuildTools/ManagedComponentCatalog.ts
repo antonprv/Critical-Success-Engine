@@ -13,6 +13,7 @@ import type {
 	FManagedComponentMember,
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
+import { IsManagedEnumNames } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
 
@@ -152,6 +153,10 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 				"managed component member display name requires exposure",
 			);
 		}
+		const enumNames = member.EnumNames;
+		if ( enumNames !== undefined && ( !exposed || !IsManagedEnumNames( enumNames ) ) ) {
+			throw new Error( "managed component member enum names are invalid" );
+		}
 		return {
 			Name: name,
 			DeclaringType: declaringType,
@@ -160,6 +165,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			Writable: member.Writable,
 			Exposed: exposed,
 			DisplayName: displayName,
+			...( enumNames === undefined ? {} : { EnumNames: enumNames } ),
 		};
 	} );
 }

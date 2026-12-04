@@ -45,6 +45,14 @@ export interface FManagedComponentMember {
 	Writable: boolean;
 	Exposed: boolean;
 	DisplayName: string | null;
+	EnumNames?: readonly string[];
+}
+
+export function IsManagedEnumNames(value: unknown): value is string[] {
+	return Array.isArray(value) && value.length <= 4096
+		&& value.every(name => typeof name === "string" && name.length > 0 && name.length <= 512
+			&& name.trim() === name && !/[\u0000-\u001f\u007f]/.test(name))
+		&& new Set(value).size === value.length;
 }
 
 export interface FManagedComponentDeclaration {

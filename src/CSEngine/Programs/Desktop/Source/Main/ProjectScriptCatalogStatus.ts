@@ -12,6 +12,7 @@ import type {
 	FScriptCatalogEntry,
 	FScriptCatalogSnapshot,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import { IsManagedEnumNames } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
 
 const ScriptStates = new Set(["building", "ready", "failed"]);
@@ -90,6 +91,8 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		? null : value.DisplayName;
 	if (displayName !== null && (!NonemptyString(displayName)
 		|| !DisplayString(displayName) || !exposed)) return Invalid();
+	const enumNames = value.EnumNames;
+	if (enumNames !== undefined && (!exposed || !IsManagedEnumNames(enumNames))) return Invalid();
 	return {
 		Name: value.Name,
 		DeclaringType: value.DeclaringType,
@@ -98,6 +101,7 @@ function ReadManagedMember(value: unknown): FManagedComponentMember {
 		Writable: value.Writable,
 		Exposed: exposed,
 		DisplayName: displayName,
+		...(enumNames === undefined ? {} : { EnumNames: enumNames }),
 	};
 }
 

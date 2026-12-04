@@ -190,6 +190,19 @@ it("does not follow a catalog redirect", async () => {
 	expect(requests).toBe(1);
 });
 
+it("preserves enum names through the Desktop catalog reader", async () => {
+	const member = { ...ManagedEntry.Members[0], Type: "Game.Mode", EnumNames: ["Idle", "Running"] };
+	const managed = {
+		...ManagedReady,
+		catalog: { ...ManagedCatalog, Components: [{ ...ManagedEntry, Members: [member] }] },
+	};
+	expect(await Read(Ready, managed)).toMatchObject({
+		managed: { catalog: { Components: [{ Members: [member] }] } },
+	});
+	member.EnumNames = ["Idle", "Idle"];
+	await expect(Read(Ready, managed)).rejects.toThrow("invalid");
+});
+
 it("defaults older managed member records to non-exposed", async () => {
 	const legacy = { ...ManagedEntry.Members[0] } as Record<string, unknown>;
 	delete legacy["Exposed"];
