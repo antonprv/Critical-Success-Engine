@@ -322,6 +322,8 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("InspectorPane", "undo", () => this.Undo());
 		this.On("InspectorPane", "redo", () => this.Redo());
 		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
+		this.On("InspectorPane", "moveListUp", (declared) => this.MoveListItem(String(declared), -1));
+		this.On("InspectorPane", "moveListDown", (declared) => this.MoveListItem(String(declared), 1));
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("GraphList", "reparent", (payload) => {
@@ -1648,6 +1650,12 @@ export class CSEditorForm extends CSProgramForm {
 	/** Adds one copied item to an editable list. */
 	public AppendList(declared: string): void {
 		this.StatusInternal(this._session.Append(declared));
+		this.ShowEntityInternal();
+		this.SyncHistoryInternal();
+	}
+
+	public MoveListItem(declared: string, direction: -1 | 1): void {
+		this.StatusInternal(this._session.MoveListItem(declared, direction));
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}

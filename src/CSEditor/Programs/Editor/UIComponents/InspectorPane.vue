@@ -26,7 +26,7 @@ const InspectorPane = defineComponent({
 		mapPreview: { type: String, default: "" },
 		notice: { type: String, default: "" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
+	emits: ["edit", "add", "remove", "append", "drop", "moveListUp", "moveListDown", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -286,6 +286,18 @@ const InspectorPane = defineComponent({
 								onClick: () => emit("append", row.Declared),
 							}, "Add item")
 							: h("span", row.Text),
+					row.ListMovement ? h("span", { class: "editor-inspector__actions" }, [
+						h("button", {
+							type: "button", class: "win-button editor-inspector__move-item",
+							"aria-label": `Move ${row.Name} up`, disabled: !row.ListMovement.Up,
+							onClick: () => emit("moveListUp", row.Declared),
+						}, "↑"),
+						h("button", {
+							type: "button", class: "win-button editor-inspector__move-item",
+							"aria-label": `Move ${row.Name} down`, disabled: !row.ListMovement.Down,
+							onClick: () => emit("moveListDown", row.Declared),
+						}, "↓"),
+					]) : null,
 				]);
 			};
 			const groups: { key: string; title: string; rows: Row[]; removable?: boolean; icon?: string; subsystem?: EComponentSubsystem; }[] = [];
@@ -522,6 +534,7 @@ export default InspectorPane;
 .editor-inspector__component-list button:hover, .editor-inspector__component-list button:focus-visible { background: var(--kit-field, var(--light)); }
 .editor-inspector input, .editor-inspector select { width: 96px; color: var(--kit-ink, inherit); background: var(--kit-field, transparent); border: 1px solid var(--kit-line, currentColor); border-radius: 2px; font: inherit; padding: 2px 6px; }
 .editor-inspector__actions { display: flex; align-items: center; gap: 8px; }
+.editor-inspector__actions .editor-inspector__move-item { min-width: 28px; padding-inline: 5px; }
 .editor-inspector__transform-actions { justify-content: flex-end; }
 .editor-inspector__remove { appearance: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: default; padding: 2px 8px; }
 .editor-inspector__group { min-width: 0; border-radius: 8px; padding: 8px; background: var(--kit-field); }

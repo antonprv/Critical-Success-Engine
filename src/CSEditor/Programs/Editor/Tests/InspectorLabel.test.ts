@@ -164,3 +164,17 @@ it("localizes the two distinct authoring action labels", () => {
 	expect(EntityActionLabel("ru-RU")).toBe("Добавить сущность");
 	expect(ComponentActionLabel("ru")).toBe("Добавить компонент");
 });
+
+it("emits adjacent list movement and disables the boundary direction", async () => {
+	const pane = mount(InspectorPane, { attachTo: root, props: { rows: JSON.stringify([
+		{ Name: "Items[0]", Declared: "CProbe.Items/0", Text: "true",
+			Kind: "bool", Editable: true, Drop: true, ListMovement: { Up: false, Down: true } },
+	]) } });
+	try {
+		expect(pane.get('button[aria-label="Move Items[0] up"]').attributes("disabled")).toBeDefined();
+		const down = pane.get('button[aria-label="Move Items[0] down"]');
+		expect(down.attributes("disabled")).toBeUndefined();
+		await down.trigger("click");
+		expect(pane.emitted("moveListDown")).toEqual([["CProbe.Items/0"]]);
+	} finally { pane.unmount(); }
+});

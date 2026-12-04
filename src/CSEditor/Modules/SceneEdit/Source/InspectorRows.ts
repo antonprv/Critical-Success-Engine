@@ -32,6 +32,7 @@ export interface FInspectorRow {
 	Append?: boolean;
 	/** One item of an editable list can be removed. */
 	Drop?: boolean;
+	ListMovement?: { Up: boolean; Down: boolean };
 	/** A boolean value is a checkbox. Reset is the transform action. */
 	Kind?: "bool" | "reset" | "component" | "mesh-preset" | "mesh-model" | "material-color" | "choice" | "collision-shape";
 }
@@ -258,7 +259,10 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 			if (item !== null && typeof item === "object") Flatten(rows, `${name}[${index}]`, declared, item, editable);
 			else {
 				const row = FieldRow(`${name}[${index}]`, declared, editable, item as FInspectorJsonValue);
-				if (editable) row.Drop = true;
+				if (editable) {
+					row.Drop = true;
+					if (value.length > 1) row.ListMovement = { Up: index > 0, Down: index < value.length - 1 };
+				}
 				rows.push(row);
 			}
 		});
