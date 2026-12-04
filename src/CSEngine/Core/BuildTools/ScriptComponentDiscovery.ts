@@ -15,6 +15,7 @@ export interface FScriptComponentDeclaration {
 	Export: string;
 	Text: string;
 	EnumFields?: FScriptEnumField[];
+	VectorFields?: string[];
 	DisplayName?: string;
 	ScriptAliases?: string[];
 	bRequiresTransform?: false;
@@ -43,6 +44,7 @@ const MeshRendererFile = resolve(
 	"Source/Engine/Components/MeshRenderer.ts",
 );
 const MaterialFile = resolve( Core, "Source/Engine/Components/Material.ts" );
+const Vec3File = resolve( Core, "Source/Engine/Math/Vec3.ts" );
 
 function ClassDeclaration( type: ts.Type ): ts.ClassDeclaration | undefined {
 	return type.getSymbol()?.declarations?.find(
@@ -176,6 +178,29 @@ function ShowAsName(
 		}
 	}
 	return undefined;
+}
+
+function ReadVectorFields(
+	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): string[] {
+	const fields: string[] = [];
+
+	for ( const member of declaration.members ) {
+		if ( !ts.isPropertyDeclaration( member ) || !ts.isIdentifier( member.name )
+			|| member.modifiers?.some( modifier => modifier.kind === ts.SyntaxKind.StaticKeyword
+				|| modifier.kind === ts.SyntaxKind.PrivateKeyword
+				|| modifier.kind === ts.SyntaxKind.ProtectedKeyword ) ) {
+			continue;
+		}
+		const vector = ClassDeclaration( checker.getTypeAtLocation( member ) );
+
+		if ( vector?.name?.text === "FVec3"
+			&& canonical( vector.getSourceFile().fileName ) === canonical( Vec3File ) ) {
+			fields.push( member.name.text );
+		}
+	}
+	return fields;
 }
 
 function ReadEnumFields(
@@ -447,10 +472,12 @@ export function DiscoverScriptComponents(
 			);
 			const displayName = ShowAsName( declaration, checker, Canonical );
 			const enumFields = ReadEnumFields( declaration, checker );
+			const vectorFields = ReadVectorFields( declaration, checker, Canonical );
 			result.Components.push( {
 				Name: name, File: file, Export: ( canonical ?? exported ).name,
 				Text: declaration.getText( source ),
 				...( enumFields.length ? { EnumFields: enumFields } : {} ),
+				...( vectorFields.length ? { VectorFields: vectorFields } : {} ),
 				...( displayName ? { DisplayName: displayName } : {} ),
 				...( exportedAliases.length
 					? { ScriptAliases: exportedAliases }
