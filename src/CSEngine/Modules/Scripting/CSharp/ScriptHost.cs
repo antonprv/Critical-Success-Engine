@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Reflection;
 
 namespace CSEngine
 {
@@ -37,6 +38,23 @@ namespace CSEngine
 		private CSScriptEngine ScriptingEngine { get; }
 
 		public CSScriptRegistry Registry { get; } = new();
+
+		/// <summary>Reads the declared name of an exposed enum field on an existing component.</summary>
+		[UnconditionalSuppressMessage( "Trimming", "IL2075", Justification = "The game assembly is rooted by CSEngine.Game.targets." )]
+		public string? ReadInspectorEnum( int componentId, string fieldName )
+		{
+			if ( fieldName.Length is 0 or > 256 || !_components.TryGetValue( componentId, out Component? component ) )
+			{
+				return null;
+			}
+			FieldInfo? field = component.GetType().GetField( fieldName, BindingFlags.Instance | BindingFlags.Public );
+			if ( field is null || !( Nullable.GetUnderlyingType( field.FieldType ) ?? field.FieldType ).IsEnum
+				|| !( field.IsDefined( typeof( ExposeAttribute ), false ) || field.IsDefined( typeof( ExposeAsAttribute ), false ) ) )
+			{
+				return null;
+			}
+			return field.GetValue( component ) is Enum value ? Enum.GetName( value.GetType(), value ) : null;
+		}
 
 		/// <summary>Calls between C# and TypeScript through contracts (.contract files).</summary>
 		public CSScriptBridge Bridge { get; } = new();

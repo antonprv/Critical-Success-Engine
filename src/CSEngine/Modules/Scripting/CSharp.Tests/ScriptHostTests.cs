@@ -14,6 +14,12 @@ namespace CSEngine.Scripting.Tests
 	public sealed class Spinner : CScriptComponent
 	{
 		public float Speed = 1;
+		public enum EMode { Idle, Running }
+		[Expose]
+		public EMode Mode = EMode.Idle;
+		[Expose]
+		public EMode UnsafeMode => throw new InvalidOperationException();
+		public EMode HiddenMode = EMode.Running;
 		public string Label { get; set; } = "";
 		public static readonly List<string> Calls = new();
 
@@ -99,6 +105,19 @@ namespace CSEngine.Scripting.Tests
 		}
 
 		private static FScriptResults RunInternal( CSScriptHost host, CSScriptCommandWriter commands ) => FScriptResults.Read( host.Run( commands.ToAreas() ) );
+
+		[Fact]
+		public void ReadsOnlyExposedEnumFieldsOnLiveComponents()
+		{
+			CSScriptHost host = NewHostInternal();
+			RunInternal( host, new CSScriptCommandWriter().Create( 1, 10, "Wheel", "Spinner",
+				new Dictionary<string, object?> { [ "Mode" ] = "Running" } ) );
+			Assert.Equal( "Running", host.ReadInspectorEnum( 1, "Mode" ) );
+			Assert.Null( host.ReadInspectorEnum( 1, "HiddenMode" ) );
+			Assert.Null( host.ReadInspectorEnum( 1, "UnsafeMode" ) );
+			RunInternal( host, new CSScriptCommandWriter().Destroy( 1 ) );
+			Assert.Null( host.ReadInspectorEnum( 1, "Mode" ) );
+		}
 
 		[Fact]
 		public void RunsAHookTheFastWayAndSaysWhenThePoseAreaMoved()
