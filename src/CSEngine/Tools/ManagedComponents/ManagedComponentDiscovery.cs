@@ -14,6 +14,11 @@ namespace CSEngine.Tools
 	}
 
 	public sealed record FManagedCollectionShape( string Kind, string ElementType );
+	public sealed record FManagedObjectMember( string Name, string Type )
+	{
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public FManagedObjectMember[]? ObjectMembers { get; init; }
+	}
 	public sealed record FManagedSliderBounds( double Minimum, double Maximum )
 	{
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
@@ -30,6 +35,8 @@ namespace CSEngine.Tools
 		public string? EnumDefault { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public FManagedCollectionShape? Collection { get; init; }
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public FManagedObjectMember[]? ObjectMembers { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
 		public JsonElement? CollectionDefault { get; init; }
 		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
@@ -149,6 +156,7 @@ namespace CSEngine.Tools
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( field.FieldType ) : null,
+					ObjectMembers = exposure.Exposed ? ReadObjectMembersInternal( field.FieldType, [], 0 ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( field.FieldType ) : null,
 					Slider = exposure.Exposed ? ReadSliderInternal( field, field.FieldType, sliderAttribute ) : null,
 					DisplayHint = exposure.Exposed ? ReadDisplayHintInternal( field, displayHintAttribute ) : null,
@@ -167,6 +175,7 @@ namespace CSEngine.Tools
 					Exposed = exposure.Exposed,
 					DisplayName = exposure.DisplayName,
 					EnumNames = exposure.Exposed ? ReadEnumNamesInternal( property.PropertyType ) : null,
+					ObjectMembers = exposure.Exposed ? ReadObjectMembersInternal( property.PropertyType, [], 0 ) : null,
 					Collection = exposure.Exposed ? ReadCollectionInternal( property.PropertyType ) : null,
 					Slider = exposure.Exposed ? ReadSliderInternal( property, property.PropertyType, sliderAttribute ) : null,
 					DisplayHint = exposure.Exposed ? ReadDisplayHintInternal( property, displayHintAttribute ) : null,
@@ -214,6 +223,45 @@ namespace CSEngine.Tools
 				return null;
 			}
 			return new( minimum, maximum );
+		}
+
+		private static FManagedObjectMember[]? ReadObjectMembersInternal( Type type, HashSet<Type> path, int depth )
+		{
+			if ( depth >= 4 || !type.IsClass || type.IsAbstract || type.IsGenericType
+				|| type.Namespace == "System" || type.GetConstructor( Type.EmptyTypes ) is null
+				|| !path.Add( type ) )
+			{
+				return null;
+			}
+
+			const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+			var fields = type.GetFields( flags ).Where( field => !field.IsInitOnly )
+				.Select( field => (field.Name, Type: field.FieldType) );
+			var properties = type.GetProperties( flags )
+				.Where( property => property.GetIndexParameters().Length == 0 && property.SetMethod?.IsPublic == true )
+				.Select( property => (property.Name, Type: property.PropertyType) );
+			var members = new List<FManagedObjectMember>();
+			foreach ( var member in fields.Concat( properties ).GroupBy( member => member.Name, StringComparer.Ordinal )
+				.OrderBy( group => group.Key, StringComparer.Ordinal ) )
+			{
+				if ( members.Count == 64 )
+				{
+					break;
+				}
+				if ( member.Count() != 1 )
+				{
+					continue;
+				}
+				Type memberType = member.First().Type;
+				var children = ReadObjectMembersInternal( memberType, path, depth + 1 );
+				if ( children is not null || memberType.FullName is "System.Boolean" or "System.String"
+					or "System.Int32" or "System.Single" or "System.Double" )
+				{
+					members.Add( new( member.Key, memberType.ToString() ) { ObjectMembers = children } );
+				}
+			}
+			path.Remove( type );
+			return members.Count == 0 ? null : members.ToArray();
 		}
 
 		private static FManagedCollectionShape? ReadCollectionInternal( Type memberType )
