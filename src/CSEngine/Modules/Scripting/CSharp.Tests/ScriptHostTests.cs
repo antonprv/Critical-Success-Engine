@@ -21,6 +21,8 @@ namespace CSEngine.Scripting.Tests
 		public Vector2 Offset = new( 9, 8 );
 		[Expose]
 		public Vector3 Direction = new( 7, 6, 5 );
+		[Expose]
+		public Vector2 InvalidOffset = new( float.NaN, 0 );
 		public static (Vector2 Offset, Vector3 Direction) SeenVectors;
 		[Expose]
 		public EMode UnsafeMode => throw new InvalidOperationException();
@@ -228,6 +230,11 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( authored
 				? (new Vector2( 1.5f, -2 ), new Vector3( -3, 4.5f, 6 ))
 				: (new Vector2( 9, 8 ), new Vector3( 7, 6, 5 )), Spinner.SeenVectors );
+			Assert.Equal( authored ? "{\"X\":1.5,\"Y\":-2}" : "{\"X\":9,\"Y\":8}",
+				host.ReadInspectorCollection( 1, "Offset" ) );
+			Assert.Equal( authored ? "{\"X\":-3,\"Y\":4.5,\"Z\":6}" : "{\"X\":7,\"Y\":6,\"Z\":5}",
+				host.ReadInspectorCollection( 1, "Direction" ) );
+			Assert.Null( host.ReadInspectorCollection( 1, "InvalidOffset" ) );
 		}
 
 		[Fact]

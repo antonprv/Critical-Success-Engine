@@ -242,8 +242,13 @@ export function BuildInspectorRows(
 				const axes = managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
 				const source = !authored && "VectorDefault" in field ? field.VectorDefault : undefined;
 				const value = authored ? component.Props[field.Declared] : source;
-				if (source && field.Editable) {
-					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: "", SourceCollection: source });
+				const target = "Kind" in field && field.Kind === "field"
+					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
+					: undefined;
+				if (target || (source && field.Editable)) {
+					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: "",
+						...(source && field.Editable ? { SourceCollection: source } : {}),
+						...(target ? { LiveField: target } : {}) });
 				}
 				const entries = value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
 				for (const axis of axes) {

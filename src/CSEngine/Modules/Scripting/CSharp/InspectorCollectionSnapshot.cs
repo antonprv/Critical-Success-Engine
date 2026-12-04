@@ -5,6 +5,7 @@ using System;
 using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 
@@ -19,6 +20,9 @@ namespace CSEngine
 
 		internal static string? Copy( Type type, object value )
 		{
+			if ( value is Vector2 vector2 ) return CopyVectorInternal( vector2.X, vector2.Y );
+			if ( value is Vector3 vector3 ) return CopyVectorInternal( vector3.X, vector3.Y, vector3.Z );
+
 			Type? element = type.IsSZArray ? type.GetElementType() : null;
 			bool dictionary = false;
 			if ( type.IsGenericType )
@@ -57,6 +61,23 @@ namespace CSEngine
 				}
 				writer.WriteEndArray();
 			}
+			writer.Flush();
+			return Encoding.UTF8.GetString( buffer.WrittenSpan );
+		}
+
+		private static string? CopyVectorInternal( float x, float y, float? z = null )
+		{
+			if ( !float.IsFinite( x ) || !float.IsFinite( y ) || ( z.HasValue && !float.IsFinite( z.Value ) ) )
+			{
+				return null;
+			}
+			var buffer = new ArrayBufferWriter<byte>();
+			using var writer = new Utf8JsonWriter( buffer );
+			writer.WriteStartObject();
+			writer.WriteNumber( "X", x );
+			writer.WriteNumber( "Y", y );
+			if ( z.HasValue ) writer.WriteNumber( "Z", z.Value );
+			writer.WriteEndObject();
 			writer.Flush();
 			return Encoding.UTF8.GetString( buffer.WrittenSpan );
 		}
