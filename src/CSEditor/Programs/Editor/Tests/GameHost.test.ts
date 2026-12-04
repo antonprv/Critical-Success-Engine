@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { mount } from "@vue/test-utils";
+import { reactive } from "vue";
 import { expect, it, vi } from "vitest";
 import GameHost from "../UIComponents/GameHost.vue";
 
@@ -128,7 +129,8 @@ it("accepts one bounded Inspector response for the current request and preview",
 		const child = view.get("iframe").element.contentWindow!;
 		const post = vi.spyOn(child, "postMessage");
 		const request = { sceneId: "moon", sourceIndex: 0, localEntityId: "player", componentName: "Player", field: "Health" };
-		await view.setProps({ inspectorRequest: { id: 1, request } });
+		post.mockImplementation(message => { structuredClone(message); });
+		await view.setProps({ inspectorRequest: reactive({ id: 1, request }) });
 		expect(post).toHaveBeenCalledWith({ type: "cse-editor-preview-inspector-request", id: 1, request }, origin);
 		await view.setProps({ inspectorRequest: { id: 2, request } });
 		const receive = (id: number, snapshot: unknown, source = child, sender = origin) => {

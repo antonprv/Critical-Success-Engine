@@ -96,7 +96,12 @@ export default defineComponent({
 			const target = frame.value?.contentWindow;
 			if (!request || request === previous || !origin || !target) return;
 			inspectorTimer = setTimeout(() => FinishInspector(request.id, null), 4000);
-			target.postMessage({ type: "cse-editor-preview-inspector-request", ...request }, origin);
+			// The widget props can contain Vue proxies. Send only plain wire data.
+			const { sceneId, sourceIndex, localEntityId, componentName, field } = request.request;
+			target.postMessage({
+				type: "cse-editor-preview-inspector-request", id: request.id,
+				request: { sceneId, sourceIndex, localEntityId, componentName, field },
+			}, origin);
 		}, { flush: "post" });
 		watch(() => props.poseRequest, (request) => {
 			clearTimeout(poseTimer);
