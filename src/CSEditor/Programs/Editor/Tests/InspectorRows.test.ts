@@ -588,6 +588,10 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		],
 	}]);
 	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
+		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
+		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
+	]);
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");
 	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"] });

@@ -122,7 +122,7 @@ const Scene: FSceneManifest = {
 		Ent(
 			"Cart",
 			[CSharp( "Mover", { Speed: 2 } ), Comp( Probe )],
-			{ position: [1, 2, 3] },
+			{ position: [1, 2, 3], localEntityId: "cart" },
 		),
 		Ent( "Wall", [Comp( Probe )] ),
 	],
@@ -256,6 +256,53 @@ describe( "C# components in the game logic runtime", () => {
 			harness.Step( [] );
 			expect( host.Batches.at( -1 )!.at( -1 )![1] )
 				.toBe( EScriptHook.PhysicsUpdate );
+		},
+	);
+
+	it(
+		"reads bounded collection snapshots for the uniquely addressed managed "
+			+ "component",
+		async () => {
+			const read = vi.fn().mockReturnValueOnce( "{\"level\":42}" )
+				.mockReturnValueOnce( "[false,true]" )
+				.mockReturnValueOnce( "invalid" )
+				.mockReturnValueOnce( "[1e400]" )
+				.mockReturnValueOnce( "42" );
+			const host = Object.assign(
+				new FakeHost(),
+				{ ReadInspectorCollection: read },
+			);
+			const { runtime: { Context: { Scenes, World } } } = await Boot(
+				async () => host,
+			);
+			const scriptId = World.FindByName( "Cart" )!
+				.GetComponent( CSharpComponent )!.ScriptId;
+			const capture = () => Scenes.CaptureInspectorField(
+				"csharp",
+				0,
+				"cart",
+				"Mover",
+				"Scores",
+				true,
+			);
+			expect(
+				Scenes.CaptureInspectorField(
+					"csharp",
+					0,
+					"other",
+					"Mover",
+					"Scores",
+					true,
+				),
+			).toBeNull();
+			expect( read ).not.toHaveBeenCalled();
+			expect( capture() ).toEqual( { value: { level: 42 } } );
+			expect( read ).toHaveBeenLastCalledWith( scriptId, "Scores" );
+			expect( capture() ).toEqual( { value: [false, true] } );
+			for ( let index = 0; index < 3; index++ ) {
+				expect( capture() )
+					.toBeNull();
+			}
 		},
 	);
 

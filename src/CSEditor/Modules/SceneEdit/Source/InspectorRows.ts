@@ -204,14 +204,19 @@ export function BuildInspectorRows(
 					EnumNames: member.EnumNames,
 					SourceDefault: member.EnumDefault,
 					Collection: member.Collection,
+					Kind: member.Kind,
 				} ) ),
 			}
 			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text);
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
+			const collection = "Collection" in field ? field.Collection : undefined;
 			const liveField = language === "ts"
-				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name } : undefined;
+				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name }
+				: collection && "Kind" in field && field.Kind === "field"
+					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
+					: undefined;
 			const enumField = language === "ts"
 				? known?.EnumFields?.find(entry => entry.Name === field.Declared) : undefined;
 			if (enumField) {
@@ -228,7 +233,6 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
-			const collection = "Collection" in field ? field.Collection : undefined;
 			const managedScalar = collection?.ElementType === "System.String" ? "string"
 				: collection?.ElementType === "System.Boolean" ? "boolean" : collection ? "number" : undefined;
 			const managedInt32 = collection?.ElementType === "System.Int32";

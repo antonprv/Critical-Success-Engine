@@ -23,6 +23,7 @@ export interface IScriptBackend {
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;
+	ReadInspectorCollection?( componentId: number, fieldName: string ): string | null;
 	/**
 	 * One phase: the batch's commands (see ScriptProtocol.ts) in; the areas
 	 * the results are in (read before the next phase).
@@ -223,6 +224,11 @@ export class CSScriptRuntime {
 	public ReadInspectorEnum( componentId: number, fieldName: string ): string | null {
 		if ( this._running || !this._names.has( componentId ) ) return null;
 		return this._backend.ReadInspectorEnum?.( componentId, fieldName ) ?? null;
+	}
+
+	public ReadInspectorCollection( componentId: number, fieldName: string ): string | null {
+		if ( this._running || !this._names.has( componentId ) ) return null;
+		return this._backend.ReadInspectorCollection?.( componentId, fieldName ) ?? null;
 	}
 
 	/** Live C# components. */

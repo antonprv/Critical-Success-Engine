@@ -131,6 +131,7 @@ interface IManagedScriptExports
 	extends IScriptSlotExports, IScriptFastExports, IScriptHookExports {
 	Start( assemblyName: string ): string;
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;
+	ReadInspectorCollection?( componentId: number, fieldName: string ): string | null;
 	CoordinateVersion?(): 1 | 2;
 	/** One phase in the phase slot; its version. */
 	Run(): number;
@@ -393,6 +394,7 @@ export async function LoadScriptsWasm(
 		CoordinateVersion: exports.CoordinateVersion?.() ?? 1,
 		Names: names === "" ? [] : names.split( "," ),
 		ReadInspectorEnum: ( componentId, fieldName ) => exports.ReadInspectorEnum?.( componentId, fieldName ) ?? null,
+		ReadInspectorCollection: ( componentId, fieldName ) => exports.ReadInspectorCollection?.( componentId, fieldName ) ?? null,
 		Run: PhaseRuns( () => runtime.localHeapViewU8(), exports ),
 		Slots: SharedSlotTransport( () => runtime.localHeapViewU8(), exports ),
 		ServeSlots: ( server ) => {

@@ -121,8 +121,32 @@ export class CSSceneManager {
 			const matches = entity.Components.filter( ( component ): component is CSharpComponent =>
 				component instanceof CSharpComponent && component.Class === componentName );
 			const scriptId = matches.length === 1 ? matches[0]!.ScriptId : 0;
-			const value = scriptId ? this._engine.Scripts?.ReadInspectorEnum( scriptId, field ) : null;
-			return value == null ? null : CopyInspectorSnapshot( value );
+			const scripts = this._engine.Scripts;
+
+			if ( !scriptId || !scripts ) {
+				return null;
+			}
+			const enumName = scripts.ReadInspectorEnum( scriptId, field );
+
+			if ( enumName !== null ) {
+				return CopyInspectorSnapshot( enumName );
+			}
+			const json = scripts.ReadInspectorCollection( scriptId, field );
+
+			// A 16,384-code-unit text budget can expand sixfold through JSON
+			// escaping.
+			if ( json === null || json.length > 110_000 ) {
+				return null;
+			}
+			try {
+				const value: unknown = JSON.parse( json );
+
+				return value !== null && typeof value === "object"
+					? CopyInspectorSnapshot( value )
+					: null;
+			} catch {
+				return null;
+			}
 		}
 		const matches = entity.Components.filter( component =>
 			!( component instanceof CSharpComponent ) && component.constructor.name === componentName );
