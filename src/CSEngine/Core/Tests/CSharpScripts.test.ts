@@ -265,9 +265,10 @@ describe( "C# components in the game logic runtime", () => {
 		async () => {
 			const read = vi.fn().mockReturnValueOnce( "{\"level\":42}" )
 				.mockReturnValueOnce( "[false,true]" )
+				.mockReturnValueOnce( "42" )
 				.mockReturnValueOnce( "invalid" )
 				.mockReturnValueOnce( "[1e400]" )
-				.mockReturnValueOnce( "42" );
+				.mockReturnValueOnce( "true" );
 			const host = Object.assign(
 				new FakeHost(),
 				{ ReadInspectorCollection: read },
@@ -299,6 +300,7 @@ describe( "C# components in the game logic runtime", () => {
 			expect( capture() ).toEqual( { value: { level: 42 } } );
 			expect( read ).toHaveBeenLastCalledWith( scriptId, "Scores" );
 			expect( capture() ).toEqual( { value: [false, true] } );
+			expect( capture() ).toEqual( { value: 42 } );
 			for ( let index = 0; index < 3; index++ ) {
 				expect( capture() )
 					.toBeNull();

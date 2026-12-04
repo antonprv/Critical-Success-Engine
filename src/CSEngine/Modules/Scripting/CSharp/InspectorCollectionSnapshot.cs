@@ -5,6 +5,7 @@ using System;
 using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -20,6 +21,9 @@ namespace CSEngine
 
 		internal static string? Copy( Type type, object value )
 		{
+			if ( value is int integer ) return integer.ToString( CultureInfo.InvariantCulture );
+			if ( value is float single && float.IsFinite( single ) ) return single.ToString( "R", CultureInfo.InvariantCulture );
+			if ( value is double number && double.IsFinite( number ) ) return number.ToString( "R", CultureInfo.InvariantCulture );
 			if ( value is Vector2 vector2 ) return CopyVectorInternal( vector2.X, vector2.Y );
 			if ( value is Vector3 vector3 ) return CopyVectorInternal( vector3.X, vector3.Y, vector3.Z );
 

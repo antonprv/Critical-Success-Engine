@@ -689,6 +689,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(session.Undo()).toContain("undone");
 	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
+		{ componentName: "Game.Probe", field: "Speed", label: "Speed", managed: true },
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
 		{ componentName: "Game.Probe", field: "Offset", label: "Offset", managed: true },

@@ -23,6 +23,10 @@ namespace CSEngine.Scripting.Tests
 		public Vector3 Direction = new( 7, 6, 5 );
 		[Expose]
 		public Vector2 InvalidOffset = new( float.NaN, 0 );
+		[Expose, InspectorSlider( 0, 10 )]
+		public int Count = 4;
+		[Expose]
+		public double InvalidNumber = double.PositiveInfinity;
 		public static (Vector2 Offset, Vector3 Direction) SeenVectors;
 		[Expose]
 		public EMode UnsafeMode => throw new InvalidOperationException();
@@ -235,6 +239,8 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( authored ? "{\"X\":-3,\"Y\":4.5,\"Z\":6}" : "{\"X\":7,\"Y\":6,\"Z\":5}",
 				host.ReadInspectorCollection( 1, "Direction" ) );
 			Assert.Null( host.ReadInspectorCollection( 1, "InvalidOffset" ) );
+			Assert.Equal( "4", host.ReadInspectorCollection( 1, "Count" ) );
+			Assert.Null( host.ReadInspectorCollection( 1, "InvalidNumber" ) );
 		}
 
 		[Fact]

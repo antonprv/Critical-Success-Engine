@@ -326,6 +326,9 @@ export function BuildInspectorRows(
 			if (managedType && "Slider" in field && field.Slider) {
 				row.Kind = "number";
 				row.Slider = { ...field.Slider, Type: managedType };
+				if ("Kind" in field && field.Kind === "field") {
+					row.LiveField = { componentName: component.Type, field: field.Declared, label: field.Name, managed: true };
+				}
 			}
 			if (liveField) row.LiveField = liveField;
 			rows.push(row);
