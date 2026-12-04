@@ -324,6 +324,8 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("InspectorPane", "append", (declared) => this.AppendList(String(declared)));
 		this.On("InspectorPane", "moveListUp", (declared) => this.MoveListItem(String(declared), -1));
 		this.On("InspectorPane", "moveListDown", (declared) => this.MoveListItem(String(declared), 1));
+		this.On("InspectorPane", "addDictionaryEntry", (payload) => this.ChangeDictionaryEntryInternal(String(payload), true));
+		this.On("InspectorPane", "removeDictionaryEntry", (payload) => this.ChangeDictionaryEntryInternal(String(payload), false));
 		this.On("InspectorPane", "drop", (declared) => this.DropListItem(String(declared)));
 		this.On("GraphList", "drop", (path) => this.DropScript(String(path)));
 		this.On("GraphList", "reparent", (payload) => {
@@ -1656,6 +1658,15 @@ export class CSEditorForm extends CSProgramForm {
 
 	public MoveListItem(declared: string, direction: -1 | 1): void {
 		this.StatusInternal(this._session.MoveListItem(declared, direction));
+		this.ShowEntityInternal();
+		this.SyncHistoryInternal();
+	}
+
+	private ChangeDictionaryEntryInternal(payload: string, add: boolean): void {
+		const { Declared, Key } = JSON.parse(payload) as { Declared: string; Key: string; };
+		const status = add ? this._session.AddDictionaryEntry(Declared, Key)
+			: this._session.RemoveDictionaryEntry(Declared, Key);
+		this.StatusInternal(status);
 		this.ShowEntityInternal();
 		this.SyncHistoryInternal();
 	}

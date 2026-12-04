@@ -26,7 +26,7 @@ const InspectorPane = defineComponent({
 		mapPreview: { type: String, default: "" },
 		notice: { type: String, default: "" },
 	},
-	emits: ["edit", "add", "remove", "append", "drop", "moveListUp", "moveListDown", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
+	emits: ["edit", "add", "remove", "append", "drop", "moveListUp", "moveListDown", "addDictionaryEntry", "removeDictionaryEntry", "reset", "applyTransform", "transformPresence", "undo", "redo", "updateMapPreview", "captureFirstMapPreview"],
 	setup(props, { emit }) {
 		const app = getCurrentInstance()!.appContext.app;
 		const picker = shallowRef<Component>();
@@ -235,6 +235,21 @@ const InspectorPane = defineComponent({
 						onClick: () => emit("applyTransform", JSON.stringify(transformDraft.value)),
 					}, "Apply"),
 				]);
+				if (row.DictionaryMutable) return h("div", {
+					key: row.Declared, class: "editor-inspector__row",
+				}, [
+					h("span", row.Name),
+					h("form", { class: "editor-inspector__actions", onSubmit: (event: SubmitEvent) => {
+						event.preventDefault();
+						const key = new FormData(event.currentTarget as HTMLFormElement).get("key");
+						if (typeof key === "string") {
+							emit("addDictionaryEntry", JSON.stringify({ Declared: row.Declared, Key: key }));
+						}
+					} }, [
+						h("input", { name: "key", class: "win-textbox", "aria-label": `Key for ${row.Name}`, placeholder: "Key" }),
+						h("button", { type: "submit", class: "editor-inspector__remove" }, "Add key"),
+					]),
+				]);
 				const transform = row.Declared.startsWith("Transform.");
 				return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", shortAxis ? row.Name.split(".").at(-1)?.toUpperCase() : row.Name),
@@ -289,6 +304,12 @@ const InspectorPane = defineComponent({
 					row.Kind === "bool" && row.Drop ? h("button", {
 						type: "button", class: "editor-inspector__remove",
 						onClick: () => emit("drop", row.Declared),
+					}, "Remove") : null,
+					row.DictionaryEntry && row.Editable ? h("button", {
+						type: "button", class: "editor-inspector__remove", "aria-label": `Remove key ${row.Name}`,
+						onClick: () => emit("removeDictionaryEntry", JSON.stringify({
+							Declared: row.Declared.slice(0, row.Declared.lastIndexOf("/")), Key: row.Name,
+						})),
 					}, "Remove") : null,
 					row.ListMovement ? h("span", { class: "editor-inspector__actions" }, [
 						h("button", {

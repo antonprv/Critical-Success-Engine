@@ -180,3 +180,19 @@ it("emits adjacent list movement and disables the boundary direction", async () 
 		expect(pane.emitted("drop")).toEqual([["CProbe.Items/0"]]);
 	} finally { pane.unmount(); }
 });
+
+it("emits dictionary entry add and remove with the dictionary address", async () => {
+	const pane = mount(InspectorPane, { attachTo: root, props: { rows: JSON.stringify([
+		{ Name: "Scores", Declared: "CProbe.Scores", Text: "1", Editable: false,
+			DictionaryScalar: "number", DictionaryMutable: true },
+		{ Name: "old", Declared: "CProbe.Scores/old", Text: "4", Editable: true,
+			DictionaryScalar: "number", DictionaryEntry: true },
+	]) } });
+	try {
+		await pane.get('input[aria-label="Key for Scores"]').setValue("new");
+		await pane.get("form").trigger("submit");
+		await pane.get('button[aria-label="Remove key old"]').trigger("click");
+		expect(pane.emitted("addDictionaryEntry")).toEqual([[JSON.stringify({ Declared: "CProbe.Scores", Key: "new" })]]);
+		expect(pane.emitted("removeDictionaryEntry")).toEqual([[JSON.stringify({ Declared: "CProbe.Scores", Key: "old" })]]);
+	} finally { pane.unmount(); }
+});
