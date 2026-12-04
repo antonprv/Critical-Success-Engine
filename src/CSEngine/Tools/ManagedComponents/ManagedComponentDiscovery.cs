@@ -14,7 +14,11 @@ namespace CSEngine.Tools
 	}
 
 	public sealed record FManagedCollectionShape( string Kind, string ElementType );
-	public sealed record FManagedSliderBounds( double Minimum, double Maximum );
+	public sealed record FManagedSliderBounds( double Minimum, double Maximum )
+	{
+		[JsonIgnore( Condition = JsonIgnoreCondition.WhenWritingNull )]
+		public double? Default { get; init; }
+	}
 
 	public sealed record FManagedComponentMember( string Name, string DeclaringType, string Type, string Kind, bool Writable )
 	{

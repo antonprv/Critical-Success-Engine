@@ -73,13 +73,14 @@ export interface FManagedComponentMember {
 export interface FManagedSliderBounds {
 	Minimum: number;
 	Maximum: number;
+	Default?: number;
 }
 
 export function CopyManagedSliderBounds( value: unknown, type: string ): FManagedSliderBounds | undefined {
 	if ( !value || typeof value !== "object" || Array.isArray( value ) ) {
 		return undefined;
 	}
-	const { Minimum, Maximum } = value as Partial<FManagedSliderBounds>;
+	const { Minimum, Maximum, Default } = value as Partial<FManagedSliderBounds>;
 
 	if ( typeof Minimum !== "number" || typeof Maximum !== "number"
 		|| Minimum >= Maximum || !Number.isFinite( Maximum - Minimum ) ) {
@@ -100,7 +101,15 @@ export function CopyManagedSliderBounds( value: unknown, type: string ): FManage
 	} else if ( type !== "System.Double" ) {
 		return undefined;
 	}
-	return { Minimum, Maximum };
+	if ( Default === undefined ) {
+		return { Minimum, Maximum };
+	}
+	if ( typeof Default !== "number" || !Number.isFinite( Default )
+		|| ( type === "System.Int32" && ( !Number.isInteger( Default ) || Default < -2147483648 || Default > 2147483647 ) )
+		|| ( type === "System.Single" && Math.abs( Default ) > 3.4028234663852886e38 ) ) {
+		return undefined;
+	}
+	return { Minimum, Maximum, Default };
 }
 
 export function ManagedVectorAxes( type: string ): readonly string[] | undefined {

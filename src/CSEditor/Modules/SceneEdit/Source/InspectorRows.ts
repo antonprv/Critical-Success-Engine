@@ -206,7 +206,7 @@ export function BuildInspectorRows(
 					Declared: member.Name,
 					Editable: member.Writable,
 					EnumNames: member.EnumNames,
-					SourceDefault: member.EnumDefault ?? member.CollectionDefault,
+					SourceDefault: member.EnumDefault ?? member.CollectionDefault ?? member.Slider?.Default,
 					SourceCollection: member.CollectionDefault,
 					Collection: member.Collection,
 					ManagedType: member.Type,

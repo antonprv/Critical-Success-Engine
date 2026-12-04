@@ -11,7 +11,7 @@ namespace CSEngine.Tools
 	{
 		internal static FManagedComponentMember[] Read( string root, FManagedComponentDeclaration entry )
 		{
-			if ( !entry.Members.Any( member => member.EnumNames is not null || member.Collection is not null
+			if ( !entry.Members.Any( member => member.EnumNames is not null || member.Collection is not null || member.Slider is not null
 				|| ( member.Exposed && VectorAxesInternal( member.Type ) is not null ) ) ) return entry.Members;
 			var declarations = new List<ClassDeclarationSyntax>();
 			foreach ( var location in entry.SourceLocations )
@@ -38,6 +38,10 @@ namespace CSEngine.Tools
 				{
 					return member with { CollectionDefault = CSManagedCollectionDefaults.Read( collection, initializer ) };
 				}
+				if ( member.Slider is { } slider )
+				{
+					return member with { Slider = slider with { Default = ReadSliderDefaultInternal( initializer, member.Type ) } };
+				}
 				if ( member.Exposed && VectorAxesInternal( member.Type ) is { } axes )
 				{
 					return member with { VectorDefault = ReadVectorInternal( initializer, axes ) };
@@ -54,6 +58,25 @@ namespace CSEngine.Tools
 					? member with { EnumDefault = valueName }
 					: member;
 			} ).ToArray();
+		}
+
+		private static double? ReadSliderDefaultInternal( ExpressionSyntax expression, string type )
+		{
+			bool negative = expression is PrefixUnaryExpressionSyntax prefix && prefix.IsKind( SyntaxKind.UnaryMinusExpression );
+			if ( negative ) expression = ( (PrefixUnaryExpressionSyntax)expression ).Operand;
+			if ( expression is not LiteralExpressionSyntax literal ) return null;
+
+			double value = (type, literal.Token.Value) switch
+			{
+				( "System.Int32", int integer ) => integer,
+				( "System.Single", int integer ) => (float)integer,
+				( "System.Single", float single ) => single,
+				( "System.Double", int integer ) => integer,
+				( "System.Double", float single ) => single,
+				( "System.Double", double number ) => number,
+				_ => double.NaN,
+			};
+			return double.IsFinite( value ) ? negative ? -value : value : null;
 		}
 
 		private static string[]? VectorAxesInternal( string type ) => type switch

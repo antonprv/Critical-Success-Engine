@@ -601,7 +601,10 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		Members: [
 			{ Name: "Speed", DeclaringType: "Game.Probe", Type: "System.Int32",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
-				Slider: { Minimum: 0, Maximum: 10 } },
+				Slider: { Minimum: 0, Maximum: 10, Default: 2 } },
+			{ Name: "DefaultSpeed", DeclaringType: "Game.Probe", Type: "System.Int32",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Slider: { Minimum: 0, Maximum: 10, Default: 0 } },
 			{ Name: "Scores", DeclaringType: "Game.Probe", Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
@@ -634,6 +637,13 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(session.Edit("Game.Probe.Speed", "10")).toContain("set");
 	expect(props().Speed).toBe(10);
 	expect(session.Undo()).toContain("undone");
+	expect(session.Rows().find(row => row.Declared === "Game.Probe.DefaultSpeed"))
+		.toMatchObject({ Kind: "number", Text: "0" });
+	expect(Object.hasOwn(props(), "DefaultSpeed")).toBe(false);
+	expect(session.Edit("Game.Probe.DefaultSpeed", "3")).toContain("set");
+	expect(props().DefaultSpeed).toBe(3);
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "DefaultSpeed")).toBe(false);
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Offset/x")).toMatchObject({
 		Name: "Offset X", Kind: "number", Text: "1",
 	});
@@ -690,6 +700,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(Object.hasOwn(props(), "DefaultScores")).toBe(false);
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
 		{ componentName: "Game.Probe", field: "Speed", label: "Speed", managed: true },
+		{ componentName: "Game.Probe", field: "DefaultSpeed", label: "DefaultSpeed", managed: true },
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
 		{ componentName: "Game.Probe", field: "Offset", label: "Offset", managed: true },

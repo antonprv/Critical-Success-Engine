@@ -54,6 +54,8 @@ namespace CSEngine.Scripting.Tests
 				if ( modify ) Assert.Null( direction );
 				else Assert.Equal( new Dictionary<string, float> { [ "X" ] = 0f, [ "Y" ] = 2f, [ "Z" ] = -3.25f }, direction );
 				Assert.Null( Assert.Single( members, member => member.Name == "ComputedVector" ).VectorDefault );
+				Assert.Equal( modify ? null : -3d, Assert.Single( members, member => member.Name == "SliderValue" ).Slider?.Default );
+				Assert.Null( Assert.Single( members, member => member.Name == "ComputedSlider" ).Slider?.Default );
 				Assert.Null( Assert.Single( members, member => member.Name == "Hidden" ).CollectionDefault );
 			}
 			finally
@@ -121,6 +123,10 @@ namespace CSEngine.Scripting.Tests
 		public System.Numerics.Vector3 Direction = new( 0, 2, -3.25f );
 		[Expose]
 		public System.Numerics.Vector3 ComputedVector = new( 1, 2, MathF.Abs( -3 ) );
+		[Expose, InspectorSlider( -10, 10 )]
+		public int SliderValue = -3;
+		[Expose, InspectorSlider( 0, 10 )]
+		public double ComputedSlider = Math.Abs( -3 );
 		private static List<int> Build() => [ 2 ];
 		public override void Awake() => throw new InvalidOperationException( "Source discovery must not execute methods." );
 	}

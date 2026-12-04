@@ -202,8 +202,10 @@ it( "preserves only matching, exposed managed collection shapes", () => {
 		Object.assign( member, { VectorDefault: { X: 1e100, Y: -2 } } );
 		expect( read ).toThrow( /vector default/i );
 		Reflect.deleteProperty( member, "VectorDefault" );
-		Object.assign( member, { Type: "System.Int32", Slider: { Minimum: 0, Maximum: 10 } } );
-		expect( read() ).toHaveProperty( "Slider", { Minimum: 0, Maximum: 10 } );
+		Object.assign( member, { Type: "System.Int32", Slider: { Minimum: 0, Maximum: 10, Default: -3 } } );
+		expect( read() ).toHaveProperty( "Slider", { Minimum: 0, Maximum: 10, Default: -3 } );
+		Object.assign( member, { Slider: { Minimum: 0, Maximum: 10, Default: 0.5 } } );
+		expect( read ).toThrow( /slider/i );
 		Object.assign( member, { Slider: { Minimum: 0.5, Maximum: 10 } } );
 		expect( read ).toThrow( /slider/i );
 		Reflect.deleteProperty( member, "Slider" );
