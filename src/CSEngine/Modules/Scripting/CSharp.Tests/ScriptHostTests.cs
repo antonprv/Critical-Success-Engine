@@ -18,12 +18,21 @@ namespace CSEngine.Scripting.Tests
 		[Expose]
 		public EMode Mode = EMode.Idle;
 		[Expose]
+		public Vector2 Offset = new( 9, 8 );
+		[Expose]
+		public Vector3 Direction = new( 7, 6, 5 );
+		public static (Vector2 Offset, Vector3 Direction) SeenVectors;
+		[Expose]
 		public EMode UnsafeMode => throw new InvalidOperationException();
 		public EMode HiddenMode = EMode.Running;
 		public string Label { get; set; } = "";
 		public static readonly List<string> Calls = new();
 
-		public override void Awake() => Calls.Add( $"Awake {Entity.Name} {Speed} {Label}" );
+		public override void Awake()
+		{
+			SeenVectors = (Offset, Direction);
+			Calls.Add( $"Awake {Entity.Name} {Speed} {Label}" );
+		}
 
 		public override void Start() => Calls.Add( $"Start {Entity.Name}" );
 
@@ -199,6 +208,26 @@ namespace CSEngine.Scripting.Tests
 			Assert.Null( host.ReadInspectorCollection( 1, "Flags" ) );
 			RunInternal( host, new CSScriptCommandWriter().Destroy( 1 ) );
 			Assert.Null( host.ReadInspectorCollection( 1, "Scores" ) );
+		}
+
+		[Theory]
+		[InlineData( true )]
+		[InlineData( false )]
+		public void BindsExposedVectorAxesBeforeAwake( bool authored )
+		{
+			CSScriptHost host = NewHostInternal();
+			var fields = new Dictionary<string, object?>
+			{
+				[ "Offset" ] = new Dictionary<string, object?> { [ "x" ] = 1.5, [ "y" ] = -2.0 },
+				[ "Direction" ] = new Dictionary<string, object?> { [ "X" ] = -3.0, [ "Y" ] = 4.5, [ "Z" ] = 6.0 },
+			};
+			var result = RunInternal( host, new CSScriptCommandWriter()
+				.Create( 1, 10, "Wheel", nameof( Spinner ), authored ? fields : new Dictionary<string, object?>() )
+				.Lifecycle( 1, Lifecycle.Awake ) );
+			Assert.Empty( result.Errors );
+			Assert.Equal( authored
+				? (new Vector2( 1.5f, -2 ), new Vector3( -3, 4.5f, 6 ))
+				: (new Vector2( 9, 8 ), new Vector3( 7, 6, 5 )), Spinner.SeenVectors );
 		}
 
 		[Fact]
