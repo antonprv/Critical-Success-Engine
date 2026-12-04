@@ -374,8 +374,13 @@ this._clipboard = new CSSceneClipboard(
 		if (declared === "Entity.Name") return this.Rename(text);
 		if (row.Kind === "number") {
 			const value = Number(text);
-			if (!text.trim() || !Number.isFinite(row.ScriptVectorAxis ? value : Math.fround(value))) {
+			if (!text.trim() || !Number.isFinite(row.ScriptVectorAxis || row.Slider?.Type === "System.Double" ? value : Math.fround(value))) {
 				return `${row.Name} needs a finite number.`;
+			}
+			if (row.Slider) {
+				const { Minimum, Maximum, Type } = row.Slider;
+				if (Type === "System.Int32" && !Number.isInteger(value)) return `${row.Name} needs an Int32 value.`;
+				if (value < Minimum || value > Maximum) return `${row.Name} must be between ${Minimum} and ${Maximum}.`;
 			}
 			return this._components.Edit(declared, text, row.Name, false, value);
 		}

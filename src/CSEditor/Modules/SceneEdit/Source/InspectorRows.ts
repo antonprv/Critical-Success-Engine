@@ -5,7 +5,7 @@ import { CopyValue, IsDictionaryKey, FieldsFromCSharp, FieldsFromTypeScript, typ
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
-import type { FManagedComponentMember, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FManagedComponentMember, FManagedSliderBounds, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
@@ -36,6 +36,7 @@ export interface FInspectorRow {
 	DictionaryScalar?: TInspectorListScalar;
 	DictionaryEntry?: true;
 	ManagedInt32?: boolean;
+	Slider?: FManagedSliderBounds & { Type: string };
 	ScriptVectorAxis?: true;
 	DictionaryMutable?: boolean;
 	SourceEmptyDictionary?: true;
@@ -209,6 +210,7 @@ export function BuildInspectorRows(
 					SourceCollection: member.CollectionDefault,
 					Collection: member.Collection,
 					ManagedType: member.Type,
+					Slider: member.Slider,
 					VectorDefault: member.VectorDefault,
 					Kind: member.Kind,
 				} ) ),
@@ -321,6 +323,10 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const row = FieldRow(field.Name, head, field.Editable, value);
+			if (managedType && "Slider" in field && field.Slider) {
+				row.Kind = "number";
+				row.Slider = { ...field.Slider, Type: managedType };
+			}
 			if (liveField) row.LiveField = liveField;
 			rows.push(row);
 		}

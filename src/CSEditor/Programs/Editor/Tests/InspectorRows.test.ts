@@ -589,7 +589,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		version: 1, id: "managed-lists", name: "Managed lists", description: "",
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
 			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: {
-				Scores: {}, Flags: [], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 },
+				Scores: {}, Flags: [], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 }, Speed: 4,
 			} } },
 		] }],
 	});
@@ -599,6 +599,9 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	session.SetTypes([{
 		Name: "Game.Probe", MapKey: "Game.Probe", Language: "csharp", Text: "", bCompilerComponent: true,
 		Members: [
+			{ Name: "Speed", DeclaringType: "Game.Probe", Type: "System.Int32",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
+				Slider: { Minimum: 0, Maximum: 10 } },
 			{ Name: "Scores", DeclaringType: "Game.Probe", Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
@@ -621,6 +624,16 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		],
 	}]);
 	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "Game.Probe.Speed")).toMatchObject({
+		Kind: "number", Text: "4", Slider: { Minimum: 0, Maximum: 10 },
+	});
+	expect(session.Edit("Game.Probe.Speed", "11")).toContain("between");
+	expect(session.Edit("Game.Probe.Speed", "4.5")).toContain("Int32");
+	expect(props().Speed).toBe(4);
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Edit("Game.Probe.Speed", "10")).toContain("set");
+	expect(props().Speed).toBe(10);
+	expect(session.Undo()).toContain("undone");
 	expect(session.Rows().find(row => row.Declared === "Game.Probe.Offset/x")).toMatchObject({
 		Name: "Offset X", Kind: "number", Text: "1",
 	});
@@ -685,7 +698,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	]);
 	expect(session.AddDictionaryEntry("Game.Probe.Scores", "level")).toContain("added");
 	expect(session.Append("Game.Probe.Flags")).toContain("extended");
-	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 } });
+	expect(props()).toEqual({ Scores: { level: 0 }, Flags: [false], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 }, Speed: 4 });
 	for (const text of ["0.5", "2147483648", "-2147483649"]) {
 		expect(session.Edit("Game.Probe.Scores/level", text)).toContain("Int32");
 	}
@@ -698,6 +711,6 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	const reopened = ReadMapSceneSource(saved.Text);
 	if ("Error" in reopened) throw new Error(reopened.Error);
 	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual({
-		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 },
+		Scores: { level: -2147483648 }, Flags: [true], ReadOnly: ["kept"], Offset: { x: 1, Y: 2 }, Speed: 4,
 	});
 });

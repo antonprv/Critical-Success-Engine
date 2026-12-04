@@ -251,6 +251,10 @@ const InspectorPane = defineComponent({
 					]),
 				]);
 				const transform = row.Declared.startsWith("Transform.");
+				const number = Number(row.Text);
+				const slider = row.Slider && row.Text.trim() && number >= row.Slider.Minimum
+					&& number <= row.Slider.Maximum && (row.Slider.Type !== "System.Int32" || Number.isInteger(number))
+					? row.Slider : undefined;
 				return h("label", { key: row.Declared, class: "editor-inspector__row" }, [
 					h("span", shortAxis ? row.Name.split(".").at(-1)?.toUpperCase() : row.Name),
 					row.Editable && row.Kind === "bool"
@@ -266,8 +270,10 @@ const InspectorPane = defineComponent({
 						? h("span", { class: "editor-inspector__actions" }, [
 						h("input", {
 							class: "win-textbox",
-								type: row.Kind === "number" ? "number" : undefined,
-								step: row.Kind === "number" ? "any" : undefined,
+								type: slider ? "range" : row.Kind === "number" ? "number" : undefined,
+								min: slider?.Minimum,
+								max: slider?.Maximum,
+								step: slider?.Type === "System.Int32" ? 1 : row.Kind === "number" ? "any" : undefined,
 								"aria-label": shortAxis ? row.Name : undefined,
 								value: transformDraft.value[row.Declared] ?? row.Text,
 								onInput: transform ? (event: Event) => {
