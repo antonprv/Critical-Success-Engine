@@ -67,6 +67,40 @@ export interface FManagedComponentMember {
 	Collection?: FManagedCollectionShape;
 	CollectionDefault?: FManagedCollectionDefault;
 	VectorDefault?: Record<string, number>;
+	Slider?: FManagedSliderBounds;
+}
+
+export interface FManagedSliderBounds {
+	Minimum: number;
+	Maximum: number;
+}
+
+export function CopyManagedSliderBounds( value: unknown, type: string ): FManagedSliderBounds | undefined {
+	if ( !value || typeof value !== "object" || Array.isArray( value ) ) {
+		return undefined;
+	}
+	const { Minimum, Maximum } = value as Partial<FManagedSliderBounds>;
+
+	if ( typeof Minimum !== "number" || typeof Maximum !== "number"
+		|| Minimum >= Maximum || !Number.isFinite( Maximum - Minimum ) ) {
+		return undefined;
+	}
+	if ( type === "System.Int32" ) {
+		if ( !Number.isInteger( Minimum ) || !Number.isInteger( Maximum )
+			|| Minimum < -2147483648 || Maximum > 2147483647 ) {
+			return undefined;
+		}
+	} else if ( type === "System.Single" ) {
+		const singleMax = Math.fround( 3.4028234663852886e38 );
+
+		if ( Minimum < -singleMax || Maximum > singleMax
+			|| Math.fround( Minimum ) >= Math.fround( Maximum ) ) {
+			return undefined;
+		}
+	} else if ( type !== "System.Double" ) {
+		return undefined;
+	}
+	return { Minimum, Maximum };
 }
 
 export function ManagedVectorAxes( type: string ): readonly string[] | undefined {

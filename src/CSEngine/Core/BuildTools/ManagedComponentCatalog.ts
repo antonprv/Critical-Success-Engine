@@ -14,7 +14,7 @@ import type {
 	FManagedComponentSourceLocation,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 import {
-	CopyManagedCollectionDefault, CopyManagedVectorDefault, IsManagedCollectionShape, IsManagedEnumNames,
+	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault, IsManagedCollectionShape, IsManagedEnumNames,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type FManagedComponentConfiguration = "Debug" | "Release";
@@ -187,6 +187,12 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 		if ( member.VectorDefault !== undefined && vectorDefault === undefined ) {
 			throw new Error( "managed component member vector default is invalid" );
 		}
+		const slider = exposed && enumNames === undefined && collection === undefined
+			? CopyManagedSliderBounds( member.Slider, type ) : undefined;
+
+		if ( member.Slider !== undefined && slider === undefined ) {
+			throw new Error( "managed component member slider is invalid" );
+		}
 		return {
 			Name: name,
 			DeclaringType: declaringType,
@@ -199,6 +205,7 @@ function ReadMembers( value: unknown ): readonly FManagedComponentMember[] {
 			...( enumDefault === undefined ? {} : { EnumDefault: enumDefault } ),
 			...( collectionDefault === undefined ? {} : { CollectionDefault: collectionDefault } ),
 			...( vectorDefault === undefined ? {} : { VectorDefault: vectorDefault } ),
+			...( slider === undefined ? {} : { Slider: slider } ),
 			...( collection === undefined ? {} : { Collection: {
 				Kind: collection.Kind, ElementType: collection.ElementType,
 			} } ),
