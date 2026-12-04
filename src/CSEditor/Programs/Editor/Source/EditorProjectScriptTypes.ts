@@ -32,6 +32,7 @@ export function ProjectScriptTypeBodies(
 			...(entry.bRequiresTransform === false ? { bRequiresTransform: false as const } : {}),
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
+			...(entry.EnumFields ? { EnumFields: entry.EnumFields } : {}),
 			...(entry.RenderOwnership ? { RenderOwnership: entry.RenderOwnership } : {}),
 		};
 	} );

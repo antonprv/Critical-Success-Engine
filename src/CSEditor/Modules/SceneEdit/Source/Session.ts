@@ -372,6 +372,11 @@ this._clipboard = new CSSceneClipboard(
 		if (!row) return "That field is not on this entity.";
 		if (!row.Editable) return `${row.Name} is visible and cannot be edited.`;
 		if (declared === "Entity.Name") return this.Rename(text);
+		if (row.ScriptEnumChoices) {
+			const choice = row.ScriptEnumChoices.find(option => JSON.stringify(option.Value) === text);
+			if (!choice) return "Choose a declared enum value.";
+			return this._components.Edit(declared, text, row.Name, false, choice.Value);
+		}
 		if (row.EnumNames && !row.EnumNames.includes(text)) return "Choose a declared enum value.";
 		if (declared.startsWith("Transform.Position/")) {
 			return this._transforms.EditPosition(row.Name, declared, text);

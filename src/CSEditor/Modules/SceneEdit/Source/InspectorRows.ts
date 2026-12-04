@@ -5,7 +5,7 @@ import { CopyValue, FieldsFromCSharp, FieldsFromTypeScript, type FInspectorJsonV
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
-import type { FManagedComponentMember } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FManagedComponentMember, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
@@ -21,6 +21,7 @@ export interface FInspectorRow {
 	LiveField?: { componentName: string; field: string; label: string; managed?: true; };
 	Choices?: { Value: string; Label: string }[];
 	EnumNames?: readonly string[];
+	ScriptEnumChoices?: FScriptEnumField["Choices"];
 	/** Explicit map Transform presence action on the identity row. */
 	TransformAction?: "add" | "remove";
 	/** Component header rows can be removed from the entity. */
@@ -53,6 +54,7 @@ export interface FInspectorSource {
 	bAuthoredCollisionBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	Members?: readonly FManagedComponentMember[];
+	EnumFields?: readonly FScriptEnumField[];
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
@@ -201,6 +203,21 @@ export function BuildInspectorRows(
 			const head = `${component.Type}.${field.Declared}`;
 			const liveField = language === "ts"
 				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name } : undefined;
+			const enumField = language === "ts"
+				? known?.EnumFields?.find(entry => entry.Name === field.Declared) : undefined;
+			if (enumField) {
+				const selected = Object.hasOwn(component.Props, field.Declared)
+					? component.Props[field.Declared] : enumField.Default;
+				rows.push({
+					Name: field.Name, Declared: head, Editable: field.Editable,
+					Kind: "choice", Text: JSON.stringify(selected) ?? "",
+					...(liveField ? { LiveField: liveField } : {}), ScriptEnumChoices: enumField.Choices,
+					Choices: enumField.Choices.map(option => ({
+						Value: JSON.stringify(option.Value), Label: option.Name,
+					})),
+				});
+				continue;
+			}
 			const value = Object.hasOwn(component.Props, field.Declared)
 				? component.Props[field.Declared]
 				: "SourceDefault" in field ? field.SourceDefault : undefined;

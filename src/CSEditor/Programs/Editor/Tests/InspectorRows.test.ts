@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CSSceneEditorSession } from "../../../Modules/SceneEdit/Source/Session";
 import { PatchMapSceneSource, ReadMapSceneSource } from "../../../Modules/SceneEdit/Source/MapSceneSource";
+import { ProjectScriptTypeBodies } from "../Source/EditorProjectScriptTypes";
 import { TypeBodies } from "../ProjectServe";
 
 it.each([{}, { Mode: "Idle" }])("uses a managed enum default only for an absent authored field (%j)", fields => {
@@ -365,4 +366,35 @@ it("resolves legacy managed class identifiers without rewriting authored maps", 
 	expect(session.Rows()).toContainEqual(expect.objectContaining({ Declared: "TemplateProject.BallWatcher.HudKey", Text: "other" }));
 	expect(PatchMapSceneSource(source, session.Scene.Entities)).toEqual({ Text: source });
 	expect(session.Add("CBallWatcher")).toBe("CBallWatcher added");
+});
+
+it("writes compiler enum values with their original types", () => {
+	const source = JSON.stringify({
+		version: 1, id: "enums", name: "Enums", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: {} },
+		] }],
+	});
+	const scene = ReadMapSceneSource(source);
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes(ProjectScriptTypeBodies([{
+		Name: "CProbe", File: "Probe.ts", Export: "CProbe", Module: "Game",
+		Text: "class CProbe {\n// @Expose\npublic Mode: EMode = EMode.Numeric;\n}",
+		EnumFields: [{ Name: "Mode", Default: 1e30, Choices: [
+			{ Name: "Numeric", Value: 1e30 }, { Name: "String", Value: "1e+30" },
+		] }],
+	}]));
+	const row = () => session.Rows().find(entry => entry.Declared === "CProbe.Mode");
+	expect(row()).toMatchObject({ Kind: "choice", Text: "1e+30" });
+	expect(scene.Entities[0]!.Components[0]!.Props.Mode).toBeUndefined();
+	expect(session.Edit("CProbe.Mode", "99")).toContain("enum");
+	expect(session.Edit("CProbe.Mode", JSON.stringify("1e+30"))).toContain("set to");
+	expect(row()?.Text).toBe(JSON.stringify("1e+30"));
+	expect(session.Edit("CProbe.Mode", "1e+30")).toContain("set to");
+	const saved = PatchMapSceneSource(source, session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props.Mode).toBe(1e30);
 });

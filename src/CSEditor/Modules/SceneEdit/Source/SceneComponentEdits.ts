@@ -20,8 +20,8 @@ export class CSSceneComponentEdits {
 		private readonly _renderSources?: TRenderComponentSources,
 	) {}
 
-	public Edit(declared: string, text: string, label: string, literal = false): string {
-		let value = literal ? text : ParseText(text);
+	public Edit(declared: string, text: string, label: string, literal = false, enumValue?: string | number): string {
+		let value = enumValue ?? (literal ? text : ParseText(text));
 		if (value === undefined) return `${label} needs a number or text.`;
 		const slash = declared.indexOf("/");
 		const head = slash < 0 ? declared : declared.slice(0, slash);
