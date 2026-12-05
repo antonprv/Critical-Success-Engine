@@ -157,4 +157,119 @@ it( "bounds Inspector reads to the hosting editor and one in-flight request", as
 	expect( parent.postMessage ).toHaveBeenCalledWith(
 		{ type: "cse-editor-preview-inspector-result", id: 8, snapshot: { value: 42 } }, origin,
 	);
+	game.CaptureInspectorField.mockClear();
+	const plain = {
+		sceneId: "scene", sourceIndex: 0, localEntityId: "entity",
+		componentName: "Example", field: "count",
+	};
+	const plainEvent = new MessageEvent( "message", {
+		origin, data: {
+			type: "cse-editor-preview-inspector-request", id: 9,
+			request: plain,
+		},
+	} );
+
+	Object.defineProperty( plainEvent, "source", { value: parent } );
+	page.dispatchEvent( plainEvent );
+	await vi.waitFor( () => {
+		expect( game.CaptureInspectorField ).toHaveBeenCalledExactlyOnceWith( plain );
+	} );
+} );
+
+it( "answers an editor drain from the page drain", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const parent = { postMessage: vi.fn() };
+	const page = Object.assign( new EventTarget(), {
+		parent,
+		location: { search: "?cseEditorOrigin=" + origin },
+	} );
+	const pending: Array<( value: boolean ) => void> = [];
+	const game = {
+		PauseFrames: vi.fn(),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+		DrainProjectLogs: vi.fn( () => new Promise<boolean>( resolve => {
+			pending.push( resolve );
+		} ) ),
+	};
+
+	LinkEditorPreview( game, page as unknown as Window );
+	parent.postMessage.mockClear();
+	const send = (
+		data: unknown,
+		sender = origin,
+		source: object = parent,
+	): void => {
+		const event = new MessageEvent( "message", {
+			origin: sender,
+			data,
+		} );
+
+		Object.defineProperty( event, "source", { value: source } );
+		page.dispatchEvent( event );
+	};
+	const result = ( id: number, ok: boolean ): void => {
+		expect( parent.postMessage ).toHaveBeenCalledWith( {
+			type: "cse-editor-preview-drain-result",
+			id,
+			ok,
+		}, origin );
+	};
+
+	send(
+		{ type: "cse-editor-preview-drain-request", id: 4 },
+		origin + "0",
+	);
+	send(
+		{ type: "cse-editor-preview-drain-request", id: 4 },
+		origin,
+		{},
+	);
+	send( { type: "cse-editor-preview-drain-request", id: 1.5 } );
+	send( { type: "cse-editor-preview-drain-request", id: "4" } );
+	expect( game.DrainProjectLogs ).not.toHaveBeenCalled();
+	send( { type: "cse-editor-preview-drain-request", id: 8 } );
+	send( { type: "cse-editor-preview-drain-request", id: 9 } );
+	expect( pending ).toHaveLength( 2 );
+	expect( game.PauseFrames ).not.toHaveBeenCalled();
+	pending[0]?.( true );
+	pending[1]?.( false );
+	await vi.waitFor( () => result( 8, true ) );
+	result( 9, false );
+
+	game.DrainProjectLogs.mockRejectedValueOnce( new Error( "closed" ) );
+	send( { type: "cse-editor-preview-drain-request", id: 6 } );
+	await vi.waitFor( () => result( 6, false ) );
+} );
+
+it( "answers false when the preview has no drain", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const parent = { postMessage: vi.fn() };
+	const page = Object.assign( new EventTarget(), {
+		parent,
+		location: { search: "?cseEditorOrigin=" + origin },
+	} );
+	const game = {
+		PauseFrames: vi.fn(),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+	};
+
+	LinkEditorPreview( game, page as unknown as Window );
+	parent.postMessage.mockClear();
+	const event = new MessageEvent( "message", {
+		origin,
+		data: { type: "cse-editor-preview-drain-request", id: 7 },
+	} );
+
+	Object.defineProperty( event, "source", { value: parent } );
+	page.dispatchEvent( event );
+	await vi.waitFor( () => {
+		expect( parent.postMessage ).toHaveBeenCalledWith( {
+			type: "cse-editor-preview-drain-result",
+			id: 7,
+			ok: false,
+		}, origin );
+	} );
+	expect( game.PauseFrames ).not.toHaveBeenCalled();
 } );
