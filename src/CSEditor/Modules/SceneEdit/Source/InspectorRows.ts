@@ -226,9 +226,10 @@ export function BuildInspectorRows(
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
 			const collection = "Collection" in field ? field.Collection : undefined;
+			const objectMembers = "ObjectMembers" in field ? field.ObjectMembers : undefined;
 			const liveField = language === "ts"
 				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name }
-				: collection && "Kind" in field && field.Kind === "field"
+				: (collection || objectMembers) && "Kind" in field && field.Kind === "field"
 					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
 					: undefined;
 			const enumField = language === "ts"
@@ -311,15 +312,17 @@ export function BuildInspectorRows(
 			}
 			if (value !== null && typeof value === "object") {
 				const displayHint = "DisplayHint" in field ? field.DisplayHint : undefined;
-				if (displayHint && AppendHintedAxes(rows, field.Name, head, value, displayHint)) continue;
+				const first = rows.length;
+				if (displayHint && AppendHintedAxes(rows, field.Name, head, value, displayHint)) {
+					if (liveField) rows[first]!.LiveField = liveField;
+					continue;
+				}
 				const copied = CopyValue(value);
 				if (copied.Problem) {
 					rows.push({ Name: field.Name, Declared: head, Editable: false, Text: copied.Problem.Message });
 					continue;
 				}
-				const first = rows.length;
-				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32,
-					"ObjectMembers" in field ? field.ObjectMembers : undefined);
+				Flatten(rows, field.Name, head, value, editable, listScalar, managedInt32, objectMembers);
 				if (sourceCollection && rows.length > first) rows[first]!.SourceCollection = sourceCollection;
 				if (editable && !authored && listScalar && Array.isArray(value) && !value.length) {
 					rows[first]!.SourceEmptyList = true;
@@ -331,7 +334,7 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const row = FieldRow(field.Name, head, field.Editable, value);
-			if (editable && value == null && "ObjectMembers" in field && field.ObjectMembers) row.CreateObject = true;
+			if (editable && value == null && objectMembers) row.CreateObject = true;
 			if (managedType && "Slider" in field && field.Slider) {
 				row.Kind = "number";
 				row.Slider = { ...field.Slider, Type: managedType };

@@ -768,6 +768,9 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
 		{ componentName: "Game.Probe", field: "Offset", label: "Offset", managed: true },
 		{ componentName: "Game.Probe", field: "Direction", label: "Direction", managed: true },
+		{ componentName: "Game.Probe", field: "MissingSettings", label: "MissingSettings", managed: true },
+		{ componentName: "Game.Probe", field: "NullSettings", label: "NullSettings", managed: true },
+		{ componentName: "Game.Probe", field: "Fallback", label: "Fallback", managed: true },
 		{ componentName: "Game.Probe", field: "Defaults", label: "Defaults", managed: true },
 		{ componentName: "Game.Probe", field: "DefaultScores", label: "DefaultScores", managed: true },
 	]);
