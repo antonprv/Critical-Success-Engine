@@ -17,6 +17,7 @@ beforeEach( () => {
 	buffer().length = 0;
 } );
 afterEach( () => {
+	Logger.ClearMinimumLevels();
 	location.hostname = originalHostname; vi.useRealTimers();
 } );
 
@@ -45,8 +46,8 @@ describe( "Logger", () => {
 	} );
 
 	it(
-		"debug, warning and value logs are skipped in production builds; info "
-			+ "and errors are not",
+		"a production build keeps info, warning and error, and drops debug "
+			+ "and value",
 		() => {
 			const log = SilenceConsole();
 			vi.stubGlobal( "__DEV__", false );
@@ -57,9 +58,38 @@ describe( "Logger", () => {
 			Logger.LogError( "e" );
 
 			expect( log.debug ).not.toHaveBeenCalled();
-			expect( log.warn ).not.toHaveBeenCalled();
+			expect( log.warn ).toHaveBeenCalledTimes( 1 );
 			expect( log.log ).toHaveBeenCalledTimes( 1 );
 			expect( log.error ).toHaveBeenCalledTimes( 1 );
+		},
+	);
+
+	it(
+		"raises the Runtime minimum without changing another category",
+		() => {
+			const log = SilenceConsole();
+			vi.stubGlobal( "__DEV__", false );
+			Logger.SetMinimumLevel( "Physics", ELogType.Error );
+			Logger.LogWarning( "still" );
+			expect( log.warn ).toHaveBeenCalledTimes( 1 );
+			log.warn.mockClear();
+
+			Logger.SetMinimumLevel( "Runtime", ELogType.Error );
+			Logger.LogWarning( "hidden" );
+			Logger.LogInfo( "hidden info" );
+			Logger.LogError( "kept" );
+			expect( log.warn ).not.toHaveBeenCalled();
+			expect( log.log ).not.toHaveBeenCalled();
+			expect( log.error ).toHaveBeenCalledTimes( 1 );
+
+			Logger.SetMinimumLevel( "", ELogType.Debug );
+			Logger.SetMinimumLevel( "Runtime", 9 as ELogType );
+			Logger.LogWarning( "still hidden" );
+			expect( log.warn ).not.toHaveBeenCalled();
+
+			Logger.ClearMinimumLevels();
+			Logger.LogWarning( "back" );
+			expect( log.warn ).toHaveBeenCalledTimes( 1 );
 		},
 	);
 
@@ -160,6 +190,7 @@ describe( "Logger", () => {
 				const fetchMock = vi.fn();
 				vi.stubGlobal( "fetch", fetchMock );
 				location.hostname = "localhost";
+				Logger.LogWarning( "visible" );
 				Logger.LogError( "shipped" );
 				expect( buffer() ).toEqual( [] );
 				Logger.FlushToDisk();

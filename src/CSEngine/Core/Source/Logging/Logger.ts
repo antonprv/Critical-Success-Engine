@@ -10,6 +10,8 @@ export class CSLogger {
 
 	private static readonly _buffer: string[] = [];
 
+	private static _minimumByCategory: { [category: string]: ELogType; } = {};
+
 	// Hosts that may post to the project log (`vite dev` serves it).
 	private static readonly _localHostnames = new Set(
 		["127.0.0.1", "localhost", "[::1]", "::1"],
@@ -25,10 +27,33 @@ export class CSLogger {
 			&& CSLogger._localHostnames.has( self.location.hostname );
 	}
 
-	public static LogDebug( message: string ): void {
-		if ( !__DEV__ ) {
+	/**
+	 * Lowest level kept for one category. A Dev build starts at Debug. A Test
+	 * or Prod build starts at Info, so Warning and Error stay available.
+	 * Another category does not change Runtime. An empty category or a level
+	 * outside `ELogType` is ignored.
+	 */
+	public static SetMinimumLevel( category: string, level: ELogType ): void {
+		if ( !/^[A-Za-z][A-Za-z0-9]{0,63}$/u.test( category ) ) {
 			return;
 		}
+		if (
+			level !== ELogType.Debug
+			&& level !== ELogType.Info
+			&& level !== ELogType.Warning
+			&& level !== ELogType.Error
+		) {
+			return;
+		}
+		CSLogger._minimumByCategory[category] = level;
+	}
+
+	/** Restores the build's own minimum for every category. */
+	public static ClearMinimumLevels(): void {
+		CSLogger._minimumByCategory = {};
+	}
+
+	public static LogDebug( message: string ): void {
 		CSLogger.WriteInternal( ELogType.Debug, message );
 	}
 
@@ -37,9 +62,6 @@ export class CSLogger {
 	}
 
 	public static LogWarning( message: string ): void {
-		if ( !__DEV__ ) {
-			return;
-		}
 		CSLogger.WriteInternal( ELogType.Warning, message );
 	}
 
@@ -70,9 +92,6 @@ export class CSLogger {
 		propertyName: string,
 		value: TValue,
 	): void {
-		if ( !__DEV__ ) {
-			return;
-		}
 		CSLogger.WriteInternal(
 			ELogType.Debug,
 			`Set ${ propertyName } to ${ String( value ) }`,
@@ -157,7 +176,19 @@ export class CSLogger {
 		return cleaned.length > 0 ? cleaned : "?";
 	}
 
+	private static MinimumInternal( category: string ): ELogType {
+		const configured = CSLogger._minimumByCategory[category];
+
+		if ( configured !== undefined ) {
+			return configured;
+		}
+		return __DEV__ ? ELogType.Debug : ELogType.Info;
+	}
+
 	private static WriteInternal( logType: ELogType, message: string ): void {
+		if ( logType < CSLogger.MinimumInternal( "Runtime" ) ) {
+			return;
+		}
 		const formatted = `[${ CSLogger.GetCallSiteInternal() }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `
