@@ -81,6 +81,9 @@ export default defineConfig(({ command }) => ({
 		fs: { allow: [
 			searchForWorkspaceRoot(Here),
 			resolve(Engine, "Modules/Engine/UI/Source/Quasar/Fonts"),
+			// The shell's code workspace imports the designer's editor, which lives outside this workspace.
+			resolve(Engine, "Modules/Editor/UIDesigner"),
+			resolve(Engine, "node_modules/monaco-editor"),
 		] },
 		headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "credentialless" },
 	},

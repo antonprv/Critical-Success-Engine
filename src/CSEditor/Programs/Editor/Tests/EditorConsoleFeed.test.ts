@@ -345,6 +345,10 @@ it("opens the first managed frame when a later engine frame follows it", async (
 			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
 		).toBe(opened));
 		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("20");
+		expect(document.querySelector("[data-code-host]")?.getAttribute("data-code-path")).toBe(opened);
+		expect(document.querySelector("[data-code-host]")?.getAttribute("data-code-line")).toBe("20");
+		expect(document.querySelector("[data-code-host]")?.getAttribute("data-shown")).toBe("true");
+		expect(fetchText.mock.calls.filter(([url]) => String(url).includes("CPlayerStats.cs"))).toHaveLength(2);
 		expect(fetchText.mock.calls.some(([url]) => String(url).includes("ScriptHost.cs"))).toBe(false);
 	} finally {
 		first.unmount();
