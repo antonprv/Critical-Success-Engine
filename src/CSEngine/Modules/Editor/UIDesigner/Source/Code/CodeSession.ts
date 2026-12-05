@@ -56,6 +56,7 @@ export interface FCodeTab {
  */
 export class CSCodeSession {
 	public readonly State = reactive({ Files: [] as string[], Tabs: [] as FCodeTab[], Active: null as string | null });
+	private readonly _saves = new Map<string, Promise<string>>();
 
 	public constructor(private readonly _host: ICodeHost) {}
 
@@ -106,7 +107,19 @@ export class CSCodeSession {
 	public async Save(): Promise<string> {
 		const tab = this.State.Active === null ? undefined : this.Tab(this.State.Active);
 		if (!tab) return "No file is open";
+		const pending = this._saves.get(tab.Path);
+		if (pending) return pending;
 		if (!tab.Changed) return `${tab.Path} has no changes`;
+		const save = this.SaveTabInternal(tab);
+		this._saves.set(tab.Path, save);
+		try {
+			return await save;
+		} finally {
+			this._saves.delete(tab.Path);
+		}
+	}
+
+	private async SaveTabInternal(tab: FCodeTab): Promise<string> {
 		const text = tab.Text;
 		try {
 			await this._host.Write(tab.Path, text, tab.Saved);

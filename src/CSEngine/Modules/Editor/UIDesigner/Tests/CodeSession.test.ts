@@ -59,6 +59,24 @@ describe("CodeSession: the code editor's files and tabs (whatever shows them)", 
 		expect(write).toHaveBeenLastCalledWith("Source/Game.ts", "editor change", "export const Speed = 5;\n");
 	});
 
+	it("coalesces overlapping saves of a tab and keeps newer edits dirty", async () => {
+		const { host, session } = Make();
+		const path = "Source/Game.ts";
+		await session.Open(path);
+		let finish!: () => void;
+		const write = vi.spyOn(host, "Write").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+		session.Edit(path, "first edit");
+		const first = session.Save();
+		const duplicate = session.Save();
+		session.Edit(path, "second edit");
+		finish();
+		await expect(Promise.all([first, duplicate])).resolves.toEqual([`Saved ${path}`, `Saved ${path}`]);
+		expect(write).toHaveBeenCalledOnce();
+		expect(session.Tab(path)).toMatchObject({ Saved: "first edit", Text: "second edit", Changed: true });
+		await session.Save();
+		expect(write).toHaveBeenLastCalledWith(path, "second edit", "first edit");
+	});
+
 	it("closing a tab makes its neighbour active; a changed one is kept unless closing is confirmed", async () => {
 		const { session } = Make();
 		await session.Open("Source/Game.ts");
