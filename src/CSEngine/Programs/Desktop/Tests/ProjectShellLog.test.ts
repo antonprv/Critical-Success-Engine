@@ -2,11 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WriteElectronShell } from "../Source/Main/ProjectElectronShell";
 
 const kept: string[] = [];
@@ -25,6 +25,7 @@ function Boot(
 	directory: string;
 	fail: ( error: Error ) => void;
 	exits: number[];
+	reported: ReturnType<typeof vi.fn>;
 	userData: () => string;
 } {
 	const directory = mkdtempSync( join( tmpdir(), "cse-shell-log-" ) );
@@ -36,6 +37,7 @@ function Boot(
 		["userData", join( directory, "user-data" )],
 	] );
 	const handlers = new Map<string, ( error: Error ) => void>();
+	const reported = vi.fn();
 	const nodeRequire = createRequire( join( directory, "electron-main.cjs" ) );
 	const source = readFileSync( join( directory, "electron-main.cjs" ), "utf8" );
 	const electron = {
@@ -74,6 +76,12 @@ function Boot(
 			+ "\n})(__dirname, require, process)",
 		{
 			__dirname: directory,
+			console: {
+				debug: reported,
+				error: reported,
+				log: reported,
+				warn: reported,
+			},
 			process: {
 				argv: ["electron", join( directory, "electron-main.cjs" ), ...args],
 				env,
@@ -111,6 +119,7 @@ function Boot(
 		directory,
 		fail,
 		exits,
+		reported,
 		userData: () => paths.get( "userData" ) ?? "",
 	};
 }
@@ -174,6 +183,20 @@ describe( "packaged project shell log", () => {
 			.toContain( "uncaught: Error: profile" );
 		expect( existsSync( join( portable, "Logs", "main.log" ) ) ).toBe( false );
 		expect( shell.exits ).toEqual( [1] );
+	} );
+
+	it( "still exits when Logs cannot be created and leaves the console quiet", () => {
+		const portable = mkdtempSync( join( tmpdir(), "cse-shell-blocked-" ) );
+
+		kept.push( portable );
+		writeFileSync( join( portable, "Logs" ), "blocked" );
+		const shell = Boot( true, { PORTABLE_EXECUTABLE_DIR: portable }, [] );
+
+		expect( () => shell.fail( new Error( "blocked" ) ) ).not.toThrow();
+		expect( shell.exits ).toEqual( [1] );
+		expect( readFileSync( join( portable, "Logs" ), "utf8" ) ).toBe( "blocked" );
+		expect( existsSync( join( portable, "Logs", "main.log" ) ) ).toBe( false );
+		expect( shell.reported ).not.toHaveBeenCalled();
 	} );
 
 	it( "a shell without cseLogs and without a profile creates no main.log", () => {
