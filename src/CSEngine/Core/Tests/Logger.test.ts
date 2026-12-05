@@ -17,6 +17,7 @@ beforeEach( () => {
 	buffer().length = 0;
 } );
 afterEach( () => {
+	Logger.InitializeProjectLogSession( "" );
 	Logger.ClearMinimumLevels();
 	location.hostname = originalHostname; vi.useRealTimers();
 } );
@@ -129,6 +130,38 @@ describe( "Logger", () => {
 	} );
 
 	describe( "FlushToDisk", () => {
+		it(
+			"sends a Play credential only as a header on the log intake",
+			() => {
+				SilenceConsole();
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				const token = "a".repeat( 64 );
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ token }`,
+				);
+				Logger.LogInfo( "play record" );
+				Logger.FlushToDisk();
+
+				expect( send )
+					.toHaveBeenCalledWith(
+						"/__cse/logs",
+						expect.objectContaining( {
+							headers: {
+								"Content-Type": "application/json",
+								"X-CSE-Log-Session": token,
+							},
+							body: expect.not.stringContaining( token ),
+						} ),
+					);
+			},
+		);
 		it(
 			"posts everything buffered to the sidecar in one request, then "
 				+ "forgets it",
@@ -251,6 +284,55 @@ describe( "Logger", () => {
 	} );
 
 	describe( "SetupAutoFlush", () => {
+		it(
+			"transfers a Play credential to a browser worker before flushing",
+			() => {
+				vi.useFakeTimers();
+				SilenceConsole();
+				const token = "b".repeat( 64 );
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ token }`,
+				);
+				const postMessage = vi.fn();
+				Logger.ConnectProjectLogWorker( { postMessage } );
+				const message = postMessage.mock.calls[0]![0];
+				Logger.InitializeProjectLogSession( "" );
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", send );
+				const addEventListener = vi.fn();
+				Object.assign( self, { addEventListener } );
+				try {
+					Logger.SetupAutoFlush();
+					const listener = addEventListener.mock.calls.find(
+						( [type] ) => type === "message",
+					)?.[1];
+					const stopImmediatePropagation = vi.fn();
+					listener( { data: message, stopImmediatePropagation } );
+					expect( stopImmediatePropagation ).toHaveBeenCalledOnce();
+					Logger.LogInfo( "worker record" );
+					vi.advanceTimersByTime( 5000 );
+					expect( send )
+						.toHaveBeenCalledWith(
+							"/__cse/logs",
+							expect.objectContaining( {
+								headers: expect.objectContaining(
+									{ "X-CSE-Log-Session": token },
+								),
+							} ),
+						);
+				}
+				finally {
+					delete ( self as {
+						addEventListener?: unknown;
+					} ).addEventListener;
+				}
+			},
+		);
 		it(
 			"flushes on a timer and when the page closes (main thread only)",
 			() => {

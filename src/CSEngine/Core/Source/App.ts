@@ -19,6 +19,7 @@ import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
 
 // Main-thread only - flushes buffered logs to this server's /__cse/logs.
 // and on tab close (no-op off localhost). See Logger.ts.
+CSLogger.InitializeProjectLogSession( location.hash );
 CSLogger.SetupAutoFlush();
 
 const canvas = document.createElement( "canvas" );

@@ -10,6 +10,8 @@ export class CSLogger {
 
 	private static readonly _buffer: string[] = [];
 
+	private static _projectLogSession: string | undefined;
+
 	private static _minimumByCategory: { [category: string]: ELogType; } = {};
 
 	// Hosts that may post to the project log (`vite dev` serves it).
@@ -25,6 +27,30 @@ export class CSLogger {
 	private static get ToSidecar(): boolean {
 		return __DEV__
 			&& CSLogger._localHostnames.has( self.location.hostname );
+	}
+
+	/**
+	 * Reads the credential from the preview fragment, which is local to the
+	 * page.
+	 */
+	public static InitializeProjectLogSession( fragment: string ): void {
+		const token = new URLSearchParams( fragment.slice( 1 ) )
+			.get( "cse-log-session" );
+
+		CSLogger._projectLogSession = CSLogger.ToSidecar
+			&& CSLogger.IsSessionTokenInternal( token ) ? token : undefined;
+	}
+
+	/** Supplies the page's credential before a browser worker's engine init. */
+	public static ConnectProjectLogWorker(
+		worker: Pick<Worker, "postMessage">,
+	): void {
+		if ( CSLogger._projectLogSession !== undefined ) {
+			worker.postMessage( {
+				type: "cse-project-log-session",
+				token: CSLogger._projectLogSession,
+			} );
+		}
 	}
 
 	/**
@@ -111,7 +137,12 @@ export class CSLogger {
 
 		void fetch( CSLogger._projectLogUrl, {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				...( CSLogger._projectLogSession === undefined ? {} : {
+					"X-CSE-Log-Session": CSLogger._projectLogSession,
+				} ),
+			},
 			body: CSLogger.ProjectLogBodyInternal( snapshot ),
 		} )
 			.then( ( response ) => {
@@ -133,6 +164,12 @@ export class CSLogger {
 	 * realm that logs (each has its own buffer).
 	 */
 	public static SetupAutoFlush( intervalMs = 5000 ): void {
+		if ( CSLogger.ToSidecar && typeof document === "undefined" ) {
+			self.addEventListener?.(
+				"message",
+				CSLogger.ReceiveSessionInternal,
+			);
+		}
 		setInterval( () => CSLogger.FlushToDisk(), intervalMs );
 		// the main thread only
 		WorkerScope()
@@ -140,6 +177,23 @@ export class CSLogger {
 	}
 
 	// #region Private API
+
+	private static IsSessionTokenInternal( token: unknown ): token is string {
+		return typeof token === "string" && /^[a-f0-9]{64}$/u.test( token );
+	}
+
+	private static ReceiveSessionInternal(
+		event: MessageEvent<unknown>,
+	): void {
+		const message = event.data as { type?: unknown; token?: unknown; }
+			| null;
+
+		if ( message?.type === "cse-project-log-session"
+			&& CSLogger.IsSessionTokenInternal( message.token ) ) {
+			CSLogger._projectLogSession ??= message.token;
+			event.stopImmediatePropagation();
+		}
+	}
 
 	private static ProjectLogBodyInternal( lines: readonly string[] ): string {
 		return JSON.stringify( {

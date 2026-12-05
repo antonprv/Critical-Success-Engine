@@ -5,6 +5,7 @@ import { Part as AudioPagePart } from "virtual:cse/part/AudioPage";
 import { Part as PhysicsPagePart } from "virtual:cse/part/PhysicsPage";
 import { DesktopPhysics } from "./DesktopPhysics";
 import { CSFramePause } from "./FramePause";
+import { CSLogger } from "../../Logging/Logger";
 import { Graphics, MapAssets } from "virtual:cse/project";
 import { Part as SdfWorkerPart } from "virtual:cse/part/SdfWorker";
 import type { CSAudioPlayer } from "../../Audio/AudioPlayer";
@@ -301,6 +302,7 @@ export class CSGameWorkers {
 		physicsPort: MessagePort | undefined,
 		applyPhysicsPoses: boolean,
 	): void {
+		CSLogger.ConnectProjectLogWorker( worker );
 		const offscreenCanvas = canvas.transferControlToOffscreen();
 		const desktop = (
 			window as Window & { cseDesktop?: object; }
@@ -360,6 +362,9 @@ export class CSGameWorkers {
 		sdfPort: MessagePort | undefined,
 		renderPort: MessagePort | undefined,
 	): void {
+		if ( !this._physicsRemote ) {
+			CSLogger.ConnectProjectLogWorker( worker );
+		}
 		const message: FMainToPhysicsMessage = {
 			type: EPhysicsMsg.Init,
 			...renderPort
@@ -387,6 +392,7 @@ export class CSGameWorkers {
 		uiPort: MessagePort,
 		sdfPort: MessagePort | undefined,
 	): void {
+		CSLogger.ConnectProjectLogWorker( this.GameLogicWorker );
 		// the game's files (data assets) sit next to the page
 		const baseUrl = new URL( ".", document.baseURI ).href;
 		const message: FMainToGameLogicMessage = {
@@ -418,6 +424,7 @@ export class CSGameWorkers {
 		worker: Worker,
 		gameLogicPort: MessagePort,
 	): void {
+		CSLogger.ConnectProjectLogWorker( worker );
 		const message: FMainToAudioMessage = {
 			type: EAudioMsg.Init,
 			gameLogicPort,
@@ -426,6 +433,7 @@ export class CSGameWorkers {
 	}
 
 	private InitUiInternal( gameLogicPort: MessagePort ): void {
+		CSLogger.ConnectProjectLogWorker( this.UiWorker );
 		const message: FMainToUiMessage = { type: EUiMsg.Init, gameLogicPort };
 		this.UiWorker.postMessage( message, [gameLogicPort] );
 	}
@@ -436,6 +444,7 @@ export class CSGameWorkers {
 		renderPort: MessagePort,
 		physicsPort: MessagePort,
 	): void {
+		CSLogger.ConnectProjectLogWorker( worker );
 		const message: FMainToSdfMessage = {
 			type: ESdfMsg.Init,
 			gameLogicPort,
