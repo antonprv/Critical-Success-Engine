@@ -301,3 +301,37 @@ it("opens the C# file from a managed stack frame written as File.cs:line N", asy
 		vi.unstubAllGlobals();
 	}
 });
+
+it("keeps a managed exception stack in the console after Stop", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [Record(1, "Error", "Runtime", message)],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const box = document.querySelector<HTMLTextAreaElement>(
+			"[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]",
+		);
+		expect(box).not.toBeNull();
+		expect(box!.value).toContain("InvalidOperationException: broken");
+		expect(box!.value).toContain("Faulty.Update()");
+		expect(box!.value).toContain("Player.cs:line 14");
+		first.form.Stop();
+		await flushPromises();
+		expect(box!.value).toContain("InvalidOperationException: broken");
+		expect(box!.value).toContain("Faulty.Update()");
+		expect(box!.value).toContain("Player.cs:line 14");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
