@@ -19,6 +19,7 @@ import {
 	LinkEditorPreview, ReadEditorPreviewOrigin,
 } from "./Workers/OrchestratorUtils/EditorPreview";
 import { EditorPlayPreviewEvent } from "./Workers/Protocol/EditorPreviewProtocol";
+import { LinkManagedCompilerPreview } from "./Workers/OrchestratorUtils/ManagedCompilerPreview";
 
 if ( import.meta.hot && ReadEditorPreviewOrigin( window ) ) {
 	import.meta.hot.send( EditorPlayPreviewEvent, {} );
@@ -98,6 +99,12 @@ async function Boot(): Promise<void> {
 		__CSE_CONSOLE__,
 	);
 	LinkEditorPreview( orchestrator );
+	const editorOrigin = ReadEditorPreviewOrigin( window );
+	const playToken = new URLSearchParams( location.hash.slice( 1 ) ).get( "cse-log-session" );
+
+	if ( import.meta.hot && editorOrigin && playToken && /^[a-f0-9]{64}$/u.test( playToken ) ) {
+		LinkManagedCompilerPreview( orchestrator, import.meta.hot, window, editorOrigin, playToken );
+	}
 	const desktop = ( window as Window & {
 		cseDesktop?: { OnExitRequested?: ( shutdown: () => Promise<void> ) => void; };
 	} ).cseDesktop;

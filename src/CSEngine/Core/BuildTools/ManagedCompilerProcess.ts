@@ -29,7 +29,7 @@ export class CSManagedCompilerProcess {
 
 	private _stopped = false;
 
-	private _exchange?: FExchange;
+	private _exchange: FExchange | undefined;
 
 	private _timer?: ReturnType<typeof setTimeout>;
 
@@ -37,7 +37,7 @@ export class CSManagedCompilerProcess {
 
 	private _chunks: Buffer[] = [];
 
-	private _prepared?: number;
+	private _prepared: number | undefined;
 
 	public static Start(
 		toolDll: string,

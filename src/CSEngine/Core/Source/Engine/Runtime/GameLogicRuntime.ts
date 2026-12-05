@@ -340,7 +340,7 @@ export class CSGameLogicRuntime {
 	public HandleMainMessage( message: FMainToGameLogicMessage ): void {
 		DispatchMainMessage(
 			message, ( event ) => this.HandleInput( event ),
-			this._framePause, this._scenes,
+			this._framePause, this._scenes, this._scripts, this._scenes.IsLoading,
 		);
 	}
 

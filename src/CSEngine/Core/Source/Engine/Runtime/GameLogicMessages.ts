@@ -8,12 +8,15 @@ import type { CSChannelHub } from "../Core/Channels";
 import type { CSSceneManager } from "../Scenes/SceneManager";
 import type { CSInputService } from "../Services/InputService";
 import type { CSGameFramePause } from "./GameFramePause";
+import { ApplyManagedGameDelta, ManagedHotReloadIdentity } from "./ManagedGameHotReload";
 
 export function DispatchMainMessage(
 	message: FMainToGameLogicMessage, input: ( event: FInputEvent ) => void,
 	pause: Pick<CSGameFramePause, "SetPaused" | "AwaitPhysics">,
 	scenes: Pick<CSSceneManager,
 		"CaptureAuthoredPoses" | "CaptureInspectorField" | "ApplyMethodBody">,
+	scripts: object | null = null,
+	sceneLoading = false,
 ): void {
 	if ( message.type === EGameLogicMsg.Input ) {
 		input( message.event );
@@ -40,6 +43,17 @@ export function DispatchMainMessage(
 				message.componentName, message.methodName, message.body,
 			) );
 		} finally {
+			message.reply.close();
+		}
+	}
+	else if ( message.type === EGameLogicMsg.ManagedHotReloadIdentity
+		|| message.type === EGameLogicMsg.ApplyManagedHotReload ) {
+		try {
+			message.reply.postMessage( message.type === EGameLogicMsg.ManagedHotReloadIdentity
+				? ManagedHotReloadIdentity( scripts )
+				: ApplyManagedGameDelta( scripts, message.delta, sceneLoading ) );
+		}
+		finally {
 			message.reply.close();
 		}
 	}

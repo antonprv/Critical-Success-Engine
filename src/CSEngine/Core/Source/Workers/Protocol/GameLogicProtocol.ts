@@ -15,6 +15,15 @@ export interface FInspectorFieldRequest {
 	field: string;
 }
 
+export interface FManagedHotReloadDelta {
+	ModuleVersionId: string;
+	Metadata: string;
+	Il: string;
+	Pdb: string;
+}
+
+export type FManagedHotReloadResult = "applied" | "deferred" | "failed";
+
 export type FInputEvent =
 	| { kind: InputEvt.KeyDown; code: string; }
 	| { kind: InputEvt.KeyUp; code: string; }
@@ -66,6 +75,8 @@ export type FMainToGameLogicMessage =
 	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string; }
 	| { type: EGameLogicMsg.CaptureInspectorField; reply: MessagePort; request: FInspectorFieldRequest; }
 	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; }
+	| { type: EGameLogicMsg.ManagedHotReloadIdentity; reply: MessagePort; }
+	| { type: EGameLogicMsg.ApplyManagedHotReload; reply: MessagePort; delta: FManagedHotReloadDelta; }
 	| {
 		type: EGameLogicMsg.ApplyMethodBody;
 		reply: MessagePort;

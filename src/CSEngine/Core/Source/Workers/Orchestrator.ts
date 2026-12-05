@@ -10,6 +10,7 @@ import { CSGameWorkers } from "./OrchestratorUtils/GameWorkers";
 import { CSUiBridge } from "./OrchestratorUtils/UiBridge";
 import { EGameLogicMsg } from "./Common/CommonEnums";
 import type { FInspectorFieldRequest, FMainToGameLogicMessage } from "./Protocol/GameLogicProtocol";
+import type { FManagedHotReloadDelta, FManagedHotReloadResult } from "./Protocol/GameLogicProtocol";
 import type { FInspectorSnapshotValue } from "./Protocol/InspectorSnapshot";
 
 /**
@@ -95,6 +96,18 @@ export class CSGameOrchestrator {
 		return this.RequestGameLogicSnapshot( reply => ( {
 			type: EGameLogicMsg.ApplyMethodBody,
 			reply, componentName, methodName, body,
+		} ) );
+	}
+
+	public ManagedHotReloadIdentity(): Promise<string | null> {
+		return this.RequestGameLogicSnapshot( reply => ( {
+			type: EGameLogicMsg.ManagedHotReloadIdentity, reply,
+		} ) );
+	}
+
+	public ApplyManagedHotReload( delta: FManagedHotReloadDelta ): Promise<FManagedHotReloadResult | null> {
+		return this.RequestGameLogicSnapshot( reply => ( {
+			type: EGameLogicMsg.ApplyManagedHotReload, reply, delta,
 		} ) );
 	}
 

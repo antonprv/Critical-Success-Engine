@@ -6,3 +6,5 @@ export const EditorPlayPreviewEvent = "cse:editor-play-preview";
 export const EditorManagedCompilerRequest =
 	"cse:editor-managed-compiler-request";
 export const EditorManagedCompilerReply = "cse:editor-managed-compiler-reply";
+export const EditorManagedMethodSave = "cse-managed-method-save";
+export const EditorManagedMethodResult = "cse-managed-method-result";

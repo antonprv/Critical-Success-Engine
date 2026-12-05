@@ -225,6 +225,8 @@ export const enum EGameLogicMsg {
 	PrepareForExit,
 	CaptureInspectorField,
 	ApplyMethodBody,
+	ManagedHotReloadIdentity,
+	ApplyManagedHotReload,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */
