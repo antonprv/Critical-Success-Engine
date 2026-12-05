@@ -2,6 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { get } from "node:http";
 import { resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -36,6 +37,8 @@ interface FDevServerSlot {
 	EditorLease: number;
 	Owners: Set<TDevServerOwner>;
 	Cancelled: boolean;
+	LogKey?: string;
+	LogSessions: Map<number | "external", Promise<string>>;
 }
 
 function ProjectKey(file: string): string {
@@ -59,7 +62,7 @@ export class CSProjectDevServers {
 		for (const [key, slot] of this._dev) this.StopInternal(key, slot);
 	}
 
-	public async Start(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }, owner: TDevServerOwner = "external"): Promise<string> {
+	public async Start(file: string, cwd = this._options.CoreDirectory, command = ["exec", "vite"], env: Record<string, string> = { CSE_PROJECT: file }, owner: TDevServerOwner = "external", gateLogs = false): Promise<string> {
 		if (this._disposed) throw new Error("The project runner is closed");
 		const key = ProjectKey(file);
 		const running = this._dev.get(key);
@@ -71,6 +74,8 @@ export class CSProjectDevServers {
 		const slot: FDevServerSlot = {
 			Process: null, Owners: new Set([owner]), Cancelled: false,
 			Url: null, Generation: ++this._generation, EditorLease: 0,
+			...(gateLogs ? { LogKey: randomBytes(32).toString("hex") } : {}),
+			LogSessions: new Map(),
 			Ready: Promise.resolve().then(() => this.LaunchDevInternal(key, slot, cwd, command, env)),
 		};
 		this._dev.set(key, slot);
@@ -87,7 +92,80 @@ export class CSProjectDevServers {
 		if (!slot) return;
 		if (owner === "editor") slot.EditorLease++;
 		slot.Owners.delete(owner);
-		if (slot.Owners.size === 0) this.StopInternal(key, slot);
+		if (slot.Owners.size === 0) {
+			this.StopInternal(key, slot);
+		} else if (owner === "editor") {
+			for (const id of slot.LogSessions.keys()) {
+				if (id !== "external") this.RevokeDetachedInternal(slot, id);
+			}
+		}
+	}
+
+	public async BeginLogSession(file: string, owner: number | "external"): Promise<string> {
+		const key = ProjectKey(file);
+		const slot = this._dev.get(key);
+		if (!slot?.Url || !slot.Owners.has(owner === "external" ? "external" : "editor")) {
+			throw new Error("This window has no ready game server.");
+		}
+		if (!slot.LogKey) return slot.Url;
+		let ticket = slot.LogSessions.get(owner);
+		if (!ticket) {
+			ticket = this.RequestLogTicketInternal(slot.Url, slot.LogKey);
+			slot.LogSessions.set(owner, ticket);
+		}
+		try {
+			const token = await ticket;
+			if (this._dev.get(key) !== slot || slot.LogSessions.get(owner) !== ticket) {
+				throw new Error("The game log session was closed.");
+			}
+			const url = new URL(slot.Url);
+			url.hash = `cse-log-session=${token}`;
+			return url.href;
+		} catch (error) {
+			if (slot.LogSessions.get(owner) === ticket) slot.LogSessions.delete(owner);
+			throw error;
+		}
+	}
+
+	public EndLogSession(file: string, owner: number): Promise<void> {
+		const slot = this._dev.get(ProjectKey(file));
+		return slot ? this.RevokeLogTicketInternal(slot, owner) : Promise.resolve();
+	}
+
+	public CloseLogWindow(owner: number): void {
+		for (const slot of this._dev.values()) this.RevokeDetachedInternal(slot, owner);
+	}
+
+	private async RequestLogTicketInternal(url: string, key: string): Promise<string> {
+		const response = await fetch(new URL("/__cse/log-sessions", url), {
+			method: "POST", headers: { Authorization: `Bearer ${key}` },
+			redirect: "error", signal: AbortSignal.timeout(2000),
+		});
+		if (response.status !== 201) throw new Error("Could not open the game log session.");
+		const ticket = await response.json() as { token?: unknown } | null;
+		if (typeof ticket?.token !== "string" || !/^[a-f0-9]{64}$/u.test(ticket.token)) {
+			throw new Error("Invalid game log session response.");
+		}
+		return ticket.token;
+	}
+
+	private RevokeDetachedInternal(slot: FDevServerSlot, owner: number): void {
+		void this.RevokeLogTicketInternal(slot, owner).catch(() => {
+			console.warn("Could not close the game log session.");
+		});
+	}
+
+	private async RevokeLogTicketInternal(slot: FDevServerSlot, owner: number): Promise<void> {
+		const ticket = slot.LogSessions.get(owner);
+		if (!ticket || !slot.Url || !slot.LogKey) return;
+		slot.LogSessions.delete(owner);
+		const token = await ticket.catch(() => null);
+		if (!token || slot.Cancelled || slot.Process?.exitCode !== null) return;
+		const response = await fetch(new URL("/__cse/log-sessions", slot.Url), {
+			method: "DELETE", headers: { Authorization: `Bearer ${slot.LogKey}`, "X-CSE-Log-Session": token },
+			redirect: "error", signal: AbortSignal.timeout(2000),
+		});
+		if (response.status !== 204) throw new Error("Could not close the game log session.");
 	}
 
 	/** Read-only; a status request never acquires an editor lease or starts a process. */
@@ -133,6 +211,7 @@ export class CSProjectDevServers {
 
 	private StopInternal(key: string, slot: FDevServerSlot): void {
 		slot.Cancelled = true;
+		slot.LogSessions.clear();
 		// Both synchronous callers own the current entry.
 		this._dev.delete(key);
 		if (slot.Process && slot.Process.exitCode === null) StopDevProcess(slot.Process);
@@ -150,7 +229,7 @@ export class CSProjectDevServers {
 		const url = `http://127.0.0.1:${port}/`;
 		// The editor can already be using this install. Starting a server must not replace its dependencies.
 		const child = this._spawn(Pnpm, [...command, "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--logLevel", "info"], {
-			cwd, env: { ...process.env, ...env, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
+			cwd, env: { ...process.env, ...env, CSE_DESKTOP_LOG_KEY: slot.LogKey, PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "warn" },
 			stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32", detached: process.platform !== "win32",
 		});
 		slot.Process = child;

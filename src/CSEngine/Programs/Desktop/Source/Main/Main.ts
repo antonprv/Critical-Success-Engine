@@ -152,6 +152,7 @@ export function StartDesktop(): void {
 	// Running and building projects: the Core (the engine's Vite project) builds whichever .cseproject it is told to.
 	const runner = new CSProjectRunner({
 		CoreDirectory: process.env["CSE_CORE_DIR"] ?? CoreDirectory(Engine),
+		RuntimeLogSessions: true,
 		Open: (url) => shell.openExternal(url),
 	});
 	// Solution Explorer's files (S6-20): deletes go to the recycle bin.

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectDevServers } from "../Source/Main/ProjectDevServers";
+import { CSProjectLogSessions, ProjectLogSessionsRoute } from "../../../Core/BuildTools/ProjectLogSessions.ts";
 import { BuildDirectory, DesktopPlatformOf, IsProgram, Pnpm, ProjectRunner, ServeDirectory, SiteDirectory, WriteElectronShell } from "../Source/Main/ProjectRunner";
 
 let sandbox = "";
@@ -298,6 +299,84 @@ describe( "ProjectRunner: running", () => {
 		} finally { runner.Dispose(); }
 	} );
 
+	it( "prewarms a gated game server without issuing a log session", async () => {
+		const { Spawn, calls } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
+		const runner = new ProjectRunner( {
+			CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5,
+			RuntimeLogSessions: true,
+		} );
+		const file = Project();
+		writeFileSync( file, '{"Name":"Moon"}' );
+		try {
+			const url = await runner.PrepareGamePreview( file );
+
+			expect( new URL( url ).hash ).toBe( "" );
+			expect( calls[0]?.options.env?.["CSE_DESKTOP_LOG_KEY"] )
+				.toMatch( /^[a-f0-9]{64}$/u );
+		}
+		finally { runner.Dispose(); }
+	} );
+
+	it( "revokes one editor's ticket without revoking another window or Dev Run", async () => {
+		let sessions!: CSProjectLogSessions;
+		let deferIssue = false;
+		let finishIssue: (() => void) | undefined;
+		const { Spawn, calls } = Spawner( ( call, child ) => {
+			sessions = new CSProjectLogSessions( call.options.env!["CSE_DESKTOP_LOG_KEY"]! );
+			const server = createServer( ( request, response ) => {
+				if ( request.url === ProjectLogSessionsRoute ) {
+					if ( deferIssue && request.method === "POST" ) {
+						finishIssue = () => sessions.Handle( request, response );
+					} else sessions.Handle( request, response );
+				}
+				else response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const open = vi.fn<(url: string) => void>();
+		const runner = new ProjectRunner( {
+			CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5,
+			RuntimeLogSessions: true,
+		} );
+		const file = Project();
+		const token = ( url: string ) => new URLSearchParams( new URL( url ).hash.slice( 1 ) ).get( "cse-log-session" )!;
+		writeFileSync( file, '{"Name":"Moon"}' );
+		try {
+			await runner.Run( file, "dev" );
+			const external = token( open.mock.calls[0]![0] );
+			const endpoint = await runner.PrepareGamePreview( file );
+			const first = token( await runner.BeginGamePreviewLog( file, 1 ) );
+			const second = token( await runner.BeginGamePreviewLog( file, 2 ) );
+
+			expect( new Set( [external, first, second] ).size ).toBe( 3 );
+			expect( endpoint ).not.toContain( "#" );
+			await runner.EndGamePreviewLog( file, 1 );
+			expect( sessions.Session( first ) ).toBeNull();
+			expect( sessions.Session( second ) ).not.toBeNull();
+			const replay = token( await runner.BeginGamePreviewLog( file, 1 ) );
+
+			expect( replay ).not.toBe( first );
+			runner.CloseGamePreviewLogWindow( 1 );
+			await vi.waitFor( () => expect( sessions.Session( replay ) ).toBeNull() );
+			deferIssue = true;
+			const pending = expect( runner.BeginGamePreviewLog( file, 3 ) )
+				.rejects.toThrow( "The game log session was closed." );
+
+			await vi.waitFor( () => expect( finishIssue ).toBeTypeOf( "function" ) );
+			const stopped = runner.EndGamePreviewLog( file, 3 );
+
+			finishIssue!();
+			await Promise.all( [pending, stopped] );
+			runner.ReleaseGamePreview( file );
+			await vi.waitFor( () => expect( sessions.Session( second ) ).toBeNull() );
+			expect( sessions.Session( external ) ).not.toBeNull();
+			expect( calls ).toHaveLength( 1 );
+		}
+		finally { runner.Dispose(); }
+	} );
+
 	it( "keeps a shared external Dev Run alive after closing the editor", async () => {
 		const open = vi.fn();
 		const { Spawn, calls, children } = Spawner( ( call, child ) => ServeOnPort( call.args, child ) );
@@ -454,8 +533,8 @@ describe( "ProjectRunner: running", () => {
 			runner.Dispose();
 			ready( "http://127.0.0.1:5179" );
 			await expect( pending ).rejects.toThrow( "The project runner is closed" );
-			if ( mode === "dev" ) expect( start ).toHaveBeenCalledWith( file );
-			else expect( start ).toHaveBeenCalledWith( file, undefined, undefined, undefined, "editor" );
+			expect( start ).toHaveBeenCalledWith( file, undefined, undefined, undefined,
+				mode === "dev" ? "external" : "editor", undefined );
 			expect( open ).not.toHaveBeenCalled();
 		} finally {
 			runner.Dispose();

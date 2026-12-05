@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld("cse", {
 		RunModes: (file: string) => Call(ProjectChannels.RunModes, file),
 		Run: (file: string, mode: string) => Call(ProjectChannels.Run, file, mode),
 		PrepareGamePreview: (file: string) => Call<string>(ProjectChannels.PrepareGamePreview, file),
+		BeginGamePreviewLog: (file: string) => Call<string>(ProjectChannels.BeginGamePreviewLog, file),
+		EndGamePreviewLog: (file: string) => Call<void>(ProjectChannels.EndGamePreviewLog, file),
 		ReadGameCompileStatus: (file: string) => Call<FGameCompileSnapshot | null>(ProjectChannels.ReadGameCompileStatus, file),
 		ReadGameScriptCatalog: (file: string) => Call<FGameScriptCatalogSnapshot | null>(ProjectChannels.ReadGameScriptCatalog, file),
 		ReadGameModuleReadiness: (file: string) => Call<FGameModuleReadinessSnapshot | null>(ProjectChannels.ReadGameModuleReadiness, file),

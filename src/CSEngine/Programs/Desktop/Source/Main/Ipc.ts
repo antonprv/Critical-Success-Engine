@@ -1,7 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import type { IpcMain, IpcMainInvokeEvent, WebContents } from "electron";
 import type { FProjectTheme } from "../../../../Core/Source/Engine/Projects/ProjectDescriptor.ts";
 import type { CSDesignerService, FDocumentToSave } from "./DesignerService";
 import type { CSProjectsService } from "./ProjectsService";
@@ -34,6 +34,8 @@ export const ProjectChannels = {
 	RunModes: "projects:run-modes",
 	Run: "projects:run",
 	PrepareGamePreview: "projects:prepare-game-preview",
+	BeginGamePreviewLog: "projects:begin-game-preview-log",
+	EndGamePreviewLog: "projects:end-game-preview-log",
 	ReadGameCompileStatus: "projects:read-game-compile-status",
 	ReadGameScriptCatalog: "projects:read-game-script-catalog",
 	ReadGameModuleReadiness: "projects:read-game-module-readiness",
@@ -118,6 +120,24 @@ export function RegisterProjectIpc(
 			throw new Error("Not the project's editor.");
 		}
 		return Runner().PrepareGamePreview(file);
+	}));
+	const logWindows = new WeakSet<WebContents>();
+	ipc.handle(ProjectChannels.BeginGamePreviewLog, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		const window = event.sender;
+		const id = window.id;
+		if (!logWindows.has(window)) {
+			logWindows.add(window);
+			const revoke = () => runner?.CloseGamePreviewLogWindow(id);
+			window.once("destroyed", revoke);
+			window.on("render-process-gone", revoke);
+			window.on("did-navigate", revoke);
+		}
+		return Runner().BeginGamePreviewLog(file, id);
+	}));
+	ipc.handle(ProjectChannels.EndGamePreviewLog, (event, file: string) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		return Runner().EndGamePreviewLog(file, event.sender.id);
 	}));
 	ipc.handle(ProjectChannels.ReadGameCompileStatus, (event, file: string) => Answer(() => {
 		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");

@@ -14,6 +14,7 @@ export interface FProjectLogRecord {
 	Category: string;
 	Message: string;
 	Project: string;
+	Session?: string;
 }
 
 export interface FGameProjectLogSnapshot {
@@ -41,7 +42,8 @@ export async function ReadProjectLogs(url: string, after = 0): Promise<readonly 
 		if (!item || typeof item !== "object" || Array.isArray(item)) Invalid();
 		const record = item as Record<string, unknown>;
 		const keys = Object.keys(record);
-		if (keys.length !== Fields.length || Fields.some((key) => !Object.hasOwn(record, key))) Invalid();
+		const hasSession = Object.hasOwn(record, "Session");
+		if (keys.length !== Fields.length + Number(hasSession) || Fields.some((key) => !Object.hasOwn(record, key))) Invalid();
 		const sequence = record["Sequence"];
 		if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence <= previous) Invalid();
 		const severity = record["Severity"];
@@ -54,6 +56,7 @@ export async function ReadProjectLogs(url: string, after = 0): Promise<readonly 
 			Category: RequiredText(record["Category"], 64),
 			Message: RequiredText(record["Message"], 1024),
 			Project: RequiredText(record["Project"], 1024),
+			...(hasSession ? { Session: RequiredText(record["Session"], 36) } : {}),
 		});
 	}
 	return records;

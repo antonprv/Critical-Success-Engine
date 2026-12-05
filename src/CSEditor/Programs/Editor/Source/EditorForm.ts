@@ -501,6 +501,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	public override OnDisposed(): void {
+		this._projectPreview.StopLogging();
 		this._previewPreparationAbort?.abort();
 		this._previewPreparationAbort = undefined;
 		this._moduleReadiness.SetProject();
@@ -677,6 +678,8 @@ export class CSEditorForm extends CSProgramForm {
 		const host = (window as Window & {
 			cse?: { projects?: {
 				PrepareGamePreview?: unknown;
+				BeginGamePreviewLog?: (file: string) => Promise<string>;
+				EndGamePreviewLog?: (file: string) => Promise<void>;
 				ReadGameModuleReadiness?: unknown;
 				RetryGameModulePreparation?: unknown;
 			}; };
@@ -697,13 +700,16 @@ export class CSEditorForm extends CSProgramForm {
 		try {
 			const url = await this.PrepareGamePreview(abort.signal);
 			if (!this._previewRun.IsCurrent(request)) return;
-			const address = new URL(url);
+			const sessionUrl = await this._projectPreview.StartLogging(url, host?.projects);
+			if (!this._previewRun.IsCurrent(request)) return;
+			const address = new URL(sessionUrl);
 			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
 			this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", address.href);
 			this._previewRun.Open();
 			this.SyncPlayInternal();
 		} catch (error) {
 			if (!this._previewRun.IsCurrent(request)) return;
+			this._projectPreview.StopLogging();
 			this._previewRun.Stop();
 			this._scriptCatalog.ApplyPending();
 			this.SyncPlayInternal();
@@ -810,6 +816,7 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
+		this._projectPreview.StopLogging();
 		this._previewPreparationAbort?.abort();
 		this._previewPreparationAbort = undefined;
 		this._previewRun.Stop();

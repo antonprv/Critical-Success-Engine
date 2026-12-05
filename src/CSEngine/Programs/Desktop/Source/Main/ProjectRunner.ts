@@ -56,6 +56,7 @@ export interface FProjectRunnerOptions {
 	/** How often and how many times to ask the dev server whether it is up (500 ms, 120 times: a minute). */
 	DevPollMs?: number;
 	DevPollAttempts?: number;
+	RuntimeLogSessions?: boolean;
 }
 
 /** Runs and builds projects for the project browser, with the Core's Vite (CSE_PROJECT names the project, CSE_OUT_DIR where the site goes). */
@@ -89,7 +90,9 @@ export class CSProjectRunner {
 				this._devServers, this._spawn, () => this._disposed,
 			);
 			else {
-				const url = await this._devServers.Start(file);
+				await this._devServers.Start(file, undefined, undefined, undefined, "external", this._options.RuntimeLogSessions);
+				if (this._disposed) throw new Error("The project runner is closed");
+				const url = await this._devServers.BeginLogSession(file, "external");
 				if (this._disposed) throw new Error("The project runner is closed");
 				await this._options.Open(url);
 			}
@@ -116,9 +119,21 @@ export class CSProjectRunner {
 		if (extname(file) !== ".cseproject") throw new Error("Select a .cseproject file to preview the game");
 		const project = ParseProject(readFileSync(file, "utf8"));
 		if (project.Kind === EProjectKind.Program) throw new Error("A program cannot be used as a game preview");
-		const url = await this._devServers.Start(file, undefined, undefined, undefined, "editor");
+		const url = await this._devServers.Start(file, undefined, undefined, undefined, "editor", this._options.RuntimeLogSessions);
 		if (this._disposed) throw new Error("The project runner is closed");
 		return url;
+	}
+
+	public BeginGamePreviewLog(file: string, windowId: number): Promise<string> {
+		return this._devServers.BeginLogSession(file, windowId);
+	}
+
+	public EndGamePreviewLog(file: string, windowId: number): Promise<void> {
+		return this._devServers.EndLogSession(file, windowId);
+	}
+
+	public CloseGamePreviewLogWindow(windowId: number): void {
+		this._devServers.CloseLogWindow(windowId);
 	}
 
 	public ReadGameCompileStatus(file: string): Promise<FGameCompileSnapshot | null> {
