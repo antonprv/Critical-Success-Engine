@@ -386,6 +386,103 @@ it(
 	},
 );
 
+it(
+	"keeps a managed exception stack on the project that received it",
+	() => {
+		const moonDirectory = TemporaryProject();
+		const sunDirectory = TemporaryProject();
+		const stack = "[C#] Mover on \"Cart\": "
+			+ "InvalidOperationException: broken at Faulty.Update() "
+			+ "in C:/Games/Moon/Source/Player.cs:line 14";
+
+		try {
+			const moon = Mount( Moon, moonDirectory );
+			const sun = Mount( Sun, sunDirectory );
+			const posted = Reply();
+
+			moon.handler( {
+				method: "POST",
+				url: "/",
+				body: JSON.stringify( {
+					records: [{
+						Time: "2026-12-05T00:00:00.000Z",
+						Severity: "Error",
+						Category: "Runtime",
+						Message: stack,
+					}],
+				} ),
+			}, posted );
+			expect( posted.statusCode ).toBe( 204 );
+			const quiet = Reply();
+
+			sun.handler(
+				{ method: "POST", url: "/", body: Batch( 1 ) },
+				quiet,
+			);
+			expect( quiet.statusCode ).toBe( 204 );
+			const moonReply = Reply();
+			const sunReply = Reply();
+
+			moon.handler( { method: "GET", url: "/?after=1" }, moonReply );
+			sun.handler( { method: "GET", url: "/" }, sunReply );
+			const moonRecords = JSON.parse( moonReply.body ).records as {
+				Severity: string;
+				Category: string;
+				Message: string;
+				Project: string;
+			}[];
+			const sunRecords = JSON.parse( sunReply.body ).records as {
+				Message: string;
+				Project: string;
+			}[];
+
+			expect( moonRecords ).toHaveLength( 1 );
+			expect( moonRecords[0]?.Severity ).toBe( "Error" );
+			expect( moonRecords[0]?.Category ).toBe( "Runtime" );
+			expect( moonRecords[0]?.Project ).toBe( Moon );
+			expect( moonRecords[0]?.Message )
+				.toContain( "InvalidOperationException: broken" );
+			expect( moonRecords[0]?.Message ).toContain( "Faulty.Update()" );
+			expect( moonRecords[0]?.Message )
+				.toContain( "Player.cs:line 14" );
+			expect( sunRecords.map( ( record ) => record.Project ) )
+				.toEqual( [Sun, Sun] );
+			expect( sunRecords.map( ( record ) => record.Message ) )
+				.toEqual( ["Project server ready", "n0"] );
+			const sunText = JSON.stringify( sunRecords );
+
+			expect( sunText ).not.toContain( "InvalidOperationException" );
+			expect( sunText ).not.toContain( "Faulty.Update()" );
+			expect( sunText ).not.toContain( "Player.cs:line 14" );
+			const moonLog = readFileSync(
+				join( moonDirectory, "Saved/Logs/Game.log" ),
+				"utf8",
+			);
+			const sunLog = readFileSync(
+				join( sunDirectory, "Saved/Logs/Game.log" ),
+				"utf8",
+			);
+			const moonServer = readFileSync(
+				ProjectServerLogPath( moonDirectory ),
+				"utf8",
+			);
+
+			expect( moonLog ).toContain( "InvalidOperationException: broken" );
+			expect( moonLog ).toContain( "Faulty.Update()" );
+			expect( moonLog ).toContain( "Player.cs:line 14" );
+			expect( moonLog ).toContain( Moon.replaceAll( "\\", "\\\\" ) );
+			expect( sunLog ).not.toContain( "InvalidOperationException" );
+			expect( sunLog ).not.toContain( "Faulty.Update()" );
+			expect( sunLog ).not.toContain( "Player.cs:line 14" );
+			expect( moonServer ).not.toContain( "InvalidOperationException" );
+		}
+		finally {
+			rmSync( moonDirectory, { recursive: true, force: true } );
+			rmSync( sunDirectory, { recursive: true, force: true } );
+		}
+	},
+);
+
 it( "rolls back an unacknowledged post and accepts a retry", () => {
 	const directory = TemporaryProject();
 
