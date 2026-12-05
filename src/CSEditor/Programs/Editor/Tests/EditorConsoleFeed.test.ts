@@ -335,3 +335,42 @@ it("keeps a managed exception stack in the console after Stop", async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+it("filters a managed exception stack after Stop without dropping it", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const error = ProjectLogConsoleLine(Record(1, "Error", "Runtime", message));
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [Record(1, "Error", "Runtime", message)],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		const search = first.doc.Controller<CSTextBoxController>("ConsoleSearch");
+		const severity = first.doc.Controller<CSTextBoxController>("ConsoleSeverity");
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		first.form.Stop();
+		await flushPromises();
+		severity.Input("error");
+		expect(output.Value).toBe(error);
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+		severity.Input("");
+		search.Input("no-such-stack-token");
+		expect(output.Value).not.toContain("InvalidOperationException");
+		search.Input("");
+		expect(output.Value).toContain("InvalidOperationException: broken");
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
