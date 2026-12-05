@@ -79,6 +79,22 @@ export class CStrategyCamera extends CCameraComponent {
 	/** How fast RotateLeft/RotateRight turn the view (degrees per second). */
 	public RotateSpeed = 90;
 
+	/** The action that drags the view. */
+	public PanAction = "PanView";
+
+	/** The actions that zoom in and out. */
+	public ZoomInAction = "ZoomIn";
+
+	public ZoomOutAction = "ZoomOut";
+
+	/** The actions that turn the view left and right. */
+	public RotateLeftAction = "RotateLeft";
+
+	public RotateRightAction = "RotateRight";
+
+	/** The action that returns the view to the player. */
+	public RecenterAction = "Recenter";
+
 	/** The point on the ground the camera looks at, in Blender world axes. */
 	public readonly Focus = new FVec3();
 
@@ -106,9 +122,8 @@ export class CStrategyCamera extends CCameraComponent {
 	public override OnInputUpdate( input: CSInputService, dt: number ): void {
 		const [dx, dy] = input.ConsumeLookDelta();
 		const wheel = input.ConsumeWheel();
-		const padZoom = input.ActionValue( "ZoomOut" ) - input.ActionValue(
-			"ZoomIn",
-		);
+		const padZoom = input.ActionValue( this.ZoomOutAction )
+			- input.ActionValue( this.ZoomInAction );
 
 		if ( wheel !== 0 || padZoom !== 0 ) {
 			this.Zoom = Clamp(
@@ -124,9 +139,8 @@ export class CStrategyCamera extends CCameraComponent {
 		// Yaw grows counter-clockwise (as when the mouse turns a first-person
 		// view to the left): "right" lowers it. Turning keeps following the
 		// player.
-		const turn = input.ActionValue( "RotateLeft" ) - input.ActionValue(
-			"RotateRight",
-		);
+		const turn = input.ActionValue( this.RotateLeftAction )
+			- input.ActionValue( this.RotateRightAction );
 
 		if ( turn !== 0 ) {
 			this.Yaw += turn * this.RotateSpeed * dt;
@@ -144,7 +158,8 @@ export class CStrategyCamera extends CCameraComponent {
 			this.MoveFocusInternal( right.Mul( stickX ).Add( forward.Mul( stickY ) )
 				.Mul( this.PadPanSpeed * this.Zoom * dt ) );
 		}
-		if ( input.IsActionDown( "PanView" ) && ( dx !== 0 || dy !== 0 ) ) {
+		if ( input.IsActionDown( this.PanAction )
+			&& ( dx !== 0 || dy !== 0 ) ) {
 			// The world follows the hand: dragging right moves the view left,
 			// dragging down moves it forward.
 			const step = this.PanPerPixel * this.Zoom;
@@ -177,7 +192,8 @@ export class CStrategyCamera extends CCameraComponent {
 
 		const [ix, iy] = input.GetInputVector();
 
-		if ( input.ActionJustPressed( "Recenter" ) || ix !== 0 || iy !== 0 ) {
+		if ( input.ActionJustPressed( this.RecenterAction )
+			|| ix !== 0 || iy !== 0 ) {
 			this.Following = true;
 		}
 	}

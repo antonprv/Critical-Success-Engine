@@ -189,6 +189,72 @@ describe(
 		} );
 
 		it(
+			"pan, zoom, turn and recenter follow the named actions",
+			() => {
+				const { t, view, send } = Rig( {
+					Zoom: 10,
+					PanPerPixel: 0.01,
+					RotateSpeed: 90,
+					PanAction: "Fire",
+					ZoomInAction: "Jump",
+					ZoomOutAction: "Restart",
+					RotateLeftAction: "Sprint",
+					RotateRightAction: "Noclip",
+					RecenterAction: "ToggleView",
+				} );
+				t.Frame();
+				const yaw = view.Yaw;
+				send( { kind: EInputEvtType.KeyDown, code: "KeyQ" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "KeyQ" } );
+				expect( view.Yaw ).toBe( yaw );
+				send( { kind: EInputEvtType.KeyDown, code: "ShiftLeft" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "ShiftLeft" } );
+				expect( view.Yaw ).toBeGreaterThan( yaw );
+				const turned = view.Yaw;
+				send( { kind: EInputEvtType.KeyDown, code: "KeyE" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "KeyE" } );
+				expect( view.Yaw ).toBe( turned );
+				send( { kind: EInputEvtType.KeyDown, code: "KeyN" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "KeyN" } );
+				expect( view.Yaw ).toBeLessThan( turned );
+
+				send( { kind: EInputEvtType.KeyDown, code: "Space" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "Space" } );
+				expect( view.Zoom ).toBeLessThan( 10 );
+				const zoom = view.Zoom;
+				send( { kind: EInputEvtType.KeyDown, code: "KeyR" } );
+				t.Frame();
+				send( { kind: EInputEvtType.KeyUp, code: "KeyR" } );
+				expect( view.Zoom ).toBeGreaterThan( zoom );
+
+				send( { kind: EInputEvtType.PointerDown, button: 1 } );
+				send( { kind: EInputEvtType.PointerMove, dx: 100, dy: 0 } );
+				t.Frame();
+				expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
+				send( { kind: EInputEvtType.PointerUp, button: 1 } );
+				send( { kind: EInputEvtType.PointerDown, button: 0 } );
+				send( { kind: EInputEvtType.PointerMove, dx: 100, dy: 0 } );
+				t.Frame();
+				expect( view.Focus.X ).toBeLessThan( 4 );
+				expect( view.Following ).toBe( false );
+				send( { kind: EInputEvtType.PointerUp, button: 0 } );
+
+				send( { kind: EInputEvtType.KeyDown, code: "Home" } );
+				t.Frame();
+				expect( view.Following ).toBe( false );
+				send( { kind: EInputEvtType.KeyUp, code: "Home" } );
+				send( { kind: EInputEvtType.KeyDown, code: "KeyV" } );
+				t.Frame();
+				expect( view.Following ).toBe( true );
+			},
+		);
+
+		it(
 			"edge scrolling, when switched on: the cursor at an edge moves the "
 			+ "view that way; off by default, and not with no cursor",
 			() => {
