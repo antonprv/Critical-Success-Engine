@@ -12,7 +12,7 @@ namespace CSEngine.Tools
 	/// <summary>Optional navigation hints from a matching sidecar portable PDB, never from executing game code.</summary>
 	internal static class CSManagedComponentSourceReader
 	{
-		private static readonly Guid Sha256DocumentHash = new( "8829d00f-11b8-4213-878b-770e8597ac16" );
+		internal static readonly Guid Sha256DocumentHash = new( "8829d00f-11b8-4213-878b-770e8597ac16" );
 		private const int SourceByteLimit = 1024 * 1024;
 
 		internal static string? ReadVerifiedText( string projectRoot, FManagedComponentSourceLocation location )
@@ -53,6 +53,24 @@ namespace CSEngine.Tools
 				return null;
 			}
 		}
+		internal static bool MatchesPortablePdb( PEReader pe, MetadataReader debug )
+		{
+			if ( debug.DebugMetadataHeader is not { Id.Length: 20 } header )
+			{
+				return false;
+			}
+			BlobContentId id = new( header.Id );
+			return pe.ReadDebugDirectory().Any( entry =>
+			{
+				if ( entry.Type != DebugDirectoryEntryType.CodeView || !entry.IsPortableCodeView || entry.Stamp != id.Stamp )
+				{
+					return false;
+				}
+				CodeViewDebugDirectoryData data = pe.ReadCodeViewDebugDirectoryData( entry );
+				return data.Guid == id.Guid && data.Age == 1;
+			} );
+		}
+
 		public static Dictionary<int, FManagedComponentSourceLocation[]> Read( string assemblyFile, Guid moduleVersionId, IEnumerable<int> typeTokens )
 		{
 			try
@@ -72,21 +90,7 @@ namespace CSEngine.Tools
 
 				using MetadataReaderProvider provider = MetadataReaderProvider.FromPortablePdbStream( File.OpenRead( pdbFile ) );
 				MetadataReader debug = provider.GetMetadataReader();
-				if ( debug.DebugMetadataHeader is not { Id.Length: 20 } header )
-				{
-					return new();
-				}
-				BlobContentId id = new( header.Id );
-				bool matches = pe.ReadDebugDirectory().Any( entry =>
-				{
-					if ( entry.Type != DebugDirectoryEntryType.CodeView || !entry.IsPortableCodeView || entry.Stamp != id.Stamp )
-					{
-						return false;
-					}
-					CodeViewDebugDirectoryData data = pe.ReadCodeViewDebugDirectoryData( entry );
-					return data.Guid == id.Guid && data.Age == 1;
-				} );
-				if ( !matches )
+				if ( !MatchesPortablePdb( pe, debug ) )
 				{
 					return new();
 				}

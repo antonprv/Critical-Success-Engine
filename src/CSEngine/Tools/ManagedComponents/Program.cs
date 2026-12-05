@@ -5,9 +5,10 @@ using CSEngine.Tools;
 using System.Text.Json;
 
 bool bManifest = args.Length == 4 && args[ 0 ] == "--manifest";
-if ( args.Length != 1 && !bManifest )
+bool bHotReloadBaseline = args.Length == 4 && args[ 0 ] == "--hot-reload-baseline";
+if ( args.Length != 1 && !bManifest && !bHotReloadBaseline )
 {
-	Console.Error.WriteLine( "Usage: ManagedComponents <game assembly> or --manifest <game assembly> <project directory> <manifest file>" );
+	Console.Error.WriteLine( "Usage: ManagedComponents <game assembly>, --manifest <game assembly> <project directory> <manifest file>, or --hot-reload-baseline <intermediate assembly> <project directory> <expected MVID>" );
 	return 2;
 }
 
@@ -16,6 +17,11 @@ try
 	if ( bManifest )
 	{
 		CSManagedComponentManifest.Write( args[ 1 ], args[ 2 ], args[ 3 ] );
+	}
+	else if ( bHotReloadBaseline )
+	{
+		Console.WriteLine( JsonSerializer.Serialize( CSManagedHotReloadBaseline.Validate(
+			args[ 1 ], args[ 2 ], Guid.Parse( args[ 3 ] ) ) ) );
 	}
 	else
 	{
