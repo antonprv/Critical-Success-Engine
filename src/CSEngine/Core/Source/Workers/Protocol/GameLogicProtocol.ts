@@ -65,7 +65,14 @@ export type FMainToGameLogicMessage =
 	| { type: EGameLogicMsg.AwaitPhysicsPause; token: number; }
 	| { type: EGameLogicMsg.CaptureAuthoredPoses; reply: MessagePort; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string; }
 	| { type: EGameLogicMsg.CaptureInspectorField; reply: MessagePort; request: FInspectorFieldRequest; }
-	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; };
+	| { type: EGameLogicMsg.PrepareForExit; reply: MessagePort; }
+	| {
+		type: EGameLogicMsg.ApplyMethodBody;
+		reply: MessagePort;
+		componentName: string;
+		methodName: string;
+		body: string;
+	};
 
 export type FGameLogicToMainMessage =
 	/** Sent when the first scene actually requires gameplay workers. */

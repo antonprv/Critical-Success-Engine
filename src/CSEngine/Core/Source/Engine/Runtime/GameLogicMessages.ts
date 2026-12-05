@@ -12,7 +12,8 @@ import type { CSGameFramePause } from "./GameFramePause";
 export function DispatchMainMessage(
 	message: FMainToGameLogicMessage, input: ( event: FInputEvent ) => void,
 	pause: Pick<CSGameFramePause, "SetPaused" | "AwaitPhysics">,
-	scenes: Pick<CSSceneManager, "CaptureAuthoredPoses" | "CaptureInspectorField">,
+	scenes: Pick<CSSceneManager,
+		"CaptureAuthoredPoses" | "CaptureInspectorField" | "ApplyMethodBody">,
 ): void {
 	if ( message.type === EGameLogicMsg.Input ) {
 		input( message.event );
@@ -28,6 +29,15 @@ export function DispatchMainMessage(
 		try {
 			message.reply.postMessage( scenes.CaptureInspectorField(
 				sceneId, sourceIndex, localEntityId, componentName, field, managed,
+			) );
+		} finally {
+			message.reply.close();
+		}
+	}
+	else if ( message.type === EGameLogicMsg.ApplyMethodBody ) {
+		try {
+			message.reply.postMessage( scenes.ApplyMethodBody(
+				message.componentName, message.methodName, message.body,
 			) );
 		} finally {
 			message.reply.close();

@@ -16,6 +16,7 @@ import type { FVec3Tuple } from "../Math/Vec3";
 import type { FFlatTransform } from "../../Workers/Protocol/TransformProtocol";
 import { CSharpComponent } from "../Components/CSharp";
 import { CopyInspectorSnapshot, type FInspectorSnapshotValue } from "../../Workers/Protocol/InspectorSnapshot";
+import { ApplyPlayMethodBody } from "../Runtime/ScriptMethodHotReload";
 
 export interface FScenePoseSnapshot {
 	sceneId: string;
@@ -107,6 +108,24 @@ export class CSSceneManager {
 
 	public get IsLoading(): boolean {
 		return this._loading;
+	}
+
+	/**
+	 * Replaces one live method body during Play. A missing method, a body
+	 * that does not compile, or a scene that is not playing keeps the last
+	 * body. The scene and its entities stay as they are.
+	 */
+	public ApplyMethodBody(
+		componentName: string, methodName: string, body: string,
+	): "applied" | "deferred" {
+		return ApplyPlayMethodBody(
+			this._loading,
+			this._currentId,
+			this._engine.World.Entities,
+			componentName,
+			methodName,
+			body,
+		);
 	}
 
 	public CaptureInspectorField(

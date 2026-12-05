@@ -224,6 +224,7 @@ export const enum EGameLogicMsg {
 	CaptureAuthoredPoses,
 	PrepareForExit,
 	CaptureInspectorField,
+	ApplyMethodBody,
 }
 
 /** main -> AudioWorker (AudioProtocol.ts). */
