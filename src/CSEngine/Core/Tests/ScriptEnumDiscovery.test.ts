@@ -40,3 +40,35 @@ export class CProbe extends CComponent {
 		rmSync( directory, { recursive: true, force: true } );
 	}
 } );
+
+it( "publishes JS enum literals without evaluating computed choices", () => {
+	const directory = mkdtempSync( join( tmpdir(), "cse-js-enum-catalog-" ) );
+	try {
+		const file = join( directory, "Probe.js" );
+		writeFileSync( file, `
+import { CComponent } from "@cse/core/Engine/Core/Component";
+/** @enum {number|string} */
+const Mode = { Idle: -10, Numeric: 20, Text: "20" };
+/** @enum {number} */
+const Computed = { Value: Math.random() };
+const Plain = { Value: 1 };
+export class CProbe extends CComponent {
+	// @Expose
+	Mode = Mode.Idle;
+	// @Expose
+	Invalid = Computed.Value;
+	// @Expose
+	Ordinary = Plain.Value;
+}
+` );
+		const result = DiscoverScriptComponents( [file] );
+		expect( result.Diagnostics ).toEqual( [] );
+		expect( result.Components[0]?.EnumFields ).toEqual( [{
+			Name: "Mode", Default: -10, Choices: [
+				{ Name: "Idle", Value: -10 }, { Name: "Numeric", Value: 20 }, { Name: "Text", Value: "20" },
+			],
+		}] );
+	} finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
+} );

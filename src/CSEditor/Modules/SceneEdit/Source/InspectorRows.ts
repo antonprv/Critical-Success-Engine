@@ -221,7 +221,7 @@ export function BuildInspectorRows(
 					Kind: member.Kind,
 				} ) ),
 			}
-			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, known?.VectorFields);
+			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, [...(known?.VectorFields ?? []), ...(known?.EnumFields?.map(field => field.Name) ?? [])]);
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;

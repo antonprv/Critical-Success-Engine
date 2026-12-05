@@ -30,7 +30,7 @@ const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
 /**
  * Instance fields marked Expose are visible. Public exposed fields are editable.
  */
-export function FieldsFromTypeScript(source: string, vectorFields?: readonly string[]): FInspectorFieldScan {
+export function FieldsFromTypeScript(source: string, compilerFields?: readonly string[]): FInspectorFieldScan {
 	return Scan(source, (line) => {
 		const named = /@ExposeAs\(\s*["']([^"']+)["']\s*\)/.exec(line);
 		if (named) return { Kind: "alias", Name: named[1]! };
@@ -38,7 +38,7 @@ export function FieldsFromTypeScript(source: string, vectorFields?: readonly str
 		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)/.exec(line.trim());
 		if (!field) {
 			const name = /^([$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)\s*(?=[:=;])/u.exec(line.trim())?.[1];
-			if (name && vectorFields?.includes(name)) {
+			if (name && compilerFields?.includes(name)) {
 				return { Kind: "field", Access: "public", Static: false, Hash: false, Name: name, Call: false };
 			}
 			return line.trim().startsWith("@") ? { Kind: "other" } : { Kind: "none" };

@@ -203,6 +203,58 @@ function ReadVectorFields(
 	return fields;
 }
 
+function ReadJavaScriptEnumField(
+	member: ts.PropertyDeclaration, checker: ts.TypeChecker,
+): FScriptEnumField | undefined {
+	const initializer = member.initializer;
+
+	if ( !initializer || !ts.isPropertyAccessExpression( initializer ) || initializer.questionDotToken
+		|| !ts.isIdentifier( initializer.expression ) || !ts.isIdentifier( member.name ) ) {
+		return undefined;
+	}
+
+	const reference = checker.getSymbolAtLocation( initializer.expression );
+	const symbol = reference && ( reference.flags & ts.SymbolFlags.Alias
+		? checker.getAliasedSymbol( reference ) : reference );
+	const variable = symbol?.valueDeclaration;
+
+	if ( !variable || !ts.isVariableDeclaration( variable ) || !ts.isVariableDeclarationList( variable.parent )
+		|| !( variable.parent.flags & ts.NodeFlags.Const ) || !ts.isVariableStatement( variable.parent.parent )
+		|| !ts.getJSDocTags( variable.parent.parent ).some( ts.isJSDocEnumTag )
+		|| !variable.initializer || !ts.isObjectLiteralExpression( variable.initializer )
+		|| variable.initializer.properties.length > 4096 ) {
+		return undefined;
+	}
+
+	const choices: FScriptEnumField["Choices"][number][] = [];
+	const names = new Set<string>();
+
+	for ( const property of variable.initializer.properties ) {
+		if ( !ts.isPropertyAssignment( property )
+			|| ( !ts.isIdentifier( property.name ) && !ts.isStringLiteral( property.name ) )
+			|| property.name.text === "__proto__" || names.has( property.name.text ) ) {
+			return undefined;
+		}
+
+		const literal = property.initializer;
+		const value = ts.isStringLiteral( literal ) ? literal.text
+			: ts.isNumericLiteral( literal ) ? Number( literal.text )
+				: ts.isPrefixUnaryExpression( literal ) && literal.operator === ts.SyntaxKind.MinusToken
+					&& ts.isNumericLiteral( literal.operand ) ? -Number( literal.operand.text ) : undefined;
+
+		if ( value === undefined || ( typeof value === "number" && !Number.isFinite( value ) ) ) {
+			return undefined;
+		}
+
+		names.add( property.name.text );
+		choices.push( { Name: property.name.text, Value: value } );
+	}
+
+	const selected = choices.find( choice => choice.Name === initializer.name.text );
+
+	return selected && { Name: member.name.text, Choices: choices, Default: selected.Value };
+}
+
 function ReadEnumFields(
 	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
 ): FScriptEnumField[] {
@@ -211,10 +263,22 @@ function ReadEnumFields(
 	for ( const member of declaration.members ) {
 		if ( !ts.isPropertyDeclaration( member )
 			|| !ts.isIdentifier( member.name )
-			|| !member.type || !ts.isTypeReferenceNode( member.type )
 			|| member.modifiers?.some( modifier => modifier.kind === ts.SyntaxKind.StaticKeyword
 				|| modifier.kind === ts.SyntaxKind.PrivateKeyword
 				|| modifier.kind === ts.SyntaxKind.ProtectedKeyword ) ) {
+			continue;
+		}
+
+		if ( /\.[cm]?jsx?$/i.test( member.getSourceFile().fileName ) ) {
+			const field = ReadJavaScriptEnumField( member, checker );
+
+			if ( field ) {
+				fields.push( field );
+			}
+			continue;
+		}
+
+		if ( !member.type || !ts.isTypeReferenceNode( member.type ) ) {
 			continue;
 		}
 
