@@ -128,6 +128,98 @@ it("revokes the log session only after the preview drain and leaves the server r
 	}
 });
 
+it("drains the game log before telling the desktop window it may close", async () => {
+	const order: string[] = [];
+	const end = vi.fn(async () => { order.push("revoke"); });
+	const finished = vi.fn();
+	let requestDrain: (id: number) => void = () => {};
+	vi.stubGlobal("cse", {
+		...Host(end, () => {}),
+		editorClose: {
+			OnDrain: (handler: (id: number) => void) => { requestDrain = handler; },
+			Finished: (id: number, ok: boolean) => { order.push("finished"); finished(id, ok); },
+		},
+	});
+	const first = await Open();
+	try {
+		first.form.ShowProject("Moon", [], [], File);
+		await first.form.Play();
+		const host = first.doc.Controller<FGameHost>("GameHost");
+		requestDrain(4);
+		await flushPromises();
+		expect(end).not.toHaveBeenCalled();
+		expect(finished).not.toHaveBeenCalled();
+		expect(String(host.Properties["url"])).toContain("127.0.0.1:1234");
+		order.push("drain");
+		host.Events.Emit("previewDrain", { id: host.Properties["drainRequest"], ok: true });
+		await flushPromises();
+		expect(order).toEqual(["drain", "revoke", "finished"]);
+		expect(finished).toHaveBeenCalledWith(4, true);
+		expect(end).toHaveBeenCalledOnce();
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
+
+it("answers a window close without revoking when play is not open", async () => {
+	const end = vi.fn(async () => {});
+	const finished = vi.fn();
+	let requestDrain: (id: number) => void = () => {};
+	vi.stubGlobal("cse", {
+		...Host(end, () => {}),
+		editorClose: {
+			OnDrain: (handler: (id: number) => void) => { requestDrain = handler; },
+			Finished: (id: number, ok: boolean) => { finished(id, ok); },
+		},
+	});
+	const first = await Open();
+	try {
+		first.form.ShowProject("Moon", [], [], File);
+		requestDrain(2);
+		await flushPromises();
+		expect(end).not.toHaveBeenCalled();
+		expect(finished).toHaveBeenCalledWith(2, true);
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
+
+it("shares an in-flight stop drain with the window close", async () => {
+	const end = vi.fn(async () => {});
+	const finished = vi.fn();
+	let requestDrain: (id: number) => void = () => {};
+	vi.stubGlobal("cse", {
+		...Host(end, () => {}),
+		editorClose: {
+			OnDrain: (handler: (id: number) => void) => { requestDrain = handler; },
+			Finished: (id: number, ok: boolean) => { finished(id, ok); },
+		},
+	});
+	const first = await Open();
+	try {
+		first.form.ShowProject("Moon", [], [], File);
+		await first.form.Play();
+		const host = first.doc.Controller<FGameHost>("GameHost");
+		first.form.Stop();
+		await flushPromises();
+		const id = host.Properties["drainRequest"];
+		requestDrain(6);
+		await flushPromises();
+		expect(host.Properties["drainRequest"]).toBe(id);
+		expect(end).not.toHaveBeenCalled();
+		host.Events.Emit("previewDrain", { id, ok: false });
+		await flushPromises();
+		expect(finished).toHaveBeenCalledWith(6, false);
+		expect(end).toHaveBeenCalledOnce();
+		expect(Status(first.doc)).toBe("Game log delivery was not fully acknowledged.");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
+
 it("clears the preview without a failure status when the drain is acknowledged", async () => {
 	const end = vi.fn(async () => {});
 	vi.stubGlobal("cse", Host(end, () => {}));

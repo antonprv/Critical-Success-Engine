@@ -9,6 +9,7 @@ import type { FGameProjectLogSnapshot } from "../Main/ProjectLogStatus";
 import { ExposeWindowChrome } from "../../../../Modules/Common/DesktopShell/Source/WindowChrome";
 
 ExposeWindowChrome(contextBridge, ipcRenderer);
+import { EditorLogDrainRequest, EditorLogDrainResult } from "../Main/EditorLogClose";
 import { DesignerChannels, LightingBakeChannels, ProjectChannels, SolutionChannels, type TIpcResult } from "../Main/Ipc";
 
 /** Calls the main process; a failure comes back as an Error with the main process's own message. */
@@ -42,6 +43,14 @@ contextBridge.exposeInMainWorld("cse", {
 	lightingBake: {
 		Read: () => Call<boolean>(LightingBakeChannels.Read),
 		Write: (continuous: boolean) => Call<void>(LightingBakeChannels.Write, continuous),
+	},
+	editorClose: {
+		OnDrain: (handler: (id: number) => void) => {
+			ipcRenderer.on(EditorLogDrainRequest, (_event, id: number) => { handler(id); });
+		},
+		Finished: (id: number, ok: boolean) => {
+			ipcRenderer.send(EditorLogDrainResult, id, ok);
+		},
 	},
 	projects: {
 		List: () => Call(ProjectChannels.List),

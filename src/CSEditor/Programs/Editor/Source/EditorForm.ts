@@ -115,6 +115,7 @@ export class CSEditorForm extends CSProgramForm {
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new CSEditorPreviewRun();
 	private _previewDrain: { id: number; finish(ok: boolean): void } | undefined;
+	private _windowDrain: Promise<boolean> | undefined;
 	private _previewPreparationAbort: AbortController | undefined;
 	private _projectKind: "Game" | "Program" = "Game";
 	private readonly _previewPause = new CSEditorPreviewPause();
@@ -243,8 +244,9 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("GameHost", "previewDrain", (result) => {
 			const reply = result as { id: number; ok: boolean };
 			const pending = this._previewDrain;
-			if (pending?.id === reply.id) pending.finish(reply.ok);
+			if (pending !== undefined && pending.id === reply.id) pending.finish(reply.ok);
 		});
+		this.ListenForWindowCloseDrainInternal();
 		this.On("GameHost", "previewPoses", (result) => this.FinishLivePosesInternal(result as { id: number; snapshot: unknown }));
 		this.On("GameHost", "previewInspector", (result) => this._liveInspector.Receive(result as FLiveInspectorResult));
 		this.On("BtnStop", "click", () => this.Stop());
@@ -825,14 +827,44 @@ export class CSEditorForm extends CSProgramForm {
 	public Stop(): void {
 		if (this._previewDrain) return;
 		if (this._previewRun.State === "open" && this._projectPreview.HasLogging) {
-			void this.StopAfterLogDrainInternal();
+			this.StartWindowDrainInternal();
 			return;
 		}
 		this._projectPreview.StopLogging();
 		this.FinishStopInternal();
 	}
 
-	private async StopAfterLogDrainInternal(): Promise<void> {
+	/** One in-flight drain is shared by Stop and the window-close request. */
+	private StartWindowDrainInternal(): Promise<boolean> {
+		if (this._windowDrain) return this._windowDrain;
+		const slot: { current?: Promise<boolean> } = {};
+		slot.current = this.StopAfterLogDrainInternal().finally(() => {
+			if (this._windowDrain === slot.current) this._windowDrain = undefined;
+		});
+		this._windowDrain = slot.current;
+		return slot.current;
+	}
+
+	private ListenForWindowCloseDrainInternal(): void {
+		const bridge = (window as Window & { cse?: { editorClose?: {
+			OnDrain?: (handler: (id: number) => void) => void;
+		}; }; }).cse?.editorClose;
+		bridge?.OnDrain?.((id) => { void this.DrainForWindowCloseInternal(id); });
+	}
+
+	private async DrainForWindowCloseInternal(id: number): Promise<void> {
+		const bridge = (window as Window & { cse?: { editorClose?: {
+			Finished?: (id: number, ok: boolean) => void;
+		}; }; }).cse?.editorClose;
+		const pending = this._windowDrain
+			?? (this._previewRun.State === "open" && this._projectPreview.HasLogging
+				? this.StartWindowDrainInternal()
+				: Promise.resolve(true));
+		const ok = await pending;
+		bridge?.Finished?.(id, ok);
+	}
+
+	private async StopAfterLogDrainInternal(): Promise<boolean> {
 		const id = this._previewRun.Start();
 		const host = this.Widget<IEditorWidgetProps>("GameHost");
 		let ok = await new Promise<boolean>((resolve) => {
@@ -849,10 +881,11 @@ export class CSEditorForm extends CSProgramForm {
 			} catch { ok = false; }
 		}
 		if (this._previewDrain?.id === id) this._previewDrain = undefined;
-		if (!this._previewRun.IsCurrent(id)) return;
+		if (!this._previewRun.IsCurrent(id)) return false;
 		host.SetProp("drainRequest", null);
 		this.FinishStopInternal();
 		if (!ok) this.StatusInternal("Game log delivery was not fully acknowledged.");
+		return ok;
 	}
 
 	private FinishStopInternal(): void {

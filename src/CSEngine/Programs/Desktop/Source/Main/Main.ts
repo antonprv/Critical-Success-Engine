@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { RegistryPath } from "../../../../Core/BuildTools/Projects.ts";
 import { EngineWindowIcon } from "../../../../Core/BuildTools/EngineIcons";
 import { CSDesignerService } from "./DesignerService";
+import { HoldEditorCloseForLogDrain } from "./EditorLogClose";
 import { CSEditorHost } from "./EditorHost";
 import { CoreDirectory, EditorDirectory, EngineRoot, TemplatesDirectory } from "./EnginePaths";
 import { CSLightingBakePreference } from "./LightingBakePreference";
@@ -73,7 +74,9 @@ function OpenDesigner(file: string | null): void {
 
 /** The editor in a window of its own. A preset URL is a server that is already running; otherwise Vite starts on the project's folder. */
 function OpenEditorWindow(url: string, onClosed: () => void): void {
-	Window("Editor", url, 1440, 900).once("closed", onClosed);
+	const editor = Window("Editor", url, 1440, 900);
+	HoldEditorCloseForLogDrain(editor, ipcMain);
+	editor.once("closed", onClosed);
 }
 
 type FDesignerPlayerLaunch = { layout: string; theme: unknown; bounds: { x: number; y: number; width: number; height: number; }; run?: number; viewport?: { width: number; height: number; }; };
