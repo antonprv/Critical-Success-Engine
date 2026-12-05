@@ -18,8 +18,10 @@ import {
 	FormatProjectServerLog,
 	ProjectLogPlugin,
 	ProjectLogRoute,
+	ProjectServerLogGenerationPath,
 	ProjectServerLogPath,
 	ReadProjectServerLogWarnings,
+	WriteProjectServerLog,
 } from "../BuildTools/ProjectLogPlugin";
 
 const Moon = "C:/Games/Moon/Moon.cseproject";
@@ -382,6 +384,94 @@ it( "keeps the memory log when the server file cannot be replaced", () => {
 
 		handler( { method: "GET", url: "/" }, kept );
 		expect( JSON.parse( kept.body ).records ).toHaveLength( 1 );
+	}
+	finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
+} );
+
+it( "keeps older server logs and drops the generation past the bound", () => {
+	const directory = TemporaryProject();
+
+	try {
+		const { handler } = Mount( Moon, directory );
+		const active = ProjectServerLogPath( directory );
+		const previous = ProjectServerLogGenerationPath( directory, 1 );
+		const older = ProjectServerLogGenerationPath( directory, 2 );
+		const dropped = ProjectServerLogGenerationPath( directory, 3 );
+		const startup = JSON.parse(
+			readFileSync( active, "utf8" ),
+		) as {
+			Sequence: number;
+			Time: string;
+			Severity: "Info";
+			Category: string;
+			Message: string;
+			Project: string;
+		};
+
+		WriteProjectServerLog( directory, [startup] );
+		expect( existsSync( previous ) ).toBe( false );
+		const posted = Reply();
+
+		handler(
+			{ method: "POST", url: "/", body: Batch( 1, 0 ) },
+			posted,
+		);
+		expect( posted.statusCode ).toBe( 204 );
+		expect( existsSync( previous ) ).toBe( true );
+		expect( readFileSync( previous, "utf8" ) )
+			.toContain( "Project server ready" );
+		expect( readFileSync( previous, "utf8" ) ).not.toContain( "n0" );
+		expect( readFileSync( active, "utf8" ) ).toContain( "n0" );
+
+		handler(
+			{ method: "POST", url: "/", body: Batch( 1, 1 ) },
+			Reply(),
+		);
+		expect( readFileSync( older, "utf8" ) )
+			.toContain( "Project server ready" );
+		expect( readFileSync( older, "utf8" ) ).not.toContain( "n0" );
+		expect( readFileSync( previous, "utf8" ) ).toContain( "n0" );
+		expect( readFileSync( previous, "utf8" ) ).not.toContain( "n1" );
+
+		handler(
+			{ method: "POST", url: "/", body: Batch( 1, 2 ) },
+			Reply(),
+		);
+		expect( existsSync( dropped ) ).toBe( false );
+		expect( readFileSync( older, "utf8" ) ).toContain( "n0" );
+		expect( readFileSync( older, "utf8" ) ).not.toContain( "n1" );
+		expect( readFileSync( active, "utf8" ) ).toContain( "n2" );
+	}
+	finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
+} );
+
+it( "reports a warning that has rotated out of the active file", () => {
+	const directory = TemporaryProject();
+
+	try {
+		const archived = ProjectServerLogGenerationPath( directory, 1 );
+
+		mkdirSync( join( directory, "Saved", "Logs" ), { recursive: true } );
+		writeFileSync(
+			archived,
+			`${ JSON.stringify( {
+				Sequence: 2,
+				Time: "2026-12-05T00:00:01.000Z",
+				Severity: "Error",
+				Category: "Runtime",
+				Message: "rotated physics",
+				Project: Moon,
+			} ) }\n`,
+			"utf8",
+		);
+		const found = ReadProjectServerLogWarnings( directory, [] );
+
+		expect( found ).toHaveLength( 1 );
+		expect( found[0] ).toContain( "rotated physics" );
 	}
 	finally {
 		rmSync( directory, { recursive: true, force: true } );

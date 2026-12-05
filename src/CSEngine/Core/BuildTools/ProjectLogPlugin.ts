@@ -1,7 +1,15 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
@@ -305,9 +313,24 @@ function DeliverProjectLog(
 /** One JSON line per record, and never more than this many bytes. */
 export const ProjectServerLogBytes = 262144;
 
+/** Active file plus two older snapshots. The next one is removed. */
+export const ProjectServerLogGenerations = 3;
+
+/** Generation 0 is the active server log. Older snapshots use 1 and 2. */
+export function ProjectServerLogGenerationPath(
+	projectDirectory: string,
+	generation: number,
+): string {
+	const name = generation === 0
+		? "Server.log"
+		: `Server.${ String( generation ) }.log`;
+
+	return join( projectDirectory, "Saved", "Logs", name );
+}
+
 /** The active server log. One bounded file under the project's Saved/Logs. */
 export function ProjectServerLogPath( projectDirectory: string ): string {
-	return join( projectDirectory, "Saved", "Logs", "Server.log" );
+	return ProjectServerLogGenerationPath( projectDirectory, 0 );
 }
 
 function ProjectServerLogLine( record: FProjectLogRecord ): string {
@@ -343,35 +366,73 @@ export function FormatProjectServerLog(
 	return only.length <= ProjectServerLogBytes ? only : "";
 }
 
-/** Writes the current records over the project's server log. */
+/**
+ * Writes the current records to the active server log. A different snapshot
+ * first rotates `Server.log` to `Server.1.log` and that file to
+ * `Server.2.log`. The same text is left in place.
+ */
 export function WriteProjectServerLog(
 	projectDirectory: string,
 	records: readonly FProjectLogRecord[],
 ): void {
 	const path = ProjectServerLogPath( projectDirectory );
+	const text = FormatProjectServerLog( records );
 
 	mkdirSync( dirname( path ), { recursive: true } );
-	writeFileSync( path, FormatProjectServerLog( records ), "utf8" );
+	if ( existsSync( path ) && !statSync( path ).isFile() ) {
+		writeFileSync( path, text, "utf8" );
+
+		return;
+	}
+	if ( existsSync( path ) && readFileSync( path, "utf8" ) === text ) {
+		return;
+	}
+	const temporary = `${ path }.tmp`;
+
+	writeFileSync( temporary, text, "utf8" );
+	try {
+		if ( existsSync( path ) ) {
+			RotateProjectServerLog( projectDirectory );
+		}
+		renameSync( temporary, path );
+	}
+	catch ( error ) {
+		rmSync( temporary, { force: true } );
+		throw error;
+	}
 }
 
-/** Warning and Error lines a dev check should still report. */
-export function ReadProjectServerLogWarnings(
-	projectDirectory: string,
-	allowed: readonly RegExp[],
-): string[] {
-	let text: string;
+function RotateProjectServerLog( projectDirectory: string ): void {
+	const oldest = ProjectServerLogGenerations - 1;
+	const oldestPath = ProjectServerLogGenerationPath(
+		projectDirectory,
+		oldest,
+	);
 
-	try {
-		text = readFileSync(
-			ProjectServerLogPath( projectDirectory ),
-			"utf8",
+	if ( existsSync( oldestPath ) ) {
+		rmSync( oldestPath );
+	}
+	for ( let generation = oldest; generation > 0; generation -= 1 ) {
+		const from = ProjectServerLogGenerationPath(
+			projectDirectory,
+			generation - 1,
 		);
-	}
-	catch {
-		return [];
-	}
-	const bad: string[] = [];
+		const to = ProjectServerLogGenerationPath(
+			projectDirectory,
+			generation,
+		);
 
+		if ( existsSync( from ) ) {
+			renameSync( from, to );
+		}
+	}
+}
+
+function CollectProjectServerLogWarnings(
+	text: string,
+	allowed: readonly RegExp[],
+	bad: string[],
+): void {
 	for ( const line of text.split( "\n" ) ) {
 		if ( line.length === 0 ) {
 			continue;
@@ -398,6 +459,37 @@ export function ReadProjectServerLogWarnings(
 			continue;
 		}
 		bad.push( line );
+	}
+}
+
+/** Warning and Error lines a dev check should still report. */
+export function ReadProjectServerLogWarnings(
+	projectDirectory: string,
+	allowed: readonly RegExp[],
+): string[] {
+	const bad: string[] = [];
+
+	for (
+		let generation = ProjectServerLogGenerations - 1;
+		generation >= 0;
+		generation -= 1
+	) {
+		try {
+			CollectProjectServerLogWarnings(
+				readFileSync(
+					ProjectServerLogGenerationPath(
+						projectDirectory,
+						generation,
+					),
+					"utf8",
+				),
+				allowed,
+				bad,
+			);
+		}
+		catch {
+			continue;
+		}
 	}
 
 	return bad;
