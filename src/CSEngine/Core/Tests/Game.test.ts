@@ -174,6 +174,30 @@ describe( "sample scripts", () => {
 			.toMatchObject( { impulse: [0, 9, 0] } );
 	} );
 
+	it( "JumpOnSpace follows its jump action", () => {
+		const t = MakeEngine();
+		t.world.Spawn(
+			Ent(
+				"Ball",
+				[
+					Comp( RigidBody, { Shape: Shapes.Sphere( 1 ) } ),
+					Comp( JumpOnSpace, { Impulse: 9, JumpAction: "Sprint" } ),
+				],
+			),
+		);
+		t.world.FlushLifecycle();
+		t.input.CapturePlayerInput = true;
+		t.Commands();
+		t.Press( "Space" );
+		t.Frame();
+		expect( find( t.Commands(), EPhysOpType.ApplyImpulse ) ).toEqual( [] );
+		t.Release( "Space" );
+		t.Press( "ShiftLeft" );
+		t.Frame();
+		expect( find( t.Commands(), EPhysOpType.ApplyImpulse )[0] )
+			.toMatchObject( { impulse: [0, 9, 0] } );
+	} );
+
 	it(
 		"HudText publishes its lines once and only rewrites changed lines",
 		() => {
@@ -338,6 +362,32 @@ describe( "sample scripts", () => {
 				expect( bullet.LegacyTransform.Position.Z ).toBeCloseTo( -1.2 );
 			},
 		);
+
+		it( "the shooter follows its fire action", () => {
+			const t = MakeEngine();
+			t.world.Spawn(
+				Ent(
+					"Camera",
+					[Comp( CameraComponent, { TargetName: "Nobody" } )],
+					{ coordinateVersion: 1, position: [0, 2, 0] },
+				),
+			);
+			t.world.Spawn(
+				Ent( "Player", [
+					Comp( Shooter, { Speed: 30, FireAction: "Jump" } ),
+				] ),
+			);
+			t.world.FlushLifecycle();
+			t.input.CapturePlayerInput = true;
+			t.input.Handle( { kind: 3, button: 0 } );
+			t.Frame();
+			t.world.FlushLifecycle();
+			expect( t.world.FindByName( "Bullet" ) ).toBeUndefined();
+			t.Press( "Space" );
+			t.Frame();
+			t.world.FlushLifecycle();
+			expect( t.world.FindByName( "Bullet" ) ).toBeDefined();
+		} );
 
 		it( "nothing happens without a click, or without a camera", () => {
 			const t = MakeEngine();

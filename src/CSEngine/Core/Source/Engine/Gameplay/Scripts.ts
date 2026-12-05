@@ -30,8 +30,11 @@ export { CHudText, CSpinner, HudText, Spinner } from "./PresentationScripts";
 export class CJumpOnSpace extends CComponent {
 	public Impulse = 6;
 
+	/** The action that kicks the body. */
+	public JumpAction = "Jump";
+
 	public override OnInputUpdate( input: CSInputService ): void {
-		if ( input.ActionJustPressed( "Jump" ) ) {
+		if ( input.ActionJustPressed( this.JumpAction ) ) {
 			this.Entity.RequireComponent( CRigidBody )
 				.ApplyLegacyImpulse( new FVec3( 0, this.Impulse, 0 ) );
 		}
@@ -119,10 +122,13 @@ export class CShooter extends CComponent {
 	/** How many shots it has fired (what a HUD's counter shows). */
 	public ShotsFired = 0;
 
+	/** The action that fires a shot. */
+	public FireAction = "Fire";
+
 	private _bullets: CSEntityPool | null = null;
 
 	public override OnInputUpdate( input: CSInputService ): void {
-		if ( !input.ActionJustPressed( "Fire" ) ) {
+		if ( !input.ActionJustPressed( this.FireAction ) ) {
 			return;
 		}
 
