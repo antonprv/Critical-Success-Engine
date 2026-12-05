@@ -2,13 +2,12 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 // Web server of one E2E variant: builds the site like `pnpm build` into .e2e/<variant>/dist and serves it with `vite preview`.
-//   mock 4173 - the stand-in physics runtime from E2E/fixtures/mock-physics, plus the log sink on :4790 (GET /lines)
+//   mock 4173 - the stand-in physics runtime from E2E/fixtures/mock-physics
 //   none 4174 - no physics build at all
 //   real 4175 - the real publish output (CI, after the wasm step), cross-origin isolated as the desktop shell serves it
 //   console 4176 - as mock, but a Test build (hardened, with the developer console): the console's own tests
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -45,30 +44,6 @@ if (variant === "mock" || variant === "console") {
 
 const outDir = join(work, "dist");
 await build({ root, configFile: join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true }, logLevel: "warn", ...variant === "console" ? { mode: "test" } : {} });
-
-if (variant === "mock") {
-	const lines = [];
-	createServer((request, response) => {
-		response.setHeader("Access-Control-Allow-Origin", "*");
-		response.setHeader("Access-Control-Allow-Headers", "*");
-		response.setHeader("Access-Control-Allow-Methods", "*");
-		if (request.method === "OPTIONS") return void response.writeHead(204).end();
-		if (request.method === "GET" && request.url === "/lines") {
-			response.setHeader("Content-Type", "application/json");
-			return void response.end(JSON.stringify(lines));
-		}
-		if (request.method === "DELETE") {
-			lines.length = 0;
-			return void response.writeHead(204).end();
-		}
-		const chunks = [];
-		request.on("data", (chunk) => chunks.push(chunk));
-		request.on("end", () => {
-			lines.push(...Buffer.concat(chunks).toString("utf8").split("\n").filter(Boolean));
-			response.writeHead(204).end();
-		});
-	}).listen(4790, "127.0.0.1");
-}
 
 // The real variant is served as the desktop shell serves a game (Programs/Desktop ProjectRunner IsolationHeaders):
 // cross-origin isolated, its workers may share memory.

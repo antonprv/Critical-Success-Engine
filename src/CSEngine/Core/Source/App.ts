@@ -17,7 +17,7 @@ import { CSUiStore } from "./Ui/UiStore";
 import { CSLogger } from "./Logging/Logger";
 import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
 
-// Main-thread only - flushes buffered logs to Tools/LogServer.mjs on a timer
+// Main-thread only - flushes buffered logs to this server's /__cse/logs.
 // and on tab close (no-op off localhost). See Logger.ts.
 CSLogger.SetupAutoFlush();
 

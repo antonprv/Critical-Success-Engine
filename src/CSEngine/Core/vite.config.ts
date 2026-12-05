@@ -7,7 +7,6 @@ import { quasar, transformAssetUrls } from "@quasar/vite-plugin";
 import vue from "@vitejs/plugin-vue";
 import { build, defineConfig, normalizePath } from "vite";
 
-import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
 import { ProjectLogPlugin } from "./BuildTools/ProjectLogPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
 import { EngineIconsPlugin } from "./BuildTools/EngineIcons.ts";
@@ -294,8 +293,8 @@ export default defineConfig( ( { mode, command } ) => {
 				Development: configuration === "Dev",
 				Bundle: build,
 			} ),
-			LogServerPlugin(),
-			// One startup record for this descriptor. Not the shared receiver.
+			// One startup record for this descriptor. The shared 4790
+			// receiver is not started.
 			ProjectLogPlugin( Scripts.File, Scripts.Directory ),
 			// the developer console's traces: into the project's
 			// Saved/Profiling

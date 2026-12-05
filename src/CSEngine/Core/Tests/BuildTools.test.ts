@@ -718,7 +718,7 @@ describe( "vite.config.ts", () => {
 	);
 
 	it(
-		"wires the Vue, Quasar, physics and log-sidecar plugins and the "
+		"wires the Vue, Quasar, physics and project-log plugins and the "
 			+ "dev/preview servers",
 		async () => {
 			const config = await ConfigFor( "production" );
@@ -729,9 +729,10 @@ describe( "vite.config.ts", () => {
 			expect( names )
 				.toEqual(
 					expect.arrayContaining(
-						["vite:vue", "physics-wasm", "log-server-sidecar", "cse-project-log"],
+						["vite:vue", "physics-wasm", "cse-project-log"],
 					),
 				);
+			expect( names ).not.toContain( "log-server-sidecar" );
 			expect( names.some( ( n ) => String( n ).includes( "quasar" ) ) )
 				.toBe( true );
 			// The project being built (virtual:cse/project) is read by the game
