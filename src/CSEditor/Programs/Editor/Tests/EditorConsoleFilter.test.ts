@@ -127,3 +127,15 @@ it("opens the C# file from a managed stack frame written as File.cs:line N", () 
 		line: 14,
 	});
 });
+
+it("keeps the first managed frame when a later engine frame is also present", () => {
+	const project = "C:\\Games\\Moon\\Source\\Scripts\\CPlayerStats.cs";
+	const host = "C:\\Repos\\Critical-Success-Engine\\src\\CSEngine\\Modules\\Scripting\\CSharp\\ScriptHost.cs";
+	const stack = "[C#] LegacyShared on \"Ball\": InvalidOperationException: broken"
+		+ ` at NativeProbe.A.CPlayerStats.Awake() in ${project}:line 20`
+		+ ` at CSEngine.CSScriptHost.Execute() in ${host}:line 418`;
+	expect(ConsoleSourceLocation(stack)).toEqual({
+		path: "C:/Games/Moon/Source/Scripts/CPlayerStats.cs",
+		line: 20,
+	});
+});

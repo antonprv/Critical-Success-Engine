@@ -77,7 +77,7 @@ export function ConsoleLineAt(text: string, offset: number): string {
 
 const SourceFile = /((?:[A-Za-z]:[\\/]|\\\\|\/)?(?:[^:\n()"'`<>]+?)\.(?:ts|tsx|mts|cts|js|mjs|cjs|cs|vue))(?::(?:line\s+)?(\d+)(?::\d+)?|\((\d+)(?:,\d+)?\))/giu;
 
-/** A source file and line carried by a console row, when the row has one. */
+/** The source carried by a console row. A C# row keeps its first managed frame. */
 export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | undefined {
 	let found: FConsoleSourceLocation | undefined;
 	let managed: FConsoleSourceLocation | undefined;
@@ -90,7 +90,7 @@ export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | un
 		const path = match[1];
 		if (!path || !Number.isInteger(lineNumber) || lineNumber < 1) continue;
 		found = { path: path.replaceAll("\\", "/"), line: lineNumber };
-		if (found.path.toLowerCase().endsWith(".cs")) managed = found;
+		if (managed === undefined && found.path.toLowerCase().endsWith(".cs")) managed = found;
 	}
 	return line.includes("[C#]") && managed ? managed : found;
 }

@@ -302,6 +302,55 @@ it("opens the C# file from a managed stack frame written as File.cs:line N", asy
 	}
 });
 
+it("opens the first managed frame when a later engine frame follows it", async () => {
+	const project = "C:/Games/Moon/Source/Scripts/CPlayerStats.cs";
+	const host = "C:/Repos/Critical-Success-Engine/src/CSEngine/Modules/Scripting/CSharp/ScriptHost.cs";
+	const message = "[at ScriptWorld (http://127.0.0.1:5173/Source/Engine/Runtime/GameScripts.ts:81:53)]"
+		+ " [C#] LegacyShared on \"Ball\": InvalidOperationException: broken"
+		+ ` at NativeProbe.A.CPlayerStats.Awake() in ${project.replaceAll("/", "\\")}:line 20`
+		+ ` at CSEngine.CSScriptHost.Execute() in ${host.replaceAll("/", "\\")}:line 418`;
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [Record(1, "Error", "Runtime", message)],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		const fetchText = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/cse-text") && url.includes("CPlayerStats.cs")) {
+				return new Response("public class CPlayerStats {}\n", { status: 200 });
+			}
+			if (url.includes("/cse-text")) return new Response(null, { status: 404 });
+			throw new Error(`Unexpected fetch ${url}`);
+		});
+		vi.stubGlobal("fetch", fetchText);
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const box = document.querySelector<HTMLTextAreaElement>(
+			"[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]",
+		);
+		expect(box).not.toBeNull();
+		const offset = box!.value.indexOf("CPlayerStats.cs:line 20");
+		expect(offset).toBeGreaterThan(0);
+		box!.selectionStart = offset;
+		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		await vi.waitFor(() => expect(
+			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
+		).toBe(project));
+		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("20");
+		expect(fetchText.mock.calls.some(([url]) => String(url).includes("ScriptHost.cs"))).toBe(false);
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
+
 it("keeps a managed exception stack in the console after Stop", async () => {
 	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
 		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
