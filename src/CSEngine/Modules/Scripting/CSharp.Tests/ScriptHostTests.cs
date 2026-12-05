@@ -155,6 +155,22 @@ namespace CSEngine.Scripting.Tests
 		public override void Awake() => Seen = Settings;
 	}
 
+	public sealed class CNestedSnapshotProbe : CScriptComponent
+	{
+		public sealed class FSettings
+		{
+			public FSettings? Child;
+			public List<int> Counts = new() { 7 };
+			public bool Enabled = true;
+			public int Getter => throw new InvalidOperationException();
+		}
+
+		[Expose]
+		public FSettings Settings = new() { Child = new() };
+		public static FSettings? Seen;
+		public override void Awake() => Seen = Settings;
+	}
+
 	/// <summary>The host the TypeScript runtime drives (Core/Source/Engine/Scripting): commands in, results out.</summary>
 	public class ScriptHostTests
 	{
@@ -251,6 +267,26 @@ namespace CSEngine.Scripting.Tests
 				Assert.Equal( "42", CCollectionBindingProbe.SeenLabels![ "level" ] );
 				Assert.Equal( new[] { false, true }, CCollectionBindingProbe.SeenFlags );
 			}
+		}
+
+		[Fact]
+		public void ReadsBoundedDetachedNestedObjectsOnLiveComponents()
+		{
+			CSScriptHost host = NewHostInternal();
+			RunInternal( host, new CSScriptCommandWriter()
+				.Create( 1, 10, "Probe", nameof( CNestedSnapshotProbe ), new Dictionary<string, object?>() )
+				.Lifecycle( 1, Lifecycle.Awake ) );
+
+			string? snapshot = host.ReadInspectorCollection( 1, "Settings" );
+			var settings = Assert.IsType<CNestedSnapshotProbe.FSettings>( CNestedSnapshotProbe.Seen );
+			settings.Child!.Counts[ 0 ] = 42;
+			Assert.Equal( """{"Child":{"Child":null,"Counts":[7],"Enabled":true},"Counts":[7],"Enabled":true}""", snapshot );
+			Assert.Contains( "[42]", host.ReadInspectorCollection( 1, "Settings" ) );
+			settings.Child.Child = settings;
+			Assert.Null( host.ReadInspectorCollection( 1, "Settings" ) );
+			settings.Child.Child = null;
+			settings.Counts.AddRange( new int[ 250 ] );
+			Assert.Null( host.ReadInspectorCollection( 1, "Settings" ) );
 		}
 
 		[Fact]
