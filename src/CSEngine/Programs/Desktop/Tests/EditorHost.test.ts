@@ -2,8 +2,11 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ChildProcess } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { EditorFreePort, EditorHost, EditorPageResponds, type EditorSpawn } from "../Source/Main/EditorHost";
 
@@ -53,6 +56,64 @@ function Host(options: {
 }
 
 describe("the editor host", () => {
+	it("writes bounded editor-host records with project-local rotation", async () => {
+		const root = mkdtempSync(join(tmpdir(), "cse-editor-host-log-"));
+		const descriptor = join(root, "Probe.cseproject");
+		const logs = join(root, "Saved", "Logs");
+		writeFileSync(descriptor, "{}");
+		mkdirSync(logs, { recursive: true });
+		writeFileSync(join(logs, "Server.log"), "server-owned");
+		const child = FakeChild();
+		const host = new EditorHost({
+			Directory: root,
+			Open: () => undefined,
+			Spawn: () => child as unknown as ChildProcess,
+			Port: async () => 4311,
+			Responds: async () => true,
+		});
+		try {
+			await host.Open(descriptor);
+			await host.Open(descriptor);
+			host.Dispose();
+			expect(readdirSync(logs).sort()).toEqual(["Editor.1.log", "Editor.2.log", "Editor.log", "Server.log"]);
+			expect(readFileSync(join(logs, "Server.log"), "utf8")).toBe("server-owned");
+			const active = readFileSync(join(logs, "Editor.log"), "utf8");
+			expect(Buffer.byteLength(active)).toBeLessThanOrEqual(262144);
+			const records = active.trimEnd().split("\n").map(line => JSON.parse(line) as unknown);
+			expect(records).toEqual([
+				expect.objectContaining({ Project: descriptor, Category: "EditorHost", Message: "Editor server starting" }),
+				expect.objectContaining({ Project: descriptor, Category: "EditorHost", Message: "Editor window opened" }),
+				expect.objectContaining({ Project: descriptor, Category: "EditorHost", Message: "Editor window opened" }),
+				expect.objectContaining({ Project: descriptor, Category: "EditorHost", Message: "Editor server stopping" }),
+			]);
+		} finally {
+			host.Dispose();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps editing available when the project log cannot be written", async () => {
+		const root = mkdtempSync(join(tmpdir(), "cse-editor-host-log-failure-"));
+		const descriptor = join(root, "Probe.cseproject");
+		writeFileSync(descriptor, "{}");
+		writeFileSync(join(root, "Saved"), "blocks creation of Saved/Logs");
+		const open = vi.fn();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		const child = FakeChild();
+		const host = new EditorHost({
+			Directory: root, Open: open,
+			Spawn: () => child as unknown as ChildProcess,
+			Port: async () => 4311, Responds: async () => true,
+		});
+		try {
+			await host.Open(descriptor);
+			expect(open).toHaveBeenCalledOnce();
+			expect(warn).toHaveBeenCalledWith("Could not write the editor project log", descriptor, expect.any(Error));
+		} finally {
+			host.Dispose();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 	it("releases game preparation only when the last editor window closes, and ignores stale closes", async () => {
 		const release = vi.fn();
 		const children: ReturnType<typeof FakeChild>[] = [];

@@ -484,13 +484,13 @@ it( "keeps the formatted file inside its byte budget", () => {
 		Time: "2026-12-05T00:00:00.000Z",
 		Severity: "Info" as const,
 		Category: "Runtime",
-		Message: "x".repeat( 1000 ),
+		Message: "Ж".repeat( 1000 ),
 		Project: Moon,
 	} ) );
 	const text = FormatProjectServerLog( records );
 	const lines = text.trim().split( "\n" );
 
-	expect( text.length ).toBeLessThanOrEqual( 262144 );
+	expect( Buffer.byteLength( text ) ).toBeLessThanOrEqual( 262144 );
 	expect( text.endsWith( "\n" ) ).toBe( true );
 	expect( JSON.parse( lines[0] ?? "{}" ).Sequence ).toBeGreaterThan( 1 );
 	expect( JSON.parse( lines.at( -1 ) ?? "{}" ).Sequence ).toBe( 300 );

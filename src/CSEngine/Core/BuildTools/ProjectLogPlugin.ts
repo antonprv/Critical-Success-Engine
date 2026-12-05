@@ -1,30 +1,25 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
+import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
+import {
+	ProjectLogGenerationPath,
+	ProjectLogGenerations as ProjectServerLogGenerations,
+	WriteProjectLog,
+	type FProjectLogRecord,
+} from "./ProjectLogFile.ts";
+
+export {
+	FormatProjectLog as FormatProjectServerLog,
+	ProjectLogBytes as ProjectServerLogBytes,
+	ProjectLogGenerations as ProjectServerLogGenerations,
+	type FProjectLogRecord,
+} from "./ProjectLogFile.ts";
 
 /** The project server's own log feed. Not the shared 4790 receiver. */
 export const ProjectLogRoute = "/__cse/logs";
-
-export interface FProjectLogRecord {
-	Sequence: number;
-	Time: string;
-	Severity: "Debug" | "Info" | "Warning" | "Error";
-	Category: string;
-	Message: string;
-	Project: string;
-}
 
 type TLogResponse = Pick<
 	ServerResponse,
@@ -310,22 +305,12 @@ function DeliverProjectLog(
 	} );
 }
 
-/** One JSON line per record, and never more than this many bytes. */
-export const ProjectServerLogBytes = 262144;
-
-/** Active file plus two older snapshots. The next one is removed. */
-export const ProjectServerLogGenerations = 3;
-
 /** Generation 0 is the active server log. Older snapshots use 1 and 2. */
 export function ProjectServerLogGenerationPath(
 	projectDirectory: string,
 	generation: number,
 ): string {
-	const name = generation === 0
-		? "Server.log"
-		: `Server.${ String( generation ) }.log`;
-
-	return join( projectDirectory, "Saved", "Logs", name );
+	return ProjectLogGenerationPath( projectDirectory, "Server", generation );
 }
 
 /** The active server log. One bounded file under the project's Saved/Logs. */
@@ -333,99 +318,11 @@ export function ProjectServerLogPath( projectDirectory: string ): string {
 	return ProjectServerLogGenerationPath( projectDirectory, 0 );
 }
 
-function ProjectServerLogLine( record: FProjectLogRecord ): string {
-	return JSON.stringify( {
-		Sequence: record.Sequence,
-		Time: record.Time,
-		Severity: record.Severity,
-		Category: record.Category,
-		Message: record.Message,
-		Project: record.Project,
-	} );
-}
-
-/** Keeps the newest lines that fit in the bounded server log. */
-export function FormatProjectServerLog(
-	records: readonly FProjectLogRecord[],
-): string {
-	const lines = records.map( ProjectServerLogLine );
-
-	while ( lines.length > 1 ) {
-		const text = `${ lines.join( "\n" ) }\n`;
-
-		if ( text.length <= ProjectServerLogBytes ) {
-			return text;
-		}
-		lines.shift();
-	}
-	if ( lines.length === 0 ) {
-		return "";
-	}
-	const only = `${ lines[0] }\n`;
-
-	return only.length <= ProjectServerLogBytes ? only : "";
-}
-
-/**
- * Writes the current records to the active server log. A different snapshot
- * first rotates `Server.log` to `Server.1.log` and that file to
- * `Server.2.log`. The same text is left in place.
- */
 export function WriteProjectServerLog(
 	projectDirectory: string,
 	records: readonly FProjectLogRecord[],
 ): void {
-	const path = ProjectServerLogPath( projectDirectory );
-	const text = FormatProjectServerLog( records );
-
-	mkdirSync( dirname( path ), { recursive: true } );
-	if ( existsSync( path ) && !statSync( path ).isFile() ) {
-		writeFileSync( path, text, "utf8" );
-
-		return;
-	}
-	if ( existsSync( path ) && readFileSync( path, "utf8" ) === text ) {
-		return;
-	}
-	const temporary = `${ path }.tmp`;
-
-	writeFileSync( temporary, text, "utf8" );
-	try {
-		if ( existsSync( path ) ) {
-			RotateProjectServerLog( projectDirectory );
-		}
-		renameSync( temporary, path );
-	}
-	catch ( error ) {
-		rmSync( temporary, { force: true } );
-		throw error;
-	}
-}
-
-function RotateProjectServerLog( projectDirectory: string ): void {
-	const oldest = ProjectServerLogGenerations - 1;
-	const oldestPath = ProjectServerLogGenerationPath(
-		projectDirectory,
-		oldest,
-	);
-
-	if ( existsSync( oldestPath ) ) {
-		rmSync( oldestPath );
-	}
-	for ( let generation = oldest; generation > 0; generation -= 1 ) {
-		const from = ProjectServerLogGenerationPath(
-			projectDirectory,
-			generation - 1,
-		);
-		const to = ProjectServerLogGenerationPath(
-			projectDirectory,
-			generation,
-		);
-
-		if ( existsSync( from ) ) {
-			renameSync( from, to );
-		}
-	}
+	WriteProjectLog( projectDirectory, "Server", records );
 }
 
 function CollectProjectServerLogWarnings(

@@ -2,11 +2,13 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import type { ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
 import { SpawnProjectProcess } from "./ProjectToolchain";
 import { get } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { basename, dirname, resolve } from "node:path";
 import { StopDevProcess } from "./Processes";
+import { WriteProjectLog, type FProjectLogRecord } from "../../../../Core/BuildTools/ProjectLogFile.ts";
 
 /** What starts the editor's Vite. Tests pass a fake; the app uses Node's spawn. */
 export type IEditorSpawn = (command: string, args: readonly string[], options: {
@@ -44,6 +46,8 @@ interface FEditorProjectSlot {
 	Windows: number;
 	Pending: number;
 	bCancelled: boolean;
+	Log: FProjectLogRecord[];
+	LogSequence: number;
 }
 
 /** Each project owns its editor server and its game-server lease. */
@@ -69,6 +73,7 @@ export class CSEditorHost {
 		if (!slot) {
 			const created: FEditorProjectSlot = {
 				Descriptor: descriptor, Child: null, Windows: 0, Pending: 0, bCancelled: false, Url: null,
+				Log: [], LogSequence: 0,
 				Ready: Promise.resolve().then(() => this.LaunchInternal(created)),
 			};
 			this._projects.set(key, created);
@@ -81,6 +86,10 @@ export class CSEditorHost {
 			this.CheckOpenInternal(slot);
 			slot.Url = url;
 			this.OpenWindowInternal(key, slot, url);
+			this.RecordInternal(slot, "Info", "Editor window opened");
+		} catch (error) {
+			if (!slot.bCancelled) this.RecordInternal(slot, "Error", `Editor open failed: ${ErrorMessage(error)}`);
+			throw error;
 		} finally {
 			slot.Pending--;
 			this.ReleaseIdleInternal(key, slot);
@@ -109,7 +118,10 @@ export class CSEditorHost {
 		if (prepare) void Promise.resolve().then(() => {
 			return slot.bCancelled ? undefined : prepare(slot.Descriptor);
 		}).catch(error => {
-			if (!slot.bCancelled) this._options.ReportGamePreparationError?.(slot.Descriptor, error);
+			if (!slot.bCancelled) {
+				this.RecordInternal(slot, "Warning", `Game preparation failed: ${ErrorMessage(error)}`);
+				this._options.ReportGamePreparationError?.(slot.Descriptor, error);
+			}
 		});
 	}
 
@@ -132,6 +144,7 @@ export class CSEditorHost {
 
 	private async LaunchInternal(slot: FEditorProjectSlot): Promise<string> {
 		this.CheckOpenInternal(slot);
+		this.RecordInternal(slot, "Info", "Editor server starting");
 		const port = await (this._options.Port ?? EditorFreePort)();
 		this.CheckOpenInternal(slot);
 		const url = `http://127.0.0.1:${port}/`;
@@ -169,9 +182,28 @@ export class CSEditorHost {
 		slot.bCancelled = true;
 		// A replaced slot was already cancelled before its successor was inserted.
 		this._projects.delete(key);
+		if (slot.Child) this.RecordInternal(slot, "Info", "Editor server stopping");
 		this._options.ReleaseGame?.(slot.Descriptor);
 		if (slot.Child && slot.Child.exitCode === null) StopDevProcess(slot.Child);
 	}
+
+	private RecordInternal(slot: FEditorProjectSlot, severity: FProjectLogRecord["Severity"], message: string): void {
+		if (!existsSync(slot.Descriptor)) return;
+		slot.Log.push({
+			Sequence: ++slot.LogSequence, Time: new Date().toISOString(), Severity: severity,
+			Category: "EditorHost", Message: message.slice(0, 4096), Project: slot.Descriptor,
+		});
+		if (slot.Log.length > 256) slot.Log.shift();
+		try {
+			WriteProjectLog(dirname(slot.Descriptor), "Editor", slot.Log);
+		} catch (error) {
+			console.warn("Could not write the editor project log", slot.Descriptor, error);
+		}
+	}
+}
+
+function ErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : "Unknown error";
 }
 
 /** A free TCP port on this machine. */
