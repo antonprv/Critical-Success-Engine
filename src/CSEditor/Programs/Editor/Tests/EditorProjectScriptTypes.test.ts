@@ -44,6 +44,22 @@ it("copies explicit script vector defaults into editor type metadata", () => {
 	]);
 });
 
+it("copies script slider bounds and display hints into editor type metadata", () => {
+	const entry: FScriptCatalogEntry = {
+		Name: "CProbe", File: "C:/Moon/Source/Probe.ts",
+		Export: "CProbe", Module: "Game",
+		Text: "export class CProbe extends CComponent {}",
+		ExposedFields: [
+			{ Name: "Speed", Slider: { Minimum: 0, Maximum: 10 } },
+			{ Name: "Custom", DisplayHint: "Vector2" },
+		],
+	};
+
+	expect(ProjectScriptTypeBodies([entry])).toEqual([
+		expect.objectContaining({ ExposedFields: entry.ExposedFields }),
+	]);
+});
+
 it("copies canonical exposed field names into editor type metadata", () => {
 	const entry: FScriptCatalogEntry = {
 		Name: "CProbe", File: "C:/Moon/Source/Probe.ts",

@@ -71,6 +71,33 @@ it.each([
 	}] })).rejects.toThrow("invalid");
 });
 
+it("preserves script slider bounds and display hints", async () => {
+	const fields = [
+		{ Name: "Speed", Slider: { Maximum: 10, Minimum: 0 } },
+		{ Name: "Custom", DisplayHint: "Vector3" },
+		{ Name: "Renamed", ExposedName: "Saved Name", DisplayHint: "Vector2" },
+	];
+	const status = { ...Ready, entries: [{ ...Entry, ExposedFields: fields }] };
+	expect(await Read(status)).toEqual({
+		status: { ...status, entries: [{ ...Entry, ExposedFields: [
+			{ Name: "Speed", Slider: { Minimum: 0, Maximum: 10 } },
+			{ Name: "Custom", DisplayHint: "Vector3" },
+			{ Name: "Renamed", ExposedName: "Saved Name", DisplayHint: "Vector2" },
+		] }] },
+		managed: ManagedAbsent,
+	});
+});
+
+it.each([
+	[{ Name: "Speed", Slider: { Minimum: 4, Maximum: 1 } }],
+	[{ Name: "Speed", Slider: { Minimum: 0, Maximum: Number.POSITIVE_INFINITY } }],
+	[{ Name: "Speed", Slider: { Minimum: 0, Maximum: 10, Default: 1 } }],
+	[{ Name: "Custom", DisplayHint: "Color" }],
+	[{ Name: "Speed", Slider: { Minimum: 0, Maximum: 10 }, Extra: true }],
+])("rejects unsafe script presentation metadata %j", async field => {
+	await expect(Read({ ...Ready, entries: [{ ...Entry, ExposedFields: [field] }] })).rejects.toThrow("invalid");
+});
+
 const ManagedEntry = {
 	Name: "BallWatcher",
 	FullName: "Game.Scripts.BallWatcher",

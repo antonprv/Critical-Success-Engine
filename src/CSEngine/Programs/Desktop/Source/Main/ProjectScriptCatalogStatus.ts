@@ -69,6 +69,18 @@ function FieldName(value: unknown): value is string {
 		&& /^[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*$/u.test(value);
 }
 
+function ReadScriptSlider(value: unknown): FScriptExposedField["Slider"] | undefined {
+	if (!Record(value) || Object.keys(value).some(key => key !== "Minimum" && key !== "Maximum")) {
+		return undefined;
+	}
+	const { Minimum, Maximum } = value;
+	if (typeof Minimum !== "number" || typeof Maximum !== "number"
+		|| !Number.isFinite(Minimum) || !Number.isFinite(Maximum) || Minimum >= Maximum) {
+		return undefined;
+	}
+	return { Minimum, Maximum };
+}
+
 function ReadExposedFields(value: unknown): FScriptExposedField[] {
 	if (!Array.isArray(value) || value.length === 0 || value.length > 4096) {
 		return Invalid();
@@ -77,15 +89,25 @@ function ReadExposedFields(value: unknown): FScriptExposedField[] {
 
 	return value.map(field => {
 		if (!Record(field) || !FieldName(field.Name) || names.has(field.Name)
-			|| Object.keys(field).some(key => key !== "Name" && key !== "ExposedName")) {
+			|| Object.keys(field).some(key => !["Name", "ExposedName", "Slider", "DisplayHint"].includes(key))) {
 			return Invalid();
 		}
 		names.add(field.Name);
-		if (field.ExposedName === undefined) return { Name: field.Name };
-		if (!NonemptyString(field.ExposedName) || !DisplayString(field.ExposedName)) {
+		const slider = field.Slider === undefined ? undefined : ReadScriptSlider(field.Slider);
+		if (field.Slider !== undefined && slider === undefined) return Invalid();
+		if (field.DisplayHint !== undefined && field.DisplayHint !== "Vector2" && field.DisplayHint !== "Vector3") {
 			return Invalid();
 		}
-		return { Name: field.Name, ExposedName: field.ExposedName };
+		if (field.ExposedName !== undefined
+			&& (!NonemptyString(field.ExposedName) || !DisplayString(field.ExposedName))) {
+			return Invalid();
+		}
+		return {
+			Name: field.Name,
+			...(field.ExposedName === undefined ? {} : { ExposedName: field.ExposedName }),
+			...(slider === undefined ? {} : { Slider: slider }),
+			...(field.DisplayHint === undefined ? {} : { DisplayHint: field.DisplayHint }),
+		};
 	});
 }
 

@@ -913,3 +913,49 @@ it("authors managed collections with CLR-safe scalar values", () => {
 		Custom: { y: 2, x: 1 }, Fallback: { X: 1, Y: 2, Note: "kept", Scores: [], Lookup: {} }, NullSettings: null,
 	});
 });
+
+it("uses script slider bounds and a display hint without writing an absent default", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "script-presentation", name: "Presentation", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { outside: 11, custom: { Y: 2, X: 1 } } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "CProbe", Language: "ts", bCompilerComponent: true, Text: [
+			"class CProbe {",
+			"public speed = 4;",
+			"public outside = 0;",
+			"public custom = { X: 0, Y: 0 };",
+			"}",
+		].join("\n"),
+		ExposedFields: [
+			{ Name: "speed", Slider: { Minimum: 0, Maximum: 10 } },
+			{ Name: "outside", Slider: { Minimum: 0, Maximum: 10 } },
+			{ Name: "custom", DisplayHint: "Vector2" },
+		],
+	}]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "CProbe.speed")).toMatchObject({
+		Kind: "number", Text: "4", Editable: true, Slider: { Minimum: 0, Maximum: 10, Type: "System.Double" },
+	});
+	expect(Object.hasOwn(props(), "speed")).toBe(false);
+	expect(session.Edit("CProbe.speed", "11")).toContain("between");
+	expect(Object.hasOwn(props(), "speed")).toBe(false);
+	expect(session.Edit("CProbe.speed", "9")).toContain("set");
+	expect(props().speed).toBe(9);
+	expect(session.Undo()).toContain("undone");
+	expect(Object.hasOwn(props(), "speed")).toBe(false);
+	expect(session.Edit("CProbe.outside", "12")).toContain("between");
+	expect(props().outside).toBe(11);
+	expect(session.Edit("CProbe.outside", "1")).toContain("set");
+	expect(props().outside).toBe(1);
+	expect(session.Rows().filter(row => row.Declared.startsWith("CProbe.custom/"))).toEqual([
+		expect.objectContaining({ Declared: "CProbe.custom/X", Name: "custom X", Text: "1", Editable: false }),
+		expect.objectContaining({ Declared: "CProbe.custom/Y", Name: "custom Y", Text: "2", Editable: false }),
+	]);
+	expect(session.Edit("CProbe.custom/X", "9")).toContain("cannot be edited");
+	expect(props().custom).toEqual({ Y: 2, X: 1 });
+});

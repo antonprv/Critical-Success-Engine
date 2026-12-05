@@ -10,10 +10,18 @@ export interface FScriptEnumField {
 	Default?: string | number;
 }
 
+/** Finite inclusive bounds for a script numeric Inspector control. */
+export interface FScriptSliderBounds {
+	Minimum: number;
+	Maximum: number;
+}
+
 /** One instance field selected by a canonical Expose decorator. */
 export interface FScriptExposedField {
 	Name: string;
 	ExposedName?: string;
+	Slider?: FScriptSliderBounds;
+	DisplayHint?: "Vector2" | "Vector3";
 }
 
 export interface FScriptVectorDefault {

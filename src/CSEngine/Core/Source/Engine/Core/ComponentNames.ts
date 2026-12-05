@@ -20,6 +20,28 @@ export function ExposeAs( name: string ): typeof Expose {
 	return Expose;
 }
 
+/** Selects a bounded numeric Inspector control. Discovery ignores unsafe ranges. */
+export function InspectorSlider(
+	minimum: number, maximum: number,
+): typeof Expose {
+	if ( typeof minimum !== "number" || typeof maximum !== "number"
+		|| !Number.isFinite( minimum ) || !Number.isFinite( maximum )
+		|| minimum >= maximum ) {
+		throw new TypeError(
+			"A slider range must be finite and increasing.",
+		);
+	}
+	return Expose;
+}
+
+/** Hints that a nonstandard object should use a vector Inspector layout. */
+export function InspectorDisplay( hint: string ): typeof Expose {
+	if ( hint !== "Vector2" && hint !== "Vector3" ) {
+		throw new TypeError( "A display hint must name Vector2 or Vector3." );
+	}
+	return Expose;
+}
+
 /** Overrides the name used for editor display and map authoring. */
 export function ShowAs( name: string ) {
 	const displayName = name.trim();

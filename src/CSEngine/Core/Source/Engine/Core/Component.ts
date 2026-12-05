@@ -148,4 +148,6 @@ export type TComponentConstructor<
 /** @deprecated Use TComponentConstructor. */
 export type { TComponentConstructor as ComponentConstructor };
 
-export { Expose, ExposeAs, ShowAs } from "./ComponentNames";
+export {
+	Expose, ExposeAs, InspectorDisplay, InspectorSlider, ShowAs,
+} from "./ComponentNames";

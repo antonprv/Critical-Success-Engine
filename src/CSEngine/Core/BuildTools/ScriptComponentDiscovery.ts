@@ -281,7 +281,7 @@ function ReadVectorFields(
 function ComponentNamesDecorator(
 	expression: ts.Expression, checker: ts.TypeChecker,
 	canonical: ( file: string ) => string,
-): "Expose" | "ExposeAs" | undefined {
+): string | undefined {
 	const symbol = checker.getSymbolAtLocation( expression );
 
 	if ( !symbol ) {
@@ -290,14 +290,37 @@ function ComponentNamesDecorator(
 	const target = symbol.flags & ts.SymbolFlags.Alias
 		? checker.getAliasedSymbol( symbol ) : symbol;
 
-	if ( ( target.name !== "Expose" && target.name !== "ExposeAs" )
-		|| !target.declarations?.some(
-			item => canonical( item.getSourceFile().fileName )
-				=== canonical( ComponentNamesFile ),
-		) ) {
+	if ( !target.declarations?.some(
+		item => canonical( item.getSourceFile().fileName )
+			=== canonical( ComponentNamesFile ),
+	) ) {
 		return undefined;
 	}
 	return target.name;
+}
+
+function ReadFiniteLiteral( node: ts.Expression | undefined ): number | undefined {
+	if ( !node ) {
+		return undefined;
+	}
+	if ( ts.isNumericLiteral( node ) ) {
+		const value = Number( node.text );
+
+		return Number.isFinite( value ) ? value : undefined;
+	}
+	if ( ts.isPrefixUnaryExpression( node )
+		&& ( node.operator === ts.SyntaxKind.MinusToken
+			|| node.operator === ts.SyntaxKind.PlusToken )
+		&& ts.isNumericLiteral( node.operand ) ) {
+		const magnitude = Number( node.operand.text );
+
+		if ( !Number.isFinite( magnitude ) ) {
+			return undefined;
+		}
+		return node.operator === ts.SyntaxKind.MinusToken
+			? -magnitude : magnitude;
+	}
+	return undefined;
 }
 
 /** First canonical instance decorator wins; local lookalikes do not count. */
@@ -317,6 +340,12 @@ function ReadExposedFields(
 			) ) ) {
 			continue;
 		}
+		let exposed: FScriptExposedField | undefined;
+		let slider: FScriptExposedField["Slider"];
+		let sliderSeen = false;
+		let hint: FScriptExposedField["DisplayHint"];
+		let hintSeen = false;
+
 		for ( const decorator of ts.getDecorators( member ) ?? [] ) {
 			let expression: ts.Expression = decorator.expression;
 
@@ -336,17 +365,50 @@ function ReadExposedFields(
 			const exposedName = argument && ts.isStringLiteralLike( argument )
 				? argument.text.trim() : "";
 
-			if ( kind === "Expose" && !call ) {
-				fields.push( { Name: member.name.text } );
-				break;
-			}
-			if ( kind === "ExposeAs" && call?.arguments.length === 1
-				&& exposedName ) {
-				fields.push( {
+			if ( kind === "Expose" && !call && !exposed ) {
+				exposed = { Name: member.name.text };
+			} else if ( kind === "ExposeAs" && !exposed
+				&& call?.arguments.length === 1 && exposedName ) {
+				exposed = {
 					Name: member.name.text, ExposedName: exposedName,
-				} );
-				break;
+				};
+			} else if ( kind === "InspectorSlider" && call ) {
+				const minimum = ReadFiniteLiteral( call.arguments[0] );
+				const maximum = ReadFiniteLiteral( call.arguments[1] );
+
+				if ( sliderSeen ) {
+					slider = undefined;
+				} else {
+					sliderSeen = true;
+					if ( call.arguments.length === 2
+						&& minimum !== undefined && maximum !== undefined
+						&& minimum < maximum ) {
+						slider = { Minimum: minimum, Maximum: maximum };
+					}
+				}
+			} else if ( kind === "InspectorDisplay" && call ) {
+				const named = argument && ts.isStringLiteralLike( argument )
+					? argument.text : undefined;
+
+				if ( hintSeen ) {
+					hint = undefined;
+				} else {
+					hintSeen = true;
+					if ( call.arguments.length === 1
+						&& ( named === "Vector2" || named === "Vector3" ) ) {
+						hint = named;
+					}
+				}
 			}
+		}
+		if ( exposed ) {
+			if ( slider ) {
+				exposed.Slider = slider;
+			}
+			if ( hint ) {
+				exposed.DisplayHint = hint;
+			}
+			fields.push( exposed );
 		}
 	}
 	return fields;

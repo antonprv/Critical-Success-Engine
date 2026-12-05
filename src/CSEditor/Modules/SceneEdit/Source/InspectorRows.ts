@@ -5,7 +5,7 @@ import { CopyValue, IsDictionaryKey, FieldsFromCSharp, FieldsFromTypeScript, typ
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
-import type { FManagedComponentMember, FManagedObjectMember, FManagedSliderBounds, FScriptEnumField, FScriptVectorDefault } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FManagedComponentMember, FManagedObjectMember, FManagedSliderBounds, FScriptEnumField, FScriptExposedField, FScriptVectorDefault } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
@@ -73,7 +73,7 @@ export interface FInspectorSource {
 	VectorFields?: readonly string[];
 	Vector2Fields?: readonly string[];
 	VectorDefaults?: readonly FScriptVectorDefault[];
-	ExposedFields?: readonly { Name: string; ExposedName?: string }[];
+	ExposedFields?: readonly FScriptExposedField[];
 }
 
 /** Copies the declared finite axes and rejects any other initializer. */
@@ -256,6 +256,8 @@ export function BuildInspectorRows(
 				: (collection || objectMembers) && "Kind" in field && field.Kind === "field"
 					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
 					: undefined;
+			const presentation = language === "ts"
+				? known?.ExposedFields?.find(entry => entry.Name === field.Declared) : undefined;
 			const enumField = language === "ts"
 				? known?.EnumFields?.find(entry => entry.Name === field.Declared) : undefined;
 			if (enumField) {
@@ -341,7 +343,7 @@ export function BuildInspectorRows(
 				continue;
 			}
 			if (value !== null && typeof value === "object") {
-				const displayHint = "DisplayHint" in field ? field.DisplayHint : undefined;
+				const displayHint = "DisplayHint" in field ? field.DisplayHint : presentation?.DisplayHint;
 				const first = rows.length;
 				if (displayHint && AppendHintedAxes(rows, field.Name, head, value, displayHint)) {
 					if (liveField) rows[first]!.LiveField = liveField;
@@ -371,6 +373,10 @@ export function BuildInspectorRows(
 				if ("Kind" in field && field.Kind === "field") {
 					row.LiveField = { componentName: component.Type, field: field.Declared, label: field.Name, managed: true };
 				}
+			} else if (presentation?.Slider && (value == null || typeof value === "number")) {
+				row.Kind = "number";
+				row.Slider = { ...presentation.Slider, Type: "System.Double" };
+				if (liveField) row.LiveField = liveField;
 			}
 			if (liveField) row.LiveField = liveField;
 			rows.push(row);
