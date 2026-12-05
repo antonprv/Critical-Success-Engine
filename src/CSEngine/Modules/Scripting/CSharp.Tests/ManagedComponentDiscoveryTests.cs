@@ -26,10 +26,16 @@ namespace CSEngine.Scripting.Tests
 					.ToDictionary( item => item.GetProperty( "Name" ).GetString()! );
 
 				Assert.True( members["CustomAxes"].TryGetProperty( "ObjectMembers", out var axes ) );
-				Assert.Equal( new[] { "Mode", "Scores", "X", "Y" }, axes.EnumerateArray()
+				Assert.Equal( new[] { "Mode", "Nested", "Scores", "X", "Y" }, axes.EnumerateArray()
 					.Select( member => member.GetProperty( "Name" ).GetString() ) );
 				Assert.Equal( new[] { "Idle", "Running" }, axes[0].GetProperty( "EnumNames" ).EnumerateArray().Select( item => item.GetString() ) );
-				AssertShapeInternal( axes[1], "dictionary", "System.Int32" );
+				var nested = axes[1].GetProperty( "ObjectMembers" ).EnumerateArray().ToArray();
+				Assert.Equal( new[] { "Counts", "Enabled", "Lookup" }, nested
+					.Select( member => member.GetProperty( "Name" ).GetString() ) );
+				AssertShapeInternal( nested[0], "list", "System.Int32" );
+				Assert.Equal( "System.Boolean", nested[1].GetProperty( "Type" ).GetString() );
+				AssertShapeInternal( nested[2], "dictionary", "System.Int32" );
+				AssertShapeInternal( axes[2], "dictionary", "System.Int32" );
 				Assert.False( members["HiddenAxes"].TryGetProperty( "ObjectMembers", out _ ) );
 				AssertShapeInternal( members["Scores"], "dictionary", "System.Int32" );
 				AssertShapeInternal( members["Flags"], "list", "System.Boolean" );
@@ -329,7 +335,16 @@ namespace CSEngine.Scripting.Tests
 			public EMode? Mode;
 			public Dictionary<string, int> Scores = new();
 			public FTestAxes? Parent;
+			public FTestNestedSettings Nested = new();
 			public readonly double Constant;
+		}
+
+		public sealed class FTestNestedSettings
+		{
+			public int[] Counts = [];
+			public bool Enabled;
+			public Dictionary<string, int> Lookup = new();
+			public FTestAxes? Parent;
 		}
 
 		[Expose, InspectorDisplay( "Vector2" )]

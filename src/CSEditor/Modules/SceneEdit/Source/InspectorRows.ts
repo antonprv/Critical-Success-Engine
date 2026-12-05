@@ -435,9 +435,9 @@ function Flatten(rows: FInspectorRow[], name: string, head: string, value: objec
 			const valid = !list || (Array.isArray(item) && item.every(entry => typeof entry === scalar
 				&& (!int32 || (typeof entry === "number" && Number.isInteger(entry)
 					&& entry >= -2147483648 && entry <= 2147483647))));
-			Flatten(rows, label, declared, item, editable && valid, scalar, int32, member?.ObjectMembers);
+			Flatten(rows, label, declared, item, editable && valid && !dictionary, scalar, int32, member?.ObjectMembers);
 		} else {
-			const row = FieldRow(label, declared, editable, item as FInspectorJsonValue);
+			const row = FieldRow(label, declared, editable && !member?.Collection, item as FInspectorJsonValue);
 			if (member?.Type === "System.Boolean") {
 				row.Kind = "choice";
 				row.Choices = [{ Value: "", Label: "Select value" }, { Value: "true", Label: "True" }, { Value: "false", Label: "False" }];

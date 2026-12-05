@@ -618,6 +618,38 @@ it("materializes an explicitly initialized dictionary on the first valid add", (
 	expect(props().Scores).toEqual({ key: 0 });
 });
 
+it("keeps malformed nested managed collections read-only", () => {
+	const settings = { Lookup: [3], Counts: "invalid", Enabled: true };
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "malformed-managed", name: "Malformed managed", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CSharpComponent", props: { Class: "Game.Probe", Fields: { Settings: settings } } },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{
+		Name: "Game.Probe", MapKey: "Game.Probe", Language: "csharp", Text: "", bCompilerComponent: true,
+		Members: [{ Name: "Settings", DeclaringType: "Game.Probe", Type: "Game.Settings",
+			Kind: "field", Writable: true, Exposed: true, DisplayName: null, ObjectMembers: [
+				{ Name: "Lookup", Type: "Game.Lookup", Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
+				{ Name: "Counts", Type: "System.Int32[]", Collection: { Kind: "list", ElementType: "System.Int32" } },
+				{ Name: "Enabled", Type: "System.Boolean" },
+			],
+		}],
+	}]);
+	const declared = "Game.Probe.Settings";
+	const row = (suffix: string) => session.Rows().find(candidate => candidate.Declared === `${declared}/${suffix}`);
+	expect(row("Lookup")).toMatchObject({ Append: false, Editable: false });
+	expect(row("Lookup/0")).toMatchObject({ Editable: false });
+	expect(row("Counts")).toMatchObject({ Editable: false, Text: "invalid" });
+	expect(row("Enabled")).toMatchObject({ Editable: true });
+	session.Append(`${declared}/Lookup`);
+	session.Edit(`${declared}/Counts`, "changed");
+	expect(session.CanUndo()).toBe(false);
+	expect(session.Scene.Entities[0]!.Components[0]!.Props.Settings).toEqual(settings);
+});
+
 it("authors managed collections with CLR-safe scalar values", () => {
 	const source = JSON.stringify({
 		version: 1, id: "managed-lists", name: "Managed lists", description: "",
