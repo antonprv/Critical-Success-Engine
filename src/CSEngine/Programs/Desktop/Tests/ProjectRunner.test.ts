@@ -972,6 +972,77 @@ describe.each( [
 	} );
 } );
 
+describe( "editor-owned project log", () => {
+	it( "reads the owned server and keeps each project's descriptor", async () => {
+		const seen: string[] = [];
+		const { Spawn, calls } = Spawner( ( call, child ) => {
+			const name = call.options.env!["CSE_PROJECT"]!;
+			const server = createServer( ( request, response ) => {
+				const url = new URL( request.url ?? "/", "http://127.0.0.1" );
+
+				if ( url.pathname === "/__cse/logs" ) {
+					seen.push( `${ name }?after=${ url.searchParams.get( "after" ) }` );
+					const after = Number( url.searchParams.get( "after" ) );
+
+					response.setHeader( "Content-Type", "application/json" );
+					response.end( JSON.stringify( {
+						records: after >= 1 ? [] : [ {
+							Sequence: 1,
+							Time: "2026-12-05T00:00:00.000Z",
+							Severity: "Info",
+							Category: "Server",
+							Message: "Project server ready",
+							Project: name,
+						} ],
+					} ) );
+				}
+				else response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen(
+				Number( call.args[call.args.indexOf( "--port" ) + 1] ),
+				"127.0.0.1",
+			);
+			servers.push( server );
+		} );
+		const runner = new ProjectRunner( {
+			CoreDirectory: "/core", Open: vi.fn(), Spawn, DevPollMs: 5,
+		} );
+		const moon = Project();
+
+		writeFileSync( moon, JSON.stringify( { Name: "Moon" } ) );
+		const sun = join( sandbox, "Sun.cseproject" );
+
+		writeFileSync( sun, JSON.stringify( { Name: "Sun" } ) );
+		try {
+			expect( await runner.ReadProjectLogs( moon ) ).toBeNull();
+			expect( calls ).toHaveLength( 0 );
+			await runner.PrepareGamePreview( moon );
+			const first = await runner.ReadProjectLogs( moon );
+
+			expect( first ).toEqual( {
+				server: expect.any( Number ),
+				records: [ expect.objectContaining( {
+					Message: "Project server ready", Project: moon,
+				} ) ],
+			} );
+			expect( await runner.ReadProjectLogs( moon, 1 ) ).toEqual( {
+				server: first!.server, records: [],
+			} );
+			await runner.PrepareGamePreview( sun );
+			expect( await runner.ReadProjectLogs( sun ) ).toEqual( {
+				server: expect.any( Number ),
+				records: [ expect.objectContaining( { Project: sun } ) ],
+			} );
+			runner.ReleaseGamePreview( moon );
+			expect( await runner.ReadProjectLogs( moon ) ).toBeNull();
+			expect( seen ).toEqual( [
+				`${ moon }?after=0`, `${ moon }?after=1`, `${ sun }?after=0`,
+			] );
+		} finally { runner.Dispose(); }
+	} );
+} );
+
 describe( "dev server ownership boundaries", () => {
 	it( "cleans up failed launch before retry and never reads external-only status", async () => {
 		const file = Project();

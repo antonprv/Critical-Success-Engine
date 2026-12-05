@@ -164,6 +164,28 @@ describe("the project browser's IPC", () => {
 		expect(read.mock.calls[0]).toEqual(["/Moon.cseproject"]);
 	});
 
+	it("reads project logs only for an authorized editor and rejects a bad cursor", async () => {
+		const { shell } = Wire();
+		const snapshot = { server: 7, records: [] as const };
+		const read = vi.fn(async (_file: string, _after: number) => snapshot);
+		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
+		const trusted = {};
+		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, { ReadProjectLogs: read } as never,
+			(event, file) => event === trusted && file === "/Moon.cseproject");
+		const handler = handlers.get(ProjectChannels.ReadProjectLogs)!;
+		expect(await handler({}, "/Moon.cseproject")).toEqual({ ok: false, error: "Not the project's editor." });
+		expect(await handler(trusted, null)).toEqual({ ok: false, error: "Not the project's editor." });
+		expect(read).not.toHaveBeenCalled();
+		for (const after of [-1, 1.5, "0"]) {
+			expect(await handler(trusted, "/Moon.cseproject", after)).toEqual({ ok: false, error: "The project log response is invalid." });
+		}
+		expect(read).not.toHaveBeenCalled();
+		expect(await handler(trusted, "/Moon.cseproject")).toEqual({ ok: true, value: snapshot });
+		expect(read.mock.calls[0]).toEqual(["/Moon.cseproject", 0]);
+		expect(await handler(trusted, "/Moon.cseproject", 4)).toEqual({ ok: true, value: snapshot });
+		expect(read.mock.calls[1]).toEqual(["/Moon.cseproject", 4]);
+	});
+
 	it("answers every channel with its value, and a failure with its message", async () => {
 		const { handlers, shell, call } = Wire();
 		expect([...handlers.keys()]).toEqual(Object.values(ProjectChannels));
@@ -193,7 +215,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "ReadGameScriptCatalog", "ReadGameModuleReadiness", "RetryGameModulePreparation", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "ReadGameScriptCatalog", "ReadGameModuleReadiness", "RetryGameModulePreparation", "ReadProjectLogs", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {

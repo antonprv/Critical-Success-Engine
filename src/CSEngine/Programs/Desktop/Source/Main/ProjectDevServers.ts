@@ -11,6 +11,8 @@ import { StopDevProcess } from "./Processes";
 import { ReadCompileStatus } from "./ProjectCompileStatus";
 import { ReadScriptCatalog } from "./ProjectScriptCatalogStatus";
 import { ReadModuleReadiness, RetryModuleReadiness } from "./ProjectModuleReadiness";
+import { ReadProjectLogs as ReadProjectLogRecords } from "./ProjectLogStatus";
+import type { FGameProjectLogSnapshot } from "./ProjectLogStatus";
 import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import type { FGameModuleReadinessSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectModuleReadiness";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
@@ -104,6 +106,11 @@ export class CSProjectDevServers {
 
 	public RetryModuleReadiness(file: string): Promise<FGameModuleReadinessSnapshot | null> {
 		return this.ReadOwnedStatusInternal(file, RetryModuleReadiness);
+	}
+
+	public async ReadProjectLogs(file: string, after = 0): Promise<FGameProjectLogSnapshot | null> {
+		const result = await this.ReadOwnedStatusInternal(file, (url) => ReadProjectLogRecords(url, after));
+		return result ? { server: result.server, records: result.status } : null;
 	}
 
 	private async ReadOwnedStatusInternal<T>(

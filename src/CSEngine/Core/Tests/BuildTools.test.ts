@@ -729,7 +729,7 @@ describe( "vite.config.ts", () => {
 			expect( names )
 				.toEqual(
 					expect.arrayContaining(
-						["vite:vue", "physics-wasm", "log-server-sidecar"],
+						["vite:vue", "physics-wasm", "log-server-sidecar", "cse-project-log"],
 					),
 				);
 			expect( names.some( ( n ) => String( n ).includes( "quasar" ) ) )

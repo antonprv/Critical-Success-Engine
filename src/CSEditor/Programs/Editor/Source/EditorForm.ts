@@ -55,6 +55,7 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
+import { CSEditorProjectLog, type IEditorProjectLogHost } from "./EditorProjectLog";
 import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
 import { EditorTypeLibraryUrl, ProjectScriptTypeBodies } from "./EditorProjectScriptTypes";
@@ -128,6 +129,9 @@ export class CSEditorForm extends CSProgramForm {
 	private readonly _compileStatus = new CSEditorCompileStatus(
 		(options) => GetQuasarServices().Notify(options),
 		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
+	);
+	private readonly _projectLog = new CSEditorProjectLog(
+		(line) => this.AppendConsoleInternal(line),
 	);
 	private readonly _moduleReadiness = new CSEditorModuleReadiness(
 		(options) => GetQuasarServices().Notify(options),
@@ -501,6 +505,7 @@ export class CSEditorForm extends CSProgramForm {
 		this._previewPreparationAbort = undefined;
 		this._moduleReadiness.SetProject();
 		this._compileStatus.SetProject();
+		this._projectLog.SetProject();
 		this._scriptCatalog.SetProject();
 		if (this._consoleScrollFrame !== undefined) cancelAnimationFrame(this._consoleScrollFrame);
 		this._consoleScrollFrame = undefined;
@@ -1626,6 +1631,7 @@ export class CSEditorForm extends CSProgramForm {
 		this._types = [];
 		this._session.SetTypes([]);
 		this._compileStatus.SetProject();
+		this._projectLog.SetProject();
 		this._scriptCatalog.SetProject();
 		this._mapPreviews.clear();
 		this._pendingMapCapture = undefined;
@@ -1817,11 +1823,12 @@ export class CSEditorForm extends CSProgramForm {
 		this._projectPreview.SetProject(projectFile);
 		const compileHost = (window as Window & {
 			cse?: {
-				projects?: IEditorCompileStatusHost
+				projects?: IEditorCompileStatusHost & IEditorProjectLogHost
 					& IEditorModuleReadinessHost & IEditorScriptCatalogHost;
 			};
 		}).cse;
 		this._compileStatus.SetProject(projectFile, compileHost?.projects);
+		this._projectLog.SetProject(projectFile, compileHost?.projects);
 		this._moduleReadiness.SetProject(
 			modules.Kind === "Program" ? undefined : projectFile,
 			compileHost?.projects,

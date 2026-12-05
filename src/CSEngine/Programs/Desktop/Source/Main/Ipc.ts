@@ -38,6 +38,7 @@ export const ProjectChannels = {
 	ReadGameScriptCatalog: "projects:read-game-script-catalog",
 	ReadGameModuleReadiness: "projects:read-game-module-readiness",
 	RetryGameModulePreparation: "projects:retry-game-module-preparation",
+	ReadProjectLogs: "projects:read-project-logs",
 	Build: "projects:build",
 } as const;
 
@@ -133,6 +134,13 @@ export function RegisterProjectIpc(
 	ipc.handle(ProjectChannels.RetryGameModulePreparation, (event, file: string) => Answer(() => {
 		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
 		return Runner().RetryGameModulePreparation(file);
+	}));
+	ipc.handle(ProjectChannels.ReadProjectLogs, (event, file: string, after: unknown) => Answer(() => {
+		if (typeof file !== "string" || !canReadProjectStatus?.(event, file)) throw new Error("Not the project's editor.");
+		if (after !== undefined && (typeof after !== "number" || !Number.isSafeInteger(after) || after < 0)) {
+			throw new Error("The project log response is invalid.");
+		}
+		return Runner().ReadProjectLogs(file, typeof after === "number" ? after : 0);
 	}));
 	ipc.handle(ProjectChannels.Build, (_event, file: string, platform: FBuildPlatform, configuration: FBuildConfiguration) => Answer(() => Runner().Build(file, platform, configuration)));
 }

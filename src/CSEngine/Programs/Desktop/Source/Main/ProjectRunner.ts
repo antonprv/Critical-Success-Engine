@@ -11,6 +11,7 @@ import { CSProjectDevServers } from "./ProjectDevServers";
 import type { FGameCompileSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectCompileStatus";
 import type { FGameScriptCatalogSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import type { FGameModuleReadinessSnapshot } from "../../../../Core/Source/Engine/Projects/ProjectModuleReadiness";
+import type { FGameProjectLogSnapshot } from "./ProjectLogStatus";
 import { CSProjectStaticServers } from "./ProjectStaticServer";
 
 import { StartProgramDev } from "./ProjectProgramDev";
@@ -134,6 +135,10 @@ export class CSProjectRunner {
 
 	public RetryGameModulePreparation(file: string): Promise<FGameModuleReadinessSnapshot | null> {
 		return this._devServers.RetryModuleReadiness(file);
+	}
+
+	public ReadProjectLogs(file: string, after = 0): Promise<FGameProjectLogSnapshot | null> {
+		return this._devServers.ReadProjectLogs(file, after);
 	}
 
 	public ReleaseGamePreview(file: string): void { this._devServers.Release(file, "editor"); }

@@ -8,6 +8,7 @@ import vue from "@vitejs/plugin-vue";
 import { build, defineConfig, normalizePath } from "vite";
 
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
+import { ProjectLogPlugin } from "./BuildTools/ProjectLogPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
 import { EngineIconsPlugin } from "./BuildTools/EngineIcons.ts";
 import {
@@ -292,6 +293,8 @@ export default defineConfig( ( { mode, command } ) => {
 				Bundle: build,
 			} ),
 			LogServerPlugin(),
+			// One startup record for this descriptor. Not the shared receiver.
+			ProjectLogPlugin( Scripts.File ),
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),
