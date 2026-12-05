@@ -298,7 +298,10 @@
                                 "Children": [
                                   { "Name": "BtnConsole", "Type": "button", "X": 0, "Y": 0, "Width": 84, "Height": 24, "Props": { "Text": "Console" } },
                                   { "Name": "BtnContentBrowser", "Type": "button", "X": 0, "Y": 0, "Width": 140, "Height": 24, "Props": { "Text": "Content Browser", "Visible": false } },
-                                  { "Name": "ClearConsole", "Type": "button", "X": 0, "Y": 0, "Width": 60, "Height": 24, "Props": { "Text": "Clear", "Visible": false } }
+                                  { "Name": "ClearConsole", "Type": "button", "X": 0, "Y": 0, "Width": 60, "Height": 24, "Props": { "Text": "Clear", "Visible": false } },
+                                  { "Name": "ConsoleSearch", "Type": "textbox", "X": 0, "Y": 0, "Width": 140, "Height": 24, "Props": { "Placeholder": "Search", "Visible": false } },
+                                  { "Name": "ConsoleSeverity", "Type": "textbox", "X": 0, "Y": 0, "Width": 88, "Height": 24, "Props": { "Placeholder": "Severity", "Visible": false } },
+                                  { "Name": "ConsoleCategory", "Type": "textbox", "X": 0, "Y": 0, "Width": 100, "Height": 24, "Props": { "Placeholder": "Category", "Visible": false } }
                                 ]
                               },
                               { "Name": "PageConsole", "Type": "textbox", "X": 8, "Y": 32, "Width": 420, "Height": 100, "AnchorX": "stretch", "Right": 8, "AnchorY": "stretch", "Bottom": 8, "Props": { "ReadOnly": true, "Multiline": true, "Placeholder": "Editor activity", "Visible": false } }

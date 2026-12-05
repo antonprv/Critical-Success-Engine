@@ -55,6 +55,7 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
+import { FilterConsoleLines } from "./EditorConsoleFilter";
 import { CSEditorProjectLog, type IEditorProjectLogHost } from "./EditorProjectLog";
 import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
@@ -152,6 +153,9 @@ export class CSEditorForm extends CSProgramForm {
 	private _console = false;
 	private _consoleWeight = 0.24;
 	private readonly _consoleLines: string[] = [];
+	private _consoleSearch = "";
+	private _consoleSeverity = "";
+	private _consoleCategory = "";
 	private _consoleScrollFrame: number | undefined;
 	private _layout = "Default";
 	private _session = new CSSceneEditorSession();
@@ -210,7 +214,19 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("DesignerHost", "command", (id) => { const item = this.Menu.Find(String(id)); if (item) this.OnMenuInternal(item); });
 		this.On("ClearConsole", "click", () => {
 			this._consoleLines.length = 0;
-			this.Widget<CSTextBoxController>("PageConsole").SetValue("");
+			this.RenderConsoleInternal();
+		});
+		this.On("ConsoleSearch", "change", (value) => {
+			this._consoleSearch = String(value);
+			this.RenderConsoleInternal();
+		});
+		this.On("ConsoleSeverity", "change", (value) => {
+			this._consoleSeverity = String(value);
+			this.RenderConsoleInternal();
+		});
+		this.On("ConsoleCategory", "change", (value) => {
+			this._consoleCategory = String(value);
+			this.RenderConsoleInternal();
 		});
 		this.On("Menu", "invoke", (item) => this.OnMenuInternal(item as FMenuItem));
 		for (const name of Panels) this.On(name, "close", () => this.SyncPanelInternal(name));
@@ -2024,6 +2040,9 @@ export class CSEditorForm extends CSProgramForm {
 	private SetConsoleVisibleInternal(visible: boolean): void {
 		this.Widget<CSTextBoxController>("PageConsole").SetVisible(visible);
 		this.Widget<CSButtonController>("ClearConsole").SetVisible(visible);
+		this.Widget<CSTextBoxController>("ConsoleSearch").SetVisible(visible);
+		this.Widget<CSTextBoxController>("ConsoleSeverity").SetVisible(visible);
+		this.Widget<CSTextBoxController>("ConsoleCategory").SetVisible(visible);
 		document.documentElement.classList.toggle("editor-console-collapsed", !visible);
 		const split = this.Widget<CSSplitController>("CenterSplit");
 		const weights = [...split.Weights];
@@ -2130,7 +2149,15 @@ export class CSEditorForm extends CSProgramForm {
 		if (!text) return;
 		this._consoleLines.push(text);
 		if (this._consoleLines.length > 250) this._consoleLines.shift();
-		this.Widget<CSTextBoxController>("PageConsole").SetValue(this._consoleLines.join("\n"));
+		this.RenderConsoleInternal();
+	}
+
+	private RenderConsoleInternal(): void {
+		this.Widget<CSTextBoxController>("PageConsole").SetValue(FilterConsoleLines(this._consoleLines, {
+			search: this._consoleSearch,
+			severity: this._consoleSeverity,
+			category: this._consoleCategory,
+		}));
 	}
 }
 

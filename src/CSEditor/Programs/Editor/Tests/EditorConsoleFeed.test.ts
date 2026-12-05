@@ -1,0 +1,114 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { flushPromises } from "@vue/test-utils";
+import { expect, it, vi } from "vitest";
+import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import { Application, BrowserNative, StartProgram } from "@cse/program";
+import type { CSTextBoxController, UiManifest } from "@cse/ui";
+import BrowserList from "../UIComponents/BrowserList.vue";
+import CodeHost from "../UIComponents/CodeHost.vue";
+import CodeSurface from "../UIComponents/CodeSurface.vue";
+import DesignPreview from "../UIComponents/DesignPreview.vue";
+import DesignerHost from "../UIComponents/DesignerHost.vue";
+import GameHost from "../UIComponents/GameHost.vue";
+import GraphList from "../UIComponents/GraphList.vue";
+import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import InspectorPane from "../UIComponents/InspectorPane.vue";
+import KeymapPanel from "../UIComponents/KeymapPanel.vue";
+import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
+import PluginSurface from "../UIComponents/PluginSurface.vue";
+import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
+import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
+import SceneMap from "../UIComponents/SceneMap.vue";
+import ViewportHost from "../UIComponents/ViewportHost.vue";
+import { ProjectLogConsoleLine, type FEditorProjectLogRecord } from "../Source/EditorProjectLog";
+import { ActiveEditor, EditorForm } from "../Source/EditorForm";
+
+const Content = join(import.meta.dirname, "../Content/UI");
+const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
+const Documents = Object.fromEntries(Manifest.Documents.map(entry => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
+
+class KeepingBackend implements IStorageBackend {
+	public readonly Name = "Memory";
+	public constructor(private readonly _kept: Record<string, FJsonValue>) {}
+	public async Load(): Promise<Record<string, FJsonValue>> { return { ...this._kept }; }
+	public async Write(key: string, value: FJsonValue): Promise<void> { this._kept[key] = value; }
+	public async Remove(key: string): Promise<void> { delete this._kept[key]; }
+}
+
+async function Open() {
+	const mount = document.createElement("div");
+	document.body.append(mount);
+	const app = await StartProgram(mount, {
+		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: new KeepingBackend({}),
+		Components: {
+			"CodeSurface.vue": { default: CodeSurface },
+			"CodeHost.vue": { default: CodeHost },
+			"DesignerHost.vue": { default: DesignerHost },
+			"GraphList.vue": { default: GraphList },
+			"InspectorPane.vue": { default: InspectorPane },
+			"BrowserList.vue": { default: BrowserList },
+			"DesignPreview.vue": { default: DesignPreview },
+			"PluginSurface.vue": { default: PluginSurface },
+			"SceneMap.vue": { default: SceneMap },
+			"ViewportHost.vue": { default: ViewportHost },
+			"GameHost.vue": { default: GameHost },
+			"PreferencesTabs.vue": { default: PreferencesTabs },
+			"InputMapsPanel.vue": { default: InputMapsPanel },
+			"KeymapPanel.vue": { default: KeymapPanel },
+			"ModuleSelectionPanel.vue": { default: ModuleSelectionPanel },
+			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
+		},
+		Main: async () => { await Application.Run(EditorForm, "EditorShell"); },
+	});
+	await flushPromises();
+	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
+}
+
+const Record = (sequence: number, severity: string, category: string, message: string): FEditorProjectLogRecord => ({
+	Sequence: sequence, Time: "2026-12-05T00:00:00.000Z", Severity: severity,
+	Category: category, Message: message, Project: "C:/Games/Moon/Moon.cseproject",
+});
+
+it("filters the project console by search, severity and category without dropping the buffer", async () => {
+	const info = ProjectLogConsoleLine(Record(1, "Info", "Server", "Project server ready"));
+	const error = ProjectLogConsoleLine(Record(2, "Error", "Runtime", "note (extra): kept"));
+	vi.stubGlobal("cse", {
+		projects: { ReadProjectLogs: async () => ({ server: 1, records: [Record(1, "Info", "Server", "Project server ready"), Record(2, "Error", "Runtime", "note (extra): kept")] }) },
+	});
+	const first = await Open();
+	try {
+		const search = first.doc.Controller<CSTextBoxController>("ConsoleSearch");
+		const severity = first.doc.Controller<CSTextBoxController>("ConsoleSeverity");
+		const category = first.doc.Controller<CSTextBoxController>("ConsoleCategory");
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		expect(search.Visible).toBe(false);
+		first.form.ToggleConsole();
+		expect(search.Visible).toBe(true);
+		expect(severity.Visible).toBe(true);
+		expect(category.Visible).toBe(true);
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		expect(output.Value).toContain(info);
+		expect(output.Value).toContain(error);
+		severity.Input("error");
+		expect(output.Value).toBe(error);
+		severity.Input("");
+		category.Input("Server");
+		expect(output.Value).toBe(info);
+		category.Input("");
+		search.Input("extra");
+		expect(output.Value).toBe(error);
+		search.Input("");
+		expect(output.Value).toContain(info);
+		expect(output.Value).toContain("Moon");
+		first.doc.Controller<{ PerformClick(): void }>("ClearConsole").PerformClick();
+		expect(output.Value).toBe("");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
