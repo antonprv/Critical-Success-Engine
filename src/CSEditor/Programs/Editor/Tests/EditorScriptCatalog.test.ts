@@ -98,6 +98,7 @@ it("applies only successful revisions and preserves the last good catalog throug
 	await Tick();
 	expect(f.apply).toHaveBeenLastCalledWith([Second]);
 	expect(f.apply).toHaveBeenCalledTimes(2);
+	expect(f.report).toHaveBeenLastCalledWith("TS/JS scripts compiled", "");
 	f.observer.SetProject();
 	expect(vi.getTimerCount()).toBe(0);
 });
@@ -159,7 +160,10 @@ it("keeps failed TS/JS compilation and diagnostics visible until a later success
 		message: "Project component catalog applied", caption: "TS/JS r3",
 		type: "positive", timeout: 3000,
 	}));
-	expect(f.report).toHaveBeenCalledExactlyOnceWith("TS/JS compilation failed", diagnostic);
+	expect(f.report.mock.calls).toEqual([
+		["TS/JS compilation failed", diagnostic],
+		["TS/JS scripts compiled", ""],
+	]);
 	f.observer.SetProject();
 });
 

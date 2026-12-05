@@ -314,8 +314,10 @@ export class CSEditorScriptCatalog {
 						const bWasCompiling = this._bCompiling;
 						this._bCompiling = false;
 						if (bHadStatus && status.successful > previousSuccessful) {
+							const message = "TS/JS scripts compiled";
+							if (this._failureRevision > previousSuccessful) this._report(message, "");
 							this.PublishInternal(version, {
-								message: "TS/JS scripts compiled", type: "positive", timeout: 3000,
+								message, type: "positive", timeout: 3000,
 								...(!this._canApply() ? { caption: "Component changes will apply after Stop." } : {}),
 							});
 						} else if (bWasCompiling) this.DismissInternal();
