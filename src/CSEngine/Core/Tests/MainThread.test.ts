@@ -1768,6 +1768,196 @@ describe( "GameWorkers and Orchestrator", () => {
 		},
 	);
 
+	function ReplyToDrain( worker: FakeWorker, value: unknown ): void {
+		worker.postMessage = ( message, transfer ) => {
+			worker.sent.push( { message, transfer } );
+			const data = message as { type?: unknown; port?: unknown; };
+
+			if ( data.type === "cse-project-log-drain"
+				&& data.port instanceof MessagePort ) {
+				data.port.postMessage( value );
+			}
+		};
+	}
+
+	it(
+		"drains every live worker and the page, and skips workers not started",
+		async () => {
+			const { CSGameWorkers } = await import(
+				"../Source/Workers/OrchestratorUtils/GameWorkers",
+			);
+			const { CSLogger } = await import( "../Source/Logging/Logger" );
+			const page = vi.spyOn( CSLogger, "DrainProjectLog" )
+				.mockResolvedValue( true );
+			const workers = new CSGameWorkers( Canvas(), true, true );
+
+			try {
+				expect( workers.RenderWorker ).toBeNull();
+				expect( workers.PhysicsWorker ).toBeNull();
+				for ( const worker of FakeWorker.created ) {
+					ReplyToDrain( worker, true );
+				}
+				expect( await workers.DrainProjectLogs() ).toBe( true );
+				expect( page ).toHaveBeenCalledOnce();
+				const drains = FakeWorker.created.flatMap( ( worker ) => worker.sent
+					.filter( ( sent ) => ( sent.message as { type?: unknown; } )
+						.type === "cse-project-log-drain" ) );
+
+				expect( drains ).toHaveLength( 2 );
+				expect( drains.every( ( sent ) => sent.transfer?.[0]
+					instanceof MessagePort
+					&& sent.transfer[0]
+						=== ( sent.message as { port?: unknown; } ).port ) )
+					.toBe( true );
+			} finally {
+				workers.Dispose();
+			}
+		},
+	);
+
+	it(
+		"fails the page drain when any worker or the page drain fails",
+		async () => {
+			const { CSGameWorkers } = await import(
+				"../Source/Workers/OrchestratorUtils/GameWorkers",
+			);
+			const { CSLogger } = await import( "../Source/Logging/Logger" );
+			const workers = new CSGameWorkers( Canvas(), true, true );
+
+			try {
+				vi.spyOn( CSLogger, "DrainProjectLog" )
+					.mockResolvedValue( false );
+				for ( const worker of FakeWorker.created ) {
+					ReplyToDrain( worker, true );
+				}
+				expect( await workers.DrainProjectLogs() ).toBe( false );
+
+				vi.mocked( CSLogger.DrainProjectLog )
+					.mockResolvedValue( true );
+				ReplyToDrain(
+					workers.GameLogicWorker as unknown as FakeWorker,
+					false,
+				);
+				ReplyToDrain(
+					workers.UiWorker as unknown as FakeWorker,
+					1,
+				);
+				expect( await workers.DrainProjectLogs() ).toBe( false );
+			} finally {
+				workers.Dispose();
+			}
+		},
+	);
+
+	it(
+		"fails a worker drain when its post throws or the port reports an error",
+		async () => {
+			const { CSGameWorkers } = await import(
+				"../Source/Workers/OrchestratorUtils/GameWorkers",
+			);
+			const RealChannel = globalThis.MessageChannel;
+			const opened: MessageChannel[] = [];
+
+			vi.spyOn( globalThis, "MessageChannel" ).mockImplementation(
+				function MockChannel() {
+					const channel = new RealChannel();
+
+					opened.push( channel );
+					return channel;
+				} as unknown as typeof MessageChannel,
+			);
+			const workers = new CSGameWorkers( Canvas(), true, true );
+
+			try {
+				( workers.GameLogicWorker as unknown as FakeWorker )
+					.postMessage = () => {
+						throw new Error( "detached" );
+					};
+				ReplyToDrain(
+					workers.UiWorker as unknown as FakeWorker,
+					true,
+				);
+				expect( await workers.DrainProjectLogs() ).toBe( false );
+
+				for ( const worker of FakeWorker.created ) {
+					ReplyToDrain( worker, true );
+				}
+				opened.length = 0;
+				const drain = workers.DrainProjectLogs();
+
+				expect( opened ).toHaveLength( 2 );
+				opened[0]?.port1.onmessageerror?.(
+					new MessageEvent( "messageerror" ),
+				);
+				expect( await drain ).toBe( false );
+			} finally {
+				workers.Dispose();
+			}
+		},
+	);
+
+	it( "fails a worker drain that nobody answers", async () => {
+		const { CSGameWorkers } = await import(
+			"../Source/Workers/OrchestratorUtils/GameWorkers",
+		);
+		const workers = new CSGameWorkers( Canvas(), true, true );
+
+		vi.useFakeTimers();
+		try {
+			const drain = workers.DrainProjectLogs();
+
+			await vi.advanceTimersByTimeAsync( 2000 );
+			expect( await drain ).toBe( false );
+		} finally {
+			vi.useRealTimers();
+			workers.Dispose();
+		}
+	} );
+
+	it(
+		"does not ask the desktop physics process to drain the page log",
+		async () => {
+			const page = window as Window & {
+				cseDesktop?: { NativePhysics?: boolean; };
+			};
+
+			page.cseDesktop = { NativePhysics: true };
+			const { CSGameWorkers } = await import(
+				"../Source/Workers/OrchestratorUtils/GameWorkers",
+			);
+			const workers = new CSGameWorkers( Canvas(), false );
+			const seen: unknown[] = [];
+			const hear = ( event: MessageEvent ): void => {
+				seen.push( event.data );
+			};
+
+			window.addEventListener( "message", hear );
+			try {
+				expect( workers.PhysicsRemote ).toBe( true );
+				expect( workers.PhysicsWorker ).not.toBeNull();
+				for ( const worker of FakeWorker.created ) {
+					ReplyToDrain( worker, true );
+				}
+				expect( await workers.DrainProjectLogs() ).toBe( true );
+				expect( seen.filter( ( data ) => ( data as {
+					cseDesktopPhysics?: { message?: { type?: unknown; }; };
+				} ).cseDesktopPhysics?.message?.type
+					=== "cse-project-log-drain" ) ).toEqual( [] );
+				const drains = FakeWorker.created.flatMap( ( worker ) => worker
+					.sent.filter( ( sent ) => ( sent.message as {
+						type?: unknown;
+					} ).type === "cse-project-log-drain" ) );
+
+				expect( drains ).toHaveLength( FakeWorker.created.length );
+				expect( drains.length ).toBeGreaterThan( 0 );
+			} finally {
+				window.removeEventListener( "message", hear );
+				delete page.cseDesktop;
+				workers.Dispose();
+			}
+		},
+	);
+
 	describe( "Orchestrator request ownership", () => {
 		async function Start() {
 			const { CSGameOrchestrator } = await import( "../Source/Workers/Orchestrator" );
