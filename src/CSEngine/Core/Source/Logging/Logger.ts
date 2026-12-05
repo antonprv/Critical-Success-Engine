@@ -22,6 +22,12 @@ export class CSLogger {
 
 	private static _dropReported = false;
 
+	/** Matches ProjectLogPlugin MaxBatch. */
+	private static readonly _maxBatch = 64;
+
+	/** Matches ProjectLogPlugin MaxBody. */
+	private static readonly _maxBody = 65536;
+
 	private static _minimumByCategory: { [category: string]: ELogType; } = {};
 
 	// Hosts that may post to the project log (`vite dev` serves it).
@@ -207,8 +213,8 @@ export class CSLogger {
 		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
 			return Promise.resolve( true );
 		}
-		// Nine records fit even at six JSON bytes per UTF-16 code unit.
-		const snapshot = CSLogger._buffer.splice( 0, 9 );
+		// At most 64 records, and only while the JSON body fits.
+		const snapshot = CSLogger.TakeBatchInternal();
 
 		CSLogger._pendingPost = fetch( CSLogger._projectLogUrl, {
 			method: "POST",
@@ -287,6 +293,39 @@ export class CSLogger {
 				port.close();
 			} );
 		}
+	}
+
+	private static TakeBatchInternal(): string[] {
+		const available = Math.min(
+			CSLogger._maxBatch,
+			CSLogger._buffer.length,
+		);
+		let accepted = 1;
+		let low = 2;
+		let high = available;
+
+		while ( low <= high ) {
+			const mid = ( low + high ) >> 1;
+			const bytes = CSLogger.BodyBytesInternal(
+				CSLogger._buffer.slice( 0, mid ),
+			);
+
+			if ( bytes <= CSLogger._maxBody ) {
+				accepted = mid;
+				low = mid + 1;
+			}
+			else {
+				high = mid - 1;
+			}
+		}
+
+		return CSLogger._buffer.splice( 0, accepted );
+	}
+
+	private static BodyBytesInternal( lines: readonly string[] ): number {
+		return new TextEncoder().encode(
+			CSLogger.ProjectLogBodyInternal( lines ),
+		).length;
 	}
 
 	private static TrimBufferInternal(): void {

@@ -280,6 +280,110 @@ describe( "Logger", () => {
 		);
 
 		it(
+			"posts ten short records in one flush",
+			() => {
+				SilenceConsole();
+				const fetchMock = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", fetchMock );
+				location.hostname = "localhost";
+				for ( let index = 0; index < 10; index += 1 ) {
+					Logger.LogInfo( "n" + index );
+				}
+
+				Logger.FlushToDisk();
+				const init = ( fetchMock.mock.calls[0] as unknown as [
+					string,
+					RequestInit,
+				] )[1];
+				const posted = JSON.parse( String( init.body ) ) as {
+					records: { Message: string; }[];
+				};
+
+				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+				expect( posted.records ).toHaveLength( 10 );
+				expect( buffer() ).toEqual( [] );
+			},
+		);
+
+		it(
+			"posts at most 64 short records and leaves the rest",
+			() => {
+				SilenceConsole();
+				const fetchMock = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", fetchMock );
+				location.hostname = "localhost";
+				for ( let index = 0; index < 65; index += 1 ) {
+					Logger.LogInfo( "n" + index );
+				}
+
+				Logger.FlushToDisk();
+				const init = ( fetchMock.mock.calls[0] as unknown as [
+					string,
+					RequestInit,
+				] )[1];
+				const body = String( init.body );
+				const posted = JSON.parse( body ) as {
+					records: { Message: string; }[];
+				};
+
+				expect( posted.records ).toHaveLength( 64 );
+				expect( new TextEncoder().encode( body ).length )
+					.toBeLessThanOrEqual( 65536 );
+				expect( buffer() ).toHaveLength( 1 );
+			},
+		);
+
+		it(
+			"stops before the JSON body passes 65536 bytes",
+			() => {
+				SilenceConsole();
+				const fetchMock = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", fetchMock );
+				location.hostname = "localhost";
+				const line = "[2026-01-01T00:00:00.000Z] [Info] "
+					+ "\u4e00".repeat( 1024 );
+
+				for ( let index = 0; index < 40; index += 1 ) {
+					buffer().push( line );
+				}
+				Logger.FlushToDisk();
+				const init = ( fetchMock.mock.calls[0] as unknown as [
+					string,
+					RequestInit,
+				] )[1];
+				const body = String( init.body );
+				const posted = JSON.parse( body ) as {
+					records: { Message: string; }[];
+				};
+				const bytes = new TextEncoder().encode( body ).length;
+				const larger = JSON.stringify( {
+					records: [ ...posted.records, posted.records[0] ],
+				} );
+
+				expect( bytes ).toBeLessThanOrEqual( 65536 );
+				expect( posted.records.length ).toBeGreaterThan( 9 );
+				expect( posted.records.length ).toBeLessThan( 64 );
+				expect( buffer() ).toHaveLength(
+					40 - posted.records.length,
+				);
+				expect( new TextEncoder().encode( larger ).length )
+					.toBeGreaterThan( 65536 );
+			},
+		);
+
+		it(
 			"keeps a managed exception stack in the project log message",
 			() => {
 				SilenceConsole();
