@@ -75,7 +75,7 @@ export function ConsoleLineAt(text: string, offset: number): string {
 	return text.slice(start, end < 0 ? undefined : end);
 }
 
-const SourceFile = /((?:[A-Za-z]:[\\/]|\\\\|\/)?(?:[^:\n()"'`<>]+?)\.(?:ts|tsx|mts|cts|js|mjs|cjs|cs|vue))(?::(\d+)(?::\d+)?|\((\d+)(?:,\d+)?\))/giu;
+const SourceFile = /((?:[A-Za-z]:[\\/]|\\\\|\/)?(?:[^:\n()"'`<>]+?)\.(?:ts|tsx|mts|cts|js|mjs|cjs|cs|vue))(?::(?:line\s+)?(\d+)(?::\d+)?|\((\d+)(?:,\d+)?\))/giu;
 
 /** A source file and line carried by a console row, when the row has one. */
 export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | undefined {

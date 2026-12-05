@@ -259,3 +259,45 @@ it("opens the C# caller when the runtime row also has a JavaScript call site", a
 		vi.unstubAllGlobals();
 	}
 });
+
+it("opens the C# file from a managed stack frame written as File.cs:line N", async () => {
+	const message = "[at ScriptWorld (C:/Repos/Engine/GameScripts.ts:119:8)]"
+		+ " [C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [Record(1, "Error", "Runtime", message)],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			if (String(input).includes("/cse-text")) {
+				return new Response("class Player {}\n", { status: 200 });
+			}
+			throw new Error(`Unexpected fetch ${String(input)}`);
+		}));
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const box = document.querySelector<HTMLTextAreaElement>(
+			"[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]",
+		);
+		expect(box).not.toBeNull();
+		const offset = box!.value.indexOf("Player.cs:line 14");
+		expect(offset).toBeGreaterThan(0);
+		box!.selectionStart = offset;
+		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		await vi.waitFor(() => expect(
+			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
+		).toBe("C:/Games/Moon/Source/Player.cs"));
+		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});

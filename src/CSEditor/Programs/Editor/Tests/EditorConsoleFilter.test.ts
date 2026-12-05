@@ -99,3 +99,31 @@ it("keeps the C# caller when a runtime row also has a JavaScript call site", () 
 		line: 14,
 	});
 });
+
+it("opens the C# file from a managed stack frame written as File.cs:line N", () => {
+	const stack = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const site = "C:/Repos/Engine/GameScripts.ts:119:8";
+	const ahead = ProjectLogConsoleLine(Record(
+		"Error",
+		"Runtime",
+		`[at ScriptWorld (${site})] ${stack}`,
+	));
+	const behind = ProjectLogConsoleLine(Record(
+		"Error",
+		"Runtime",
+		`${stack} at ${site}`,
+	));
+	expect(ConsoleSourceLocation(ahead)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+	expect(ConsoleSourceLocation(behind)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+	expect(ConsoleSourceLocation(stack)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+});
