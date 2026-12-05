@@ -1,7 +1,9 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
 
 /** The project server's own log feed. Not the shared 4790 receiver. */
@@ -251,6 +253,7 @@ function DeliverProjectLog(
 	records: FProjectLogRecord[],
 	projectFile: string,
 	cursor: FLogCursor,
+	projectDirectory: string | undefined,
 ): void {
 	if ( request.method !== "POST" ) {
 		HandleProjectLog( request, response, records );
@@ -264,40 +267,187 @@ function DeliverProjectLog(
 		return;
 	}
 	ReadLimited( request, ( text, overflow ) => {
-		response.statusCode = overflow
-			? 413
-			: AppendProjectLogBatch( records, projectFile, text, cursor );
+		if ( overflow ) {
+			response.statusCode = 413;
+			response.end();
+
+			return;
+		}
+		const saved = records.slice();
+		const sequence = cursor.sequence;
+		const dropped = cursor.dropped;
+		const status = AppendProjectLogBatch(
+			records,
+			projectFile,
+			text,
+			cursor,
+		);
+
+		if ( status === 204 && projectDirectory !== undefined ) {
+			try {
+				WriteProjectServerLog( projectDirectory, records );
+			}
+			catch {
+				records.splice( 0, records.length, ...saved );
+				cursor.sequence = sequence;
+				cursor.dropped = dropped;
+				response.statusCode = 500;
+				response.end();
+
+				return;
+			}
+		}
+		response.statusCode = status;
 		response.end();
 	} );
 }
 
+/** One JSON line per record, and never more than this many bytes. */
+export const ProjectServerLogBytes = 262144;
+
+/** The active server log. One bounded file under the project's Saved/Logs. */
+export function ProjectServerLogPath( projectDirectory: string ): string {
+	return join( projectDirectory, "Saved", "Logs", "Server.log" );
+}
+
+function ProjectServerLogLine( record: FProjectLogRecord ): string {
+	return JSON.stringify( {
+		Sequence: record.Sequence,
+		Time: record.Time,
+		Severity: record.Severity,
+		Category: record.Category,
+		Message: record.Message,
+		Project: record.Project,
+	} );
+}
+
+/** Keeps the newest lines that fit in the bounded server log. */
+export function FormatProjectServerLog(
+	records: readonly FProjectLogRecord[],
+): string {
+	const lines = records.map( ProjectServerLogLine );
+
+	while ( lines.length > 1 ) {
+		const text = `${ lines.join( "\n" ) }\n`;
+
+		if ( text.length <= ProjectServerLogBytes ) {
+			return text;
+		}
+		lines.shift();
+	}
+	if ( lines.length === 0 ) {
+		return "";
+	}
+	const only = `${ lines[0] }\n`;
+
+	return only.length <= ProjectServerLogBytes ? only : "";
+}
+
+/** Writes the current records over the project's server log. */
+export function WriteProjectServerLog(
+	projectDirectory: string,
+	records: readonly FProjectLogRecord[],
+): void {
+	const path = ProjectServerLogPath( projectDirectory );
+
+	mkdirSync( dirname( path ), { recursive: true } );
+	writeFileSync( path, FormatProjectServerLog( records ), "utf8" );
+}
+
+/** Warning and Error lines a dev check should still report. */
+export function ReadProjectServerLogWarnings(
+	projectDirectory: string,
+	allowed: readonly RegExp[],
+): string[] {
+	let text: string;
+
+	try {
+		text = readFileSync(
+			ProjectServerLogPath( projectDirectory ),
+			"utf8",
+		);
+	}
+	catch {
+		return [];
+	}
+	const bad: string[] = [];
+
+	for ( const line of text.split( "\n" ) ) {
+		if ( line.length === 0 ) {
+			continue;
+		}
+		let parsed: unknown;
+
+		try {
+			parsed = JSON.parse( line );
+		}
+		catch {
+			continue;
+		}
+		if ( !parsed
+			|| typeof parsed !== "object"
+			|| Array.isArray( parsed ) ) {
+			continue;
+		}
+		const severity = ( parsed as { Severity?: unknown; } ).Severity;
+
+		if ( severity !== "Warning" && severity !== "Error" ) {
+			continue;
+		}
+		if ( allowed.some( ( pattern ) => pattern.test( line ) ) ) {
+			continue;
+		}
+		bad.push( line );
+	}
+
+	return bad;
+}
+
 /** One memory log for the Vite process serving this descriptor. */
-export function ProjectLogPlugin( projectFile: string ): Plugin {
+export function ProjectLogPlugin(
+	projectFile: string,
+	projectDirectory?: string,
+): Plugin {
 	const records: FProjectLogRecord[] = [];
 	const cursor: FLogCursor = { sequence: 1, dropped: 0 };
 	let started = false;
+	const attach = ( server: {
+		middlewares: {
+			use: (
+				route: string,
+				handler: (
+					request: IncomingMessage,
+					response: ServerResponse,
+				) => void,
+			) => void;
+		};
+	} ): void => {
+		if ( !started ) {
+			records.push( StartupRecord( projectFile ) );
+			cursor.sequence = 2;
+			started = true;
+			if ( projectDirectory !== undefined ) {
+				WriteProjectServerLog( projectDirectory, records );
+			}
+		}
+		server.middlewares.use(
+			ProjectLogRoute,
+			( request, response ) => {
+				DeliverProjectLog(
+					request,
+					response,
+					records,
+					projectFile,
+					cursor,
+					projectDirectory,
+				);
+			},
+		);
+	};
 
 	return {
 		name: "cse-project-log",
-
-		configureServer( server ) {
-			if ( !started ) {
-				records.push( StartupRecord( projectFile ) );
-				cursor.sequence = 2;
-				started = true;
-			}
-			server.middlewares.use(
-				ProjectLogRoute,
-				( request, response ) => {
-					DeliverProjectLog(
-						request,
-						response,
-						records,
-						projectFile,
-						cursor,
-					);
-				},
-			);
-		},
+		configureServer: attach,
+		configurePreviewServer: attach,
 	};
 }

@@ -1,22 +1,39 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import type { ServerResponse } from "node:http";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import { expect, it } from "vitest";
 
 import {
+	FormatProjectServerLog,
 	ProjectLogPlugin,
 	ProjectLogRoute,
+	ProjectServerLogPath,
+	ReadProjectServerLogWarnings,
 } from "../BuildTools/ProjectLogPlugin";
 
 const Moon = "C:/Games/Moon/Moon.cseproject";
 const Sun = "D:\\Games\\Sun\\Sun.cseproject";
 
-function Reply(): Pick<ServerResponse, "statusCode" | "setHeader" | "end"> & {
-	body: string;
+interface FReply {
+	statusCode: number;
 	headers: [string, string][];
-} {
+	body: string;
+	setHeader: ( name: string, value: string ) => void;
+	end: ( body?: string ) => void;
+}
+
+function Reply(): FReply {
 	const headers: [string, string][] = [];
 	const response = {
 		statusCode: 0,
@@ -33,7 +50,7 @@ function Reply(): Pick<ServerResponse, "statusCode" | "setHeader" | "end"> & {
 	return response;
 }
 
-function Mount( projectFile: string ): {
+function Mount( projectFile: string, projectDirectory?: string ): {
 	plugin: ReturnType<typeof ProjectLogPlugin>;
 	handler: (
 		request: {
@@ -46,7 +63,7 @@ function Mount( projectFile: string ): {
 		response: ReturnType<typeof Reply>,
 	) => void;
 } {
-	const plugin = ProjectLogPlugin( projectFile );
+	const plugin = ProjectLogPlugin( projectFile, projectDirectory );
 	let handler!: (
 		request: {
 			method?: string;
@@ -289,4 +306,141 @@ it( "keeps the newest 256 records and continues their sequence", () => {
 	expect( records[0]?.Message ).toBe( "n0" );
 	expect( records[255]?.Sequence ).toBe( 257 );
 	expect( records[255]?.Message ).toBe( "n255" );
+} );
+
+function TemporaryProject(): string {
+	return mkdtempSync( join( tmpdir(), "cse-server-log-" ) );
+}
+
+it( "writes the startup record into the project's Saved/Logs", () => {
+	const directory = TemporaryProject();
+
+	try {
+		Mount( Moon, directory );
+		const path = ProjectServerLogPath( directory );
+
+		const expected = `${ directory.replaceAll( "\\", "/" ) }`
+			+ "/Saved/Logs/Server.log";
+
+		expect( path.replaceAll( "\\", "/" ) ).toBe( expected );
+		expect( existsSync( path ) ).toBe( true );
+		const stored = readFileSync( path, "utf8" )
+			.trim()
+			.split( "\n" )
+			.map( ( line ) => JSON.parse( line ) as { Project: string; } );
+
+		expect( stored ).toHaveLength( 1 );
+		expect( stored[0]?.Project ).toBe( Moon );
+	}
+	finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
+} );
+
+it( "appends an accepted batch and leaves another project untouched", () => {
+	const moon = TemporaryProject();
+	const sun = TemporaryProject();
+
+	try {
+		const mounted = Mount( Moon, moon );
+
+		Mount( Sun, sun );
+		const posted = Reply();
+
+		mounted.handler(
+			{ method: "POST", url: "/", body: Batch( 1 ) },
+			posted,
+		);
+		expect( posted.statusCode ).toBe( 204 );
+		const moonLog = readFileSync( ProjectServerLogPath( moon ), "utf8" );
+		const sunLog = readFileSync( ProjectServerLogPath( sun ), "utf8" );
+
+		expect( moonLog ).toContain( "\"Message\":\"n0\"" );
+		expect( moonLog ).toContain( Moon.replaceAll( "\\", "\\\\" ) );
+		expect( sunLog ).not.toContain( "n0" );
+	}
+	finally {
+		rmSync( moon, { recursive: true, force: true } );
+		rmSync( sun, { recursive: true, force: true } );
+	}
+} );
+
+it( "keeps the memory log when the server file cannot be replaced", () => {
+	const directory = TemporaryProject();
+
+	try {
+		const { handler } = Mount( Moon, directory );
+		const path = ProjectServerLogPath( directory );
+
+		rmSync( path );
+		mkdirSync( path );
+		const posted = Reply();
+
+		handler( { method: "POST", url: "/", body: Batch( 1 ) }, posted );
+		expect( posted.statusCode ).toBe( 500 );
+		const kept = Reply();
+
+		handler( { method: "GET", url: "/" }, kept );
+		expect( JSON.parse( kept.body ).records ).toHaveLength( 1 );
+	}
+	finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
+} );
+
+it( "keeps the formatted file inside its byte budget", () => {
+	const records = Array.from( { length: 300 }, ( _item, index ) => ( {
+		Sequence: index + 1,
+		Time: "2026-12-05T00:00:00.000Z",
+		Severity: "Info" as const,
+		Category: "Runtime",
+		Message: "x".repeat( 1000 ),
+		Project: Moon,
+	} ) );
+	const text = FormatProjectServerLog( records );
+	const lines = text.trim().split( "\n" );
+
+	expect( text.length ).toBeLessThanOrEqual( 262144 );
+	expect( text.endsWith( "\n" ) ).toBe( true );
+	expect( JSON.parse( lines[0] ?? "{}" ).Sequence ).toBeGreaterThan( 1 );
+	expect( JSON.parse( lines.at( -1 ) ?? "{}" ).Sequence ).toBe( 300 );
+} );
+
+it( "reports warning and error records and skips a missing file", () => {
+	const directory = TemporaryProject();
+
+	try {
+		expect( ReadProjectServerLogWarnings( directory, [] ) ).toEqual( [] );
+		const path = ProjectServerLogPath( directory );
+
+		mkdirSync( join( directory, "Saved", "Logs" ), { recursive: true } );
+		writeFileSync( path, [
+			JSON.stringify( {
+				Sequence: 1,
+				Time: "2026-12-05T00:00:00.000Z",
+				Severity: "Info",
+				Category: "Server",
+				Message: "Project server ready",
+				Project: Moon,
+			} ),
+			JSON.stringify( {
+				Sequence: 2,
+				Time: "2026-12-05T00:00:01.000Z",
+				Severity: "Error",
+				Category: "Runtime",
+				Message: "physics missing",
+				Project: Moon,
+			} ),
+			"",
+		].join( "\n" ), "utf8" );
+		const found = ReadProjectServerLogWarnings( directory, [] );
+
+		expect( found ).toHaveLength( 1 );
+		expect( found[0] ).toContain( "physics missing" );
+		expect( ReadProjectServerLogWarnings( directory, [/physics/u] ) )
+			.toEqual( [] );
+	}
+	finally {
+		rmSync( directory, { recursive: true, force: true } );
+	}
 } );

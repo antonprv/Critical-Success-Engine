@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	expect,
 	test as base,
@@ -8,13 +10,31 @@ import {
 	type Page,
 } from "@playwright/test";
 import { PNG } from "pngjs";
+import {
+	ReadProjectServerLogWarnings,
+} from "../../BuildTools/ProjectLogPlugin";
+import { ResolveProject } from "../../BuildTools/ProjectResolution";
+import { RegistryPath } from "../../BuildTools/Projects";
 import { SimulatePointerLock } from "./pointer-lock";
 
 /**
- * Every line the game's Logger sent to the log sink (E2E/support/serve.mjs,
- * :4790) - the same stream a developer sees in the log file.
+ * An upload still aimed at the old shared receiver is cancelled when the page
+ * closes. It is not a failure of the site. Warnings are read from the
+ * project's Saved/Logs/Server.log.
  */
 const LogSinkUrl = "http://127.0.0.1:4790";
+
+function ProjectDirectory(): string {
+	const root = resolve(
+		dirname( fileURLToPath( import.meta.url ) ),
+		"../..",
+	);
+
+	return ResolveProject( process.env["CSE_PROJECT"], {
+		Registry: RegistryPath(),
+		Default: resolve( root, "Samples/GamesSample.cseproject" ),
+	} ).Directory;
+}
 
 /**
  * A UI document on screen by its Id - not one still fading out (a leaving
@@ -61,7 +81,9 @@ export class Game {
 		);
 		page.on( "console", ( message ) => {
 			if ( message.type() === "error" || message.type() === "warning" ) {
-				this.NoteInternal( `console.${ message.type() }: ${ message.text() }` );
+				this.NoteInternal(
+					`console.${ message.type() }: ${ message.text() }`,
+				);
 			}
 		} );
 		page.on( "requestfailed", ( request ) => {
@@ -73,7 +95,9 @@ export class Game {
 				&& reason.includes( "ERR_ABORTED" ) ) {
 				return;
 			}
-			this.NoteInternal( `request failed: ${ request.url() } (${ reason })` );
+			this.NoteInternal(
+				`request failed: ${ request.url() } (${ reason })`,
+			);
 		} );
 		page.on( "crash", () => this.NoteInternal( "PAGE CRASHED" ) );
 	}
@@ -376,10 +400,9 @@ export class Game {
 }
 
 export const test = base.extend<{ game: Game }>( {
-	game: async ( { page, request }, use ) => {
-		await request.delete( `${ LogSinkUrl }/lines` )
-			.catch( () => undefined );
+	game: async ( { page }, use ) => {
 		const game = new Game( page );
+
 		await use( game );
 
 		// Whatever the test was about, the whole session must have been free of
@@ -389,18 +412,13 @@ export const test = base.extend<{ game: Game }>( {
 			"browser console errors, warnings, page errors or failed requests",
 		).toEqual( [] );
 
-		// ...and the game's own log (what the Logger writes for developers)
-		// must hold no warnings or errors either.
-		const lines = ( await ( await request.get(
-			`${ LogSinkUrl }/lines`,
-		) ).json() ) as string[];
-		const bad = lines.filter(
-			( line ) => /\] \[(Warning|Error)\] /.test( line )
-				&& !( game as unknown as {
-					_allowed: RegExp[];
-				} )._allowed.some( ( p ) => p.test( line ) ),
+		// ...and the project server log must hold no warnings or errors either.
+		const bad = ReadProjectServerLogWarnings(
+			ProjectDirectory(),
+			( game as unknown as { _allowed: RegExp[]; } )._allowed,
 		);
-		expect( bad, "game log warnings or errors" ).toEqual( [] );
+
+		expect( bad, "project server log warnings or errors" ).toEqual( [] );
 	},
 } );
 

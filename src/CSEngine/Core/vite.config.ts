@@ -28,7 +28,9 @@ import {
 import { RegistryPath } from "./BuildTools/Projects.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
 import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
-import { CSManagedComponentCatalogRevision } from "./BuildTools/ManagedComponentCatalog.ts";
+import {
+	CSManagedComponentCatalogRevision,
+} from "./BuildTools/ManagedComponentCatalog.ts";
 
 const RootDirectory = process.cwd();
 
@@ -294,7 +296,7 @@ export default defineConfig( ( { mode, command } ) => {
 			} ),
 			LogServerPlugin(),
 			// One startup record for this descriptor. Not the shared receiver.
-			ProjectLogPlugin( Scripts.File ),
+			ProjectLogPlugin( Scripts.File, Scripts.Directory ),
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),
