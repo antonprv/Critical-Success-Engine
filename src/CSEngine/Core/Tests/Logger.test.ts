@@ -486,6 +486,52 @@ describe( "Logger", () => {
 		);
 
 		it(
+			"sends a refused line again on the next flush",
+			async () => {
+				const log = SilenceConsole();
+				const send = vi.fn()
+					.mockResolvedValueOnce(
+						new Response( null, { status: 500 } ),
+					)
+					.mockResolvedValue(
+						new Response( null, { status: 204 } ),
+					);
+				const posted = ( call: unknown ): string => {
+					const init = ( call as unknown as [
+						string,
+						RequestInit,
+					] )[1];
+
+					return String( init.body );
+				};
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				Logger.LogInfo( "retry me" );
+				const line = buffer()[0]!;
+
+				Logger.FlushToDisk();
+				await vi.waitFor( () => {
+					expect( buffer() ).toEqual( [line] );
+				} );
+				expect( log.warn ).toHaveBeenCalledWith(
+					"[Logger] failed to reach the project log",
+					expect.objectContaining( { message: "project log 500" } ),
+				);
+				Logger.FlushToDisk();
+				await vi.waitFor( () => {
+					expect( send ).toHaveBeenCalledTimes( 2 );
+				} );
+				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+				expect( buffer() ).toEqual( [] );
+				expect( posted( send.mock.calls[1] ) )
+					.toBe( posted( send.mock.calls[0] ) );
+				expect( posted( send.mock.calls[1] ) )
+					.toMatch( /retry me/u );
+			},
+		);
+
+		it(
 			"names how many lines left the queue when drain finishes",
 			async () => {
 				const log = SilenceConsole();
