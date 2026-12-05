@@ -119,9 +119,8 @@ describe( "First Person action names still quoted by the engine", () => {
 					"LookDown", "LookLeft", "LookRight", "LookUp", "ToggleView",
 				],
 				"Core/Source/Engine/Components/Camera/StrategyCamera.ts": [
-					"LookDown", "LookLeft", "LookRight", "LookUp", "PanView",
-					"Recenter", "RotateLeft", "RotateRight", "ZoomIn",
-					"ZoomOut",
+					"PanView", "Recenter", "RotateLeft", "RotateRight",
+					"ZoomIn", "ZoomOut",
 				],
 				"Core/Source/Engine/Components/Mover/MoverComponent.ts": [
 					"Jump", "Noclip", "PresetDoom3", "PresetHybrid",

@@ -147,12 +147,10 @@ export class CStrategyCamera extends CCameraComponent {
 		}
 
 		const [right, forward] = this.GroundAxesInternal();
-		const stickX = input.ActionValue( "LookRight" ) - input.ActionValue(
-			"LookLeft",
-		);
-		const stickY = input.ActionValue( "LookUp" ) - input.ActionValue(
-			"LookDown",
-		);
+		const stickX = input.ActionValue( this.LookRightAction )
+			- input.ActionValue( this.LookLeftAction );
+		const stickY = input.ActionValue( this.LookUpAction )
+			- input.ActionValue( this.LookDownAction );
 
 		if ( stickX !== 0 || stickY !== 0 ) {
 			this.MoveFocusInternal( right.Mul( stickX ).Add( forward.Mul( stickY ) )

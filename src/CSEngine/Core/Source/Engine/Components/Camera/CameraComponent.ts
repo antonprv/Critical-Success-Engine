@@ -46,6 +46,15 @@ export class CCameraComponent extends CComponent implements ICameraSource {
 	/** The input action that switches first / third person. */
 	public ToggleAction = "ToggleView";
 
+	/** The actions a stick uses to look left, right, up and down. */
+	public LookLeftAction = "LookLeft";
+
+	public LookRightAction = "LookRight";
+
+	public LookUpAction = "LookUp";
+
+	public LookDownAction = "LookDown";
+
 	/**
 	 * How fast a gamepad's right stick turns the view, degrees per second at
 	 * full tilt.
@@ -103,12 +112,10 @@ export class CCameraComponent extends CComponent implements ICameraSource {
 				* settings.Number( "PadLookSpeed" )
 				* dt;
 			const vertical = settings.Toggle( "InvertLook" ) ? -1 : 1;
-			const stickX = ( input.ActionValue(
-				"LookLeft",
-			) - input.ActionValue( "LookRight" ) ) * pad;
-			const stickY = ( input.ActionValue( "LookUp" ) - input.ActionValue(
-				"LookDown",
-			) ) * pad;
+			const stickX = ( input.ActionValue( this.LookLeftAction )
+				- input.ActionValue( this.LookRightAction ) ) * pad;
+			const stickY = ( input.ActionValue( this.LookUpAction )
+				- input.ActionValue( this.LookDownAction ) ) * pad;
 			this.Yaw += -dx * mouse + stickX;
 			this.Pitch = Clamp(
 				this.Pitch + vertical * ( -dy * mouse + stickY ),

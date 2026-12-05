@@ -381,6 +381,30 @@ describe( "StrategyCamera with a gamepad", () => {
 			expect( view.Zoom ).toBeGreaterThan( zoom );
 		},
 	);
+
+	it( "the view stick follows the camera's look actions", () => {
+		const { t, view, send } = Rig( {
+			Zoom: 10,
+			PadPanSpeed: 1,
+			LookLeftAction: "Noclip",
+			LookRightAction: "Sprint",
+			LookUpAction: "Jump",
+			LookDownAction: "Restart",
+		} );
+		t.Frame();
+		send( pad( [], [0, 0, 1, -1] ) );
+		t.Frame();
+		expect( xyz( view.Focus ) ).toEqual( [4, -2, 1] );
+		send( { kind: EInputEvtType.KeyDown, code: "ShiftLeft" } );
+		t.Frame();
+		expect( view.Focus.X ).toBeGreaterThan( 4 );
+		expect( view.Following ).toBe( false );
+		const y = view.Focus.Y;
+		send( { kind: EInputEvtType.KeyUp, code: "ShiftLeft" } );
+		send( { kind: EInputEvtType.KeyDown, code: "Space" } );
+		t.Frame();
+		expect( view.Focus.Y ).toBeGreaterThan( y );
+	} );
 } );
 
 describe( "CameraComponent with a gamepad", () => {
@@ -414,4 +438,37 @@ describe( "CameraComponent with a gamepad", () => {
 			expect( [camera.Yaw, camera.Pitch] ).toEqual( [yaw, pitch] );
 		},
 	);
+
+	it( "look follows the named stick actions", () => {
+		const t = MakeEngine();
+		const camera = t.world.Spawn(
+			Ent(
+				"Camera",
+				[Comp( CameraComponent, {
+					PadLookSpeed: 100,
+					LookLeftAction: "MoveLeft",
+					LookRightAction: "MoveRight",
+					LookUpAction: "MoveForward",
+					LookDownAction: "MoveBack",
+				} )],
+			),
+		).GetComponent( CameraComponent )!;
+		t.world.FlushLifecycle();
+		t.input.CapturePlayerInput = true;
+		t.input.Handle( {
+			kind: EInputEvtType.Gamepad,
+			buttons: [],
+			axes: [0, 0, 1, -1],
+		} );
+		t.Frame();
+		expect( [camera.Yaw, camera.Pitch] ).toEqual( [0, 0] );
+		t.input.Handle( {
+			kind: EInputEvtType.Gamepad,
+			buttons: [],
+			axes: [1, -1, 0, 0],
+		} );
+		t.Frame();
+		expect( camera.Yaw ).toBeLessThan( 0 );
+		expect( camera.Pitch ).toBeGreaterThan( 0 );
+	} );
 } );
