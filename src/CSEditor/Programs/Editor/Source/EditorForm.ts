@@ -47,6 +47,7 @@ import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
 import { DescribeSavedMethodBody } from "./SavedMethodBody";
+import { PlayMethodNotice } from "./PlayMethodNotice";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { CSEditorLiveInspector, type FLiveInspectorRequest, type FLiveInspectorResult } from "./EditorLiveInspector";
@@ -124,6 +125,8 @@ export class CSEditorForm extends CSProgramForm {
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new CSEditorPreviewRun();
 	private _methodRequestId = 0;
+	private _playMethodRevision = 0;
+	private _playMethodLabel = "";
 	private _previewDrain: { id: number; finish(ok: boolean): void } | undefined;
 	private _windowDrain: Promise<boolean> | undefined;
 	private _previewPreparationAbort: AbortController | undefined;
@@ -811,6 +814,7 @@ export class CSEditorForm extends CSProgramForm {
 		if (this._previewRun.State !== "open") return;
 		const edit = DescribeSavedMethodBody(before, after);
 		if (!edit) return;
+		this._playMethodLabel = `${edit.componentName}.${edit.methodName}`;
 		const request: FPreviewMethodRequest = {
 			id: ++this._methodRequestId,
 			componentName: edit.componentName,
@@ -824,9 +828,15 @@ export class CSEditorForm extends CSProgramForm {
 		if (result.id !== this._methodRequestId) return;
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
 		if (this._previewRun.State !== "open") return;
-		this.StatusInternal(result.result === "applied"
-			? "Updated the running method."
-			: "Kept the running method.");
+		const applied = result.result === "applied";
+		if (applied) this._playMethodRevision++;
+		const notice = PlayMethodNotice({
+			applied,
+			revision: this._playMethodRevision,
+			label: this._playMethodLabel,
+		});
+		this.StatusInternal(notice.message);
+		void GetQuasarServices().Notify(notice);
 	}
 
 	/** Asks the running game for the next authored pose snapshot. */
@@ -970,6 +980,8 @@ export class CSEditorForm extends CSProgramForm {
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
 		this._methodRequestId++;
+		this._playMethodRevision = 0;
+		this._playMethodLabel = "";
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
@@ -1783,6 +1795,8 @@ export class CSEditorForm extends CSProgramForm {
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
 		this._methodRequestId++;
+		this._playMethodRevision = 0;
+		this._playMethodLabel = "";
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");

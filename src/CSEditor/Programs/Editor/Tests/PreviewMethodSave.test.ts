@@ -7,7 +7,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
 import { Application, BrowserNative, StartProgram } from "@cse/program";
-import type { StatusBarController, UiManifest } from "@cse/ui";
+import { GetQuasarServices, type StatusBarController, type UiManifest } from "@cse/ui";
 import CodeHost from "../UIComponents/CodeHost.vue";
 import CodeSurface from "../UIComponents/CodeSurface.vue";
 import DesignerHost from "../UIComponents/DesignerHost.vue";
@@ -79,6 +79,13 @@ describe("Play method save", () => {
 			PrepareGamePreview: async () => origin,
 			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" } }),
 		} });
+		const notify = vi.spyOn(GetQuasarServices(), "Notify").mockResolvedValue(() => undefined);
+		const methodNotices = () => notify.mock.calls
+			.map((call) => call[0])
+			.filter((options): options is { message: string; caption: string; type: string } =>
+				!!options && typeof options === "object"
+				&& (options.message === "Updated the running method."
+					|| options.message === "Kept the running method."));
 		const first = await Open();
 		try {
 			const host = () => first.doc.Controller<{
@@ -100,6 +107,7 @@ describe("Play method save", () => {
 			code.Events.Emit("saved", "Source/Counter.ts", After.replace("class Counter", "class Counter2"), Before);
 			expect(host().Properties["methodRequest"]).toBeNull();
 			expect(host().Properties["url"]).toBe(origin);
+			expect(methodNotices()).toEqual([]);
 
 			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
 			expect(host().Properties["url"]).toBe(origin);
@@ -114,26 +122,66 @@ describe("Play method save", () => {
 			expect(request.id).toBeGreaterThan(0);
 			host().Events.Emit("previewMethodBody", { id: request.id + 50, result: "applied" });
 			expect(host().Properties["methodRequest"]).toEqual(request);
-			host().Events.Emit("previewMethodBody", { id: request.id, result: "applied" });
+			expect(methodNotices()).toEqual([]);
+			host().Events.Emit("previewMethodBody", { id: request.id, result: "deferred" });
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(status()).toBe("Kept the running method.");
+			expect(methodNotices()).toEqual([expect.objectContaining({
+				message: "Kept the running method.",
+				caption: "No Play revision · Counter.Read",
+				type: "warning",
+				timeout: 3000,
+				position: "bottom-right",
+				group: false,
+				html: false,
+			})]);
+
+			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			const applied = host().Properties["methodRequest"] as { id: number };
+			expect(applied.id).toBeGreaterThan(request.id);
+			host().Events.Emit("previewMethodBody", { id: applied.id, result: "applied" });
 			expect(host().Properties["methodRequest"]).toBeNull();
 			expect(status()).toBe("Updated the running method.");
+			expect(methodNotices()[1]).toMatchObject({
+				message: "Updated the running method.",
+				caption: "Play r1 · Counter.Read",
+				type: "positive",
+			});
 
 			code.Events.Emit("saved", "Source/Counter.ts", Before, After);
 			const again = host().Properties["methodRequest"] as { id: number };
-			expect(again.id).toBeGreaterThan(request.id);
+			expect(again.id).toBeGreaterThan(applied.id);
 			host().Events.Emit("previewMethodBody", { id: again.id, result: "deferred" });
 			expect(host().Properties["methodRequest"]).toBeNull();
 			expect(status()).toBe("Kept the running method.");
+			expect(methodNotices()[2]).toMatchObject({
+				caption: "Play r1 · Counter.Read",
+				type: "warning",
+			});
 
-			first.form.Stop();
-			const stopped = status();
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			const switched = status();
 			host().Events.Emit("previewMethodBody", { id: again.id, result: "applied" });
 			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
 			expect(host().Properties["url"]).toBe("");
 			expect(host().Properties["methodRequest"]).toBeNull();
-			expect(status()).toBe(stopped);
+			expect(status()).toBe(switched);
+			expect(methodNotices()).toHaveLength(3);
+
+			await first.form.Play();
+			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			const replay = host().Properties["methodRequest"] as { id: number };
+			host().Events.Emit("previewMethodBody", { id: replay.id, result: "applied" });
+			expect(methodNotices()[3]).toMatchObject({
+				caption: "Play r1 · Counter.Read",
+				type: "positive",
+			});
+			first.form.Stop();
+			code.Events.Emit("saved", "Source/Counter.ts", Before, After);
+			expect(methodNotices()).toHaveLength(4);
 		}
 		finally {
+			notify.mockRestore();
 			first.unmount();
 		}
 	});
