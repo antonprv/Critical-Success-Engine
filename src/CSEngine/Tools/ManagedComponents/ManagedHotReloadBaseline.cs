@@ -14,7 +14,8 @@ namespace CSEngine.Tools
 	/// <summary>Validates an SDK Debug capture against the assembly already running in Play.</summary>
 	internal static class CSManagedHotReloadBaseline
 	{
-		internal static FManagedHotReloadBaseline Validate( string assemblyFile, string projectDirectory, Guid expectedModuleId )
+		internal static FManagedHotReloadBaseline Validate( string assemblyFile, string projectDirectory, Guid expectedModuleId,
+			Action<PEReader, MetadataReader, CSharpCommandLineArguments, IReadOnlySet<string>>? retain = null )
 		{
 			string assembly = Path.GetFullPath( assemblyFile );
 			string intermediate = Path.GetDirectoryName( assembly )!;
@@ -80,6 +81,7 @@ namespace CSEngine.Tools
 					throw new InvalidDataException( $"The managed hot reload source document has changed: {path}" );
 				}
 			}
+			retain?.Invoke( pe, debug, arguments, sources );
 			return new( moduleId, debug.Documents.Count );
 		}
 
