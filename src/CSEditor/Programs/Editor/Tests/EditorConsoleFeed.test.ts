@@ -139,3 +139,41 @@ it("shows one console row when the same project line arrives again", async () =>
 		vi.unstubAllGlobals();
 	}
 });
+
+it("copies the visible console text and leaves the buffer in place", async () => {
+	const error = ProjectLogConsoleLine(Record(2, "Error", "Runtime", "note (extra): kept"));
+	const writeText = vi.fn(async () => undefined);
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [
+					Record(1, "Info", "Server", "Project server ready"),
+					Record(2, "Error", "Runtime", "note (extra): kept"),
+					Record(3, "Error", "Runtime", "note (extra): kept"),
+				],
+			}),
+		},
+	});
+	vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+	const first = await Open();
+	try {
+		const copy = first.doc.Controller<{ Visible: boolean; PerformClick(): void }>("CopyConsole");
+		expect(copy.Visible).toBe(false);
+		first.form.ToggleConsole();
+		expect(copy.Visible).toBe(true);
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		first.doc.Controller<CSTextBoxController>("ConsoleSeverity").Input("error");
+		const visible = `${error} (x2)`;
+		expect(output.Value).toBe(visible);
+		copy.PerformClick();
+		await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+		expect(writeText).toHaveBeenCalledWith(visible);
+		expect(output.Value).toBe(visible);
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});

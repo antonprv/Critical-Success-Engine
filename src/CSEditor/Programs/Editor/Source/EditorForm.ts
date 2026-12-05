@@ -3,7 +3,7 @@
 
 import { CSProgramForm, ProgramLook, SetProgramTheme, type FProgramTheme } from "@cse/program";
 import {
-	ToolThemeIndex, ToolThemes, GetQuasarServices,
+	Actions, ToolThemeIndex, ToolThemes, GetQuasarServices,
 	EMessageBoxButtons, EMessageBoxResult, ParseLayout, EWinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { FJsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
@@ -215,6 +215,11 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("ClearConsole", "click", () => {
 			this._consoleLines.length = 0;
 			this.RenderConsoleInternal();
+		});
+		this.On("CopyConsole", "click", () => {
+			const text = this.Widget<CSTextBoxController>("PageConsole").Value;
+			Actions.CopyToClipboard(text);
+			this.Widget<CSStatusBarController>("Status").SetText(0, "Console copied");
 		});
 		this.On("ConsoleSearch", "change", (value) => {
 			this._consoleSearch = String(value);
@@ -2040,6 +2045,7 @@ export class CSEditorForm extends CSProgramForm {
 	private SetConsoleVisibleInternal(visible: boolean): void {
 		this.Widget<CSTextBoxController>("PageConsole").SetVisible(visible);
 		this.Widget<CSButtonController>("ClearConsole").SetVisible(visible);
+		this.Widget<CSButtonController>("CopyConsole").SetVisible(visible);
 		this.Widget<CSTextBoxController>("ConsoleSearch").SetVisible(visible);
 		this.Widget<CSTextBoxController>("ConsoleSeverity").SetVisible(visible);
 		this.Widget<CSTextBoxController>("ConsoleCategory").SetVisible(visible);
