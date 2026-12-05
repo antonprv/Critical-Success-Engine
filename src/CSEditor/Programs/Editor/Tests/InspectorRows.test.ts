@@ -517,6 +517,40 @@ it("materializes an explicitly initialized empty list only on first append", () 
 	expect(props().Items).toEqual([0]);
 });
 
+it("authors JSDoc-typed JS lists and dictionaries without writing omitted defaults", () => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "js-collections", name: "JS Collections", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [{ type: "CProbe", props: {} }] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes([{ Name: "CProbe", Language: "ts", Text: `class CProbe {
+		/** @type {number[]} @Expose */
+		Items = [];
+		/** @type {Record<string, boolean>} */
+		// @Expose
+		Flags = {};
+		/** @type {number[]} */
+		Hidden = [];
+		// @Expose
+		Unrelated = [];
+	}` }]);
+	const props = () => session.Scene.Entities[0]!.Components[0]!.Props;
+	expect(session.Rows().find(row => row.Declared === "CProbe.Items")).toMatchObject({ Append: true, ListScalar: "number" });
+	expect(session.Rows().find(row => row.Declared === "CProbe.Flags")).toMatchObject({ DictionaryMutable: true, DictionaryScalar: "boolean" });
+	expect(session.Rows().some(row => row.Declared === "CProbe.Hidden" || row.Declared === "CProbe.Unrelated")).toBe(false);
+	expect(props()).toEqual({});
+	expect(session.Append("CProbe.Items")).toContain("extended");
+	expect(session.AddDictionaryEntry("CProbe.Flags", "ready")).toContain("added");
+	expect(session.AddDictionaryEntry("CProbe.Flags", "ready")).toContain("already");
+	expect(session.Edit("CProbe.Flags/ready", "1")).toContain("boolean");
+	expect(props()).toEqual({ Items: [0], Flags: { ready: false } });
+	session.Undo();
+	expect(props()).toEqual({ Items: [0] });
+	session.Redo();
+	expect(props().Flags).toEqual({ ready: false });
+});
+
 it("validates dictionary mutations before recording history and saves typed values", () => {
 	const source = JSON.stringify({
 		version: 1, id: "dict", name: "Dict", description: "",

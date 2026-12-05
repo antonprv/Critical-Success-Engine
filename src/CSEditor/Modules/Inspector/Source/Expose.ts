@@ -31,28 +31,35 @@ const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
  * Instance fields marked Expose are visible. Public exposed fields are editable.
  */
 export function FieldsFromTypeScript(source: string, compilerFields?: readonly string[]): FInspectorFieldScan {
+	let collectionType: string | undefined;
 	return Scan(source, (line) => {
+		const jsType = /^\s*\/\*\*\s*@type\s*\{([^{}]+)\}.*\*\/\s*$/.exec(line);
+		if (jsType) {
+			const annotation = jsType[1]!.trim();
+			collectionType = /^(?:(?:string|number|boolean)\s*\[\s*\]|Array\s*<\s*(?:string|number|boolean)\s*>|Record\s*<\s*string\s*,\s*(?:string|number|boolean)\s*>)$/.test(annotation)
+				? annotation : undefined;
+		}
+		const type = collectionType;
+		if (line.trim() && !/^\s*(?:\/\/|\/\*|\*)/.test(line)) collectionType = undefined;
 		const named = /@ExposeAs\(\s*["']([^"']+)["']\s*\)/.exec(line);
 		if (named) return { Kind: "alias", Name: named[1]! };
 		if (/@Expose\b/.test(line)) return { Kind: "expose" };
 		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)/.exec(line.trim());
-		if (!field) {
-			const name = /^([$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)\s*(?=[:=;])/u.exec(line.trim())?.[1];
-			if (name && compilerFields?.includes(name)) {
-				return { Kind: "field", Access: "public", Static: false, Hash: false, Name: name, Call: false };
-			}
+		const bare = /^([$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)\s*([:=;].*)$/u.exec(line.trim());
+		if (!field && !(bare && (compilerFields?.includes(bare[1]!) || type))) {
 			return line.trim().startsWith("@") ? { Kind: "other" } : { Kind: "none" };
 		}
-		const rest = field[4] ?? "";
+		const rest = field?.[4] ?? bare?.[2] ?? "";
+		const annotation = !field && type ? `:${type} ${rest}` : rest;
 		return {
 			Kind: "field",
-			Access: field[1] as "public" | "private" | "protected",
-			Static: Boolean(field[2]),
+			Access: (field?.[1] ?? "public") as "public" | "private" | "protected",
+			Static: Boolean(field?.[2]),
 			Hash: line.includes("#"),
-			Name: field[3]!,
+			Name: field?.[3] ?? bare![1]!,
 			Call: !rest.trimStart().startsWith(":") && rest.split("=")[0]!.includes("("),
-			ListScalar: /^:\s*(?:(string|number|boolean)\s*\[\s*\]|Array\s*<\s*(string|number|boolean)\s*>)\s*(?=[=;]|$)/.exec(rest.trimStart())?.slice(1).find(Boolean) as TInspectorListScalar | undefined,
-			DictionaryScalar: /^:\s*Record\s*<\s*string\s*,\s*(string|number|boolean)\s*>\s*(?=[=;]|$)/.exec(rest.trimStart())?.[1] as TInspectorListScalar | undefined,
+			ListScalar: /^:\s*(?:(string|number|boolean)\s*\[\s*\]|Array\s*<\s*(string|number|boolean)\s*>)\s*(?=[=;]|$)/.exec(annotation.trimStart())?.slice(1).find(Boolean) as TInspectorListScalar | undefined,
+			DictionaryScalar: /^:\s*Record\s*<\s*string\s*,\s*(string|number|boolean)\s*>\s*(?=[=;]|$)/.exec(annotation.trimStart())?.[1] as TInspectorListScalar | undefined,
 			SourceEmptyDictionary: /^[^=]*=\s*\{\s*\}\s*;?\s*$/.test(rest) ? true : undefined,
 			SourceDefault: ReadSourceDefault(rest),
 		};
