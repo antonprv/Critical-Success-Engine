@@ -403,6 +403,26 @@ describe( "C# components in the game logic runtime", () => {
 		},
 	);
 
+	it(
+		"keeps a C# exception stack in the runtime log",
+		async () => {
+			const host = new FakeHost();
+			const harness = await Boot( async () => host );
+			const cart = harness.runtime.Context.World.FindByName( "Cart" )!;
+			const errors = vi.spyOn( Logger, "LogError" );
+			const id = cart.GetComponent( CSharpComponent )!.ScriptId;
+			const text = "InvalidOperationException: broken\n"
+				+ "   at Faulty.Update() in "
+				+ "C:/Games/Moon/Source/Player.cs:line 14";
+
+			host.Next = { Errors: [[id, text]] };
+			Frame( harness );
+			expect( errors ).toHaveBeenCalledWith(
+				`[C#] Mover on "Cart": ${ text }`,
+			);
+		},
+	);
+
 	it( "forwards collisions, triggers, enable and disable", async () => {
 		const host = new FakeHost();
 		const harness = await Boot( async () => host );

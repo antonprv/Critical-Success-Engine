@@ -201,13 +201,16 @@ describe.skipIf( !existsSync( Bundle ) )(
 				// an entity without a transform yet
 				const fragile = scripts.Create( 4, "Vase", "Fragile", null );
 				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
-				expect( world.Failures )
-					.toContainEqual(
-						[
-							"Faulty on \"Bad\"",
-							"InvalidOperationException: broken on purpose",
-						],
-					);
+				expect(
+					world.Failures.some(
+						( [name, message] ) => (
+							name === "Faulty on \"Bad\""
+							&& message.startsWith(
+								"InvalidOperationException: broken on purpose",
+							)
+						),
+					),
+				).toBe( true );
 				expect(
 					world.Failures.some(
 						( [name, message] ) => (

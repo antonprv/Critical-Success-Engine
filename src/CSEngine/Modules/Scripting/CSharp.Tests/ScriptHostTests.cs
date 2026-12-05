@@ -485,7 +485,10 @@ namespace CSEngine.Scripting.Tests
 				.Create( 3, 12, "Ghost", "NoSuchScript", null )
 				.Hook( Hook.Update, 1 ) );
 			Assert.Contains( "Update 1", Spinner.Calls );
-			Assert.Contains( results.Errors, e => e.Component == 1 && e.Message.Contains( "broken" ) );
+			Assert.Contains( results.Errors, e => e.Component == 1
+				&& e.Message.Contains( "InvalidOperationException: broken" )
+				&& e.Message.Contains( "ScriptHostTests.cs:line" )
+				&& e.Message.Contains( "Faulty.Update" ) );
 			Assert.Contains( results.Errors, e => e.Component == 3 && e.Message.Contains( "NoSuchScript" ) );
 			// an unknown command kind
 			SlotAreas unknown = new();
