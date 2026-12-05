@@ -873,6 +873,32 @@ describe( "MoverComponent", () => {
 		},
 	);
 
+	it( "jump and noclip follow the named actions", () => {
+		const t = MakeEngine();
+		const { mover, stand, lastMove } = Level( t, {
+			JumpAction: "Sprint",
+			NoclipAction: "Fire",
+		} );
+		stand();
+		t.Press( "Space" );
+		stand();
+		expect( lastMove().velocity[1] ).toBeLessThan( 1 );
+		t.Release( "Space" );
+		t.Press( "ShiftLeft" );
+		stand();
+		expect( lastMove().velocity[1] ).toBeGreaterThan( 5 );
+		t.Release( "ShiftLeft" );
+
+		t.Press( "KeyN" );
+		t.Frame();
+		t.Release( "KeyN" );
+		expect( mover.IsNoclip ).toBe( false );
+		t.Press( "Mouse0" );
+		t.Frame();
+		t.Release( "Mouse0" );
+		expect( mover.IsNoclip ).toBe( true );
+	} );
+
 	it(
 		"keys 1-5 switch the movement mode (and choosing the current one "
 			+ "changes nothing)",

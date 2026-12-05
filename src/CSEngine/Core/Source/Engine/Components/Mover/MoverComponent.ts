@@ -54,6 +54,12 @@ export class CMoverComponent extends CCharacterBody {
 
 	public NoclipSpeed = 10;
 
+	/** The action that requests a jump. */
+	public JumpAction = "Jump";
+
+	/** The action that toggles flying through walls. */
+	public NoclipAction = "Noclip";
+
 	public ShowHud = true;
 
 	/**
@@ -141,7 +147,7 @@ export class CMoverComponent extends CCharacterBody {
 	//#region Hooks
 
 	public override OnInputUpdate( input: CSInputService, _dt: number ): void {
-		if ( input.ActionJustPressed( "Noclip" ) ) {
+		if ( input.ActionJustPressed( this.NoclipAction ) ) {
 			this.SetNoclip( !this.bNoclipEnabled );
 		}
 
@@ -299,7 +305,9 @@ export class CMoverComponent extends CCharacterBody {
 	private HandleInputInternal(): void {
 		const input = this.Engine.Input;
 		const [ix, iy] = input.GetInputVector();
-		this.bJumpRequested = input.ActionJustPressedPhysics( "Jump" );
+		this.bJumpRequested = input.ActionJustPressedPhysics(
+			this.JumpAction,
+		);
 
 		const camera = this._camera;
 
