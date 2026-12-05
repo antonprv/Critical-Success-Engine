@@ -374,6 +374,35 @@ describe( "C# components in the game logic runtime", () => {
 		},
 	);
 
+	it(
+		"keeps a C# caller file and line in the runtime log",
+		async () => {
+			const host = new FakeHost();
+			const harness = await Boot( async () => host );
+			const caller = "C:/Games/Moon/Source/Player.cs(14): careful";
+			const infos = vi.spyOn( Logger, "LogInfo" );
+			const warnings = vi.spyOn( Logger, "LogWarning" );
+			const errors = vi.spyOn( Logger, "LogError" );
+			const warned = vi.spyOn( console, "warn" )
+				.mockImplementation( () => undefined );
+
+			host.Next = {
+				Logs: [
+					[EScriptLogLevel.Info, caller],
+					[EScriptLogLevel.Warning, caller],
+					[EScriptLogLevel.Error, caller],
+				],
+			};
+			Frame( harness );
+			expect( infos ).toHaveBeenCalledWith( `[C#] ${ caller }` );
+			expect( warnings ).toHaveBeenCalledWith( `[C#] ${ caller }` );
+			expect( errors ).toHaveBeenCalledWith( `[C#] ${ caller }` );
+			expect( warned.mock.calls.some(
+				( call ) => String( call[0] ).includes( caller ),
+			) ).toBe( true );
+		},
+	);
+
 	it( "forwards collisions, triggers, enable and disable", async () => {
 		const host = new FakeHost();
 		const harness = await Boot( async () => host );
