@@ -77,8 +77,13 @@ export class Probe { @Expose Value = 7; }
 		mkdirSync( folder );
 		writeFileSync( join( folder, "Probe.js" ), source );
 	}
+	const oxc = Config( project ).oxc;
+
+	if ( oxc === undefined ) {
+		throw new Error( "Project dev config must set oxc." );
+	}
 	const server = await createServer( {
-		configFile: false, root, oxc: Config( project ).oxc,
+		configFile: false, root, oxc,
 		optimizeDeps: { noDiscovery: true, include: [] },
 		server: { middlewareMode: true, hmr: false, watch: null },
 	} );
