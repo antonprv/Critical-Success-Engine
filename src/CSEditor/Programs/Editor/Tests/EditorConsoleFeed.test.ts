@@ -497,3 +497,45 @@ it("clears a grouped stack and does not restore it on Stop", async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+it("filters a grouped stack by category without dropping it", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const error = ProjectLogConsoleLine(Record(2, "Error", "Runtime", message));
+	const info = ProjectLogConsoleLine(Record(1, "Info", "Server", "Project server ready"));
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [
+					Record(1, "Info", "Server", "Project server ready"),
+					Record(2, "Error", "Runtime", message),
+					Record(3, "Error", "Runtime", message),
+				],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		const category = first.doc.Controller<CSTextBoxController>("ConsoleCategory");
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		category.Input("runtime");
+		expect(output.Value).toBe(`${error} (x2)`);
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+		category.Input("server");
+		expect(output.Value).toBe(info);
+		expect(output.Value).not.toContain("InvalidOperationException");
+		category.Input("");
+		expect(output.Value).toContain("InvalidOperationException: broken");
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+		expect(output.Value).toContain("(x2)");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
