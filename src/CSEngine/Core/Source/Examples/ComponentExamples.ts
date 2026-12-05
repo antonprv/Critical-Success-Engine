@@ -109,10 +109,13 @@ export class CBallGun extends CComponent {
 
 	public MaxBalls = 16;
 
+	/** The action that throws a ball. */
+	public FireAction = "Fire";
+
 	private _balls: CSEntityPool | null = null;
 
 	public override OnInputUpdate( input: CSInputService ): void {
-		if ( !input.ActionJustPressed( "Fire" ) ) {
+		if ( !input.ActionJustPressed( this.FireAction ) ) {
 			return;
 		}
 

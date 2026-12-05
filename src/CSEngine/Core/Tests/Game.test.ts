@@ -992,6 +992,32 @@ describe( "guide examples", () => {
 		},
 	);
 
+	it( "BallGun follows its fire action", () => {
+		const t = MakeEngine();
+		t.world.Spawn(
+			Ent(
+				"Camera",
+				[Comp( CameraComponent, { TargetName: "Nobody" } )],
+				{ coordinateVersion: 1, position: [0, 1, 0] },
+			),
+		);
+		t.world.Spawn(
+			Ent( "Gun", [
+				Comp( CBallGun, { Speed: 10, FireAction: "Jump" } ),
+			] ),
+		);
+		t.world.FlushLifecycle();
+		t.input.CapturePlayerInput = true;
+		t.input.Handle( { kind: 3, button: 0 } );
+		t.Frame();
+		t.world.FlushLifecycle();
+		expect( t.world.FindByName( "Thrown Ball" ) ).toBeUndefined();
+		t.Press( "Space" );
+		t.Frame();
+		t.world.FlushLifecycle();
+		expect( t.world.FindByName( "Thrown Ball" ) ).toBeDefined();
+	} );
+
 	it(
 		"FpsCounter shows the frame rate, and skips a zero-length frame",
 		() => {
