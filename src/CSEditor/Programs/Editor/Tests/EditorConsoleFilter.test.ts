@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import { ProjectLogConsoleLine, type FEditorProjectLogRecord } from "../Source/EditorProjectLog";
-import { ConsoleGroupLine, FilterConsoleLines, RememberConsoleLine, type FEditorConsoleEntry, type FEditorConsoleFilter } from "../Source/EditorConsoleFilter";
+import { ConsoleGroupLine, ConsoleLineAt, ConsoleSourceLocation, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry, type FEditorConsoleFilter } from "../Source/EditorConsoleFilter";
 
 const Record = (severity: string, category: string, message: string): FEditorProjectLogRecord => ({
 	Sequence: 1, Time: "2026-12-05T00:00:00.000Z", Severity: severity,
@@ -58,4 +58,15 @@ it("collapses only consecutive identical console lines and keeps them inside the
 	expect(bounded[0]?.text).toBe("same");
 	expect(ConsoleGroupLine(bounded[0]!)).toBe("same (x250)");
 	expect(bounded.at(-1)?.text).toBe("overflow");
+});
+
+it("reads a source file and line from a console row and ignores a row without one", () => {
+	const located = "[Error] Runtime (Moon.cseproject): at C:/Games/Moon/Source/Player.ts:14:2 boom (x2)";
+	expect(ConsoleLineAt(`${Status}\n${located}`, Status.length + 5)).toBe(located);
+	expect(ConsoleSourceLocation(located)).toEqual({ path: "C:/Games/Moon/Source/Player.ts", line: 14 });
+	expect(ConsoleSourceLocation("[Info] Server (Moon.cseproject): Project server ready")).toBeUndefined();
+	expect(ConsoleSourceLocation("Player.cs(8,3): error CS1002")).toEqual({ path: "Player.cs", line: 8 });
+	expect(ResolveConsoleSource("Source/Player.ts", "C:/Games/Moon/Moon.cseproject")).toBe("C:/Games/Moon/Source/Player.ts");
+	expect(ResolveConsoleSource("file:///C:/Games/Moon/Source/Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
+	expect(ResolveConsoleSource("C:\\Games\\Moon\\Source\\Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
 });

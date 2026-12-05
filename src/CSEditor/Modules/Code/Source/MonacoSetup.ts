@@ -36,6 +36,7 @@ function Prepare(): void {
 export interface IEditorCodeView {
 	SetDark(dark: boolean): void;
 	SetText(text: string, language: string): void;
+	Reveal(line: number): void;
 	Dispose(): void;
 }
 
@@ -56,6 +57,11 @@ export function MountCode(element: HTMLElement, dark: boolean, text = "", langua
 			const model = editor.getModel();
 			if (model) monaco.editor.setModelLanguage(model, nextLanguage);
 			editor.setValue(next);
+		},
+		Reveal: (line) => {
+			if (line < 1) return;
+			editor.revealLineInCenter(line);
+			editor.setPosition({ lineNumber: line, column: 1 });
 		},
 		Dispose: () => editor.dispose(),
 	};

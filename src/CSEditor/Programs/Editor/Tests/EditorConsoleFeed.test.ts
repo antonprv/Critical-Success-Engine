@@ -177,3 +177,43 @@ it("copies the visible console text and leaves the buffer in place", async () =>
 		vi.unstubAllGlobals();
 	}
 });
+
+it("opens a project source from a console double-click when the row has a file and line", async () => {
+	const message = "at C:/Games/Moon/Source/Player.ts:14:2 boom";
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [Record(1, "Error", "Runtime", message)],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			if (String(input).includes("/cse-text")) return new Response("export const player = 1;\n", { status: 200 });
+			throw new Error(`Unexpected fetch ${String(input)}`);
+		}));
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const box = document.querySelector<HTMLTextAreaElement>("[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]");
+		expect(box).not.toBeNull();
+		box!.selectionStart = 0;
+		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		expect(document.querySelector("[data-code-path]")?.getAttribute("data-code-path") ?? "").toBe("");
+		expect(first.doc.Controller<{ Panels: { Text: string }[] }>("Status").Panels[0]?.Text).toBe("No source location");
+		const offset = box!.value.indexOf("Player.ts");
+		expect(offset).toBeGreaterThan(0);
+		box!.selectionStart = offset;
+		box!.selectionEnd = offset + "Player.ts".length;
+		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		await vi.waitFor(() => expect(document.querySelector("[data-code-path]")?.getAttribute("data-code-path")).toBe("C:/Games/Moon/Source/Player.ts"));
+		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});

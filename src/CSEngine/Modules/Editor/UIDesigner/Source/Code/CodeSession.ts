@@ -46,6 +46,8 @@ export interface FCodeTab {
 	/** What the file holds (as last read or saved). */
 	Saved: string;
 	Changed: boolean;
+	/** 1-based source line to show, when the opener has one. */
+	Line?: number;
 }
 
 /**
@@ -72,7 +74,7 @@ export class CSCodeSession {
 	}
 
 	/** Opens the file in a tab (or makes its tab active); says what went wrong, if anything. */
-	public async Open(path: string): Promise<string | null> {
+	public async Open(path: string, line?: number): Promise<string | null> {
 		if (!this.Tab(path)) {
 			let text: string;
 			try {
@@ -82,6 +84,8 @@ export class CSCodeSession {
 			}
 			this.State.Tabs.push({ Path: path, Language: LanguageOf(path), Text: text, Saved: text, Changed: false });
 		}
+		const tab = this.Tab(path);
+		if (tab && line !== undefined && line > 0) tab.Line = line;
 		this.State.Active = path;
 		return null;
 	}

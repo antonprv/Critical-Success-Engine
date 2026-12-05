@@ -30,7 +30,7 @@ export class CSMonacoView {
 	public constructor(private readonly _monaco: typeof Monaco, element: HTMLElement, private readonly _session: CSCodeSession, dark = false, fontSize = 13, windows = false) {
 		this._element = element; this._windows = windows; this._dark = dark;
 		this._editor = _monaco.editor.create(element, { model: null, automaticLayout: true, fontSize, scrollbar: Scrollbars(windows), minimap: { enabled: false }, stickyScroll: { enabled: false }, theme: dark ? "vs-dark" : "vs" });
-		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => tab.Path).join("\n")], () => this.ShowInternal(), { immediate: true });
+		this._stop = watch(() => [_session.State.Active, _session.State.Tabs.map((tab) => `${tab.Path}@${tab.Line ?? 0}`).join("\n")], () => this.ShowInternal(), { immediate: true });
 		this.Loaded = this.LoadProjectInternal();
 	}
 
@@ -88,6 +88,11 @@ export class CSMonacoView {
 		}
 		const active = this._session.State.Active;
 		this._editor.setModel(active === null ? null : this.ModelInternal(active));
+		const line = active === null ? 0 : this._session.Tab(active)?.Line ?? 0;
+		if (line > 0) {
+			this._editor.revealLineInCenter(line);
+			this._editor.setPosition({ lineNumber: line, column: 1 });
+		}
 	}
 
 	private ModelInternal(path: string): Monaco.editor.ITextModel {

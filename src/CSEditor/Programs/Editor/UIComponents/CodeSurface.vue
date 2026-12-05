@@ -11,6 +11,7 @@ export default defineComponent({
 		active: { type: Boolean as PropType<boolean>, default: false, ui: "Active" },
 		dark: { type: Boolean as PropType<boolean>, default: true, ui: "Dark" },
 		path: { type: String, default: "", ui: "Path" },
+		line: { type: String, default: "", ui: "Line" },
 		text: { type: String, default: "", ui: "Text" },
 		language: { type: String, default: "typescript", ui: "Language" },
 	},
@@ -38,19 +39,22 @@ export default defineComponent({
 					view.SetDark(props.dark);
 					view.SetText(props.text, props.language);
 				}
+				const line = Number(props.line);
+				if (Number.isInteger(line) && line > 0) view.Reveal(line);
 			} catch {
 				mounted.value = false;
 			}
 		}
 
 		onMounted(() => void Sync());
-		watch(() => [props.active, props.dark, props.text, props.language], () => void Sync());
+		watch(() => [props.active, props.dark, props.text, props.language, props.line], () => void Sync());
 		onBeforeUnmount(() => view?.Dispose());
 
 		return () => h("div", {
 			ref: host,
 			"data-code-surface": "true",
 			"data-code-path": props.path,
+			"data-code-line": props.line,
 			style: { display: props.active ? "block" : "none", width: "100%", height: "100%", position: "relative" },
 		}, !mounted.value && props.text
 			? [h("pre", { class: "editor-code__fallback", style: { margin: 0, padding: "16px", whiteSpace: "pre-wrap", height: "100%", overflow: "auto", boxSizing: "border-box" } }, props.text)]

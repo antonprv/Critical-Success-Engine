@@ -61,3 +61,49 @@ export function RememberConsoleLine(entries: FEditorConsoleEntry[], text: string
 export function ConsoleGroupLine(entry: FEditorConsoleEntry): string {
 	return entry.count > 1 ? `${entry.text} (x${entry.count})` : entry.text;
 }
+
+export interface FConsoleSourceLocation {
+	path: string;
+	line: number;
+}
+
+/** The console row under a caret. An offset on a newline belongs to the row that ends there. */
+export function ConsoleLineAt(text: string, offset: number): string {
+	const index = Math.max(0, Math.min(offset, text.length));
+	const start = text.lastIndexOf("\n", index - 1) + 1;
+	const end = text.indexOf("\n", index);
+	return text.slice(start, end < 0 ? undefined : end);
+}
+
+const SourceFile = /((?:[A-Za-z]:[\\/]|\\\\|\/)?(?:[^:\n()"'`<>]+?)\.(?:ts|tsx|mts|cts|js|mjs|cjs|cs|vue))(?::(\d+)(?::\d+)?|\((\d+)(?:,\d+)?\))/giu;
+
+/** A source file and line carried by a console row, when the row has one. */
+export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | undefined {
+	let found: FConsoleSourceLocation | undefined;
+	for (const match of line.matchAll(SourceFile)) {
+		const start = match.index ?? 0;
+		const before = line.slice(Math.max(0, start - 40), start);
+		const scheme = before.lastIndexOf("://");
+		if (scheme >= 0 && !/\s/u.test(before.slice(scheme))) continue;
+		const lineNumber = Number(match[2] ?? match[3]);
+		const path = match[1];
+		if (!path || !Number.isInteger(lineNumber) || lineNumber < 1) continue;
+		found = { path: path.replaceAll("\\", "/"), line: lineNumber };
+	}
+	return found;
+}
+
+/** Makes a console source path absolute from the open project file. */
+export function ResolveConsoleSource(path: string, projectFile = ""): string {
+	let file = path.trim();
+	if (file.toLowerCase().startsWith("file:")) {
+		file = decodeURIComponent(file.replace(/^file:\/\//iu, "")).replace(/^\/(?=[A-Za-z]:)/u, "");
+	}
+	file = file.replaceAll("\\", "/");
+	const absolute = /^[A-Za-z]:\//u.test(file) || file.startsWith("/");
+	if (absolute || projectFile.length === 0) return file;
+	const project = projectFile.replaceAll("\\", "/");
+	const slash = project.lastIndexOf("/");
+	const directory = slash >= 0 ? project.slice(0, slash) : "";
+	return `${directory}/${file.replace(/^\.\//u, "")}`;
+}

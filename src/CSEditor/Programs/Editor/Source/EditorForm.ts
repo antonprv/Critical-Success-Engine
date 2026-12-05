@@ -55,7 +55,7 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
-import { ConsoleGroupLine, FilterConsoleLines, RememberConsoleLine, type FEditorConsoleEntry } from "./EditorConsoleFilter";
+import { ConsoleGroupLine, ConsoleLineAt, ConsoleSourceLocation, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry } from "./EditorConsoleFilter";
 import { CSEditorProjectLog, type IEditorProjectLogHost } from "./EditorProjectLog";
 import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
@@ -153,6 +153,19 @@ export class CSEditorForm extends CSProgramForm {
 	private _console = false;
 	private _consoleWeight = 0.24;
 	private readonly _consoleLines: FEditorConsoleEntry[] = [];
+	private _projectFile = "";
+	private readonly _openConsoleSource = (event: Event): void => {
+		const target = event.target;
+		if (!(target instanceof HTMLTextAreaElement)) return;
+		if (!target.closest("[data-name=\"PageConsole\"]")) return;
+		const row = ConsoleLineAt(this.Widget<CSTextBoxController>("PageConsole").Value, target.selectionStart ?? 0);
+		const source = ConsoleSourceLocation(row);
+		if (!source) {
+			this.Widget<CSStatusBarController>("Status").SetText(0, "No source location");
+			return;
+		}
+		void this.OpenCode(ResolveConsoleSource(source.path, this._projectFile), source.line);
+	};
 	private _consoleSearch = "";
 	private _consoleSeverity = "";
 	private _consoleCategory = "";
@@ -210,6 +223,7 @@ export class CSEditorForm extends CSProgramForm {
 		this._default = this.CaptureInternal("Default");
 		this.Widget<IEditorWidgetProps>("DesignerHost").SetProp("themeIndex", String(theme));
 		this.SetConsoleVisibleInternal(false);
+		document.addEventListener("dblclick", this._openConsoleSource);
 		this.On("DesignerHost", "theme", (value) => this.ChooseThemeInternal(Number(value)));
 		this.On("DesignerHost", "command", (id) => { const item = this.Menu.Find(String(id)); if (item) this.OnMenuInternal(item); });
 		this.On("ClearConsole", "click", () => {
@@ -530,6 +544,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	public override OnDisposed(): void {
+		document.removeEventListener("dblclick", this._openConsoleSource);
 		this._previewDrain?.finish(false);
 		this._projectPreview.StopLogging();
 		this._previewPreparationAbort?.abort();
@@ -1405,7 +1420,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	/** Loads a Source file into Monaco on the Code workspace. */
-	public async OpenCode(path: string): Promise<void> {
+	public async OpenCode(path: string, line = 0): Promise<void> {
 		const request = ++this._codeOpenRequest;
 		this._codePath = path;
 		this.BuildMenuInternal(this.ThemeIndexInternal());
@@ -1418,7 +1433,7 @@ export class CSEditorForm extends CSProgramForm {
 				this.StatusInternal("That file could not be opened.");
 				return;
 			}
-			this.ShowCodeTextInternal(path, text);
+			this.ShowCodeTextInternal(path, text, line);
 		} catch {
 			if (request === this._codeOpenRequest) this.StatusInternal("That file could not be opened.");
 		}
@@ -1531,12 +1546,15 @@ export class CSEditorForm extends CSProgramForm {
 		}
 	}
 
-	private ShowCodeTextInternal(path: string, text: string): void {
+	private ShowCodeTextInternal(path: string, text: string, line = 0): void {
+		const sourceLine = line > 0 ? String(line) : "";
 		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("shown", true);
 		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("path", path);
+		this.Widget<IEditorWidgetProps>("CodeHost").SetProp("line", sourceLine);
 		const props = BuildCodeSurfaceProps(path, text, ProgramLook());
 		const code = this.CodeInternal();
 		for (const [key, value] of Object.entries(props)) code.SetProp(key, value);
+		code.SetProp("line", sourceLine);
 		this.StatusInternal(path);
 	}
 
@@ -1727,6 +1745,7 @@ export class CSEditorForm extends CSProgramForm {
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();
+		this._projectFile = "";
 		this._baseTypes = [];
 		this._projectScriptTypes = [];
 		this._types = [];
@@ -1921,6 +1940,7 @@ export class CSEditorForm extends CSProgramForm {
 		this._projectScriptTypes = [];
 		this._types = [];
 		this._session.SetTypes([]);
+		this._projectFile = projectFile ?? "";
 		this._projectPreview.SetProject(projectFile);
 		const compileHost = (window as Window & {
 			cse?: {

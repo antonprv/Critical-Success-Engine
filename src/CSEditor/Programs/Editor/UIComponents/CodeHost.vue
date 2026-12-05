@@ -14,6 +14,7 @@ export default defineComponent({
 		shown: { type: Boolean, default: false, ui: "Shown" },
 		dark: { type: Boolean, default: true, ui: "Dark" },
 		path: { type: String, default: "", ui: "Path" },
+		line: { type: String, default: "", ui: "Line" },
 		saveRequest: { type: String, default: "", ui: "Save request" },
 	},
 	emits: ["message", "dirty", "saved"],
@@ -33,8 +34,10 @@ export default defineComponent({
 			event.stopPropagation();
 			void save();
 		};
-		watch(() => props.path, async (path) => {
-			if (path) failed.value = await session.Open(path) ?? "";
+		watch(() => [props.path, props.line] as const, async ([path, line]) => {
+			if (!path) return;
+			const parsed = Number(line);
+			failed.value = await session.Open(path, Number.isInteger(parsed) && parsed > 0 ? parsed : undefined) ?? "";
 		}, { immediate: true });
 		const view = shallowRef<Component | null>(null);
 		onMounted(() => {
@@ -49,6 +52,8 @@ export default defineComponent({
 		return () => h("div", {
 			class: "editor-code-host",
 			"data-code-host": "true",
+			"data-code-path": props.path,
+			"data-code-line": props.line,
 			"data-shown": props.shown ? "true" : "false",
 			style: {
 				display: "flex",
