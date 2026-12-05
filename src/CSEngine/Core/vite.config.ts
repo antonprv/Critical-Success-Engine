@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { quasar, transformAssetUrls } from "@quasar/vite-plugin";
 import vue from "@vitejs/plugin-vue";
-import { build, defineConfig } from "vite";
+import { build, defineConfig, normalizePath } from "vite";
 
 import { LogServerPlugin } from "./BuildTools/LogServerPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
@@ -247,6 +247,10 @@ export default defineConfig( ( { mode, command } ) => {
 	// shell).
 	const OutputDirectory = process.env["CSE_OUT_DIR"];
 	const Scripts = ScriptsProject();
+	const projectSource = normalizePath(
+		resolve( Scripts.Directory, "Source" ),
+	)
+		.replace( /[.*+?^${}()|[\]\\]/g, "\\$&" );
 	const ManagedCatalog = new CSManagedComponentCatalogRevision();
 
 	return {
@@ -327,7 +331,15 @@ export default defineConfig( ( { mode, command } ) => {
 		},
 
 		// @Inject( IContract ) fields: TypeScript's own (legacy) decorators.
-		oxc: { decorator: { legacy: true } },
+		oxc: {
+			decorator: { legacy: true },
+			// Add the selected project's JavaScript to Vite's TS/JSX filter.
+			include: [
+				/\.(m?ts|[jt]sx)$/,
+				new RegExp( `^${ projectSource }/.*\\.[cm]?js$` ),
+			],
+			exclude: [],
+		},
 
 		// Models/textures/environments imported from TS get hashed into the
 		// output, like any other asset.

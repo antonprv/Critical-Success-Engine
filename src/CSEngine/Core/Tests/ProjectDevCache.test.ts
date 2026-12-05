@@ -65,6 +65,39 @@ it( "does not change the production build cache configuration", () => {
 	expect( Config( Project( "A" ), "build" ).cacheDir ).toBeUndefined();
 } );
 
+it( "transforms decorators only in selected project JavaScript", async () => {
+	const project = Project( "Game [one]" );
+	const root = dirname( project );
+	const source = `function Expose() {}
+export class Probe { @Expose Value = 7; }
+`;
+
+	for ( const directory of ["Source", "SourceSibling"] ) {
+		const folder = join( root, directory );
+		mkdirSync( folder );
+		writeFileSync( join( folder, "Probe.js" ), source );
+	}
+	const server = await createServer( {
+		configFile: false, root, oxc: Config( project ).oxc,
+		optimizeDeps: { noDiscovery: true, include: [] },
+		server: { middlewareMode: true, hmr: false, watch: null },
+	} );
+
+	try {
+		const own = await server.transformRequest( "/Source/Probe.js" );
+		const sibling = await server.transformRequest(
+			"/SourceSibling/Probe.js",
+		);
+		expect( own?.code ).not.toContain( "@Expose" );
+		expect( own?.code ).toContain( "decorate" );
+		expect( sibling?.code ).toContain( "@Expose" );
+		const build = Config( project, "build" );
+		expect( build.oxc ).toEqual( Config( project ).oxc );
+	} finally {
+		await server.close();
+	}
+} );
+
 async function OptimizeProject( file: string, marker: string ) {
 	const root = dirname( file );
 	const dependency = join( root, "node_modules", "cache-fixture" );
