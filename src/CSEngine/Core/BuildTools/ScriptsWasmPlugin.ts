@@ -19,6 +19,7 @@ import {
 import {
 	ReadManagedComponentManifest, type CSManagedComponentCatalogRevision,
 } from "./ManagedComponentCatalog.ts";
+import { WriteManagedBuildLog } from "./ManagedBuildLog.ts";
 
 export type { FBuildRunDevCommand } from "./ScriptsDevBuild.ts";
 
@@ -110,11 +111,23 @@ export function BuildScripts(
 	run: FBuildRunCommand = spawnSync,
 	modules: readonly string[] = [],
 ): string | null {
-	return BuildErrors( run(
+	return BuildErrors( RunScriptsBuild(
+		projectDirectory, csproj, configuration, run, modules,
+	) );
+}
+
+function RunScriptsBuild(
+	projectDirectory: string,
+	csproj: string,
+	configuration: FScriptsBuildConfiguration,
+	run: FBuildRunCommand,
+	modules: readonly string[],
+): FScriptsBuildResult {
+	return run(
 		"dotnet",
 		BuildArguments( projectDirectory, csproj, configuration, modules ),
 		{ cwd: projectDirectory, encoding: "utf8" },
-	) );
+	);
 }
 
 export type {
@@ -181,7 +194,20 @@ export function ScriptsWasmPlugin(
 
 		return errors.length === 0 ? null : errors.join( "\n" );
 	};
+	const RecordBuild = (
+		project: string, message: string, errors: string | null,
+		result?: FScriptsBuildResult,
+	): void => {
+		try {
+			WriteManagedBuildLog( directory, project, message, errors, result );
+		}
+		catch ( error ) {
+			config.logger.warn( `scripts-wasm: could not write Build.log: ${
+				String( error ) }` );
+		}
+	};
 	const ReportContractErrors = ( project: string, errors: string ): void => {
+		RecordBuild( project, "Contract generation failed", errors );
 		config.logger.error(
 			`scripts-wasm: ${ project } was not built - the .contract files `
 				+ `have problems:\n${ errors }`,
@@ -196,7 +222,13 @@ export function ScriptsWasmPlugin(
 		ReportContractErrors( project, errors );
 		return false;
 	};
-	const ReportBuild = ( project: string, errors: string | null ): boolean => {
+	const ReportBuild = (
+		project: string, errors: string | null, result?: FScriptsBuildResult,
+	): boolean => {
+		const message = errors === null
+			? `built ${ project } (${ configuration })`
+			: `${ project } did not build (${ configuration })`;
+		RecordBuild( project, message, errors, result );
 		if ( errors !== null ) {
 			config.logger.error(
 				`scripts-wasm: ${ project } did not build - the game runs `
@@ -205,7 +237,7 @@ export function ScriptsWasmPlugin(
 			return false;
 		}
 		config.logger.info(
-			`scripts-wasm: built ${ project } (${ configuration })`,
+			`scripts-wasm: ${ message }`,
 		);
 		return true;
 	};
@@ -213,16 +245,17 @@ export function ScriptsWasmPlugin(
 		if ( csproj === null || !BuildContracts( csproj ) ) {
 			return false;
 		}
-		const errors = BuildScripts(
+		const result = RunScriptsBuild(
 			directory,
 			csproj,
 			configuration,
-			options.Run,
+			options.Run ?? spawnSync,
 			modules,
 		);
+		const errors = BuildErrors( result );
 
 		if ( errors !== null ) {
-			return ReportBuild( csproj, errors );
+			return ReportBuild( csproj, errors, result );
 		}
 		if ( options.ManagedCatalog ) {
 			try {
@@ -236,10 +269,11 @@ export function ScriptsWasmPlugin(
 				return ReportBuild(
 					csproj,
 					"managed component manifest is invalid: " + String( error ),
+					result,
 				);
 			}
 		}
-		return ReportBuild( csproj, null );
+		return ReportBuild( csproj, null, result );
 	};
 
 	return {
@@ -305,8 +339,10 @@ export function ScriptsWasmPlugin(
 					},
 				)
 				: RunDevBuild );
-			const report = ( errors: string | null ): FDevCompileResult => {
-				ReportBuild( project, errors );
+			const report = (
+				errors: string | null, result?: FScriptsBuildResult,
+			): FDevCompileResult => {
+				ReportBuild( project, errors, result );
 				return errors === null
 					? { state: "ready" }
 					: { state: "failed", error: errors.slice( 0, 4096 ) };
@@ -348,10 +384,12 @@ export function ScriptsWasmPlugin(
 					const errors = BuildErrors( result );
 
 					if ( errors ) {
-						return report( errors );
+						return report( errors, result );
 					}
 					if ( !existsSync( join( bundle, "dotnet.js" ) ) ) {
-						return report( "the publish left no managed runtime" );
+						return report(
+							"the publish left no managed runtime", result,
+						);
 					}
 					if ( options.ManagedCatalog ) {
 						try {
@@ -364,10 +402,11 @@ export function ScriptsWasmPlugin(
 							return report(
 								"managed component manifest is invalid: "
 									+ String( error ),
+								result,
 							);
 						}
 					}
-					return report( null );
+					return report( null, result );
 				}
 				catch ( error ) {
 					return controller.signal.aborted

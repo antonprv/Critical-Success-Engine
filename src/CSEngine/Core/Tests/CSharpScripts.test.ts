@@ -827,6 +827,10 @@ describe( "a project's C# scripts at build time", () => {
 				} as unknown as ResolvedConfig,
 			);
 			( plugin.writeBundle as () => void )();
+			const logs = join( directory, "Saved", "Logs" );
+			const buildLog = join( logs, "Build.log" );
+			expect( readFileSync( buildLog, "utf8" ) )
+				.toContain( "built Game.csproj (Release)" );
 			expect(
 				readFileSync(
 					join( out, "scripts-wasm/_framework/dotnet.js" ),
@@ -839,6 +843,9 @@ describe( "a project's C# scripts at build time", () => {
 				{ status: 1, stdout: "error Y", stderr: "" },
 			);
 			( plugin.writeBundle as () => void )();
+			expect( readFileSync( buildLog, "utf8" ) ).toContain( "error Y" );
+			expect( readFileSync( join( logs, "Build.1.log" ), "utf8" ) )
+				.toContain( "built Game.csproj (Release)" );
 			expect( ScriptsWasmUrlPrefix ).toBe( "/scripts-wasm/_framework/" );
 		},
 	);

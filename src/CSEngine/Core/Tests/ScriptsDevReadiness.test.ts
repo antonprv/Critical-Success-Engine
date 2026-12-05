@@ -59,7 +59,7 @@ async function Fixture(
 		Directory: directory, CSharp: csproj, Run: sync, RunDev: run,
 	} );
 	const plugin = ScriptsWasmPlugin( options );
-	const logger = { info: vi.fn(), error: vi.fn() };
+	const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
 	( plugin.configResolved as ( c: ResolvedConfig ) => void )( {
 		command: "serve", logger, root: directory, build: { outDir: "dist" },
 	} as unknown as ResolvedConfig );
@@ -495,6 +495,66 @@ it(
 		}
 	},
 );
+
+it( "retains managed build failures in isolated project logs", async () => {
+	const a = await Fixture();
+	const b = await Fixture( "Other.csproj" );
+	const log = ( directory: string, name = "Build.log" ) => readFileSync(
+		join( directory, "Saved", "Logs", name ), "utf8",
+	);
+
+	try {
+		a.builds[0]!.Resolve( {
+			status: 1, stdout: "Source/Game.cs(4,8): error CS1002: A only",
+			stderr: "A compiler stderr",
+		} );
+		b.builds[0]!.Resolve( {
+			status: 0, stdout: "Source/Other.cs(2,1): warning CS0168: B only",
+			stderr: "",
+		} );
+		expect( ( await fetch( a.ready ) ).status ).toBe( 500 );
+		expect( ( await fetch( b.ready ) ).status ).toBe( 200 );
+		expect( log( a.directory ) ).toContain( "A only" );
+		expect( log( a.directory ) ).toContain( "A compiler stderr" );
+		expect( log( a.directory ) ).toContain( "\"Severity\":\"Error\"" );
+		const bLog = log( b.directory );
+		expect( bLog ).toContain( "B only" );
+		expect( bLog ).toContain( "\"Severity\":\"Warning\"" );
+		expect( bLog ).not.toContain( "A only" );
+		a.watchers.get( "change" )!( join( a.directory, "Source/Game.cs" ) );
+		await vi.waitFor( () => expect( a.builds ).toHaveLength( 2 ) );
+		a.complete( 1 );
+		await vi.waitFor( async () => {
+			expect( ( await fetch( a.ready ) ).status ).toBe( 200 );
+		} );
+		expect( log( a.directory ) ).toContain( "built Game.csproj (Debug)" );
+		expect( log( a.directory, "Build.1.log" ) ).toContain( "A only" );
+		expect( log( b.directory ) ).toBe( bLog );
+	}
+	finally {
+		await Promise.all( [a.dispose(), b.dispose()] );
+	}
+} );
+
+it( "preserves readiness when the build log cannot be written", async () => {
+	const f = await Fixture();
+
+	try {
+		mkdirSync( join( f.directory, "Saved", "Logs", "Build.log" ), {
+			recursive: true,
+		} );
+		f.complete( 0 );
+		await vi.waitFor( async () => {
+			expect( ( await fetch( f.ready ) ).status ).toBe( 200 );
+		} );
+		expect( f.logger.warn ).toHaveBeenCalledWith(
+			expect.stringContaining( "could not write Build.log" ),
+		);
+	}
+	finally {
+		await f.dispose();
+	}
+} );
 
 it(
 	"does not report compilation for a project without C# scripts",
