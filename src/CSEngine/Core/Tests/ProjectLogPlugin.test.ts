@@ -649,6 +649,97 @@ it( "rotates game logs independently of the server startup snapshot", () => {
 	}
 } );
 
+it(
+	"rotates one project's exception stack and leaves the other log",
+	() => {
+		const moonDirectory = TemporaryProject();
+		const sunDirectory = TemporaryProject();
+		const stack = "[C#] Mover on \"Cart\": "
+			+ "InvalidOperationException: broken at Faulty.Update() "
+			+ "in C:/Games/Moon/Source/Player.cs:line 14";
+		const stackBody = JSON.stringify( {
+			records: [{
+				Time: "2026-12-05T00:00:00.000Z",
+				Severity: "Error",
+				Category: "Runtime",
+				Message: stack,
+			}],
+		} );
+
+		try {
+			const moon = Mount( Moon, moonDirectory );
+			const sun = Mount( Sun, sunDirectory );
+			const accepted = Reply();
+
+			moon.handler(
+				{ method: "POST", url: "/", body: stackBody },
+				accepted,
+			);
+			expect( accepted.statusCode ).toBe( 204 );
+			const quiet = Reply();
+
+			sun.handler(
+				{ method: "POST", url: "/", body: Batch( 1 ) },
+				quiet,
+			);
+			expect( quiet.statusCode ).toBe( 204 );
+			const sunLog = readFileSync(
+				join( sunDirectory, "Saved/Logs/Game.log" ),
+				"utf8",
+			);
+			const moonActive = join( moonDirectory, "Saved/Logs/Game.log" );
+			const moonPrevious = join(
+				moonDirectory,
+				"Saved/Logs/Game.1.log",
+			);
+			const moonOlder = join( moonDirectory, "Saved/Logs/Game.2.log" );
+			const sunPrevious = join( sunDirectory, "Saved/Logs/Game.1.log" );
+
+			expect( existsSync( moonPrevious ) ).toBe( false );
+			moon.handler(
+				{ method: "POST", url: "/", body: Batch( 1, 1 ) },
+				Reply(),
+			);
+			const rotated = readFileSync( moonPrevious, "utf8" );
+			const active = readFileSync( moonActive, "utf8" );
+
+			expect( rotated ).toContain( "InvalidOperationException: broken" );
+			expect( rotated ).toContain( "Faulty.Update()" );
+			expect( rotated ).toContain( "Player.cs:line 14" );
+			expect( rotated ).not.toContain( "\"Message\":\"n1\"" );
+			expect( active ).toContain( "InvalidOperationException: broken" );
+			expect( active ).toContain( "\"Message\":\"n1\"" );
+			expect( existsSync( moonOlder ) ).toBe( false );
+			expect( existsSync( sunPrevious ) ).toBe( false );
+			expect( readFileSync(
+				join( sunDirectory, "Saved/Logs/Game.log" ),
+				"utf8",
+			) ).toBe( sunLog );
+			expect( sunLog ).not.toContain( "InvalidOperationException" );
+			expect( sunLog ).not.toContain( "Faulty.Update()" );
+			expect( sunLog ).not.toContain( "Player.cs:line 14" );
+			const moonWarnings = ReadProjectGameLogWarnings(
+				moonDirectory,
+				[],
+			);
+
+			expect( moonWarnings ).toHaveLength( 2 );
+			expect( moonWarnings[0] ).toContain(
+				"InvalidOperationException: broken",
+			);
+			expect( moonWarnings[1] ).toContain(
+				"InvalidOperationException: broken",
+			);
+			expect( ReadProjectGameLogWarnings( sunDirectory, [] ) )
+				.toEqual( [] );
+		}
+		finally {
+			rmSync( moonDirectory, { recursive: true, force: true } );
+			rmSync( sunDirectory, { recursive: true, force: true } );
+		}
+	},
+);
+
 it( "reports a warning that has rotated out of the active file", () => {
 	const directory = TemporaryProject();
 
