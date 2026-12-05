@@ -23,11 +23,12 @@ export default defineComponent({
 	props: {
 		url: { type: String, default: "" },
 		active: { type: Boolean, default: false },
+		drainRequest: { type: Number, default: null },
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
 		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string } | null, default: null },
 		inspectorRequest: { type: Object as () => FInspectorPreviewRequest | null, default: null },
 	},
-	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector"],
+	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector", "previewDrain"],
 	setup(props, { emit }) {
 		const frame = ref<HTMLIFrameElement | null>(null);
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,6 +53,9 @@ export default defineComponent({
 			if (!frame.value || event.source !== frame.value.contentWindow
 				|| event.origin !== Address()?.origin) return;
 			const result = event.data;
+			if (result?.type === "cse-editor-preview-drain-result"
+				&& Number.isSafeInteger(result.id) && result.id === props.drainRequest
+				&& typeof result.ok === "boolean") emit("previewDrain", { id: result.id, ok: result.ok });
 			if (result?.type === "cse-editor-preview-ready") emit("previewReady");
 			if (result?.type === "cse-editor-preview-result"
 				&& props.pauseRequest && result.id === props.pauseRequest.id && typeof result.ok === "boolean") {
@@ -88,6 +92,10 @@ export default defineComponent({
 			if (!request || !origin || !target) return;
 			timer = setTimeout(() => emit("previewResult", { id: request.id, ok: false }), 12000);
 			target.postMessage({ type: "cse-editor-preview-request", ...request }, origin);
+		}, { flush: "post" });
+		watch(() => props.drainRequest, (id) => {
+			const origin = Address()?.origin;
+			if (id !== null && origin) frame.value?.contentWindow?.postMessage({ type: "cse-editor-preview-drain-request", id }, origin);
 		}, { flush: "post" });
 		watch([() => props.inspectorRequest, () => props.url], ([request], [previous]) => {
 			clearTimeout(inspectorTimer);

@@ -131,6 +131,51 @@ describe( "Logger", () => {
 
 	describe( "FlushToDisk", () => {
 		it(
+			"reports an unacknowledged drain and retains the failed batch",
+			async () => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				vi.stubGlobal(
+					"fetch",
+					vi.fn()
+						.mockResolvedValue(
+							new Response( null, { status: 500 } ),
+						),
+				);
+				Logger.LogInfo( "retained on failure" );
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( buffer() ).toHaveLength( 1 );
+			},
+		);
+		it(
+			"acknowledges in-flight and queued records before drain completes",
+			async () => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				let acknowledge!: ( response: Response ) => void;
+				const held = new Promise<Response>(
+					resolve => {
+						acknowledge = resolve;
+					},
+				);
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				).mockReturnValueOnce( held );
+				vi.stubGlobal( "fetch", send );
+				Logger.LogInfo( "early" );
+				Logger.FlushToDisk();
+				Logger.LogInfo( "late" );
+				const drain = Logger.DrainProjectLog();
+				expect( send ).toHaveBeenCalledTimes( 1 );
+				acknowledge( new Response( null, { status: 204 } ) );
+				expect( await drain ).toBe( true );
+				expect( send ).toHaveBeenCalledTimes( 2 );
+				expect( buffer() ).toEqual( [] );
+			},
+		);
+		it(
 			"sends a Play credential only as a header on the log intake",
 			() => {
 				SilenceConsole();
@@ -335,7 +380,7 @@ describe( "Logger", () => {
 		);
 		it(
 			"flushes on a timer and when the page closes (main thread only)",
-			() => {
+			async () => {
 				vi.useFakeTimers();
 				SilenceConsole();
 				const fetchMock = vi.fn(
@@ -358,7 +403,7 @@ describe( "Logger", () => {
 
 				Logger.SetupAutoFlush( 1000 );
 				Logger.LogInfo( "a" );
-				vi.advanceTimersByTime( 1000 );
+				await vi.advanceTimersByTimeAsync( 1000 );
 				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 
 				Logger.LogInfo( "b" );

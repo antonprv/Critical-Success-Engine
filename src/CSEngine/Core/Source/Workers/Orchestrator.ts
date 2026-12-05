@@ -114,6 +114,10 @@ export class CSGameOrchestrator {
 
 	private _exit: Promise<void> | undefined;
 
+	public DrainProjectLogs(): Promise<boolean> {
+		return this._workers.DrainProjectLogs();
+	}
+
 	/** Await this before an application-controlled exit or navigation. */
 	public Shutdown(): Promise<void> {
 		return this._exit ??= this.RequestExitInternal().then( () => this.Dispose() )

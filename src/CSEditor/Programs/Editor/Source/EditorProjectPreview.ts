@@ -14,6 +14,7 @@ export class CSEditorProjectPreview {
 	private _stopLogging: (() => Promise<void>) | undefined;
 
 	public get File(): string | null { return this._file; }
+	public get HasLogging(): boolean { return this._stopLogging !== undefined; }
 
 	public SetProject(file?: string): void {
 		this.StopLogging();
@@ -46,9 +47,13 @@ export class CSEditorProjectPreview {
 	}
 
 	public StopLogging(): void {
+		void this.RevokeLogging().catch(() => console.warn("Could not close the game log session."));
+	}
+
+	public async RevokeLogging(): Promise<void> {
 		const stop = this._stopLogging;
 		this._stopLogging = undefined;
-		if (stop) void stop().catch(() => console.warn("Could not close the game log session."));
+		await stop?.();
 	}
 }
 

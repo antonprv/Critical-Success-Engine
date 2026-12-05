@@ -26,7 +26,9 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 /** Accept transport commands from the editor hosting this preview. */
 export function LinkEditorPreview(
 	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames">
-		& Partial<Pick<CSGameOrchestrator, "CaptureInspectorField">> & {
+		& Partial<Pick<
+			CSGameOrchestrator, "CaptureInspectorField" | "DrainProjectLogs"
+		>> & {
 		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
 	},
 	page: Window = window,
@@ -48,6 +50,22 @@ export function LinkEditorPreview(
 			return;
 		}
 		const message = event.data;
+
+		if ( message?.type === "cse-editor-preview-drain-request"
+			&& Number.isSafeInteger( message.id ) ) {
+			let ok = false;
+
+			try {
+				ok = await game.DrainProjectLogs?.() ?? false;
+			} catch {
+				ok = false;
+			} finally {
+				parent.postMessage( {
+					type: "cse-editor-preview-drain-result", id: message.id, ok,
+				}, origin );
+			}
+			return;
+		}
 
 		if ( message?.type === "cse-editor-preview-inspector-request" ) {
 			const request = message.request;

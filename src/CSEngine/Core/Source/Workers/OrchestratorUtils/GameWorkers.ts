@@ -477,6 +477,45 @@ export class CSGameWorkers {
 		this.UiWorker.terminate();
 		this.SdfWorker?.terminate();
 	}
+
+	public async DrainProjectLogs(): Promise<boolean> {
+		const workers = [
+			this.GameLogicWorker, this.UiWorker, this.RenderWorker,
+			this.AudioWorker, this.SdfWorker,
+			this._physicsRemote ? null : this.PhysicsWorker,
+		];
+		const results = await Promise.all( [
+			CSLogger.DrainProjectLog(),
+			...workers.filter( worker => worker !== null )
+				.map( worker => DrainWorkerLog( worker ) ),
+		] );
+
+		return results.every( Boolean );
+	}
+}
+
+function DrainWorkerLog( worker: Worker ): Promise<boolean> {
+	return new Promise( resolve => {
+		const { port1, port2 } = new MessageChannel();
+		const finish = ( ok: boolean ): void => {
+			clearTimeout( timeout );
+			port1.close();
+			resolve( ok );
+		};
+		const timeout = setTimeout( () => finish( false ), 2000 );
+
+		port1.onmessage = event => finish( event.data === true );
+		port1.onmessageerror = () => finish( false );
+		try {
+			worker.postMessage(
+				{ type: "cse-project-log-drain", port: port2 },
+				[port2],
+			);
+		} catch {
+			port2.close();
+			finish( false );
+		}
+	} );
 }
 
 /** @deprecated Use CSGameWorkers. */

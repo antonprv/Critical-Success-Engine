@@ -12,6 +12,12 @@ export class CSLogger {
 
 	private static _projectLogSession: string | undefined;
 
+	private static _pendingPost: Promise<boolean> | undefined;
+
+	private static _sealed = false;
+
+	private static _dropped = 0;
+
 	private static _minimumByCategory: { [category: string]: ELogType; } = {};
 
 	// Hosts that may post to the project log (`vite dev` serves it).
@@ -34,6 +40,8 @@ export class CSLogger {
 	 * page.
 	 */
 	public static InitializeProjectLogSession( fragment: string ): void {
+		CSLogger._sealed = false;
+		CSLogger._dropped = 0;
 		const token = new URLSearchParams( fragment.slice( 1 ) )
 			.get( "cse-log-session" );
 
@@ -129,14 +137,48 @@ export class CSLogger {
 	 * log. No-op in a production build, off localhost, or when nothing is new.
 	 */
 	public static FlushToDisk(): void {
-		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
-			return;
+		if ( !CSLogger._sealed ) {
+			void CSLogger.PostInternal();
 		}
+	}
 
-		const snapshot = CSLogger._buffer.splice( 0, 64 );
+	/**
+	 * Seal the realm's queue and await acknowledgment of every retained line.
+	 */
+	public static async DrainProjectLog(): Promise<boolean> {
+		if ( !CSLogger.ToSidecar ) {
+			return true;
+		}
+		CSLogger._sealed = true;
+		const deadline = AbortSignal.timeout( 1500 );
 
-		void fetch( CSLogger._projectLogUrl, {
+		if ( CSLogger._pendingPost && !( await CSLogger._pendingPost ) ) {
+			return false;
+		}
+		while ( CSLogger._buffer.length > 0 ) {
+			if ( deadline.aborted
+				|| !( await CSLogger.PostInternal( deadline ) ) ) {
+				return false;
+			}
+		}
+		return CSLogger._dropped === 0;
+	}
+
+	private static PostInternal(
+		signal = AbortSignal.timeout( 1000 ),
+	): Promise<boolean> {
+		if ( CSLogger._pendingPost ) {
+			return CSLogger._pendingPost;
+		}
+		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
+			return Promise.resolve( true );
+		}
+		// Nine records fit even at six JSON bytes per UTF-16 code unit.
+		const snapshot = CSLogger._buffer.splice( 0, 9 );
+
+		CSLogger._pendingPost = fetch( CSLogger._projectLogUrl, {
 			method: "POST",
+			signal,
 			headers: {
 				"Content-Type": "application/json",
 				...( CSLogger._projectLogSession === undefined ? {} : {
@@ -149,14 +191,21 @@ export class CSLogger {
 				if ( !response.ok ) {
 					throw new Error( "project log " + response.status );
 				}
+				return true;
 			} )
 			.catch( ( error: unknown ) => {
 				CSLogger._buffer.unshift( ...snapshot );
+				CSLogger.TrimBufferInternal();
 				console.warn(
 					"[Logger] failed to reach the project log",
 					error,
 				);
+				return false;
+			} )
+			.finally( () => {
+				CSLogger._pendingPost = undefined;
 			} );
+		return CSLogger._pendingPost;
 	}
 
 	/**
@@ -185,13 +234,33 @@ export class CSLogger {
 	private static ReceiveSessionInternal(
 		event: MessageEvent<unknown>,
 	): void {
-		const message = event.data as { type?: unknown; token?: unknown; }
-			| null;
+		const message = event.data as {
+			type?: unknown; token?: unknown; port?: unknown;
+		} | null;
 
 		if ( message?.type === "cse-project-log-session"
 			&& CSLogger.IsSessionTokenInternal( message.token ) ) {
 			CSLogger._projectLogSession ??= message.token;
 			event.stopImmediatePropagation();
+		}
+		if ( message?.type === "cse-project-log-drain"
+			&& message.port instanceof MessagePort ) {
+			const port = message.port;
+
+			event.stopImmediatePropagation();
+			void CSLogger.DrainProjectLog().then( ok => {
+				port.postMessage( ok );
+				port.close();
+			} );
+		}
+	}
+
+	private static TrimBufferInternal(): void {
+		const extra = CSLogger._buffer.length - 256;
+
+		if ( extra > 0 ) {
+			CSLogger._dropped += extra;
+			CSLogger._buffer.splice( 0, extra );
 		}
 	}
 
@@ -248,8 +317,9 @@ export class CSLogger {
 			`[${ new Date().toISOString() }] `
 				+ `[${ ELogType[logType] }] ${ formatted }`;
 
-		if ( CSLogger.ToSidecar ) {
-			CSLogger._buffer.push( line );
+		if ( CSLogger.ToSidecar && !CSLogger._sealed ) {
+			CSLogger._buffer.push( line.slice( 0, 2048 ) );
+			CSLogger.TrimBufferInternal();
 		}
 
 		switch ( logType ) {

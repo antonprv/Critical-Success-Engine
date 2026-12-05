@@ -114,6 +114,7 @@ export class CSEditorForm extends CSProgramForm {
 	private _codeOpenRequest = 0;
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new CSEditorPreviewRun();
+	private _previewDrain: { id: number; finish(ok: boolean): void } | undefined;
 	private _previewPreparationAbort: AbortController | undefined;
 	private _projectKind: "Game" | "Program" = "Game";
 	private readonly _previewPause = new CSEditorPreviewPause();
@@ -239,6 +240,11 @@ export class CSEditorForm extends CSProgramForm {
 			this._liveInspector.Start();
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPauseInternal(result as { id: number; ok: boolean }));
+		this.On("GameHost", "previewDrain", (result) => {
+			const reply = result as { id: number; ok: boolean };
+			const pending = this._previewDrain;
+			if (pending?.id === reply.id) pending.finish(reply.ok);
+		});
 		this.On("GameHost", "previewPoses", (result) => this.FinishLivePosesInternal(result as { id: number; snapshot: unknown }));
 		this.On("GameHost", "previewInspector", (result) => this._liveInspector.Receive(result as FLiveInspectorResult));
 		this.On("BtnStop", "click", () => this.Stop());
@@ -501,6 +507,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	public override OnDisposed(): void {
+		this._previewDrain?.finish(false);
 		this._projectPreview.StopLogging();
 		this._previewPreparationAbort?.abort();
 		this._previewPreparationAbort = undefined;
@@ -816,7 +823,39 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Leaves the game. Scene goes back to editing. */
 	public Stop(): void {
+		if (this._previewDrain) return;
+		if (this._previewRun.State === "open" && this._projectPreview.HasLogging) {
+			void this.StopAfterLogDrainInternal();
+			return;
+		}
 		this._projectPreview.StopLogging();
+		this.FinishStopInternal();
+	}
+
+	private async StopAfterLogDrainInternal(): Promise<void> {
+		const id = this._previewRun.Start();
+		const host = this.Widget<IEditorWidgetProps>("GameHost");
+		let ok = await new Promise<boolean>((resolve) => {
+			const timer = setTimeout(() => this._previewDrain?.finish(false), 2500);
+			this._previewDrain = { id, finish: (acknowledged) => {
+				clearTimeout(timer);
+				resolve(acknowledged);
+			} };
+			host.SetProp("drainRequest", id);
+		});
+		if (this._previewRun.IsCurrent(id)) {
+			try {
+				await this._projectPreview.RevokeLogging();
+			} catch { ok = false; }
+		}
+		if (this._previewDrain?.id === id) this._previewDrain = undefined;
+		if (!this._previewRun.IsCurrent(id)) return;
+		host.SetProp("drainRequest", null);
+		this.FinishStopInternal();
+		if (!ok) this.StatusInternal("Game log delivery was not fully acknowledged.");
+	}
+
+	private FinishStopInternal(): void {
 		this._previewPreparationAbort?.abort();
 		this._previewPreparationAbort = undefined;
 		this._previewRun.Stop();
@@ -1611,6 +1650,7 @@ export class CSEditorForm extends CSProgramForm {
 
 	/** Startup has no sample project fallback when the host is unavailable. */
 	public ClearProject(): void {
+		this._previewDrain?.finish(false);
 		this._projectKind = "Game";
 		this._previewPreparationAbort?.abort();
 		this._previewPreparationAbort = undefined;
