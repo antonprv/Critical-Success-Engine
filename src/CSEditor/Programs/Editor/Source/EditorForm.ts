@@ -55,7 +55,7 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
-import { FilterConsoleLines } from "./EditorConsoleFilter";
+import { ConsoleGroupLine, FilterConsoleLines, RememberConsoleLine, type FEditorConsoleEntry } from "./EditorConsoleFilter";
 import { CSEditorProjectLog, type IEditorProjectLogHost } from "./EditorProjectLog";
 import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
@@ -152,7 +152,7 @@ export class CSEditorForm extends CSProgramForm {
 	);
 	private _console = false;
 	private _consoleWeight = 0.24;
-	private readonly _consoleLines: string[] = [];
+	private readonly _consoleLines: FEditorConsoleEntry[] = [];
 	private _consoleSearch = "";
 	private _consoleSeverity = "";
 	private _consoleCategory = "";
@@ -2147,13 +2147,12 @@ export class CSEditorForm extends CSProgramForm {
 
 	private AppendConsoleInternal(text: string): void {
 		if (!text) return;
-		this._consoleLines.push(text);
-		if (this._consoleLines.length > 250) this._consoleLines.shift();
+		RememberConsoleLine(this._consoleLines, text);
 		this.RenderConsoleInternal();
 	}
 
 	private RenderConsoleInternal(): void {
-		this.Widget<CSTextBoxController>("PageConsole").SetValue(FilterConsoleLines(this._consoleLines, {
+		this.Widget<CSTextBoxController>("PageConsole").SetValue(FilterConsoleLines(this._consoleLines.map(ConsoleGroupLine), {
 			search: this._consoleSearch,
 			severity: this._consoleSeverity,
 			category: this._consoleCategory,

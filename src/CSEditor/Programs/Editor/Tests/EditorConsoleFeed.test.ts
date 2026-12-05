@@ -112,3 +112,30 @@ it("filters the project console by search, severity and category without droppin
 		vi.unstubAllGlobals();
 	}
 });
+
+it("shows one console row when the same project line arrives again", async () => {
+	const error = ProjectLogConsoleLine(Record(2, "Error", "Runtime", "note (extra): kept"));
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [
+					Record(1, "Info", "Server", "Project server ready"),
+					Record(2, "Error", "Runtime", "note (extra): kept"),
+					Record(3, "Error", "Runtime", "note (extra): kept"),
+				],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		expect(output.Value.split("\n").filter((line) => line.includes("note (extra): kept"))).toEqual([`${error} (x2)`]);
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});

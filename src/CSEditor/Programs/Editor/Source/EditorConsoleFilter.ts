@@ -39,3 +39,25 @@ export function FilterConsoleLines(lines: readonly string[], filter: FEditorCons
 		return true;
 	}).join("\n");
 }
+
+export interface FEditorConsoleEntry {
+	text: string;
+	count: number;
+}
+
+/** Stores a console line. An immediate repeat increments the last entry instead of using another slot. */
+export function RememberConsoleLine(entries: FEditorConsoleEntry[], text: string, limit = 250): void {
+	if (!text) return;
+	const last = entries.at(-1);
+	if (last !== undefined && last.text === text) {
+		last.count += 1;
+		return;
+	}
+	entries.push({ text, count: 1 });
+	if (entries.length > limit) entries.shift();
+}
+
+/** Shows a repeated line once, with its arrival count. */
+export function ConsoleGroupLine(entry: FEditorConsoleEntry): string {
+	return entry.count > 1 ? `${entry.text} (x${entry.count})` : entry.text;
+}
