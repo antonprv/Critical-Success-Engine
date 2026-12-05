@@ -431,10 +431,10 @@ function ReadLogWarnings(
 export function ProjectLogPlugin(
 	projectFile: string,
 	projectDirectory?: string,
-	desktopKey?: string,
+	desktopKey?: string | CSProjectLogSessions,
 ): Plugin {
-	const sessions = desktopKey === undefined ? undefined
-		: new CSProjectLogSessions( desktopKey );
+	const sessions = typeof desktopKey === "string"
+		? new CSProjectLogSessions( desktopKey ) : desktopKey;
 	const records: FProjectLogRecord[] = [];
 	const cursor: FLogCursor = { sequence: 1, dropped: 0 };
 	let started = false;

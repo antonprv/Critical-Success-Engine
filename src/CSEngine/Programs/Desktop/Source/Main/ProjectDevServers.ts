@@ -132,7 +132,7 @@ export class CSProjectDevServers {
 		if (!slot.LogKey) return slot.Url;
 		let ticket = slot.LogSessions.get(owner);
 		if (!ticket) {
-			ticket = this.RequestLogTicketInternal(slot.Url, slot.LogKey);
+			ticket = this.RequestLogTicketInternal(slot.Url, slot.LogKey, owner !== "external");
 			slot.LogSessions.set(owner, ticket);
 		}
 		try {
@@ -158,9 +158,12 @@ export class CSProjectDevServers {
 		for (const slot of this._dev.values()) this.RevokeDetachedInternal(slot, owner);
 	}
 
-	private async RequestLogTicketInternal(url: string, key: string): Promise<string> {
+	private async RequestLogTicketInternal(url: string, key: string, play = false): Promise<string> {
 		const response = await fetch(new URL("/__cse/log-sessions", url), {
-			method: "POST", headers: { Authorization: `Bearer ${key}` },
+			method: "POST", headers: {
+				Authorization: `Bearer ${key}`,
+				...(play ? { "X-CSE-Play-Session": "1" } : {}),
+			},
 			redirect: "error", signal: AbortSignal.timeout(2000),
 		});
 		if (response.status !== 201) throw new Error("Could not open the game log session.");

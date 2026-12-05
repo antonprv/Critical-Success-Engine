@@ -3,3 +3,6 @@
 
 /** Identifies the Vite connection belonging to an embedded Play preview. */
 export const EditorPlayPreviewEvent = "cse:editor-play-preview";
+export const EditorManagedCompilerRequest =
+	"cse:editor-managed-compiler-request";
+export const EditorManagedCompilerReply = "cse:editor-managed-compiler-reply";

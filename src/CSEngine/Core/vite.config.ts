@@ -27,6 +27,8 @@ import {
 } from "./BuildTools/ProjectPlugin.ts";
 import { RegistryPath } from "./BuildTools/Projects.ts";
 import { EditorPreviewReloadPlugin } from "./BuildTools/EditorPreviewReloadPlugin.ts";
+import { ManagedCompilerPreviewPlugin, StartProjectManagedCompiler } from "./BuildTools/ManagedCompilerPreviewPlugin.ts";
+import { CSProjectLogSessions } from "./BuildTools/ProjectLogSessions.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
 import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
 import {
@@ -256,6 +258,9 @@ export default defineConfig( ( { mode, command } ) => {
 	)
 		.replace( /[.*+?^${}()|[\]\\]/g, "\\$&" );
 	const ManagedCatalog = new CSManagedComponentCatalogRevision();
+	const desktopLogKey = command === "serve" ? process.env["CSE_DESKTOP_LOG_KEY"] : undefined;
+	const playSessions = desktopLogKey === undefined ? undefined : new CSProjectLogSessions( desktopLogKey );
+	const managedProject = Scripts.CSharp;
 
 	return {
 		base: OutputDirectory ? "./" : "/",
@@ -300,9 +305,11 @@ export default defineConfig( ( { mode, command } ) => {
 			// receiver is not started.
 			ProjectLogPlugin(
 				Scripts.File, Scripts.Directory,
-				command === "serve"
-					? process.env["CSE_DESKTOP_LOG_KEY"] : undefined,
+				playSessions,
 			),
+			playSessions && managedProject ? ManagedCompilerPreviewPlugin( playSessions, mvid =>
+				StartProjectManagedCompiler( Scripts.Directory, managedProject, ManagedCatalog, mvid ),
+			) : null,
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),
