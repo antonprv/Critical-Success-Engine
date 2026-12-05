@@ -46,6 +46,7 @@ import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
+import { DescribeSavedMethodBody } from "./SavedMethodBody";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { CSEditorLiveInspector, type FLiveInspectorRequest, type FLiveInspectorResult } from "./EditorLiveInspector";
@@ -97,8 +98,15 @@ interface IEditorCodeSurface {
 	Properties: Record<string, unknown>;
 }
 
+interface FPreviewMethodRequest {
+	id: number;
+	componentName: string;
+	methodName: string;
+	body: string;
+}
+
 interface IEditorWidgetProps {
-	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | FLiveInspectorRequest | null): void;
+	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | FLiveInspectorRequest | FPreviewMethodRequest | null): void;
 	readonly Properties: Record<string, unknown>;
 }
 
@@ -115,6 +123,7 @@ export class CSEditorForm extends CSProgramForm {
 	private _codeOpenRequest = 0;
 	private _designOpenRequest = 0;
 	private readonly _previewRun = new CSEditorPreviewRun();
+	private _methodRequestId = 0;
 	private _previewDrain: { id: number; finish(ok: boolean): void } | undefined;
 	private _windowDrain: Promise<boolean> | undefined;
 	private _previewPreparationAbort: AbortController | undefined;
@@ -256,10 +265,13 @@ export class CSEditorForm extends CSProgramForm {
 		this.On("BtnConsole", "click", () => this.ToggleConsole());
 		this.On("BtnContentBrowser", "click", () => this.SetContentFoldedInternal(false));
 		this.Widget<CSButtonController>("BtnContentBrowser").SetVisible(false);
-		this.On("CodeHost", "saved", (path) => {
+		this.On("CodeHost", "saved", (path, text, expected) => {
 			if (typeof path !== "string") return;
 			if (this.IsProbeBakeDocumentInternal(path)) this._continuousBake.Invalidate(path);
 			if (this._moduleRuleFiles.includes(path)) void this.RefreshProjectModulesInternal();
+			if (typeof text !== "string" || typeof expected !== "string") return;
+			if (!/\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/iu.test(path)) return;
+			this.OfferSavedMethodBodyInternal(expected, text);
 		});
 		void this.LoadLightingPreferenceInternal();
 		this.On("CodeHost", "message", (message) => this.StatusInternal(String(message)));
@@ -276,6 +288,9 @@ export class CSEditorForm extends CSProgramForm {
 			this._liveInspector.Start();
 		});
 		this.On("GameHost", "previewResult", (result) => this.FinishPauseInternal(result as { id: number; ok: boolean }));
+		this.On("GameHost", "previewMethodBody", (result) => {
+			this.FinishPreviewMethodBodyInternal(result as { id: number; result: string });
+		});
 		this.On("GameHost", "previewDrain", (result) => {
 			const reply = result as { id: number; ok: boolean };
 			const pending = this._previewDrain;
@@ -791,6 +806,29 @@ export class CSEditorForm extends CSProgramForm {
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("pauseRequest", null);
 	}
 
+	/** Sends one saved method body to the open preview. The iframe address stays. */
+	private OfferSavedMethodBodyInternal(before: string, after: string): void {
+		if (this._previewRun.State !== "open") return;
+		const edit = DescribeSavedMethodBody(before, after);
+		if (!edit) return;
+		const request: FPreviewMethodRequest = {
+			id: ++this._methodRequestId,
+			componentName: edit.componentName,
+			methodName: edit.methodName,
+			body: edit.body,
+		};
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", request);
+	}
+
+	private FinishPreviewMethodBodyInternal(result: { id: number; result: string }): void {
+		if (result.id !== this._methodRequestId) return;
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
+		if (this._previewRun.State !== "open") return;
+		this.StatusInternal(result.result === "applied"
+			? "Updated the running method."
+			: "Kept the running method.");
+	}
+
 	/** Asks the running game for the next authored pose snapshot. */
 	private RequestLivePosesInternal(immediate = false): void {
 		this._poseRequests.Request(immediate, (request) => {
@@ -931,6 +969,8 @@ export class CSEditorForm extends CSProgramForm {
 		this._scriptCatalog.ApplyPending();
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
+		this._methodRequestId++;
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this.SyncPlayInternal();
@@ -1742,6 +1782,8 @@ export class CSEditorForm extends CSProgramForm {
 		this._previewRun.Stop();
 		this._previewPause.Reset(null);
 		this.ClearPausePropInternal();
+		this._methodRequestId++;
+		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", null);
 		this.ClearLiveSceneInternal();
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", "");
 		this._projectPreview.SetProject();

@@ -1,0 +1,140 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FJsonValue, IStorageBackend } from "@cse/core/Engine/Storage/SettingsStorage";
+import { Application, BrowserNative, StartProgram } from "@cse/program";
+import type { StatusBarController, UiManifest } from "@cse/ui";
+import CodeHost from "../UIComponents/CodeHost.vue";
+import CodeSurface from "../UIComponents/CodeSurface.vue";
+import DesignerHost from "../UIComponents/DesignerHost.vue";
+import GraphList from "../UIComponents/GraphList.vue";
+import InspectorPane from "../UIComponents/InspectorPane.vue";
+import BrowserList from "../UIComponents/BrowserList.vue";
+import DesignPreview from "../UIComponents/DesignPreview.vue";
+import PluginSurface from "../UIComponents/PluginSurface.vue";
+import SceneMap from "../UIComponents/SceneMap.vue";
+import ViewportHost from "../UIComponents/ViewportHost.vue";
+import GameHost from "../UIComponents/GameHost.vue";
+import PreferencesTabs from "../UIComponents/PreferencesTabs.vue";
+import InputMapsPanel from "../UIComponents/InputMapsPanel.vue";
+import KeymapPanel from "../UIComponents/KeymapPanel.vue";
+import ModuleSelectionPanel from "../UIComponents/ModuleSelectionPanel.vue";
+import ProjectPluginsPanel from "../UIComponents/ProjectPluginsPanel.vue";
+import { ActiveEditor, EditorForm } from "../Source/EditorForm";
+
+const Content = join(import.meta.dirname, "../Content/UI");
+const Manifest = JSON.parse(readFileSync(join(Content, "Ui.manifest.json"), "utf8")) as UiManifest;
+const Documents = Object.fromEntries(Manifest.Documents.map((entry) => [entry.Path, readFileSync(join(Content, entry.Path), "utf8")]));
+
+class KeepingBackend implements IStorageBackend {
+	public readonly Name = "Memory";
+	public constructor(private readonly _kept: Record<string, FJsonValue>) {}
+	public async Load(): Promise<Record<string, FJsonValue>> { return { ...this._kept }; }
+	public async Write(key: string, value: FJsonValue): Promise<void> { this._kept[key] = value; }
+	public async Remove(key: string): Promise<void> { delete this._kept[key]; }
+}
+
+async function Open() {
+	const mount = document.createElement("div");
+	document.body.append(mount);
+	const app = await StartProgram(mount, {
+		Name: "Editor", Manifest, Documents, Native: new BrowserNative(), Storage: new KeepingBackend({}),
+		Components: {
+			"CodeSurface.vue": { default: CodeSurface },
+			"CodeHost.vue": { default: CodeHost },
+			"DesignerHost.vue": { default: DesignerHost },
+			"GraphList.vue": { default: GraphList },
+			"InspectorPane.vue": { default: InspectorPane },
+			"BrowserList.vue": { default: BrowserList },
+			"DesignPreview.vue": { default: DesignPreview },
+			"PluginSurface.vue": { default: PluginSurface },
+			"SceneMap.vue": { default: SceneMap },
+			"ViewportHost.vue": { default: ViewportHost },
+			"GameHost.vue": { default: GameHost },
+			"PreferencesTabs.vue": { default: PreferencesTabs },
+			"InputMapsPanel.vue": { default: InputMapsPanel },
+			"KeymapPanel.vue": { default: KeymapPanel },
+			"ModuleSelectionPanel.vue": { default: ModuleSelectionPanel },
+			"ProjectPluginsPanel.vue": { default: ProjectPluginsPanel },
+		},
+		Main: async () => { await Application.Run(EditorForm, "EditorShell"); },
+	});
+	await flushPromises();
+	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
+}
+
+const Before = "export class Counter {\n\tpublic Read(): number { return 1; }\n}\n";
+const After = "export class Counter {\n\tpublic Read(): number { return 4; }\n}\n";
+
+describe("Play method save", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("sets a method request from a saved body while Play is open", async () => {
+		const origin = "http://127.0.0.1:1234/";
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => origin,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" } }),
+		} });
+		const first = await Open();
+		try {
+			const host = () => first.doc.Controller<{
+				Properties: Record<string, unknown>;
+				Events: { Emit(name: string, value?: unknown): void };
+			}>("GameHost");
+			const code = first.doc.Controller<{
+				Events: { Emit(name: string, path?: unknown, text?: unknown, expected?: unknown): void };
+			}>("CodeHost");
+			const status = () => first.doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			expect(host().Properties["methodRequest"]).toBeNull();
+
+			await first.form.Play();
+			expect(host().Properties["url"]).toBe(origin);
+			code.Events.Emit("saved", "Source/Counter.ts");
+			code.Events.Emit("saved", "Source/Counter.cs", After, Before);
+			code.Events.Emit("saved", "Source/Counter.ts", After.replace("class Counter", "class Counter2"), Before);
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(host().Properties["url"]).toBe(origin);
+
+			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			expect(host().Properties["url"]).toBe(origin);
+			const request = host().Properties["methodRequest"] as {
+				id: number; componentName: string; methodName: string; body: string;
+			};
+			expect(request).toMatchObject({
+				componentName: "Counter",
+				methodName: "Read",
+				body: " return 4; ",
+			});
+			expect(request.id).toBeGreaterThan(0);
+			host().Events.Emit("previewMethodBody", { id: request.id + 50, result: "applied" });
+			expect(host().Properties["methodRequest"]).toEqual(request);
+			host().Events.Emit("previewMethodBody", { id: request.id, result: "applied" });
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(status()).toBe("Updated the running method.");
+
+			code.Events.Emit("saved", "Source/Counter.ts", Before, After);
+			const again = host().Properties["methodRequest"] as { id: number };
+			expect(again.id).toBeGreaterThan(request.id);
+			host().Events.Emit("previewMethodBody", { id: again.id, result: "deferred" });
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(status()).toBe("Kept the running method.");
+
+			first.form.Stop();
+			const stopped = status();
+			host().Events.Emit("previewMethodBody", { id: again.id, result: "applied" });
+			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			expect(host().Properties["url"]).toBe("");
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(status()).toBe(stopped);
+		}
+		finally {
+			first.unmount();
+		}
+	});
+});

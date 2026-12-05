@@ -19,7 +19,9 @@ export default defineComponent({
 	},
 	emits: ["message", "dirty", "saved"],
 	setup(props, { emit }) {
-		const session = new CodeSession(new CSProjectCodeHost((path) => emit("saved", path)));
+		const session = new CodeSession(new CSProjectCodeHost((path, text, expected) => {
+			emit("saved", path, text, expected);
+		}));
 		watch(() => session.State.Tabs.some((tab) => tab.Changed), (dirty) => emit("dirty", dirty));
 		const failed = ref("");
 		const save = async (): Promise<void> => {

@@ -60,11 +60,14 @@ describe("saving project documents", () => {
 		session.Edit("Source/Player.ts", "second");
 		expect(await session.Save()).toContain("changed on disk");
 		expect(session.Tab("Source/Player.ts")?.Changed).toBe(true);
-		expect(saved.mock.calls).toEqual([["Source/Player.ts"]]);
+		expect(saved.mock.calls).toEqual([["Source/Player.ts", "first", "original"]]);
 		refuse = false;
 		session.Edit("Source/Player.ts", "third");
 		expect(await session.Save()).toBe("Saved Source/Player.ts");
 		expect(requests.map((request) => request.Expected)).toEqual(["original", "first", "first"]);
-		expect(saved.mock.calls).toEqual([["Source/Player.ts"], ["Source/Player.ts"]]);
+		expect(saved.mock.calls).toEqual([
+			["Source/Player.ts", "first", "original"],
+			["Source/Player.ts", "third", "first"],
+		]);
 	});
 });
