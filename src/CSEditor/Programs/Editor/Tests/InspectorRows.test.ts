@@ -403,15 +403,16 @@ it.each(["public ", ""])("edits canonical script vector axes with access prefix 
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "vector", name: "Vector", description: "",
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
-			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 } } },
+			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 }, Planar: { X: 4, Y: 5 } } },
 		] }],
 	}));
 	if ("Error" in scene) throw new Error(scene.Error);
 	const session = new CSSceneEditorSession(scene);
 	session.SetTypes(ProjectScriptTypeBodies([{
-		Name: "CProbe", File: "Probe.ts", Export: "CProbe", Module: "Game",
-		Text: `class CProbe {\n// @Expose\n${access}Offset = new FVec3();\n}`,
+		Name: "CProbe", File: access ? "Probe.ts" : "Probe.js", Export: "CProbe", Module: "Game",
+		Text: `class CProbe {\n// @Expose\n${access}Offset = new FVec3();\n// @Expose\n${access}Planar = new FVec2();\n}`,
 		VectorFields: ["Offset"],
+		Vector2Fields: ["Planar"],
 	}]));
 	expect(session.Rows().find(row => row.Declared === "CProbe.Offset/Z"))
 		.toMatchObject({ Kind: "number", Name: "Offset Z", Text: "3" });
@@ -420,6 +421,11 @@ it.each(["public ", ""])("edits canonical script vector axes with access prefix 
 	expect(scene.Entities[0]!.Components[0]!.Props.Offset).toEqual({ X: 1, Y: 2, Z: 1e100 });
 	expect(session.Undo()).toContain("undone");
 	expect(scene.Entities[0]!.Components[0]!.Props.Offset).toEqual({ X: 1, Y: 2, Z: 3 });
+	expect(session.Rows().filter(row => row.Declared.startsWith("CProbe.Planar/")).map(row => row.Name))
+		.toEqual(["Planar X", "Planar Y"]);
+	expect(session.Edit("CProbe.Planar/Y", "1e309")).toContain("finite");
+	expect(session.Edit("CProbe.Planar/Y", "1e100")).toContain("set");
+	expect(scene.Entities[0]!.Components[0]!.Props.Planar).toEqual({ X: 4, Y: 1e100 });
 });
 
 it("reorders a list without changing scalar types and saves the authored order", () => {

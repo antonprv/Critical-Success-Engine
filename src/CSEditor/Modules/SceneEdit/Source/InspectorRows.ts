@@ -71,6 +71,7 @@ export interface FInspectorSource {
 	Members?: readonly FManagedComponentMember[];
 	EnumFields?: readonly FScriptEnumField[];
 	VectorFields?: readonly string[];
+	Vector2Fields?: readonly string[];
 	ExposedFields?: readonly { Name: string; ExposedName?: string }[];
 }
 
@@ -222,7 +223,7 @@ export function BuildInspectorRows(
 					Kind: member.Kind,
 				} ) ),
 			}
-			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, [...(known?.VectorFields ?? []), ...(known?.EnumFields?.map(field => field.Name) ?? [])], known?.ExposedFields);
+			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, [...(known?.VectorFields ?? []), ...(known?.Vector2Fields ?? []), ...(known?.EnumFields?.map(field => field.Name) ?? [])], known?.ExposedFields);
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;
@@ -250,9 +251,10 @@ export function BuildInspectorRows(
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
 			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
-			const scriptVector = language === "ts" && known?.VectorFields?.includes(field.Declared);
+			const scriptVector2 = language === "ts" && known?.Vector2Fields?.includes(field.Declared);
+			const scriptVector = scriptVector2 || (language === "ts" && known?.VectorFields?.includes(field.Declared));
 			if (scriptVector || managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
-				const axes = managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
+				const axes = scriptVector2 || managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
 				const source = !authored && "VectorDefault" in field ? field.VectorDefault : undefined;
 				const value = authored ? component.Props[field.Declared] : source;
 				const target = scriptVector ? liveField : "Kind" in field && field.Kind === "field"

@@ -137,6 +137,7 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.EnumFields !== undefined ? { EnumFields: ReadEnumFields(entry.EnumFields) } : {}),
 			...(entry.VectorFields !== undefined ? { VectorFields: ReadVectorFields(entry.VectorFields) } : {}),
+			...(entry.Vector2Fields !== undefined ? { Vector2Fields: ReadVectorFields(entry.Vector2Fields) } : {}),
 			...(entry.ExposedFields !== undefined ? { ExposedFields: ReadExposedFields(entry.ExposedFields) } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});

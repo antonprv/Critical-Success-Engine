@@ -12,6 +12,7 @@ import {
 	CSGameLogicRuntime,
 } from "../Source/Engine/Runtime/GameLogicRuntime";
 import { SceneRegistry } from "../Source/Engine/Scenes/SceneRegistry";
+import { FVec2 } from "../Source/Engine/Math/Vec2";
 import { FVec3 } from "../Source/Engine/Math/Vec3";
 import {
 	EGameLogicMsg,
@@ -510,6 +511,8 @@ describe( "SceneManager - the corners", () => {
 	it( "hydrates authored engine vector axes before Awake", async () => {
 		class VectorProbe extends Component {
 			public Offset = new FVec3( 1, 2, 3 );
+
+			public Planar = new FVec2( 1, 2 );
 			public Plain = { X: 0, Y: 0, Z: 0 };
 			public AwakeLength = -1;
 
@@ -519,9 +522,10 @@ describe( "SceneManager - the corners", () => {
 			}
 		}
 		const offset = { X: 3, Y: 4, Z: 12 };
+		const planar = { X: 3, Y: 4 };
 		const plain = { X: 5, Y: 6, Z: 7 };
 		const harness = new Harness( new SceneRegistry().Register( Scene( "a", [
-			Ent( "Authored", [{ type: VectorProbe, props: { Offset: offset, Plain: plain } }], { localEntityId: "authored" } ),
+			Ent( "Authored", [{ type: VectorProbe, props: { Offset: offset, Planar: planar, Plain: plain } }], { localEntityId: "authored" } ),
 			Ent( "Default", [Comp( VectorProbe )] ),
 		] ) ) );
 		await harness.BootToScene();
@@ -529,6 +533,19 @@ describe( "SceneManager - the corners", () => {
 		const probe = World.FindByName( "Authored" )!.GetComponent( VectorProbe )!;
 		expect( probe.AwakeLength ).toBe( 13 );
 		expect( probe.Offset ).toBeInstanceOf( FVec3 );
+		expect( probe.Planar ).toBeInstanceOf( FVec2 );
+		probe.Planar.X = 99;
+		expect( planar.X ).toBe( 3 );
+		const capturePlanar = () => Scenes.CaptureInspectorField( "a", 0, "authored", "VectorProbe", "Planar" );
+		const planarSnapshot = capturePlanar();
+		expect( planarSnapshot ).toEqual( { value: { X: 99, Y: 4 } } );
+		Object.defineProperty( probe.Planar, "Y", {
+			get: () => {
+				throw new Error( "getter executed" );
+			},
+		} );
+		expect( capturePlanar() ).toBeNull();
+		expect( planarSnapshot ).toEqual( { value: { X: 99, Y: 4 } } );
 		expect( probe.Plain ).not.toBeInstanceOf( FVec3 );
 		expect( World.FindByName( "Default" )!.GetComponent( VectorProbe )!.Offset )
 			.toEqual( new FVec3( 1, 2, 3 ) );

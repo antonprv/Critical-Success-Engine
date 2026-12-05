@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { FVec2 } from "../../Engine/Math/Vec2";
 import { FVec3 } from "../../Engine/Math/Vec3";
 
 export type FInspectorSnapshotValue = string | number | boolean | null
@@ -40,13 +41,14 @@ export function CopyInspectorSnapshot( input: unknown ): { value: FInspectorSnap
 				return array;
 			}
 			const prototype = Object.getPrototypeOf( value );
-			const vector = prototype === FVec3.prototype;
-			if ( !vector && prototype !== null && prototype !== Object.prototype ) return undefined;
+			const axes = prototype === FVec3.prototype ? ["X", "Y", "Z"]
+				: prototype === FVec2.prototype ? ["X", "Y"] : undefined;
+			if ( !axes && prototype !== null && prototype !== Object.prototype ) return undefined;
 			const entries: [string, FInspectorSnapshotValue][] = [];
-			for ( const key of vector ? ["X", "Y", "Z"] : Object.keys( value ) ) {
+			for ( const key of axes ?? Object.keys( value ) ) {
 				if ( !readText( key ) ) return undefined;
 				const item = readOwnValue( value, key, depth + 1 );
-				if ( item === undefined || ( vector && typeof item !== "number" ) ) return undefined;
+				if ( item === undefined || ( axes && typeof item !== "number" ) ) return undefined;
 				entries.push( [key, item] );
 			}
 			return Object.fromEntries( entries );

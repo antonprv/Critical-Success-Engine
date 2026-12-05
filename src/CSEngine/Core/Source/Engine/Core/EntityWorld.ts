@@ -3,6 +3,7 @@
 
 import { CSLogger } from "../../Logging/Logger";
 import { FQuat } from "../Math/Quat";
+import { FVec2 } from "../Math/Vec2";
 import { FVec3 } from "../Math/Vec3";
 import type { CSInputService } from "../Services/InputService";
 import type { CSUiService } from "../Services/UiService";
@@ -37,22 +38,28 @@ type FEntityHookName = typeof Hooks[number];
  */
 const HookFlags = new Map<unknown, boolean[]>();
 
-function HydrateVectorAxes( value: unknown ): FVec3 | undefined {
+function HydrateVectorAxes( value: unknown, dimensions: 2 | 3 ): FVec2 | FVec3 | undefined {
 	if ( value === null || typeof value !== "object" ) {
 		return undefined;
 	}
 	const prototype = Object.getPrototypeOf( value );
 
 	if ( ( prototype !== null && prototype !== Object.prototype )
-		|| Object.keys( value ).length !== 3 ) {
+		|| Object.keys( value ).length !== dimensions ) {
 		return undefined;
 	}
 	const x = Object.getOwnPropertyDescriptor( value, "X" )?.value;
 	const y = Object.getOwnPropertyDescriptor( value, "Y" )?.value;
+
+	if ( !Number.isFinite( x ) || !Number.isFinite( y ) ) {
+		return undefined;
+	}
+	if ( dimensions === 2 ) {
+		return new FVec2( x, y );
+	}
 	const z = Object.getOwnPropertyDescriptor( value, "Z" )?.value;
 
-	return Number.isFinite( x ) && Number.isFinite( y ) && Number.isFinite( z )
-		? new FVec3( x, y, z ) : undefined;
+	return Number.isFinite( z ) ? new FVec3( x, y, z ) : undefined;
 }
 
 function HasHook( component: CComponent, hook: number ): boolean {
@@ -274,7 +281,9 @@ export class CSEntityWorld {
 						const initial = Object.getOwnPropertyDescriptor( component, key )?.value;
 
 						if ( initial instanceof FVec3 && Object.getPrototypeOf( initial ) === FVec3.prototype ) {
-							props[key] = HydrateVectorAxes( value ) ?? value;
+							props[key] = HydrateVectorAxes( value, 3 ) ?? value;
+						} else if ( initial instanceof FVec2 && Object.getPrototypeOf( initial ) === FVec2.prototype ) {
+							props[key] = HydrateVectorAxes( value, 2 ) ?? value;
 						}
 					}
 					Object.assign( component, props );

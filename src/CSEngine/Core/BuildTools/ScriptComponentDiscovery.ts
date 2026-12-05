@@ -19,6 +19,7 @@ export interface FScriptComponentDeclaration {
 	Text: string;
 	EnumFields?: FScriptEnumField[];
 	VectorFields?: string[];
+	Vector2Fields?: string[];
 	ExposedFields?: FScriptExposedField[];
 	DisplayName?: string;
 	ScriptAliases?: string[];
@@ -49,6 +50,7 @@ const MeshRendererFile = resolve(
 );
 const MaterialFile = resolve( Core, "Source/Engine/Components/Material.ts" );
 const Vec3File = resolve( Core, "Source/Engine/Math/Vec3.ts" );
+const Vec2File = resolve( Core, "Source/Engine/Math/Vec2.ts" );
 
 function ClassDeclaration( type: ts.Type ): ts.ClassDeclaration | undefined {
 	return type.getSymbol()?.declarations?.find(
@@ -187,8 +189,11 @@ function ShowAsName(
 function ReadVectorFields(
 	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
 	canonical: ( file: string ) => string,
-): string[] {
-	const fields: string[] = [];
+): { VectorFields?: string[]; Vector2Fields?: string[]; } {
+	const planar: string[] = [];
+	const spatial: string[] = [];
+	const vec2File = canonical( Vec2File );
+	const vec3File = canonical( Vec3File );
 
 	for ( const member of declaration.members ) {
 		if ( !ts.isPropertyDeclaration( member ) || !ts.isIdentifier( member.name )
@@ -199,12 +204,16 @@ function ReadVectorFields(
 		}
 		const vector = ClassDeclaration( checker.getTypeAtLocation( member ) );
 
-		if ( vector?.name?.text === "FVec3"
-			&& canonical( vector.getSourceFile().fileName ) === canonical( Vec3File ) ) {
-			fields.push( member.name.text );
+		if ( vector?.name?.text === "FVec2" && canonical( vector.getSourceFile().fileName ) === vec2File ) {
+			planar.push( member.name.text );
+		} else if ( vector?.name?.text === "FVec3" && canonical( vector.getSourceFile().fileName ) === vec3File ) {
+			spatial.push( member.name.text );
 		}
 	}
-	return fields;
+	return {
+		...( spatial.length ? { VectorFields: spatial } : {} ),
+		...( planar.length ? { Vector2Fields: planar } : {} ),
+	};
 }
 
 function ComponentNamesDecorator(
@@ -622,7 +631,7 @@ export function DiscoverScriptComponents(
 				Name: name, File: file, Export: ( canonical ?? exported ).name,
 				Text: declaration.getText( source ),
 				...( enumFields.length ? { EnumFields: enumFields } : {} ),
-				...( vectorFields.length ? { VectorFields: vectorFields } : {} ),
+				...vectorFields,
 				...( exposedFields.length
 					? { ExposedFields: exposedFields }
 					: {} ),
