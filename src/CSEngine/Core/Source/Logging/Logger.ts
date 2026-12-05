@@ -12,6 +12,8 @@ export class CSLogger {
 
 	private static _projectLogSession: string | undefined;
 
+	private static _hostSink: ( ( line: string ) => void ) | undefined;
+
 	private static _pendingPost: Promise<boolean> | undefined;
 
 	private static _sealed = false;
@@ -42,11 +44,22 @@ export class CSLogger {
 	public static InitializeProjectLogSession( fragment: string ): void {
 		CSLogger._sealed = false;
 		CSLogger._dropped = 0;
+		CSLogger._hostSink = undefined;
 		const token = new URLSearchParams( fragment.slice( 1 ) )
 			.get( "cse-log-session" );
 
 		CSLogger._projectLogSession = CSLogger.ToSidecar
 			&& CSLogger.IsSessionTokenInternal( token ) ? token : undefined;
+	}
+
+	/**
+	 * Sends each kept line to the native physics parent. This does not
+	 * read or attach a page Play credential.
+	 */
+	public static DeliverToHost(
+		sink: ( ( line: string ) => void ) | undefined,
+	): void {
+		CSLogger._hostSink = sink;
 	}
 
 	/** Supplies the page's credential before a browser worker's engine init. */
@@ -317,6 +330,7 @@ export class CSLogger {
 			`[${ new Date().toISOString() }] `
 				+ `[${ ELogType[logType] }] ${ formatted }`;
 
+		CSLogger._hostSink?.( line.slice( 0, 2048 ) );
 		if ( CSLogger.ToSidecar && !CSLogger._sealed ) {
 			CSLogger._buffer.push( line.slice( 0, 2048 ) );
 			CSLogger.TrimBufferInternal();

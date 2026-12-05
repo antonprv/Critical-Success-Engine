@@ -204,6 +204,51 @@ describe( "the physics host (the desktop's utility process)", () => {
 		},
 	);
 
+	it(
+		"sends a physics line to the parent without a Play credential",
+		async () => {
+			const postMessage = vi.fn();
+			const token = "ab".repeat( 32 );
+
+			vi.doMock(
+				"../Source/Workers/PhysicsHost",
+				() => ( {
+					StartPhysicsHost: vi.fn( async () => undefined ),
+				} ),
+			);
+			vi.stubGlobal(
+				"process",
+				{
+					...process,
+					parentPort: { on: vi.fn(), postMessage },
+					argv: [ "electron", "host.mjs", "C:/lib.dll" ],
+					env: {
+						...process.env,
+						CSE_PHYSICS_LOG_SESSION: token,
+					},
+				},
+			);
+			await import( "../Source/Workers/PhysicsHostMain" );
+			const { CSLogger } = await import( "../Source/Logging/Logger" );
+
+			CSLogger.LogWarning( "native step" );
+			expect( postMessage ).toHaveBeenCalledTimes( 1 );
+			const payload = postMessage.mock.calls[0]![0] as {
+				csePhysicsLog: {
+					Category: string;
+					Message: string;
+					Session?: string;
+				};
+			};
+
+			expect( payload.csePhysicsLog.Category ).toBe( "Physics" );
+			expect( payload.csePhysicsLog.Message )
+				.toContain( "native step" );
+			expect( payload.csePhysicsLog.Session ).toBeUndefined();
+			expect( JSON.stringify( payload ) ).not.toContain( token );
+		},
+	);
+
 	it( "the entry with --stats: the step times go to stderr", async () => {
 		const start = vi.fn( async () => undefined );
 		const report = vi.fn();

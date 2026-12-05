@@ -176,6 +176,26 @@ describe( "Logger", () => {
 			},
 		);
 		it(
+			"delivers a kept line to the physics host and drops a hidden one",
+			() => {
+				SilenceConsole();
+				const lines: string[] = [];
+
+				vi.stubGlobal( "__DEV__", false );
+				Logger.DeliverToHost( ( line ) => lines.push( line ) );
+				Logger.LogDebug( "hidden" );
+				Logger.LogError( "native step" );
+				expect( lines ).toHaveLength( 1 );
+				expect( lines[0] ).toContain( "[Error]" );
+				expect( lines[0] ).toContain( "native step" );
+				Logger.InitializeProjectLogSession(
+					"#cse-log-session=" + "a".repeat( 64 ),
+				);
+				Logger.LogError( "after" );
+				expect( lines ).toHaveLength( 1 );
+			},
+		);
+		it(
 			"sends a Play credential only as a header on the log intake",
 			() => {
 				SilenceConsole();

@@ -38,7 +38,7 @@ interface FDevServerSlot {
 	Owners: Set<TDevServerOwner>;
 	Cancelled: boolean;
 	LogKey?: string;
-	LogSessions: Map<number | "external", Promise<string>>;
+	LogSessions: Map<number | "external" | "physics", Promise<string>>;
 }
 
 function ProjectKey(file: string): string {
@@ -96,8 +96,30 @@ export class CSProjectDevServers {
 			this.StopInternal(key, slot);
 		} else if (owner === "editor") {
 			for (const id of slot.LogSessions.keys()) {
-				if (id !== "external") this.RevokeDetachedInternal(slot, id);
+				if (typeof id === "number") this.RevokeDetachedInternal(slot, id);
 			}
+		}
+	}
+
+	/** A host session for native physics. Not the page Play credential. */
+	public async BeginPhysicsLog(file: string): Promise<{ url: string; token: string } | null> {
+		const key = ProjectKey(file);
+		const slot = this._dev.get(key);
+		if (!slot?.Url || !slot.LogKey || slot.Cancelled) return null;
+		let ticket = slot.LogSessions.get("physics");
+		if (!ticket) {
+			ticket = this.RequestLogTicketInternal(slot.Url, slot.LogKey);
+			slot.LogSessions.set("physics", ticket);
+		}
+		try {
+			const token = await ticket;
+			if (this._dev.get(key) !== slot || slot.LogSessions.get("physics") !== ticket) {
+				throw new Error("The physics log session was closed.");
+			}
+			return { url: new URL("/__cse/logs", slot.Url).href, token };
+		} catch (error) {
+			if (slot.LogSessions.get("physics") === ticket) slot.LogSessions.delete("physics");
+			throw error;
 		}
 	}
 

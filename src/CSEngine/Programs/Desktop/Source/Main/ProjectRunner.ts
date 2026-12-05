@@ -102,7 +102,9 @@ export class CSProjectRunner {
 		const directory = BuildDirectory(file, Platform, Configuration);
 		if (!this.Availability(file)[mode]) throw new Error(`There is no ${Platform} ${Configuration} build to run here in ${directory}: build the project first`);
 		if (Platform !== "Web") {
-			const child = this._spawn(join(directory, ExecutableName(basename(file, ".cseproject"), Platform)), [], { cwd: directory, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: "ignore", detached: true });
+			const physicsLog = await this._devServers.BeginPhysicsLog(file);
+			if (this._disposed) throw new Error("The project runner is closed");
+			const child = this._spawn(join(directory, ExecutableName(basename(file, ".cseproject"), Platform)), [], { cwd: directory, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, ...(physicsLog ? { CSE_PHYSICS_LOG_URL: physicsLog.url, CSE_PHYSICS_LOG_SESSION: physicsLog.token } : {}) }, stdio: "ignore", detached: true });
 			child.once("error", () => undefined);
 			child.unref();
 			return;

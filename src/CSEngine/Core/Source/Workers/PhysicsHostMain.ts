@@ -4,16 +4,31 @@
 // The entry of <site>/physics-native/physics-host.mjs: Electron's utility
 // process runs it with the native library's path as its argument.
 
+import { CSLogger } from "../Logging/Logger";
 import { NodeProcess } from "./Physics/PhysicsNativeBridge";
+import { PhysicsHostLogRecord } from "./PhysicsHostLog";
 import {
 	ReportPhysicsStats, StartPhysicsHost, type IParentPort,
 } from "./PhysicsHost";
 
 // arguments: [--stats] <library>
-const argv = NodeProcess().argv;
+const node = NodeProcess();
+const argv = node.argv;
+const parent = node.parentPort as ( IParentPort & {
+	postMessage?( message: unknown ): void;
+} ) | undefined;
+
+CSLogger.DeliverToHost( ( line ) => {
+	const record = PhysicsHostLogRecord( line );
+
+	if ( record === undefined || parent?.postMessage === undefined ) {
+		return;
+	}
+	parent.postMessage( { csePhysicsLog: record } );
+} );
 
 await StartPhysicsHost(
-	NodeProcess().parentPort as IParentPort,
+	parent as IParentPort,
 	argv.at( -1 )!,
 	() => import( "./PhysicsWorker" ),
 );

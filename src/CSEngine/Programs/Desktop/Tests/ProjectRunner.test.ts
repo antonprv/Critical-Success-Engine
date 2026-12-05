@@ -317,6 +317,47 @@ describe( "ProjectRunner: running", () => {
 		finally { runner.Dispose(); }
 	} );
 
+	it( "a desktop build gets a physics log session that is not the page ticket", async () => {
+		let sessions!: CSProjectLogSessions;
+		const { Spawn, calls } = Spawner( ( call, child ) => {
+			if ( !call.args.includes( "exec" ) ) return;
+			sessions = new CSProjectLogSessions( call.options.env!["CSE_DESKTOP_LOG_KEY"]! );
+			const server = createServer( ( request, response ) => {
+				if ( request.url === ProjectLogSessionsRoute ) sessions.Handle( request, response );
+				else response.end( "dev" );
+			} );
+			AnnounceDevServer( server, call.args, child );
+			server.listen( Number( call.args[call.args.indexOf( "--port" ) + 1] ), "127.0.0.1" );
+			servers.push( server );
+		} );
+		const open = vi.fn<( url: string ) => void>();
+		const runner = new ProjectRunner( {
+			CoreDirectory: "/core", Open: open, Spawn, DevPollMs: 5,
+			RuntimeLogSessions: true, Platform: "win32",
+		} );
+		const file = Project( "Windows/Prod" );
+		const tokenOf = ( url: string ) => new URLSearchParams( new URL( url ).hash.slice( 1 ) ).get( "cse-log-session" );
+		writeFileSync( file, "{\"Name\":\"Moon\"}" );
+		try {
+			await runner.Run( file, "dev" );
+			const external = tokenOf( open.mock.calls[0]![0] )!;
+			await runner.PrepareGamePreview( file );
+			const page = tokenOf( await runner.BeginGamePreviewLog( file, 1 ) )!;
+			await runner.Run( file, "windows:prod" );
+			const exe = calls.find( ( call ) => call.command.endsWith( "Moon.exe" ) );
+			const physics = exe?.options.env?.["CSE_PHYSICS_LOG_SESSION"];
+			expect( exe?.options.env?.["CSE_PHYSICS_LOG_URL"] ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/__cse\/logs$/u );
+			expect( physics ).toMatch( /^[a-f0-9]{64}$/u );
+			expect( new Set( [external, page, physics] ).size ).toBe( 3 );
+			await runner.EndGamePreviewLog( file, 1 );
+			runner.ReleaseGamePreview( file );
+			expect( sessions.Session( page ) ).toBeNull();
+			expect( sessions.Session( external ) ).not.toBeNull();
+			expect( sessions.Session( physics! ) ).not.toBeNull();
+		}
+		finally { runner.Dispose(); }
+	} );
+
 	it( "revokes one editor's ticket without revoking another window or Dev Run", async () => {
 		let sessions!: CSProjectLogSessions;
 		let deferIssue = false;
