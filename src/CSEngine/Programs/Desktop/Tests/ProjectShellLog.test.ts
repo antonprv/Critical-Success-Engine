@@ -1,0 +1,191 @@
+// Created by Anton Piruev in 2026.
+// Any direct commercial use of derivative work is strictly prohibited.
+
+import { createRequire } from "node:module";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { runInNewContext } from "node:vm";
+import { afterEach, describe, expect, it } from "vitest";
+import { WriteElectronShell } from "../Source/Main/ProjectElectronShell";
+
+const kept: string[] = [];
+
+afterEach( () => {
+	for ( const folder of kept.splice( 0 ) ) {
+		rmSync( folder, { recursive: true, force: true } );
+	}
+} );
+
+function Boot(
+	logs: boolean,
+	env: Record<string, string>,
+	args: string[],
+): {
+	directory: string;
+	fail: ( error: Error ) => void;
+	exits: number[];
+	userData: () => string;
+} {
+	const directory = mkdtempSync( join( tmpdir(), "cse-shell-log-" ) );
+
+	kept.push( directory );
+	WriteElectronShell( directory, "Moon", logs ? { Logs: true } : {} );
+	const exits: number[] = [];
+	const paths = new Map<string, string>( [
+		["userData", join( directory, "user-data" )],
+	] );
+	const handlers = new Map<string, ( error: Error ) => void>();
+	const nodeRequire = createRequire( join( directory, "electron-main.cjs" ) );
+	const source = readFileSync( join( directory, "electron-main.cjs" ), "utf8" );
+	const electron = {
+		app: {
+			commandLine: { appendSwitch: () => undefined },
+			exit: ( code: number ) => {
+				exits.push( code );
+			},
+			getPath: ( key: string ) => {
+				const value = paths.get( key );
+
+				if ( value === undefined ) {
+					throw new Error( "no path " + key );
+				}
+				return value;
+			},
+			getVersion: () => "0",
+			on: () => undefined,
+			quit: () => undefined,
+			requestSingleInstanceLock: () => true,
+			setPath: ( key: string, value: string ) => {
+				paths.set( key, value );
+			},
+			whenReady: () => new Promise( () => undefined ),
+		},
+		BrowserWindow: class BrowserWindow {},
+		ipcMain: { handle: () => undefined, on: () => undefined },
+		Menu: {},
+		screen: {},
+		utilityProcess: {},
+	};
+
+	runInNewContext(
+		"(function (__dirname, require, process) {\n"
+			+ source
+			+ "\n})(__dirname, require, process)",
+		{
+			__dirname: directory,
+			process: {
+				argv: ["electron", join( directory, "electron-main.cjs" ), ...args],
+				env,
+				execPath: join( directory, "Moon.exe" ),
+				on: ( event: string, handler: ( error: Error ) => void ) => {
+					handlers.set( event, handler );
+				},
+				platform: "win32",
+			},
+			require: ( id: string ) => id === "electron" ? electron
+				: id === "node:http" ? {
+					createServer: () => ( {
+						address: () => ( { port: 9 } ),
+						close: () => undefined,
+						listen: (
+							_port: number,
+							_host: string,
+							callback: () => void,
+						) => {
+							callback();
+						},
+						on: () => undefined,
+					} ),
+				}
+				: nodeRequire( id ),
+		},
+		{ filename: join( directory, "electron-main.cjs" ) },
+	);
+	const fail = handlers.get( "uncaughtException" );
+
+	if ( fail === undefined ) {
+		throw new Error( "the shell did not listen for uncaught failures" );
+	}
+	return {
+		directory,
+		fail,
+		exits,
+		userData: () => paths.get( "userData" ) ?? "",
+	};
+}
+
+describe( "packaged project shell log", () => {
+	it( "appends an uncaught failure to Logs/main.log beside the executable", () => {
+		const portable = mkdtempSync( join( tmpdir(), "cse-shell-portable-" ) );
+
+		kept.push( portable );
+		const shell = Boot( true, { PORTABLE_EXECUTABLE_DIR: portable }, [] );
+		const bare = new Error( "plain" );
+
+		delete bare.stack;
+		shell.fail( new Error( "boom" ) );
+		shell.fail( bare );
+		const text = readFileSync( join( portable, "Logs", "main.log" ), "utf8" );
+
+		expect( text ).toMatch(
+			/^\d{4}-\d\d-\d\dT[\d:.]+Z uncaught: Error: boom/,
+		);
+		expect( text ).toContain( "uncaught: plain" );
+		expect( shell.exits ).toEqual( [1, 1] );
+	} );
+
+	it( "an AppImage writes that same Logs folder beside the image", () => {
+		const imageFolder = mkdtempSync( join( tmpdir(), "cse-shell-image-" ) );
+		const image = join( imageFolder, "Moon.AppImage" );
+
+		kept.push( imageFolder );
+		const shell = Boot( true, { APPIMAGE: image }, [] );
+
+		shell.fail( new Error( "image" ) );
+		expect( readFileSync( join( imageFolder, "Logs", "main.log" ), "utf8" ) )
+			.toContain( "uncaught: Error: image" );
+		expect( shell.exits ).toEqual( [1] );
+	} );
+
+	it( "without a portable directory or an AppImage, cseLogs writes beside the executable", () => {
+		const shell = Boot( true, {}, [] );
+
+		shell.fail( new Error( "exe" ) );
+		expect( readFileSync( join( shell.directory, "Logs", "main.log" ), "utf8" ) )
+			.toContain( "uncaught: Error: exe" );
+		expect( shell.exits ).toEqual( [1] );
+	} );
+
+	it( "a profile keeps main.log in that profile and not beside the executable", () => {
+		const portable = mkdtempSync( join( tmpdir(), "cse-shell-portable-" ) );
+		const profile = mkdtempSync( join( tmpdir(), "cse-shell-profile-" ) );
+
+		kept.push( portable, profile );
+		const shell = Boot(
+			true,
+			{ PORTABLE_EXECUTABLE_DIR: portable },
+			["--cse-profile", profile],
+		);
+
+		shell.fail( new Error( "profile" ) );
+		expect( shell.userData() ).toBe( resolve( profile ) );
+		expect( readFileSync( join( profile, "logs", "main.log" ), "utf8" ) )
+			.toContain( "uncaught: Error: profile" );
+		expect( existsSync( join( portable, "Logs", "main.log" ) ) ).toBe( false );
+		expect( shell.exits ).toEqual( [1] );
+	} );
+
+	it( "a shell without cseLogs and without a profile creates no main.log", () => {
+		const portable = mkdtempSync( join( tmpdir(), "cse-shell-quiet-" ) );
+
+		kept.push( portable );
+		const shell = Boot( false, { PORTABLE_EXECUTABLE_DIR: portable }, [] );
+
+		shell.fail( new Error( "quiet" ) );
+		expect( existsSync( join( portable, "Logs" ) ) ).toBe( false );
+		expect( existsSync( join( shell.userData(), "logs", "main.log" ) ) )
+			.toBe( false );
+		expect( shell.exits ).toEqual( [1] );
+	} );
+} );
