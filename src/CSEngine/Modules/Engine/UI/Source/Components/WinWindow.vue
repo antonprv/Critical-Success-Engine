@@ -126,7 +126,8 @@ function OnTitleDoubleClick(): void {
 <template>
 	<Transition name="win-window">
 	<section
-		v-if="!c.Closed && c.Visible && c.State !== EWindowState.Minimized"
+		v-if="!c.Closed && c.State !== EWindowState.Minimized && (c.Visible || c.KeepMountedWhenHidden)"
+		v-show="c.Visible"
 		class="win-window"
 		:class="{ 'win-window--inactive': !c.Active, 'win-window--maximized': c.State === EWindowState.Maximized, 'win-window--frameless': c.Frameless, 'win-window--settling': settling }"
 		:data-preview="c.Preview"

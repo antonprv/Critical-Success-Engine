@@ -64,7 +64,7 @@ async function Open() {
 		Main: async () => { await Application.Run(EditorForm, "EditorShell"); },
 	});
 	await flushPromises();
-	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, unmount: () => app.unmount() };
+	return { form: ActiveEditor!, doc: Application.Host.Manager.Get("EditorShell")!, mount, unmount: () => app.unmount() };
 }
 
 const Before = "export class Counter {\n\tpublic Read(): number { return 1; }\n}\n";
@@ -72,6 +72,38 @@ const After = "export class Counter {\n\tpublic Read(): number { return 4; }\n}\
 
 describe("Play method save", () => {
 	afterEach(() => vi.unstubAllGlobals());
+
+	it("keeps the active preview iframe mounted when switching to Code and back", async () => {
+		const origin = "http://127.0.0.1:1234/";
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => origin,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" } }),
+			ReleaseGamePreview: async () => undefined,
+		} });
+		const { form, mount, unmount } = await Open();
+		const iframe = () => mount.querySelector("iframe[data-game-preview]");
+		try {
+			form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			await form.Play();
+			await flushPromises();
+			const running = iframe();
+			expect(running).not.toBeNull();
+			form.ShowWorkspace("code");
+			await flushPromises();
+			expect(mount.querySelector('[data-code-host][data-shown="true"]')).not.toBeNull();
+			expect(iframe()).toBe(running);
+			expect(running!.closest(".win-split__pane[hidden]")).not.toBeNull();
+			form.ShowWorkspace("edit");
+			await flushPromises();
+			expect(iframe()).toBe(running);
+			form.Stop();
+			await flushPromises();
+			expect(iframe()).toBeNull();
+		} finally {
+			unmount();
+			mount.remove();
+		}
+	});
 
 	it("sets a method request from a saved body while Play is open", async () => {
 		const origin = "http://127.0.0.1:1234/";

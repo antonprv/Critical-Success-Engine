@@ -995,6 +995,7 @@ export class CSEditorForm extends CSProgramForm {
 	}
 
 	private SyncPlayInternal(): void {
+		this.Widget<CSWindowController>("EditSpace").KeepMountedWhenHidden = this._previewRun.State === "open";
 		this.SyncContinuousBakeInternal();
 		const host = (window as Window & {
 			cse?: { projects?: {

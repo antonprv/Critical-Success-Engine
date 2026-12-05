@@ -72,6 +72,8 @@ export class CSWindowController extends CSControlBase<FWindowEvents> {
 	public Closable: boolean;
 	public MenuButton: boolean;
 	public Frameless: boolean;
+	/** Keeps the subtree mounted on hide so a live frame retains its document. */
+	public KeepMountedWhenHidden = false;
 	/** How crowded the panel's preview is: small, medium or large. */
 	public Preview = "medium";
 	/** 0 to 100, the panel menu's size slider. */

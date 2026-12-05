@@ -4,6 +4,7 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, type PropType, typ
 import type { FLayoutNode } from "../Documents/Layout";
 import type { CSUiDocument } from "../Documents/UiDocument";
 import { PanelShown, SlotNodes, CSSplitController } from "../Controls/SplitController";
+import { CSWindowController, EWindowState } from "../Controls/WindowController";
 import { UsePointerTracking } from "../Core/PointerTracking";
 import { UseControl } from "../Core/UseControl";
 
@@ -47,7 +48,7 @@ export default defineComponent({
 			if (event.button !== 0) return;
 			event.preventDefault();
 			const bar = event.currentTarget as HTMLElement;
-			const panes = [...bar.parentElement!.querySelectorAll(":scope > .win-split__pane")] as HTMLElement[];
+			const panes = [...bar.parentElement!.querySelectorAll(":scope > .win-split__pane:not([hidden])")] as HTMLElement[];
 			const across = props.node.Props["Axis"] === "vertical";
 			const start = across ? event.clientY : event.clientX;
 			const size = (pane: HTMLElement): number => across ? pane.getBoundingClientRect().height : pane.getBoundingClientRect().width;
@@ -65,19 +66,37 @@ export default defineComponent({
 			tick.value;
 			const children = props.node.Children ?? [];
 			const vnodes = SlotNodes(slots.default?.() ?? []);
-			const open = children.map((child, index) => ({ child, vnode: vnodes[index], index })).filter((entry) => entry.vnode && BranchShown(props.document, entry.child));
+			const entries = children.map((child, index) => ({ child, vnode: vnodes[index], index, shown: BranchShown(props.document, child) }));
 			const weights = c.Weights;
-			const shown = open.reduce((sum, entry) => sum + (weights[entry.index] ?? 1), 0) || 1;
+			const shown = entries.reduce((sum, entry) => sum + (entry.shown && entry.vnode ? weights[entry.index] ?? 1 : 0), 0) || 1;
 			const panes: VNode[] = [];
-			open.forEach((entry, place) => {
-				if (place > 0) panes.push(h("div", {
-					class: ["win-splitter", props.node.Props["Axis"] === "vertical" ? "win-splitter--horizontal" : "win-splitter--vertical"],
-					role: "separator",
-					onPointerdown: (event: PointerEvent) => OnSash(event, place - 1, open[place - 1]!.index, entry.index),
-				}));
+			let previous: number | undefined;
+			let place = 0;
+			for (const entry of entries) {
+				if (!entry.vnode) continue;
+				if (!entry.shown) {
+					const panel = props.document.Find(entry.child.Name)?.Controller;
+					if (panel instanceof CSWindowController && panel.KeepMountedWhenHidden
+						&& !panel.Closed && panel.State !== EWindowState.Minimized) {
+						panes.push(h("div", { key: `pane:${entry.child.Name}`, class: "win-split__pane", hidden: true, style: { display: "none" } }, [entry.vnode]));
+					}
+					continue;
+				}
+				if (previous !== undefined) {
+					const left = previous;
+					const leftPlace = place - 1;
+					panes.push(h("div", {
+						key: `sash:${left}:${entry.index}`,
+						class: ["win-splitter", props.node.Props["Axis"] === "vertical" ? "win-splitter--horizontal" : "win-splitter--vertical"],
+						role: "separator",
+						onPointerdown: (event: PointerEvent) => OnSash(event, leftPlace, left, entry.index),
+					}));
+				}
 				const share = (weights[entry.index] ?? 1) / shown;
-				panes.push(h("div", { class: "win-split__pane", style: { flex: `${share} 1 0` } }, [entry.vnode]));
-			});
+				panes.push(h("div", { key: `pane:${entry.child.Name}`, class: "win-split__pane", style: { flex: `${share} 1 0` } }, [entry.vnode]));
+				previous = entry.index;
+				place++;
+			}
 			return h("div", { class: ["win-split", props.node.Props["Axis"] === "vertical" ? "win-split--vertical" : "win-split--horizontal"] }, panes);
 		};
 	},
