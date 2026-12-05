@@ -433,6 +433,86 @@ describe( "Logger", () => {
 			},
 		);
 		it(
+			"posts the same project record from a worker, including a "
+				+ "managed exception stack",
+			() => {
+				vi.useFakeTimers();
+				SilenceConsole();
+				const token = "c".repeat( 64 );
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ token }`,
+				);
+				const postMessage = vi.fn();
+				Logger.ConnectProjectLogWorker( { postMessage } );
+				const message = postMessage.mock.calls[0]![0];
+				Logger.InitializeProjectLogSession( "" );
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", send );
+				const addEventListener = vi.fn();
+				Object.assign( self, { addEventListener } );
+				try {
+					Logger.SetupAutoFlush();
+					const listener = addEventListener.mock.calls.find(
+						( [type] ) => type === "message",
+					)?.[1] as ( event: {
+						data: unknown;
+						stopImmediatePropagation(): void;
+					} ) => void;
+					listener( {
+						data: message,
+						stopImmediatePropagation: () => undefined,
+					} );
+					const stack = "at Faulty.Update() in "
+						+ "C:/Games/Moon/Source/Player.cs:line 14";
+					Logger.LogError(
+						"[C#] Mover on \"Cart\": "
+							+ "InvalidOperationException: broken\n   "
+							+ stack,
+					);
+					vi.advanceTimersByTime( 5000 );
+					const init = send.mock.calls[0]?.[1] as RequestInit;
+					const posted = JSON.parse( String( init.body ) ) as {
+						records: {
+							Time: string;
+							Severity: string;
+							Category: string;
+							Message: string;
+						}[];
+					};
+					const record = posted.records[0];
+					expect( Object.keys( record ?? {} ).sort() ).toEqual( [
+						"Category",
+						"Message",
+						"Severity",
+						"Time",
+					] );
+					expect( record?.Severity ).toBe( "Error" );
+					expect( record?.Category ).toBe( "Runtime" );
+					expect( record?.Message ).toContain(
+						"InvalidOperationException: broken",
+					);
+					expect( record?.Message ).toContain( "Faulty.Update()" );
+					expect( record?.Message ).toContain(
+						"Player.cs:line 14",
+					);
+					expect( init.headers ).toMatchObject( {
+						"X-CSE-Log-Session": token,
+					} );
+					expect( String( init.body ) ).not.toContain( token );
+				}
+				finally {
+					delete ( self as {
+						addEventListener?: unknown;
+					} ).addEventListener;
+				}
+			},
+		);
+		it(
 			"flushes on a timer and when the page closes (main thread only)",
 			async () => {
 				vi.useFakeTimers();
