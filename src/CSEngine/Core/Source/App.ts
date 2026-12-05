@@ -15,7 +15,14 @@ import { LinkPageUi } from "./Engine/Core/PageUi";
 import { GameTitle } from "./Ui/Branding";
 import { CSUiStore } from "./Ui/UiStore";
 import { CSLogger } from "./Logging/Logger";
-import { LinkEditorPreview } from "./Workers/OrchestratorUtils/EditorPreview";
+import {
+	LinkEditorPreview, ReadEditorPreviewOrigin,
+} from "./Workers/OrchestratorUtils/EditorPreview";
+import { EditorPlayPreviewEvent } from "./Workers/Protocol/EditorPreviewProtocol";
+
+if ( import.meta.hot && ReadEditorPreviewOrigin( window ) ) {
+	import.meta.hot.send( EditorPlayPreviewEvent, {} );
+}
 
 // Main-thread only - flushes buffered logs to this server's /__cse/logs.
 // and on tab close (no-op off localhost). See Logger.ts.

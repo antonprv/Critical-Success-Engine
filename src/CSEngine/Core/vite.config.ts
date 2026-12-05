@@ -26,6 +26,7 @@ import {
 	ResolveProject,
 } from "./BuildTools/ProjectPlugin.ts";
 import { RegistryPath } from "./BuildTools/Projects.ts";
+import { EditorPreviewReloadPlugin } from "./BuildTools/EditorPreviewReloadPlugin.ts";
 import { ContractsPlugin } from "./BuildTools/ContractsPlugin.ts";
 import { ScriptsWasmPlugin } from "./BuildTools/ScriptsWasmPlugin.ts";
 import {
@@ -268,6 +269,7 @@ export default defineConfig( ( { mode, command } ) => {
 		define: BuildDefines( configuration ),
 
 		plugins: [
+			EditorPreviewReloadPlugin( Scripts.Directory ),
 			EngineIconsPlugin( resolve( RootDirectory, "Assets" ) ),
 			vue( { template: { transformAssetUrls } } ),
 			// Auto-imports only the Quasar components the templates actually

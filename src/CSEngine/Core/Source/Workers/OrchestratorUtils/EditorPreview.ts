@@ -4,6 +4,13 @@
 import type { CSGameOrchestrator } from "../Orchestrator";
 import type { FScenePreviewSnapshot } from "../../Engine/Scenes/SceneManager";
 
+export function ReadEditorPreviewOrigin( page: Window ): string | undefined {
+	const origin = new URLSearchParams( page.location.search ).get( "cseEditorOrigin" );
+
+	return page.parent !== page && origin && /^http:\/\/127\.0\.0\.1:\d+$/.test( origin )
+		? origin : undefined;
+}
+
 /** Return the mouse to the editor before enabling its transport controls. */
 function ReleasePreviewPointer( document: Document ): Promise<void> {
 	if ( !document.pointerLockElement ) {
@@ -35,11 +42,9 @@ export function LinkEditorPreview(
 	page: Window = window,
 ): void {
 	const parent = page.parent;
-	const origin = new URLSearchParams( page.location.search )
-		.get( "cseEditorOrigin" );
+	const origin = ReadEditorPreviewOrigin( page );
 
-	if ( parent === page || !origin
-		|| !/^http:\/\/127\.0\.0\.1:\d+$/.test( origin ) ) {
+	if ( !origin ) {
 		return;
 	}
 	let pending = false;
