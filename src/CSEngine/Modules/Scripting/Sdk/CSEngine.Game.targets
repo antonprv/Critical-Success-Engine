@@ -70,6 +70,37 @@
 	<Import Project="$(MSBuildThisFileDirectory)../../Common/Build/WasmDevelopment.targets" />
 	<Import Project="$(MSBuildThisFileDirectory)../../Physics/Bridge/GzipCompressWasmAssets.targets" />
 
+	<!-- Keep compiler inputs beside the private Debug build, outside AppBundle. -->
+	<PropertyGroup>
+		<_CseCaptureManagedHotReload Condition="'$(Configuration)' == 'Debug' and '$(CseGameBuildRoot)' != ''
+			and '$(DesignTimeBuild)' != 'true' and '$(SkipCompilerExecution)' != 'true'">true</_CseCaptureManagedHotReload>
+	</PropertyGroup>
+	<Target Name="CsePrepareManagedHotReloadInputs" BeforeTargets="CoreCompile"
+			Condition="'$(_CseCaptureManagedHotReload)' == 'true'">
+		<PropertyGroup>
+			<ProvideCommandLineArgs>true</ProvideCommandLineArgs>
+			<CompilerGeneratedFilesOutputPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'generated'))</CompilerGeneratedFilesOutputPath>
+		</PropertyGroup>
+		<MakeDir Directories="$(CompilerGeneratedFilesOutputPath)" />
+	</Target>
+	<Target Name="CseCaptureManagedHotReloadInputs" AfterTargets="CoreCompile"
+			Condition="'$(_CseCaptureManagedHotReload)' == 'true'
+			and '@(CscCommandLineArgs)' != ''
+			and Exists('@(IntermediateAssembly)')
+			and Exists('$(IntermediateOutputPath)$(TargetName).pdb')">
+		<PropertyGroup>
+			<_CseHotReloadInputs>$(IntermediateOutputPath)cse-hot-reload</_CseHotReloadInputs>
+		</PropertyGroup>
+		<MakeDir Directories="$(_CseHotReloadInputs)" />
+		<WriteLinesToFile File="$(_CseHotReloadInputs)/compiler.rsp"
+			Lines="@(CscCommandLineArgs)" Overwrite="true" />
+		<GetFileHash Files="@(IntermediateAssembly);$(IntermediateOutputPath)$(TargetName).pdb;$(_CseHotReloadInputs)/compiler.rsp">
+			<Output TaskParameter="Items" ItemName="_CseHotReloadArtifacts" />
+		</GetFileHash>
+		<WriteLinesToFile File="$(_CseHotReloadInputs)/artifacts.sha256"
+			Lines="@(_CseHotReloadArtifacts->'%(FileHash)')" Overwrite="true" />
+	</Target>
+
 	<ItemGroup>
 		<ProjectReference Include="$(MSBuildThisFileDirectory)../CSharp/CSEngine.Scripting.csproj" />
 		<Compile Include="$(MSBuildThisFileDirectory)GameEntry.cs" Link="CSEngine/GameEntry.cs" Visible="false" />
