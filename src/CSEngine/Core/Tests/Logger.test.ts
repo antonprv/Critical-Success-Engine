@@ -528,6 +528,131 @@ describe( "Logger", () => {
 				);
 			},
 		);
+
+		it(
+			"finishes drain without posting when the page is not local",
+			async () => {
+				const send = vi.fn();
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "example.com";
+				buffer().push( "stale" );
+				expect( await Logger.DrainProjectLog() ).toBe( true );
+				expect( buffer() ).toEqual( [ "stale" ] );
+				expect( send ).not.toHaveBeenCalled();
+			},
+		);
+
+		it(
+			"stops drain when the in-flight post fails",
+			async () => {
+				const log = SilenceConsole();
+				let fail!: ( error: Error ) => void;
+				const held = new Promise<Response>(
+					( _resolve, reject ) => {
+						fail = reject;
+					},
+				);
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				).mockReturnValueOnce( held );
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				Logger.LogInfo( "early" );
+				Logger.FlushToDisk();
+				Logger.LogInfo( "late" );
+				const drain = Logger.DrainProjectLog();
+
+				fail( new Error( "refused" ) );
+				expect( await drain ).toBe( false );
+				expect( buffer().length ).toBeGreaterThan( 0 );
+				expect( log.warn ).toHaveBeenCalled();
+			},
+		);
+
+		it(
+			"does not post again after drain seals the realm",
+			async () => {
+				SilenceConsole();
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				Logger.LogInfo( "before" );
+				expect( await Logger.DrainProjectLog() ).toBe( true );
+				const calls = send.mock.calls.length;
+
+				Logger.FlushToDisk();
+				expect( send ).toHaveBeenCalledTimes( calls );
+			},
+		);
+
+		it(
+			"normalizes a line the project log parser does not recognize",
+			() => {
+				SilenceConsole();
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				buffer().push( "not a record" );
+				buffer().push( "[" + "T".repeat( 50 ) + "] [Info] kept" );
+				buffer().push(
+					"[2026-01-01T00:00:00.000Z] [Info] \n ",
+				);
+				Logger.FlushToDisk();
+				const init = ( send.mock.calls[0] as unknown as [
+					string,
+					RequestInit,
+				] )[1];
+				const posted = JSON.parse( String( init.body ) ) as {
+					records: {
+						Time: string;
+						Severity: string;
+						Message: string;
+					}[];
+				};
+
+				expect( posted.records[0]?.Severity ).toBe( "Info" );
+				expect( posted.records[0]?.Message ).toBe( "not a record" );
+				expect( posted.records[0]?.Time ).toMatch( /^\d{4}-/u );
+				expect( posted.records[1]?.Time ).toHaveLength( 40 );
+				expect( posted.records[1]?.Message ).toBe( "kept" );
+				expect( posted.records[2]?.Message ).toBe( "?" );
+			},
+		);
+
+		it(
+			"records an unknown call site when the stack is missing",
+			() => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				const RealError = globalThis.Error;
+
+				function MockError( message?: string ): Error {
+					const error = new RealError( message );
+
+					delete error.stack;
+					return error;
+				}
+				vi.spyOn( globalThis, "Error" ).mockImplementation(
+					MockError as unknown as ErrorConstructor,
+				);
+				Logger.LogInfo( "missing frame" );
+				expect( buffer()[0] ).toContain( "[unknown]" );
+			},
+		);
 	} );
 
 	describe( "SetupAutoFlush", () => {
@@ -720,5 +845,156 @@ describe( "Logger", () => {
 				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 			},
 		);
+
+		it(
+			"answers a worker drain on its port and ignores a bare object",
+			async () => {
+				vi.useFakeTimers();
+				SilenceConsole();
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				const addEventListener = vi.fn();
+
+				Object.assign( self, { addEventListener } );
+				try {
+					Logger.SetupAutoFlush();
+					const listener = addEventListener.mock.calls.find(
+						( [type] ) => type === "message",
+					)?.[1] as ( event: {
+						data: unknown;
+						stopImmediatePropagation(): void;
+					} ) => void;
+					const ignored = vi.fn();
+
+					listener( {
+						data: {
+							type: "cse-project-log-drain",
+							port: {},
+						},
+						stopImmediatePropagation: ignored,
+					} );
+					expect( ignored ).not.toHaveBeenCalled();
+					expect( send ).not.toHaveBeenCalled();
+					Logger.LogInfo( "worker line" );
+					const channel = new MessageChannel();
+					const received = new Promise<unknown>( resolve => {
+						channel.port1.onmessage = event => {
+							resolve( event.data );
+						};
+					} );
+					const stop = vi.fn();
+
+					listener( {
+						data: {
+							type: "cse-project-log-drain",
+							port: channel.port2,
+						},
+						stopImmediatePropagation: stop,
+					} );
+					expect( stop ).toHaveBeenCalledOnce();
+					await vi.waitFor( async () => {
+						expect( await received ).toBe( true );
+					} );
+					expect( buffer() ).toEqual( [] );
+					expect( send ).toHaveBeenCalledTimes( 1 );
+					channel.port1.close();
+				}
+				finally {
+					delete ( self as {
+						addEventListener?: unknown;
+					} ).addEventListener;
+				}
+			},
+		);
+
+		it(
+			"answers false when the worker drain cannot post",
+			async () => {
+				vi.useFakeTimers();
+				SilenceConsole();
+				vi.stubGlobal(
+					"fetch",
+					vi.fn( () => Promise.resolve(
+						new Response( null, { status: 500 } ),
+					) ),
+				);
+				location.hostname = "localhost";
+				const addEventListener = vi.fn();
+
+				Object.assign( self, { addEventListener } );
+				try {
+					Logger.SetupAutoFlush();
+					const listener = addEventListener.mock.calls.find(
+						( [type] ) => type === "message",
+					)?.[1] as ( event: {
+						data: unknown;
+						stopImmediatePropagation(): void;
+					} ) => void;
+
+					Logger.LogInfo( "kept" );
+					const channel = new MessageChannel();
+					const received = new Promise<unknown>( resolve => {
+						channel.port1.onmessage = event => {
+							resolve( event.data );
+						};
+					} );
+
+					listener( {
+						data: {
+							type: "cse-project-log-drain",
+							port: channel.port2,
+						},
+						stopImmediatePropagation: () => undefined,
+					} );
+					await vi.waitFor( async () => {
+						expect( await received ).toBe( false );
+					} );
+					expect( buffer() ).toHaveLength( 1 );
+					channel.port1.close();
+				}
+				finally {
+					delete ( self as {
+						addEventListener?: unknown;
+					} ).addEventListener;
+				}
+			},
+		);
+
+		it( "does not send a credential before one exists", () => {
+			const postMessage = vi.fn();
+
+			Logger.InitializeProjectLogSession( "" );
+			Logger.ConnectProjectLogWorker( { postMessage } );
+			expect( postMessage ).not.toHaveBeenCalled();
+		} );
+
+		it( "does not listen for worker messages on the main page", () => {
+			vi.useFakeTimers();
+			SilenceConsole();
+			vi.stubGlobal( "document", { } );
+			location.hostname = "localhost";
+			const addEventListener = vi.fn();
+
+			Object.assign( self, { addEventListener } );
+			try {
+				Logger.SetupAutoFlush();
+				expect(
+					addEventListener.mock.calls.map(
+						( [type] ) => type,
+					),
+				).not.toContain( "message" );
+			}
+			finally {
+				delete ( self as {
+					addEventListener?: unknown;
+				} ).addEventListener;
+			}
+		} );
 	} );
 } );
