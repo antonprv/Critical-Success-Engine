@@ -29,16 +29,16 @@ import {
  * jump, noclip) and reads the result, so the traits see the floor of that very
  * step. A Custom mode or an overridden BuildTraitsForPreset keeps the traits
  * here in TypeScript (Velocity -> MoveAndSlide, its result one step later;
- * change `Velocity` from OnPhysicsUpdate). Keys: WASD, Space, N noclip, 1-5
- * presets.
+ * change `Velocity` from OnPhysicsUpdate). The project actions are move,
+ * Jump, Noclip and the five movement presets.
  */
-/** The keys that pick a movement preset. */
-const PresetKeys: readonly ( readonly [string, EMovementPreset] )[] = [
-	["Digit1", EMovementPreset.Quake],
-	["Digit2", EMovementPreset.Realistic],
-	["Digit3", EMovementPreset.Hybrid],
-	["Digit4", EMovementPreset.Doom3],
-	["Digit5", EMovementPreset.QuakeStrafeDoom2016],
+/** The project actions that pick a movement preset. */
+const PresetActions: readonly ( readonly [string, EMovementPreset] )[] = [
+	["PresetQuake", EMovementPreset.Quake],
+	["PresetRealistic", EMovementPreset.Realistic],
+	["PresetHybrid", EMovementPreset.Hybrid],
+	["PresetDoom3", EMovementPreset.Doom3],
+	["PresetQuakeStrafe", EMovementPreset.QuakeStrafeDoom2016],
 ];
 
 export class CMoverComponent extends CCharacterBody {
@@ -145,8 +145,8 @@ export class CMoverComponent extends CCharacterBody {
 			this.SetNoclip( !this.bNoclipEnabled );
 		}
 
-		for ( const [key, preset] of PresetKeys ) {
-			if ( input.JustPressed( key ) ) {
+		for ( const [name, preset] of PresetActions ) {
+			if ( input.ActionJustPressed( name ) ) {
 				this.SetMovementMode( preset );
 			}
 		}

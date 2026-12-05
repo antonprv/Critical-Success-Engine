@@ -67,6 +67,71 @@
 					}
 				},
 				{
+					"Name": "PresetQuake",
+					"Label": "Quake movement",
+					"Category": "Movement",
+					"Default": {
+						"Keyboard": [
+							"Digit1",
+							""
+						],
+						"Gamepad": ""
+					},
+					"Touch": "None"
+				},
+				{
+					"Name": "PresetRealistic",
+					"Label": "Realistic movement",
+					"Category": "Movement",
+					"Default": {
+						"Keyboard": [
+							"Digit2",
+							""
+						],
+						"Gamepad": ""
+					},
+					"Touch": "None"
+				},
+				{
+					"Name": "PresetHybrid",
+					"Label": "Hybrid movement",
+					"Category": "Movement",
+					"Default": {
+						"Keyboard": [
+							"Digit3",
+							""
+						],
+						"Gamepad": ""
+					},
+					"Touch": "None"
+				},
+				{
+					"Name": "PresetDoom3",
+					"Label": "Doom 3 movement",
+					"Category": "Movement",
+					"Default": {
+						"Keyboard": [
+							"Digit4",
+							""
+						],
+						"Gamepad": ""
+					},
+					"Touch": "None"
+				},
+				{
+					"Name": "PresetQuakeStrafe",
+					"Label": "Quake strafe movement",
+					"Category": "Movement",
+					"Default": {
+						"Keyboard": [
+							"Digit5",
+							""
+						],
+						"Gamepad": ""
+					},
+					"Touch": "None"
+				},
+				{
 					"Name": "PanView",
 					"Label": "Drag the view",
 					"Category": "Camera",

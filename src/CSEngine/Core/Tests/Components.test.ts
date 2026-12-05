@@ -898,6 +898,25 @@ describe( "MoverComponent", () => {
 		},
 	);
 
+	it(
+		"a rebound preset action chooses the mode and the old digit does not",
+		() => {
+			const t = MakeEngine();
+			const { mover } = Level( t );
+
+			t.input.Map.Rebind( "PresetQuake", "KeyboardPrimary", "KeyP" );
+			t.Press( "Digit1" );
+			t.Frame();
+			t.Release( "Digit1" );
+			expect( mover.CurrentMode )
+				.toBe( EMovementPreset.QuakeStrafeDoom2016 );
+			t.Press( "KeyP" );
+			t.Frame();
+			t.Release( "KeyP" );
+			expect( mover.CurrentMode ).toBe( EMovementPreset.Quake );
+		},
+	);
+
 	it( "Doom3 mode jumps to Doom3JumpTraitHeight inches", () => {
 		const t = MakeEngine();
 		const { mover, stand, lastMove } = Level(

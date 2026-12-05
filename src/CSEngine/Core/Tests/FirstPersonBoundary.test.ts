@@ -106,55 +106,60 @@ function QuotedActions( names: Set<string> ): Record<string, string[]> {
 }
 
 describe( "First Person action names still quoted by the engine", () => {
-	it( "matches the template names in engine source and the raw preset keys", () => {
-		const names = TemplateActions();
+	it(
+		"matches the template names in engine source and quotes no raw "
+			+ "preset keys",
+		() => {
+			const names = TemplateActions();
 
-		expect( names.has( "Jump" ) ).toBe( true );
-		expect( names.has( "Fire" ) ).toBe( true );
-		expect( QuotedActions( names ) ).toEqual( {
-			"Core/Source/Engine/Components/Camera/CameraComponent.ts": [
-				"LookDown", "LookLeft", "LookRight", "LookUp", "ToggleView",
-			],
-			"Core/Source/Engine/Components/Camera/StrategyCamera.ts": [
-				"LookDown", "LookLeft", "LookRight", "LookUp", "PanView",
-				"Recenter", "RotateLeft", "RotateRight", "ZoomIn", "ZoomOut",
-			],
-			"Core/Source/Engine/Components/Mover/MoverComponent.ts": [
-				"Jump", "Noclip",
-			],
-			"Core/Source/Engine/Gameplay/Recipes.ts": ["Sprint"],
-			"Core/Source/Engine/Gameplay/Scripts.ts": ["Fire", "Jump"],
-			"Core/Source/Engine/Services/InputService.ts": [
-				"MoveBack", "MoveForward", "MoveLeft", "MoveRight",
-			],
-			"Core/Source/Examples/ComponentExamples.ts": ["Fire"],
-		} );
+			expect( names.has( "Jump" ) ).toBe( true );
+			expect( names.has( "Fire" ) ).toBe( true );
+			expect( QuotedActions( names ) ).toEqual( {
+				"Core/Source/Engine/Components/Camera/CameraComponent.ts": [
+					"LookDown", "LookLeft", "LookRight", "LookUp", "ToggleView",
+				],
+				"Core/Source/Engine/Components/Camera/StrategyCamera.ts": [
+					"LookDown", "LookLeft", "LookRight", "LookUp", "PanView",
+					"Recenter", "RotateLeft", "RotateRight", "ZoomIn",
+					"ZoomOut",
+				],
+				"Core/Source/Engine/Components/Mover/MoverComponent.ts": [
+					"Jump", "Noclip", "PresetDoom3", "PresetHybrid",
+					"PresetQuake", "PresetQuakeStrafe", "PresetRealistic",
+				],
+				"Core/Source/Engine/Gameplay/Recipes.ts": ["Sprint"],
+				"Core/Source/Engine/Gameplay/Scripts.ts": ["Fire", "Jump"],
+				"Core/Source/Engine/Services/InputService.ts": [
+					"MoveBack", "MoveForward", "MoveLeft", "MoveRight",
+				],
+				"Core/Source/Examples/ComponentExamples.ts": ["Fire"],
+			} );
 
-		const files: string[] = [];
-		const digits: Record<string, string[]> = {};
+			const files: string[] = [];
+			const digits: Record<string, string[]> = {};
 
-		Walk( join( engine, "Core", "Source" ), files );
-		Walk( join( engine, "Modules" ), files );
-		for ( const file of files ) {
-			if ( !file.endsWith( ".ts" ) && !file.endsWith( ".cs" ) ) {
-				continue;
+			Walk( join( engine, "Core", "Source" ), files );
+			Walk( join( engine, "Modules" ), files );
+			for ( const file of files ) {
+				if ( !file.endsWith( ".ts" ) && !file.endsWith( ".cs" ) ) {
+					continue;
+				}
+				const hits = [
+					...new Set( Quotes( readFileSync( file, "utf8" ) ) ),
+				]
+					.filter( ( quote ) => /^Digit[1-5]$/u.test( quote ) )
+					.sort();
+
+				if ( hits.length > 0 ) {
+					digits[relative( engine, file )
+						.replaceAll( "\\", "/" )] = hits;
+				}
 			}
-			const hits = [ ...new Set( Quotes( readFileSync( file, "utf8" ) ) ) ]
-				.filter( ( quote ) => /^Digit[1-5]$/u.test( quote ) )
-				.sort();
-
-			if ( hits.length > 0 ) {
-				digits[relative( engine, file ).replaceAll( "\\", "/" )] = hits;
-			}
-		}
-		expect( digits ).toEqual( {
-			"Core/Source/Engine/Components/Mover/MoverComponent.ts": [
-				"Digit1", "Digit2", "Digit3", "Digit4", "Digit5",
-			],
-		} );
-		expect( Quotes( readFileSync(
-			join( engine, "Core/Source/Engine/Input/InputActions.ts" ),
-			"utf8",
-		) ).filter( ( quote ) => names.has( quote ) ) ).toEqual( [] );
-	} );
+			expect( digits ).toEqual( {} );
+			expect( Quotes( readFileSync(
+				join( engine, "Core/Source/Engine/Input/InputActions.ts" ),
+				"utf8",
+			) ).filter( ( quote ) => names.has( quote ) ) ).toEqual( [] );
+		},
+	);
 } );
