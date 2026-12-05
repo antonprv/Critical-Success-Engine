@@ -280,6 +280,40 @@ describe( "Logger", () => {
 		);
 
 		it(
+			"keeps a managed exception stack in the project log message",
+			() => {
+				SilenceConsole();
+				const fetchMock = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+				vi.stubGlobal( "fetch", fetchMock );
+				location.hostname = "localhost";
+				const stack = "at Faulty.Update() in "
+					+ "C:/Games/Moon/Source/Player.cs:line 14";
+				Logger.LogError(
+					"[C#] Mover on \"Cart\": "
+						+ `InvalidOperationException: broken\n   ${ stack }`,
+				);
+				Logger.FlushToDisk();
+				const posted = JSON.parse( String(
+					( fetchMock.mock.calls[0] as [string, RequestInit] )[1]
+						.body,
+				) ) as {
+					records: { Message: string; Severity: string; }[];
+				};
+				const message = posted.records[0]?.Message ?? "";
+				expect( posted.records[0]?.Severity ).toBe( "Error" );
+				expect( message ).toContain(
+					"InvalidOperationException: broken",
+				);
+				expect( message ).toContain( "Faulty.Update()" );
+				expect( message ).toContain( "Player.cs:line 14" );
+			},
+		);
+
+		it(
 			"a production build keeps nothing and posts nothing, even on "
 				+ "localhost (no sidecar there)",
 			() => {
