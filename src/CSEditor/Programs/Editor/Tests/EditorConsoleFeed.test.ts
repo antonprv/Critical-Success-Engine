@@ -458,3 +458,42 @@ it("copies the grouped stack after Stop and leaves the buffer", async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+it("clears a grouped stack and does not restore it on Stop", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const error = ProjectLogConsoleLine(Record(1, "Error", "Runtime", message));
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [
+					Record(1, "Error", "Runtime", message),
+					Record(2, "Error", "Runtime", message),
+				],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		const severity = first.doc.Controller<CSTextBoxController>("ConsoleSeverity");
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		severity.Input("error");
+		expect(output.Value).toBe(`${error} (x2)`);
+		first.doc.Controller<{ PerformClick(): void }>("ClearConsole").PerformClick();
+		expect(output.Value).toBe("");
+		first.form.Stop();
+		await flushPromises();
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		expect(output.Value).not.toContain("InvalidOperationException");
+		expect(output.Value).not.toContain("Faulty.Update()");
+		expect(output.Value).not.toContain("Player.cs:line 14");
+		expect(output.Value).not.toContain("(x2)");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
