@@ -7,7 +7,9 @@ import { Component } from "../Source/Engine/Core/Component";
 import { Projectile } from "../Source/Engine/Components/Physics/Projectile";
 import { SdfSplat } from "../Source/Engine/Components/Sdf/SdfSplat";
 import { RigidBody } from "../Source/Engine/Components/Physics/PhysicsBodies";
-import { BulletHit } from "../Source/Engine/Gameplay/Scripts";
+import {
+	BulletHit,
+} from "../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import { Shapes } from "../Source/Engine/Core/Shapes";
 import { CSSdfService } from "../Source/Engine/Services/SdfService";
 import { FQuat } from "../Source/Engine/Math/Quat";

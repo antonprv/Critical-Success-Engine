@@ -5,7 +5,7 @@ import type EngineModule from "../../Engine/EngineModule";
 import { CKinematicBody, CRigidBody, CStaticBody } from "../../Engine/Components/Physics/PhysicsBodies";
 import { CMoverComponent } from "../../Engine/Components/Mover/MoverComponent";
 import {
-	CJumpOnSpace, CPlatformMover, CShooter, CTriggerZone,
+	CJumpOnSpace, CPlatformMover, CTriggerZone,
 } from "../../Engine/Gameplay/Scripts";
 import { Module, CSModuleManager } from "../../Engine/Modules/ModuleManager";
 
@@ -38,9 +38,6 @@ export default class PhysicsModule extends Module {
 			},
 			RigidBody: {
 				Type: CRigidBody, Icon: "fitness_center", Subsystem: "physics",
-			},
-			Shooter: {
-				Type: CShooter, Icon: "gps_fixed", Subsystem: "gameplay",
 			},
 			StaticBody: {
 				Type: CStaticBody, Icon: "crop_square", Subsystem: "physics",

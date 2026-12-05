@@ -127,7 +127,7 @@ describe( "First Person action names still quoted by the engine", () => {
 					"PresetQuake", "PresetQuakeStrafe", "PresetRealistic",
 				],
 				"Core/Source/Engine/Gameplay/Recipes.ts": ["Sprint"],
-				"Core/Source/Engine/Gameplay/Scripts.ts": ["Fire", "Jump"],
+				"Core/Source/Engine/Gameplay/Scripts.ts": ["Jump"],
 				"Core/Source/Engine/Services/InputService.ts": [
 					"MoveBack", "MoveForward", "MoveLeft", "MoveRight",
 				],

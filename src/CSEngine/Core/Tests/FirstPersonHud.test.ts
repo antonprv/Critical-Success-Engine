@@ -6,7 +6,7 @@ import {
 	CameraComponent,
 } from "../Source/Engine/Components/Camera/CameraComponent";
 import { Comp, Ent } from "../Source/Engine/Core/EntityManifest";
-import { Shooter } from "../Source/Engine/Gameplay/Scripts";
+import { Shooter } from "../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import { EInputEvtType } from "../Source/Workers/Common/CommonEnums";
 import { FpsHud } from "../../../Templates/FirstPerson/Source/Scripts/FpsHud";
 import { MakeEngine } from "./engine";

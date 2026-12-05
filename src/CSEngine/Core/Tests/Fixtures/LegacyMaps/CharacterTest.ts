@@ -26,9 +26,11 @@ import { MeshForShape, Meshes, Shapes } from "@cse/core/Engine/Core/Shapes";
 import {
 	HudText,
 	PlatformMover,
-	Shooter,
 	TriggerZone,
 } from "@cse/core/Engine/Gameplay/Scripts";
+import {
+	Shooter,
+} from "../../../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import {
 	DynamicBox,
 	DynamicShape,

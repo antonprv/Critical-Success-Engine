@@ -35,14 +35,16 @@ import {
 	Sprint,
 } from "../Source/Engine/Gameplay/Recipes";
 import {
-	BulletHit,
 	HudText,
 	JumpOnSpace,
 	PlatformMover,
-	Shooter,
 	Spinner,
 	TriggerZone,
 } from "../Source/Engine/Gameplay/Scripts";
+import {
+	BulletHit,
+	Shooter,
+} from "../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import {
 	DynamicBox,
 	DynamicShape,

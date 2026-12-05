@@ -18,6 +18,7 @@ import {
 } from "../Source/Engine/Data/DataAsset";
 import FirstPersonModule from "../../../Templates/FirstPerson/Source/TemplateProjectModule";
 import * as Hud from "../../../Templates/FirstPerson/Source/Scripts/FpsHud";
+import * as Gun from "../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import * as Settings from "../../../Templates/FirstPerson/Source/Scripts/ViewSettings";
 import * as View from "../../../Templates/FirstPerson/Source/Data/FirstPersonView";
 import {
@@ -62,6 +63,7 @@ const Cases = [
 		installer: CSGameInstaller,
 		components: [
 			[Hud, "FpsHud", "CFpsHud", "Fps Hud", 1],
+			[Gun, "Shooter", "CShooter", "Shooter", 1],
 			[Settings, "ViewSettings", "CViewSettings", "View Settings", 1],
 		],
 		asset: [View, "FirstPersonView", "CSFirstPersonView"],

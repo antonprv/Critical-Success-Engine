@@ -18,7 +18,7 @@ import {
 	PooledEntity,
 } from "../Source/Engine/Core/EntityPool";
 import { Meshes, Shapes } from "../Source/Engine/Core/Shapes";
-import { Shooter } from "../Source/Engine/Gameplay/Scripts";
+import { Shooter } from "../../../Templates/FirstPerson/Source/Scripts/Shooter";
 import { FVec3 } from "../Source/Engine/Math/Vec3";
 import { CBallGun, CLifetime } from "../Source/Examples/ComponentExamples";
 import {

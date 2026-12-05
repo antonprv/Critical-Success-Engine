@@ -4,7 +4,7 @@
 import { Inject } from "@cse/di";
 import { Component } from "@cse/core/Engine/Core/Component";
 import { IWorld } from "@cse/core/Engine/DI/Contracts";
-import { Shooter } from "@cse/core/Engine/Gameplay/Scripts";
+import { Shooter } from "./Shooter";
 import { IGameUi } from "@cse/ui/game";
 
 /** The HUD's UI document, by its Id in the project's UI manifest. */
