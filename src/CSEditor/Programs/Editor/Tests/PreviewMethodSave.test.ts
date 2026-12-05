@@ -73,6 +73,42 @@ const After = "export class Counter {\n\tpublic Read(): number { return 4; }\n}\
 describe("Play method save", () => {
 	afterEach(() => vi.unstubAllGlobals());
 
+	it("offers the saved C# source to the same running preview", async () => {
+		const origin = "http://127.0.0.1:1234/";
+		const previous = "public class Counter { public int Read() => 1; }";
+		const saved = "public class Counter { public int Read() => 4; }";
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => origin,
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" } }),
+		} });
+		const { form, doc, mount, unmount } = await Open();
+		try {
+			const host = doc.Controller<{
+				Properties: Record<string, unknown>;
+			}>("GameHost");
+			const code = doc.Controller<{
+				Events: { Emit(name: string, ...args: string[]): void };
+			}>("CodeHost");
+			form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			code.Events.Emit("saved", "Source/Counter.cs", saved, previous);
+			expect(host.Properties["methodRequest"]).toBeNull();
+			await form.Play();
+			await flushPromises();
+			const running = mount.querySelector("iframe[data-game-preview]");
+
+			expect(running).not.toBeNull();
+			code.Events.Emit("saved", "Source/Counter.cs", saved, previous);
+			expect(host.Properties["methodRequest"]).toMatchObject({
+				source: "Source/Counter.cs", text: saved,
+			});
+			await flushPromises();
+			expect(mount.querySelector("iframe[data-game-preview]")).toBe(running);
+		} finally {
+			unmount();
+			mount.remove();
+		}
+	});
+
 	it("keeps the active preview iframe mounted when switching to Code and back", async () => {
 		const origin = "http://127.0.0.1:1234/";
 		vi.stubGlobal("cse", { projects: {
@@ -142,7 +178,6 @@ describe("Play method save", () => {
 			await first.form.Play();
 			expect(host().Properties["url"]).toBe(origin);
 			code.Events.Emit("saved", "Source/Counter.ts");
-			code.Events.Emit("saved", "Source/Counter.cs", After, Before);
 			code.Events.Emit("saved", "Source/Counter.ts", After.replace("class Counter", "class Counter2"), Before);
 			code.Events.Emit("saved", "Source/Counter.ts", `// note\n${Before}`, Before);
 			expect(host().Properties["methodRequest"]).toBeNull();

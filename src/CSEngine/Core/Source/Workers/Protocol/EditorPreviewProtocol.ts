@@ -8,3 +8,9 @@ export const EditorManagedCompilerRequest =
 export const EditorManagedCompilerReply = "cse:editor-managed-compiler-reply";
 export const EditorManagedMethodSave = "cse-managed-method-save";
 export const EditorManagedMethodResult = "cse-managed-method-result";
+
+export interface FManagedMethodRequest {
+	id: number;
+	source: string;
+	text: string;
+}

@@ -222,6 +222,31 @@ it("posts a method body to the same preview document", async () => {
 	} finally { view.unmount(); }
 });
 
+it("routes the saved managed source and keeps managed replies paired to it", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const view = mount(GameHost, { attachTo: document.body, props: { url: origin } });
+	try {
+		const frame = view.get("iframe").element;
+		const child = frame.contentWindow!;
+		const post = vi.spyOn(child, "postMessage");
+		const request = { id: 8, source: "Source/Counter.cs", text: "class Counter {}" };
+		await view.setProps({ methodRequest: request });
+		expect(post).toHaveBeenCalledWith({ type: "cse-managed-method-save", ...request }, origin);
+		const receive = (type: string, id: number, sender: string) => {
+			window.dispatchEvent(new MessageEvent("message", {
+				data: { type, id, result: "deferred" }, source: child, origin: sender,
+			}));
+		};
+		receive("cse-editor-preview-method-result", 8, origin);
+		receive("cse-managed-method-result", 7, origin);
+		receive("cse-managed-method-result", 8, "http://127.0.0.1:4322");
+		expect(view.emitted("previewMethodBody")).toBeUndefined();
+		receive("cse-managed-method-result", 8, origin);
+		expect(view.emitted("previewMethodBody")).toEqual([[{ id: 8, result: "managed-deferred" }]]);
+		expect(view.get("iframe").element).toBe(frame);
+	} finally { view.unmount(); }
+});
+
 it("reports a method body deferred when the preview does not answer", async () => {
 	vi.useFakeTimers();
 	const view = mount(GameHost, {

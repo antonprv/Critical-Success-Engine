@@ -2,6 +2,9 @@
 <script lang="ts">
 import { defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
 import { CopyInspectorSnapshot, type FInspectorSnapshotValue } from "../../../../CSEngine/Core/Source/Workers/Protocol/InspectorSnapshot";
+import {
+	EditorManagedMethodResult, EditorManagedMethodSave, type FManagedMethodRequest,
+} from "../../../../CSEngine/Core/Source/Workers/Protocol/EditorPreviewProtocol";
 
 type FMethodPreviewRequest = {
 	id: number;
@@ -34,7 +37,7 @@ export default defineComponent({
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
 		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string } | null, default: null },
 		inspectorRequest: { type: Object as () => FInspectorPreviewRequest | null, default: null },
-		methodRequest: { type: Object as () => FMethodPreviewRequest | null, default: null },
+		methodRequest: { type: Object as () => FMethodPreviewRequest | FManagedMethodRequest | null, default: null },
 	},
 	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector", "previewDrain", "previewMethodBody"],
 	setup(props, { emit }) {
@@ -44,7 +47,7 @@ export default defineComponent({
 		let inspectorTimer: ReturnType<typeof setTimeout> | undefined;
 		let methodTimer: ReturnType<typeof setTimeout> | undefined;
 
-		function FinishMethod(id: number, result: "applied" | "deferred"): void {
+		function FinishMethod(id: number, result: "applied" | "deferred" | "managed-deferred" | "failed" | "rejected"): void {
 			clearTimeout(methodTimer);
 			methodTimer = undefined;
 			emit("previewMethodBody", { id, result });
@@ -83,10 +86,16 @@ export default defineComponent({
 				clearTimeout(poseTimer);
 				emit("previewPoses", { id: result.id, snapshot: result.snapshot });
 			}
-			if (result?.type === "cse-editor-preview-method-result"
-				&& methodTimer !== undefined && result.id === props.methodRequest?.id
-				&& (result.result === "applied" || result.result === "deferred")) {
-				FinishMethod(result.id, result.result);
+			const methodRequest = props.methodRequest;
+			if (methodRequest && methodTimer !== undefined && result?.id === methodRequest.id) {
+				const managed = "source" in methodRequest;
+				if (managed && result.type === EditorManagedMethodResult
+					&& ["applied", "deferred", "failed", "rejected"].includes(result.result)) {
+					FinishMethod(result.id, result.result === "deferred" ? "managed-deferred" : result.result);
+				} else if (!managed && result.type === "cse-editor-preview-method-result"
+					&& (result.result === "applied" || result.result === "deferred")) {
+					FinishMethod(result.id, result.result);
+				}
 			}
 			if (result?.type === "cse-editor-preview-inspector-result"
 				&& inspectorTimer !== undefined && result.id === props.inspectorRequest?.id) {
@@ -132,12 +141,18 @@ export default defineComponent({
 				request: { sceneId, sourceIndex, localEntityId, componentName, field, ...(managed ? { managed: true } : {}) },
 			}, origin);
 		}, { flush: "post" });
-		watch(() => props.methodRequest, (request) => {
+		watch([() => props.methodRequest, () => props.url], ([request], [previous]) => {
 			clearTimeout(methodTimer);
 			methodTimer = undefined;
 			const origin = Address()?.origin;
 			const target = frame.value?.contentWindow;
-			if (!request || !origin || !target) return;
+			if (!request || request === previous || !origin || !target) return;
+			if ("source" in request) {
+				const { id, source, text } = request;
+				methodTimer = setTimeout(() => FinishMethod(id, "failed"), 66000);
+				target.postMessage({ type: EditorManagedMethodSave, id, source, text }, origin);
+				return;
+			}
 			methodTimer = setTimeout(() => FinishMethod(request.id, "deferred"), 4000);
 			const { id, componentName, methodName, body } = request;
 			target.postMessage({

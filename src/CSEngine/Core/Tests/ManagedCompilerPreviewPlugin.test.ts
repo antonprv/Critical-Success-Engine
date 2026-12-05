@@ -11,6 +11,7 @@ import {
 } from "../BuildTools/ManagedCompilerPreviewPlugin";
 import { ProjectLogPlugin } from "../BuildTools/ProjectLogPlugin";
 import { CSProjectLogSessions } from "../BuildTools/ProjectLogSessions";
+import { ReloadPublishedManagedScripts } from "../BuildTools/ScriptsWasmPlugin";
 import {
 	EditorManagedCompilerReply, EditorManagedCompilerRequest,
 } from "../Source/Workers/Protocol/EditorPreviewProtocol";
@@ -41,12 +42,13 @@ it(
 			compilers.push( compiler );
 			return compiler;
 		} );
+		const preview = ManagedCompilerPreviewPlugin( registry, start );
 		const server = await createServer( {
 			configFile: false, root, logLevel: "silent",
 			optimizeDeps: { noDiscovery: true, include: [] },
 			server: { host: "127.0.0.1", port: 0 },
 			plugins: [ProjectLogPlugin( "Game", undefined, registry ),
-				ManagedCompilerPreviewPlugin( registry, start )],
+				preview],
 		} );
 		const sockets: WebSocket[] = [];
 
@@ -73,6 +75,7 @@ it(
 			const connect = async () => {
 				const socket = new WebSocket( address, "vite-hmr" );
 				const replies = new Map<number, unknown>();
+				const reloads: object[] = [];
 
 				sockets.push( socket );
 				socket.addEventListener( "message", event => {
@@ -80,6 +83,9 @@ it(
 
 					if ( message.event === EditorManagedCompilerReply ) {
 						replies.set( message.data.requestId, message.data );
+					}
+					if ( message.type === "full-reload" ) {
+						reloads.push( message );
 					}
 				} );
 				await new Promise<void>( ( resolve, reject ) => {
@@ -90,7 +96,7 @@ it(
 					);
 					socket.addEventListener( "error", reject, { once: true } );
 				} );
-				return { socket, send( requestId: number, data: object ) {
+				return { socket, reloads, send( requestId: number, data: object ) {
 					socket.send( JSON.stringify( {
 						type: "custom", event: EditorManagedCompilerRequest,
 						data: { requestId, ...data },
@@ -109,6 +115,9 @@ it(
 				() => expect( first.replies.get( 1 ) )
 					.toMatchObject( { Status: "ready" } ),
 			);
+			ReloadPublishedManagedScripts( server.ws, preview.KeepsManagedPreview );
+			await vi.waitFor( () => expect( second.reloads ).toHaveLength( 1 ) );
+			expect( first.reloads ).toHaveLength( 0 );
 
 			second.send( 2, { action: "start", token: owner, mvid: Mvid } );
 			second.send( 3, { action: "start", token: external, mvid: Mvid } );

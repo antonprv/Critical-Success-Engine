@@ -7,6 +7,7 @@ import {
 	EMessageBoxButtons, EMessageBoxResult, ParseLayout, EWinKit, type CSUiDocument, type CSButtonController, type CSLabelController, type CSMenuController, type FMenuItem, type CSSplitController, type CSStatusBarController, type CSTextBoxController, type CSWindowController,
 } from "@cse/ui";
 import type { FJsonValue } from "@cse/core/Engine/Storage/SettingsStorage";
+import type { FManagedMethodRequest } from "../../../../CSEngine/Core/Source/Workers/Protocol/EditorPreviewProtocol";
 import { WorkspaceEnabled, Workspaces } from "./EditorWorkspaces";
 export { Workspaces } from "./EditorWorkspaces";
 import { BuildCodeSurfaceProps } from "./EditorCodeSurfaceProps";
@@ -107,7 +108,7 @@ interface FPreviewMethodRequest {
 }
 
 interface IEditorWidgetProps {
-	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | FLiveInspectorRequest | FPreviewMethodRequest | null): void;
+	SetProp(key: string, value: string | number | boolean | FPreviewPauseRequest | FPreviewPoseRequest | FLiveInspectorRequest | FPreviewMethodRequest | FManagedMethodRequest | null): void;
 	readonly Properties: Record<string, unknown>;
 }
 
@@ -273,6 +274,22 @@ export class CSEditorForm extends CSProgramForm {
 			if (this.IsProbeBakeDocumentInternal(path)) this._continuousBake.Invalidate(path);
 			if (this._moduleRuleFiles.includes(path)) void this.RefreshProjectModulesInternal();
 			if (typeof text !== "string" || typeof expected !== "string") return;
+			const source = path.replaceAll("\\", "/");
+			if (/^Source\/.+\.cs$/iu.test(source)) {
+				if (this._previewRun.State !== "open" || text === expected) return;
+				const host = this.Widget<IEditorWidgetProps>("GameHost");
+				if (host.Properties["methodRequest"]) {
+					const notice = PlayDeferredNotice(this._playMethodRevision);
+					this.StatusInternal(notice.message);
+					void GetQuasarServices().Notify(notice);
+					return;
+				}
+				this._playMethodLabel = source.slice(source.lastIndexOf("/") + 1);
+				host.SetProp("methodRequest", {
+					id: ++this._methodRequestId, source, text,
+				});
+				return;
+			}
 			if (!/\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/iu.test(path)) return;
 			this.OfferSavedMethodBodyInternal(expected, text);
 		});
@@ -836,11 +853,14 @@ export class CSEditorForm extends CSProgramForm {
 		if (this._previewRun.State !== "open") return;
 		const applied = result.result === "applied";
 		if (applied) this._playMethodRevision++;
-		const notice = PlayMethodNotice({
+		const notice = result.result === "managed-deferred" ? PlayDeferredNotice(this._playMethodRevision) : PlayMethodNotice({
 			applied,
 			revision: this._playMethodRevision,
 			label: this._playMethodLabel,
 		});
+		if (result.result === "failed") {
+			notice.message = "Could not confirm C# hot reload. Stop and reopen Play.";
+		}
 		this.StatusInternal(notice.message);
 		void GetQuasarServices().Notify(notice);
 	}

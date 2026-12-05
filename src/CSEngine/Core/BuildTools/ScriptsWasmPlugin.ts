@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { existsSync } from "node:fs";
-import type { Plugin, ResolvedConfig } from "vite";
+import type { Plugin, ResolvedConfig, WebSocketClient, WebSocketServer } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type {
 	FScriptsCompileStatus,
@@ -169,6 +169,22 @@ export interface FScriptsWasmPluginOptions {
 	 * Shared with ProjectPlugin: the managed half of the authoritative catalog.
 	 */
 	ManagedCatalog?: CSManagedComponentCatalogRevision;
+	KeepsManagedPreview?: ( client: WebSocketClient ) => boolean;
+}
+
+/** Rebuilds refresh standalone documents while an embedded runtime retains state. */
+export function ReloadPublishedManagedScripts(
+	ws: WebSocketServer, keepsPreview?: ( client: WebSocketClient ) => boolean,
+): void {
+	if ( !keepsPreview ) {
+		ws.send( { type: "full-reload" } );
+		return;
+	}
+	for ( const client of ws.clients ) {
+		if ( !keepsPreview( client ) ) {
+			client.send( { type: "full-reload" } );
+		}
+	}
 }
 
 /**
@@ -448,7 +464,7 @@ export function ScriptsWasmPlugin(
 								&& !controller.signal.aborted ) {
 								state = success ? "ready" : "failed";
 								if ( success && target > 1 ) {
-									server.ws.send( { type: "full-reload" } );
+									ReloadPublishedManagedScripts( server.ws, options.KeepsManagedPreview );
 								}
 							}
 						}

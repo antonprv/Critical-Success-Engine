@@ -69,8 +69,9 @@ export function StartProjectManagedCompiler(
 export function ManagedCompilerPreviewPlugin(
 	sessions: CSProjectLogSessions,
 	start: ( mvid: string ) => FCompiler,
-): Plugin {
+): Plugin & { KeepsManagedPreview: ( client: WebSocketClient ) => boolean; } {
 	const owners = new Map<WebSocketClient, FOwner>();
+	const runningPreviews = new WeakSet<WebSocketClient>();
 	const tickets = new Map<string, WebSocketClient>();
 	const closing = new Set<Promise<void>>();
 	let unsubscribe: ( () => void ) | undefined;
@@ -160,6 +161,7 @@ export function ManagedCompilerPreviewPlugin(
 					return;
 				}
 				if ( owners.get( client ) === owner ) {
+					runningPreviews.add( client );
 					reply( { Status: "ready", ModuleVersionId: data.mvid } );
 				}
 				return;
@@ -215,6 +217,7 @@ export function ManagedCompilerPreviewPlugin(
 	return {
 		name: "cse-managed-compiler-preview",
 		apply: "serve",
+		KeepsManagedPreview: client => runningPreviews.has( client ),
 		configureServer( server ) {
 			server.ws.on( EditorManagedCompilerRequest, ( data, client ) => {
 				void handle( data, client );

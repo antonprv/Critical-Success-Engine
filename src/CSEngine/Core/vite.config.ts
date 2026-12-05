@@ -261,6 +261,11 @@ export default defineConfig( ( { mode, command } ) => {
 	const desktopLogKey = command === "serve" ? process.env["CSE_DESKTOP_LOG_KEY"] : undefined;
 	const playSessions = desktopLogKey === undefined ? undefined : new CSProjectLogSessions( desktopLogKey );
 	const managedProject = Scripts.CSharp;
+	const managedPreview = playSessions && managedProject ? ManagedCompilerPreviewPlugin(
+		playSessions, mvid => StartProjectManagedCompiler(
+			Scripts.Directory, managedProject, ManagedCatalog, mvid,
+		),
+	) : null;
 
 	return {
 		base: OutputDirectory ? "./" : "/",
@@ -307,9 +312,7 @@ export default defineConfig( ( { mode, command } ) => {
 				Scripts.File, Scripts.Directory,
 				playSessions,
 			),
-			playSessions && managedProject ? ManagedCompilerPreviewPlugin( playSessions, mvid =>
-				StartProjectManagedCompiler( Scripts.Directory, managedProject, ManagedCatalog, mvid ),
-			) : null,
+			managedPreview,
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),
@@ -334,6 +337,7 @@ export default defineConfig( ( { mode, command } ) => {
 				CSharp: Scripts.CSharp,
 				Modules: ProjectEngineModules( ProjectOptions, mode ),
 				ManagedCatalog,
+				...( managedPreview ? { KeepsManagedPreview: managedPreview.KeepsManagedPreview } : {} ),
 			} ),
 			// The UI plugin draws UI documents on the page with the toolkit's
 			// styles (its Tailwind kit too).
