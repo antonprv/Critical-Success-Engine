@@ -9,6 +9,11 @@ import type {
 	FScriptEnumField,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
+export interface FScriptExposedField {
+	Name: string;
+	ExposedName?: string;
+}
+
 export interface FScriptComponentDeclaration {
 	Name: string;
 	File: string;
@@ -16,6 +21,7 @@ export interface FScriptComponentDeclaration {
 	Text: string;
 	EnumFields?: FScriptEnumField[];
 	VectorFields?: string[];
+	ExposedFields?: FScriptExposedField[];
 	DisplayName?: string;
 	ScriptAliases?: string[];
 	bRequiresTransform?: false;
@@ -198,6 +204,80 @@ function ReadVectorFields(
 		if ( vector?.name?.text === "FVec3"
 			&& canonical( vector.getSourceFile().fileName ) === canonical( Vec3File ) ) {
 			fields.push( member.name.text );
+		}
+	}
+	return fields;
+}
+
+function ComponentNamesDecorator(
+	expression: ts.Expression, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): "Expose" | "ExposeAs" | undefined {
+	const symbol = checker.getSymbolAtLocation( expression );
+
+	if ( !symbol ) {
+		return undefined;
+	}
+	const target = symbol.flags & ts.SymbolFlags.Alias
+		? checker.getAliasedSymbol( symbol ) : symbol;
+
+	if ( ( target.name !== "Expose" && target.name !== "ExposeAs" )
+		|| !target.declarations?.some(
+			item => canonical( item.getSourceFile().fileName )
+				=== canonical( ComponentNamesFile ),
+		) ) {
+		return undefined;
+	}
+	return target.name;
+}
+
+/** First canonical instance decorator wins; local lookalikes do not count. */
+function ReadExposedFields(
+	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
+	canonical: ( file: string ) => string,
+): FScriptExposedField[] {
+	const fields: FScriptExposedField[] = [];
+
+	for ( const member of declaration.members ) {
+		if ( !ts.isPropertyDeclaration( member )
+			|| !ts.isIdentifier( member.name )
+			|| member.modifiers?.some( modifier => (
+				modifier.kind === ts.SyntaxKind.StaticKeyword
+				|| modifier.kind === ts.SyntaxKind.PrivateKeyword
+				|| modifier.kind === ts.SyntaxKind.ProtectedKeyword
+			) ) ) {
+			continue;
+		}
+		for ( const decorator of ts.getDecorators( member ) ?? [] ) {
+			let expression: ts.Expression = decorator.expression;
+
+			while ( ts.isParenthesizedExpression( expression ) ) {
+				expression = expression.expression;
+			}
+			const call = ts.isCallExpression( expression )
+				? expression : undefined;
+
+			if ( call ) {
+				expression = call.expression;
+			}
+			const kind = ComponentNamesDecorator(
+				expression, checker, canonical,
+			);
+			const argument = call?.arguments[0];
+			const exposedName = argument && ts.isStringLiteralLike( argument )
+				? argument.text.trim() : "";
+
+			if ( kind === "Expose" && !call ) {
+				fields.push( { Name: member.name.text } );
+				break;
+			}
+			if ( kind === "ExposeAs" && call?.arguments.length === 1
+				&& exposedName ) {
+				fields.push( {
+					Name: member.name.text, ExposedName: exposedName,
+				} );
+				break;
+			}
 		}
 	}
 	return fields;
@@ -537,11 +617,17 @@ export function DiscoverScriptComponents(
 			const displayName = ShowAsName( declaration, checker, Canonical );
 			const enumFields = ReadEnumFields( declaration, checker );
 			const vectorFields = ReadVectorFields( declaration, checker, Canonical );
+			const exposedFields = ReadExposedFields(
+				declaration, checker, Canonical,
+			);
 			result.Components.push( {
 				Name: name, File: file, Export: ( canonical ?? exported ).name,
 				Text: declaration.getText( source ),
 				...( enumFields.length ? { EnumFields: enumFields } : {} ),
 				...( vectorFields.length ? { VectorFields: vectorFields } : {} ),
+				...( exposedFields.length
+					? { ExposedFields: exposedFields }
+					: {} ),
 				...( displayName ? { DisplayName: displayName } : {} ),
 				...( exportedAliases.length
 					? { ScriptAliases: exportedAliases }
