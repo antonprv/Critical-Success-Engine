@@ -30,3 +30,24 @@ export function PlayMethodNotice(input: {
 		html: false,
 	};
 }
+
+/** Toast when Play keeps the last revision and waits for Stop. */
+export function PlayDeferredNotice(revision: number): {
+	message: string;
+	caption: string;
+	type: "warning";
+	timeout: number;
+	position: "bottom-right";
+	group: false;
+	html: false;
+} {
+	return {
+		message: "Deferred the edit until Stop.",
+		caption: revision > 0 ? `Play r${revision}` : "No Play revision",
+		type: "warning",
+		timeout: 3000,
+		position: "bottom-right",
+		group: false,
+		html: false,
+	};
+}

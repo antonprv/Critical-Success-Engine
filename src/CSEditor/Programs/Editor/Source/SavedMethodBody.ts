@@ -59,6 +59,83 @@ export function DescribeSavedMethodBody(
 	return found;
 }
 
+/** A Play save is one method body, a deferred structural edit, or no behavior change. */
+export type FSavedPlayChange =
+	| { kind: "method"; componentName: string; methodName: string; body: string }
+	| { kind: "deferred" }
+	| { kind: "unchanged" };
+
+/** Classifies a saved TS/JS copy. Structural edits stay deferred. */
+export function DescribeSavedPlayChange(before: string, after: string): FSavedPlayChange {
+	if (before === after) return { kind: "unchanged" };
+	const edit = DescribeSavedMethodBody(before, after);
+	if (edit) {
+		return {
+			kind: "method",
+			componentName: edit.componentName,
+			methodName: edit.methodName,
+			body: edit.body,
+		};
+	}
+	if (CommentOnlyChange(before, after)) return { kind: "unchanged" };
+	return { kind: "deferred" };
+}
+
+function CommentOnlyChange(before: string, after: string): boolean {
+	const left = VisibleSource(before);
+	if (left === null) return false;
+	const right = VisibleSource(after);
+	if (right === null) return false;
+	return left === right;
+}
+
+/** Source with comments removed. Strings stay visible. Null when a literal is open. */
+function VisibleSource(source: string): string | null {
+	let index = 0;
+	let visible = "";
+	while (index < source.length) {
+		const ch = source[index]!;
+		const next = source[index + 1];
+		if (ch === "/" && next === "/") {
+			index += 2;
+			while (index < source.length && source[index] !== "\n") index++;
+			continue;
+		}
+		if (ch === "/" && next === "*") {
+			index += 2;
+			while (index < source.length && !(source[index] === "*" && source[index + 1] === "/")) index++;
+			if (index >= source.length) return null;
+			index += 2;
+			continue;
+		}
+		if (ch === "'" || ch === "\"" || ch === "`") {
+			const quote = ch;
+			const start = index;
+			index++;
+			let closed = false;
+			while (index < source.length) {
+				if (source[index] === "\\") {
+					index += 2;
+					continue;
+				}
+				if (quote !== "`" && source[index] === "\n") return null;
+				if (source[index] === quote) {
+					index++;
+					closed = true;
+					break;
+				}
+				index++;
+			}
+			if (!closed) return null;
+			visible += source.slice(start, index);
+			continue;
+		}
+		visible += ch;
+		index++;
+	}
+	return visible.replace(/\s+/gu, "");
+}
+
 function ScanMethods(source: string): FMethodScan | null {
 	const masked = MaskSource(source);
 	if (masked === null) return null;

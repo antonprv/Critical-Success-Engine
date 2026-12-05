@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { DescribeSavedMethodBody } from "../Source/SavedMethodBody";
+import { DescribeSavedMethodBody, DescribeSavedPlayChange } from "../Source/SavedMethodBody";
 
 const Before = `export class Counter {
 	public Value = 1;
@@ -148,5 +148,55 @@ describe("saved method bodies", () => {
 		expect(DescribeSavedMethodBody(source, after)?.componentName).toBe("Second");
 		expect(DescribeSavedMethodBody("declare class Ambient;", "declare class Ambient {}")).toBeNull();
 		expect(DescribeSavedMethodBody("class {", "class { go() { return 1; } }")).toBeNull();
+	});
+});
+
+describe("saved Play changes", () => {
+	it("defers a structural edit and ignores a comment-only save", () => {
+		const after = Changed(Before, "return this.Value;", "return this.Value + 3;");
+		expect(DescribeSavedPlayChange(Before, after).kind).toBe("method");
+		expect(DescribeSavedPlayChange(Before, Before)).toEqual({ kind: "unchanged" });
+		expect(DescribeSavedPlayChange(
+			Before,
+			Changed(Before, "export class Counter", "// note\nexport class Counter"),
+		)).toEqual({ kind: "unchanged" });
+		expect(DescribeSavedPlayChange(
+			Before,
+			Changed(Before, "public Value = 1;", "public Value = 2;"),
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			`const Speed = 1;\n${Before}`,
+			`const Speed = 2;\n${Before}`,
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange("/* open", "class Counter {}")).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange("class Counter {}", "/* open")).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = \"a//b\"; }\n",
+			"class Counter { public Value = \"a//c\"; }\n",
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = \"a\\b\"; }\n",
+			"class Counter { public Value = \"a\\c\"; }\n",
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = \"a\n\"; }\n",
+			"class Counter { public Value = \"b\"; }\n",
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = `line\nstill`; }\n// one\n",
+			"class Counter { public Value = `line\nstill`; }\n// two\n",
+		)).toEqual({ kind: "unchanged" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = `no end; }\n",
+			"class Counter { public Value = `no end`; }\n",
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { public Value = 1 / 2; }\n",
+			"class Counter { public Value = 1 / 3; }\n",
+		)).toEqual({ kind: "deferred" });
+		expect(DescribeSavedPlayChange(
+			"class Counter { /* one */ public Value = 1; }\n",
+			"class Counter { /* two */ public Value = 1; }\n",
+		)).toEqual({ kind: "unchanged" });
 	});
 });

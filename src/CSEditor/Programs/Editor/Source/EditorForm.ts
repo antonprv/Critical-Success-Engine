@@ -46,8 +46,8 @@ import { IsMapPath } from "../../../Modules/SceneEdit/Source/MapSceneSource";
 import { CSEditorLivePoseScene } from "./EditorLivePoseScene";
 
 import { DefaultKeymap, Pressed, ReadKeymap, type FKeyBinding } from "./EditorKeymap";
-import { DescribeSavedMethodBody } from "./SavedMethodBody";
-import { PlayMethodNotice } from "./PlayMethodNotice";
+import { DescribeSavedPlayChange } from "./SavedMethodBody";
+import { PlayDeferredNotice, PlayMethodNotice } from "./PlayMethodNotice";
 import { CSPreferences } from "./Preferences";
 import { CSEditorLivePoseRequests, type FPreviewPoseRequest } from "./EditorLivePoseRequests";
 import { CSEditorLiveInspector, type FLiveInspectorRequest, type FLiveInspectorResult } from "./EditorLiveInspector";
@@ -812,14 +812,20 @@ export class CSEditorForm extends CSProgramForm {
 	/** Sends one saved method body to the open preview. The iframe address stays. */
 	private OfferSavedMethodBodyInternal(before: string, after: string): void {
 		if (this._previewRun.State !== "open") return;
-		const edit = DescribeSavedMethodBody(before, after);
-		if (!edit) return;
-		this._playMethodLabel = `${edit.componentName}.${edit.methodName}`;
+		const change = DescribeSavedPlayChange(before, after);
+		if (change.kind === "unchanged") return;
+		if (change.kind === "deferred") {
+			const notice = PlayDeferredNotice(this._playMethodRevision);
+			this.StatusInternal(notice.message);
+			void GetQuasarServices().Notify(notice);
+			return;
+		}
+		this._playMethodLabel = `${change.componentName}.${change.methodName}`;
 		const request: FPreviewMethodRequest = {
 			id: ++this._methodRequestId,
-			componentName: edit.componentName,
-			methodName: edit.methodName,
-			body: edit.body,
+			componentName: change.componentName,
+			methodName: change.methodName,
+			body: change.body,
 		};
 		this.Widget<IEditorWidgetProps>("GameHost").SetProp("methodRequest", request);
 	}

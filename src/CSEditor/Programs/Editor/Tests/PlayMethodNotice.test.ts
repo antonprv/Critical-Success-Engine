@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { describe, expect, it } from "vitest";
-import { PlayMethodNotice } from "../Source/PlayMethodNotice";
+import { PlayDeferredNotice, PlayMethodNotice } from "../Source/PlayMethodNotice";
 
 describe("Play method notices", () => {
 	it("names the applied revision and keeps it when the edit is deferred", () => {
@@ -33,5 +33,15 @@ describe("Play method notices", () => {
 			revision: 0,
 			label: "Counter.Read",
 		}).caption).toBe("No Play revision · Counter.Read");
+		expect(PlayDeferredNotice(0)).toEqual({
+			message: "Deferred the edit until Stop.",
+			caption: "No Play revision",
+			type: "warning",
+			timeout: 3000,
+			position: "bottom-right",
+			group: false,
+			html: false,
+		});
+		expect(PlayDeferredNotice(2).caption).toBe("Play r2");
 	});
 });

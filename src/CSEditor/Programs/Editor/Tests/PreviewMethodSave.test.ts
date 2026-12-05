@@ -86,6 +86,11 @@ describe("Play method save", () => {
 				!!options && typeof options === "object"
 				&& (options.message === "Updated the running method."
 					|| options.message === "Kept the running method."));
+		const deferredNotices = () => notify.mock.calls
+			.map((call) => call[0])
+			.filter((options): options is { message: string; caption: string; type: string } =>
+				!!options && typeof options === "object"
+				&& options.message === "Deferred the edit until Stop.");
 		const first = await Open();
 		try {
 			const host = () => first.doc.Controller<{
@@ -98,16 +103,28 @@ describe("Play method save", () => {
 			const status = () => first.doc.Controller<StatusBarController>("Status").Panels[0]!.Text;
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
 			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
+			code.Events.Emit("saved", "Source/Counter.ts", After.replace("class Counter", "class Counter2"), Before);
 			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(deferredNotices()).toEqual([]);
 
 			await first.form.Play();
 			expect(host().Properties["url"]).toBe(origin);
 			code.Events.Emit("saved", "Source/Counter.ts");
 			code.Events.Emit("saved", "Source/Counter.cs", After, Before);
 			code.Events.Emit("saved", "Source/Counter.ts", After.replace("class Counter", "class Counter2"), Before);
+			code.Events.Emit("saved", "Source/Counter.ts", `// note\n${Before}`, Before);
 			expect(host().Properties["methodRequest"]).toBeNull();
 			expect(host().Properties["url"]).toBe(origin);
 			expect(methodNotices()).toEqual([]);
+			expect(deferredNotices()).toEqual([expect.objectContaining({
+				message: "Deferred the edit until Stop.",
+				caption: "No Play revision",
+				type: "warning",
+				timeout: 3000,
+				position: "bottom-right",
+				group: false,
+				html: false,
+			})]);
 
 			code.Events.Emit("saved", "Source/Counter.ts", After, Before);
 			expect(host().Properties["url"]).toBe(origin);
@@ -158,6 +175,13 @@ describe("Play method save", () => {
 				caption: "Play r1 · Counter.Read",
 				type: "warning",
 			});
+			code.Events.Emit("saved", "Source/Counter.ts", `const Speed = 2;\n${Before}`, `const Speed = 1;\n${Before}`);
+			expect(host().Properties["methodRequest"]).toBeNull();
+			expect(host().Properties["url"]).toBe(origin);
+			expect(deferredNotices().at(-1)).toMatchObject({
+				message: "Deferred the edit until Stop.",
+				caption: "Play r1",
+			});
 
 			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
 			const switched = status();
@@ -178,7 +202,9 @@ describe("Play method save", () => {
 			});
 			first.form.Stop();
 			code.Events.Emit("saved", "Source/Counter.ts", Before, After);
+			code.Events.Emit("saved", "Source/Counter.ts", `const Speed = 2;\n${Before}`, `const Speed = 1;\n${Before}`);
 			expect(methodNotices()).toHaveLength(4);
+			expect(deferredNotices()).toHaveLength(2);
 		}
 		finally {
 			notify.mockRestore();
