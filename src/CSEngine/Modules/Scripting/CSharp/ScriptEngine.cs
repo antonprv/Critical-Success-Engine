@@ -4,6 +4,7 @@
 using CSEngine.Messaging;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace CSEngine
 {
@@ -112,14 +113,26 @@ namespace CSEngine
 			_results = results;
 		}
 
-		public void Info( string text ) => WriteInternal( EScriptLogLevel.Info, text );
+		public void Info(
+			string text,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Info, text, file, line );
 
-		public void Warning( string text ) => WriteInternal( EScriptLogLevel.Warning, text );
+		public void Warning(
+			string text,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Warning, text, file, line );
 
-		public void Error( string text ) => WriteInternal( EScriptLogLevel.Error, text );
+		public void Error(
+			string text,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Error, text, file, line );
 
-		private void WriteInternal( EScriptLogLevel level, string text ) =>
-			_results.Logs.Add( ((LogLevel)level, text) );
+		private void WriteInternal( EScriptLogLevel level, string text, string file, int line ) =>
+			_results.Logs.Add( ((LogLevel)level, CSScriptLogOrigin.Format( text, file, line )) );
 	}
 
 	/// <summary>The player's input: actions of the project's input manifest, as in TypeScript's InputService.</summary>

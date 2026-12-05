@@ -462,7 +462,7 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( 5, collector.Collected ); // its own subscription, synchronously
 			Assert.Equal( new[] { "Collected Gold" }, results.Toasts );
 			Assert.Equal( new[] { 10 }, results.DestroyedEntities );
-			Assert.Contains( results.Logs, log => log.Level == LogLevel.Info && log.Text == "collected" );
+			Assert.Contains( results.Logs, log => log.Level == LogLevel.Info && log.Text.Replace( '\\', '/' ).EndsWith( "ScriptHostTests.cs(88): collected" ) );
 
 			// and the message went to TypeScript as plain data, in the stream batch
 			DataStream typescript = new DataStream();

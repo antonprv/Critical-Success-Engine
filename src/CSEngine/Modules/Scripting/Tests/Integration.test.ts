@@ -125,8 +125,14 @@ describe.skipIf( !existsSync( Bundle ) )(
 				scripts.RunHook( EScriptHook.Update, 0.5, Phase );
 
 				// Awake saw the transform
-				expect( world.Logs )
-					.toContainEqual( [EScriptLogLevel.Info, "hi from Cart at 2"] );
+				expect(
+					world.Logs.some(
+						( [level, text] ) => (
+							level === EScriptLogLevel.Info
+							&& text.endsWith( "hi from Cart at 2" )
+						),
+					),
+				).toBe( true );
 				expect( world.Poses.get( 7 )![0] ).toBeCloseTo( 4 );
 				scripts.RunHook( EScriptHook.UIUpdate, 0.5, Phase );
 				expect( world.Hud.get( "x" ) ).toBe( "4.00" );
@@ -218,8 +224,14 @@ describe.skipIf( !existsSync( Bundle ) )(
 				scripts.Destroy( faulty, 3 );
 				scripts.Destroy( ghost, 3 );
 				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
-				expect( world.Logs )
-					.toContainEqual( [EScriptLogLevel.Warning, "Vase broke"] );
+				expect(
+					world.Logs.some(
+						( [level, text] ) => (
+							level === EScriptLogLevel.Warning
+							&& text.endsWith( "Vase broke" )
+						),
+					),
+				).toBe( true );
 				expect( scripts.Count ).toBe( 0 );
 			},
 		);
