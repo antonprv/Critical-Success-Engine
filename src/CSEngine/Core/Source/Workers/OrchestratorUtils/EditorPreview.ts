@@ -27,10 +27,11 @@ function ReleasePreviewPointer( document: Document ): Promise<void> {
 export function LinkEditorPreview(
 	game: Pick<CSGameOrchestrator, "PauseFrames" | "ResumeFrames">
 		& Partial<Pick<
-			CSGameOrchestrator, "CaptureInspectorField" | "DrainProjectLogs"
+			CSGameOrchestrator,
+			"CaptureInspectorField" | "DrainProjectLogs" | "ApplyMethodBody"
 		>> & {
-		CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
-	},
+			CaptureAuthoredPoses( expectedSceneId?: string, membershipOnly?: boolean, knownMembershipRevision?: string ): Promise<FScenePreviewSnapshot | null>;
+		},
 	page: Window = window,
 ): void {
 	const parent = page.parent;
@@ -111,6 +112,39 @@ export function LinkEditorPreview(
 					capturing = false;
 				}
 			}
+			return;
+		}
+		if ( message?.type === "cse-editor-preview-method-request" ) {
+			if ( !Number.isSafeInteger( message.id ) ) {
+				return;
+			}
+			const componentName = message.componentName;
+			const methodName = message.methodName;
+			const body = message.body;
+			const namesOk = typeof componentName === "string"
+				&& componentName.length > 0 && componentName.length <= 256
+				&& typeof methodName === "string"
+				&& methodName.length > 0 && methodName.length <= 256;
+			const bodyOk = typeof body === "string" && body.length <= 16384;
+			let result: "applied" | "deferred" = "deferred";
+
+			if ( namesOk && bodyOk ) {
+				try {
+					const value = await game.ApplyMethodBody?.(
+						componentName, methodName, body,
+					);
+
+					if ( value === "applied" ) {
+						result = "applied";
+					}
+				} catch {
+					result = "deferred";
+				}
+			}
+			parent.postMessage( {
+				type: "cse-editor-preview-method-result",
+				id: message.id, result,
+			}, origin );
 			return;
 		}
 		if ( message?.type !== "cse-editor-preview-request"

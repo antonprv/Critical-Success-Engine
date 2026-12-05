@@ -169,3 +169,99 @@ it("posts a drain request only to the preview and accepts its result", async () 
 		expect(view.emitted("previewDrain")).toEqual([[{ id: 4, ok: false }]]);
 	} finally { view.unmount(); }
 });
+
+it("posts a method body to the same preview document", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const view = mount(GameHost, {
+		attachTo: document.body, props: { url: origin },
+	});
+	try {
+		const frame = view.get("iframe").element;
+		const src = frame.getAttribute("src");
+		const child = frame.contentWindow!;
+		const post = vi.spyOn(child, "postMessage");
+		const request = {
+			id: 6, componentName: "Counter", methodName: "Read",
+			body: "return this.Value + 3;",
+		};
+		await view.setProps({ methodRequest: request });
+		expect(view.get("iframe").element).toBe(frame);
+		expect(frame.getAttribute("src")).toBe(src);
+		expect(post).toHaveBeenCalledWith({
+			type: "cse-editor-preview-method-request",
+			id: 6, componentName: "Counter", methodName: "Read",
+			body: "return this.Value + 3;",
+		}, origin);
+		const receive = (
+			data: unknown, source: Window, sender: string,
+		) => {
+			window.dispatchEvent(new MessageEvent("message", {
+				data, source, origin: sender,
+			}));
+		};
+		receive({
+			type: "cse-editor-preview-method-result",
+			id: 6, result: "applied",
+		}, window, origin);
+		receive({
+			type: "cse-editor-preview-method-result",
+			id: 5, result: "applied",
+		}, child, origin);
+		receive({
+			type: "cse-editor-preview-method-result",
+			id: 6, result: "nope",
+		}, child, origin);
+		expect(view.emitted("previewMethodBody")).toBeUndefined();
+		receive({
+			type: "cse-editor-preview-method-result",
+			id: 6, result: "applied",
+		}, child, origin);
+		expect(view.emitted("previewMethodBody")).toEqual([[{
+			id: 6, result: "applied",
+		}]]);
+	} finally { view.unmount(); }
+});
+
+it("reports a method body deferred when the preview does not answer", async () => {
+	vi.useFakeTimers();
+	const view = mount(GameHost, {
+		attachTo: document.body, props: { url: "http://127.0.0.1:4321" },
+	});
+	let unmounted = false;
+	try {
+		const child = view.get("iframe").element.contentWindow!;
+		vi.spyOn(child, "postMessage").mockImplementation(() => {});
+		await view.setProps({
+			methodRequest: {
+				id: 2, componentName: "Counter", methodName: "Read",
+				body: "return 1;",
+			},
+		});
+		expect(vi.getTimerCount()).toBe(1);
+		view.unmount();
+		unmounted = true;
+		expect(vi.getTimerCount()).toBe(0);
+
+		const again = mount(GameHost, {
+			attachTo: document.body, props: { url: "http://127.0.0.1:4321" },
+		});
+		try {
+			vi.spyOn(
+				again.get("iframe").element.contentWindow!, "postMessage",
+			).mockImplementation(() => {});
+			await again.setProps({
+				methodRequest: {
+					id: 3, componentName: "Counter", methodName: "Read",
+					body: "return 1;",
+				},
+			});
+			await vi.advanceTimersByTimeAsync(4000);
+			expect(again.emitted("previewMethodBody")).toEqual([[{
+				id: 3, result: "deferred",
+			}]]);
+		} finally { again.unmount(); }
+	} finally {
+		if (!unmounted) view.unmount();
+		vi.useRealTimers();
+	}
+});

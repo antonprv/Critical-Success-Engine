@@ -273,3 +273,142 @@ it( "answers false when the preview has no drain", async () => {
 	} );
 	expect( game.PauseFrames ).not.toHaveBeenCalled();
 } );
+
+it( "forwards one method body and keeps the last result otherwise", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const parent = { postMessage: vi.fn() };
+	const page = Object.assign( new EventTarget(), {
+		parent,
+		location: { search: "?cseEditorOrigin=" + origin },
+	} );
+	const game = {
+		PauseFrames: vi.fn(),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+		ApplyMethodBody: vi.fn().mockResolvedValue( "applied" ),
+	};
+	const send = ( data: unknown, source: object = parent ): void => {
+		const event = new MessageEvent( "message", { origin, data } );
+
+		Object.defineProperty( event, "source", { value: source } );
+		page.dispatchEvent( event );
+	};
+	const result = (
+		id: number, value: "applied" | "deferred",
+	): void => {
+		expect( parent.postMessage ).toHaveBeenCalledWith( {
+			type: "cse-editor-preview-method-result",
+			id, result: value,
+		}, origin );
+	};
+
+	LinkEditorPreview( game, page as unknown as Window );
+	parent.postMessage.mockClear();
+	send( {
+		type: "cse-editor-preview-method-request", id: 1.5,
+		componentName: "Counter", methodName: "Read", body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 4,
+		componentName: "", methodName: "Read", body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 5,
+		componentName: "Counter", methodName: "a".repeat( 257 ),
+		body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 6,
+		componentName: 1, methodName: "Read", body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 7,
+		componentName: "Counter", methodName: "Read",
+		body: "return 1;".padEnd( 16385, " " ),
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 13,
+		componentName: "a".repeat( 257 ), methodName: "Read",
+		body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 14,
+		componentName: "Counter", methodName: 1, body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 15,
+		componentName: "Counter", methodName: "", body: "return 1;",
+	} );
+	send( {
+		type: "cse-editor-preview-method-request", id: 16,
+		componentName: "Counter", methodName: "Read", body: 1,
+	} );
+	expect( game.ApplyMethodBody ).not.toHaveBeenCalled();
+	await vi.waitFor( () => result( 4, "deferred" ) );
+	result( 5, "deferred" );
+	result( 6, "deferred" );
+	result( 7, "deferred" );
+	result( 13, "deferred" );
+	result( 14, "deferred" );
+	result( 15, "deferred" );
+	result( 16, "deferred" );
+
+	send( {
+		type: "cse-editor-preview-method-request", id: 8,
+		componentName: "Counter", methodName: "Read",
+		body: "return this.Value + 3;",
+	} );
+	await vi.waitFor( () => result( 8, "applied" ) );
+	expect( game.ApplyMethodBody ).toHaveBeenCalledExactlyOnceWith(
+		"Counter", "Read", "return this.Value + 3;",
+	);
+	game.ApplyMethodBody.mockResolvedValueOnce( "deferred" );
+	send( {
+		type: "cse-editor-preview-method-request", id: 9,
+		componentName: "Counter", methodName: "Read", body: "return 1;",
+	} );
+	await vi.waitFor( () => result( 9, "deferred" ) );
+	game.ApplyMethodBody.mockResolvedValueOnce( null );
+	send( {
+		type: "cse-editor-preview-method-request", id: 10,
+		componentName: "Counter", methodName: "Read", body: "return 1;",
+	} );
+	await vi.waitFor( () => result( 10, "deferred" ) );
+	game.ApplyMethodBody.mockRejectedValueOnce( new Error( "closed" ) );
+	send( {
+		type: "cse-editor-preview-method-request", id: 11,
+		componentName: "Counter", methodName: "Read", body: "return 1;",
+	} );
+	await vi.waitFor( () => result( 11, "deferred" ) );
+
+	const bare = {
+		PauseFrames: vi.fn(),
+		ResumeFrames: vi.fn(),
+		CaptureAuthoredPoses: vi.fn(),
+	};
+	const quiet = { postMessage: vi.fn() };
+	const other = Object.assign( new EventTarget(), {
+		parent: quiet,
+		location: { search: "?cseEditorOrigin=" + origin },
+	} );
+
+	LinkEditorPreview( bare, other as unknown as Window );
+	quiet.postMessage.mockClear();
+	const event = new MessageEvent( "message", {
+		origin,
+		data: {
+			type: "cse-editor-preview-method-request", id: 12,
+			componentName: "Counter", methodName: "Read", body: "return 1;",
+		},
+	} );
+
+	Object.defineProperty( event, "source", { value: quiet } );
+	other.dispatchEvent( event );
+	await vi.waitFor( () => {
+		expect( quiet.postMessage ).toHaveBeenCalledWith( {
+			type: "cse-editor-preview-method-result",
+			id: 12, result: "deferred",
+		}, origin );
+	} );
+	expect( game.PauseFrames ).not.toHaveBeenCalled();
+} );

@@ -3,6 +3,13 @@
 import { defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
 import { CopyInspectorSnapshot, type FInspectorSnapshotValue } from "../../../../CSEngine/Core/Source/Workers/Protocol/InspectorSnapshot";
 
+type FMethodPreviewRequest = {
+	id: number;
+	componentName: string;
+	methodName: string;
+	body: string;
+};
+
 type FInspectorPreviewRequest = {
 	id: number;
 	request: {
@@ -27,13 +34,21 @@ export default defineComponent({
 		pauseRequest: { type: Object as () => { id: number; paused: boolean } | null, default: null },
 		poseRequest: { type: Object as () => { id: number; expectedSceneId?: string; membershipOnly?: true; knownMembershipRevision?: string } | null, default: null },
 		inspectorRequest: { type: Object as () => FInspectorPreviewRequest | null, default: null },
+		methodRequest: { type: Object as () => FMethodPreviewRequest | null, default: null },
 	},
-	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector", "previewDrain"],
+	emits: ["previewReady", "previewResult", "previewPoses", "previewInspector", "previewDrain", "previewMethodBody"],
 	setup(props, { emit }) {
 		const frame = ref<HTMLIFrameElement | null>(null);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let poseTimer: ReturnType<typeof setTimeout> | undefined;
 		let inspectorTimer: ReturnType<typeof setTimeout> | undefined;
+		let methodTimer: ReturnType<typeof setTimeout> | undefined;
+
+		function FinishMethod(id: number, result: "applied" | "deferred"): void {
+			clearTimeout(methodTimer);
+			methodTimer = undefined;
+			emit("previewMethodBody", { id, result });
+		}
 
 		function FinishInspector(id: number, snapshot: { value: FInspectorSnapshotValue } | null): void {
 			clearTimeout(inspectorTimer);
@@ -68,6 +83,11 @@ export default defineComponent({
 				clearTimeout(poseTimer);
 				emit("previewPoses", { id: result.id, snapshot: result.snapshot });
 			}
+			if (result?.type === "cse-editor-preview-method-result"
+				&& methodTimer !== undefined && result.id === props.methodRequest?.id
+				&& (result.result === "applied" || result.result === "deferred")) {
+				FinishMethod(result.id, result.result);
+			}
 			if (result?.type === "cse-editor-preview-inspector-result"
 				&& inspectorTimer !== undefined && result.id === props.inspectorRequest?.id) {
 				if (result.snapshot === null) FinishInspector(result.id, null);
@@ -83,6 +103,7 @@ export default defineComponent({
 			clearTimeout(timer);
 			clearTimeout(poseTimer);
 			clearTimeout(inspectorTimer);
+			clearTimeout(methodTimer);
 			window.removeEventListener("message", Receive);
 		});
 		watch(() => props.pauseRequest, (request) => {
@@ -109,6 +130,19 @@ export default defineComponent({
 			target.postMessage({
 				type: "cse-editor-preview-inspector-request", id: request.id,
 				request: { sceneId, sourceIndex, localEntityId, componentName, field, ...(managed ? { managed: true } : {}) },
+			}, origin);
+		}, { flush: "post" });
+		watch(() => props.methodRequest, (request) => {
+			clearTimeout(methodTimer);
+			methodTimer = undefined;
+			const origin = Address()?.origin;
+			const target = frame.value?.contentWindow;
+			if (!request || !origin || !target) return;
+			methodTimer = setTimeout(() => FinishMethod(request.id, "deferred"), 4000);
+			const { id, componentName, methodName, body } = request;
+			target.postMessage({
+				type: "cse-editor-preview-method-request",
+				id, componentName, methodName, body,
 			}, origin);
 		}, { flush: "post" });
 		watch(() => props.poseRequest, (request) => {

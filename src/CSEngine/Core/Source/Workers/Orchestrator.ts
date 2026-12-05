@@ -89,6 +89,15 @@ export class CSGameOrchestrator {
 		} ) );
 	}
 
+	public ApplyMethodBody(
+		componentName: string, methodName: string, body: string,
+	): Promise<"applied" | "deferred" | null> {
+		return this.RequestGameLogicSnapshot( reply => ( {
+			type: EGameLogicMsg.ApplyMethodBody,
+			reply, componentName, methodName, body,
+		} ) );
+	}
+
 	private RequestGameLogicSnapshot<T>( createRequest: ( reply: MessagePort ) => FMainToGameLogicMessage ): Promise<T | null> {
 		const { port1, port2 } = new MessageChannel();
 
