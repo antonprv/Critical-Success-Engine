@@ -95,7 +95,7 @@ export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | un
 	return line.includes("[C#]") && managed ? managed : found;
 }
 
-/** Makes a console source path absolute from the open project file. */
+/** A path inside the open project is requested relative to that project. A path outside it stays absolute. */
 export function ResolveConsoleSource(path: string, projectFile = ""): string {
 	let file = path.trim();
 	if (file.toLowerCase().startsWith("file:")) {
@@ -103,9 +103,17 @@ export function ResolveConsoleSource(path: string, projectFile = ""): string {
 	}
 	file = file.replaceAll("\\", "/");
 	const absolute = /^[A-Za-z]:\//u.test(file) || file.startsWith("/");
-	if (absolute || projectFile.length === 0) return file;
 	const project = projectFile.replaceAll("\\", "/");
 	const slash = project.lastIndexOf("/");
 	const directory = slash >= 0 ? project.slice(0, slash) : "";
-	return `${directory}/${file.replace(/^\.\//u, "")}`;
+	if (!absolute) {
+		if (directory.length === 0) return file;
+		return `${directory}/${file.replace(/^\.\//u, "")}`;
+	}
+	const prefix = directory.length > 0 ? `${directory}/` : "";
+	if (prefix.length > 0 && file.toLowerCase().startsWith(prefix.toLowerCase())) {
+		const relativePath = file.slice(prefix.length);
+		if (relativePath.length > 0 && !relativePath.split("/").some(part => part === "" || part === "." || part === "..")) return relativePath;
+	}
+	return file;
 }

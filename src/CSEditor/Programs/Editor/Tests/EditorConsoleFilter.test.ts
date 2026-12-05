@@ -69,6 +69,18 @@ it("reads a source file and line from a console row and ignores a row without on
 	expect(ResolveConsoleSource("Source/Player.ts", "C:/Games/Moon/Moon.cseproject")).toBe("C:/Games/Moon/Source/Player.ts");
 	expect(ResolveConsoleSource("file:///C:/Games/Moon/Source/Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
 	expect(ResolveConsoleSource("C:\\Games\\Moon\\Source\\Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
+	expect(ResolveConsoleSource(
+		"C:/Games/Moon/Source/Scripts/CPlayerStats.cs",
+		"C:/Games/Moon/Moon.cseproject",
+	)).toBe("Source/Scripts/CPlayerStats.cs");
+	expect(ResolveConsoleSource(
+		"C:/Repos/Critical-Success-Engine/src/CSEngine/Modules/Scripting/CSharp/ScriptHost.cs",
+		"C:/Games/Moon/Moon.cseproject",
+	)).toBe("C:/Repos/Critical-Success-Engine/src/CSEngine/Modules/Scripting/CSharp/ScriptHost.cs");
+	expect(ResolveConsoleSource(
+		"C:/Games/Moonlight/Source/Other.cs",
+		"C:/Games/Moon/Moon.cseproject",
+	)).toBe("C:/Games/Moonlight/Source/Other.cs");
 });
 
 it("keeps the C# caller when a runtime row also has a JavaScript call site", () => {

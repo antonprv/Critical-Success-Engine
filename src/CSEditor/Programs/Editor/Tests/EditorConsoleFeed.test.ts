@@ -210,7 +210,7 @@ it("opens a project source from a console double-click when the row has a file a
 		box!.selectionEnd = offset + "Player.ts".length;
 		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
 		await flushPromises();
-		await vi.waitFor(() => expect(document.querySelector("[data-code-path]")?.getAttribute("data-code-path")).toBe("C:/Games/Moon/Source/Player.ts"));
+		await vi.waitFor(() => expect(document.querySelector("[data-code-path]")?.getAttribute("data-code-path")).toBe("Source/Player.ts"));
 		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
 	} finally {
 		first.unmount();
@@ -252,7 +252,7 @@ it("opens the C# caller when the runtime row also has a JavaScript call site", a
 		await flushPromises();
 		await vi.waitFor(() => expect(
 			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
-		).toBe("C:/Games/Moon/Source/Player.cs"));
+		).toBe("Source/Player.cs"));
 		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
 	} finally {
 		first.unmount();
@@ -294,7 +294,7 @@ it("opens the C# file from a managed stack frame written as File.cs:line N", asy
 		await flushPromises();
 		await vi.waitFor(() => expect(
 			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
-		).toBe("C:/Games/Moon/Source/Player.cs"));
+		).toBe("Source/Player.cs"));
 		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
 	} finally {
 		first.unmount();
@@ -304,6 +304,7 @@ it("opens the C# file from a managed stack frame written as File.cs:line N", asy
 
 it("opens the first managed frame when a later engine frame follows it", async () => {
 	const project = "C:/Games/Moon/Source/Scripts/CPlayerStats.cs";
+	const opened = "Source/Scripts/CPlayerStats.cs";
 	const host = "C:/Repos/Critical-Success-Engine/src/CSEngine/Modules/Scripting/CSharp/ScriptHost.cs";
 	const message = "[at ScriptWorld (http://127.0.0.1:5173/Source/Engine/Runtime/GameScripts.ts:81:53)]"
 		+ " [C#] LegacyShared on \"Ball\": InvalidOperationException: broken"
@@ -342,7 +343,7 @@ it("opens the first managed frame when a later engine frame follows it", async (
 		await flushPromises();
 		await vi.waitFor(() => expect(
 			document.querySelector("[data-code-path]")?.getAttribute("data-code-path"),
-		).toBe(project));
+		).toBe(opened));
 		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("20");
 		expect(fetchText.mock.calls.some(([url]) => String(url).includes("ScriptHost.cs"))).toBe(false);
 	} finally {
