@@ -410,3 +410,51 @@ it("groups a repeated managed exception stack after Stop", async () => {
 		vi.unstubAllGlobals();
 	}
 });
+
+it("copies the grouped stack after Stop and leaves the buffer", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const error = ProjectLogConsoleLine(Record(1, "Error", "Runtime", message));
+	const visible = `${error} (x2)`;
+	const writeText = vi.fn(async () => undefined);
+	vi.stubGlobal("cse", {
+		projects: {
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [
+					Record(1, "Error", "Runtime", message),
+					Record(2, "Error", "Runtime", message),
+				],
+			}),
+		},
+	});
+	vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+	const first = await Open();
+	try {
+		const copy = first.doc.Controller<{ PerformClick(): void }>("CopyConsole");
+		const severity = first.doc.Controller<CSTextBoxController>("ConsoleSeverity");
+		const output = first.doc.Controller<CSTextBoxController>("PageConsole");
+		const status = first.doc.Controller<{ Panels: { Text: string }[] }>("Status");
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		first.form.Stop();
+		await flushPromises();
+		severity.Input("error");
+		expect(output.Value).toBe(visible);
+		copy.PerformClick();
+		await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+		expect(writeText).toHaveBeenCalledWith(visible);
+		expect(output.Value).toBe(visible);
+		expect(output.Value).not.toContain("Console copied");
+		expect(status.Panels[0]?.Text).toBe("Console copied");
+		severity.Input("");
+		expect(output.Value).toContain("InvalidOperationException: broken");
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+		expect(output.Value).toContain("(x2)");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
