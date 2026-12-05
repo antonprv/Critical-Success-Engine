@@ -240,3 +240,52 @@ it("clears the preview without a failure status when the drain is acknowledged",
 		vi.unstubAllGlobals();
 	}
 });
+
+it("keeps a managed exception stack through Play and an acknowledged Stop", async () => {
+	const message = "[C#] Mover on \"Cart\": InvalidOperationException: broken"
+		+ " at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 14";
+	const end = vi.fn(async () => {});
+	const stopServer = vi.fn();
+	vi.stubGlobal("cse", {
+		projects: {
+			...Host(end, stopServer).projects,
+			ReadProjectLogs: async () => ({
+				server: 1,
+				records: [{
+					Sequence: 1,
+					Time: "2026-12-05T00:00:00.000Z",
+					Severity: "Error",
+					Category: "Runtime",
+					Message: message,
+					Project: File,
+				}],
+			}),
+		},
+	});
+	const first = await Open();
+	try {
+		const output = first.doc.Controller<{ Value: string }>("PageConsole");
+		first.form.ShowProject("Moon", [], [], File);
+		await flushPromises();
+		await first.form.Play();
+		const host = first.doc.Controller<FGameHost>("GameHost");
+		expect(String(host.Properties["url"])).toContain("127.0.0.1:1234");
+		expect(output.Value).toContain("InvalidOperationException: broken");
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+		first.form.Stop();
+		await flushPromises();
+		host.Events.Emit("previewDrain", { id: host.Properties["drainRequest"], ok: true });
+		await flushPromises();
+		expect(end).toHaveBeenCalledOnce();
+		expect(end).toHaveBeenCalledWith(File);
+		expect(stopServer).not.toHaveBeenCalled();
+		expect(host.Properties["url"]).toBe("");
+		expect(output.Value).toContain("InvalidOperationException: broken");
+		expect(output.Value).toContain("Faulty.Update()");
+		expect(output.Value).toContain("Player.cs:line 14");
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
