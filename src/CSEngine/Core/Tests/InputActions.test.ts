@@ -566,6 +566,44 @@ describe(
 					.toEqual( [[0, 0], 0] );
 			},
 		);
+
+		it( "the move vector follows the named move actions", () => {
+			const input = new CSInputService();
+			const moves: FInputManifest = {
+				FileVersion: 1,
+				Name: "M",
+				DefaultMap: "Main",
+				ActionMaps: [{ Name: "Main", Actions: [
+					A( "MoveForward", ["KeyW", ""], "" ),
+					A( "MoveBack", ["KeyS", ""], "" ),
+					A( "MoveLeft", ["KeyA", ""], "" ),
+					A( "MoveRight", ["KeyD", ""], "" ),
+					A( "Jump", ["Space", ""], "" ),
+					A( "Sprint", ["ShiftLeft", ""], "" ),
+					A( "Noclip", ["KeyN", ""], "" ),
+					A( "Fire", ["Mouse0", ""], "" ),
+				] }],
+			};
+			input.System.Register( "M", moves );
+			input.System.UseManifest( "M" );
+			input.MoveForwardAction = "Jump";
+			input.MoveBackAction = "Sprint";
+			input.MoveLeftAction = "Noclip";
+			input.MoveRightAction = "Fire";
+			input.CapturePlayerInput = true;
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyW" } );
+			expect( input.GetMoveVector() ).toEqual( [0, 0] );
+			expect( input.Snapshot().Move ).toEqual( [0, 0] );
+			input.Handle( { kind: EInputEvtType.KeyUp, code: "KeyW" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "Space" } );
+			expect( input.GetMoveVector() ).toEqual( [0, -1] );
+			expect( input.Snapshot().Move ).toEqual( [0, -1] );
+			input.Handle( { kind: EInputEvtType.KeyUp, code: "Space" } );
+			input.Handle( { kind: EInputEvtType.KeyDown, code: "KeyD" } );
+			expect( input.GetMoveVector() ).toEqual( [0, 0] );
+			input.Handle( { kind: EInputEvtType.PointerDown, button: 0 } );
+			expect( input.GetMoveVector() ).toEqual( [1, 0] );
+		} );
 	},
 );
 

@@ -47,6 +47,15 @@ export class CSInputService {
 		return this.System.Map;
 	}
 
+	/** The actions that build the move vector. */
+	public MoveForwardAction = "MoveForward";
+
+	public MoveBackAction = "MoveBack";
+
+	public MoveLeftAction = "MoveLeft";
+
+	public MoveRightAction = "MoveRight";
+
 	private bCaptureEnabled = false;
 
 	private bFramePaused = false;
@@ -319,15 +328,23 @@ export class CSInputService {
 	 * pushing forward gives a NEGATIVE y). Length is clamped to 1.
 	 */
 	public GetMoveVector(): [number, number] {
-		const x = this.ActionValue( "MoveRight" ) - this.ActionValue(
-			"MoveLeft",
+		return this.WriteMoveVectorInternal( [0, 0] );
+	}
+
+	private WriteMoveVectorInternal(
+		into: [number, number],
+	): [number, number] {
+		const x = this.ActionValue( this.MoveRightAction ) - this.ActionValue(
+			this.MoveLeftAction,
 		);
-		const y = this.ActionValue( "MoveBack" ) - this.ActionValue(
-			"MoveForward",
+		const y = this.ActionValue( this.MoveBackAction ) - this.ActionValue(
+			this.MoveForwardAction,
 		);
 		const length = FMath.Length2( x, y );
 
-		return length > 1 ? [x / length, y / length] : [x, y];
+		into[0] = length > 1 ? x / length : x;
+		into[1] = length > 1 ? y / length : y;
+		return into;
 	}
 
 	/**
@@ -340,18 +357,10 @@ export class CSInputService {
 		// held
 		const snapshot = this._snapshot;
 		const values = snapshot.Values;
-		const x = this.ActionValue( "MoveRight" ) - this.ActionValue(
-			"MoveLeft",
-		);
-		const y = this.ActionValue( "MoveBack" ) - this.ActionValue(
-			"MoveForward",
-		);
-		const length = FMath.Length2( x, y );
 
 		snapshot.Down.length = 0;
 		snapshot.JustPressed.length = 0;
-		snapshot.Move[0] = length > 1 ? x / length : x;
-		snapshot.Move[1] = length > 1 ? y / length : y;
+		this.WriteMoveVectorInternal( snapshot.Move );
 		for ( const name in values ) {
 			delete values[name];
 		}
