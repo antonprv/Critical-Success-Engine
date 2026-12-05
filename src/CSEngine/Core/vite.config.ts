@@ -8,6 +8,7 @@ import vue from "@vitejs/plugin-vue";
 import { build, defineConfig, normalizePath } from "vite";
 
 import { ProjectLogPlugin } from "./BuildTools/ProjectLogPlugin.ts";
+import { ProjectBuildLogPlugin } from "./BuildTools/ProjectBuildLogPlugin.ts";
 import { TraceSavePlugin } from "./BuildTools/TraceSavePlugin.ts";
 import { EngineIconsPlugin } from "./BuildTools/EngineIcons.ts";
 import {
@@ -324,6 +325,7 @@ export default defineConfig( ( { mode, command } ) => {
 			// The UI plugin draws UI documents on the page with the toolkit's
 			// styles (its Tailwind kit too).
 			tailwindcss(),
+			ProjectBuildLogPlugin( Scripts.Directory, Scripts.File ),
 		],
 
 		resolve: {

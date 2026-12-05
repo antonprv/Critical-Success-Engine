@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { resolve } from "node:path";
-import { WriteProjectLog, type FProjectLogRecord } from "./ProjectLogFile.ts";
+import { WriteBuildLog } from "./BuildLog.ts";
+import type { FProjectLogRecord } from "./ProjectLogFile.ts";
 import type { FScriptsBuildResult } from "./ScriptsDevBuild.ts";
 
 const MaxOutputCharacters = 65536;
@@ -50,5 +51,5 @@ export function WriteManagedBuildLog(
 	}
 	record( errors === null ? "Info" : "Error", "ManagedBuild", errors === null
 		? message : `${ message }\n${ errors }` );
-	WriteProjectLog( directory, "Build", records );
+	WriteBuildLog( directory, records );
 }
