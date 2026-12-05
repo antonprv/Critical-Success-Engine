@@ -1145,14 +1145,16 @@ describe( "editor-owned project log", () => {
 				records: [ expect.objectContaining( {
 					Message: "Project server ready", Project: moon,
 				} ) ],
+				dropped: 0,
 			} );
 			expect( await runner.ReadProjectLogs( moon, 1 ) ).toEqual( {
-				server: first!.server, records: [],
+				server: first!.server, records: [], dropped: 0,
 			} );
 			await runner.PrepareGamePreview( sun );
 			expect( await runner.ReadProjectLogs( sun ) ).toEqual( {
 				server: expect.any( Number ),
 				records: [ expect.objectContaining( { Project: sun } ) ],
+				dropped: 0,
 			} );
 			runner.ReleaseGamePreview( moon );
 			expect( await runner.ReadProjectLogs( moon ) ).toBeNull();

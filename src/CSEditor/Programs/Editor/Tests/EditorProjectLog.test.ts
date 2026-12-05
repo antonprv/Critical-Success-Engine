@@ -72,6 +72,37 @@ it("appends the startup record once and stops when the project is cleared", asyn
 	expect(f.report).toHaveBeenCalledTimes(2);
 });
 
+it("reports a rising drop count once and resets it for a new server", async () => {
+	const f = Fixture();
+	f.observer.SetProject("Moon", f.host);
+	await Tick(0);
+	f.Set({ server: 4, records: [Startup], dropped: 0 });
+	await Tick();
+	expect(f.report.mock.calls.map(call => call[0])).toEqual([
+		"[Info] Server (Moon.cseproject): Project server ready",
+	]);
+	f.Set({ server: 4, records: [], dropped: 0 });
+	await Tick();
+	expect(f.report).toHaveBeenCalledOnce();
+	f.Set({ server: 4, records: [], dropped: 1.5 });
+	await Tick();
+	expect(f.report).toHaveBeenCalledOnce();
+	f.Set({ server: 4, records: [], dropped: 2 });
+	await Tick();
+	expect(f.report).toHaveBeenLastCalledWith("Project log dropped 2 older records.");
+	await Tick();
+	expect(f.report).toHaveBeenCalledTimes(2);
+	f.Set({ server: 4, records: [Startup], dropped: 1 });
+	await Tick();
+	expect(f.report).toHaveBeenCalledTimes(2);
+	f.Set({ server: 5, records: [Startup], dropped: 1 });
+	await Tick();
+	expect(f.report.mock.calls.map(call => call[0]).slice(-2)).toEqual([
+		"[Info] Server (Moon.cseproject): Project server ready",
+		"Project log dropped 1 older record.",
+	]);
+});
+
 it("reports one loss, then a new server's record, and ignores a stale read", async () => {
 	const f = Fixture();
 	f.Fail(new Error("closed"));

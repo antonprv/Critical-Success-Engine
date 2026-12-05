@@ -127,7 +127,10 @@ it(
 		const hidden = Reply();
 
 		handler( { method: "GET", url: "/?after=1" }, hidden );
-		expect( JSON.parse( hidden.body ) ).toEqual( { records: [] } );
+		expect( JSON.parse( hidden.body ) ).toEqual( {
+			records: [],
+			dropped: 0,
+		} );
 		( plugin.configureServer as ( server: unknown ) => void )( {
 			middlewares: { use: () => undefined },
 		} );
@@ -234,6 +237,56 @@ it( "stores a same-origin runtime batch on this project only", async () => {
 	}] );
 	expect( JSON.parse( sunReply.body ).records ).toHaveLength( 1 );
 } );
+
+it(
+	"counts records that leave the newest 256 and leaves the other "
+		+ "project at zero",
+	() => {
+		const moon = Mount( Moon );
+		const sun = Mount( Sun );
+		const refused = Reply();
+
+		moon.handler(
+			{ method: "POST", url: "/", body: Batch( 65 ) },
+			refused,
+		);
+		expect( refused.statusCode ).toBe( 400 );
+		for ( let start = 0; start < 256; start += 64 ) {
+			const posted = Reply();
+
+			moon.handler( {
+				method: "POST",
+				url: "/",
+				body: Batch( 64, start ),
+			}, posted );
+			expect( posted.statusCode ).toBe( 204 );
+		}
+		const moonReply = Reply();
+		const sunReply = Reply();
+
+		moon.handler( { method: "GET", url: "/?after=0" }, moonReply );
+		sun.handler( { method: "GET", url: "/?after=0" }, sunReply );
+		const moonBody = JSON.parse( moonReply.body ) as {
+			dropped: number;
+			records: { Message: string; }[];
+		};
+		const sunBody = JSON.parse( sunReply.body ) as {
+			dropped: number;
+			records: { Message: string; }[];
+		};
+
+		expect( moonBody.dropped ).toBe( 1 );
+		expect( moonBody.records ).toHaveLength( 256 );
+		expect( moonBody.records[0]?.Message ).toBe( "n0" );
+		expect( moonBody.records.at( -1 )?.Message ).toBe( "n255" );
+		expect( sunBody.dropped ).toBe( 0 );
+		expect( sunBody.records ).toHaveLength( 1 );
+		const again = Reply();
+
+		moon.handler( { method: "GET", url: "/?after=2" }, again );
+		expect( JSON.parse( again.body ).dropped ).toBe( 1 );
+	},
+);
 
 it( "rejects a foreign origin, a dirty record and an oversized body", () => {
 	const { handler } = Mount( Moon );

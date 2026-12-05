@@ -82,6 +82,7 @@ export function HandleProjectLog(
 	request: Pick<IncomingMessage, "method" | "url">,
 	response: TLogResponse,
 	records: readonly FProjectLogRecord[],
+	dropped: number,
 ): void {
 	if ( request.method !== "GET" ) {
 		response.statusCode = 405;
@@ -109,6 +110,7 @@ export function HandleProjectLog(
 		records: records.filter(
 			( record ) => record.Sequence > after,
 		),
+		dropped,
 	} ) );
 }
 
@@ -265,7 +267,7 @@ function DeliverProjectLog(
 	sessions: CSProjectLogSessions | undefined,
 ): void {
 	if ( request.method !== "POST" ) {
-		HandleProjectLog( request, response, records );
+		HandleProjectLog( request, response, records, cursor.dropped );
 
 		return;
 	}

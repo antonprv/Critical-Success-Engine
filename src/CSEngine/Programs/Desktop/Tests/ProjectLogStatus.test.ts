@@ -19,6 +19,21 @@ async function WithServer(listener: RequestListener, test: (url: string) => Prom
 	} finally { server.closeAllConnections(); server.close(); }
 }
 
+it("reads the cumulative drop count and rejects a counter that is not a whole number", async () => {
+	await WithServer((_request, response) => {
+		response.setHeader("Content-Type", "application/json; charset=utf-8");
+		response.end(JSON.stringify({ records: [Record], dropped: 3 }));
+	}, async url => {
+		expect(await ReadProjectLogs(url)).toEqual({ records: [Record], dropped: 3 });
+	});
+	for (const dropped of [-1, 1.5, "3"]) {
+		await WithServer((_request, response) => {
+			response.setHeader("Content-Type", "application/json");
+			response.end(JSON.stringify({ records: [Record], dropped }));
+		}, async url => { await expect(ReadProjectLogs(url)).rejects.toThrow("invalid"); });
+	}
+});
+
 it("reads records newer than the cursor from the project log endpoint", async () => {
 	const seen: string[] = [];
 	await WithServer((request, response) => {
@@ -31,8 +46,10 @@ it("reads records newer than the cursor from the project log endpoint", async ()
 			: [Record];
 		response.end(JSON.stringify({ records, ignored: true }));
 	}, async url => {
-		expect(await ReadProjectLogs(url)).toEqual([Record]);
-		expect(await ReadProjectLogs(url, 1)).toEqual([{ ...Record, Sequence: 2, Message: "Saved" }]);
+		expect(await ReadProjectLogs(url)).toEqual({ records: [Record], dropped: 0 });
+		expect(await ReadProjectLogs(url, 1)).toEqual({
+			records: [{ ...Record, Sequence: 2, Message: "Saved" }], dropped: 0,
+		});
 	});
 	expect(seen).toEqual(["/__cse/logs?after=0", "/__cse/logs?after=1"]);
 });
@@ -109,11 +126,14 @@ it("accepts an empty page and a gap in sequence numbers", async () => {
 	await WithServer((_request, response) => {
 		response.setHeader("Content-Type", "application/json");
 		response.end(JSON.stringify({ records: [{ ...Record, Sequence: 4 }, { ...Record, Sequence: 9, Severity: "Warning" }] }));
-	}, async url => expect(await ReadProjectLogs(url, 3)).toEqual([
-		{ ...Record, Sequence: 4 }, { ...Record, Sequence: 9, Severity: "Warning" },
-	]));
+	}, async url => expect(await ReadProjectLogs(url, 3)).toEqual({
+		records: [
+			{ ...Record, Sequence: 4 }, { ...Record, Sequence: 9, Severity: "Warning" },
+		],
+		dropped: 0,
+	}));
 	await WithServer((_request, response) => {
 		response.setHeader("Content-Type", "application/json");
 		response.end(JSON.stringify({ records: [] }));
-	}, async url => expect(await ReadProjectLogs(url, 4)).toEqual([]));
+	}, async url => expect(await ReadProjectLogs(url, 4)).toEqual({ records: [], dropped: 0 }));
 });

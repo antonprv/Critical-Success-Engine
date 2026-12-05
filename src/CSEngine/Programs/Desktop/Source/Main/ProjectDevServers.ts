@@ -210,7 +210,7 @@ export class CSProjectDevServers {
 
 	public async ReadProjectLogs(file: string, after = 0): Promise<FGameProjectLogSnapshot | null> {
 		const result = await this.ReadOwnedStatusInternal(file, (url) => ReadProjectLogRecords(url, after));
-		return result ? { server: result.server, records: result.status } : null;
+		return result ? { server: result.server, ...result.status } : null;
 	}
 
 	private async ReadOwnedStatusInternal<T>(

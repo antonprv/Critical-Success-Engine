@@ -13,6 +13,7 @@ export interface FEditorProjectLogRecord {
 export interface FEditorProjectLogSnapshot {
 	server: number;
 	records: readonly FEditorProjectLogRecord[];
+	dropped?: number;
 }
 
 export interface IEditorProjectLogHost {
@@ -34,6 +35,7 @@ export class CSEditorProjectLog {
 	private _timer: ReturnType<typeof setTimeout> | undefined;
 	private _server: number | null = null;
 	private _sequence = 0;
+	private _dropped = 0;
 	private _unavailable = false;
 
 	public constructor(private readonly _report: (line: string) => void) {}
@@ -44,6 +46,7 @@ export class CSEditorProjectLog {
 		this._timer = undefined;
 		this._server = null;
 		this._sequence = 0;
+		this._dropped = 0;
 		this._unavailable = false;
 		const read = host?.ReadProjectLogs;
 		if (file && read) void this.PollInternal(() => read.call(host, file), version);
@@ -82,6 +85,7 @@ export class CSEditorProjectLog {
 		if (this._server !== snapshot.server) {
 			this._server = snapshot.server;
 			this._sequence = 0;
+			this._dropped = 0;
 		}
 		this._unavailable = false;
 		for (const record of snapshot.records) {
@@ -89,5 +93,11 @@ export class CSEditorProjectLog {
 			this._sequence = record.Sequence;
 			this._report(ProjectLogConsoleLine(record));
 		}
+		const dropped = snapshot.dropped;
+		if (typeof dropped !== "number" || !Number.isSafeInteger(dropped)
+			|| dropped <= this._dropped) return;
+		this._dropped = dropped;
+		const noun = dropped === 1 ? "record" : "records";
+		this._report(`Project log dropped ${dropped} older ${noun}.`);
 	}
 }

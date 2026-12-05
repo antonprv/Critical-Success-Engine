@@ -17,9 +17,13 @@ export interface FProjectLogRecord {
 	Session?: string;
 }
 
-export interface FGameProjectLogSnapshot {
-	server: number;
+export interface FProjectLogPage {
 	records: readonly FProjectLogRecord[];
+	dropped: number;
+}
+
+export interface FGameProjectLogSnapshot extends FProjectLogPage {
+	server: number;
 }
 
 function Invalid(): never {
@@ -31,11 +35,18 @@ function RequiredText(value: unknown, max: number): string {
 	return value;
 }
 
+function Dropped(value: unknown): number {
+	if (value === undefined) return 0;
+	if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) Invalid();
+	return value;
+}
+
 /** Reads the project server's own log. `after` is the last sequence already shown. */
-export async function ReadProjectLogs(url: string, after = 0): Promise<readonly FProjectLogRecord[]> {
+export async function ReadProjectLogs(url: string, after = 0): Promise<FProjectLogPage> {
 	if (!Number.isSafeInteger(after) || after < 0) Invalid();
-	const body = await ReadProjectStatusJson(url, "/__cse/logs?after=" + after, "project log", 786432) as { records?: unknown; } | null;
+	const body = await ReadProjectStatusJson(url, "/__cse/logs?after=" + after, "project log", 786432) as { records?: unknown; dropped?: unknown; } | null;
 	if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.records) || body.records.length > 256) Invalid();
+	const dropped = Dropped(body.dropped);
 	let previous = after;
 	const records: FProjectLogRecord[] = [];
 	for (const item of body.records) {
@@ -59,5 +70,5 @@ export async function ReadProjectLogs(url: string, after = 0): Promise<readonly 
 			...(hasSession ? { Session: RequiredText(record["Session"], 36) } : {}),
 		});
 	}
-	return records;
+	return { records, dropped };
 }
