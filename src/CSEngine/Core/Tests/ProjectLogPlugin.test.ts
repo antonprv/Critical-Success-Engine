@@ -20,6 +20,7 @@ import {
 	ProjectLogRoute,
 	ProjectServerLogGenerationPath,
 	ProjectServerLogPath,
+	ReadProjectGameLogWarnings,
 	ReadProjectServerLogWarnings,
 	WriteProjectServerLog,
 } from "../BuildTools/ProjectLogPlugin";
@@ -339,42 +340,58 @@ it( "writes the startup record into the project's Saved/Logs", () => {
 	}
 } );
 
-it( "appends an accepted batch and leaves another project untouched", () => {
-	const moon = TemporaryProject();
-	const sun = TemporaryProject();
+it(
+	"keeps runtime records in a separate project game log and ordered feed",
+	() => {
+		const moon = TemporaryProject();
+		const sun = TemporaryProject();
 
-	try {
-		const mounted = Mount( Moon, moon );
+		try {
+			const mounted = Mount( Moon, moon );
 
-		Mount( Sun, sun );
-		const posted = Reply();
+			Mount( Sun, sun );
+			const startup = readFileSync(
+				ProjectServerLogPath( moon ),
+				"utf8",
+			);
+			const posted = Reply();
 
-		mounted.handler(
-			{ method: "POST", url: "/", body: Batch( 1 ) },
-			posted,
-		);
-		expect( posted.statusCode ).toBe( 204 );
-		const moonLog = readFileSync( ProjectServerLogPath( moon ), "utf8" );
-		const sunLog = readFileSync( ProjectServerLogPath( sun ), "utf8" );
+			mounted.handler(
+				{ method: "POST", url: "/", body: Batch( 1 ) },
+				posted,
+			);
+			expect( posted.statusCode ).toBe( 204 );
+			expect( readFileSync( ProjectServerLogPath( moon ), "utf8" ) )
+				.toBe( startup );
+			const moonLog = readFileSync(
+				join( moon, "Saved/Logs/Game.log" ),
+				"utf8",
+			);
+			expect( existsSync( join( sun, "Saved/Logs/Game.log" ) ) )
+				.toBe( false );
 
-		expect( moonLog ).toContain( "\"Message\":\"n0\"" );
-		expect( moonLog ).toContain( Moon.replaceAll( "\\", "\\\\" ) );
-		expect( sunLog ).not.toContain( "n0" );
-	}
-	finally {
-		rmSync( moon, { recursive: true, force: true } );
-		rmSync( sun, { recursive: true, force: true } );
-	}
-} );
+			expect( moonLog ).toContain( "\"Message\":\"n0\"" );
+			expect( moonLog ).toContain( Moon.replaceAll( "\\", "\\\\" ) );
+			expect( moonLog ).not.toContain( "Project server ready" );
+			const feed = Reply();
 
-it( "keeps the memory log when the server file cannot be replaced", () => {
+			mounted.handler( { method: "GET", url: "/?after=1" }, feed );
+			expect( JSON.parse( feed.body ).records )
+				.toEqual( [JSON.parse( moonLog )] );
+		}
+		finally {
+			rmSync( moon, { recursive: true, force: true } );
+			rmSync( sun, { recursive: true, force: true } );
+		}
+	},
+);
+
+it( "rolls back an unacknowledged post and accepts a retry", () => {
 	const directory = TemporaryProject();
 
 	try {
 		const { handler } = Mount( Moon, directory );
-		const path = ProjectServerLogPath( directory );
-
-		rmSync( path );
+		const path = join( directory, "Saved/Logs/Game.log" );
 		mkdirSync( path );
 		const posted = Reply();
 
@@ -384,23 +401,29 @@ it( "keeps the memory log when the server file cannot be replaced", () => {
 
 		handler( { method: "GET", url: "/" }, kept );
 		expect( JSON.parse( kept.body ).records ).toHaveLength( 1 );
+		rmSync( path, { recursive: true } );
+		const retry = Reply();
+
+		handler( { method: "POST", url: "/", body: Batch( 1 ) }, retry );
+		expect( retry.statusCode ).toBe( 204 );
+		expect( JSON.parse( readFileSync( path, "utf8" ) ).Sequence ).toBe( 2 );
 	}
 	finally {
 		rmSync( directory, { recursive: true, force: true } );
 	}
 } );
 
-it( "keeps older server logs and drops the generation past the bound", () => {
+it( "rotates game logs independently of the server startup snapshot", () => {
 	const directory = TemporaryProject();
 
 	try {
 		const { handler } = Mount( Moon, directory );
-		const active = ProjectServerLogPath( directory );
-		const previous = ProjectServerLogGenerationPath( directory, 1 );
-		const older = ProjectServerLogGenerationPath( directory, 2 );
-		const dropped = ProjectServerLogGenerationPath( directory, 3 );
+		const active = join( directory, "Saved/Logs/Game.log" );
+		const previous = join( directory, "Saved/Logs/Game.1.log" );
+		const older = join( directory, "Saved/Logs/Game.2.log" );
+		const dropped = join( directory, "Saved/Logs/Game.3.log" );
 		const startup = JSON.parse(
-			readFileSync( active, "utf8" ),
+			readFileSync( ProjectServerLogPath( directory ), "utf8" ),
 		) as {
 			Sequence: number;
 			Time: string;
@@ -419,19 +442,14 @@ it( "keeps older server logs and drops the generation past the bound", () => {
 			posted,
 		);
 		expect( posted.statusCode ).toBe( 204 );
-		expect( existsSync( previous ) ).toBe( true );
-		expect( readFileSync( previous, "utf8" ) )
-			.toContain( "Project server ready" );
-		expect( readFileSync( previous, "utf8" ) ).not.toContain( "n0" );
+		expect( existsSync( previous ) ).toBe( false );
 		expect( readFileSync( active, "utf8" ) ).toContain( "n0" );
 
 		handler(
 			{ method: "POST", url: "/", body: Batch( 1, 1 ) },
 			Reply(),
 		);
-		expect( readFileSync( older, "utf8" ) )
-			.toContain( "Project server ready" );
-		expect( readFileSync( older, "utf8" ) ).not.toContain( "n0" );
+		expect( existsSync( older ) ).toBe( false );
 		expect( readFileSync( previous, "utf8" ) ).toContain( "n0" );
 		expect( readFileSync( previous, "utf8" ) ).not.toContain( "n1" );
 
@@ -443,6 +461,13 @@ it( "keeps older server logs and drops the generation past the bound", () => {
 		expect( readFileSync( older, "utf8" ) ).toContain( "n0" );
 		expect( readFileSync( older, "utf8" ) ).not.toContain( "n1" );
 		expect( readFileSync( active, "utf8" ) ).toContain( "n2" );
+		const warning = Batch( 1 ).replace( "Info", "Warning" );
+
+		handler( { method: "POST", url: "/", body: warning }, Reply() );
+		expect( ReadProjectGameLogWarnings( directory, [] ) ).toHaveLength( 1 );
+		expect( ReadProjectServerLogWarnings( directory, [] ) ).toEqual( [] );
+		expect( existsSync( ProjectServerLogGenerationPath( directory, 1 ) ) )
+			.toBe( false );
 	}
 	finally {
 		rmSync( directory, { recursive: true, force: true } );

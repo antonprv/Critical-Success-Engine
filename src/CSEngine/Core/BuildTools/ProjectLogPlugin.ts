@@ -288,7 +288,10 @@ function DeliverProjectLog(
 
 		if ( status === 204 && projectDirectory !== undefined ) {
 			try {
-				WriteProjectServerLog( projectDirectory, records );
+				WriteProjectLog(
+					projectDirectory, "Game",
+					records.filter( record => record.Sequence > 1 ),
+				);
 			}
 			catch {
 				records.splice( 0, records.length, ...saved );
@@ -364,6 +367,21 @@ export function ReadProjectServerLogWarnings(
 	projectDirectory: string,
 	allowed: readonly RegExp[],
 ): string[] {
+	return ReadLogWarnings( projectDirectory, "Server", allowed );
+}
+
+export function ReadProjectGameLogWarnings(
+	projectDirectory: string,
+	allowed: readonly RegExp[],
+): string[] {
+	return ReadLogWarnings( projectDirectory, "Game", allowed );
+}
+
+function ReadLogWarnings(
+	projectDirectory: string,
+	stem: "Server" | "Game",
+	allowed: readonly RegExp[],
+): string[] {
 	const bad: string[] = [];
 
 	for (
@@ -374,9 +392,8 @@ export function ReadProjectServerLogWarnings(
 		try {
 			CollectProjectServerLogWarnings(
 				readFileSync(
-					ProjectServerLogGenerationPath(
-						projectDirectory,
-						generation,
+					ProjectLogGenerationPath(
+						projectDirectory, stem, generation,
 					),
 					"utf8",
 				),

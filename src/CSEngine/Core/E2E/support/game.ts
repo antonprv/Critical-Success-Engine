@@ -12,6 +12,7 @@ import {
 import { PNG } from "pngjs";
 import {
 	ReadProjectServerLogWarnings,
+	ReadProjectGameLogWarnings,
 } from "../../BuildTools/ProjectLogPlugin";
 import { ResolveProject } from "../../BuildTools/ProjectResolution";
 import { RegistryPath } from "../../BuildTools/Projects";
@@ -20,7 +21,7 @@ import { SimulatePointerLock } from "./pointer-lock";
 /**
  * An upload still aimed at the old shared receiver is cancelled when the page
  * closes. It is not a failure of the site. Warnings are read from the
- * project's Saved/Logs/Server.log.
+ * project's Saved/Logs/Server.log and Game.log.
  */
 const LogSinkUrl = "http://127.0.0.1:4790";
 
@@ -412,13 +413,15 @@ export const test = base.extend<{ game: Game }>( {
 			"browser console errors, warnings, page errors or failed requests",
 		).toEqual( [] );
 
-		// ...and the project server log must hold no warnings or errors either.
-		const bad = ReadProjectServerLogWarnings(
-			ProjectDirectory(),
-			( game as unknown as { _allowed: RegExp[]; } )._allowed,
-		);
+		const project = ProjectDirectory();
+		const allowed = ( game as unknown as { _allowed: RegExp[]; } )._allowed;
+		const bad = [
+			...ReadProjectServerLogWarnings( project, allowed ),
+			...ReadProjectGameLogWarnings( project, allowed ),
+		];
 
-		expect( bad, "project server log warnings or errors" ).toEqual( [] );
+		expect( bad, "project server and game log warnings or errors" )
+			.toEqual( [] );
 	},
 } );
 

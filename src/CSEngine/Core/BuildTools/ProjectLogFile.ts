@@ -27,7 +27,7 @@ export const ProjectLogBytes = 262144;
 /** Active file plus two older snapshots. */
 export const ProjectLogGenerations = 3;
 
-export type TProjectLogStem = "Server" | "Editor" | "Build";
+export type TProjectLogStem = "Server" | "Editor" | "Build" | "Game";
 
 /** Generation 0 is the active project log. Older snapshots use 1 and 2. */
 export function ProjectLogGenerationPath(
