@@ -185,7 +185,48 @@ function ShowAsName(
 			return value;
 		}
 	}
+	return LegacyQuotedName( declaration, "ShowAs" );
+}
+
+/** Exact legacy comment. Prose that mentions the name does not count. */
+function LegacyQuotedName(
+	node: ts.Node, callee: "ExposeAs" | "ShowAs",
+): string | undefined {
+	const pattern = new RegExp(
+		`^@${ callee }\\(\\s*(["'])([^"']+)\\1\\s*\\)$`,
+	);
+
+	for ( const body of LegacyCommentBodies( node ) ) {
+		const name = pattern.exec( body )?.[2]?.trim();
+
+		if ( name ) {
+			return name;
+		}
+	}
 	return undefined;
+}
+
+function LegacyCommentBodies( node: ts.Node ): string[] {
+	const source = node.getSourceFile();
+	const ranges = ts.getLeadingCommentRanges(
+		source.text, node.getFullStart(),
+	);
+
+	if ( !ranges ) {
+		return [];
+	}
+	const bodies: string[] = [];
+
+	for ( let index = ranges.length - 1; index >= 0; index-- ) {
+		const range = ranges[index]!;
+		const text = source.text.slice( range.pos, range.end );
+		const body = text.startsWith( "//" )
+			? text.slice( 2 )
+			: text.slice( 2, text.endsWith( "*/" ) ? -2 : undefined );
+
+		bodies.push( body.trim() );
+	}
+	return bodies;
 }
 
 function ReadVectorDefault(
@@ -398,6 +439,23 @@ function ReadExposedFields(
 						&& ( named === "Vector2" || named === "Vector3" ) ) {
 						hint = named;
 					}
+				}
+			}
+		}
+		if ( !exposed ) {
+			for ( const body of LegacyCommentBodies( member ) ) {
+				if ( body === "@Expose" ) {
+					exposed = { Name: member.name.text };
+					break;
+				}
+				const exposedName = /^@ExposeAs\(\s*(["'])([^"']+)\1\s*\)$/
+					.exec( body )?.[2]?.trim();
+
+				if ( exposedName ) {
+					exposed = {
+						Name: member.name.text, ExposedName: exposedName,
+					};
+					break;
 				}
 			}
 		}
