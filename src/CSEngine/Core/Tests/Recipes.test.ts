@@ -372,5 +372,26 @@ describe( "recipes (guide 08)", () => {
 			);
 			expect( mover.Profile!.MaxSpeed ).toBeCloseTo( normal );
 		} );
+
+		it( "sprint follows its Action property", () => {
+			const player = harness.runtime.Context.World
+				.FindByName( "Player" )!;
+			const mover = player.GetComponent( MoverComponent )!;
+			const sprint = player.GetComponent( Sprint )!;
+			const normal = mover.Profile!.MaxSpeed;
+
+			sprint.Action = "Jump";
+			harness.runtime.HandleInput( { kind: 0, code: "ShiftLeft" } );
+			harness.render.Receive(
+				{ type: ERenderMsg.FrameRequest, frameId: 1 },
+			);
+			expect( mover.Profile!.MaxSpeed ).toBeCloseTo( normal );
+			harness.runtime.HandleInput( { kind: 1, code: "ShiftLeft" } );
+			harness.runtime.HandleInput( { kind: 0, code: "Space" } );
+			harness.render.Receive(
+				{ type: ERenderMsg.FrameRequest, frameId: 2 },
+			);
+			expect( mover.Profile!.MaxSpeed ).toBeCloseTo( normal * 2 );
+		} );
 	} );
 } );
