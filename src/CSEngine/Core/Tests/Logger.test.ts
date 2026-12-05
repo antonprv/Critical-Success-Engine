@@ -380,6 +380,50 @@ describe( "Logger", () => {
 				expect( line ).toContain( "\n" );
 			},
 		);
+
+		it(
+			"names how many lines left the queue when drain finishes",
+			async () => {
+				const log = SilenceConsole();
+				const send = vi.fn(
+					() => Promise.resolve(
+						new Response( null, { status: 204 } ),
+					),
+				);
+
+				vi.stubGlobal( "fetch", send );
+				location.hostname = "localhost";
+				for ( let index = 0; index < 256; index += 1 ) {
+					Logger.LogInfo( `kept ${ index } end` );
+				}
+				expect( buffer() ).toHaveLength( 256 );
+				expect( await Logger.DrainProjectLog() ).toBe( true );
+				expect( log.warn ).not.toHaveBeenCalled();
+				Logger.InitializeProjectLogSession( "" );
+				for ( let index = 0; index < 258; index += 1 ) {
+					Logger.LogInfo( `item ${ index } end` );
+				}
+				expect( buffer() ).toHaveLength( 256 );
+				expect( buffer()[0] ).toMatch( /item 2 end$/u );
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( log.warn ).toHaveBeenCalledTimes( 1 );
+				expect( log.warn ).toHaveBeenCalledWith(
+					"[Logger] dropped 2 project log lines",
+				);
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( log.warn ).toHaveBeenCalledTimes( 1 );
+				Logger.InitializeProjectLogSession( "" );
+				Logger.LogInfo( "fresh" );
+				Logger.LogInfo( "extra" );
+				for ( let index = 0; index < 255; index += 1 ) {
+					Logger.LogInfo( `pad ${ index }` );
+				}
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( log.warn ).toHaveBeenLastCalledWith(
+					"[Logger] dropped 1 project log line",
+				);
+			},
+		);
 	} );
 
 	describe( "SetupAutoFlush", () => {

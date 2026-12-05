@@ -20,6 +20,8 @@ export class CSLogger {
 
 	private static _dropped = 0;
 
+	private static _dropReported = false;
+
 	private static _minimumByCategory: { [category: string]: ELogType; } = {};
 
 	// Hosts that may post to the project log (`vite dev` serves it).
@@ -44,6 +46,7 @@ export class CSLogger {
 	public static InitializeProjectLogSession( fragment: string ): void {
 		CSLogger._sealed = false;
 		CSLogger._dropped = 0;
+		CSLogger._dropReported = false;
 		CSLogger._hostSink = undefined;
 		const token = new URLSearchParams( fragment.slice( 1 ) )
 			.get( "cse-log-session" );
@@ -174,7 +177,25 @@ export class CSLogger {
 				return false;
 			}
 		}
-		return CSLogger._dropped === 0;
+		if ( CSLogger._dropped === 0 ) {
+			return true;
+		}
+		CSLogger.ReportDroppedInternal();
+
+		return false;
+	}
+
+	private static ReportDroppedInternal(): void {
+		if ( CSLogger._dropReported ) {
+			return;
+		}
+		CSLogger._dropReported = true;
+		const count = CSLogger._dropped;
+		const noun = count === 1 ? "line" : "lines";
+
+		console.warn(
+			`[Logger] dropped ${ count } project log ${ noun }`,
+		);
 	}
 
 	private static PostInternal(
