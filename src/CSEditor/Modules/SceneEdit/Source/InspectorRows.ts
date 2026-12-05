@@ -5,7 +5,7 @@ import { CopyValue, IsDictionaryKey, FieldsFromCSharp, FieldsFromTypeScript, typ
 import { DegreesFromQuaternion, FormatDegrees, IdentityRotation } from "./Orientation";
 import type { FTextEntity } from "./SceneText";
 import { HasAmbiguousComponentAddress, RenderOwnershipOf } from "./Components";
-import type { FManagedComponentMember, FManagedObjectMember, FManagedSliderBounds, FScriptEnumField } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
+import type { FManagedComponentMember, FManagedObjectMember, FManagedSliderBounds, FScriptEnumField, FScriptVectorDefault } from "../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import { CollisionRenderers, IsCollisionBody } from "./CollisionAuthoring";
 import { DefaultComponentDisplayName } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentNames";
 import { DefaultComponentPresentation, type EComponentSubsystem } from "../../../../CSEngine/Core/Source/Engine/Core/ComponentPresentation";
@@ -72,7 +72,29 @@ export interface FInspectorSource {
 	EnumFields?: readonly FScriptEnumField[];
 	VectorFields?: readonly string[];
 	Vector2Fields?: readonly string[];
+	VectorDefaults?: readonly FScriptVectorDefault[];
 	ExposedFields?: readonly { Name: string; ExposedName?: string }[];
+}
+
+/** Copies the declared finite axes and rejects any other initializer. */
+function ScriptVectorAxes(
+	axes: FScriptVectorDefault["Axes"] | undefined,
+	names: readonly string[],
+): Record<string, number> | undefined {
+	if ( !axes || Object.keys( axes ).length !== names.length ) {
+		return undefined;
+	}
+	const picked: Record<string, number> = {};
+
+	for ( const name of names ) {
+		const value = axes[name as keyof typeof axes];
+
+		if ( typeof value !== "number" || !Number.isFinite( value ) ) {
+			return undefined;
+		}
+		picked[name] = value;
+	}
+	return picked;
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
@@ -255,7 +277,12 @@ export function BuildInspectorRows(
 			const scriptVector = scriptVector2 || (language === "ts" && known?.VectorFields?.includes(field.Declared));
 			if (scriptVector || managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
 				const axes = scriptVector2 || managedType === "System.Numerics.Vector2" ? ["X", "Y"] : ["X", "Y", "Z"];
-				const source = !authored && "VectorDefault" in field ? field.VectorDefault : undefined;
+				const defaults = known?.VectorDefaults?.find(
+					entry => entry.Name === field.Declared,
+				)?.Axes;
+				const source = authored ? undefined : scriptVector
+					? ScriptVectorAxes( defaults, axes )
+					: "VectorDefault" in field ? field.VectorDefault : undefined;
 				const value = authored ? component.Props[field.Declared] : source;
 				const target = scriptVector ? liveField : "Kind" in field && field.Kind === "field"
 					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }

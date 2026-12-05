@@ -25,9 +25,12 @@ it( "identifies canonical engine vectors in TypeScript and JavaScript", () => {
 				public Offset: EngineVector = new EngineVector();
 				public Inferred = new EngineVector();
 				public Lookalike = new FVec3();
-				public Planar: EngineVector2 = new EngineVector2();
+				public Planar: EngineVector2 = new EngineVector2( -4, +2 );
 				public InferredPlanar = new EngineVector2();
 				public PlanarLookalike = new FVec2();
+				public Computed = new EngineVector2( 1 + 2, 4 );
+				public Factory: EngineVector2 =
+					new ( class extends EngineVector2 {} )();
 				private HiddenPlanar = new EngineVector2();
 				private Hidden = new EngineVector();
 				public static Static = new EngineVector();
@@ -35,8 +38,8 @@ it( "identifies canonical engine vectors in TypeScript and JavaScript", () => {
 		` );
 		writeFileSync( js, imports + `
 			export class CJavaScript extends CComponent {
-				Direction = new EngineVector();
-				Planar = new EngineVector2();
+				Direction = new EngineVector( 3, -7 );
+				Planar = new EngineVector2( 9 );
 			}
 		` );
 		const result = DiscoverScriptComponents( [ts, js] );
@@ -47,9 +50,23 @@ it( "identifies canonical engine vectors in TypeScript and JavaScript", () => {
 		expect( result.Components.find( entry => entry.Name === "CJavaScript" ) )
 			.toHaveProperty( "VectorFields", ["Direction"] );
 		expect( result.Components.find( entry => entry.Name === "CTyped" ) )
-			.toHaveProperty( "Vector2Fields", ["Planar", "InferredPlanar"] );
+			.toHaveProperty( "Vector2Fields", [
+				"Planar", "InferredPlanar", "Computed", "Factory",
+			] );
 		expect( result.Components.find( entry => entry.Name === "CJavaScript" ) )
 			.toHaveProperty( "Vector2Fields", ["Planar"] );
+		expect( result.Components.find( entry => entry.Name === "CTyped" ) )
+			.toHaveProperty( "VectorDefaults", [
+				{ Name: "Offset", Axes: { X: 0, Y: 0, Z: 0 } },
+				{ Name: "Inferred", Axes: { X: 0, Y: 0, Z: 0 } },
+				{ Name: "Planar", Axes: { X: -4, Y: 2 } },
+				{ Name: "InferredPlanar", Axes: { X: 0, Y: 0 } },
+			] );
+		expect( result.Components.find( entry => entry.Name === "CJavaScript" ) )
+			.toHaveProperty( "VectorDefaults", [
+				{ Name: "Direction", Axes: { X: 3, Y: -7, Z: 0 } },
+				{ Name: "Planar", Axes: { X: 9, Y: 0 } },
+			] );
 	} finally {
 		rmSync( root, { recursive: true, force: true } );
 	}

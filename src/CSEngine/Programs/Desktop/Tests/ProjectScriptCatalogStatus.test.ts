@@ -38,6 +38,39 @@ it("preserves canonical vector field names through the Desktop catalog reader", 
 	}
 });
 
+it("preserves explicit vector initializer defaults for known axes", async () => {
+	const defaults = [
+		{ Name: "Offset", Axes: { Z: 0, Y: -2, X: 1 } },
+		{ Name: "Planar", Axes: { X: 9, Y: 0 } },
+	];
+	const entry = {
+		...Entry, VectorFields: ["Offset"], Vector2Fields: ["Planar"], VectorDefaults: defaults,
+	};
+	const status = { ...Ready, entries: [entry] };
+	expect(await Read(status)).toEqual({
+		status: { ...status, entries: [{ ...entry, VectorDefaults: [
+			{ Name: "Offset", Axes: { X: 1, Y: -2, Z: 0 } },
+			{ Name: "Planar", Axes: { X: 9, Y: 0 } },
+		] }] },
+		managed: ManagedAbsent,
+	});
+});
+
+it.each([
+	[{ Name: "Missing", Axes: { X: 1, Y: 2 } }],
+	[{ Name: "Planar", Axes: { X: 1, Y: 2 } }, { Name: "Planar", Axes: { X: 0, Y: 0 } }],
+	[{ Name: "Planar", Axes: { X: 1, Y: 2, Z: 0 } }],
+	[{ Name: "Offset", Axes: { X: 1, Y: 2 } }],
+	[{ Name: "Planar", Axes: { X: Number.POSITIVE_INFINITY, Y: 0 } }],
+	[{ Name: "Planar", Axes: { X: "1", Y: 0 } }],
+	[{ Name: "Planar", Axes: { X: 1, Y: 0 }, Extra: true }],
+	[{ Name: "Offset", Axes: { X: 1, Y: 2, Z: 0, W: 1 } }],
+])("rejects unsafe vector initializer defaults %j", async (...defaults) => {
+	await expect(Read({ ...Ready, entries: [{
+		...Entry, VectorFields: ["Offset"], Vector2Fields: ["Planar"], VectorDefaults: defaults,
+	}] })).rejects.toThrow("invalid");
+});
+
 const ManagedEntry = {
 	Name: "BallWatcher",
 	FullName: "Game.Scripts.BallWatcher",

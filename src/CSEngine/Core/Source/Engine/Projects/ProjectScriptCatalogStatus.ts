@@ -16,6 +16,11 @@ export interface FScriptExposedField {
 	ExposedName?: string;
 }
 
+export interface FScriptVectorDefault {
+	Name: string;
+	Axes: { X: number; Y: number; Z?: number; };
+}
+
 export interface FScriptCatalogEntry {
 	Name: string;
 	File: string;
@@ -31,6 +36,7 @@ export interface FScriptCatalogEntry {
 	EnumFields?: readonly FScriptEnumField[];
 	VectorFields?: readonly string[];
 	Vector2Fields?: readonly string[];
+	VectorDefaults?: readonly FScriptVectorDefault[];
 	ExposedFields?: readonly FScriptExposedField[];
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }

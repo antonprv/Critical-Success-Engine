@@ -35,6 +35,7 @@ export function ProjectScriptTypeBodies(
 			...(entry.EnumFields ? { EnumFields: entry.EnumFields } : {}),
 			...(entry.VectorFields ? { VectorFields: entry.VectorFields } : {}),
 			...(entry.Vector2Fields ? { Vector2Fields: entry.Vector2Fields } : {}),
+			...(entry.VectorDefaults ? { VectorDefaults: entry.VectorDefaults } : {}),
 			...(entry.ExposedFields ? { ExposedFields: entry.ExposedFields } : {}),
 			...(entry.RenderOwnership ? { RenderOwnership: entry.RenderOwnership } : {}),
 		};

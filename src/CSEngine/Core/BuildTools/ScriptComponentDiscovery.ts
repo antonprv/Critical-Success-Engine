@@ -8,6 +8,7 @@ import ts from "typescript";
 import type {
 	FScriptEnumField,
 	FScriptExposedField,
+	FScriptVectorDefault,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
 export type { FScriptExposedField };
@@ -20,6 +21,7 @@ export interface FScriptComponentDeclaration {
 	EnumFields?: FScriptEnumField[];
 	VectorFields?: string[];
 	Vector2Fields?: string[];
+	VectorDefaults?: FScriptVectorDefault[];
 	ExposedFields?: FScriptExposedField[];
 	DisplayName?: string;
 	ScriptAliases?: string[];
@@ -186,12 +188,56 @@ function ShowAsName(
 	return undefined;
 }
 
+function ReadVectorDefault(
+	initializer: ts.Expression | undefined, vector: ts.ClassDeclaration,
+	dimensions: 2 | 3, checker: ts.TypeChecker,
+): FScriptVectorDefault["Axes"] | undefined {
+	if ( !initializer || !ts.isNewExpression( initializer ) || !vector.name ) {
+		return undefined;
+	}
+	const symbol = checker.getSymbolAtLocation( initializer.expression );
+	const target = symbol && symbol.flags & ts.SymbolFlags.Alias
+		? checker.getAliasedSymbol( symbol ) : symbol;
+	const args = initializer.arguments ?? [];
+
+	if ( !target || target !== checker.getSymbolAtLocation( vector.name )
+		|| args.length > dimensions ) {
+		return undefined;
+	}
+	const values = args.map( argument => {
+		if ( ts.isNumericLiteral( argument ) ) {
+			return Number( argument.text );
+		}
+		if ( ts.isPrefixUnaryExpression( argument )
+			&& ts.isNumericLiteral( argument.operand ) ) {
+			if ( argument.operator === ts.SyntaxKind.MinusToken ) {
+				return -Number( argument.operand.text );
+			}
+			if ( argument.operator === ts.SyntaxKind.PlusToken ) {
+				return Number( argument.operand.text );
+			}
+		}
+		return NaN;
+	} );
+
+	if ( !values.every( Number.isFinite ) ) {
+		return undefined;
+	}
+	const [X = 0, Y = 0, Z = 0] = values;
+
+	return dimensions === 2 ? { X, Y } : { X, Y, Z };
+}
+
 function ReadVectorFields(
 	declaration: ts.ClassDeclaration, checker: ts.TypeChecker,
 	canonical: ( file: string ) => string,
-): { VectorFields?: string[]; Vector2Fields?: string[]; } {
+): Pick<
+	FScriptComponentDeclaration,
+	"VectorFields" | "Vector2Fields" | "VectorDefaults"
+> {
 	const planar: string[] = [];
 	const spatial: string[] = [];
+	const defaults: FScriptVectorDefault[] = [];
 	const vec2File = canonical( Vec2File );
 	const vec3File = canonical( Vec3File );
 
@@ -204,15 +250,31 @@ function ReadVectorFields(
 		}
 		const vector = ClassDeclaration( checker.getTypeAtLocation( member ) );
 
-		if ( vector?.name?.text === "FVec2" && canonical( vector.getSourceFile().fileName ) === vec2File ) {
-			planar.push( member.name.text );
-		} else if ( vector?.name?.text === "FVec3" && canonical( vector.getSourceFile().fileName ) === vec3File ) {
-			spatial.push( member.name.text );
+		if ( !vector?.name ) {
+			continue;
+		}
+		const file = canonical( vector.getSourceFile().fileName );
+		const dimensions = vector.name.text === "FVec2" && file === vec2File ? 2
+			: vector.name.text === "FVec3" && file === vec3File ? 3 : undefined;
+
+		if ( !dimensions ) {
+			continue;
+		}
+		const name = member.name.text;
+		const axes = ReadVectorDefault(
+			member.initializer, vector, dimensions, checker,
+		);
+		const fields = dimensions === 2 ? planar : spatial;
+
+		fields.push( name );
+		if ( axes ) {
+			defaults.push( { Name: name, Axes: axes } );
 		}
 	}
 	return {
 		...( spatial.length ? { VectorFields: spatial } : {} ),
 		...( planar.length ? { Vector2Fields: planar } : {} ),
+		...( defaults.length ? { VectorDefaults: defaults } : {} ),
 	};
 }
 

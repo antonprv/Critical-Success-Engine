@@ -22,6 +22,28 @@ it("maps last-good declarations to selectable project types without source reads
 	})]);
 });
 
+it("copies explicit script vector defaults into editor type metadata", () => {
+	const entry: FScriptCatalogEntry = {
+		Name: "CProbe", File: "C:/Moon/Source/Probe.ts",
+		Export: "CProbe", Module: "Game",
+		Text: "export class CProbe extends CComponent {}",
+		VectorFields: ["Offset"],
+		Vector2Fields: ["Planar"],
+		VectorDefaults: [
+			{ Name: "Offset", Axes: { X: 1, Y: 2, Z: 3 } },
+			{ Name: "Planar", Axes: { X: -4, Y: 2 } },
+		],
+	};
+
+	expect(ProjectScriptTypeBodies([entry])).toEqual([
+		expect.objectContaining({
+			VectorFields: entry.VectorFields,
+			Vector2Fields: entry.Vector2Fields,
+			VectorDefaults: entry.VectorDefaults,
+		}),
+	]);
+});
+
 it("copies canonical exposed field names into editor type metadata", () => {
 	const entry: FScriptCatalogEntry = {
 		Name: "CProbe", File: "C:/Moon/Source/Probe.ts",

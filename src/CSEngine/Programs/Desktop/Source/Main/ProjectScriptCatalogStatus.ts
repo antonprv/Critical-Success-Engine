@@ -13,6 +13,7 @@ import type {
 	FScriptCatalogSnapshot,
 	FScriptEnumField,
 	FScriptExposedField,
+	FScriptVectorDefault,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import {
 	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
@@ -96,6 +97,30 @@ function ReadVectorFields(value: unknown): string[] {
 	return [...value] as string[];
 }
 
+function ReadVectorDefaults(
+	value: unknown, planar: readonly string[], spatial: readonly string[],
+): FScriptVectorDefault[] {
+	if (!Array.isArray(value) || value.length > planar.length + spatial.length) return Invalid();
+	const planarNames = new Set(planar);
+	const spatialNames = new Set(spatial);
+	const names = new Set<string>();
+	return value.map(field => {
+		if (!Record(field) || !FieldName(field.Name)
+			|| names.has(field.Name) || !Record(field.Axes)
+			|| Object.keys(field).some(key => key !== "Name" && key !== "Axes")) return Invalid();
+		const { Name, Axes } = field;
+		const isSpatial = spatialNames.has(Name);
+		if (isSpatial === planarNames.has(Name)
+			|| Object.keys(Axes).length !== (isSpatial ? 3 : 2)
+			|| typeof Axes.X !== "number" || !Number.isFinite(Axes.X)
+			|| typeof Axes.Y !== "number" || !Number.isFinite(Axes.Y)) return Invalid();
+		const z = Axes.Z;
+		if (isSpatial && (typeof z !== "number" || !Number.isFinite(z))) return Invalid();
+		names.add(Name);
+		return { Name, Axes: { X: Axes.X, Y: Axes.Y, ...(isSpatial ? { Z: z as number } : {}) } };
+	});
+}
+
 function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 	if (!Record(value)) return Invalid();
 	const status = value as unknown as FScriptCatalogSnapshot;
@@ -127,6 +152,8 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 				&& (entry.bAuthoredCollisionBody !== true || entry.bOwnsPhysicsBody !== true)
 			|| entry.RenderOwnership !== undefined && entry.RenderOwnership !== "Mesh Renderer" && entry.RenderOwnership !== "Material") return Invalid();
 		names.add(entry.Name);
+		const planar = entry.Vector2Fields === undefined ? undefined : ReadVectorFields(entry.Vector2Fields);
+		const spatial = entry.VectorFields === undefined ? undefined : ReadVectorFields(entry.VectorFields);
 		entries.push({
 			Name: entry.Name, File: entry.File, Export: entry.Export, Module: entry.Module, Text: entry.Text,
 			...(entry.Path !== undefined ? { Path: entry.Path } : {}),
@@ -136,8 +163,13 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.bOwnsPhysicsBody === true ? { bOwnsPhysicsBody: true as const } : {}),
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.EnumFields !== undefined ? { EnumFields: ReadEnumFields(entry.EnumFields) } : {}),
-			...(entry.VectorFields !== undefined ? { VectorFields: ReadVectorFields(entry.VectorFields) } : {}),
-			...(entry.Vector2Fields !== undefined ? { Vector2Fields: ReadVectorFields(entry.Vector2Fields) } : {}),
+			...(spatial ? { VectorFields: spatial } : {}),
+			...(planar ? { Vector2Fields: planar } : {}),
+			...(entry.VectorDefaults === undefined ? {} : {
+				VectorDefaults: ReadVectorDefaults(
+					entry.VectorDefaults, planar ?? [], spatial ?? [],
+				),
+			}),
 			...(entry.ExposedFields !== undefined ? { ExposedFields: ReadExposedFields(entry.ExposedFields) } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});

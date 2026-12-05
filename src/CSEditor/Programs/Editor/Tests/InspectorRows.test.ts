@@ -403,7 +403,7 @@ it.each(["public ", ""])("edits canonical script vector axes with access prefix 
 	const scene = ReadMapSceneSource(JSON.stringify({
 		version: 1, id: "vector", name: "Vector", description: "",
 		entities: [{ localEntityId: "probe", name: "Probe", components: [
-			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 }, Planar: { X: 4, Y: 5 } } },
+			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 } } },
 		] }],
 	}));
 	if ("Error" in scene) throw new Error(scene.Error);
@@ -413,6 +413,10 @@ it.each(["public ", ""])("edits canonical script vector axes with access prefix 
 		Text: `class CProbe {\n// @Expose\n${access}Offset = new FVec3();\n// @Expose\n${access}Planar = new FVec2();\n}`,
 		VectorFields: ["Offset"],
 		Vector2Fields: ["Planar"],
+		VectorDefaults: [
+			{ Name: "Offset", Axes: { X: 99, Y: 99, Z: 99 } },
+			{ Name: "Planar", Axes: { X: 4, Y: 5 } },
+		],
 	}]));
 	expect(session.Rows().find(row => row.Declared === "CProbe.Offset/Z"))
 		.toMatchObject({ Kind: "number", Name: "Offset Z", Text: "3" });
@@ -423,9 +427,52 @@ it.each(["public ", ""])("edits canonical script vector axes with access prefix 
 	expect(scene.Entities[0]!.Components[0]!.Props.Offset).toEqual({ X: 1, Y: 2, Z: 3 });
 	expect(session.Rows().filter(row => row.Declared.startsWith("CProbe.Planar/")).map(row => row.Name))
 		.toEqual(["Planar X", "Planar Y"]);
+	expect(session.Rows().find(row => row.Declared === "CProbe.Planar/Y")).toMatchObject({ Text: "5", Editable: true });
+	expect(scene.Entities[0]!.Components[0]!.Props).not.toHaveProperty("Planar");
 	expect(session.Edit("CProbe.Planar/Y", "1e309")).toContain("finite");
 	expect(session.Edit("CProbe.Planar/Y", "1e100")).toContain("set");
 	expect(scene.Entities[0]!.Components[0]!.Props.Planar).toEqual({ X: 4, Y: 1e100 });
+	expect(session.Undo()).toContain("undone");
+	expect(scene.Entities[0]!.Components[0]!.Props).not.toHaveProperty("Planar");
+	expect(session.Redo()).toContain("redone");
+	expect(scene.Entities[0]!.Components[0]!.Props.Planar).toEqual({ X: 4, Y: 1e100 });
+	const saved = PatchMapSceneSource(JSON.stringify({
+		version: 1, id: "vector", name: "Vector", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: { Offset: { X: 1, Y: 2, Z: 3 } } },
+		] }],
+	}), session.Scene.Entities);
+	if (!("Text" in saved)) throw new Error(saved.Error);
+	const reopened = ReadMapSceneSource(saved.Text);
+	if ("Error" in reopened) throw new Error(reopened.Error);
+	expect(reopened.Entities[0]!.Components[0]!.Props).toEqual({
+		Offset: { X: 1, Y: 2, Z: 3 },
+		Planar: { X: 4, Y: 1e100 },
+	});
+});
+
+it.each([
+	{ X: Number.POSITIVE_INFINITY, Y: 5 },
+	{ X: 4, Y: 5, Z: 9 },
+])("leaves an absent script vector unchanged when its initializer is unsafe %j", (axes) => {
+	const scene = ReadMapSceneSource(JSON.stringify({
+		version: 1, id: "vector", name: "Vector", description: "",
+		entities: [{ localEntityId: "probe", name: "Probe", components: [
+			{ type: "CProbe", props: {} },
+		] }],
+	}));
+	if ("Error" in scene) throw new Error(scene.Error);
+	const session = new CSSceneEditorSession(scene);
+	session.SetTypes(ProjectScriptTypeBodies([{
+		Name: "CProbe", File: "Probe.ts", Export: "CProbe", Module: "Game",
+		Text: "class CProbe {\n// @Expose\npublic Planar = new FVec2();\n}",
+		Vector2Fields: ["Planar"],
+		VectorDefaults: [{ Name: "Planar", Axes: axes }],
+	}]));
+	expect(session.Rows().find(row => row.Declared === "CProbe.Planar/Y"))
+		.toMatchObject({ Text: "", Editable: false });
+	expect(session.Edit("CProbe.Planar/Y", "1")).toContain("cannot be edited");
+	expect(scene.Entities[0]!.Components[0]!.Props).not.toHaveProperty("Planar");
 });
 
 it("reorders a list without changing scalar types and saves the authored order", () => {
