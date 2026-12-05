@@ -19,6 +19,7 @@ export interface FProjectLogRecord {
 	Category: string;
 	Message: string;
 	Project: string;
+	Session?: string;
 }
 
 /** One JSON line per record, and never more than this many bytes. */
@@ -50,6 +51,7 @@ function ProjectLogLine( record: FProjectLogRecord ): string {
 		Category: record.Category,
 		Message: record.Message,
 		Project: record.Project,
+		Session: record.Session,
 	} );
 }
 

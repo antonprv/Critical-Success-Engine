@@ -296,7 +296,11 @@ export default defineConfig( ( { mode, command } ) => {
 			} ),
 			// One startup record for this descriptor. The shared 4790
 			// receiver is not started.
-			ProjectLogPlugin( Scripts.File, Scripts.Directory ),
+			ProjectLogPlugin(
+				Scripts.File, Scripts.Directory,
+				command === "serve"
+					? process.env["CSE_DESKTOP_LOG_KEY"] : undefined,
+			),
 			// the developer console's traces: into the project's
 			// Saved/Profiling
 			TraceSavePlugin( Scripts.Directory ),

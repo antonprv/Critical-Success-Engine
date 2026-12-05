@@ -10,6 +10,9 @@ import {
 	WriteProjectLog,
 	type FProjectLogRecord,
 } from "./ProjectLogFile.ts";
+import {
+	CSProjectLogSessions, ProjectLogSessionHeader, ProjectLogSessionsRoute,
+} from "./ProjectLogSessions.ts";
 
 export {
 	FormatProjectLog as FormatProjectServerLog,
@@ -151,6 +154,7 @@ function AppendProjectLogBatch(
 	projectFile: string,
 	body: string,
 	cursor: FLogCursor,
+	session: string | undefined,
 ): number {
 	let parsed: unknown;
 
@@ -196,6 +200,7 @@ function AppendProjectLogBatch(
 			Category: record["Category"],
 			Message: record["Message"],
 			Project: projectFile,
+			...( session === undefined ? {} : { Session: session } ),
 		} );
 	}
 	for ( const record of accepted ) {
@@ -257,19 +262,29 @@ function DeliverProjectLog(
 	projectFile: string,
 	cursor: FLogCursor,
 	projectDirectory: string | undefined,
+	sessions: CSProjectLogSessions | undefined,
 ): void {
 	if ( request.method !== "POST" ) {
 		HandleProjectLog( request, response, records );
 
 		return;
 	}
-	if ( ForeignOrigin( request ) ) {
+	const token = Header( request, ProjectLogSessionHeader );
+	const session = sessions ? sessions.Session( token ) : undefined;
+
+	if ( ForeignOrigin( request ) || session === null
+		|| ( !sessions && token !== undefined ) ) {
 		response.statusCode = 403;
 		response.end();
 
 		return;
 	}
 	ReadLimited( request, ( text, overflow ) => {
+		if ( sessions && sessions.Session( token ) !== session ) {
+			response.statusCode = 403;
+			response.end();
+			return;
+		}
 		if ( overflow ) {
 			response.statusCode = 413;
 			response.end();
@@ -284,6 +299,7 @@ function DeliverProjectLog(
 			projectFile,
 			text,
 			cursor,
+			session,
 		);
 
 		if ( status === 204 && projectDirectory !== undefined ) {
@@ -413,7 +429,10 @@ function ReadLogWarnings(
 export function ProjectLogPlugin(
 	projectFile: string,
 	projectDirectory?: string,
+	desktopKey?: string,
 ): Plugin {
+	const sessions = desktopKey === undefined ? undefined
+		: new CSProjectLogSessions( desktopKey );
 	const records: FProjectLogRecord[] = [];
 	const cursor: FLogCursor = { sequence: 1, dropped: 0 };
 	let started = false;
@@ -436,6 +455,10 @@ export function ProjectLogPlugin(
 				WriteProjectServerLog( projectDirectory, records );
 			}
 		}
+		if ( sessions ) {
+			server.middlewares.use( ProjectLogSessionsRoute,
+				( request, response ) => sessions.Handle( request, response ) );
+		}
 		server.middlewares.use(
 			ProjectLogRoute,
 			( request, response ) => {
@@ -446,6 +469,7 @@ export function ProjectLogPlugin(
 					projectFile,
 					cursor,
 					projectDirectory,
+					sessions,
 				);
 			},
 		);
