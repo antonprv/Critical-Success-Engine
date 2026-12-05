@@ -148,3 +148,24 @@ it("accepts one bounded Inspector response for the current request and preview",
 		expect(view.emitted("previewInspector")).toEqual([[{ id: 2, snapshot: { value: { levels: [0, { enabled: false }] } } }]]);
 	} finally { view.unmount(); }
 });
+
+it("posts a drain request only to the preview and accepts its result", async () => {
+	const origin = "http://127.0.0.1:4321";
+	const view = mount(GameHost, { attachTo: document.body, props: { url: origin } });
+	try {
+		const child = view.get("iframe").element.contentWindow!;
+		const post = vi.spyOn(child, "postMessage");
+		const receive = (data: unknown, source: Window, sender: string) => {
+			window.dispatchEvent(new MessageEvent("message", { data, source, origin: sender }));
+		};
+		await view.setProps({ drainRequest: 4 });
+		expect(post).toHaveBeenCalledWith(
+			{ type: "cse-editor-preview-drain-request", id: 4 }, origin,
+		);
+		receive({ type: "cse-editor-preview-drain-result", id: 4, ok: false }, window, origin);
+		receive({ type: "cse-editor-preview-drain-result", id: 5, ok: true }, child, origin);
+		expect(view.emitted("previewDrain")).toBeUndefined();
+		receive({ type: "cse-editor-preview-drain-result", id: 4, ok: false }, child, origin);
+		expect(view.emitted("previewDrain")).toEqual([[{ id: 4, ok: false }]]);
+	} finally { view.unmount(); }
+});
