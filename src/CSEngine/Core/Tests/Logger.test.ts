@@ -120,15 +120,30 @@ describe( "Logger", () => {
 					string,
 					RequestInit,
 				];
-				expect( url ).toBe( "http://127.0.0.1:4790/log" );
+				expect( url ).toBe( "/__cse/logs" );
 				expect( init )
 					.toMatchObject(
 						{
 							method: "POST",
-							headers: { "Content-Type": "text/plain" },
+							headers: {
+								"Content-Type": "application/json",
+							},
 						},
 					);
-				expect( String( init.body ).split( "\n" ) ).toHaveLength( 2 );
+				const posted = JSON.parse( String( init.body ) ) as {
+					records: {
+						Time: string;
+						Severity: string;
+						Category: string;
+						Message: string;
+					}[];
+				};
+
+				expect( posted.records ).toHaveLength( 2 );
+				expect( posted.records[0]?.Category ).toBe( "Runtime" );
+				expect( posted.records[0]?.Severity ).toBe( "Info" );
+				expect( posted.records[0]?.Message ).toMatch( /one$/u );
+				expect( posted.records[1]?.Message ).toMatch( /two$/u );
 				expect( buffer() ).toEqual( [] );
 
 				Logger.FlushToDisk(); // nothing left: no second request
@@ -177,6 +192,29 @@ describe( "Logger", () => {
 
 				expect( buffer() ).toEqual( [line] );
 				expect( log.warn ).toHaveBeenCalled();
+			},
+		);
+
+		it(
+			"puts the lines back when the project log refuses them",
+			async () => {
+				const log = SilenceConsole();
+
+				vi.stubGlobal(
+					"fetch",
+					vi.fn( () => Promise.resolve(
+						new Response( null, { status: 400 } ),
+					) ),
+				);
+				location.hostname = "localhost";
+				Logger.LogException( new Error( "boom" ), "while testing" );
+				const line = buffer()[0]!;
+
+				Logger.FlushToDisk();
+				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+				expect( buffer() ).toEqual( [line] );
+				expect( log.warn ).toHaveBeenCalled();
+				expect( line ).toContain( "\n" );
 			},
 		);
 	} );

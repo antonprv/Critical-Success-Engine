@@ -6,11 +6,11 @@ import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
 export class CSLogger {
-	private static readonly _sidecarUrl = "http://127.0.0.1:4790/log";
+	private static readonly _projectLogUrl = "/__cse/logs";
 
 	private static readonly _buffer: string[] = [];
 
-	// Hosts that may talk to the local log sidecar (`vite dev` starts it).
+	// Hosts that may post to the project log (`vite dev` serves it).
 	private static readonly _localHostnames = new Set(
 		["127.0.0.1", "localhost", "[::1]", "::1"],
 	);
@@ -80,29 +80,33 @@ export class CSLogger {
 	}
 
 	/**
-	 * Posts the lines buffered since the last flush to the local sidecar. No-op
-	 * in a production build, off localhost, or when nothing is new.
+	 * Posts the lines buffered since the last flush to this page's project
+	 * log. No-op in a production build, off localhost, or when nothing is new.
 	 */
 	public static FlushToDisk(): void {
 		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
 			return;
 		}
 
-		const snapshot = CSLogger._buffer.splice( 0, CSLogger._buffer.length );
-		void fetch( CSLogger._sidecarUrl, {
+		const snapshot = CSLogger._buffer.splice( 0, 64 );
+
+		void fetch( CSLogger._projectLogUrl, {
 			method: "POST",
-			headers: { "Content-Type": "text/plain" },
-			body: snapshot.join( "\n" ),
-		} ).catch( ( error ) => {
-			// Put the lines back so a sidecar that starts late doesn't lose
-			// them.
-			CSLogger._buffer.unshift( ...snapshot );
-			console.warn(
-				"[Logger] failed to reach log sidecar - is it running? (see "
-					+ "Tools/LogServer.mjs)",
-				error,
-			);
-		} );
+			headers: { "Content-Type": "application/json" },
+			body: CSLogger.ProjectLogBodyInternal( snapshot ),
+		} )
+			.then( ( response ) => {
+				if ( !response.ok ) {
+					throw new Error( "project log " + response.status );
+				}
+			} )
+			.catch( ( error: unknown ) => {
+				CSLogger._buffer.unshift( ...snapshot );
+				console.warn(
+					"[Logger] failed to reach the project log",
+					error,
+				);
+			} );
 	}
 
 	/**
@@ -117,6 +121,41 @@ export class CSLogger {
 	}
 
 	// #region Private API
+
+	private static ProjectLogBodyInternal( lines: readonly string[] ): string {
+		return JSON.stringify( {
+			records: lines.map( ( line ) => CSLogger.ProjectRecordInternal(
+				line,
+			) ),
+		} );
+	}
+
+	private static ProjectRecordInternal( line: string ): {
+		Time: string;
+		Severity: string;
+		Category: string;
+		Message: string;
+	} {
+		const match = /^\[([^\]]+)\] \[(Debug|Info|Warning|Error)\] ([\s\S]*)$/u
+			.exec( line );
+		const time = match?.[1] ?? new Date().toISOString();
+
+		return {
+			Time: time.length <= 40 ? time : time.slice( 0, 40 ),
+			Severity: match?.[2] ?? "Info",
+			Category: "Runtime",
+			Message: CSLogger.CleanInternal( match?.[3] ?? line ),
+		};
+	}
+
+	private static CleanInternal( text: string ): string {
+		const cleaned = text
+			.replace( /[\u0000-\u001F\u007F]/gu, " " )
+			.trim()
+			.slice( 0, 1024 );
+
+		return cleaned.length > 0 ? cleaned : "?";
+	}
 
 	private static WriteInternal( logType: ELogType, message: string ): void {
 		const formatted = `[${ CSLogger.GetCallSiteInternal() }] ${ message }`;

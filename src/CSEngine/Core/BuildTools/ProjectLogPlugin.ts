@@ -48,6 +48,27 @@ function StartupRecord( projectFile: string ): FProjectLogRecord {
 	};
 }
 
+const Severities = new Set( ["Debug", "Info", "Warning", "Error"] );
+const Controls = /[\u0000-\u001F\u007F]/u;
+const MaxRecords = 256;
+const MaxBatch = 64;
+const MaxBody = 65536;
+const RecordKeys = ["Time", "Severity", "Category", "Message"];
+
+interface FLogIntake {
+	headers?: Record<string, string | string[] | undefined>;
+	body?: unknown;
+	on?: (
+		event: string,
+		listener: ( chunk?: Buffer | string ) => void,
+	) => void;
+}
+
+interface FLogCursor {
+	sequence: number;
+	dropped: number;
+}
+
 /** Answers GET /__cse/logs from the records this process already stored. */
 export function HandleProjectLog(
 	request: Pick<IncomingMessage, "method" | "url">,
@@ -83,9 +104,177 @@ export function HandleProjectLog(
 	} ) );
 }
 
+function Header( request: FLogIntake, name: string ): string | undefined {
+	const value = request.headers?.[name];
+
+	if ( Array.isArray( value ) ) {
+		return value[0];
+	}
+
+	return typeof value === "string" ? value : undefined;
+}
+
+/** A browser page on another host must not append to this project. */
+function ForeignOrigin( request: FLogIntake ): boolean {
+	const origin = Header( request, "origin" );
+
+	if ( origin === undefined ) {
+		return false;
+	}
+	const host = Header( request, "host" );
+
+	if ( host === undefined ) {
+		return true;
+	}
+	try {
+		return new URL( origin ).host !== host;
+	} catch {
+		return true;
+	}
+}
+
+function ValidText( value: unknown, max: number ): value is string {
+	return typeof value === "string"
+		&& value.length > 0
+		&& value.length <= max
+		&& !Controls.test( value );
+}
+
+/** Validates one same-origin batch and appends it. Returns the status. */
+function AppendProjectLogBatch(
+	records: FProjectLogRecord[],
+	projectFile: string,
+	body: string,
+	cursor: FLogCursor,
+): number {
+	let parsed: unknown;
+
+	try {
+		parsed = JSON.parse( body );
+	} catch {
+		return 400;
+	}
+	if ( !parsed || typeof parsed !== "object" || Array.isArray( parsed ) ) {
+		return 400;
+	}
+	const batch = ( parsed as { records?: unknown; } ).records;
+
+	if ( !Array.isArray( batch )
+		|| batch.length < 1
+		|| batch.length > MaxBatch ) {
+		return 400;
+	}
+	const accepted: FProjectLogRecord[] = [];
+
+	for ( const item of batch ) {
+		if ( !item || typeof item !== "object" || Array.isArray( item ) ) {
+			return 400;
+		}
+		const record = item as Record<string, unknown>;
+		const keys = Object.keys( record );
+
+		if ( keys.length !== RecordKeys.length
+			|| RecordKeys.some( ( key ) => !Object.hasOwn( record, key ) ) ) {
+			return 400;
+		}
+		if ( !ValidText( record["Time"], 40 )
+			|| typeof record["Severity"] !== "string"
+			|| !Severities.has( record["Severity"] )
+			|| !ValidText( record["Category"], 64 )
+			|| !ValidText( record["Message"], 1024 ) ) {
+			return 400;
+		}
+		accepted.push( {
+			Sequence: 0,
+			Time: record["Time"],
+			Severity: record["Severity"] as FProjectLogRecord["Severity"],
+			Category: record["Category"],
+			Message: record["Message"],
+			Project: projectFile,
+		} );
+	}
+	for ( const record of accepted ) {
+		record.Sequence = cursor.sequence;
+		cursor.sequence += 1;
+		records.push( record );
+		if ( records.length > MaxRecords ) {
+			records.shift();
+			cursor.dropped += 1;
+		}
+	}
+
+	return 204;
+}
+
+function ReadLimited(
+	request: FLogIntake,
+	done: ( text: string, overflow: boolean ) => void,
+): void {
+	if ( typeof request.body === "string" ) {
+		done( request.body, request.body.length > MaxBody );
+
+		return;
+	}
+	if ( typeof request.on !== "function" ) {
+		done( "", false );
+
+		return;
+	}
+	const chunks: Buffer[] = [];
+	let size = 0;
+	let overflow = false;
+
+	request.on( "data", ( chunk?: Buffer | string ) => {
+		const bytes = typeof chunk === "string"
+			? Buffer.from( chunk )
+			: chunk ?? Buffer.alloc( 0 );
+
+		size += bytes.length;
+		if ( size > MaxBody ) {
+			overflow = true;
+
+			return;
+		}
+		chunks.push( bytes );
+	} );
+	request.on( "end", () => {
+		done(
+			overflow ? "" : Buffer.concat( chunks ).toString( "utf8" ),
+			overflow,
+		);
+	} );
+}
+
+function DeliverProjectLog(
+	request: FLogIntake & Pick<IncomingMessage, "method" | "url">,
+	response: TLogResponse,
+	records: FProjectLogRecord[],
+	projectFile: string,
+	cursor: FLogCursor,
+): void {
+	if ( request.method !== "POST" ) {
+		HandleProjectLog( request, response, records );
+
+		return;
+	}
+	if ( ForeignOrigin( request ) ) {
+		response.statusCode = 403;
+		response.end();
+
+		return;
+	}
+	ReadLimited( request, ( text, overflow ) => {
+		response.statusCode = overflow
+			? 413
+			: AppendProjectLogBatch( records, projectFile, text, cursor );
+		response.end();
+	} );
+}
+
 /** One memory log for the Vite process serving this descriptor. */
 export function ProjectLogPlugin( projectFile: string ): Plugin {
 	const records: FProjectLogRecord[] = [];
+	const cursor: FLogCursor = { sequence: 1, dropped: 0 };
 	let started = false;
 
 	return {
@@ -94,12 +283,19 @@ export function ProjectLogPlugin( projectFile: string ): Plugin {
 		configureServer( server ) {
 			if ( !started ) {
 				records.push( StartupRecord( projectFile ) );
+				cursor.sequence = 2;
 				started = true;
 			}
 			server.middlewares.use(
 				ProjectLogRoute,
 				( request, response ) => {
-					HandleProjectLog( request, response, records );
+					DeliverProjectLog(
+						request,
+						response,
+						records,
+						projectFile,
+						cursor,
+					);
 				},
 			);
 		},
