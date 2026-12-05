@@ -80,6 +80,7 @@ const SourceFile = /((?:[A-Za-z]:[\\/]|\\\\|\/)?(?:[^:\n()"'`<>]+?)\.(?:ts|tsx|m
 /** A source file and line carried by a console row, when the row has one. */
 export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | undefined {
 	let found: FConsoleSourceLocation | undefined;
+	let managed: FConsoleSourceLocation | undefined;
 	for (const match of line.matchAll(SourceFile)) {
 		const start = match.index ?? 0;
 		const before = line.slice(Math.max(0, start - 40), start);
@@ -89,8 +90,9 @@ export function ConsoleSourceLocation(line: string): FConsoleSourceLocation | un
 		const path = match[1];
 		if (!path || !Number.isInteger(lineNumber) || lineNumber < 1) continue;
 		found = { path: path.replaceAll("\\", "/"), line: lineNumber };
+		if (found.path.toLowerCase().endsWith(".cs")) managed = found;
 	}
-	return found;
+	return line.includes("[C#]") && managed ? managed : found;
 }
 
 /** Makes a console source path absolute from the open project file. */

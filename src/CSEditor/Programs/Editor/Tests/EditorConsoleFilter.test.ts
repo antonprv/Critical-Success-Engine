@@ -70,3 +70,32 @@ it("reads a source file and line from a console row and ignores a row without on
 	expect(ResolveConsoleSource("file:///C:/Games/Moon/Source/Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
 	expect(ResolveConsoleSource("C:\\Games\\Moon\\Source\\Player.ts", "")).toBe("C:/Games/Moon/Source/Player.ts");
 });
+
+it("keeps the C# caller when a runtime row also has a JavaScript call site", () => {
+	const caller = "C:/Games/Moon/Source/Player.cs(14): careful";
+	const site = "C:/Repos/Engine/GameScripts.ts:119:8";
+	const ahead = ProjectLogConsoleLine(Record(
+		"Warning",
+		"Runtime",
+		`[at ScriptWorld (${site})] [C#] ${caller}`,
+	));
+	const behind = ProjectLogConsoleLine(Record(
+		"Warning",
+		"Runtime",
+		`[C#] ${caller} at ${site}`,
+	));
+	const url = "[at ScriptWorld (http://127.0.0.1:5173/GameScripts.ts:119:8)]"
+		+ " [C#] C:\\Games\\Moon\\Source\\Player.cs(14): careful";
+	expect(ConsoleSourceLocation(ahead)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+	expect(ConsoleSourceLocation(behind)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+	expect(ConsoleSourceLocation(url)).toEqual({
+		path: "C:/Games/Moon/Source/Player.cs",
+		line: 14,
+	});
+});
