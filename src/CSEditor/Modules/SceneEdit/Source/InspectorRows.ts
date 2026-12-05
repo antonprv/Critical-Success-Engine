@@ -71,6 +71,7 @@ export interface FInspectorSource {
 	Members?: readonly FManagedComponentMember[];
 	EnumFields?: readonly FScriptEnumField[];
 	VectorFields?: readonly string[];
+	ExposedFields?: readonly { Name: string; ExposedName?: string }[];
 }
 
 /** Projects the selected entity and its exposed component fields into inspector rows. */
@@ -221,7 +222,7 @@ export function BuildInspectorRows(
 					Kind: member.Kind,
 				} ) ),
 			}
-			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, [...(known?.VectorFields ?? []), ...(known?.EnumFields?.map(field => field.Name) ?? [])]);
+			: language === "csharp" ? FieldsFromCSharp(text) : FieldsFromTypeScript(text, [...(known?.VectorFields ?? []), ...(known?.EnumFields?.map(field => field.Name) ?? [])], known?.ExposedFields);
 		for (const field of fields.Fields) {
 			if (specialFields.includes(field.Declared)) continue;
 			const head = `${component.Type}.${field.Declared}`;

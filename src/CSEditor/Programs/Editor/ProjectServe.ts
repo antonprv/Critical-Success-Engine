@@ -269,6 +269,7 @@ export interface FProjectTypeBody {
 	bOwnsPhysicsBody?: true;
 	RenderOwnership?: "Mesh Renderer" | "Material";
 	Members?: readonly FManagedComponentMember[];
+	ExposedFields?: readonly { Name: string; ExposedName?: string }[];
 }
 
 /** One class body per class declaration, so the inspector can read its fields. */

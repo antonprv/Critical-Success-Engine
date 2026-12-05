@@ -22,6 +22,24 @@ it("maps last-good declarations to selectable project types without source reads
 	})]);
 });
 
+it("copies canonical exposed field names into editor type metadata", () => {
+	const entry: FScriptCatalogEntry = {
+		Name: "CProbe", File: "C:/Moon/Source/Probe.ts",
+		Export: "CProbe", Module: "Game",
+		Text: "export class CProbe extends CComponent {}",
+		ExposedFields: [
+			{ Name: "Plain" },
+			{ Name: "Renamed", ExposedName: "Saved Name" },
+		],
+	};
+
+	expect(ProjectScriptTypeBodies([entry])).toEqual([
+		expect.objectContaining({
+			ExposedFields: entry.ExposedFields,
+		}),
+	]);
+});
+
 it("uses the last-good file path when optional catalog metadata is absent", () => {
 	const entry: FScriptCatalogEntry = {
 		Name: "CPlain", File: "C:/Moon/Source/Plain.ts", Export: "CPlain",

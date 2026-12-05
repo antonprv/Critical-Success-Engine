@@ -10,6 +10,12 @@ export interface FScriptEnumField {
 	Default?: string | number;
 }
 
+/** One instance field selected by a canonical Expose decorator. */
+export interface FScriptExposedField {
+	Name: string;
+	ExposedName?: string;
+}
+
 export interface FScriptCatalogEntry {
 	Name: string;
 	File: string;
@@ -24,6 +30,7 @@ export interface FScriptCatalogEntry {
 	bAuthoredCollisionBody?: true;
 	EnumFields?: readonly FScriptEnumField[];
 	VectorFields?: readonly string[];
+	ExposedFields?: readonly FScriptExposedField[];
 	RenderOwnership?: "Mesh Renderer" | "Material";
 }
 

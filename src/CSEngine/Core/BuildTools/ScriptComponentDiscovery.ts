@@ -7,12 +7,10 @@ import ts from "typescript";
 
 import type {
 	FScriptEnumField,
+	FScriptExposedField,
 } from "../Source/Engine/Projects/ProjectScriptCatalogStatus.ts";
 
-export interface FScriptExposedField {
-	Name: string;
-	ExposedName?: string;
-}
+export type { FScriptExposedField };
 
 export interface FScriptComponentDeclaration {
 	Name: string;

@@ -12,6 +12,7 @@ import type {
 	FScriptCatalogEntry,
 	FScriptCatalogSnapshot,
 	FScriptEnumField,
+	FScriptExposedField,
 } from "../../../../Core/Source/Engine/Projects/ProjectScriptCatalogStatus";
 import {
 	CopyManagedCollectionDefault, CopyManagedSliderBounds, CopyManagedVectorDefault,
@@ -59,6 +60,31 @@ function ReadEnumFields(value: unknown): FScriptEnumField[] {
 		if (defaultValue === undefined) return { Name: field.Name, Choices: choices };
 		if (!IsEnumValue(defaultValue) || !choices.some(choice => choice.Value === defaultValue)) return Invalid();
 		return { Name: field.Name, Choices: choices, Default: defaultValue };
+	});
+}
+
+function FieldName(value: unknown): value is string {
+	return typeof value === "string" && value.length <= 256
+		&& /^[$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*$/u.test(value);
+}
+
+function ReadExposedFields(value: unknown): FScriptExposedField[] {
+	if (!Array.isArray(value) || value.length === 0 || value.length > 4096) {
+		return Invalid();
+	}
+	const names = new Set<string>();
+
+	return value.map(field => {
+		if (!Record(field) || !FieldName(field.Name) || names.has(field.Name)
+			|| Object.keys(field).some(key => key !== "Name" && key !== "ExposedName")) {
+			return Invalid();
+		}
+		names.add(field.Name);
+		if (field.ExposedName === undefined) return { Name: field.Name };
+		if (!NonemptyString(field.ExposedName) || !DisplayString(field.ExposedName)) {
+			return Invalid();
+		}
+		return { Name: field.Name, ExposedName: field.ExposedName };
 	});
 }
 
@@ -111,6 +137,7 @@ function ReadScriptStatus(value: unknown): FScriptCatalogSnapshot {
 			...(entry.bAuthoredCollisionBody === true ? { bAuthoredCollisionBody: true as const } : {}),
 			...(entry.EnumFields !== undefined ? { EnumFields: ReadEnumFields(entry.EnumFields) } : {}),
 			...(entry.VectorFields !== undefined ? { VectorFields: ReadVectorFields(entry.VectorFields) } : {}),
+			...(entry.ExposedFields !== undefined ? { ExposedFields: ReadExposedFields(entry.ExposedFields) } : {}),
 			...(entry.RenderOwnership !== undefined ? { RenderOwnership: entry.RenderOwnership } : {}),
 		});
 	}

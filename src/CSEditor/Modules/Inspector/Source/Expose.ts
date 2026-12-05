@@ -30,8 +30,21 @@ const Skip = new Set(["Entity", "Engine", "_awoken", "_started"]);
 /**
  * Instance fields marked Expose are visible. Public exposed fields are editable.
  */
-export function FieldsFromTypeScript(source: string, compilerFields?: readonly string[]): FInspectorFieldScan {
+export function FieldsFromTypeScript(
+	source: string,
+	compilerFields?: readonly string[],
+	exposedFields?: readonly { Name: string; ExposedName?: string }[],
+): FInspectorFieldScan {
 	let collectionType: string | undefined;
+	const recognized = new Set(compilerFields ?? []);
+	const exposedNames = exposedFields ? new Set<string>() : undefined;
+	const exposedAliases = new Map<string, string>();
+
+	for (const field of exposedFields ?? []) {
+		recognized.add(field.Name);
+		exposedNames?.add(field.Name);
+		if (field.ExposedName) exposedAliases.set(field.Name, field.ExposedName);
+	}
 	return Scan(source, (line) => {
 		const jsType = /^\s*\/\*\*\s*@type\s*\{([^{}]+)\}.*\*\/\s*$/.exec(line);
 		if (jsType) {
@@ -46,7 +59,7 @@ export function FieldsFromTypeScript(source: string, compilerFields?: readonly s
 		if (/@Expose\b/.test(line)) return { Kind: "expose" };
 		const field = /^(public|private|protected)\s+(static\s+)?(?:readonly\s+)?(?:#)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)/.exec(line.trim());
 		const bare = /^([$_\p{ID_Start}][$\p{ID_Continue}\u200C\u200D]*)\s*([:=;].*)$/u.exec(line.trim());
-		if (!field && !(bare && (compilerFields?.includes(bare[1]!) || type))) {
+		if (!field && !(bare && (recognized.has(bare[1]!) || type))) {
 			return line.trim().startsWith("@") ? { Kind: "other" } : { Kind: "none" };
 		}
 		const rest = field?.[4] ?? bare?.[2] ?? "";
@@ -63,7 +76,19 @@ export function FieldsFromTypeScript(source: string, compilerFields?: readonly s
 			SourceEmptyDictionary: /^[^=]*=\s*\{\s*\}\s*;?\s*$/.test(rest) ? true : undefined,
 			SourceDefault: ReadSourceDefault(rest),
 		};
+	}, {
+		authoritative: exposedFields !== undefined,
+		...(exposedNames ? { exposedNames } : {}),
+		exposedAliases,
 	});
+}
+
+/** Removes one leading decorator, including a call or a parenthesized name. */
+function WithoutDecorator(line: string): string {
+	return line.replace(
+		/^[ \t]*@(?:[A-Za-z_$.][\w$.]*|\([^)\n]*\))(?:[ \t]*\([^)\n]*\))?/,
+		"",
+	).trimStart();
 }
 
 /** The C# twin of {@link FieldsFromTypeScript}, with [Expose] and [ExposeAs]. */
@@ -105,21 +130,45 @@ type FInspectorScanMark = { Kind: "alias"; Name: string; } | { Kind: "expose"; }
 	SourceEmptyDictionary?: true | undefined;
 };
 
-function Scan(source: string, read: (line: string) => FInspectorScanMark): FInspectorFieldScan {
+function Scan(
+	source: string,
+	read: (line: string) => FInspectorScanMark,
+	exposure?: {
+		authoritative: boolean;
+		exposedNames?: Set<string>;
+		exposedAliases: Map<string, string>;
+	},
+): FInspectorFieldScan {
 	const fields: FInspectorFieldContract[] = [];
 	let expose = false;
 	let alias = "";
 	const declarations = source.replace(/(^[ \t]*(?:(?:\/\/\s*)?@Expose(?:As\([^\n]*?\))?|\[Expose(?:As\([^\n]*?\))?\]))[ \t]+(?=(?:public|private|protected)\b)/gm, "$1\n");
 	for (const line of declarations.split(/\r?\n/)) {
-		const mark = read(line);
+		const comment = /^\s*\/\//.test(line);
+		let visible = line;
+
+		if (exposure?.authoritative && !comment) {
+			let next = WithoutDecorator(visible);
+
+			while (next !== visible) {
+				visible = next;
+				next = WithoutDecorator(visible);
+			}
+		}
+		const mark = read(visible);
+		if ((mark.Kind === "alias" || mark.Kind === "expose")
+			&& exposure?.authoritative && !comment) continue;
 		if (mark.Kind === "alias") { alias = mark.Name; expose = true; continue; }
 		if (mark.Kind === "expose") { expose = true; continue; }
 		if (mark.Kind !== "field") continue;
+		const listed = exposure?.exposedNames?.has(mark.Name) === true;
 		const keep = !mark.Static && !mark.Hash && !mark.Call && !Skip.has(mark.Name)
-			&& expose;
+			&& (expose || listed);
+		const exposedName = listed ? exposure?.exposedAliases.get(mark.Name) : undefined;
+		const fieldAlias = exposedName || alias;
 		if (keep) fields.push({
-			Name: alias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
-			...(alias ? { ExposeAlias: alias } : {}),
+			Name: fieldAlias || mark.Name, Declared: mark.Name, Editable: mark.Access === "public",
+			...(fieldAlias ? { ExposeAlias: fieldAlias } : {}),
 			...(mark.DictionaryScalar ? { DictionaryScalar: mark.DictionaryScalar,
 				...(mark.SourceEmptyDictionary ? { SourceEmptyDictionary: true as const } : {}),
 			} : {}),
