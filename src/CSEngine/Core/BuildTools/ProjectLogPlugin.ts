@@ -11,7 +11,8 @@ import {
 	type FProjectLogRecord,
 } from "./ProjectLogFile.ts";
 import {
-	CSProjectLogSessions, ProjectLogSessionHeader, ProjectLogSessionsRoute,
+	CSProjectLogSessions, ProjectLogBatchHeader, ProjectLogSessionHeader,
+	ProjectLogSessionsRoute,
 } from "./ProjectLogSessions.ts";
 
 export {
@@ -293,6 +294,15 @@ function DeliverProjectLog(
 
 			return;
 		}
+		const batch = request.headers?.[ProjectLogBatchHeader];
+		const receipt = batch === undefined ? undefined
+			: sessions?.PrepareBatch( token, batch, text ) ?? { Status: 400 };
+
+		if ( receipt && "Status" in receipt ) {
+			response.statusCode = receipt.Status;
+			response.end();
+			return;
+		}
 		const saved = records.slice();
 		const sequence = cursor.sequence;
 		const dropped = cursor.dropped;
@@ -320,6 +330,9 @@ function DeliverProjectLog(
 
 				return;
 			}
+		}
+		if ( status === 204 ) {
+			receipt?.Commit();
 		}
 		response.statusCode = status;
 		response.end();
