@@ -287,7 +287,12 @@ namespace CSEngine.Scripting.Tests
 			FScriptResults results = FScriptResults.Read( host.Run( new CSScriptCommandWriter()
 				.Create( 1, 20, "Needy", "NeedyComponent", null )
 				.Lifecycle( 1, Lifecycle.Awake ).ToAreas() ) );
-			Assert.Equal( (1, "InvalidOperationException: NeedyComponent._missing needs IUnbound, and nothing is bound to it"), results.Errors.Single() );
+			var (component, text) = Assert.Single( results.Errors );
+			string[] diagnostic = text.Split( '\n', 2 );
+			Assert.Equal( 1, component );
+			Assert.Equal( "InvalidOperationException: NeedyComponent._missing needs IUnbound, and nothing is bound to it", diagnostic[ 0 ] );
+			Assert.Equal( 2, diagnostic.Length );
+			Assert.Contains( "CSEngine.DI.", diagnostic[ 1 ] );
 			Assert.True( NeedyComponent.Woke );
 		}
 
