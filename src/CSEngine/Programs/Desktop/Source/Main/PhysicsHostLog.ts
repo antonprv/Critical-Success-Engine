@@ -58,18 +58,26 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 			const records = pending.splice(0, 16);
 			sending = records.length;
 			try {
-				const response = await fetchImpl(target.url, {
-					method: "POST",
-					redirect: "error",
-					signal: AbortSignal.timeout(1000),
-					headers: {
-						"Content-Type": "application/json",
-						"X-CSE-Log-Session": target.token,
-					},
-					body: JSON.stringify({ records }),
-				});
-				if (!response.ok) deliveryFailed(records.length, "HTTP " + response.status);
-				response.body?.cancel().catch(() => undefined);
+				const body = JSON.stringify({ records });
+				for (let attempt = 0; attempt < 2; attempt++) {
+					const response = await fetchImpl(target.url, {
+						method: "POST",
+						redirect: "error",
+						signal: AbortSignal.timeout(1000),
+						headers: {
+							"Content-Type": "application/json",
+							"X-CSE-Log-Session": target.token,
+						},
+						body,
+					});
+					response.body?.cancel().catch(() => undefined);
+					if (response.ok) break;
+					// Retry only an explicit temporary refusal, not an ambiguous
+					// transport failure after a possible committed write.
+					if (attempt === 0 && (response.status === 503 || response.status === 429)) continue;
+					deliveryFailed(records.length, "HTTP " + response.status);
+					break;
+				}
 			} catch {
 				deliveryFailed(records.length, "transport error");
 			} finally {

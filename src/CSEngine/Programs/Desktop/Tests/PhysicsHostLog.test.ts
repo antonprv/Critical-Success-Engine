@@ -94,11 +94,86 @@ describe( "native physics project log", () => {
 		}>;
 		const result = await exercise();
 		expect( result.early ).toBe( false );
-		expect( result.requests.flat().map( record => record.Message ) )
+		// First request succeeds; each later batch receives two refusals.
+		const unique = result.requests.filter( ( _, index ) => index === 0 || index % 2 === 1 );
+		expect( unique.flat().map( record => record.Message ) )
 			.toEqual( Array.from( { length: 64 }, ( _, index ) => String( index ) ) );
+		expect( result.requests ).toHaveLength( 9 );
+		for ( let index = 1; index < result.requests.length; index += 2 ) {
+			expect( result.requests[index] ).toEqual( result.requests[index + 1] );
+		}
+		expect( result.reports ).toContain( "Physics log delivery was not fully acknowledged (63 records)." );
 		expect( result.requests.every( records => records.length <= 16 ) ).toBe( true );
 		expect( result.reports ).toContain( "Physics log delivery failed (HTTP 503)." );
 		expect( result.reports ).toContain( "Physics log dropped 16 records." );
+	} );
+
+	it( "retries a transient HTTP refusal once before acknowledging the batch", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const env = {
+					CSE_PHYSICS_LOG_URL: "http://127.0.0.1:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				};
+				const requests = [];
+				const reports = [];
+				const statuses = [503, 204, 429, 204, 403];
+				const sender = createPhysicsHostLog(env, (_url, options) => {
+					requests.push(options.body);
+					const status = statuses.shift();
+					return Promise.resolve({ ok: status === 204, status });
+				}, message => reports.push(message));
+				const record = message => ({ csePhysicsLog: {
+					Time: "2026-12-06", Category: "Physics", Severity: "Warning", Message: message,
+				} });
+				for (let index = 0; index < 33; index++) sender.enqueue(record(String(index)));
+				await sender.drain();
+				return { requests: requests.map(body => JSON.parse(body).records), reports, statuses };
+			})();
+		`, { AbortSignal } ) as {
+			requests: { Message: string; }[][];
+			reports: string[];
+			statuses: number[];
+		};
+
+		expect( result.requests.map( batch => batch.length ) ).toEqual( [16, 16, 16, 16, 1] );
+		expect( result.requests[0] ).toEqual( result.requests[1] );
+		expect( result.requests[2] ).toEqual( result.requests[3] );
+		expect( result.requests[4]![0]!.Message ).toBe( "32" );
+		expect( result.statuses ).toEqual( [] );
+		expect( result.reports ).toEqual( [
+			"Physics log delivery failed (HTTP 403).",
+			"Physics log delivery was not fully acknowledged (1 records).",
+		] );
+	} );
+
+	it( "reports an ambiguous transport failure without replaying the batch", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const reports = [];
+				let requests = 0;
+				const sender = createPhysicsHostLog({
+					CSE_PHYSICS_LOG_URL: "http://127.0.0.1:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				}, async () => {
+					requests++;
+					throw new Error("response lost");
+				}, message => reports.push(message));
+				sender.enqueue({ csePhysicsLog: {
+					Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "native failure",
+				} });
+				await sender.drain();
+				return { requests, reports };
+			})();
+		`, { AbortSignal } ) as { requests: number; reports: string[]; };
+
+		expect( result.requests ).toBe( 1 );
+		expect( result.reports ).toEqual( [
+			"Physics log delivery failed (transport error).",
+			"Physics log delivery was not fully acknowledged (1 records).",
+		] );
 	} );
 
 	it( "the generated shell strips the host session from the physics process", () => {
