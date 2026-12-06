@@ -784,6 +784,8 @@ export class CSEditorForm extends CSProgramForm {
 			if (!this._previewRun.IsCurrent(request)) return;
 			const address = new URL(sessionUrl);
 			if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || address.username || address.password) throw new Error("The game server returned an invalid address.");
+			await this._scriptCatalog.RefreshForPlay(abort.signal);
+			if (!this._previewRun.IsCurrent(request)) return;
 			this.Widget<IEditorWidgetProps>("GameHost").SetProp("url", address.href);
 			this._previewRun.Open();
 			this.SyncPlayInternal();

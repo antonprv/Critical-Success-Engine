@@ -657,3 +657,27 @@ it("can apply pending metadata after an initial consumer error without inventing
 	expect(f.notify).not.toHaveBeenCalled();
 	f.observer.SetProject();
 });
+
+it.each(["Stop", "project change"])("discards an in-flight Play refresh after %s", async (cancel) => {
+	const ready = Snapshot(1, "ready", 1, 1, [], null, ManagedSnapshot("ready", 1, 1, [ManagedFirst]));
+	let finish!: (value: FGameScriptCatalogSnapshot) => void;
+	const read = vi.fn<() => Promise<FGameScriptCatalogSnapshot | null>>()
+		.mockResolvedValue(null)
+		.mockImplementationOnce(() => Promise.resolve(null))
+		.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+	const apply = vi.fn();
+	const catalog = new CSEditorScriptCatalog(apply, vi.fn(), () => false);
+	const controller = new AbortController();
+	catalog.SetProject("/Moon/Moon.cseproject", { ReadGameScriptCatalog: read });
+	try {
+		const refresh = catalog.RefreshForPlay(controller.signal);
+		if (cancel === "Stop") controller.abort();
+		else catalog.SetProject("/Sun/Sun.cseproject", { ReadGameScriptCatalog: async () => null });
+		apply.mockClear();
+		finish(ready);
+		await refresh;
+		expect(apply).not.toHaveBeenCalled();
+	} finally {
+		catalog.SetProject();
+	}
+});

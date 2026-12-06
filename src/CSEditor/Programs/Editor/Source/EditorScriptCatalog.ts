@@ -26,6 +26,8 @@ interface FAppliedRevision {
 /** Polls the owned server's last-good metadata without reading project source from the editor. */
 export class CSEditorScriptCatalog {
 	private _version = 0;
+	private _pollId = 0;
+	private _read: (() => Promise<FGameScriptCatalogSnapshot | null>) | undefined;
 	private _timer: ReturnType<typeof setTimeout> | undefined;
 	private _file: string | undefined;
 	private _server: number | undefined;
@@ -96,7 +98,8 @@ export class CSEditorScriptCatalog {
 		this._managedEntries = [];
 		if (bHadProject && file) this._apply([]);
 		const read = host?.ReadGameScriptCatalog;
-		if (file && read) void this.PollInternal(version, () => read.call(host, file));
+		this._read = file && read ? () => read.call(host, file) : undefined;
+		if (this._read) void this.PollInternal(version, this._read);
 	}
 
 	/** Applies both last-good catalogs together, but only when structural edits are safe. */
@@ -108,10 +111,18 @@ export class CSEditorScriptCatalog {
 		}
 	}
 
-	private ApplyPendingInternal(): FAppliedRevision {
+	/** Refreshes the prepared catalog while the preview is starting, before its document opens. */
+	public async RefreshForPlay(signal: AbortSignal): Promise<void> {
+		if (!this._read || signal.aborted) return;
+		if (this._timer !== undefined) clearTimeout(this._timer);
+		this._timer = undefined;
+		await this.PollInternal(this._version, this._read, signal);
+	}
+
+	private ApplyPendingInternal(beforePlay = false): FAppliedRevision {
 		const pending = this._pending;
 		const pendingManaged = this._pendingManaged;
-		if ((!pending && !pendingManaged) || !this._canApply()) return { applied: false };
+		if ((!pending && !pendingManaged) || (!beforePlay && !this._canApply())) return { applied: false };
 
 		const entries = pending?.entries ?? this._entries;
 		const managed = pendingManaged
@@ -236,11 +247,13 @@ export class CSEditorScriptCatalog {
 	}
 
 	private async PollInternal(
-		version: number, read: () => Promise<FGameScriptCatalogSnapshot | null>,
+		version: number, read: () => Promise<FGameScriptCatalogSnapshot | null>, playSignal?: AbortSignal,
 	): Promise<void> {
+		const pollId = ++this._pollId;
+		const isCurrent = () => version === this._version && pollId === this._pollId;
 		try {
 			const snapshot = await read();
-			if (version !== this._version) return;
+			if (!isCurrent() || playSignal?.aborted) return;
 			if (!snapshot) {
 				if (this._server !== undefined && !this._bUnavailable) {
 					this._bUnavailable = true;
@@ -298,7 +311,7 @@ export class CSEditorScriptCatalog {
 				}
 			}
 
-			const applied = this.ApplyPendingInternal();
+			const applied = this.ApplyPendingInternal(playSignal !== undefined);
 
 			if (bStatusCurrent) {
 				switch (status.state) {
@@ -318,7 +331,7 @@ export class CSEditorScriptCatalog {
 							if (this._failureRevision > previousSuccessful) this._report(message, "");
 							this.PublishInternal(version, {
 								message, type: "positive", timeout: 3000,
-								...(!this._canApply() ? { caption: "Component changes will apply after Stop." } : {}),
+								...(!playSignal && !this._canApply() ? { caption: "Component changes will apply after Stop." } : {}),
 							});
 						} else if (bWasCompiling) this.DismissInternal();
 						break;
@@ -361,7 +374,7 @@ export class CSEditorScriptCatalog {
 						if (bHadManaged && managed.successful > previousManagedSuccessful) {
 							this.PublishManagedInternal(version, {
 								message: "C# scripts compiled", type: "positive", timeout: 3000,
-								...(!this._canApply() ? { caption: "Component changes will apply after Stop." } : {}),
+								...(!playSignal && !this._canApply() ? { caption: "Component changes will apply after Stop." } : {}),
 							});
 						}
 						break;
@@ -385,7 +398,7 @@ export class CSEditorScriptCatalog {
 
 			if (applied.applied && bWasObserved) this.PublishAppliedInternal(version, applied);
 		} catch (error) {
-			if (version === this._version && !this._bUnavailable) {
+			if (isCurrent() && !playSignal?.aborted && !this._bUnavailable) {
 				this._bUnavailable = true;
 				this._bCompiling = false;
 				this._bManagedCompiling = false;
@@ -393,7 +406,7 @@ export class CSEditorScriptCatalog {
 				this._report("Project component catalog unavailable", String(error));
 			}
 		} finally {
-			if (version === this._version) {
+			if (isCurrent()) {
 				this._timer = setTimeout(() => {
 					this._timer = undefined;
 					void this.PollInternal(version, read);

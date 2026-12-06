@@ -1832,6 +1832,46 @@ describe("editor shell", () => {
 		}
 	});
 
+	it("applies the prepared C# catalog before opening immediate Play", async () => {
+		const read = vi.fn<() => Promise<import("../../../../CSEngine/Core/Source/Engine/Projects/ProjectScriptCatalogStatus").FGameScriptCatalogSnapshot | null>>();
+		let finishPoll!: (value: null) => void;
+		read.mockImplementationOnce(() => new Promise(resolve => { finishPoll = resolve; }));
+		const managed = {
+			Name: "Probe", FullName: "Game.Probe", DisplayName: null, ScriptAliases: [],
+			Members: [], SourceLocations: [],
+		};
+		read.mockResolvedValue({
+			server: 1,
+			status: { state: "ready", revision: 1, completed: 1, successful: 1, entries: [], error: null },
+			managed: { state: "ready", revision: 1, completed: 1, successful: 1, error: null,
+				catalog: { AssemblyName: "Game", ModuleVersionId: "11111111-2222-4333-8444-555555555555",
+					Components: [managed] } },
+		});
+		vi.stubGlobal("cse", { projects: {
+			PrepareGamePreview: async () => "http://127.0.0.1:1234/",
+			ReadGameModuleReadiness: async () => ({ server: 1, status: { state: "ready" } }),
+			ReadGameScriptCatalog: read,
+		} });
+		const first = await Open(new KeepingBackend({}));
+		try {
+			const host = first.doc.Controller<{ Properties: Record<string, unknown>; }>("GameHost");
+			const urls: unknown[] = [];
+			const apply = first.form.UseProjectScriptCatalog.bind(first.form);
+			const applyCatalog = vi.spyOn(first.form, "UseProjectScriptCatalog").mockImplementation((entries, components) => {
+				urls.push(host.Properties["url"]);
+				apply(entries, components);
+			});
+			first.form.ShowProject("Moon", [], [], "C:/Moon/Moon.cseproject");
+			await first.form.Play();
+			expect(applyCatalog).toHaveBeenCalledExactlyOnceWith([], [managed]);
+			expect(urls).toEqual([""]);
+			expect(host.Properties["url"]).toBe("http://127.0.0.1:1234/");
+			finishPoll(null);
+			await flushPromises();
+			expect(applyCatalog).toHaveBeenCalledTimes(1);
+		} finally { first.unmount(); vi.unstubAllGlobals(); }
+	});
+
 	it("ignores a successfully resolved preview request after Stop invalidates it", async () => {
 		vi.stubGlobal("cse", { projects: {
 			PrepareGamePreview: async () => "http://127.0.0.1:1234/",
