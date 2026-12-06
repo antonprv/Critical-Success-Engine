@@ -251,9 +251,12 @@ export function BuildInspectorRows(
 			const head = `${component.Type}.${field.Declared}`;
 			const collection = "Collection" in field ? field.Collection : undefined;
 			const objectMembers = "ObjectMembers" in field ? field.ObjectMembers : undefined;
+			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
+			const managedPrimitive = managedType === "System.String" || managedType === "System.Boolean"
+				|| managedType === "System.Int32" || managedType === "System.Single" || managedType === "System.Double";
 			const liveField = language === "ts"
 				? { componentName: known?.Name ?? className, field: field.Declared, label: field.Name }
-				: (collection || objectMembers) && "Kind" in field && field.Kind === "field"
+				: (collection || objectMembers || managedPrimitive) && "Kind" in field && field.Kind === "field"
 					? { componentName: component.Type, field: field.Declared, label: field.Name, managed: true as const }
 					: undefined;
 			const presentation = language === "ts"
@@ -274,7 +277,6 @@ export function BuildInspectorRows(
 				continue;
 			}
 			const authored = Object.hasOwn(component.Props, field.Declared);
-			const managedType = "ManagedType" in field ? field.ManagedType : undefined;
 			const scriptVector2 = language === "ts" && known?.Vector2Fields?.includes(field.Declared);
 			const scriptVector = scriptVector2 || (language === "ts" && known?.VectorFields?.includes(field.Declared));
 			if (scriptVector || managedType === "System.Numerics.Vector2" || managedType === "System.Numerics.Vector3") {
@@ -370,9 +372,6 @@ export function BuildInspectorRows(
 			if (managedType && "Slider" in field && field.Slider) {
 				row.Kind = "number";
 				row.Slider = { ...field.Slider, Type: managedType };
-				if ("Kind" in field && field.Kind === "field") {
-					row.LiveField = { componentName: component.Type, field: field.Declared, label: field.Name, managed: true };
-				}
 			} else if (presentation?.Slider && (value == null || typeof value === "number")) {
 				row.Kind = "number";
 				row.Slider = { ...presentation.Slider, Type: "System.Double" };

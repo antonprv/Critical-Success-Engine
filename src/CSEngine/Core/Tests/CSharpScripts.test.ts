@@ -268,7 +268,8 @@ describe( "C# components in the game logic runtime", () => {
 				.mockReturnValueOnce( "42" )
 				.mockReturnValueOnce( "invalid" )
 				.mockReturnValueOnce( "[1e400]" )
-				.mockReturnValueOnce( "true" );
+				.mockReturnValueOnce( "false" )
+				.mockReturnValueOnce( JSON.stringify( "live" ) );
 			const host = Object.assign(
 				new FakeHost(),
 				{ ReadInspectorCollection: read },
@@ -301,10 +302,10 @@ describe( "C# components in the game logic runtime", () => {
 			expect( read ).toHaveBeenLastCalledWith( scriptId, "Scores" );
 			expect( capture() ).toEqual( { value: [false, true] } );
 			expect( capture() ).toEqual( { value: 42 } );
-			for ( let index = 0; index < 3; index++ ) {
-				expect( capture() )
-					.toBeNull();
-			}
+			expect( capture() ).toBeNull();
+			expect( capture() ).toBeNull();
+			expect( capture() ).toEqual( { value: false } );
+			expect( capture() ).toEqual( { value: "live" } );
 		},
 	);
 

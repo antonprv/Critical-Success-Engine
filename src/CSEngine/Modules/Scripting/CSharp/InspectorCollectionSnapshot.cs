@@ -35,7 +35,10 @@ namespace CSEngine
 			int nodes = MaxNodes;
 			int text = MaxTextLength;
 			var ancestors = new HashSet<object>( ReferenceEqualityComparer.Instance );
-			if ( !WriteContainerInternal( writer, type, value, gameAssembly, ancestors, 0, ref nodes, ref text ) )
+			bool written = value is bool or string
+				? WriteValueInternal( writer, value, ref text )
+				: WriteContainerInternal( writer, type, value, gameAssembly, ancestors, 0, ref nodes, ref text );
+			if ( !written )
 			{
 				return null;
 			}

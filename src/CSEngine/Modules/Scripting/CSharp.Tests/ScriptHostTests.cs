@@ -104,6 +104,10 @@ namespace CSEngine.Scripting.Tests
 	public sealed class CCollectionBindingProbe : CScriptComponent
 	{
 		[Expose]
+		public bool LiveFlag;
+		[Expose]
+		public string LiveText = "running";
+		[Expose]
 		public Dictionary<string, int> Scores = new() { [ "default" ] = 7 };
 
 		[Expose]
@@ -301,6 +305,10 @@ namespace CSEngine.Scripting.Tests
 			CCollectionBindingProbe.SeenScores![ "default" ] = 42;
 			Assert.Equal( "{\"default\":7}", snapshot );
 			Assert.Equal( "{\"default\":42}", host.ReadInspectorCollection( 1, "Scores" ) );
+			Assert.Equal( "false", host.ReadInspectorCollection( 1, "LiveFlag" ) );
+			Assert.Equal( "\"running\"", host.ReadInspectorCollection( 1, "LiveText" ) );
+			((CCollectionBindingProbe)host.Components[ 1 ]).LiveText = new string( 'x', 4097 );
+			Assert.Null( host.ReadInspectorCollection( 1, "LiveText" ) );
 			Assert.Equal( "[1.5,2.5]", host.ReadInspectorCollection( 1, "Samples" ) );
 			Assert.Equal( "[]", host.ReadInspectorCollection( 1, "Flags" ) );
 			Assert.Null( host.ReadInspectorCollection( 1, "Nested" ) );

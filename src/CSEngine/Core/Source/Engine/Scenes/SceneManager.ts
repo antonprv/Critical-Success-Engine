@@ -160,9 +160,7 @@ export class CSSceneManager {
 			try {
 				const value: unknown = JSON.parse( json );
 
-				return typeof value === "number" || ( value !== null && typeof value === "object" )
-					? CopyInspectorSnapshot( value )
-					: null;
+				return value === null ? null : CopyInspectorSnapshot( value );
 			} catch {
 				return null;
 			}

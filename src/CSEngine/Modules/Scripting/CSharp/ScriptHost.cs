@@ -63,7 +63,7 @@ namespace CSEngine
 			return field is not null && ( field.IsDefined( typeof( ExposeAttribute ), false ) || field.IsDefined( typeof( ExposeAsAttribute ), false ) );
 		}
 
-		/// <summary>Copies exposed numeric, vector, primitive collection or nested data values for Inspector readback.</summary>
+		/// <summary>Copies exposed scalar, vector, primitive collection or nested data values for Inspector readback.</summary>
 		public string? ReadInspectorCollection( int componentId, string fieldName )
 		{
 			if ( !TryGetInspectorFieldInternal( componentId, fieldName, out var component, out var field )

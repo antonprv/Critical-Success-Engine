@@ -725,6 +725,8 @@ it("authors managed collections with CLR-safe scalar values", () => {
 			{ Name: "DefaultSpeed", DeclaringType: "Game.Probe", Type: "System.Int32",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Slider: { Minimum: 0, Maximum: 10, Default: 0 } },
+			{ Name: "Label", DeclaringType: "Game.Probe", Type: "System.String",
+				Kind: "field", Writable: true, Exposed: true, DisplayName: null },
 			{ Name: "Scores", DeclaringType: "Game.Probe", Type: "System.Collections.Generic.Dictionary`2[System.String,System.Int32]",
 				Kind: "field", Writable: true, Exposed: true, DisplayName: null,
 				Collection: { Kind: "dictionary", ElementType: "System.Int32" } },
@@ -883,6 +885,7 @@ it("authors managed collections with CLR-safe scalar values", () => {
 	expect(session.Rows().filter(row => row.LiveField).map(row => row.LiveField)).toEqual([
 		{ componentName: "Game.Probe", field: "Speed", label: "Speed", managed: true },
 		{ componentName: "Game.Probe", field: "DefaultSpeed", label: "DefaultSpeed", managed: true },
+		{ componentName: "Game.Probe", field: "Label", label: "Label", managed: true },
 		{ componentName: "Game.Probe", field: "Scores", label: "Scores", managed: true },
 		{ componentName: "Game.Probe", field: "Flags", label: "Flags", managed: true },
 		{ componentName: "Game.Probe", field: "Offset", label: "Offset", managed: true },
