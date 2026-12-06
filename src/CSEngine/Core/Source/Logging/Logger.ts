@@ -16,6 +16,14 @@ export class CSLogger {
 
 	private static _pendingPost: Promise<boolean> | undefined;
 
+	private static _producerId: string | undefined;
+
+	private static _nextSequence = 1;
+
+	private static _pendingBatch: {
+		Body: string; Header: string; Count: number;
+	} | undefined;
+
 	private static _sealed = false;
 
 	private static _dropped = 0;
@@ -57,8 +65,18 @@ export class CSLogger {
 		const token = new URLSearchParams( fragment.slice( 1 ) )
 			.get( "cse-log-session" );
 
-		CSLogger._projectLogSession = CSLogger.ToSidecar
+		const session = CSLogger.ToSidecar
 			&& CSLogger.IsSessionTokenInternal( token ) ? token : undefined;
+
+		if ( session !== CSLogger._projectLogSession ) {
+			if ( CSLogger._projectLogSession !== undefined ) {
+				CSLogger._buffer.length = 0;
+			}
+			CSLogger._pendingBatch = undefined;
+			CSLogger._producerId = undefined;
+			CSLogger._nextSequence = 1;
+			CSLogger._projectLogSession = session;
+		}
 	}
 
 	/**
@@ -177,7 +195,7 @@ export class CSLogger {
 		if ( CSLogger._pendingPost && !( await CSLogger._pendingPost ) ) {
 			return false;
 		}
-		while ( CSLogger._buffer.length > 0 ) {
+		while ( CSLogger._pendingBatch || CSLogger._buffer.length > 0 ) {
 			if ( deadline.aborted
 				|| !( await CSLogger.PostInternal( deadline ) ) ) {
 				return false;
@@ -210,32 +228,53 @@ export class CSLogger {
 		if ( CSLogger._pendingPost ) {
 			return CSLogger._pendingPost;
 		}
-		if ( !CSLogger.ToSidecar || CSLogger._buffer.length === 0 ) {
+		if ( !CSLogger.ToSidecar || ( !CSLogger._pendingBatch
+			&& CSLogger._buffer.length === 0 ) ) {
 			return Promise.resolve( true );
 		}
-		// At most 64 records, and only while the JSON body fits.
-		const snapshot = CSLogger.TakeBatchInternal();
+		const session = CSLogger._projectLogSession;
+		// Keep the exact serialized body until the receiver acknowledges it.
+		const snapshot = CSLogger._pendingBatch
+			? []
+			: CSLogger.TakeBatchInternal();
+
+		if ( session !== undefined && !CSLogger._pendingBatch ) {
+			CSLogger._producerId ??= crypto.randomUUID();
+			CSLogger._pendingBatch = {
+				Body: CSLogger.ProjectLogBodyInternal( snapshot ),
+				Header: `${ CSLogger._producerId }:${ CSLogger._nextSequence }`,
+				Count: snapshot.length,
+			};
+		}
+		const batch = CSLogger._pendingBatch;
 
 		CSLogger._pendingPost = fetch( CSLogger._projectLogUrl, {
 			method: "POST",
 			signal,
 			headers: {
 				"Content-Type": "application/json",
-				...( CSLogger._projectLogSession === undefined ? {} : {
-					"X-CSE-Log-Session": CSLogger._projectLogSession,
-				} ),
+				...( session !== undefined && batch ? {
+					"X-CSE-Log-Session": session,
+					"X-CSE-Log-Batch": batch.Header,
+				} : {} ),
 			},
-			body: CSLogger.ProjectLogBodyInternal( snapshot ),
+			body: batch?.Body ?? CSLogger.ProjectLogBodyInternal( snapshot ),
 		} )
 			.then( ( response ) => {
 				if ( !response.ok ) {
 					throw new Error( "project log " + response.status );
 				}
+				if ( batch && CSLogger._pendingBatch === batch ) {
+					CSLogger._pendingBatch = undefined;
+					CSLogger._nextSequence += 1;
+				}
 				return true;
 			} )
 			.catch( ( error: unknown ) => {
-				CSLogger._buffer.unshift( ...snapshot );
-				CSLogger.TrimBufferInternal();
+				if ( !batch ) {
+					CSLogger._buffer.unshift( ...snapshot );
+					CSLogger.TrimBufferInternal();
+				}
 				console.warn(
 					"[Logger] failed to reach the project log",
 					error,
@@ -329,7 +368,8 @@ export class CSLogger {
 	}
 
 	private static TrimBufferInternal(): void {
-		const extra = CSLogger._buffer.length - 256;
+		const extra = CSLogger._buffer.length + ( CSLogger._pendingBatch?.Count
+			?? 0 ) - 256;
 
 		if ( extra > 0 ) {
 			CSLogger._dropped += extra;

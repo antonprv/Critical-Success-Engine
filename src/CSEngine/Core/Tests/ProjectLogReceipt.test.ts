@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { CSLogger } from "../Source/Logging/Logger";
 import { ProjectLogPlugin } from "../BuildTools/ProjectLogPlugin.ts";
 
 it(
@@ -159,6 +160,75 @@ it(
 			expect( revoked.status ).toBe( 204 );
 			expect( ( await post( first.token, producer + ":3" ) ).status )
 				.toBe( 403 );
+
+			// Exercise the actual runtime sender and real HTTP receiver
+			// together.
+			const client = await issue();
+			const actualFetch = globalThis.fetch;
+			const calls: { Header: string | null; Body: string; }[] = [];
+			const warn = vi.spyOn( console, "warn" )
+				.mockImplementation( () => {
+				} );
+			const log = vi.spyOn( console, "log" )
+				.mockImplementation( () => {
+				} );
+			const originalHost = self.location.hostname;
+			self.location.hostname = "localhost";
+			try {
+				CSLogger.InitializeProjectLogSession(
+					`#cse-log-session=${ client.token }`,
+				);
+				vi.stubGlobal(
+					"fetch",
+					( input: string, init: RequestInit ) => {
+						calls.push( {
+							Header: new Headers( init.headers ).get(
+								"X-CSE-Log-Batch",
+							),
+							Body: String( init.body ),
+						} );
+						return actualFetch( base + input, init );
+					},
+				);
+				lose = true;
+				CSLogger.LogInfo( "CLIENT_ACK_LOST_FIRST" );
+				CSLogger.FlushToDisk();
+				await vi.waitFor( () => expect( warn ).toHaveBeenCalled() );
+				expect(
+					readFileSync( path, "utf8" )
+						.match( /CLIENT_ACK_LOST_FIRST/gu ),
+				).toHaveLength( 1 );
+				CSLogger.LogInfo( "CLIENT_ACK_LOST_SECOND" );
+				expect( await CSLogger.DrainProjectLog() ).toBe( true );
+				expect( calls ).toHaveLength( 3 );
+				expect( calls[0]?.Header ).toMatch( /^[a-f0-9-]{36}:1$/u );
+				expect( calls[1] ).toEqual( calls[0] );
+				expect( calls[2]?.Header )
+					.toBe( calls[0]?.Header?.replace( /:1$/u, ":2" ) );
+				const disk = readFileSync( path, "utf8" );
+				expect( disk.match( /CLIENT_ACK_LOST_FIRST/gu ) )
+					.toHaveLength( 1 );
+				expect( disk.match( /CLIENT_ACK_LOST_SECOND/gu ) )
+					.toHaveLength( 1 );
+				const result = await ( await actualFetch(
+					base + "/__cse/logs?after=1",
+				) ).json() as {
+					records: { Session: string; Message: string; }[];
+				};
+				expect(
+					result.records.filter( r => r.Session === client.id )
+						.map( r => r.Message.split( " " ).at( -1 ) ),
+				).toEqual( [
+					"CLIENT_ACK_LOST_FIRST", "CLIENT_ACK_LOST_SECOND",
+				] );
+			}
+			finally {
+				CSLogger.InitializeProjectLogSession( "" );
+				self.location.hostname = originalHost;
+				vi.unstubAllGlobals();
+				warn.mockRestore();
+				log.mockRestore();
+			}
 		}
 		finally {
 			await server.close();

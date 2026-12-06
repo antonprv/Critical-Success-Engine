@@ -221,6 +221,9 @@ describe( "Logger", () => {
 							headers: {
 								"Content-Type": "application/json",
 								"X-CSE-Log-Session": token,
+								"X-CSE-Log-Batch": expect.stringMatching(
+									/^[a-f0-9-]{36}:1$/u,
+								),
 							},
 							body: expect.not.stringContaining( token ),
 						} ),
@@ -527,6 +530,93 @@ describe( "Logger", () => {
 					.toBe( posted( send.mock.calls[0] ) );
 				expect( posted( send.mock.calls[1] ) )
 					.toMatch( /retry me/u );
+			},
+		);
+
+		it(
+			"retries the identical authenticated batch before newer lines",
+			async () => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "a".repeat( 64 ) }`,
+				);
+				const send = vi.fn<typeof fetch>()
+					.mockRejectedValueOnce(
+						new TypeError( "lost acknowledgement" ),
+					)
+					.mockResolvedValue( new Response( null, { status: 204 } ) );
+				vi.stubGlobal( "fetch", send );
+				Logger.LogInfo( "first" );
+				Logger.FlushToDisk();
+				await vi.waitFor(
+					() => expect( console.warn ).toHaveBeenCalled(),
+				);
+				Logger.LogInfo( "second" );
+				expect( await Logger.DrainProjectLog() ).toBe( true );
+				const requests = send.mock.calls.map( ( [, init] ) => ( {
+					batch: new Headers( init?.headers ).get(
+						"X-CSE-Log-Batch",
+					),
+					body: init?.body,
+				} ) );
+				expect( requests ).toHaveLength( 3 );
+				expect( requests[0]?.batch ).toMatch( /^[a-f0-9-]{36}:1$/u );
+				expect( requests[1] ).toEqual( requests[0] );
+				expect( requests[2]?.batch )
+					.toBe( requests[0]?.batch?.replace( /:1$/u, ":2" ) );
+				expect( requests[2]?.body ).toMatch( /second/u );
+				expect( requests[2]?.body ).not.toMatch( /first/u );
+			},
+		);
+
+		it(
+			"bounds the authenticated queue and never advances a refused batch",
+			async () => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "a".repeat( 64 ) }`,
+				);
+				const send = vi.fn<typeof fetch>(
+					async () => new Response( null, { status: 503 } ),
+				);
+				vi.stubGlobal( "fetch", send );
+				Logger.LogInfo( "retained" );
+				Logger.FlushToDisk();
+				await vi.waitFor(
+					() => expect( console.warn ).toHaveBeenCalled(),
+				);
+				for ( let index = 0; index < 256; index += 1 ) {
+					Logger.LogInfo( `queued ${ index }` );
+				}
+				expect( buffer() ).toHaveLength( 255 );
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( send ).toHaveBeenCalledTimes( 2 );
+				const first = send.mock.calls[0]?.[1];
+				const retry = send.mock.calls[1]?.[1];
+				expect( retry?.headers ).toEqual( first?.headers );
+				expect( retry?.body ).toBe( first?.body );
+				expect( retry?.body ).toMatch( /retained/u );
+				expect( retry?.body ).not.toMatch( /queued/u );
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "b".repeat( 64 ) }`,
+				);
+				send.mockResolvedValue( new Response( null, { status: 204 } ) );
+				Logger.LogInfo( "new session" );
+				expect( await Logger.DrainProjectLog() ).toBe( true );
+				expect( send ).toHaveBeenCalledTimes( 3 );
+				const fresh = send.mock.calls[2]?.[1];
+				const header = new Headers( fresh?.headers ).get(
+					"X-CSE-Log-Batch",
+				);
+				expect( header ).toMatch( /^[a-f0-9-]{36}:1$/u );
+				expect( header ).not
+					.toBe(
+						new Headers( first?.headers ).get( "X-CSE-Log-Batch" ),
+					);
+				expect( fresh?.body ).toMatch( /new session/u );
+				expect( fresh?.body ).not.toMatch( /retained|queued/u );
 			},
 		);
 
