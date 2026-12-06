@@ -16,6 +16,14 @@ import {
 } from "./ScriptProtocol.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
+/** One metadata/IL/PDB update emitted for the currently loaded managed assembly. */
+export interface FManagedScriptHotReload {
+	ModuleVersionId: string;
+	Metadata: string;
+	Il: string;
+	Pdb: string;
+}
+
 /** The .NET side: the game's C# components behind one call per phase. */
 export interface IScriptBackend {
 	/** Assembly transform basis. Absent or 1 uses legacy Y up. */
@@ -24,6 +32,12 @@ export interface IScriptBackend {
 	readonly Names: string[];
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;
 	ReadInspectorCollection?( componentId: number, fieldName: string ): string | null;
+	/** Whether this runtime can apply method-body Hot Reload deltas. */
+	readonly HotReloadSupported?: boolean;
+	/** MVID of the loaded assembly; unchanged across metadata generations. */
+	readonly ModuleVersionId?: string;
+	/** Apply one validated Roslyn metadata/IL/PDB delta. */
+	ApplyHotReload?( update: FManagedScriptHotReload ): void;
 	/**
 	 * One phase: the batch's commands (see ScriptProtocol.ts) in; the areas
 	 * the results are in (read before the next phase).
@@ -229,6 +243,27 @@ export class CSScriptRuntime {
 	public ReadInspectorCollection( componentId: number, fieldName: string ): string | null {
 		if ( this._running || !this._names.has( componentId ) ) return null;
 		return this._backend.ReadInspectorCollection?.( componentId, fieldName ) ?? null;
+	}
+
+	/** Whether the loaded .NET runtime supports managed Hot Reload. */
+	public get HotReloadSupported(): boolean {
+		return this._backend.HotReloadSupported ?? false;
+	}
+
+	/** MVID of the loaded managed assembly. */
+	public get ModuleVersionId(): string | null {
+		return this._backend.ModuleVersionId ?? null;
+	}
+
+	/** Applies a managed delta at the worker's message boundary. */
+	public ApplyHotReload( update: FManagedScriptHotReload ): void {
+		if ( !this._backend.ApplyHotReload || !this.HotReloadSupported ) {
+			throw new Error( "The loaded .NET runtime does not support managed Hot Reload" );
+		}
+		if ( this._backend.ModuleVersionId !== update.ModuleVersionId ) {
+			throw new Error( "The managed Hot Reload delta targets a stale assembly revision" );
+		}
+		this._backend.ApplyHotReload( update );
 	}
 
 	/** Live C# components. */

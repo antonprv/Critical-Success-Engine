@@ -5,8 +5,10 @@ import type {
 	IScriptFastTransport, FScriptSharedAreas, IScriptSlotTransport,
 } from "./Bridge.ts";
 import { CopyBatch, TransformStride } from "./ScriptProtocol.ts";
-import type { IScriptFastHooks, IScriptBackend } from "./ScriptRuntime.ts";
+import type { FManagedScriptHotReload, IScriptFastHooks, IScriptBackend } from "./ScriptRuntime.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
+
+declare const __DEV__: boolean;
 
 /**
  * Where the engine serves a game's C# scripts
@@ -133,6 +135,9 @@ interface IManagedScriptExports
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;
 	ReadInspectorCollection?( componentId: number, fieldName: string ): string | null;
 	CoordinateVersion?(): 1 | 2;
+	HotReloadSupported?(): boolean;
+	GetModuleVersionId?(): string;
+	ApplyUpdate?( moduleVersionId: string, metadata: string, il: string, pdb: string ): void;
 	/** One phase in the phase slot; its version. */
 	Run(): number;
 }
@@ -276,6 +281,7 @@ type FDotnetResourceLoader = (
 ) => Promise<Response> | undefined;
 
 interface IDotnetBuilder {
+	withEnvironmentVariable?( name: string, value: string ): IDotnetBuilder;
 	create(): Promise<{
 		getConfig(): { mainAssemblyName: string; };
 		localHeapViewU8(): Uint8Array;
@@ -363,7 +369,10 @@ export async function LoadScriptsWasm(
 	const builder = dotnetJsUrl.startsWith( "file:" )
 		? dotnet
 		: dotnet.withResourceLoader( WasmResourceLoader );
-	const runtime = await builder.create();
+	const configured = typeof __DEV__ !== "undefined" && __DEV__
+		? builder.withEnvironmentVariable?.( "DOTNET_MODIFIABLE_ASSEMBLIES", "debug" ) ?? builder
+		: builder;
+	const runtime = await configured.create();
 	// C#'s calls of contracts implemented in TypeScript
 	let serveSlot: IScriptSlotServer = {
 		ServeSlot: () => {
@@ -390,11 +399,24 @@ export async function LoadScriptsWasm(
 	) ).CSEngine.Browser.ScriptExports;
 	const names = exports.Start( runtime.getConfig().mainAssemblyName );
 
+	const moduleVersionId = exports.GetModuleVersionId?.();
+	const applyUpdate = exports.ApplyUpdate;
+	const hotReloadSupported = exports.HotReloadSupported?.() === true
+		&& !!moduleVersionId && applyUpdate !== undefined;
+
 	return {
 		CoordinateVersion: exports.CoordinateVersion?.() ?? 1,
 		Names: names === "" ? [] : names.split( "," ),
 		ReadInspectorEnum: ( componentId, fieldName ) => exports.ReadInspectorEnum?.( componentId, fieldName ) ?? null,
 		ReadInspectorCollection: ( componentId, fieldName ) => exports.ReadInspectorCollection?.( componentId, fieldName ) ?? null,
+		HotReloadSupported: hotReloadSupported,
+		...( moduleVersionId === undefined ? {} : { ModuleVersionId: moduleVersionId } ),
+		ApplyHotReload: ( update: FManagedScriptHotReload ) => {
+			if ( !hotReloadSupported || !applyUpdate || update.ModuleVersionId !== moduleVersionId ) {
+				throw new Error( "The managed Hot Reload delta targets an unsupported or stale runtime" );
+			}
+			applyUpdate.call( exports, update.ModuleVersionId, update.Metadata, update.Il, update.Pdb );
+		},
 		Run: PhaseRuns( () => runtime.localHeapViewU8(), exports ),
 		Slots: SharedSlotTransport( () => runtime.localHeapViewU8(), exports ),
 		ServeSlots: ( server ) => {

@@ -5,6 +5,7 @@ using CSEngine.Bridge;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Reflection.Metadata;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 
@@ -18,6 +19,7 @@ namespace CSEngine.Browser
 	public static partial class ScriptExports
 	{
 		private static CSScriptHost? _host;
+		private static Assembly? _assembly;
 		private static int _coordinateVersion;
 
 		/// <summary>The transform axes declared by the game's assembly.</summary>
@@ -48,7 +50,64 @@ namespace CSEngine.Browser
 				}
 			}
 			_host.Registry.Register( assembly );
+			_assembly = assembly;
 			return string.Join( ",", _host.Registry.Names );
+		}
+
+		/// <summary>Whether this runtime can apply managed Hot Reload deltas.</summary>
+		[JSExport]
+		public static bool HotReloadSupported() => MetadataUpdater.IsSupported;
+
+		/// <summary>The module identity that a managed delta must target.</summary>
+		[JSExport]
+		public static string GetModuleVersionId() => ScriptAssembly.ManifestModule.ModuleVersionId.ToString( "D" );
+
+		/// <summary>Applies a Roslyn method-body delta to the loaded game assembly.</summary>
+		[JSExport]
+		public static void ApplyUpdate(
+			string expectedModuleVersionId,
+			string metadataDelta,
+			string ilDelta,
+			string pdbDelta
+		)
+		{
+			Assembly assembly = ScriptAssembly;
+
+			if ( !Guid.TryParse( expectedModuleVersionId, out Guid expected )
+				|| assembly.ManifestModule.ModuleVersionId != expected )
+			{
+				throw new InvalidOperationException( "The managed Hot Reload delta targets a stale assembly revision." );
+			}
+			if ( !MetadataUpdater.IsSupported )
+			{
+				throw new PlatformNotSupportedException( "This .NET runtime does not support managed Hot Reload." );
+			}
+
+			byte[] metadata = DecodeDelta( metadataDelta, "metadata" );
+			byte[] il = DecodeDelta( ilDelta, "IL" );
+			byte[] pdb = DecodeDelta( pdbDelta, "PDB" );
+
+			MetadataUpdater.ApplyUpdate( assembly, metadata, il, pdb );
+		}
+
+		private static Assembly ScriptAssembly => _assembly
+			?? throw new InvalidOperationException( "ScriptExports.Start was not called" );
+
+		private const int MaxHotReloadDeltaBytes = 16 * 1024 * 1024;
+
+		private static byte[] DecodeDelta( string value, string name )
+		{
+			if ( string.IsNullOrEmpty( value ) || value.Length > ( MaxHotReloadDeltaBytes * 4 / 3 ) + 8 )
+			{
+				throw new ArgumentException( $"The managed Hot Reload {name} delta is empty or too large.", name );
+			}
+			byte[] bytes = Convert.FromBase64String( value );
+
+			if ( bytes.Length == 0 || bytes.Length > MaxHotReloadDeltaBytes )
+			{
+				throw new ArgumentException( $"The managed Hot Reload {name} delta is empty or too large.", name );
+			}
+			return bytes;
 		}
 
 		/// <summary>One phase: commands in the phase slot (way 2), results out in it (see Protocol.cs); its version.</summary>
