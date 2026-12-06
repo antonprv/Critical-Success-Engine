@@ -387,7 +387,7 @@ describe( "Logger", () => {
 			"keeps a managed exception stack in the project log message",
 			() => {
 				SilenceConsole();
-				const fetchMock = vi.fn(
+				const fetchMock = vi.fn<typeof fetch>(
 					() => Promise.resolve(
 						new Response( null, { status: 204 } ),
 					),
@@ -402,8 +402,7 @@ describe( "Logger", () => {
 				);
 				Logger.FlushToDisk();
 				const posted = JSON.parse( String(
-					( fetchMock.mock.calls[0] as [string, RequestInit] )[1]
-						.body,
+					fetchMock.mock.calls[0]?.[1]?.body,
 				) ) as {
 					records: { Message: string; Severity: string; }[];
 				};
@@ -766,7 +765,7 @@ describe( "Logger", () => {
 				Logger.ConnectProjectLogWorker( { postMessage } );
 				const message = postMessage.mock.calls[0]![0];
 				Logger.InitializeProjectLogSession( "" );
-				const send = vi.fn(
+				const send = vi.fn<typeof fetch>(
 					() => Promise.resolve(
 						new Response( null, { status: 204 } ),
 					),
@@ -794,7 +793,11 @@ describe( "Logger", () => {
 							+ stack,
 					);
 					vi.advanceTimersByTime( 5000 );
-					const init = send.mock.calls[0]?.[1] as RequestInit;
+					const init = send.mock.calls[0]?.[1];
+
+					if ( !init ) {
+						throw new Error( "Missing worker log request" );
+					}
 					const posted = JSON.parse( String( init.body ) ) as {
 						records: {
 							Time: string;
