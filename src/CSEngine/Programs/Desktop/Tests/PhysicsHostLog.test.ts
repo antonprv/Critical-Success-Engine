@@ -10,7 +10,7 @@ import { PhysicsHostLogShell } from "../Source/Main/PhysicsHostLog";
 import { WriteElectronShell } from "../Source/Main/ProjectElectronShell";
 
 describe( "native physics project log", () => {
-	it( "the parent posts a physics record with its own session", () => {
+	it( "the parent posts a physics record with its own session", async () => {
 		const host = "ab".repeat( 32 );
 		const browser = "cd".repeat( 32 );
 		const env = {
@@ -20,19 +20,26 @@ describe( "native physics project log", () => {
 			CSE_BROWSER_LOG_SESSION: browser,
 			CSE_PROGRAM_URL: "http://127.0.0.1:9/#cse-log-session=" + browser,
 		};
-		const ran = runInNewContext( `
+		const ran = await runInNewContext( `
 			${ PhysicsHostLogShell }
-			const child = physicsChildEnv(env);
-			const calls = [];
-			const record = { Time: "2026-12-05T00:00:00.000Z", Severity: "Warning", Category: "Physics", Message: "native step" };
-			postPhysicsHostLog(env, { csePhysicsLog: record }, (url, init) => {
-				calls.push({ url, init });
-				return Promise.resolve();
-			});
-			postPhysicsHostLog(env, { csePhysicsLog: { ...record, Category: "Runtime" } }, () => { throw new Error("page record"); });
-			postPhysicsHostLog({ ...env, CSE_PHYSICS_LOG_URL: "https://evil.example/__cse/logs" }, { csePhysicsLog: record }, () => { throw new Error("other host"); });
-			({ child, calls });
-		`, { env } ) as {
+			(async () => {
+				const child = physicsChildEnv(env);
+				const calls = [];
+				const record = { Time: "2026-12-05T00:00:00.000Z", Severity: "Warning", Category: "Physics", Message: "native step" };
+				const main = createPhysicsHostLog(env, async (url, init) => {
+					calls.push({ url, init });
+					return { ok: true, status: 204 };
+				}, () => { throw new Error("delivery failed"); });
+				main.enqueue({ csePhysicsLog: record });
+				main.enqueue({ csePhysicsLog: { ...record, Category: "Runtime" } });
+				const foreign = createPhysicsHostLog({ ...env, CSE_PHYSICS_LOG_URL: "https://evil.example/__cse/logs" },
+					() => { throw new Error("other host"); }, () => undefined);
+				foreign.enqueue({ csePhysicsLog: record });
+				await main.drain();
+				await foreign.drain();
+				return { child, calls };
+			})();
+		`, { env, AbortSignal } ) as {
 			child: Record<string, string | undefined>;
 			calls: { url: string; init: { headers: Record<string, string>; body: string; }; }[];
 		};
@@ -49,6 +56,51 @@ describe( "native physics project log", () => {
 		expect( ran.calls[0]!.init.body ).not.toContain( host );
 	} );
 
+	it( "drains accepted native records and reports HTTP failure and queue overflow", async () => {
+		const exercise = runInNewContext( `
+			${ PhysicsHostLogShell }
+			async () => {
+				const env = {
+					CSE_PHYSICS_LOG_URL: "http://127.0.0.1:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				};
+				let first;
+				const requests = [];
+				const reports = [];
+				const sender = createPhysicsHostLog(env, (_url, options) => {
+					requests.push(JSON.parse(options.body).records);
+					return requests.length === 1
+						? new Promise(resolve => { first = resolve; })
+						: Promise.resolve({ ok: false, status: 503 });
+				}, message => reports.push(message));
+				for (let index = 0; index < 80; index++) {
+					if (index === 1) await Promise.resolve();
+					sender.enqueue({ csePhysicsLog: {
+						Time: "2026-12-06", Category: "Physics", Severity: "Warning", Message: String(index),
+					} });
+				}
+				let completed = false;
+				const drained = sender.drain().then(() => { completed = true; });
+				await Promise.resolve();
+				const early = completed;
+				first({ ok: true, status: 204 });
+				await drained;
+				return { early, requests, reports };
+			}
+		`, { AbortSignal } ) as () => Promise<{
+			early: boolean;
+			requests: { Message: string; }[][];
+			reports: string[];
+		}>;
+		const result = await exercise();
+		expect( result.early ).toBe( false );
+		expect( result.requests.flat().map( record => record.Message ) )
+			.toEqual( Array.from( { length: 64 }, ( _, index ) => String( index ) ) );
+		expect( result.requests.every( records => records.length <= 16 ) ).toBe( true );
+		expect( result.reports ).toContain( "Physics log delivery failed (HTTP 503)." );
+		expect( result.reports ).toContain( "Physics log dropped 16 records." );
+	} );
+
 	it( "the generated shell strips the host session from the physics process", () => {
 		const directory = mkdtempSync( join( tmpdir(), "cse-physics-log-" ) );
 
@@ -58,7 +110,7 @@ describe( "native physics project log", () => {
 
 			expect( main ).toContain( "function physicsChildEnv" );
 			expect( main ).toContain( "env: physicsChildEnv(process.env)" );
-			expect( main ).toContain( "started.on(\"message\", (data) => postPhysicsHostLog(process.env, data, fetch))" );
+			expect( main ).toContain( "started.on(\"message\", physicsLog.enqueue)" );
 		}
 		finally {
 			rmSync( directory, { recursive: true, force: true } );

@@ -39,17 +39,74 @@ function physicsHostRecord(data) {
 	if (/[\u0000-\u001F\u007F]/u.test(record.Time + record.Message)) return null;
 	return { Time: record.Time, Severity: record.Severity, Category: "Physics", Message: record.Message };
 }
-function postPhysicsHostLog(env, data, fetchImpl) {
+function createPhysicsHostLog(env, fetchImpl, report) {
 	const target = physicsLogTarget(env);
-	const record = physicsHostRecord(data);
-	if (!target || !record || typeof fetchImpl !== "function") return;
-	void Promise.resolve(fetchImpl(target.url, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			"X-CSE-Log-Session": target.token,
+	const pending = [];
+	let flight;
+	let sending = 0;
+	let dropped = 0;
+	let failed = 0;
+	let sealed = false;
+
+	function deliveryFailed(count, reason) {
+		if (failed === 0) report("Physics log delivery failed (" + reason + ").");
+		failed += count;
+	}
+
+	async function flush() {
+		while (pending.length > 0) {
+			const records = pending.splice(0, 16);
+			sending = records.length;
+			try {
+				const response = await fetchImpl(target.url, {
+					method: "POST",
+					redirect: "error",
+					signal: AbortSignal.timeout(1000),
+					headers: {
+						"Content-Type": "application/json",
+						"X-CSE-Log-Session": target.token,
+					},
+					body: JSON.stringify({ records }),
+				});
+				if (!response.ok) deliveryFailed(records.length, "HTTP " + response.status);
+				response.body?.cancel().catch(() => undefined);
+			} catch {
+				deliveryFailed(records.length, "transport error");
+			} finally {
+				sending = 0;
+			}
+		}
+	}
+
+	function start() {
+		flight ??= Promise.resolve().then(flush).finally(() => {
+			flight = undefined;
+			if (pending.length > 0) start();
+		});
+	}
+
+	return {
+		enqueue(data) {
+			if (!target || sealed) return;
+			const record = physicsHostRecord(data);
+			if (!record) return;
+			if (pending.length + sending >= 64) {
+				dropped++;
+				return;
+			}
+			pending.push(record);
+			start();
 		},
-		body: JSON.stringify({ records: [record] }),
-	})).catch(function () { return undefined; });
+		async drain() {
+			if (sealed) {
+				while (flight) await flight;
+				return;
+			}
+			sealed = true;
+			while (flight) await flight;
+			if (dropped) report("Physics log dropped " + dropped + " records.");
+			if (failed) report("Physics log delivery was not fully acknowledged (" + failed + " records).");
+		},
+	};
 }
 `;
