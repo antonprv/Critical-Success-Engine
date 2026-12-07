@@ -65,6 +65,8 @@ it("rejects a JSON array body", async () => {
 it.each([
 	null, { records: null }, { records: [null] }, { records: [1] }, { records: [[]] },
 	{ records: [{ ...Record, Extra: 1 }] },
+	{ records: [{ ...Record, Origin: "Unknown" }] },
+	{ records: [{ ...Record, Origin: null }] },
 	{ records: [{ ...Record, SourceFile: "Player.ts" }] },
 	{ records: [{ ...Record, SourceLine: 3 }] },
 	{ records: [{ ...Record, SourceFile: "Player.ts", SourceLine: 0 }] },
@@ -150,7 +152,7 @@ it("accepts a complete bounded page with structured metadata and escaped Unicode
 		...Record, Sequence: i + 1,
 		Project: "\ud800".repeat(1024), Message: "\ud800".repeat(1024),
 		SourceFile: "\ud800".repeat(512), SourceLine: Number.MAX_SAFE_INTEGER,
-		Stack: "\ud800".repeat(2048),
+		Stack: "\ud800".repeat(2048), Origin: "CSharp",
 	}));
 	const body = JSON.stringify({ records, dropped: 7 });
 	expect(Buffer.byteLength(body)).toBeGreaterThan(786432);

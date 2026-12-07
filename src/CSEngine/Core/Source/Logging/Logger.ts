@@ -137,6 +137,41 @@ export class CSLogger {
 		CSLogger._minimumByCategory.clear();
 	}
 
+	/**
+	 * Managed messages carry host-supplied metadata, never a JS bridge frame.
+	 */
+	public static LogManaged(
+		level: ELogType, message: string, source: FProjectLogMetadata = {},
+	): void {
+		const metadata: FProjectLogMetadata = { Origin: "CSharp" };
+		const file = source.SourceFile;
+		const line = source.SourceLine;
+
+		if ( typeof file === "string" && file.length > 0
+			&& file.length <= ProjectLogSourceChars
+			&& !/[\u0000-\u001F\u007F]/u.test( file )
+			&& typeof line === "number" && Number.isSafeInteger( line )
+			&& line > 0 ) {
+			metadata.SourceFile = file;
+			metadata.SourceLine = line;
+		}
+		const stack = CSLogger.CleanStackInternal( source.Stack );
+
+		if ( stack !== undefined ) {
+			metadata.Stack = stack;
+		}
+		CSLogger.WriteInternal(
+			level,
+			message,
+			"Runtime",
+			undefined,
+			metadata,
+		);
+		if ( level === ELogType.Error ) {
+			Trace.Error( message );
+		}
+	}
+
 	public static LogDebug( message: string, category = "Runtime" ): void {
 		CSLogger.WriteInternal( ELogType.Debug, message, category );
 	}
@@ -470,6 +505,7 @@ export class CSLogger {
 		message: string,
 		category: string,
 		stack?: string,
+		managedMetadata?: FProjectLogMetadata,
 	): void {
 		const validCategory = CSLogger.IsCategoryInternal( category )
 			? category
@@ -490,7 +526,8 @@ export class CSLogger {
 				{
 					Line: line.slice( 0, 2048 ),
 					Category: validCategory,
-					...CSLogger.MetadataInternal( caller, stack ),
+					...( managedMetadata
+						?? CSLogger.MetadataInternal( caller, stack ) ),
 				},
 			);
 			CSLogger.TrimBufferInternal();
@@ -532,16 +569,24 @@ export class CSLogger {
 			metadata.SourceFile = file;
 			metadata.SourceLine = line;
 		}
-		if ( typeof stack === "string" && stack.length > 0 ) {
-			const clean = stack.replace( /\r\n?/gu, "\n" )
-				.replace( /[\u0000-\u0008\u000B-\u001F\u007F]/gu, " " )
-				.slice( 0, ProjectLogStackChars );
+		const clean = CSLogger.CleanStackInternal( stack );
 
-			if ( clean.length > 0 ) {
-				metadata.Stack = clean;
-			}
+		if ( clean !== undefined ) {
+			metadata.Stack = clean;
 		}
 		return metadata;
+	}
+
+	private static CleanStackInternal( stack: unknown ): string | undefined {
+		if ( typeof stack !== "string"
+			|| stack.length === 0 ) {
+			return undefined;
+		}
+		const clean = stack.replace( /\r\n?/gu, "\n" )
+			.replace( /[\u0000-\u0008\u000B-\u001F\u007F]/gu, " " )
+			.slice( 0, ProjectLogStackChars );
+
+		return clean.length > 0 ? clean : undefined;
 	}
 
 	private static GetCallSiteInternal(): string {

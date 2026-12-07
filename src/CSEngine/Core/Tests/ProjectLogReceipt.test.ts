@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createServer } from "vite";
 import { expect, it, vi } from "vitest";
 import { CSLogger } from "../Source/Logging/Logger";
+import { ELogType } from "../Source/Logging/LogType";
 import { ProjectLogPlugin } from "../BuildTools/ProjectLogPlugin.ts";
 import {
 	ReadProjectLogs,
@@ -308,14 +309,23 @@ it(
 				"Error: structured fault\n    at Update "
 				+ "(C:/Games/Moon/Source/Player.ts:14:2)";
 			CSLogger.LogException( error, "running", "Gameplay" );
+			CSLogger.LogManaged(
+				ELogType.Warning,
+				"[C#] Player.cs(14): managed",
+				{ SourceFile: "Player.cs", SourceLine: 14 },
+			);
+			CSLogger.LogManaged( ELogType.Error, "[C#] legacy text" );
+			CSLogger.LogManaged(
+				ELogType.Error,
+				"[C#] managed fault",
+				{ Stack: "at Faulty.Update()" },
+			);
 			expect( await CSLogger.DrainProjectLog() ).toBe( true );
 			const path = join( root, "Saved", "Logs", "Game.log" );
-			const disk = JSON.parse(
-				readFileSync( path, "utf8" ).trim(),
-			) as Record<
-				string,
-				unknown
-			>;
+			const rows = readFileSync( path, "utf8" ).trim()
+				.split( "\n" )
+				.map( line => JSON.parse( line ) as Record<string, unknown> );
+			const disk = rows[0];
 			expect( disk ).toMatchObject( {
 				Category: "Gameplay", Severity: "Error",
 				SourceFile: expect.stringMatching(
@@ -327,10 +337,28 @@ it(
 			const payload = await ( await actualFetch(
 				base + "/__cse/logs?after=1",
 			) ).json();
-			expect( payload.records ).toEqual( [disk] );
+			expect( rows ).toHaveLength( 4 );
+			expect( rows[1] )
+				.toMatchObject(
+					{
+						Origin: "CSharp",
+						SourceFile: "Player.cs",
+						SourceLine: 14,
+						Severity: "Warning",
+					},
+				);
+			expect( rows[2] )
+				.toMatchObject( { Origin: "CSharp", Severity: "Error" } );
+			expect( rows[2] ).not.toHaveProperty( "SourceFile" );
+			expect( rows[3] )
+				.toMatchObject(
+					{ Origin: "CSharp", Stack: "at Faulty.Update()" },
+				);
+			expect( rows[3] ).not.toHaveProperty( "SourceLine" );
+			expect( payload.records ).toEqual( rows );
 			vi.unstubAllGlobals();
 			expect( ( await ReadProjectLogs( base, 1 ) ).records )
-				.toEqual( [disk] );
+				.toEqual( rows );
 		} finally {
 			CSLogger.InitializeProjectLogSession( "" );
 			self.location.hostname = originalHost;

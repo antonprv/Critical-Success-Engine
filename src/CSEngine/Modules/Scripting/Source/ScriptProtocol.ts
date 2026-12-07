@@ -2,7 +2,8 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import {
-	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue, type FSlotAreas,
+	LocalAreas, ReadValue, CSSlotReader, CSSlotWriter, WriteValue,
+	type FSlotAreas,
 	type FStreamBatch,
 } from "@cse/datastream";
 
@@ -283,6 +284,15 @@ export function CopyBatch( batch: CSSlotWriter, into: FSlotAreas ): void {
 	into.Bytes.set( from.Bytes.subarray( 0, batch.ByteCount ) );
 }
 
+/**
+ * Managed source/stack supplied by the host, never parsed from display text.
+ */
+export interface FScriptLogMetadata {
+	SourceFile?: string;
+	SourceLine?: number;
+	Stack?: string;
+}
+
 /** What a phase gave back. */
 export interface FScriptResults {
 	/** Transform records of the entities C# moved. */
@@ -292,6 +302,8 @@ export interface FScriptResults {
 	Toasts: string[];
 	Hud: [string, string][];
 	Logs: [EScriptLogLevel, string][];
+	LogMetadata?: FScriptLogMetadata[];
+	ErrorMetadata?: FScriptLogMetadata[];
 	/** Entities C# asked to destroy. */
 	Destroy: number[];
 	/** Component id, message. */
@@ -299,10 +311,13 @@ export interface FScriptResults {
 }
 
 /** Reads a phase's results out of a slot's areas. */
-export function ReadResults( areas: FSlotAreas ): FScriptResults {
+export function ReadResults(
+	areas: FSlotAreas,
+	metadataVersion?: 1,
+): FScriptResults {
 	const r = new CSSlotReader( areas );
 
-	return {
+	const results: FScriptResults = {
 		// copied out of the slot (it is written again by the next phase)
 		Transforms: r.Numbers( r.Number() * TransformStride ),
 		Stream: r.Array( () => r.Batch() ),
@@ -312,6 +327,23 @@ export function ReadResults( areas: FSlotAreas ): FScriptResults {
 		Destroy: r.Array( () => r.Number() ),
 		Errors: r.Array( () => [ r.Number(), r.String() ] ),
 	};
+
+	if ( metadataVersion === 1 ) {
+		const readMetadata = (): FScriptLogMetadata => {
+			const file = r.String();
+			const line = r.Number();
+			const stack = r.String();
+
+			return {
+				...( file && Number.isSafeInteger( line ) && line > 0
+					? { SourceFile: file, SourceLine: line } : {} ),
+				...( stack ? { Stack: stack } : {} ),
+			};
+		};
+		results.LogMetadata = results.Logs.map( readMetadata );
+		results.ErrorMetadata = results.Errors.map( readMetadata );
+	}
+	return results;
 }
 
 /** Results written the way C# writes them (tests and fakes of the host). */
@@ -353,6 +385,21 @@ export function WriteResults(
 		w.Number( entity );
 	}
 	pairs( results.Errors );
+	{
+		const writeMetadata = (
+			count: number,
+			items: FScriptLogMetadata[] = [],
+		): void => {
+			for ( let i = 0; i < count; i++ ) {
+				const item = items[i];
+				w.String( item?.SourceFile ?? "" );
+				w.Number( item?.SourceLine ?? 0 );
+				w.String( item?.Stack ?? "" );
+			}
+		};
+		writeMetadata( results.Logs?.length ?? 0, results.LogMetadata );
+		writeMetadata( results.Errors?.length ?? 0, results.ErrorMetadata );
+	}
 	return areas;
 }
 

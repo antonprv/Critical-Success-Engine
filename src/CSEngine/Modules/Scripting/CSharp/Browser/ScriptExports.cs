@@ -26,6 +26,10 @@ namespace CSEngine.Browser
 		[JSExport]
 		public static int CoordinateVersion() => _coordinateVersion;
 
+		/// <summary>Version of the optional metadata tail in phase results.</summary>
+		[JSExport]
+		public static int LogMetadataVersion() => 1;
+
 		/// <summary>Starts the host with the components of <paramref name="assemblyName"/>; returns their names (comma-separated).</summary>
 		[JSExport]
 		[UnconditionalSuppressMessage( "Trimming", "IL2026", Justification = "The game assembly is rooted (Sdk/CSEngine.Game.targets)." )]

@@ -6,6 +6,7 @@
  * reader.
  */
 export interface FProjectLogMetadata {
+	Origin?: "CSharp";
 	SourceFile?: string;
 	SourceLine?: number;
 	Stack?: string;
@@ -14,6 +15,7 @@ export interface FProjectLogMetadata {
 export const ProjectLogSourceChars = 512;
 export const ProjectLogStackChars = 2048;
 export const ProjectLogMetadataKeys = [
+	"Origin",
 	"SourceFile",
 	"SourceLine",
 	"Stack",
@@ -41,6 +43,13 @@ export function ReadProjectLogMetadata(
 	const hasLine = Object.hasOwn( record, "SourceLine" );
 	const hasStack = Object.hasOwn( record, "Stack" );
 	const result: FProjectLogMetadata = {};
+
+	if ( Object.hasOwn( record, "Origin" ) ) {
+		if ( record["Origin"] !== "CSharp" ) {
+			return null;
+		}
+		result.Origin = "CSharp";
+	}
 
 	if ( hasFile || hasLine ) {
 		if ( !hasFile || !hasLine || typeof file !== "string"

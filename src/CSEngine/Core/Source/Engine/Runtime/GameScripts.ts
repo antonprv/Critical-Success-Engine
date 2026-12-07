@@ -8,6 +8,7 @@ import {
 } from "@cse/scripting";
 import { Part as CSharpPart } from "virtual:cse/part/CSharpGameLogic";
 import { CSLogger } from "../../Logging/Logger";
+import { ELogType } from "../../Logging/LogType";
 import type { IEngineContext } from "../Core/EngineContext";
 import { MissingModuleMessage } from "../Modules/MissingModule";
 
@@ -116,21 +117,16 @@ function ScriptWorld(
 		DestroyEntity: ( id ) => world.Get( id )?.Destroy(),
 		Toast: ( text ) => ui.Toast( text ),
 		SetHud: ( key, text ) => ui.SetHud( key, text ),
-		Log: ( level, text ) => {
-			const message = `[C#] ${ text }`;
-
-			if ( level === EScriptLogLevel.Error ) {
-				CSLogger.LogError( message );
-			}
-			else if ( level === EScriptLogLevel.Warning ) {
-				CSLogger.LogWarning( message );
-			}
-			else {
-				CSLogger.LogInfo( message );
-			}
+		Log: ( level, text, metadata ) => {
+			const severity = level === EScriptLogLevel.Error
+				? ELogType.Error : level === EScriptLogLevel.Warning
+					? ELogType.Warning : ELogType.Info;
+			CSLogger.LogManaged( severity, `[C#] ${ text }`, metadata );
 		},
-		ComponentFailed: ( component, message ) => CSLogger.LogError(
-			`[C#] ${ component }: ${ message }`,
+		ComponentFailed: ( component, message, metadata ) => (
+			CSLogger.LogManaged(
+				ELogType.Error, `[C#] ${ component }: ${ message }`, metadata,
+			)
 		),
 	};
 }

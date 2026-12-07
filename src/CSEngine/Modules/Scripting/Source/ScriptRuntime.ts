@@ -13,10 +13,13 @@ import {
 	CSScriptCommandWriter,
 	EScriptHook, EScriptLifecycle, ReadResults, TransformStride,
 	type FScriptInputSnapshot, type EScriptLogLevel, type EScriptOverlapEvent,
+	type FScriptLogMetadata,
 } from "./ScriptProtocol.ts";
 import type { FSlotAreas, CSSlotWriter } from "@cse/datastream";
 
-/** One metadata/IL/PDB update emitted for the currently loaded managed assembly. */
+/**
+ * One metadata/IL/PDB update emitted for the currently loaded managed assembly.
+ */
 export interface FManagedScriptHotReload {
 	ModuleVersionId: string;
 	Metadata: string;
@@ -28,10 +31,13 @@ export interface FManagedScriptHotReload {
 export interface IScriptBackend {
 	/** Assembly transform basis. Absent or 1 uses legacy Y up. */
 	readonly CoordinateVersion?: 1 | 2;
+	/** Optional managed log metadata tail; absent means legacy results. */
+	readonly LogMetadataVersion?: 1;
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;
-	ReadInspectorCollection?( componentId: number, fieldName: string ): string | null;
+	ReadInspectorCollection?( componentId: number, fieldName: string ): string
+		| null;
 	/** Whether this runtime can apply method-body Hot Reload deltas. */
 	readonly HotReloadSupported?: boolean;
 	/** MVID of the loaded assembly; unchanged across metadata generations. */
@@ -141,12 +147,20 @@ export interface IScriptHostWorld {
 	DestroyEntity( entity: number ): void;
 	Toast( text: string ): void;
 	SetHud( key: string, text: string ): void;
-	Log( level: EScriptLogLevel, text: string ): void;
+	Log(
+		level: EScriptLogLevel,
+		text: string,
+		metadata?: FScriptLogMetadata
+	): void;
 	/**
 	 * A C# component threw (or could not be made); `component` names it ("Class
 	 * on \"Entity\"").
 	 */
-	ComponentFailed( component: string, message: string ): void;
+	ComponentFailed(
+		component: string,
+		message: string,
+		metadata?: FScriptLogMetadata
+	): void;
 }
 
 export interface FScriptPhaseInfo {
@@ -235,14 +249,24 @@ export class CSScriptRuntime {
 		return this._backend.Names;
 	}
 
-	public ReadInspectorEnum( componentId: number, fieldName: string ): string | null {
-		if ( this._running || !this._names.has( componentId ) ) return null;
-		return this._backend.ReadInspectorEnum?.( componentId, fieldName ) ?? null;
+	public ReadInspectorEnum( componentId: number, fieldName: string ): string
+		| null {
+		if ( this._running || !this._names.has( componentId ) ) {
+			return null;
+		}
+		return this._backend.ReadInspectorEnum?.( componentId, fieldName )
+			?? null;
 	}
 
-	public ReadInspectorCollection( componentId: number, fieldName: string ): string | null {
-		if ( this._running || !this._names.has( componentId ) ) return null;
-		return this._backend.ReadInspectorCollection?.( componentId, fieldName ) ?? null;
+	public ReadInspectorCollection(
+		componentId: number,
+		fieldName: string,
+	): string | null {
+		if ( this._running || !this._names.has( componentId ) ) {
+			return null;
+		}
+		return this._backend.ReadInspectorCollection?.( componentId, fieldName )
+			?? null;
 	}
 
 	/** Whether the loaded .NET runtime supports managed Hot Reload. */
@@ -258,10 +282,15 @@ export class CSScriptRuntime {
 	/** Applies a managed delta at the worker's message boundary. */
 	public ApplyHotReload( update: FManagedScriptHotReload ): void {
 		if ( !this._backend.ApplyHotReload || !this.HotReloadSupported ) {
-			throw new Error( "The loaded .NET runtime does not support managed Hot Reload" );
+			throw new Error(
+				"The loaded .NET runtime does not support managed Hot Reload",
+			);
 		}
 		if ( this._backend.ModuleVersionId !== update.ModuleVersionId ) {
-			throw new Error( "The managed Hot Reload delta targets a stale assembly revision" );
+			throw new Error(
+				"The managed Hot Reload delta targets a stale assembly "
+					+ "revision",
+			);
 		}
 		this._backend.ApplyHotReload( update );
 	}
@@ -456,7 +485,7 @@ export class CSScriptRuntime {
 	}
 
 	private ApplyInternal( areas: FSlotAreas ): void {
-		const results = ReadResults( areas );
+		const results = ReadResults( areas, this._backend.LogMetadataVersion );
 		const transforms = results.Transforms;
 
 		for ( let offset = 0; offset
@@ -476,14 +505,32 @@ export class CSScriptRuntime {
 		for ( const [key, text] of results.Hud ) {
 			this._world.SetHud( key, text );
 		}
-		for ( const [level, text] of results.Logs ) {
-			this._world.Log( level, text );
+		for ( const [index, [level, text]] of results.Logs.entries() ) {
+			const metadata = results.LogMetadata?.[index];
+
+			if ( metadata === undefined ) {
+				this._world.Log( level, text );
+			}
+			else {
+				this._world.Log( level, text, metadata );
+			}
 		}
-		for ( const [component, message] of results.Errors ) {
-			this._world.ComponentFailed(
-				this._names.get( component ) ?? `#${ component }`,
-				message,
-			);
+		for ( const [
+			index,
+			[component, message],
+		] of results.Errors.entries() ) {
+			const name = this._names.get( component ) ?? `#${ component }`;
+			const metadata = results.ErrorMetadata?.[index];
+
+			if ( metadata === undefined ) {
+				this._world.ComponentFailed(
+					name,
+					message,
+				);
+			}
+			else {
+				this._world.ComponentFailed( name, message, metadata );
+			}
 		}
 		for ( const entity of results.Destroy ) {
 			this._world.DestroyEntity( entity );

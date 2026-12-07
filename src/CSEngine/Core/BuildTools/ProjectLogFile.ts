@@ -56,6 +56,7 @@ function ProjectLogLine( record: FProjectLogRecord ): string {
 		Message: record.Message,
 		Project: record.Project,
 		Session: record.Session,
+		Origin: record.Origin,
 		SourceFile: record.SourceFile,
 		SourceLine: record.SourceLine,
 		Stack: record.Stack,

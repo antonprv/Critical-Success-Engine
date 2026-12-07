@@ -223,6 +223,8 @@ it( "rejects malformed batches without advancing the feed", () => {
 		{ records: [{ ...good, Stack: "x".repeat( 2049 ) }] },
 		{ records: [good, { ...good, Stack: "bad\u0000stack" }] },
 		{ records: [{ ...good, Extra: 1 }] },
+		{ records: [good, { ...good, Origin: "Unknown" }] },
+		{ records: [{ ...good, Origin: null }] },
 	];
 
 	for ( const value of cases ) {

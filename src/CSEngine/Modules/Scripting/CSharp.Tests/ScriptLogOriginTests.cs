@@ -1,6 +1,7 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+using CSEngine.Bridge;
 using System.Runtime.CompilerServices;
 using Xunit;
 
@@ -34,6 +35,76 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( "Player.cs(8): kept", host.Engine.Results.Logs[ 2 ].Text );
 			Assert.Equal( "plain", CSScriptLogOrigin.Format( "plain", null, 12 ) );
 			Assert.Equal( "plain", CSScriptLogOrigin.Format( "plain", "Player.cs", 0 ) );
+		}
+
+		[Fact]
+		public void WritesCallerMetadataAfterTheLegacyResultsWithoutChangingThem()
+		{
+			CSScriptHost host = new();
+			host.Engine.Log.Info( "placed", "Player.cs", 14 );
+			host.Engine.Log.Warning( "plain", "", 0 );
+			SlotAreas areas = new();
+			host.Engine.Results.Write( new SlotWriter( areas ) );
+
+			FScriptResults legacy = FScriptResults.Read( areas );
+			Assert.Equal( "Player.cs(14): placed", legacy.Logs[ 0 ].Text );
+			Assert.Equal( "plain", legacy.Logs[ 1 ].Text );
+			SlotReader reader = new( areas );
+			for ( int i = 0; i < 4; i++ ) Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 2, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "Player.cs(14): placed", reader.String() );
+			Assert.Equal( 1, reader.Int() );
+			Assert.Equal( "plain", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "Player.cs", reader.String() );
+			Assert.Equal( 14, reader.Int() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "", reader.String() );
+		}
+
+		[Fact]
+		public void FailureStackIsSeparateAndDoesNotLeakIntoNextPhase()
+		{
+			CSScriptHost host = new();
+			try
+			{
+				throw new InvalidOperationException( "metadata failure" );
+			}
+			catch ( InvalidOperationException error )
+			{
+				host.Engine.Results.AddError( 7, error );
+			}
+			SlotAreas areas = new();
+			host.TakeResults( areas );
+			FScriptResults legacy = FScriptResults.Read( areas );
+			Assert.Single( legacy.Errors );
+			Assert.Equal( 7, legacy.Errors[ 0 ].Component );
+			Assert.StartsWith( "InvalidOperationException: metadata failure", legacy.Errors[ 0 ].Message );
+			SlotReader reader = new( areas );
+			for ( int i = 0; i < 6; i++ ) Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 1, reader.Int() );
+			Assert.Equal( 7, reader.Int() );
+			Assert.Equal( legacy.Errors[ 0 ].Message, reader.String() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Contains( nameof( FailureStackIsSeparateAndDoesNotLeakIntoNextPhase ), reader.String() );
+
+			host.Engine.Log.Info( "plain", "", 0 );
+			host.TakeResults( areas );
+			reader = new SlotReader( areas );
+			for ( int i = 0; i < 4; i++ ) Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 1, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "plain", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "", reader.String() );
 		}
 
 		private static void AssertOriginInternal(

@@ -419,7 +419,7 @@ namespace CSEngine
 			}
 			catch ( Exception error )
 			{
-				Engine.Results.Errors.Add( (id, CSScriptExceptionText.Format( error )) );
+				Engine.Results.AddError( id, error );
 			}
 		}
 

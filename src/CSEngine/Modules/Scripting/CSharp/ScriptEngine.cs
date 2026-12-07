@@ -132,7 +132,7 @@ namespace CSEngine
 			WriteInternal( EScriptLogLevel.Error, text, file, line );
 
 		private void WriteInternal( EScriptLogLevel level, string text, string file, int line ) =>
-			_results.Logs.Add( ((LogLevel)level, CSScriptLogOrigin.Format( text, file, line )) );
+			_results.AddLog( (LogLevel)level, CSScriptLogOrigin.Format( text, file, line ), file, line );
 	}
 
 	/// <summary>The player's input: actions of the project's input manifest, as in TypeScript's InputService.</summary>

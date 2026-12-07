@@ -12,8 +12,9 @@ import {
 	type SlotAreas, type StreamBatch,
 } from "@cse/datastream";
 import {
-	EScriptCommand, EScriptHook, Implements, EScriptLifecycle, EScriptLogLevel, EScriptOverlapEvent, ReadCommands,
-	TransformStride, WriteResults, type IScriptBackend,
+	EScriptCommand, EScriptHook, Implements, EScriptLifecycle, EScriptLogLevel,
+	EScriptOverlapEvent, ReadCommands,
+	TransformStride, WriteResults, type IScriptBackend, type FScriptLogMetadata,
 } from "@cse/scripting";
 import { CreateRegistry, Harness } from "./Harness";
 import {
@@ -26,6 +27,7 @@ import { CSharp, CSharpComponent } from "../Source/Engine/Components/CSharp";
 import { Component } from "../Source/Engine/Core/Component";
 import { CSInputService } from "../Source/Engine/Services/InputService";
 import { Logger } from "../Source/Logging/Logger";
+import { ELogType } from "../Source/Logging/LogType";
 import {
 	EInputEvtType,
 	ERenderMsg,
@@ -49,6 +51,8 @@ interface Answer {
 	Logs?: [EScriptLogLevel, string][];
 	Destroy?: number[];
 	Errors?: [number, string][];
+	LogMetadata?: FScriptLogMetadata[];
+	ErrorMetadata?: FScriptLogMetadata[];
 }
 
 /**
@@ -57,6 +61,8 @@ interface Answer {
  */
 class FakeHost implements IScriptBackend {
 	public CoordinateVersion?: 1 | 2;
+
+	public LogMetadataVersion?: 1;
 
 	public readonly Names = ["Mover", "Game.Mover"];
 
@@ -152,28 +158,33 @@ afterEach( () => {
 } );
 
 describe( "C# components in the game logic runtime", () => {
-	it( "resolves C# contracts from an entity before the current container", async () => {
-		const service = Contract<object>( "ScriptTestService" );
+	it(
+		"resolves C# contracts from an entity before the current container",
+		async () => {
+			const service = Contract<object>( "ScriptTestService" );
 
-		@Implements( service )
-		class ServiceComponent extends Component {
-		}
+			@Implements( service )
+			class ServiceComponent extends Component {
+			}
 
-		const { runtime } = await Boot( async () => new FakeHost() );
-		const { World, Container, Scripts } = runtime.Context;
-		const cart = World.FindByName( "Cart" )!;
-		const wall = World.FindByName( "Wall" )!;
-		const component = cart.AddComponent( new ServiceComponent() );
-		const fallback = {};
-		const resolve = vi.spyOn( Container!, "TryResolve" )
-			.mockReturnValue( fallback );
+			const { runtime } = await Boot( async () => new FakeHost() );
+			const { World, Container, Scripts } = runtime.Context;
+			const cart = World.FindByName( "Cart" )!;
+			const wall = World.FindByName( "Wall" )!;
+			const component = cart.AddComponent( new ServiceComponent() );
+			const fallback = {};
+			const resolve = vi.spyOn( Container!, "TryResolve" )
+				.mockReturnValue( fallback );
 
-		expect( Scripts!.Bridge.Resolver( service, cart.Id ) ).toBe( component );
-		expect( resolve ).not.toHaveBeenCalled();
-		expect( Scripts!.Bridge.Resolver( service, wall.Id ) ).toBe( fallback );
-		expect( Scripts!.Bridge.Resolver( service, -1 ) ).toBe( fallback );
-		expect( resolve ).toHaveBeenCalledWith( service );
-	} );
+			expect( Scripts!.Bridge.Resolver( service, cart.Id ) )
+				.toBe( component );
+			expect( resolve ).not.toHaveBeenCalled();
+			expect( Scripts!.Bridge.Resolver( service, wall.Id ) )
+				.toBe( fallback );
+			expect( Scripts!.Bridge.Resolver( service, -1 ) ).toBe( fallback );
+			expect( resolve ).toHaveBeenCalledWith( service );
+		},
+	);
 
 	it( "reads and writes Blender poses for a version-2 assembly", async () => {
 		const host = new FakeHost();
@@ -225,7 +236,9 @@ describe( "C# components in the game logic runtime", () => {
 			Frame( harness );
 
 			const commands = host.Commands;
-			const create = commands.find( ( c ) => c[0] === EScriptCommand.Create )!;
+			const create = commands.find(
+				( c ) => c[0] === EScriptCommand.Create,
+			)!;
 			expect( create.slice( 2 ) )
 				.toEqual(
 					[
@@ -248,7 +261,13 @@ describe( "C# components in the game logic runtime", () => {
 			const hooks = host.Batches.slice( -3 )
 				.map( ( batch ) => batch.at( -1 )![1] );
 			expect( hooks )
-				.toEqual( [EScriptHook.InputUpdate, EScriptHook.Update, EScriptHook.UIUpdate] );
+				.toEqual(
+					[
+						EScriptHook.InputUpdate,
+						EScriptHook.Update,
+						EScriptHook.UIUpdate,
+					],
+				);
 			expect( host.Kinds( host.Batches.length - 3 ) )
 				.toContain( EScriptCommand.Input );
 			expect( host.Kinds() ).not.toContain( EScriptCommand.Input );
@@ -316,9 +335,7 @@ describe( "C# components in the game logic runtime", () => {
 			const host = new FakeHost();
 			const harness = await Boot( async () => host );
 			const cart = harness.runtime.Context.World.FindByName( "Cart" )!;
-			const errors = vi.spyOn( Logger, "LogError" );
-			const warnings = vi.spyOn( Logger, "LogWarning" );
-			const infos = vi.spyOn( Logger, "LogInfo" );
+			const managed = vi.spyOn( Logger, "LogManaged" );
 			const id = cart.GetComponent( CSharpComponent )!.ScriptId;
 			host.Next = {
 				Transforms: [
@@ -358,11 +375,18 @@ describe( "C# components in the game logic runtime", () => {
 				harness.UiMessages( EUiMsg.Toast ).map( ( t ) => t["message"] ),
 			)
 				.toContain( "hello" );
-			expect( infos ).toHaveBeenCalledWith( "[C#] i" );
-			expect( warnings ).toHaveBeenCalledWith( "[C#] w" );
-			expect( errors ).toHaveBeenCalledWith( "[C#] e" );
-			expect( errors )
-				.toHaveBeenCalledWith( "[C#] Mover on \"Cart\": boom" );
+			expect( managed )
+				.toHaveBeenCalledWith( ELogType.Info, "[C#] i", undefined );
+			expect( managed )
+				.toHaveBeenCalledWith( ELogType.Warning, "[C#] w", undefined );
+			expect( managed )
+				.toHaveBeenCalledWith( ELogType.Error, "[C#] e", undefined );
+			expect( managed )
+				.toHaveBeenCalledWith(
+					ELogType.Error,
+					"[C#] Mover on \"Cart\": boom",
+					undefined,
+				);
 			expect( cart.IsDestroyed ).toBe( true );
 			// its C# component was told
 			Frame( harness, 2 );
@@ -381,9 +405,8 @@ describe( "C# components in the game logic runtime", () => {
 			const host = new FakeHost();
 			const harness = await Boot( async () => host );
 			const caller = "C:/Games/Moon/Source/Player.cs(14): careful";
-			const infos = vi.spyOn( Logger, "LogInfo" );
-			const warnings = vi.spyOn( Logger, "LogWarning" );
-			const errors = vi.spyOn( Logger, "LogError" );
+			const managed = vi.spyOn( Logger, "LogManaged" );
+			host.LogMetadataVersion = 1;
 			const warned = vi.spyOn( console, "warn" )
 				.mockImplementation( () => undefined );
 
@@ -393,11 +416,29 @@ describe( "C# components in the game logic runtime", () => {
 					[EScriptLogLevel.Warning, caller],
 					[EScriptLogLevel.Error, caller],
 				],
+				LogMetadata: [1, 2, 3].map(
+					() => ( {
+						SourceFile: "C:/Games/Moon/Source/Player.cs",
+						SourceLine: 14,
+					} ),
+				),
 			};
 			Frame( harness );
-			expect( infos ).toHaveBeenCalledWith( `[C#] ${ caller }` );
-			expect( warnings ).toHaveBeenCalledWith( `[C#] ${ caller }` );
-			expect( errors ).toHaveBeenCalledWith( `[C#] ${ caller }` );
+			for ( const level of [
+				ELogType.Info,
+				ELogType.Warning,
+				ELogType.Error,
+			] ) {
+				expect( managed )
+					.toHaveBeenCalledWith(
+						level,
+						`[C#] ${ caller }`,
+						{
+							SourceFile: "C:/Games/Moon/Source/Player.cs",
+							SourceLine: 14,
+						},
+					);
+			}
 			expect( warned.mock.calls.some(
 				( call ) => String( call[0] ).includes( caller ),
 			) ).toBe( true );
@@ -410,16 +451,21 @@ describe( "C# components in the game logic runtime", () => {
 			const host = new FakeHost();
 			const harness = await Boot( async () => host );
 			const cart = harness.runtime.Context.World.FindByName( "Cart" )!;
-			const errors = vi.spyOn( Logger, "LogError" );
+			const managed = vi.spyOn( Logger, "LogManaged" );
+			host.LogMetadataVersion = 1;
 			const id = cart.GetComponent( CSharpComponent )!.ScriptId;
 			const text = "InvalidOperationException: broken\n"
 				+ "   at Faulty.Update() in "
 				+ "C:/Games/Moon/Source/Player.cs:line 14";
 
-			host.Next = { Errors: [[id, text]] };
+			host.Next = {
+				Errors: [[id, text]],
+				ErrorMetadata: [{ Stack: text.split( "\n" )[1]! }],
+			};
 			Frame( harness );
-			expect( errors ).toHaveBeenCalledWith(
-				`[C#] Mover on "Cart": ${ text }`,
+			expect( managed ).toHaveBeenCalledWith(
+				ELogType.Error, `[C#] Mover on "Cart": ${ text }`,
+				{ Stack: text.split( "\n" )[1]! },
 			);
 		},
 	);
@@ -438,7 +484,9 @@ describe( "C# components in the game logic runtime", () => {
 		cart.Active = false;
 		cart.Active = true;
 		Frame( harness );
-		const events = host.Commands.filter( ( c ) => c[0] === EScriptCommand.Event )
+		const events = host.Commands.filter(
+			( c ) => c[0] === EScriptCommand.Event,
+		)
 			.map( ( c ) => [c[2], c[3], c[4]] );
 		expect( events ).toEqual( [
 			[EScriptOverlapEvent.TriggerEnter, wall.Id, "Wall"],
@@ -820,7 +868,9 @@ describe( "a project's C# scripts at build time", () => {
 			const use = vi.fn();
 			const listeners: ( ( file: string ) => void )[] = [];
 			const send = vi.fn();
-			await ( plugin.configureServer as ( s: ViteDevServer ) => Promise<void> )( {
+			await ( plugin.configureServer as ( s: ViteDevServer ) => Promise<
+				void
+			> )( {
 				middlewares: { use },
 				watcher: {
 					add: vi.fn(),
@@ -830,11 +880,16 @@ describe( "a project's C# scripts at build time", () => {
 				},
 				ws: { send },
 			} as unknown as ViteDevServer );
-			await vi.waitFor( () => expect( logger.info ).toHaveBeenCalledTimes( 1 ) );
+			await vi.waitFor(
+				() => expect( logger.info ).toHaveBeenCalledTimes( 1 ),
+			);
 			expect( run.mock.calls[0]![1][0] ).toBe( "publish" );
 			expect( use ).toHaveBeenCalledTimes( 1 );
 			listeners[0]!( join( directory, "Source/Game.cs" ) );
-			await vi.waitFor( () => expect( send ).toHaveBeenCalledWith( { type: "full-reload" } ) );
+			await vi.waitFor(
+				() => expect( send )
+					.toHaveBeenCalledWith( { type: "full-reload" } ),
+			);
 			// not C#: nothing
 			listeners[0]!( join( directory, "Source/Game.ts" ) );
 			listeners[0]!( "/elsewhere/Other.cs" ); // not the project's
@@ -844,7 +899,10 @@ describe( "a project's C# scripts at build time", () => {
 				{ status: 1, stdout: "error X", stderr: "" },
 			);
 			listeners[0]!( join( directory, "Source/Game.cs" ) );
-			await vi.waitFor( () => expect( logger.error.mock.lastCall![0] ).toContain( "did not build" ) );
+			await vi.waitFor(
+				() => expect( logger.error.mock.lastCall![0] )
+					.toContain( "did not build" ),
+			);
 			expect( send ).toHaveBeenCalledTimes( 1 );
 
 			( plugin.closeBundle as () => void )();

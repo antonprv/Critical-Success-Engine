@@ -248,6 +248,42 @@ namespace CSEngine
 		public List<int> DestroyedEntities { get; } = new();
 		public List<(int Component, string Message)> Errors { get; } = new();
 
+		// Indexed by the legacy result entries. The old tuple ABI remains intact.
+		private readonly Dictionary<int, (string File, int Line, string Stack)> _logMetadata = new();
+		private readonly Dictionary<int, (string File, int Line, string Stack)> _errorMetadata = new();
+
+		internal void AddLog( LogLevel level, string text, string file, int line )
+		{
+			if ( !string.IsNullOrWhiteSpace( file ) && file.Length <= 512 && line > 0 )
+			{
+				_logMetadata[ Logs.Count ] = (file, line, "");
+			}
+			Logs.Add( (level, text) );
+		}
+
+		internal void AddError( int component, Exception error )
+		{
+			string stack = error.StackTrace ?? "";
+			if ( stack.Length > 0 )
+			{
+				_errorMetadata[ Errors.Count ] = ("", 0, stack.Length > 2048 ? stack[..2048] : stack);
+			}
+			Errors.Add( (component, CSScriptExceptionText.Format( error )) );
+		}
+
+		private static void WriteMetadataInternal(
+			SlotWriter writer, int count,
+			Dictionary<int, (string File, int Line, string Stack)> metadata )
+		{
+			for ( int i = 0; i < count; i++ )
+			{
+				metadata.TryGetValue( i, out var item );
+				writer.String( item.File ?? "" );
+				writer.Number( item.Line );
+				writer.String( item.Stack ?? "" );
+			}
+		}
+
 		/// <summary>Nothing to send (a fast hook run needs no results then).</summary>
 		public bool IsEmpty => Transforms.Count == 0 && _streamCount == 0 && Toasts.Count == 0 && Hud.Count == 0
 			&& Logs.Count == 0 && DestroyedEntities.Count == 0 && Errors.Count == 0;
@@ -267,6 +303,8 @@ namespace CSEngine
 			Toasts.Clear();
 			Hud.Clear();
 			Logs.Clear();
+			_logMetadata.Clear();
+			_errorMetadata.Clear();
 			DestroyedEntities.Clear();
 			Errors.Clear();
 		}
@@ -311,6 +349,10 @@ namespace CSEngine
 				writer.Number( component );
 				writer.String( message );
 			}
+			// Version 1 tail: one triple per existing log/error, in order.
+			// Legacy readers stop at Errors and never inspect this tail.
+			WriteMetadataInternal( writer, Logs.Count, _logMetadata );
+			WriteMetadataInternal( writer, Errors.Count, _errorMetadata );
 		}
 
 		public static FScriptResults Read( SlotAreas areas )
