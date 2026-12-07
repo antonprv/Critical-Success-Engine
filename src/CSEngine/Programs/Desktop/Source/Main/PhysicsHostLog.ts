@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { ProjectLogMaxBody } from "../../../../Core/Source/Logging/ProjectLogLimits";
+
 /**
  * Parent-side project log for the native physics process. The child
  * does not receive the host session or a page Play credential.
@@ -59,7 +61,7 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 		while (pending.length > 0) {
 			let count = Math.min(16, pending.length);
 			let body = JSON.stringify({ records: pending.slice(0, count) });
-			while (Buffer.byteLength(body, "utf8") > 65536 && count > 1) {
+			while (Buffer.byteLength(body, "utf8") > ${ProjectLogMaxBody} && count > 1) {
 				count--;
 				body = JSON.stringify({ records: pending.slice(0, count) });
 			}

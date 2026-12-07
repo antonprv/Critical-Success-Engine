@@ -3,6 +3,11 @@
 
 import { ELogType } from "./LogType";
 import {
+	ProjectLogMaxBatch,
+	ProjectLogMaxBody,
+	ProjectLogMaxRecords,
+} from "./ProjectLogLimits";
+import {
 	ProjectLogSourceChars,
 	ProjectLogStackChars,
 	type FProjectLogMetadata,
@@ -41,10 +46,10 @@ export class CSLogger {
 	private static _dropReported = false;
 
 	/** Matches ProjectLogPlugin MaxBatch. */
-	private static readonly _maxBatch = 64;
+	private static readonly _maxBatch = ProjectLogMaxBatch;
 
 	/** Matches ProjectLogPlugin MaxBody. */
-	private static readonly _maxBody = 65536;
+	private static readonly _maxBody = ProjectLogMaxBody;
 
 	private static _minimumByCategory = new Map<string, ELogType>();
 
@@ -438,7 +443,7 @@ export class CSLogger {
 
 	private static TrimBufferInternal(): void {
 		const extra = CSLogger._buffer.length + ( CSLogger._pendingBatch?.Count
-			?? 0 ) - 256;
+			?? 0 ) - ProjectLogMaxRecords;
 
 		if ( extra > 0 ) {
 			CSLogger._dropped += extra;

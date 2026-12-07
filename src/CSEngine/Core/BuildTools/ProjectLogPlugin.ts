@@ -4,10 +4,10 @@
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
+import { DecodeProjectLogBatch } from "./ProjectLogBatch.ts";
 import {
-	ProjectLogMetadataKeys,
-	ReadProjectLogMetadata,
-} from "../Source/Logging/ProjectLogMetadata.ts";
+	ProjectLogMaxBody, ProjectLogMaxRecords,
+} from "../Source/Logging/ProjectLogLimits.ts";
 import {
 	ProjectLogGenerationPath,
 	ProjectLogGenerations as ProjectServerLogGenerations,
@@ -60,16 +60,6 @@ function StartupRecord( projectFile: string ): FProjectLogRecord {
 		Project: projectFile,
 	};
 }
-
-const Severities = new Set( ["Debug", "Info", "Warning", "Error"] );
-const Controls = /[\u0000-\u001F\u007F]/u;
-const MaxRecords = 256;
-const MaxBatch = 64;
-const MaxBody = 65536;
-const RecordKeys = ["Time", "Severity", "Category", "Message"];
-const AllowedRecordKeys = new Set<string>(
-	[...RecordKeys, ...ProjectLogMetadataKeys],
-);
 
 interface FLogIntake {
 	headers?: Record<string, string | string[] | undefined>;
@@ -151,13 +141,6 @@ function ForeignOrigin( request: FLogIntake ): boolean {
 	}
 }
 
-function ValidText( value: unknown, max: number ): value is string {
-	return typeof value === "string"
-		&& value.length > 0
-		&& value.length <= max
-		&& !Controls.test( value );
-}
-
 /** Validates one same-origin batch and appends it. Returns the status. */
 function AppendProjectLogBatch(
 	records: FProjectLogRecord[],
@@ -166,69 +149,24 @@ function AppendProjectLogBatch(
 	cursor: FLogCursor,
 	session: string | undefined,
 ): number {
-	let parsed: unknown;
+	const batch = DecodeProjectLogBatch( body );
 
-	try {
-		parsed = JSON.parse( body );
-	} catch {
-		return 400;
+	if ( "Status" in batch ) {
+		return batch.Status;
 	}
-	if ( !parsed || typeof parsed !== "object" || Array.isArray( parsed ) ) {
-		return 400;
-	}
-	const batch = ( parsed as { records?: unknown; } ).records;
-
-	if ( !Array.isArray( batch )
-		|| batch.length < 1
-		|| batch.length > MaxBatch ) {
-		return 400;
-	}
-	const accepted: FProjectLogRecord[] = [];
-
-	for ( const item of batch ) {
-		if ( !item || typeof item !== "object" || Array.isArray( item ) ) {
-			return 400;
-		}
-		const record = item as Record<string, unknown>;
-		const keys = Object.keys( record );
-
-		if ( keys.some( key => !AllowedRecordKeys.has( key ) )
-			|| RecordKeys.some( ( key ) => !Object.hasOwn( record, key ) ) ) {
-			return 400;
-		}
-		if ( !ValidText( record["Time"], 40 )
-			|| typeof record["Severity"] !== "string"
-			|| !Severities.has( record["Severity"] )
-			|| !ValidText( record["Category"], 64 )
-			|| !ValidText( record["Message"], 1024 ) ) {
-			return 400;
-		}
-		const metadata = ReadProjectLogMetadata( record );
-
-		if ( metadata === null ) {
-			return 400;
-		}
-		accepted.push( {
-			Sequence: 0,
-			Time: record["Time"],
-			Severity: record["Severity"] as FProjectLogRecord["Severity"],
-			Category: record["Category"],
-			Message: record["Message"],
+	for ( const input of batch.Records ) {
+		records.push( {
+			...input,
+			Sequence: cursor.sequence,
 			Project: projectFile,
-			...metadata,
 			...( session === undefined ? {} : { Session: session } ),
 		} );
-	}
-	for ( const record of accepted ) {
-		record.Sequence = cursor.sequence;
 		cursor.sequence += 1;
-		records.push( record );
-		if ( records.length > MaxRecords ) {
+		if ( records.length > ProjectLogMaxRecords ) {
 			records.shift();
 			cursor.dropped += 1;
 		}
 	}
-
 	return 204;
 }
 
@@ -237,7 +175,10 @@ function ReadLimited(
 	done: ( text: string, overflow: boolean ) => void,
 ): void {
 	if ( typeof request.body === "string" ) {
-		done( request.body, request.body.length > MaxBody );
+		done(
+			request.body,
+			Buffer.byteLength( request.body, "utf8" ) > ProjectLogMaxBody,
+		);
 
 		return;
 	}
@@ -256,7 +197,7 @@ function ReadLimited(
 			: chunk ?? Buffer.alloc( 0 );
 
 		size += bytes.length;
-		if ( size > MaxBody ) {
+		if ( size > ProjectLogMaxBody ) {
 			overflow = true;
 
 			return;

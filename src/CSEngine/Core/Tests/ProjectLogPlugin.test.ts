@@ -198,6 +198,27 @@ it(
 		}
 	} );
 
+it(
+	"uses the same UTF-8 byte limit for a pre-read body as for a stream",
+	() => {
+		const { handler } = Mount( Moon );
+		const records = Array.from( { length: 32 }, () => ( {
+			Time: "2026-12-05", Severity: "Info", Category: "Runtime",
+			Message: "界".repeat( 1024 ),
+		} ) );
+		const body = JSON.stringify( { records } );
+		expect( body.length ).toBeLessThan( 65536 );
+		expect( Buffer.byteLength( body ) ).toBeGreaterThan( 65536 );
+		const reply = Reply();
+		handler( { method: "POST", body }, reply );
+		expect( reply.statusCode ).toBe( 413 );
+		const feed = Reply();
+		handler( { method: "GET", url: "/?after=1" }, feed );
+		expect( JSON.parse( feed.body ) )
+			.toEqual( { records: [], dropped: 0 } );
+	},
+);
+
 it( "rejects malformed batches without advancing the feed", () => {
 	const { handler } = Mount( Moon );
 	const good = {
@@ -223,6 +244,7 @@ it( "rejects malformed batches without advancing the feed", () => {
 		{ records: [{ ...good, Stack: "x".repeat( 2049 ) }] },
 		{ records: [good, { ...good, Stack: "bad\u0000stack" }] },
 		{ records: [{ ...good, Extra: 1 }] },
+		{ records: [good], Extra: 1 },
 		{ records: [good, { ...good, Origin: "Unknown" }] },
 		{ records: [{ ...good, Origin: null }] },
 	];

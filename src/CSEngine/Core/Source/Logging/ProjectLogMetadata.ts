@@ -1,6 +1,8 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
+import { ProjectLogMaxRecords } from "./ProjectLogLimits.ts";
+
 /**
  * Optional fields shared by the runtime sender, project sink and Desktop
  * reader.
@@ -23,7 +25,7 @@ export const ProjectLogMetadataKeys = [
 
 /** 256 records, worst-case JSON escaping (six bytes per UTF-16 code unit),
  * plus space for field names, numbers, delimiters and the envelope. */
-export const ProjectLogFeedBytes = 256 * (
+export const ProjectLogFeedBytes = ProjectLogMaxRecords * (
 	6 * ( 40
 		+ 64
 		+ 1024
