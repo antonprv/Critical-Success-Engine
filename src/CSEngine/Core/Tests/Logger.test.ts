@@ -26,6 +26,11 @@ describe( "Logger", () => {
 	it( "preserves the legacy logger constructor", async () => {
 		const api = await import( "../Source/Logging/Logger" );
 		expect( api.Logger ).toBe( api.CSLogger );
+		const publicApi = await import( "../Source/Engine/Diagnostics/Logger" );
+		expect( publicApi.CSLogger ).toBe( api.CSLogger );
+		expect( publicApi.Logger ).toBe( api.CSLogger );
+		expect( publicApi.ELogType ).toBe( ELogType );
+		expect( publicApi.LogType ).toBe( ELogType );
 	} );
 
 	it( "writes to the matching console method, tagged with the caller", () => {

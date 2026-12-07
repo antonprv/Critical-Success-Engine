@@ -156,6 +156,28 @@ it(
 	},
 );
 
+it( "discovers project components using the public logging API", async () => {
+	const project = Project();
+	const imports =
+		"import { CSLogger, ELogType } from "
+			+ "\"@cse/core/Engine/Diagnostics/Logger\";\n";
+	Put(
+		"Game/Source/Game.ts",
+		base + imports
+		+ "export class CLogged extends CComponent { override Awake() { "
+		+ "CSLogger.SetMinimumLevel(\"Runtime\", ELogType.Warning); "
+		+ "CSLogger.LogWarning(\"ready\"); } }",
+	);
+	Put(
+		"Game/Source/Other.js",
+		base + imports
+		+ "export class CLoggedJs extends CComponent { Awake() { "
+		+ "CSLogger.LogError(\"ready\"); } }",
+	);
+	expect( ( await Catalog( project ) ).map( entry => entry.Name ).sort() )
+		.toEqual( ["CLogged", "CLoggedJs"] );
+} );
+
 it(
 	"preserves thread boundaries in shared source directories and detects "
 		+ "duplicate names",
