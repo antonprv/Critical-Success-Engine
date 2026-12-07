@@ -28,7 +28,7 @@ export class CSProjectBuilder {
 	/**
 	 * Builds the project into Binaries/<platform>/<configuration>. Web: the site there. Windows, Linux: the site in
 	 * Data/ there (hardened or not, as the configuration says), the Electron shell packaged beside it into one
-	 * executable - <Name>.exe, <Name>.AppImage - and Logs/ but in a Prod build; the source maps of a hardened build go
+	 * executable - <Name>.exe, <Name>.AppImage; host logs go to the application profile; the source maps of a hardened build go
 	 * beside the folder (<configuration>.Symbols). A program is all in its executable.
 	 */
 	public async Build(file: string, platform: FBuildPlatform, configuration: FBuildConfiguration): Promise<{ Directory: string; Executable?: string; }> {
@@ -57,10 +57,9 @@ export class CSProjectBuilder {
 			}
 			// the native physics built here is this system's: of no use to another (it runs the WebAssembly one)
 			if (platform !== this._system) rmSync(join(site, "physics-native"), { recursive: true, force: true });
-			// (the console records traces in a Dev and a Test build; a Prod build has no logs)
-			if (configuration === "Prod") rmSync(join(directory, "Logs"), { recursive: true, force: true });
+			// Preserve historical logs when rebuilding; configured builds write to userData.
 			WriteElectronShell(shell, name, {
-				Site: site, Logs: configuration !== "Prod",
+				Site: site, Logs: configuration !== "Prod", LogConfiguration: configuration,
 				Profiler: configuration !== "Prod" ? { CoreDirectory: this._options.CoreDirectory, Profiling: join(dirname(file), "Saved", "Profiling") } : null,
 			});
 		}

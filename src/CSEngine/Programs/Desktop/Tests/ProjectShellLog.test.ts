@@ -2,7 +2,7 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -21,9 +21,11 @@ function Boot(
 	logs: boolean,
 	env: Record<string, string>,
 	args: string[],
+	configuration?: "Dev" | "Test" | "Prod",
 ): {
 	directory: string;
 	fail: ( error: Error ) => void;
+	write: ( line: string, severity: string ) => void;
 	exits: number[];
 	reported: ReturnType<typeof vi.fn>;
 	userData: () => string;
@@ -31,7 +33,7 @@ function Boot(
 	const directory = mkdtempSync( join( tmpdir(), "cse-shell-log-" ) );
 
 	kept.push( directory );
-	WriteElectronShell( directory, "Moon", logs ? { Logs: true } : {} );
+	WriteElectronShell( directory, "Moon", { Logs: logs, ...( configuration ? { LogConfiguration: configuration } : {} ) } );
 	const exits: number[] = [];
 	const paths = new Map<string, string>( [
 		["userData", join( directory, "user-data" )],
@@ -70,12 +72,13 @@ function Boot(
 		utilityProcess: {},
 	};
 
-	runInNewContext(
+	const write = runInNewContext(
 		"(function (__dirname, require, process) {\n"
 			+ source
-			+ "\n})(__dirname, require, process)",
+			+ "\nreturn log;\n})(__dirname, require, process)",
 		{
 			__dirname: directory,
+			Buffer,
 			console: {
 				debug: reported,
 				error: reported,
@@ -109,7 +112,7 @@ function Boot(
 				: nodeRequire( id ),
 		},
 		{ filename: join( directory, "electron-main.cjs" ) },
-	);
+	) as ( line: string, severity: string ) => void;
 	const fail = handlers.get( "uncaughtException" );
 
 	if ( fail === undefined ) {
@@ -118,6 +121,7 @@ function Boot(
 	return {
 		directory,
 		fail,
+		write,
 		exits,
 		reported,
 		userData: () => paths.get( "userData" ) ?? "",
@@ -125,6 +129,74 @@ function Boot(
 }
 
 describe( "packaged project shell log", () => {
+	it( "keeps Prod failures in the writable application profile even without legacy cseLogs", () => {
+		const portable = mkdtempSync( join( tmpdir(), "cse-shell-prod-" ) );
+		kept.push( portable );
+		const shell = Boot( false, { PORTABLE_EXECUTABLE_DIR: portable }, [], "Prod" );
+		shell.fail( new Error( "production failure" ) );
+		expect( readFileSync( join( shell.userData(), "Saved", "Logs", "main.log" ), "utf8" ) ).toContain( "uncaught: Error: production failure" );
+		expect( existsSync( join( portable, "Logs", "main.log" ) ) ).toBe( false );
+		expect( shell.exits ).toEqual( [1] );
+	} );
+
+
+	it( "uses the configured profile and retains warnings and errors in Prod", () => {
+		for ( const configuration of ["Dev", "Test", "Prod"] as const ) {
+			const shell = Boot( false, {}, [], configuration );
+			shell.write( "host info", "Info" );
+			shell.write( "host warning", "Warning" );
+			shell.write( "host error", "Error" );
+			const text = readFileSync( join( shell.userData(), "Saved", "Logs", "main.log" ), "utf8" );
+			expect( text.includes( "host info" ) ).toBe( configuration !== "Prod" );
+			expect( text ).toContain( "host warning" );
+			expect( text ).toContain( "host error" );
+		}
+	} );
+
+	it( "bounds UTF-8 bytes and rotates three generations without losing the newest line", () => {
+		const shell = Boot( false, {}, [], "Test" );
+		const directory = join( shell.userData(), "Saved", "Logs" );
+		for ( let i = 0; i < 400; i++ ) {
+			shell.write( "marker " + i + " " + "界".repeat( 3000 ), "Warning" );
+		}
+		for ( const file of ["main.log", "main.1.log", "main.2.log"] ) {
+			const text = readFileSync( join( directory, file ), "utf8" );
+			expect( Buffer.byteLength( text ) ).toBeLessThanOrEqual( 262144 );
+			expect( text.endsWith( "\n" ) ).toBe( true );
+			expect( text ).not.toContain( "marker 0 " );
+		}
+		expect( readFileSync( join( directory, "main.log" ), "utf8" ) ).toContain( "marker 399 " );
+		expect( existsSync( join( directory, "main.3.log" ) ) ).toBe( false );
+		expect( shell.reported ).not.toHaveBeenCalled();
+	} );
+
+	it( "preserves existing oversized history without partial rotation", () => {
+		const shell = Boot( false, {}, [], "Test" );
+		const directory = join( shell.userData(), "Saved", "Logs" );
+		mkdirSync( directory, { recursive: true } );
+		const oversized = "x".repeat( 262145 );
+		writeFileSync( join( directory, "main.log" ), oversized );
+		writeFileSync( join( directory, "main.1.log" ), "previous" );
+		writeFileSync( join( directory, "main.2.log" ), "oldest" );
+		shell.write( "new", "Warning" );
+		expect( readFileSync( join( directory, "main.log" ), "utf8" ) ).toBe( oversized );
+		expect( readFileSync( join( directory, "main.1.log" ), "utf8" ) ).toBe( "previous" );
+		expect( readFileSync( join( directory, "main.2.log" ), "utf8" ) ).toBe( "oldest" );
+		expect( shell.reported ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( "reports a configured storage failure once and still exits", () => {
+		const shell = Boot( false, {}, [], "Prod" );
+		mkdirSync( join( shell.userData(), "Saved" ), { recursive: true } );
+		writeFileSync( join( shell.userData(), "Saved", "Logs" ), "blocked" );
+		shell.fail( new Error( "first" ) );
+		shell.fail( new Error( "second" ) );
+		expect( shell.exits ).toEqual( [1, 1] );
+		expect( shell.reported ).toHaveBeenCalledTimes( 1 );
+		expect( shell.reported ).toHaveBeenCalledWith( expect.stringContaining( "Desktop host log unavailable" ) );
+		expect( readFileSync( join( shell.userData(), "Saved", "Logs" ), "utf8" ) ).toBe( "blocked" );
+	} );
+
 	it( "appends an uncaught failure to Logs/main.log beside the executable", () => {
 		const portable = mkdtempSync( join( tmpdir(), "cse-shell-portable-" ) );
 

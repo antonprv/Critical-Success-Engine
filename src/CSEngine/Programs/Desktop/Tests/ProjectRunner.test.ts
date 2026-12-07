@@ -801,18 +801,19 @@ describe( "ProjectRunner: building", () => {
 		expect( builder.calls[1]!.options.env ).toMatchObject( { CSE_PLATFORM: "Desktop", CSE_OUT_DIR: join( directory, "Data" ) } );
 		expect( [ existsSync( join( directory, "Data.Symbols" ) ), existsSync( `${ directory }.Symbols` ) ] ).toEqual( [ false, true ] );
 		const shell = join( sandbox, "Moon", "Intermediate", "Shell", "Windows", "Dev" );
-		expect( JSON.parse( readFileSync( join( shell, "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogs: true } );
+		expect( JSON.parse( readFileSync( join( shell, "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogs: true, cseLogConfiguration: "Dev" } );
 		expect( dev ).toEqual( { Directory: directory, Executable: join( directory, "Moon.exe" ) } );
 		expect( packaged ).toHaveBeenCalledWith( { App: shell, Output: directory, Name: "Moon", Id: "com.criticalsuccess.moon", Platform: "win32" } );
 		// a Test build: Vite's test mode (hardened, with the console)
 		await runner.Build( file, "Web", "Test" );
 		expect( builder.calls[2]!.args ).toEqual( [ "exec", "vite", "build", "--mode", "test" ] );
-		// Prod: no logs (a Logs/ of before goes), no profiler
+		// Prod: retain historical logs, enable writable host diagnostics, no profiler
 		const prod = join( sandbox, "Moon", "Binaries", "Windows", "Prod" );
 		mkdirSync( join( prod, "Logs" ), { recursive: true } );
+		writeFileSync( join( prod, "Logs", "main.log" ), "historical diagnostics" );
 		await runner.Build( file, "Windows", "Prod" );
-		expect( existsSync( join( prod, "Logs" ) ) ).toBe( false );
-		expect( JSON.parse( readFileSync( join( sandbox, "Moon", "Intermediate", "Shell", "Windows", "Prod", "package.json" ), "utf8" ) ) ).toEqual( { name: "moon", version: "1.0.0", main: "electron-main.cjs" } );
+		expect( readFileSync( join( prod, "Logs", "main.log" ), "utf8" ) ).toBe( "historical diagnostics" );
+		expect( JSON.parse( readFileSync( join( sandbox, "Moon", "Intermediate", "Shell", "Windows", "Prod", "package.json" ), "utf8" ) ) ).toEqual( { name: "moon", version: "1.0.0", main: "electron-main.cjs", cseLogConfiguration: "Prod" } );
 		// Linux on Windows: packaged in WSL; this machine's native physics stays out of it
 		const wsl = vi.fn( async ( options: { Output: string; Name: string; } ) => join( options.Output, `${ options.Name }.AppImage` ) );
 		const linuxSite = join( sandbox, "Moon", "Binaries", "Linux", "Test", "Data" );
@@ -825,6 +826,7 @@ describe( "ProjectRunner: building", () => {
 		expect( wsl ).toHaveBeenCalledWith( expect.objectContaining( { Output: join( sandbox, "Moon", "Binaries", "Linux", "Test" ), Platform: "linux" } ) );
 		expect( linux.Executable ).toBe( join( sandbox, "Moon", "Binaries", "Linux", "Test", "Moon.AppImage" ) );
 		expect( existsSync( join( linuxSite, "physics-native" ) ) ).toBe( false );
+		expect( JSON.parse( readFileSync( join( sandbox, "Moon", "Intermediate", "Shell", "Linux", "Test", "package.json" ), "utf8" ) ) ).toMatchObject( { cseLogConfiguration: "Test", cseLogs: true } );
 		// on Linux, Linux's own; Windows only on Windows, nothing on macOS (refused before building)
 		await new ProjectRunner( { CoreDirectory: "/core", Open: vi.fn(), Spawn: Builder().Spawn, Package: packaged, Platform: "linux" } ).Build( file, "Linux", "Prod" );
 		expect( packaged ).toHaveBeenLastCalledWith( expect.objectContaining( { Platform: "linux" } ) );
