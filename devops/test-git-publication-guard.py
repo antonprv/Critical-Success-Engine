@@ -89,6 +89,18 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(guard.Rejected, "Agent path"):
             guard.audit(self.update())
 
+    def test_agent_master(self):
+        self.write("stage-reports/fixture.md", b"agent evidence\n")
+        self.commit("Ordinary message")
+        with self.assertRaisesRegex(guard.Rejected, "Agent path"):
+            guard.audit(self.update().replace(b"refs/heads/main", b"refs/heads/master"))
+
+    def test_agent_subject_master(self):
+        self.write("src/fixture.ts", b"export {};\n")
+        self.commit("AGENT COMMIT: fixture")
+        with self.assertRaisesRegex(guard.Rejected, "Agent commit"):
+            guard.audit(self.update().replace(b"refs/heads/main", b"refs/heads/master"))
+
     def test_individual_budget(self):
         self.write("large.txt", b"a" * 2500)
         self.commit("Large source")

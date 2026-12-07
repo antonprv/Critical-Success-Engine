@@ -174,7 +174,7 @@ def audit(data, budget=BUDGET):
         objects.update(git("rev-list", "--objects", "--no-object-names", *revisions).splitlines())
         for sha, subject, changes in commit_changes(revisions):
             commits[sha] = (subject, changes)
-            if remote_ref == b"refs/heads/main":
+            if remote_ref in (b"refs/heads/main", b"refs/heads/master"):
                 main_commits.add(sha)
             for path, mode, oid in changes:
                 if mode != b"000000":
@@ -193,14 +193,14 @@ def audit(data, budget=BUDGET):
     pointers = {}
     for sha, (subject, changes) in commits.items():
         if sha in main_commits and subject.startswith((b"AGENT COMMIT:", b"AGENT:")):
-            raise Rejected("Agent commit is not permitted on main: " + sha.decode())
+            raise Rejected("Agent commit is not permitted on main/master: " + sha.decode())
         size = 0
         attrs_required = []
         for rawpath, mode, oid in changes:
             path = path_text(rawpath)
             lower = path.lower()
             if sha in main_commits and (lower.startswith(AGENT_DIRS) or lower in AGENT_FILES):
-                raise Rejected("Agent path is not permitted on main: " + path)
+                raise Rejected("Agent path is not permitted on main/master: " + path)
             if mode == b"000000":
                 continue
             required = path_policy(path)
