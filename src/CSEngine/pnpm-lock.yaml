@@ -539,6 +539,12 @@ importers:
         specifier: ^3.3.11
         version: 3.3.12(typescript@6.0.3)
 
+  Modules/Engine/AIExecution: {}
+
+  Modules/Engine/AIFacts: {}
+
+  Modules/Engine/BakedLighting: {}
+
   Modules/Engine/CSRender:
     devDependencies:
       '@playwright/test':
@@ -581,7 +587,13 @@ importers:
         specifier: workspace:*
         version: link:../../Common/DataStream
 
+  Modules/Engine/LevelTransitions: {}
+
   Modules/Engine/MapPhysics: {}
+
+  Modules/Engine/NavAir: {}
+
+  Modules/Engine/Navigation: {}
 
   Modules/Engine/Program:
     dependencies:
@@ -756,6 +768,8 @@ importers:
         version: 3.3.12(typescript@6.0.3)
 
   Modules/Engine/WorldData: {}
+
+  Modules/Engine/WorldPartition: {}
 
   Modules/Engine/WorldPersistence: {}
 
