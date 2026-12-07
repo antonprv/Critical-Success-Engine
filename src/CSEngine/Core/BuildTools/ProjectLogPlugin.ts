@@ -5,6 +5,10 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import {
+	ProjectLogMetadataKeys,
+	ReadProjectLogMetadata,
+} from "../Source/Logging/ProjectLogMetadata.ts";
+import {
 	ProjectLogGenerationPath,
 	ProjectLogGenerations as ProjectServerLogGenerations,
 	WriteProjectLog,
@@ -63,6 +67,9 @@ const MaxRecords = 256;
 const MaxBatch = 64;
 const MaxBody = 65536;
 const RecordKeys = ["Time", "Severity", "Category", "Message"];
+const AllowedRecordKeys = new Set<string>(
+	[...RecordKeys, ...ProjectLogMetadataKeys],
+);
 
 interface FLogIntake {
 	headers?: Record<string, string | string[] | undefined>;
@@ -185,7 +192,7 @@ function AppendProjectLogBatch(
 		const record = item as Record<string, unknown>;
 		const keys = Object.keys( record );
 
-		if ( keys.length !== RecordKeys.length
+		if ( keys.some( key => !AllowedRecordKeys.has( key ) )
 			|| RecordKeys.some( ( key ) => !Object.hasOwn( record, key ) ) ) {
 			return 400;
 		}
@@ -196,6 +203,11 @@ function AppendProjectLogBatch(
 			|| !ValidText( record["Message"], 1024 ) ) {
 			return 400;
 		}
+		const metadata = ReadProjectLogMetadata( record );
+
+		if ( metadata === null ) {
+			return 400;
+		}
 		accepted.push( {
 			Sequence: 0,
 			Time: record["Time"],
@@ -203,6 +215,7 @@ function AppendProjectLogBatch(
 			Category: record["Category"],
 			Message: record["Message"],
 			Project: projectFile,
+			...metadata,
 			...( session === undefined ? {} : { Session: session } ),
 		} );
 	}

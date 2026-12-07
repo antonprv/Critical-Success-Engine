@@ -12,7 +12,11 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-export interface FProjectLogRecord {
+import type {
+	FProjectLogMetadata,
+} from "../Source/Logging/ProjectLogMetadata.ts";
+
+export interface FProjectLogRecord extends FProjectLogMetadata {
 	Sequence: number;
 	Time: string;
 	Severity: "Debug" | "Info" | "Warning" | "Error";
@@ -52,6 +56,9 @@ function ProjectLogLine( record: FProjectLogRecord ): string {
 		Message: record.Message,
 		Project: record.Project,
 		Session: record.Session,
+		SourceFile: record.SourceFile,
+		SourceLine: record.SourceLine,
+		Stack: record.Stack,
 	} );
 }
 

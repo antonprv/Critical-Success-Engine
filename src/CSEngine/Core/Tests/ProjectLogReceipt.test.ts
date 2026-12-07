@@ -8,6 +8,9 @@ import { createServer } from "vite";
 import { expect, it, vi } from "vitest";
 import { CSLogger } from "../Source/Logging/Logger";
 import { ProjectLogPlugin } from "../BuildTools/ProjectLogPlugin.ts";
+import {
+	ReadProjectLogs,
+} from "../../Programs/Desktop/Source/Main/ProjectLogStatus";
 
 it(
 	"acknowledges a replay only once after a committed response is lost",
@@ -224,6 +227,14 @@ it(
 				);
 				expect( clientRows.map( r => r.Category ) )
 					.toEqual( ["Gameplay", "Gameplay"] );
+				for ( const row of clientRows ) {
+					expect( row ).toMatchObject( {
+						SourceFile: expect.stringMatching(
+							/ProjectLogReceipt\.test\.ts$/u,
+						),
+						SourceLine: expect.any( Number ),
+					} );
+				}
 				const diskRows = disk.trim().split( "\n" )
 					.map(
 						line => JSON.parse( line ) as {
@@ -253,6 +264,80 @@ it(
 		finally {
 			await server.close();
 			rmSync( root, { recursive: true, force: true } );
+		}
+	},
+);
+
+it(
+	"preserves structured caller and stack from the actual sender through "
+		+ "disk, feed and Desktop reader",
+	async () => {
+		const root = mkdtempSync( join( tmpdir(), "cse-log-metadata-" ) );
+		const server = await createServer( {
+			root, configFile: false, logLevel: "silent",
+			server: { host: "127.0.0.1", port: 0, ws: false },
+			plugins: [
+				ProjectLogPlugin( join( root, "Game.cseproject" ), root ),
+			],
+		} );
+		const actualFetch = globalThis.fetch;
+		const originalHost = self.location.hostname;
+		const log = vi.spyOn( console, "error" ).mockImplementation( () => {
+		} );
+
+		try {
+			await server.listen();
+			const address = server.httpServer?.address();
+
+			if ( !address
+			|| typeof address === "string" ) {
+				throw new Error( "Missing listener" );
+			}
+			const base = "http://127.0.0.1:" + address.port;
+			self.location.hostname = "localhost";
+			CSLogger.InitializeProjectLogSession( "" );
+			vi.stubGlobal(
+				"fetch",
+				( input: string, init: RequestInit ) => actualFetch(
+					base + input,
+					init,
+				),
+			);
+			const error = new Error( "structured fault" );
+			error.stack =
+				"Error: structured fault\n    at Update "
+				+ "(C:/Games/Moon/Source/Player.ts:14:2)";
+			CSLogger.LogException( error, "running", "Gameplay" );
+			expect( await CSLogger.DrainProjectLog() ).toBe( true );
+			const path = join( root, "Saved", "Logs", "Game.log" );
+			const disk = JSON.parse(
+				readFileSync( path, "utf8" ).trim(),
+			) as Record<
+				string,
+				unknown
+			>;
+			expect( disk ).toMatchObject( {
+				Category: "Gameplay", Severity: "Error",
+				SourceFile: expect.stringMatching(
+					/ProjectLogReceipt\.test\.ts$/u,
+				),
+				SourceLine: expect.any( Number ), Stack: error.stack,
+				Message: expect.stringContaining( "structured fault" ),
+			} );
+			const payload = await ( await actualFetch(
+				base + "/__cse/logs?after=1",
+			) ).json();
+			expect( payload.records ).toEqual( [disk] );
+			vi.unstubAllGlobals();
+			expect( ( await ReadProjectLogs( base, 1 ) ).records )
+				.toEqual( [disk] );
+		} finally {
+			CSLogger.InitializeProjectLogSession( "" );
+			self.location.hostname = originalHost;
+			vi.unstubAllGlobals();
+			log.mockRestore();
+			await server.close();
+			rmSync( root, {recursive: true, force: true} );
 		}
 	},
 );

@@ -5,6 +5,7 @@ import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { ReadProjectLogs } from "../Source/Main/ProjectLogStatus";
+import { ProjectLogFeedBytes } from "../../../Core/Source/Logging/ProjectLogMetadata";
 
 const Record = {
 	Sequence: 1, Time: "2026-12-05T00:00:00.000Z", Severity: "Info",
@@ -63,7 +64,13 @@ it("rejects a JSON array body", async () => {
 
 it.each([
 	null, { records: null }, { records: [null] }, { records: [1] }, { records: [[]] },
-	{ records: [{ ...Record, Extra: 1 }] }, { records: [{ ...Record, Sequence: 0 }] },
+	{ records: [{ ...Record, Extra: 1 }] },
+	{ records: [{ ...Record, SourceFile: "Player.ts" }] },
+	{ records: [{ ...Record, SourceLine: 3 }] },
+	{ records: [{ ...Record, SourceFile: "Player.ts", SourceLine: 0 }] },
+	{ records: [{ ...Record, SourceFile: "x".repeat(513), SourceLine: 1 }] },
+	{ records: [{ ...Record, Stack: "x".repeat(2049) }] },
+	{ records: [{ ...Record, Stack: "bad\u0000stack" }] }, { records: [{ ...Record, Sequence: 0 }] },
 	{ records: [{ ...Record, Sequence: 1.5 }] }, { records: [{ ...Record, Severity: "Trace" }] },
 	{ records: [{ ...Record, Time: "" }] }, { records: [{ ...Record, Time: "x".repeat(41) }] },
 	{ records: [{ ...Record, Message: "bad\nline" }] }, { records: [{ ...Record, Category: "" }] },
@@ -109,7 +116,7 @@ it.each([[500, "application/json"], [200, "text/html"], [204, "application/json"
 it("rejects oversize bodies before parsing", async () => {
 	await WithServer((_request, response) => {
 		response.setHeader("Content-Type", "application/json");
-		response.end("x".repeat(786433));
+		response.end("x".repeat(ProjectLogFeedBytes + 1));
 	}, async url => { await expect(ReadProjectLogs(url)).rejects.toThrow("too large"); });
 });
 
@@ -136,4 +143,20 @@ it("accepts an empty page and a gap in sequence numbers", async () => {
 		response.setHeader("Content-Type", "application/json");
 		response.end(JSON.stringify({ records: [] }));
 	}, async url => expect(await ReadProjectLogs(url, 4)).toEqual({ records: [], dropped: 0 }));
+});
+
+it("accepts a complete bounded page with structured metadata and escaped Unicode", async () => {
+	const records = Array.from({ length: 256 }, (_, i) => ({
+		...Record, Sequence: i + 1,
+		Project: "\ud800".repeat(1024), Message: "\ud800".repeat(1024),
+		SourceFile: "\ud800".repeat(512), SourceLine: Number.MAX_SAFE_INTEGER,
+		Stack: "\ud800".repeat(2048),
+	}));
+	const body = JSON.stringify({ records, dropped: 7 });
+	expect(Buffer.byteLength(body)).toBeGreaterThan(786432);
+	expect(Buffer.byteLength(body)).toBeLessThanOrEqual(ProjectLogFeedBytes);
+	await WithServer((_request, response) => {
+		response.setHeader("Content-Type", "application/json");
+		response.end(body);
+	}, async url => expect(await ReadProjectLogs(url)).toEqual({ records, dropped: 7 }));
 });

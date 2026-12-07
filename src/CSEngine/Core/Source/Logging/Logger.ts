@@ -2,10 +2,15 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ELogType } from "./LogType";
+import {
+	ProjectLogSourceChars,
+	ProjectLogStackChars,
+	type FProjectLogMetadata,
+} from "./ProjectLogMetadata";
 import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
-interface FBufferedLogLine {
+interface FBufferedLogLine extends FProjectLogMetadata {
 	Line: string;
 	Category: string;
 }
@@ -159,11 +164,17 @@ export class CSLogger {
 		context?: string,
 		category = "Runtime",
 	): void {
-		const detail = error instanceof Error ? ( error.stack
+		const stack = error instanceof Error ? error.stack : undefined;
+		const detail = error instanceof Error ? ( stack
 			?? error.message ) : String( error );
 		const text = context ? `${ context }\n${ detail }` : detail;
 
-		CSLogger.WriteInternal( ELogType.Error, text, category );
+		CSLogger.WriteInternal(
+			ELogType.Error,
+			text,
+			category,
+			stack,
+		);
 		Trace.Error( text );
 	}
 
@@ -411,8 +422,8 @@ export class CSLogger {
 	}
 
 	private static ProjectRecordInternal(
-		{ Line: line, Category }: FBufferedLogLine,
-	): {
+		{ Line: line, Category, ...metadata }: FBufferedLogLine,
+	): FProjectLogMetadata & {
 		Time: string;
 		Severity: string;
 		Category: string;
@@ -427,6 +438,7 @@ export class CSLogger {
 			Severity: match?.[2] ?? "Info",
 			Category,
 			Message: CSLogger.CleanInternal( match?.[3] ?? line ),
+			...metadata,
 		};
 	}
 
@@ -457,6 +469,7 @@ export class CSLogger {
 		logType: ELogType,
 		message: string,
 		category: string,
+		stack?: string,
 	): void {
 		const validCategory = CSLogger.IsCategoryInternal( category )
 			? category
@@ -465,7 +478,8 @@ export class CSLogger {
 		if ( logType < CSLogger.MinimumInternal( validCategory ) ) {
 			return;
 		}
-		const formatted = `[${ CSLogger.GetCallSiteInternal() }] ${ message }`;
+		const caller = CSLogger.GetCallSiteInternal();
+		const formatted = `[${ caller }] ${ message }`;
 		const line =
 			`[${ new Date().toISOString() }] `
 				+ `[${ ELogType[logType] }] ${ formatted }`;
@@ -473,7 +487,11 @@ export class CSLogger {
 		CSLogger._hostSink?.( line.slice( 0, 2048 ) );
 		if ( CSLogger.ToSidecar && !CSLogger._sealed ) {
 			CSLogger._buffer.push(
-				{ Line: line.slice( 0, 2048 ), Category: validCategory },
+				{
+					Line: line.slice( 0, 2048 ),
+					Category: validCategory,
+					...CSLogger.MetadataInternal( caller, stack ),
+				},
 			);
 			CSLogger.TrimBufferInternal();
 		}
@@ -492,6 +510,38 @@ export class CSLogger {
 				console.error( formatted );
 				break;
 		}
+	}
+
+	private static MetadataInternal(
+		caller: string,
+		stack?: string,
+	): FProjectLogMetadata {
+		const metadata: FProjectLogMetadata = {};
+		// V8 stack frames: "at file:line:column" or "at fn (file:line:column)".
+		const frame = /^at (?:async )?(.*)$/u.exec( caller )?.[1];
+		const open = frame?.indexOf( " (" ) ?? -1;
+		const location = frame && open >= 0 && frame.endsWith( ")" )
+			? frame.slice( open + 2, -1 ) : frame;
+		const match = /^(.*):(\d+):\d+$/u.exec( location ?? "" );
+		const file = match?.[1];
+		const line = Number( match?.[2] );
+
+		if ( file && file.length <= ProjectLogSourceChars
+			&& !/[\u0000-\u001F\u007F]/u.test( file )
+			&& Number.isSafeInteger( line ) && line > 0 ) {
+			metadata.SourceFile = file;
+			metadata.SourceLine = line;
+		}
+		if ( typeof stack === "string" && stack.length > 0 ) {
+			const clean = stack.replace( /\r\n?/gu, "\n" )
+				.replace( /[\u0000-\u0008\u000B-\u001F\u007F]/gu, " " )
+				.slice( 0, ProjectLogStackChars );
+
+			if ( clean.length > 0 ) {
+				metadata.Stack = clean;
+			}
+		}
+		return metadata;
 	}
 
 	private static GetCallSiteInternal(): string {

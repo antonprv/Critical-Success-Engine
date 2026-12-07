@@ -213,6 +213,16 @@ it( "rejects malformed batches without advancing the feed", () => {
 		{ records: [{ ...good, Severity: "Unknown" }] },
 		{ records: [{ ...good, Category: "" }] },
 		{ records: [{ ...good, Message: "x".repeat( 1025 ) }] },
+		{ records: [{ ...good, SourceFile: "Player.ts" }] },
+		{ records: [{ ...good, SourceFile: "Player.ts", SourceLine: -1 }] },
+		{
+			records: [
+				{ ...good, SourceFile: "x".repeat( 513 ), SourceLine: 1 },
+			],
+		},
+		{ records: [{ ...good, Stack: "x".repeat( 2049 ) }] },
+		{ records: [good, { ...good, Stack: "bad\u0000stack" }] },
+		{ records: [{ ...good, Extra: 1 }] },
 	];
 
 	for ( const value of cases ) {

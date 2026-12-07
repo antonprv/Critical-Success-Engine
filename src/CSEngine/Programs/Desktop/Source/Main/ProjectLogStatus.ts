@@ -2,12 +2,14 @@
 // Any direct commercial use of derivative work is strictly prohibited.
 
 import { ReadProjectStatusJson } from "./ProjectStatusTransport";
+import { ProjectLogFeedBytes, ProjectLogMetadataKeys, ReadProjectLogMetadata, type FProjectLogMetadata } from "../../../../Core/Source/Logging/ProjectLogMetadata";
 
 const Severities = new Set(["Debug", "Info", "Warning", "Error"]);
 const Fields = ["Sequence", "Time", "Severity", "Category", "Message", "Project"];
+const AllowedFields = new Set<string>([...Fields, "Session", ...ProjectLogMetadataKeys]);
 const Controls = /[\u0000-\u001F\u007F]/u;
 
-export interface FProjectLogRecord {
+export interface FProjectLogRecord extends FProjectLogMetadata {
 	Sequence: number;
 	Time: string;
 	Severity: "Debug" | "Info" | "Warning" | "Error";
@@ -44,7 +46,7 @@ function Dropped(value: unknown): number {
 /** Reads the project server's own log. `after` is the last sequence already shown. */
 export async function ReadProjectLogs(url: string, after = 0): Promise<FProjectLogPage> {
 	if (!Number.isSafeInteger(after) || after < 0) Invalid();
-	const body = await ReadProjectStatusJson(url, "/__cse/logs?after=" + after, "project log", 786432) as { records?: unknown; dropped?: unknown; } | null;
+	const body = await ReadProjectStatusJson(url, "/__cse/logs?after=" + after, "project log", ProjectLogFeedBytes) as { records?: unknown; dropped?: unknown; } | null;
 	if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.records) || body.records.length > 256) Invalid();
 	const dropped = Dropped(body.dropped);
 	let previous = after;
@@ -54,11 +56,13 @@ export async function ReadProjectLogs(url: string, after = 0): Promise<FProjectL
 		const record = item as Record<string, unknown>;
 		const keys = Object.keys(record);
 		const hasSession = Object.hasOwn(record, "Session");
-		if (keys.length !== Fields.length + Number(hasSession) || Fields.some((key) => !Object.hasOwn(record, key))) Invalid();
+		if (keys.some(key => !AllowedFields.has(key)) || Fields.some((key) => !Object.hasOwn(record, key))) Invalid();
 		const sequence = record["Sequence"];
 		if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence <= previous) Invalid();
 		const severity = record["Severity"];
 		if (typeof severity !== "string" || !Severities.has(severity)) Invalid();
+		const metadata = ReadProjectLogMetadata(record);
+		if (metadata === null) Invalid();
 		previous = sequence;
 		records.push({
 			Sequence: sequence,
@@ -67,6 +71,7 @@ export async function ReadProjectLogs(url: string, after = 0): Promise<FProjectL
 			Category: RequiredText(record["Category"], 64),
 			Message: RequiredText(record["Message"], 1024),
 			Project: RequiredText(record["Project"], 1024),
+			...metadata,
 			...(hasSession ? { Session: RequiredText(record["Session"], 36) } : {}),
 		});
 	}

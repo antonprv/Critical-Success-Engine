@@ -177,6 +177,35 @@ describe( "Logger", () => {
 		},
 	);
 
+	it(
+		"bounds and normalizes structured stacks without inventing one",
+		async () => {
+			SilenceConsole();
+			location.hostname = "localhost";
+			const error = new Error( "failure" );
+			const prefix = "Error: failure\r\n\tat update\u0000\r";
+			error.stack = prefix + "x".repeat( 3000 );
+			Logger.LogException( error, "update", "Gameplay" );
+			Logger.LogException( "not an error" );
+			const send = vi.fn<typeof fetch>(
+				async () => new Response( null, { status: 204 } ),
+			);
+			vi.stubGlobal( "fetch", send );
+			expect( await Logger.DrainProjectLog() ).toBe( true );
+			const records = JSON.parse(
+				String( send.mock.calls[0]?.[1]?.body ),
+			)
+				.records as { Message: string; Stack?: string; }[];
+			expect( records ).toHaveLength( 2 );
+			const expected = "Error: failure\n\tat update \n";
+			expect( records[0]?.Stack ).toBe(
+				expected + "x".repeat( 2048 - expected.length ),
+			);
+			expect( records[0]?.Message ).toContain( "Error: failure" );
+			expect( records[1] ).not.toHaveProperty( "Stack" );
+		},
+	);
+
 	it( "only buffers lines for the log sidecar on localhost", () => {
 		SilenceConsole();
 		Logger.LogInfo( "remote" );
@@ -1068,8 +1097,16 @@ describe( "Logger", () => {
 						"Category",
 						"Message",
 						"Severity",
+						"SourceFile",
+						"SourceLine",
 						"Time",
 					] );
+					expect( record ).toMatchObject( {
+						SourceFile: expect.stringMatching(
+							/Logger\.test\.ts$/u,
+						),
+						SourceLine: expect.any( Number ),
+					} );
 					expect( record?.Severity ).toBe( "Error" );
 					expect( record?.Category ).toBe( "Runtime" );
 					expect( record?.Message ).toContain(
