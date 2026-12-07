@@ -9,6 +9,9 @@ import { runInNewContext } from "node:vm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PhysicsHostLogShell } from "../Source/Main/PhysicsHostLog";
 import { WriteElectronShell } from "../Source/Main/ProjectElectronShell";
+import { createServer } from "vite";
+import { ProjectLogPlugin } from "../../../Core/BuildTools/ProjectLogPlugin.ts";
+import { ReadProjectLogs } from "../Source/Main/ProjectLogStatus";
 
 describe( "native physics project log", () => {
 	const coveragePath = process.env["CSE_PHYSICS_LOG_COVERAGE"];
@@ -72,7 +75,7 @@ describe( "native physics project log", () => {
 				await foreign.drain();
 				return { child, calls };
 			})();
-		`, { env, AbortSignal, crypto } ) as {
+		`, { env, Buffer, AbortSignal, crypto } ) as {
 			child: Record<string, string | undefined>;
 			calls: { url: string; init: { headers: Record<string, string>; body: string; }; }[];
 		};
@@ -120,7 +123,7 @@ describe( "native physics project log", () => {
 				await drained;
 				return { early, requests, reports };
 			}
-		`, { AbortSignal, crypto } ) as () => Promise<{
+		`, { Buffer, AbortSignal, crypto } ) as () => Promise<{
 			early: boolean;
 			requests: { Message: string; }[][];
 			reports: string[];
@@ -161,7 +164,7 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return { requests: requests.map(body => JSON.parse(body).records), reports, statuses };
 			})();
-		`, { AbortSignal, crypto } ) as {
+		`, { Buffer, AbortSignal, crypto } ) as {
 			requests: { Message: string; }[][];
 			reports: string[];
 			statuses: number[];
@@ -199,7 +202,7 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return { requests, reports };
 			})();
-		`, { AbortSignal, crypto } ) as {
+		`, { Buffer, AbortSignal, crypto } ) as {
 			requests: { header: string; body: string; }[];
 			reports: string[];
 		};
@@ -210,7 +213,7 @@ describe( "native physics project log", () => {
 		expect( result.requests[2]?.header )
 			.toBe( result.requests[0]?.header.replace( /:1$/u, ":2" ) );
 		expect( JSON.parse( result.requests[2]!.body ).records )
-			.toEqual( [{ Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "16" }] );
+			.toEqual( [{ Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "16", Origin: "NativePhysics" }] );
 		expect( result.reports ).toEqual( [] );
 	} );
 
@@ -236,7 +239,7 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return { requests, reports };
 			})();
-		`, { AbortSignal, crypto } ) as { requests: { header: string; body: string; }[]; reports: string[]; };
+		`, { Buffer, AbortSignal, crypto } ) as { requests: { header: string; body: string; }[]; reports: string[]; };
 
 		expect( result.requests ).toHaveLength( 2 );
 		expect( result.requests[0]?.header ).toMatch( /^[a-f0-9-]{36}:1$/u );
@@ -267,7 +270,7 @@ describe( "native physics project log", () => {
 				}
 				const sender = createPhysicsHostLog(env, send, line => report.push(line));
 				for (const data of [null, {}, {csePhysicsLog: 1}, {csePhysicsLog: []},
-					{csePhysicsLog: {...record, Extra: true}}, {csePhysicsLog: {...record, Severity: "Fatal"}},
+					{csePhysicsLog: {...record, Extra: true}}, {csePhysicsLog: {...record, Origin: "CSharp"}}, {csePhysicsLog: {...record, Severity: "Fatal"}},
 					...[
 						{Time: 1}, {Time: ""}, {Time: "t".repeat(41)},
 						{Message: 1}, {Message: ""}, {Message: "m".repeat(1025)},
@@ -278,11 +281,11 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return {calls, report};
 			})();
-		`, { AbortSignal, crypto } ) as { calls: { url: string; records: unknown[]; }[]; report: string[]; };
+		`, { Buffer, AbortSignal, crypto } ) as { calls: { url: string; records: unknown[]; }[]; report: string[]; };
 
 		expect( result.calls ).toEqual( [{
 			url: "http://localhost:9/__cse/logs",
-			records: [{ Time: "2026-12-06", Category: "Physics", Severity: "Info", Message: "valid" }],
+			records: [{ Time: "2026-12-06", Category: "Physics", Severity: "Info", Message: "valid", Origin: "NativePhysics" }],
 		}] );
 		expect( result.report ).toEqual( [] );
 	} );
@@ -314,14 +317,14 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return {calls, reports, early, drained, cancelled};
 			})();
-		`, { AbortSignal, crypto } ) as { calls: string[]; reports: string[]; early: number; drained: number; cancelled: number; };
+		`, { Buffer, AbortSignal, crypto } ) as { calls: string[]; reports: string[]; early: number; drained: number; cancelled: number; };
 
 		expect( result.early ).toBe( 0 );
 		expect( result.drained ).toBe( 2 );
 		expect( result.cancelled ).toBe( 1 );
 		expect( result.calls ).toHaveLength( 1 );
 		expect( JSON.parse( result.calls[0]! ).records ).toEqual( [
-			{ Time: "2026-12-06", Category: "Physics", Severity: "Debug", Message: "accepted" },
+			{ Time: "2026-12-06", Category: "Physics", Severity: "Debug", Message: "accepted", Origin: "NativePhysics" },
 		] );
 		expect( result.reports ).toEqual( [] );
 	} );
@@ -353,12 +356,68 @@ describe( "native physics project log", () => {
 				await sender.drain();
 				return {calls, reports};
 			})();
-		`, { AbortSignal, crypto } ) as { calls: { body: string; header: string; }[]; reports: string[]; };
+		`, { Buffer, AbortSignal, crypto } ) as { calls: { body: string; header: string; }[]; reports: string[]; };
 
 		expect( result.calls ).toHaveLength( 2 );
 		expect( result.calls[1]?.header ).toBe( result.calls[0]?.header.replace( /:1$/u, ":2" ) );
 		expect( result.calls.map( call => JSON.parse( call.body ).records[0].Message ) ).toEqual( ["first", "late"] );
 		expect( result.reports ).toEqual( [] );
+	} );
+
+	it( "delivers a full queue of escaped native records within the real receiver byte limit", async () => {
+		const directory = mkdtempSync( join( tmpdir(), "cse-native-log-bounds-" ) );
+		const server = await createServer( {
+			root: directory, configFile: false, logLevel: "silent",
+			server: { host: "127.0.0.1", port: 0, ws: false },
+			plugins: [ProjectLogPlugin( join( directory, "Game.cseproject" ), directory, "ab".repeat( 32 ) )],
+		} );
+		try {
+			await server.listen();
+			const address = server.httpServer?.address();
+			if ( !address || typeof address === "string" ) throw new Error( "Missing listener" );
+			const base = "http://127.0.0.1:" + address.port;
+			const issued = await fetch( base + "/__cse/log-sessions", {
+				method: "POST", headers: { Authorization: "Bearer " + "ab".repeat( 32 ) },
+			} );
+			expect( issued.status ).toBe( 201 );
+			const { token, id } = await issued.json() as { token: string; id: string; };
+			const requests: { body: string; status: number; batch: string; }[] = [];
+			const send = async ( url: string, init: RequestInit ) => {
+				const response = await fetch( url, init );
+				requests.push( { body: String( init.body ), status: response.status, batch: new Headers( init.headers ).get( "X-CSE-Log-Batch" )! } );
+				return response;
+			};
+			const reports = await runInNewContext( `
+				${ PhysicsHostLogShell }
+				(async () => {
+					const reports = [];
+					const sender = createPhysicsHostLog(env, send, line => reports.push(line));
+					for (let i=0; i<16; i++) sender.enqueue({csePhysicsLog:{
+						Time: "2026-12-07T00:00:00.000Z", Category: "Physics", Severity: "Warning",
+						Message: String(i).padStart(2,"0") + String.fromCharCode(0xd800).repeat(1022),
+					}});
+					await sender.drain();
+					return reports;
+				})()
+			`, { env: { CSE_PHYSICS_LOG_URL: base + "/__cse/logs", CSE_PHYSICS_LOG_SESSION: token }, send, Buffer, AbortSignal, crypto } ) as string[];
+			expect( requests.map( request => request.status ) ).toEqual( [204, 204] );
+			expect( requests.every( request => Buffer.byteLength( request.body ) <= 65536 ) ).toBe( true );
+			expect( requests.map( request => request.batch.split( ":" ).at( -1 ) ) ).toEqual( ["1", "2"] );
+			expect( reports ).toEqual( [] );
+			const full = await ReadProjectLogs( base );
+			expect( full.records ).toHaveLength( 17 );
+			expect( full.records[0] ).toMatchObject( { Sequence: 1, Category: "Server", Message: "Project server ready" } );
+			const result = await ReadProjectLogs( base, 1 );
+			expect( result.records ).toHaveLength( 16 );
+			const disk = readFileSync( join( directory, "Saved", "Logs", "Game.log" ), "utf8" ).trim().split( "\n" ).map( line => JSON.parse( line ) );
+			expect( disk ).toEqual( result.records );
+			expect( result.records.map( record => record.Message ) ).toEqual( Array.from( { length: 16 }, ( _, i ) => String( i ).padStart( 2, "0" ) + "\ud800".repeat( 1022 ) ) );
+			expect( result.records.every( record => record.Category === "Physics" && record.Origin === "NativePhysics" && record.Session === id ) ).toBe( true );
+		}
+		finally {
+			await server.close();
+			rmSync( directory, { recursive: true, force: true } );
+		}
 	} );
 
 	it( "the generated shell strips the host session from the physics process", () => {

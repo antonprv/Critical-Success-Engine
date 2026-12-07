@@ -37,7 +37,7 @@ function physicsHostRecord(data) {
 	if (typeof record.Time !== "string" || record.Time.length < 1 || record.Time.length > 40) return null;
 	if (typeof record.Message !== "string" || record.Message.length < 1 || record.Message.length > 1024) return null;
 	if (/[\u0000-\u001F\u007F]/u.test(record.Time + record.Message)) return null;
-	return { Time: record.Time, Severity: record.Severity, Category: "Physics", Message: record.Message };
+	return { Time: record.Time, Severity: record.Severity, Category: "Physics", Message: record.Message, Origin: "NativePhysics" };
 }
 function createPhysicsHostLog(env, fetchImpl, report) {
 	const target = physicsLogTarget(env);
@@ -57,9 +57,14 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 
 	async function flush() {
 		while (pending.length > 0) {
-			const records = pending.splice(0, 16);
+			let count = Math.min(16, pending.length);
+			let body = JSON.stringify({ records: pending.slice(0, count) });
+			while (Buffer.byteLength(body, "utf8") > 65536 && count > 1) {
+				count--;
+				body = JSON.stringify({ records: pending.slice(0, count) });
+			}
+			const records = pending.splice(0, count);
 			sending = records.length;
-			const body = JSON.stringify({ records });
 			const batch = producer + ":" + sequence;
 			let reason = "transport error";
 			let acknowledged = false;

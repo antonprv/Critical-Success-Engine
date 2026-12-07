@@ -6,7 +6,7 @@
  * reader.
  */
 export interface FProjectLogMetadata {
-	Origin?: "CSharp";
+	Origin?: "CSharp" | "NativePhysics";
 	SourceFile?: string;
 	SourceLine?: number;
 	Stack?: string;
@@ -45,10 +45,12 @@ export function ReadProjectLogMetadata(
 	const result: FProjectLogMetadata = {};
 
 	if ( Object.hasOwn( record, "Origin" ) ) {
-		if ( record["Origin"] !== "CSharp" ) {
+		const origin = record["Origin"];
+
+		if ( origin !== "CSharp" && origin !== "NativePhysics" ) {
 			return null;
 		}
-		result.Origin = "CSharp";
+		result.Origin = origin;
 	}
 
 	if ( hasFile || hasLine ) {
