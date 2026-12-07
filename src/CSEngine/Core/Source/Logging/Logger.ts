@@ -21,7 +21,7 @@ export class CSLogger {
 	private static _nextSequence = 1;
 
 	private static _pendingBatch: {
-		Body: string; Header: string; Count: number;
+		Body: string; Header: string; Count: number; Retryable?: boolean;
 	} | undefined;
 
 	private static _sealed = false;
@@ -192,11 +192,17 @@ export class CSLogger {
 		CSLogger._sealed = true;
 		const deadline = AbortSignal.timeout( 1500 );
 
-		if ( CSLogger._pendingPost && !( await CSLogger._pendingPost ) ) {
-			return false;
-		}
-		while ( CSLogger._pendingBatch || CSLogger._buffer.length > 0 ) {
-			if ( deadline.aborted
+		while ( CSLogger._pendingPost || CSLogger._pendingBatch
+			|| CSLogger._buffer.length > 0 ) {
+			if ( deadline.aborted ) {
+				return false;
+			}
+			if ( await CSLogger.PostInternal( deadline ) ) {
+				continue;
+			}
+			// Only authenticated exact batches can safely retry an ambiguous
+			// failure. One retry per batch, within the original drain deadline.
+			if ( deadline.aborted || !CSLogger._pendingBatch?.Retryable
 				|| !( await CSLogger.PostInternal( deadline ) ) ) {
 				return false;
 			}
@@ -247,6 +253,7 @@ export class CSLogger {
 			};
 		}
 		const batch = CSLogger._pendingBatch;
+		let retryable = true;
 
 		CSLogger._pendingPost = fetch( CSLogger._projectLogUrl, {
 			method: "POST",
@@ -262,6 +269,7 @@ export class CSLogger {
 		} )
 			.then( ( response ) => {
 				if ( !response.ok ) {
+					retryable = [500, 503, 429].includes( response.status );
 					throw new Error( "project log " + response.status );
 				}
 				if ( batch && CSLogger._pendingBatch === batch ) {
@@ -271,7 +279,9 @@ export class CSLogger {
 				return true;
 			} )
 			.catch( ( error: unknown ) => {
-				if ( !batch ) {
+				if ( batch ) {
+					batch.Retryable = retryable;
+				} else {
 					CSLogger._buffer.unshift( ...snapshot );
 					CSLogger.TrimBufferInternal();
 				}

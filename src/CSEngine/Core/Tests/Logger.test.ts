@@ -570,6 +570,78 @@ describe( "Logger", () => {
 			},
 		);
 
+		it.each( [false, true] )(
+			"retries a lost acknowledgement while draining (in flight: %s)",
+			async inFlight => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "a".repeat( 64 ) }`,
+				);
+				let reject!: ( error: Error ) => void;
+				const held = new Promise<Response>( ( _, fail ) => {
+					reject = fail;
+				} );
+				const send = vi.fn<typeof fetch>().mockReturnValueOnce( held )
+					.mockResolvedValue( new Response( null, { status: 204 } ) );
+				vi.stubGlobal( "fetch", send );
+				Logger.LogInfo( "first" );
+				if ( inFlight ) {
+					Logger.FlushToDisk();
+					Logger.LogInfo( "second" );
+				}
+				const drain = Logger.DrainProjectLog();
+				reject( new TypeError( "lost acknowledgement" ) );
+				expect( await drain ).toBe( true );
+				expect( send ).toHaveBeenCalledTimes( inFlight ? 3 : 2 );
+				expect( send.mock.calls[1]?.[1]?.headers )
+					.toEqual( send.mock.calls[0]?.[1]?.headers );
+				expect( send.mock.calls[1]?.[1]?.body )
+					.toBe( send.mock.calls[0]?.[1]?.body );
+				expect( buffer() ).toEqual( [] );
+			},
+		);
+
+		it.each( [400, 403, 409, 429, 500, 503] )(
+			"bounds drain retries on HTTP %s", async status => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "a".repeat( 64 ) }`,
+				);
+				const send = vi.fn<typeof fetch>(
+					async () => new Response( null, { status } ),
+				);
+				vi.stubGlobal( "fetch", send );
+				Logger.LogInfo( "unacknowledged" );
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( send ).toHaveBeenCalledTimes( status >= 429 ? 2 : 1 );
+				if ( status >= 429 ) {
+					expect( send.mock.calls[1]?.[1] )
+						.toEqual( send.mock.calls[0]?.[1] );
+				}
+			},
+		);
+
+		it( "does not retry after the drain deadline expires", async () => {
+			SilenceConsole();
+			location.hostname = "localhost";
+			Logger.InitializeProjectLogSession(
+				`#cse-log-session=${ "a".repeat( 64 ) }`,
+			);
+			const deadline = new AbortController();
+			vi.spyOn( AbortSignal, "timeout" )
+				.mockReturnValue( deadline.signal );
+			const send = vi.fn<typeof fetch>( async () => {
+				deadline.abort();
+				throw new TypeError( "lost acknowledgement" );
+			} );
+			vi.stubGlobal( "fetch", send );
+			Logger.LogInfo( "deadline" );
+			expect( await Logger.DrainProjectLog() ).toBe( false );
+			expect( send ).toHaveBeenCalledTimes( 1 );
+		} );
+
 		it(
 			"bounds the authenticated queue and never advances a refused batch",
 			async () => {
@@ -592,9 +664,12 @@ describe( "Logger", () => {
 				}
 				expect( buffer() ).toHaveLength( 255 );
 				expect( await Logger.DrainProjectLog() ).toBe( false );
-				expect( send ).toHaveBeenCalledTimes( 2 );
+				expect( send ).toHaveBeenCalledTimes( 3 );
 				const first = send.mock.calls[0]?.[1];
 				const retry = send.mock.calls[1]?.[1];
+				expect( send.mock.calls[2]?.[1]?.headers )
+					.toEqual( first?.headers );
+				expect( send.mock.calls[2]?.[1]?.body ).toBe( first?.body );
 				expect( retry?.headers ).toEqual( first?.headers );
 				expect( retry?.body ).toBe( first?.body );
 				expect( retry?.body ).toMatch( /retained/u );
@@ -605,8 +680,8 @@ describe( "Logger", () => {
 				send.mockResolvedValue( new Response( null, { status: 204 } ) );
 				Logger.LogInfo( "new session" );
 				expect( await Logger.DrainProjectLog() ).toBe( true );
-				expect( send ).toHaveBeenCalledTimes( 3 );
-				const fresh = send.mock.calls[2]?.[1];
+				expect( send ).toHaveBeenCalledTimes( 4 );
+				const fresh = send.mock.calls[3]?.[1];
 				const header = new Headers( fresh?.headers ).get(
 					"X-CSE-Log-Batch",
 				);
