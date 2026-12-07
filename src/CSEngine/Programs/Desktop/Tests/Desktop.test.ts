@@ -164,6 +164,42 @@ describe("the project browser's IPC", () => {
 		expect(read.mock.calls[0]).toEqual(["/Moon.cseproject"]);
 	});
 
+	it("opens and ends log sessions only for the owning editor and revokes them on renderer lifecycle events", async () => {
+		const { shell } = Wire();
+		const file = "/Moon.cseproject";
+		const sender = Object.assign(new EventEmitter(), { id: 17 });
+		const trusted = { sender };
+		const begin = vi.fn(async () => "preview-session");
+		const end = vi.fn(async () => undefined);
+		const revoke = vi.fn();
+		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
+		RegisterProjectIpc({ handle: (channel: string, handler: never) => { handlers.set(channel, handler); } }, Service(), shell, {
+			BeginGamePreviewLog: begin, EndGamePreviewLog: end, CloseGamePreviewLogWindow: revoke,
+		} as never, (event, candidate) => event === trusted && candidate === file);
+		const open = handlers.get(ProjectChannels.BeginGamePreviewLog)!;
+		const close = handlers.get(ProjectChannels.EndGamePreviewLog)!;
+		for (const handler of [open, close]) {
+			for (const [event, candidate] of [[{}, file], [trusted, "/Sun.cseproject"], [trusted, null]]) {
+				expect(await handler(event, candidate)).toEqual({ ok: false, error: "Not the project's editor." });
+			}
+		}
+		expect(begin).not.toHaveBeenCalled();
+		expect(end).not.toHaveBeenCalled();
+		expect(sender.eventNames()).toEqual([]);
+		for (let attempt = 0; attempt < 2; attempt++) {
+			expect(await open(trusted, file)).toEqual({ ok: true, value: "preview-session" });
+		}
+		expect(begin.mock.calls).toEqual([[file, 17], [file, 17]]);
+		expect(await close(trusted, file)).toEqual({ ok: true, value: undefined });
+		expect(end.mock.calls).toEqual([[file, 17]]);
+		for (const event of ["did-navigate", "render-process-gone", "destroyed"]) {
+			expect(sender.listenerCount(event)).toBe(1);
+			sender.emit(event);
+		}
+		expect(revoke.mock.calls).toEqual([[17], [17], [17]]);
+		expect(sender.listenerCount("destroyed")).toBe(0);
+	});
+
 	it("reads project logs only for an authorized editor and rejects a bad cursor", async () => {
 		const { shell } = Wire();
 		const snapshot = { server: 7, records: [] as const };
@@ -215,7 +251,7 @@ describe("the preload: what the pages may call", () => {
 		vi.doMock("electron", () => ({ contextBridge: { exposeInMainWorld: (key: string, api: never) => { exposed[key] = api; } }, ipcRenderer: { invoke, on } }));
 		await import("../Source/Preload/Preload");
 		const projects = exposed["cse"]!.projects;
-		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "ReadGameCompileStatus", "ReadGameScriptCatalog", "ReadGameModuleReadiness", "RetryGameModulePreparation", "ReadProjectLogs", "Build"]);
+		expect(Object.keys(projects)).toEqual(["List", "Templates", "NameProblem", "DefaultLocation", "PickFolder", "Create", "Remove", "PickProjectFile", "Register", "OpenInDesigner", "OpenInEditor", "RunModes", "Run", "PrepareGamePreview", "BeginGamePreviewLog", "EndGamePreviewLog", "ReadGameCompileStatus", "ReadGameScriptCatalog", "ReadGameModuleReadiness", "RetryGameModulePreparation", "ReadProjectLogs", "Build"]);
 		const designer = (exposed["cse"] as unknown as { designer: Record<string, (...args: unknown[]) => Promise<unknown>>; }).designer;
 		const seen: unknown[] = [];
 		for (const [name, call] of Object.entries(designer)) {
@@ -236,6 +272,8 @@ describe("the preload: what the pages may call", () => {
 		}
 		expect(invoke.mock.calls.map((c) => c[0])).toEqual(Object.values(ProjectChannels).filter((c) => c !== ProjectChannels.Create));
 		expect(invoke).toHaveBeenCalledWith(ProjectChannels.NameProblem, "arg");
+		expect(invoke).toHaveBeenCalledWith(ProjectChannels.BeginGamePreviewLog, "arg");
+		expect(invoke).toHaveBeenCalledWith(ProjectChannels.EndGamePreviewLog, "arg");
 		await expect(projects["Create"]!({ Name: "X" })).rejects.toThrow("it exists");
 		vi.doUnmock("electron");
 	});
@@ -250,6 +288,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 		const instances: unknown[] = [];
 		const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<IpcResult<unknown>>>();
 		const appEvents = new Map<string, () => void>();
+		const ipcEvents = new EventEmitter();
 		let ready: () => void = () => undefined;
 		const electron = {
 			app: {
@@ -277,6 +316,7 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 				public readonly webContents: { once: (event: string, handler: () => void) => void; executeJavaScript: ReturnType<typeof vi.fn>; };
 				public readonly events: Map<string, () => void>;
 				public once(event: string, handler: () => void): void { this.events.set(event, handler); }
+				public on(event: string, handler: () => void): void { this.events.set(event, handler); }
 				public setMenuBarVisibility(): void { /* no menu bar */ }
 				public loadURL(url: string): Promise<void> { windows.at(-1)!.url = url; return Promise.resolve(); }
 			},
@@ -300,11 +340,11 @@ function FakeElectron(picked: { canceled: boolean; filePaths: string[]; }) {
 			},
 			screen: { getDisplayMatching: () => ({ bounds: {x:0,y:0,width:1920,height:1080}, workArea: {x:0,y:0,width:1920,height:1040} }) },
 			Menu: { setApplicationMenu: () => undefined },
-			ipcMain: { handle: (channel: string, handler: never) => handlers.set(channel, handler) },
+			ipcMain: { handle: (channel: string, handler: never) => handlers.set(channel, handler), on: ipcEvents.on.bind(ipcEvents) },
 			dialog: { showOpenDialog: vi.fn(async () => picked) },
 			shell: { openExternal: vi.fn(async () => undefined), trashItem: vi.fn(async () => undefined) },
 		};
-		return { electron, windows, views, handlers, appEvents, ready: () => ready() };
+		return { electron, windows, views, handlers, appEvents, ipcEvents, ready: () => ready() };
 }
 
 describe("the main process", () => {
@@ -369,6 +409,9 @@ describe("the main process", () => {
 			const readCatalog = fake.handlers.get(ProjectChannels.ReadGameScriptCatalog)!;
 			for (const file of [moon, broken, tool]) expect(await open(null, file)).toEqual({ ok: true, value: undefined });
 			expect(games).toEqual([moon, broken]);
+			expect(fake.windows).toHaveLength(3);
+			expect(fake.ipcEvents.listenerCount("editor:drain-log-result")).toBe(3);
+			for (const window of fake.windows) expect(window.events.has("close")).toBe(true);
 			const sender = (url: string) => {
 				const frame = { url };
 				return { senderFrame: frame, sender: { mainFrame: frame } };
