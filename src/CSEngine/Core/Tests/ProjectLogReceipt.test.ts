@@ -191,14 +191,14 @@ it(
 					},
 				);
 				lose = true;
-				CSLogger.LogInfo( "CLIENT_ACK_LOST_FIRST" );
+				CSLogger.LogInfo( "CLIENT_ACK_LOST_FIRST", "Gameplay" );
 				CSLogger.FlushToDisk();
 				await vi.waitFor( () => expect( warn ).toHaveBeenCalled() );
 				expect(
 					readFileSync( path, "utf8" )
 						.match( /CLIENT_ACK_LOST_FIRST/gu ),
 				).toHaveLength( 1 );
-				CSLogger.LogInfo( "CLIENT_ACK_LOST_SECOND" );
+				CSLogger.LogInfo( "CLIENT_ACK_LOST_SECOND", "Gameplay" );
 				expect( await CSLogger.DrainProjectLog() ).toBe( true );
 				expect( calls ).toHaveLength( 3 );
 				expect( calls[0]?.Header ).toMatch( /^[a-f0-9-]{36}:1$/u );
@@ -213,8 +213,28 @@ it(
 				const result = await ( await actualFetch(
 					base + "/__cse/logs?after=1",
 				) ).json() as {
-					records: { Session: string; Message: string; }[];
+					records: {
+						Session: string;
+						Message: string;
+						Category: string;
+					}[];
 				};
+				const clientRows = result.records.filter(
+					r => r.Session === client.id,
+				);
+				expect( clientRows.map( r => r.Category ) )
+					.toEqual( ["Gameplay", "Gameplay"] );
+				const diskRows = disk.trim().split( "\n" )
+					.map(
+						line => JSON.parse( line ) as {
+							Session: string;
+							Category: string;
+						},
+					);
+				expect(
+					diskRows.filter( r => r.Session === client.id )
+						.map( r => r.Category ),
+				).toEqual( ["Gameplay", "Gameplay"] );
 				expect(
 					result.records.filter( r => r.Session === client.id )
 						.map( r => r.Message.split( " " ).at( -1 ) ),

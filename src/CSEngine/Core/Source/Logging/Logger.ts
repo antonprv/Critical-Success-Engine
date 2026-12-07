@@ -5,10 +5,15 @@ import { ELogType } from "./LogType";
 import { Trace } from "../Engine/Diagnostics/Trace";
 import { WorkerScope } from "../Workers/Common/WorkerScope";
 
+interface FBufferedLogLine {
+	Line: string;
+	Category: string;
+}
+
 export class CSLogger {
 	private static readonly _projectLogUrl = "/__cse/logs";
 
-	private static readonly _buffer: string[] = [];
+	private static readonly _buffer: FBufferedLogLine[] = [];
 
 	private static _projectLogSession: string | undefined;
 
@@ -36,7 +41,7 @@ export class CSLogger {
 	/** Matches ProjectLogPlugin MaxBody. */
 	private static readonly _maxBody = 65536;
 
-	private static _minimumByCategory: { [category: string]: ELogType; } = {};
+	private static _minimumByCategory = new Map<string, ELogType>();
 
 	// Hosts that may post to the project log (`vite dev` serves it).
 	private static readonly _localHostnames = new Set(
@@ -108,7 +113,7 @@ export class CSLogger {
 	 * outside `ELogType` is ignored.
 	 */
 	public static SetMinimumLevel( category: string, level: ELogType ): void {
-		if ( !/^[A-Za-z][A-Za-z0-9]{0,63}$/u.test( category ) ) {
+		if ( !CSLogger.IsCategoryInternal( category ) ) {
 			return;
 		}
 		if (
@@ -119,28 +124,28 @@ export class CSLogger {
 		) {
 			return;
 		}
-		CSLogger._minimumByCategory[category] = level;
+		CSLogger._minimumByCategory.set( category, level );
 	}
 
 	/** Restores the build's own minimum for every category. */
 	public static ClearMinimumLevels(): void {
-		CSLogger._minimumByCategory = {};
+		CSLogger._minimumByCategory.clear();
 	}
 
-	public static LogDebug( message: string ): void {
-		CSLogger.WriteInternal( ELogType.Debug, message );
+	public static LogDebug( message: string, category = "Runtime" ): void {
+		CSLogger.WriteInternal( ELogType.Debug, message, category );
 	}
 
-	public static LogInfo( message: string ): void {
-		CSLogger.WriteInternal( ELogType.Info, message );
+	public static LogInfo( message: string, category = "Runtime" ): void {
+		CSLogger.WriteInternal( ELogType.Info, message, category );
 	}
 
-	public static LogWarning( message: string ): void {
-		CSLogger.WriteInternal( ELogType.Warning, message );
+	public static LogWarning( message: string, category = "Runtime" ): void {
+		CSLogger.WriteInternal( ELogType.Warning, message, category );
 	}
 
-	public static LogError( message: string ): void {
-		CSLogger.WriteInternal( ELogType.Error, message );
+	public static LogError( message: string, category = "Runtime" ): void {
+		CSLogger.WriteInternal( ELogType.Error, message, category );
 		// the profiler's recording keeps every error (with its stack)
 		Trace.Error( message );
 	}
@@ -149,12 +154,16 @@ export class CSLogger {
 	 * `context` is prepended on its own line - use it for the "what failed"
 	 * part that used to be console.error's first argument.
 	 */
-	public static LogException( error: unknown, context?: string ): void {
+	public static LogException(
+		error: unknown,
+		context?: string,
+		category = "Runtime",
+	): void {
 		const detail = error instanceof Error ? ( error.stack
 			?? error.message ) : String( error );
 		const text = context ? `${ context }\n${ detail }` : detail;
 
-		CSLogger.WriteInternal( ELogType.Error, text );
+		CSLogger.WriteInternal( ELogType.Error, text, category );
 		Trace.Error( text );
 	}
 
@@ -165,10 +174,12 @@ export class CSLogger {
 	public static LogValue<TValue>(
 		propertyName: string,
 		value: TValue,
+		category = "Runtime",
 	): void {
 		CSLogger.WriteInternal(
 			ELogType.Debug,
 			`Set ${ propertyName } to ${ String( value ) }`,
+			category,
 		);
 	}
 
@@ -344,7 +355,7 @@ export class CSLogger {
 		}
 	}
 
-	private static TakeBatchInternal(): string[] {
+	private static TakeBatchInternal(): FBufferedLogLine[] {
 		const available = Math.min(
 			CSLogger._maxBatch,
 			CSLogger._buffer.length,
@@ -371,7 +382,9 @@ export class CSLogger {
 		return CSLogger._buffer.splice( 0, accepted );
 	}
 
-	private static BodyBytesInternal( lines: readonly string[] ): number {
+	private static BodyBytesInternal(
+		lines: readonly FBufferedLogLine[],
+	): number {
 		return new TextEncoder().encode(
 			CSLogger.ProjectLogBodyInternal( lines ),
 		).length;
@@ -387,7 +400,9 @@ export class CSLogger {
 		}
 	}
 
-	private static ProjectLogBodyInternal( lines: readonly string[] ): string {
+	private static ProjectLogBodyInternal(
+		lines: readonly FBufferedLogLine[],
+	): string {
 		return JSON.stringify( {
 			records: lines.map( ( line ) => CSLogger.ProjectRecordInternal(
 				line,
@@ -395,7 +410,9 @@ export class CSLogger {
 		} );
 	}
 
-	private static ProjectRecordInternal( line: string ): {
+	private static ProjectRecordInternal(
+		{ Line: line, Category }: FBufferedLogLine,
+	): {
 		Time: string;
 		Severity: string;
 		Category: string;
@@ -408,7 +425,7 @@ export class CSLogger {
 		return {
 			Time: time.length <= 40 ? time : time.slice( 0, 40 ),
 			Severity: match?.[2] ?? "Info",
-			Category: "Runtime",
+			Category,
 			Message: CSLogger.CleanInternal( match?.[3] ?? line ),
 		};
 	}
@@ -423,7 +440,7 @@ export class CSLogger {
 	}
 
 	private static MinimumInternal( category: string ): ELogType {
-		const configured = CSLogger._minimumByCategory[category];
+		const configured = CSLogger._minimumByCategory.get( category );
 
 		if ( configured !== undefined ) {
 			return configured;
@@ -431,8 +448,21 @@ export class CSLogger {
 		return __DEV__ ? ELogType.Debug : ELogType.Info;
 	}
 
-	private static WriteInternal( logType: ELogType, message: string ): void {
-		if ( logType < CSLogger.MinimumInternal( "Runtime" ) ) {
+	private static IsCategoryInternal( category: unknown ): category is string {
+		return typeof category === "string"
+			&& /^[A-Za-z][A-Za-z0-9]{0,63}$/u.test( category );
+	}
+
+	private static WriteInternal(
+		logType: ELogType,
+		message: string,
+		category: string,
+	): void {
+		const validCategory = CSLogger.IsCategoryInternal( category )
+			? category
+			: "Runtime";
+
+		if ( logType < CSLogger.MinimumInternal( validCategory ) ) {
 			return;
 		}
 		const formatted = `[${ CSLogger.GetCallSiteInternal() }] ${ message }`;
@@ -442,7 +472,9 @@ export class CSLogger {
 
 		CSLogger._hostSink?.( line.slice( 0, 2048 ) );
 		if ( CSLogger.ToSidecar && !CSLogger._sealed ) {
-			CSLogger._buffer.push( line.slice( 0, 2048 ) );
+			CSLogger._buffer.push(
+				{ Line: line.slice( 0, 2048 ), Category: validCategory },
+			);
 			CSLogger.TrimBufferInternal();
 		}
 

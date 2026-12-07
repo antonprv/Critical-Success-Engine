@@ -6,8 +6,13 @@ import { Logger } from "../Source/Logging/Logger";
 import { ELogType } from "../Source/Logging/LogType";
 import { SilenceConsole } from "./helpers";
 
-type Buffer = { _buffer: string[]; };
-const buffer = (): string[] => ( Logger as unknown as Buffer )._buffer;
+type FBufferedLine = { Line: string; Category: string; };
+type Buffer = { _buffer: FBufferedLine[]; };
+const buffer = (): FBufferedLine[] => ( Logger as unknown as Buffer )._buffer;
+const buffered = ( Line: string ): FBufferedLine => ( {
+	Line,
+	Category: "Runtime",
+} );
 const location = ( self as unknown as {
 	location: { hostname: string; };
 } ).location;
@@ -119,6 +124,59 @@ describe( "Logger", () => {
 		},
 	);
 
+	it(
+		"filters the selected category and keeps it in the queued record",
+		async () => {
+			const log = SilenceConsole();
+			location.hostname = "localhost";
+			Logger.SetMinimumLevel( "Gameplay", ELogType.Warning );
+			Logger.SetMinimumLevel( "constructor", ELogType.Error );
+			Logger.LogDebug( "hidden debug", "Gameplay" );
+			Logger.LogInfo( "hidden info", "Gameplay" );
+			Logger.LogValue( "Hidden", 1, "Gameplay" );
+			Logger.LogWarning( "visible warning", "Gameplay" );
+			Logger.LogError( "visible error", "Gameplay" );
+			Logger.LogException(
+				new Error( "failure" ),
+				"loading",
+				"Gameplay",
+			);
+			Logger.LogInfo( "default" );
+			Logger.LogWarning( "hidden constructor", "constructor" );
+			Logger.LogError( "constructor error", "constructor" );
+			Logger.LogInfo( "invalid category", "bad category" );
+			Logger.LogInfo( "inherited name", "toString" );
+			Logger.ClearMinimumLevels();
+			Logger.LogDebug( "restored", "Gameplay" );
+			const fetchMock = vi.fn<typeof fetch>(
+				async () => new Response( null, { status: 204 } ),
+			);
+			vi.stubGlobal( "fetch", fetchMock );
+			expect( await Logger.DrainProjectLog() ).toBe( true );
+			const posted = JSON.parse(
+				String( fetchMock.mock.calls[0]?.[1]?.body ),
+			) as {
+				records: {
+					Category: string;
+					Severity: string;
+					Message: string;
+				}[];
+			};
+			expect( posted.records.map( r => [r.Category, r.Severity] ) )
+				.toEqual( [
+					["Gameplay", "Warning"], ["Gameplay", "Error"],
+					["Gameplay", "Error"],
+					["Runtime", "Info"], ["constructor", "Error"],
+					["Runtime", "Info"],
+					["toString", "Info"], ["Gameplay", "Debug"],
+				] );
+			expect( posted.records.map( r => r.Message ).join( " " ) ).not
+				.toMatch( /hidden/i );
+			expect( log.warn ).toHaveBeenCalledTimes( 1 );
+			expect( log.error ).toHaveBeenCalledTimes( 3 );
+		},
+	);
+
 	it( "only buffers lines for the log sidecar on localhost", () => {
 		SilenceConsole();
 		Logger.LogInfo( "remote" );
@@ -129,7 +187,7 @@ describe( "Logger", () => {
 			Logger.LogInfo( `on ${ host }` );
 		}
 		expect( buffer() ).toHaveLength( 4 );
-		expect( buffer()[0] )
+		expect( buffer()[0]?.Line )
 			.toMatch( /^\[\d{4}-.*Z\] \[Info\] \[.*\] on 127\.0\.0\.1$/ );
 		expect( ELogType[ELogType.Warning] ).toBe( "Warning" );
 	} );
@@ -364,7 +422,7 @@ describe( "Logger", () => {
 					+ "\u4e00".repeat( 1024 );
 
 				for ( let index = 0; index < 40; index += 1 ) {
-					buffer().push( line );
+					buffer().push( buffered( line ) );
 				}
 				Logger.FlushToDisk();
 				const init = ( fetchMock.mock.calls[0] as unknown as [
@@ -444,7 +502,7 @@ describe( "Logger", () => {
 		it( "does nothing off localhost", () => {
 			const fetchMock = vi.fn();
 			vi.stubGlobal( "fetch", fetchMock );
-			buffer().push( "stale" );
+			buffer().push( buffered( "stale" ) );
 			Logger.FlushToDisk();
 			expect( fetchMock ).not.toHaveBeenCalled();
 		} );
@@ -488,7 +546,7 @@ describe( "Logger", () => {
 				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 				expect( buffer() ).toEqual( [line] );
 				expect( log.warn ).toHaveBeenCalled();
-				expect( line ).toContain( "\n" );
+				expect( line.Line ).toContain( "\n" );
 			},
 		);
 
@@ -669,7 +727,7 @@ describe( "Logger", () => {
 				expect( await Logger.DrainProjectLog() ).toBe( false );
 				expect( send ).toHaveBeenCalledTimes( 1 );
 				expect( buffer() ).toHaveLength( 1 );
-				expect( buffer()[0] ).toMatch( /queued 64$/u );
+				expect( buffer()[0]?.Line ).toMatch( /queued 64$/u );
 			},
 		);
 
@@ -749,7 +807,7 @@ describe( "Logger", () => {
 					Logger.LogInfo( `item ${ index } end` );
 				}
 				expect( buffer() ).toHaveLength( 256 );
-				expect( buffer()[0] ).toMatch( /item 2 end$/u );
+				expect( buffer()[0]?.Line ).toMatch( /item 2 end$/u );
 				expect( await Logger.DrainProjectLog() ).toBe( false );
 				expect( log.warn ).toHaveBeenCalledTimes( 1 );
 				expect( log.warn ).toHaveBeenCalledWith(
@@ -777,9 +835,9 @@ describe( "Logger", () => {
 
 				vi.stubGlobal( "fetch", send );
 				location.hostname = "example.com";
-				buffer().push( "stale" );
+				buffer().push( buffered( "stale" ) );
 				expect( await Logger.DrainProjectLog() ).toBe( true );
-				expect( buffer() ).toEqual( [ "stale" ] );
+				expect( buffer() ).toEqual( [buffered( "stale" )] );
 				expect( send ).not.toHaveBeenCalled();
 			},
 		);
@@ -847,10 +905,13 @@ describe( "Logger", () => {
 
 				vi.stubGlobal( "fetch", send );
 				location.hostname = "localhost";
-				buffer().push( "not a record" );
-				buffer().push( "[" + "T".repeat( 50 ) + "] [Info] kept" );
+				buffer().push( buffered( "not a record" ) );
+				buffer()
+					.push(
+						buffered( "[" + "T".repeat( 50 ) + "] [Info] kept" ),
+					);
 				buffer().push(
-					"[2026-01-01T00:00:00.000Z] [Info] \n ",
+					buffered( "[2026-01-01T00:00:00.000Z] [Info] \n " ),
 				);
 				Logger.FlushToDisk();
 				const init = ( send.mock.calls[0] as unknown as [
@@ -891,7 +952,7 @@ describe( "Logger", () => {
 					MockError as unknown as ErrorConstructor,
 				);
 				Logger.LogInfo( "missing frame" );
-				expect( buffer()[0] ).toContain( "[unknown]" );
+				expect( buffer()[0]?.Line ).toContain( "[unknown]" );
 			},
 		);
 	} );
