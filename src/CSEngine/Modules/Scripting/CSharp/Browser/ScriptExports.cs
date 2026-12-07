@@ -28,7 +28,7 @@ namespace CSEngine.Browser
 
 		/// <summary>Version of the optional metadata tail in phase results.</summary>
 		[JSExport]
-		public static int LogMetadataVersion() => 1;
+		public static int LogMetadataVersion() => 2;
 
 		/// <summary>Starts the host with the components of <paramref name="assemblyName"/>; returns their names (comma-separated).</summary>
 		[JSExport]

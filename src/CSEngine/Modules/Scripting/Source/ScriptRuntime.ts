@@ -32,7 +32,7 @@ export interface IScriptBackend {
 	/** Assembly transform basis. Absent or 1 uses legacy Y up. */
 	readonly CoordinateVersion?: 1 | 2;
 	/** Optional managed log metadata tail; absent means legacy results. */
-	readonly LogMetadataVersion?: 1;
+	readonly LogMetadataVersion?: 1 | 2;
 	/** The C# component classes it found (simple and full names). */
 	readonly Names: string[];
 	ReadInspectorEnum?( componentId: number, fieldName: string ): string | null;

@@ -62,7 +62,7 @@ interface Answer {
 class FakeHost implements IScriptBackend {
 	public CoordinateVersion?: 1 | 2;
 
-	public LogMetadataVersion?: 1;
+	public LogMetadataVersion?: 1 | 2;
 
 	public readonly Names = ["Mover", "Game.Mover"];
 
@@ -470,6 +470,59 @@ describe( "C# components in the game logic runtime", () => {
 		},
 	);
 
+	it(
+		"filters managed categories through the common logger without losing "
+			+ "caller metadata",
+		async () => {
+			const host = new FakeHost();
+			const harness = await Boot( async () => host );
+			const warned = vi.spyOn( console, "warn" )
+				.mockImplementation( () => undefined );
+			const managed = vi.spyOn( Logger, "LogManaged" );
+			const source = { SourceFile: "Player.cs", SourceLine: 14 };
+			host.LogMetadataVersion = 2;
+			Logger.SetMinimumLevel( "Gameplay", ELogType.Error );
+			try {
+				host.Next = {
+					Logs: [
+						[EScriptLogLevel.Warning, "filtered-managed-category"],
+						[EScriptLogLevel.Warning, "kept-managed-category"],
+						[EScriptLogLevel.Warning, "fallback-managed-category"],
+					],
+					LogMetadata: [
+						{ ...source, Category: "Gameplay" },
+						{ ...source, Category: "Physics" },
+						{ ...source, Category: "invalid category" },
+					],
+				};
+				Frame( harness );
+				expect( managed ).toHaveBeenCalledWith(
+					ELogType.Warning, "[C#] kept-managed-category",
+					{ ...source, Category: "Physics" },
+				);
+				const lines = warned.mock.calls.map(
+					call => String( call[0] ),
+				);
+				expect(
+					lines.some(
+						line => line.includes( "filtered-managed-category" ),
+					),
+				).toBe( false );
+				expect(
+					lines.some(
+						line => line.includes( "kept-managed-category" ),
+					),
+				).toBe( true );
+				expect(
+					lines.some(
+						line => line.includes( "fallback-managed-category" ),
+					),
+				).toBe( true );
+			} finally {
+				Logger.ClearMinimumLevels();
+			}
+		},
+	);
 	it( "forwards collisions, triggers, enable and disable", async () => {
 		const host = new FakeHost();
 		const harness = await Boot( async () => host );

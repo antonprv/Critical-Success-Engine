@@ -131,8 +131,27 @@ namespace CSEngine
 			[CallerLineNumber] int line = 0 ) =>
 			WriteInternal( EScriptLogLevel.Error, text, file, line );
 
-		private void WriteInternal( EScriptLogLevel level, string text, string file, int line ) =>
-			_results.AddLog( (LogLevel)level, CSScriptLogOrigin.Format( text, file, line ), file, line );
+		// Keep the original file/line overloads unambiguous and binary compatible.
+		public void InfoInCategory(
+			string text, string category,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Info, text, file, line, category );
+
+		public void WarningInCategory(
+			string text, string category,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Warning, text, file, line, category );
+
+		public void ErrorInCategory(
+			string text, string category,
+			[CallerFilePath] string file = "",
+			[CallerLineNumber] int line = 0 ) =>
+			WriteInternal( EScriptLogLevel.Error, text, file, line, category );
+
+		private void WriteInternal( EScriptLogLevel level, string text, string file, int line, string category = "" ) =>
+			_results.AddLog( (LogLevel)level, CSScriptLogOrigin.Format( text, file, line ), file, line, category );
 	}
 
 	/// <summary>The player's input: actions of the project's input manifest, as in TypeScript's InputService.</summary>

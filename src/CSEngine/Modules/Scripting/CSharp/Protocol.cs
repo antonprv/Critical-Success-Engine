@@ -251,14 +251,40 @@ namespace CSEngine
 		// Indexed by the legacy result entries. The old tuple ABI remains intact.
 		private readonly Dictionary<int, (string File, int Line, string Stack)> _logMetadata = new();
 		private readonly Dictionary<int, (string File, int Line, string Stack)> _errorMetadata = new();
+		private readonly Dictionary<int, string> _logCategories = new();
 
-		internal void AddLog( LogLevel level, string text, string file, int line )
+		internal void AddLog( LogLevel level, string text, string file, int line, string category = "" )
 		{
 			if ( !string.IsNullOrWhiteSpace( file ) && file.Length <= 512 && line > 0 )
 			{
 				_logMetadata[ Logs.Count ] = (file, line, "");
 			}
+			if ( IsLogCategoryInternal( category ) )
+			{
+				_logCategories[ Logs.Count ] = category;
+			}
 			Logs.Add( (level, text) );
+		}
+
+		private static bool IsLogCategoryInternal( string? category )
+		{
+			if ( string.IsNullOrEmpty( category ) || category.Length > 64 )
+			{
+				return false;
+			}
+			static bool LetterInternal( char c ) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
+			if ( !LetterInternal( category[ 0 ] ) )
+			{
+				return false;
+			}
+			foreach ( char c in category )
+			{
+				if ( !LetterInternal( c ) && (c < '0' || c > '9') )
+				{
+					return false;
+				}
+			}
+			return true;
 		}
 
 		internal void AddError( int component, Exception error )
@@ -304,6 +330,7 @@ namespace CSEngine
 			Hud.Clear();
 			Logs.Clear();
 			_logMetadata.Clear();
+			_logCategories.Clear();
 			_errorMetadata.Clear();
 			DestroyedEntities.Clear();
 			Errors.Clear();
@@ -353,6 +380,11 @@ namespace CSEngine
 			// Legacy readers stop at Errors and never inspect this tail.
 			WriteMetadataInternal( writer, Logs.Count, _logMetadata );
 			WriteMetadataInternal( writer, Errors.Count, _errorMetadata );
+			// Version 2 appends a category per log; the complete version 1 prefix is unchanged.
+			for ( int i = 0; i < Logs.Count; i++ )
+			{
+				writer.String( _logCategories.GetValueOrDefault( i ) ?? "" );
+			}
 		}
 
 		public static FScriptResults Read( SlotAreas areas )

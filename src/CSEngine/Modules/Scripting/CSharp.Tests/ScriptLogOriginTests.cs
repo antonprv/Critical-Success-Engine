@@ -107,6 +107,61 @@ namespace CSEngine.Scripting.Tests
 			Assert.Equal( "", reader.String() );
 		}
 
+		[Fact]
+		public void CategoriesAppendAfterVersionOneAndDoNotLeakIntoNextPhase()
+		{
+			CSScriptHost host = new();
+			host.Engine.Log.InfoInCategory( "placed", "Gameplay", "Player.cs", 14 );
+			host.Engine.Log.WarningInCategory( "plain", "invalid category", "", 0 );
+			host.Engine.Log.ErrorInCategory( "kept", "Physics", "Player.cs", 15 );
+			host.Engine.Log.Info( "legacy", "Player.cs", 16 );
+			SlotAreas areas = new();
+			host.TakeResults( areas );
+			FScriptResults legacy = FScriptResults.Read( areas );
+			Assert.Equal( 4, legacy.Logs.Count );
+			Assert.Equal( "Player.cs(14): placed", legacy.Logs[ 0 ].Text );
+			Assert.Equal( "Player.cs(16): legacy", legacy.Logs[ 3 ].Text );
+			SlotReader reader = new( areas );
+			for ( int i = 0; i < 4; i++ )
+			{
+				Assert.Equal( 0, reader.Int() );
+			}
+			Assert.Equal( 4, reader.Int() );
+			foreach ( var log in legacy.Logs )
+			{
+				Assert.Equal( (int)log.Level, reader.Int() );
+				Assert.Equal( log.Text, reader.String() );
+			}
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			foreach ( var source in new[] { ("Player.cs", 14), ("", 0), ("Player.cs", 15), ("Player.cs", 16) } )
+			{
+				Assert.Equal( source.Item1, reader.String() );
+				Assert.Equal( source.Item2, reader.Int() );
+				Assert.Equal( "", reader.String() );
+			}
+			Assert.Equal( "Gameplay", reader.String() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( "Physics", reader.String() );
+			Assert.Equal( "", reader.String() );
+			host.Engine.Log.Warning( "next", "", 0 );
+			host.TakeResults( areas );
+			reader = new SlotReader( areas );
+			for ( int i = 0; i < 4; i++ )
+			{
+				Assert.Equal( 0, reader.Int() );
+			}
+			Assert.Equal( 1, reader.Int() );
+			Assert.Equal( 1, reader.Int() );
+			Assert.Equal( "next", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( 0, reader.Int() );
+			Assert.Equal( "", reader.String() );
+			Assert.Equal( "", reader.String() );
+		}
+
 		private static void AssertOriginInternal(
 			(LogLevel Level, string Text) log,
 			LogLevel level,

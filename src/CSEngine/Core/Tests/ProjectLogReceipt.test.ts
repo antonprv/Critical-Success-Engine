@@ -312,7 +312,11 @@ it(
 			CSLogger.LogManaged(
 				ELogType.Warning,
 				"[C#] Player.cs(14): managed",
-				{ SourceFile: "Player.cs", SourceLine: 14 },
+				{
+					SourceFile: "Player.cs",
+					SourceLine: 14,
+					Category: "Gameplay",
+				},
 			);
 			CSLogger.LogManaged( ELogType.Error, "[C#] legacy text" );
 			CSLogger.LogManaged(
@@ -342,6 +346,7 @@ it(
 				.toMatchObject(
 					{
 						Origin: "CSharp",
+						Category: "Gameplay",
 						SourceFile: "Player.cs",
 						SourceLine: 14,
 						Severity: "Warning",

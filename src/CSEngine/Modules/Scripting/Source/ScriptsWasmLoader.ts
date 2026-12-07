@@ -414,14 +414,15 @@ export async function LoadScriptsWasm(
 	const names = exports.Start( runtime.getConfig().mainAssemblyName );
 
 	const moduleVersionId = exports.GetModuleVersionId?.();
+	const logMetadataVersion = exports.LogMetadataVersion?.();
 	const applyUpdate = exports.ApplyUpdate;
 	const hotReloadSupported = exports.HotReloadSupported?.() === true
 		&& !!moduleVersionId && applyUpdate !== undefined;
 
 	return {
 		CoordinateVersion: exports.CoordinateVersion?.() ?? 1,
-		...( exports.LogMetadataVersion?.() === 1
-			? { LogMetadataVersion: 1 as const }
+		...( logMetadataVersion === 1 || logMetadataVersion === 2
+			? { LogMetadataVersion: logMetadataVersion }
 			: {} ),
 		Names: names === "" ? [] : names.split( "," ),
 		ReadInspectorEnum: ( componentId, fieldName ) => (

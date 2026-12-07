@@ -146,7 +146,8 @@ export class CSLogger {
 	 * Managed messages carry host-supplied metadata, never a JS bridge frame.
 	 */
 	public static LogManaged(
-		level: ELogType, message: string, source: FProjectLogMetadata = {},
+		level: ELogType, message: string,
+		source: FProjectLogMetadata & { Category?: string } = {},
 	): void {
 		const metadata: FProjectLogMetadata = { Origin: "CSharp" };
 		const file = source.SourceFile;
@@ -168,7 +169,7 @@ export class CSLogger {
 		CSLogger.WriteInternal(
 			level,
 			message,
-			"Runtime",
+			source.Category ?? "Runtime",
 			undefined,
 			metadata,
 		);

@@ -288,6 +288,7 @@ export function CopyBatch( batch: CSSlotWriter, into: FSlotAreas ): void {
  * Managed source/stack supplied by the host, never parsed from display text.
  */
 export interface FScriptLogMetadata {
+	Category?: string;
 	SourceFile?: string;
 	SourceLine?: number;
 	Stack?: string;
@@ -313,7 +314,7 @@ export interface FScriptResults {
 /** Reads a phase's results out of a slot's areas. */
 export function ReadResults(
 	areas: FSlotAreas,
-	metadataVersion?: 1,
+	metadataVersion?: 1 | 2,
 ): FScriptResults {
 	const r = new CSSlotReader( areas );
 
@@ -328,7 +329,7 @@ export function ReadResults(
 		Errors: r.Array( () => [ r.Number(), r.String() ] ),
 	};
 
-	if ( metadataVersion === 1 ) {
+	if ( metadataVersion === 1 || metadataVersion === 2 ) {
 		const readMetadata = (): FScriptLogMetadata => {
 			const file = r.String();
 			const line = r.Number();
@@ -342,6 +343,15 @@ export function ReadResults(
 		};
 		results.LogMetadata = results.Logs.map( readMetadata );
 		results.ErrorMetadata = results.Errors.map( readMetadata );
+		if ( metadataVersion === 2 ) {
+			for ( const item of results.LogMetadata ) {
+				const category = r.String();
+
+				if ( category ) {
+					item.Category = category;
+				}
+			}
+		}
 	}
 	return results;
 }
@@ -399,6 +409,9 @@ export function WriteResults(
 		};
 		writeMetadata( results.Logs?.length ?? 0, results.LogMetadata );
 		writeMetadata( results.Errors?.length ?? 0, results.ErrorMetadata );
+		for ( let i = 0; i < ( results.Logs?.length ?? 0 ); i++ ) {
+			w.String( results.LogMetadata?.[i]?.Category ?? "" );
+		}
 	}
 	return areas;
 }
