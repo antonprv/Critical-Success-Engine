@@ -104,7 +104,7 @@
                         "Y": 0,
                         "Width": 740,
                         "Height": 560,
-                        "Props": { "Axis": "vertical", "Weights": [0.58, 0.42, 0.05] },
+                        "Props": { "Axis": "vertical", "Weights": [0.58, 0.42, 0.24] },
                         "Children": [
                           {
                             "Name": "PreviewSplit",

@@ -66,3 +66,42 @@ test("the editor opens on Babylon dark and can switch to Craft light", async ({ 
 		await page.screenshot({ path: join(shots, `${file}.png`) });
 	}
 });
+
+test("the console opens with readable output and restores its resized height", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-cse-ready", "1");
+	const dock = page.locator('[data-name="ConsoleDock"]');
+	const toggle = dock.getByRole("button", { name: "Console", exact: true });
+	const output = dock.locator("textarea");
+	const height = async () => {
+		const [text, panel] = await Promise.all([output.boundingBox(), dock.boundingBox()]);
+		if (!text || !panel) return 0;
+		return Math.max(0, Math.min(text.y + text.height, panel.y + panel.height) - Math.max(text.y, panel.y));
+	};
+	await expect(output).toBeHidden();
+	const collapsed = (await dock.boundingBox())!.height;
+	expect(collapsed).toBeLessThanOrEqual(40);
+	await toggle.click();
+	await expect(output).toBeVisible();
+	console.log("Console expanded bounds", await dock.boundingBox(), await output.boundingBox(), "visible height", await height());
+	await expect.poll(height).toBeGreaterThanOrEqual(100);
+	const initial = await height();
+	const sash = page.locator('.win-splitter:has(+ .win-split__pane > [data-name="ConsoleDock"])');
+	await expect(sash).toBeVisible();
+	const bounds = (await sash.boundingBox())!;
+	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 - 60, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(height).toBeGreaterThan(initial + 30);
+	const resized = await height();
+	await toggle.click();
+	await expect(output).toBeHidden();
+	await expect.poll(async () => (await dock.boundingBox())!.height).toBeLessThanOrEqual(40);
+	await toggle.click();
+	await expect(output).toBeVisible();
+	await expect.poll(async () => Math.abs(await height() - resized)).toBeLessThanOrEqual(2);
+	mkdirSync(shots, { recursive: true });
+	await page.screenshot({ path: join(shots, "console-expanded.png") });
+});
