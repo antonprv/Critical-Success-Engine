@@ -8,6 +8,108 @@ import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { expect, it } from "vitest";
 import { ProjectLogPlugin } from "../BuildTools/ProjectLogPlugin.ts";
+import { CSProjectLogSessions } from "../BuildTools/ProjectLogSessions.ts";
+
+it(
+	"owns Play sessions and notifies only active revocation listeners",
+	async () => {
+		const key = "a".repeat( 64 );
+		expect( () => new CSProjectLogSessions( "invalid" ) )
+			.toThrow( "Invalid Desktop log session key" );
+		const sessions = new CSProjectLogSessions( key );
+		const server = await createServer( {
+			configFile: false, logLevel: "silent",
+			server: { host: "127.0.0.1", port: 0, ws: false },
+			plugins: [
+				ProjectLogPlugin( "Game.cseproject", undefined, sessions ),
+			],
+		} );
+
+		try {
+			await server.listen();
+			const address = server.httpServer?.address();
+
+			if ( !address
+			|| typeof address === "string" ) {
+				throw new Error(
+					"Missing listener",
+				);
+			}
+			const url = `http://127.0.0.1:${ address.port }/__cse/log-sessions`;
+			const headers = { Authorization: `Bearer ${ key }` };
+			expect( ( await fetch( url, { method: "POST" } ) ).status )
+				.toBe( 403 );
+			expect(
+				( await fetch(
+					url,
+					{
+						method: "POST",
+						headers: { ...headers, Origin: "http://localhost" },
+					},
+				) ).status,
+			).toBe( 403 );
+			const unsupported = await fetch( url, { headers } );
+			expect( unsupported.status ).toBe( 405 );
+			expect( unsupported.headers.get( "Allow" ) ).toBe( "POST, DELETE" );
+			const host = await ( await fetch(
+				url,
+				{ method: "POST", headers },
+			) ).json() as { token: string; };
+			const play = await ( await fetch(
+				url,
+				{
+					method: "POST",
+					headers: { ...headers, "X-CSE-Play-Session": "1" },
+				},
+			) ).json() as { token: string; id: string; };
+			expect( sessions.OwnsPlay( host.token ) ).toBe( false );
+			expect( sessions.OwnsPlay( play.token ) ).toBe( true );
+			expect( sessions.Session( play.token ) ).toBe( play.id );
+			const revoked: string[] = [];
+			const detached: string[] = [];
+			const remove = sessions.OnRevoke( token => revoked.push( token ) );
+			sessions.OnRevoke( token => detached.push( token ) )();
+			const receipt = "11111111-1111-4111-8111-111111111111:1";
+			expect( sessions.PrepareBatch( undefined, receipt, "{}" ) )
+				.toEqual( { Status: 403 } );
+			expect( sessions.PrepareBatch( "unknown", receipt, "{}" ) )
+				.toEqual( { Status: 403 } );
+			expect( sessions.PrepareBatch( play.token, [receipt], "{}" ) )
+				.toEqual( { Status: 400 } );
+			expect(
+				sessions.PrepareBatch(
+					play.token,
+					receipt.replace( /:1$/u, ":9007199254740993" ),
+					"{}",
+				),
+			).toEqual( { Status: 400 } );
+			const revoke = ( token?: string ) => fetch(
+				url,
+				{
+					method: "DELETE",
+					headers: {
+						...headers,
+						...( token ? { "X-CSE-Log-Session": token } : {} ),
+					},
+				},
+			);
+			expect( ( await revoke() ).status ).toBe( 204 );
+			expect( ( await revoke( "unknown" ) ).status ).toBe( 204 );
+			expect( ( await revoke( play.token ) ).status ).toBe( 204 );
+			expect( ( await revoke( play.token ) ).status ).toBe( 204 );
+			expect( revoked ).toEqual( [play.token] );
+			expect( detached ).toEqual( [] );
+			expect( sessions.OwnsPlay( play.token ) ).toBe( false );
+			expect( sessions.Session( play.token ) ).toBeNull();
+			remove();
+			expect( ( await revoke( host.token ) ).status ).toBe( 204 );
+			expect( revoked ).toEqual( [play.token] );
+		}
+		finally {
+			await server.close();
+		}
+	},
+);
 
 it( "binds accepted runtime logs to revocable project sessions", async () => {
 	const serverList: ViteDevServer[] = [];

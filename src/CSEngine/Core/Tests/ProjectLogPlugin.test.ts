@@ -59,7 +59,7 @@ function Mount( projectFile: string, projectDirectory?: string ): {
 		request: {
 			method?: string;
 			url?: string;
-			headers?: Record<string, string>;
+			headers?: Record<string, string | string[]>;
 			body?: string;
 			on?: Readable["on"];
 		},
@@ -71,7 +71,7 @@ function Mount( projectFile: string, projectDirectory?: string ): {
 		request: {
 			method?: string;
 			url?: string;
-			headers?: Record<string, string>;
+			headers?: Record<string, string | string[]>;
 			body?: string;
 			on?: Readable["on"];
 		},
@@ -197,6 +197,104 @@ it(
 			expect( rejected.headers ).toEqual( [] );
 		}
 	} );
+
+it( "rejects malformed batches without advancing the feed", () => {
+	const { handler } = Mount( Moon );
+	const good = {
+		Time: "2026-12-05",
+		Severity: "Info",
+		Category: "Runtime",
+		Message: "valid",
+	};
+	const cases = [
+		null, [], 42, { records: [null] }, { records: [[]] },
+		{ records: [good, { ...good, Time: "" }] },
+		{ records: [{ ...good, Severity: 1 }] },
+		{ records: [{ ...good, Severity: "Unknown" }] },
+		{ records: [{ ...good, Category: "" }] },
+		{ records: [{ ...good, Message: "x".repeat( 1025 ) }] },
+	];
+
+	for ( const value of cases ) {
+		const reply = Reply();
+		handler( { method: "POST", body: JSON.stringify( value ) }, reply );
+		expect( reply.statusCode ).toBe( 400 );
+	}
+	const empty = Reply();
+	handler( { method: "POST" }, empty );
+	expect( empty.statusCode ).toBe( 400 );
+	for ( const headers of [
+		{ origin: "http://localhost" },
+		{ origin: "bad-url", host: "localhost" },
+		{ "x-cse-log-batch": "11111111-1111-4111-8111-111111111111:1" },
+	] ) {
+		const reply = Reply();
+		handler( { method: "POST", headers, body: Batch( 1 ) }, reply );
+		expect( reply.statusCode )
+			.toBe( "x-cse-log-batch" in headers ? 400 : 403 );
+	}
+	const accepted = Reply();
+	handler(
+		{
+			method: "POST",
+			headers: { origin: ["http://localhost"], host: ["localhost"] },
+			body: Batch( 1 ),
+		},
+		accepted,
+	);
+	expect( accepted.statusCode ).toBe( 204 );
+	const feed = Reply();
+	handler( { method: "GET", url: "/?after=1" }, feed );
+	expect( JSON.parse( feed.body ).records ).toEqual( [
+		expect.objectContaining( { Sequence: 2, Message: "n0" } ),
+	] );
+} );
+
+it(
+	"bounds streamed bytes and rejects an oversized body atomically",
+	async () => {
+		const { handler } = Mount( Moon );
+		const reply = Reply();
+		const stream = Readable.from(
+			[Buffer.alloc( 32768, 65 ), Buffer.alloc( 32769, 65 )],
+		);
+		await new Promise<void>( resolve => {
+			const end = reply.end;
+			reply.end = body => {
+				end( body ); resolve();
+			};
+			handler( Object.assign( stream, { method: "POST" } ), reply );
+		} );
+		expect( reply.statusCode ).toBe( 413 );
+		const feed = Reply();
+		handler( { method: "GET", url: "/?after=1" }, feed );
+		expect( JSON.parse( feed.body ) )
+			.toEqual( { records: [], dropped: 0 } );
+	},
+);
+
+it(
+	"ignores an empty adapter data notification without changing the batch",
+	async () => {
+		const { handler } = Mount( Moon );
+		const reply = Reply();
+		const stream = Readable.from( [Buffer.from( Batch( 1 ) )] );
+		await new Promise<void>( resolve => {
+			const end = reply.end;
+			reply.end = body => {
+				end( body ); resolve();
+			};
+			handler( Object.assign( stream, { method: "POST" } ), reply );
+			stream.emit( "data" );
+		} );
+		expect( reply.statusCode ).toBe( 204 );
+		const feed = Reply();
+		handler( { method: "GET", url: "/?after=1" }, feed );
+		expect( JSON.parse( feed.body ).records ).toEqual( [
+			expect.objectContaining( { Sequence: 2, Message: "n0" } ),
+		] );
+	},
+);
 
 it( "stores a same-origin runtime batch on this project only", async () => {
 	const moon = Mount( Moon );
@@ -849,6 +947,7 @@ it( "reports warning and error records and skips a missing file", () => {
 
 		mkdirSync( join( directory, "Saved", "Logs" ), { recursive: true } );
 		writeFileSync( path, [
+			"not json", "null", "[]", "42",
 			JSON.stringify( {
 				Sequence: 1,
 				Time: "2026-12-05T00:00:00.000Z",
