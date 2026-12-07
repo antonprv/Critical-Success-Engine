@@ -11,7 +11,7 @@ import {
 import {
 	EScriptHook, LoadScriptsWasm, EScriptLogLevel, EScriptOverlapEvent,
 	CSScriptRuntime,
-	type IScriptBackend, type IScriptHostWorld,
+	type IScriptBackend, type IScriptHostWorld, type FScriptLogMetadata,
 } from "../Source/Index.ts";
 
 // TestGame (C# components) built with the engine's game SDK:
@@ -35,6 +35,8 @@ class TestWorld implements IScriptHostWorld {
 	public readonly Logs: [EScriptLogLevel, string][] = [];
 
 	public readonly Failures: [string, string][] = [];
+
+	public readonly FailureMetadata: ( FScriptLogMetadata | undefined )[] = [];
 
 	public readonly Destroyed: number[] = [];
 
@@ -76,8 +78,11 @@ class TestWorld implements IScriptHostWorld {
 		this.Logs.push( [level, text] );
 	}
 
-	public ComponentFailed( component: string, message: string ): void {
+	public ComponentFailed(
+		component: string, message: string, metadata?: FScriptLogMetadata,
+	): void {
 		this.Failures.push( [component, message] );
+		this.FailureMetadata.push( metadata );
 	}
 }
 
@@ -149,7 +154,12 @@ describe.skipIf( !existsSync( Bundle ) )(
 				// rotated half a turn around Z
 				expect( world.Poses.get( 7 )![5] ).toBeCloseTo( 1 );
 
-				scripts.Event( mover, EScriptOverlapEvent.TriggerEnter, 9, "Gate" );
+				scripts.Event(
+					mover,
+					EScriptOverlapEvent.TriggerEnter,
+					9,
+					"Gate",
+				);
 				scripts.SetEnabled( mover, false );
 				// disabled: doesn't move
 				scripts.RunHook( EScriptHook.Update, 0.5, Phase );
@@ -220,7 +230,12 @@ describe.skipIf( !existsSync( Bundle ) )(
 					),
 				).toBe( true );
 
-				scripts.Event( fragile, EScriptOverlapEvent.CollisionEnter, 3, "Bad" );
+				scripts.Event(
+					fragile,
+					EScriptOverlapEvent.CollisionEnter,
+					3,
+					"Bad",
+				);
 				scripts.RunHook( EScriptHook.PhysicsUpdate, 0.02, Phase );
 				expect( world.Destroyed ).toEqual( [4] );
 				scripts.Destroy( fragile, 4 );
@@ -281,13 +296,22 @@ describe.skipIf( !existsSync( Bundle ) )(
 						+ "TestGame.ICounter on entity 99" );
 				scripts.Bridge.Resolver = () => null;
 				scripts.RunHook( EScriptHook.Update, 0.016, Phase );
-				expect( world.Failures.at( -1 ) ).toEqual( [
-					"Counter on \"Abacus\"",
-					"BridgeException: TypeScript TestGame.IGreeter: nothing in "
-						+ "TypeScript implements TestGame.IGreeter on entity 5 "
-						+ "(a component with @Implements, or a binding in an "
-						+ "installer)",
-				] );
+				expect( backend.LogMetadataVersion ).toBe( 2 );
+				expect( world.Failures ).toHaveLength( 1 );
+				const [component, message] = world.Failures[0]!;
+				const metadata = world.FailureMetadata[0];
+				const head = "BridgeException: TypeScript TestGame.IGreeter: "
+					+ "nothing in TypeScript implements TestGame.IGreeter on "
+					+ "entity 5 (a component with @Implements, or a binding "
+					+ "in an installer)";
+				expect( component ).toBe( "Counter on \"Abacus\"" );
+				expect( message.slice( 0, message.indexOf( "\n" ) ) )
+					.toBe( head );
+				const stack = message.slice( message.indexOf( "\n" ) + 1 );
+				expect( stack ).toContain( "CSScriptBridge.Call(" );
+				expect( stack ).toContain( "TestGame.Counter.Update(" );
+				expect( stack ).toContain( "CSScriptHost.GuardInternal(" );
+				expect( metadata ).toEqual( { Stack: stack.slice( 0, 2048 ) } );
 			},
 		);
 	},
