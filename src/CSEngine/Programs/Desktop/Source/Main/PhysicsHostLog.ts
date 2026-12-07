@@ -42,6 +42,8 @@ function physicsHostRecord(data) {
 function createPhysicsHostLog(env, fetchImpl, report) {
 	const target = physicsLogTarget(env);
 	const pending = [];
+	const producer = target ? crypto.randomUUID() : null;
+	let sequence = 1;
 	let flight;
 	let sending = 0;
 	let dropped = 0;
@@ -57,9 +59,12 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 		while (pending.length > 0) {
 			const records = pending.splice(0, 16);
 			sending = records.length;
-			try {
-				const body = JSON.stringify({ records });
-				for (let attempt = 0; attempt < 2; attempt++) {
+			const body = JSON.stringify({ records });
+			const batch = producer + ":" + sequence;
+			let reason = "transport error";
+			let acknowledged = false;
+			for (let attempt = 0; attempt < 2; attempt++) {
+				try {
 					const response = await fetchImpl(target.url, {
 						method: "POST",
 						redirect: "error",
@@ -67,21 +72,27 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 						headers: {
 							"Content-Type": "application/json",
 							"X-CSE-Log-Session": target.token,
+							"X-CSE-Log-Batch": batch,
 						},
 						body,
 					});
 					response.body?.cancel().catch(() => undefined);
-					if (response.ok) break;
-					// Retry only an explicit temporary refusal, not an ambiguous
-					// transport failure after a possible committed write.
-					if (attempt === 0 && (response.status === 503 || response.status === 429)) continue;
-					deliveryFailed(records.length, "HTTP " + response.status);
-					break;
+					if (response.ok) { acknowledged = true; break; }
+					reason = "HTTP " + response.status;
+					if (response.status !== 503 && response.status !== 429 && response.status !== 500) break;
+				} catch {
+					reason = "transport error";
 				}
-			} catch {
-				deliveryFailed(records.length, "transport error");
-			} finally {
-				sending = 0;
+			}
+			sending = 0;
+			if (acknowledged) {
+				sequence++;
+			} else {
+				// The receiver may have committed the failed batch. Never reuse
+				// its sequence for a different body or skip past it.
+				deliveryFailed(records.length + pending.length, reason);
+				pending.length = 0;
+				break;
 			}
 		}
 	}
@@ -98,7 +109,7 @@ function createPhysicsHostLog(env, fetchImpl, report) {
 			if (!target || sealed) return;
 			const record = physicsHostRecord(data);
 			if (!record) return;
-			if (pending.length + sending >= 64) {
+			if (failed || pending.length + sending >= 64) {
 				dropped++;
 				return;
 			}

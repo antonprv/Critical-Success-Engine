@@ -39,7 +39,7 @@ describe( "native physics project log", () => {
 				await foreign.drain();
 				return { child, calls };
 			})();
-		`, { env, AbortSignal } ) as {
+		`, { env, AbortSignal, crypto } ) as {
 			child: Record<string, string | undefined>;
 			calls: { url: string; init: { headers: Record<string, string>; body: string; }; }[];
 		};
@@ -87,21 +87,18 @@ describe( "native physics project log", () => {
 				await drained;
 				return { early, requests, reports };
 			}
-		`, { AbortSignal } ) as () => Promise<{
+		`, { AbortSignal, crypto } ) as () => Promise<{
 			early: boolean;
 			requests: { Message: string; }[][];
 			reports: string[];
 		}>;
 		const result = await exercise();
 		expect( result.early ).toBe( false );
-		// First request succeeds; each later batch receives two refusals.
-		const unique = result.requests.filter( ( _, index ) => index === 0 || index % 2 === 1 );
-		expect( unique.flat().map( record => record.Message ) )
-			.toEqual( Array.from( { length: 64 }, ( _, index ) => String( index ) ) );
-		expect( result.requests ).toHaveLength( 9 );
-		for ( let index = 1; index < result.requests.length; index += 2 ) {
-			expect( result.requests[index] ).toEqual( result.requests[index + 1] );
-		}
+		// After the first success, a refused batch must not be skipped.
+		expect( result.requests.map( batch => batch.length ) ).toEqual( [1, 16, 16] );
+		expect( result.requests[1] ).toEqual( result.requests[2] );
+		expect( result.requests.slice( 0, 2 ).flat().map( record => record.Message ) )
+			.toEqual( Array.from( { length: 17 }, ( _, index ) => String( index ) ) );
 		expect( result.reports ).toContain( "Physics log delivery was not fully acknowledged (63 records)." );
 		expect( result.requests.every( records => records.length <= 16 ) ).toBe( true );
 		expect( result.reports ).toContain( "Physics log delivery failed (HTTP 503)." );
@@ -118,7 +115,7 @@ describe( "native physics project log", () => {
 				};
 				const requests = [];
 				const reports = [];
-				const statuses = [503, 204, 429, 204, 403];
+				const statuses = [503, 204, 429, 204, 500, 204, 403];
 				const sender = createPhysicsHostLog(env, (_url, options) => {
 					requests.push(options.body);
 					const status = statuses.shift();
@@ -127,20 +124,21 @@ describe( "native physics project log", () => {
 				const record = message => ({ csePhysicsLog: {
 					Time: "2026-12-06", Category: "Physics", Severity: "Warning", Message: message,
 				} });
-				for (let index = 0; index < 33; index++) sender.enqueue(record(String(index)));
+				for (let index = 0; index < 49; index++) sender.enqueue(record(String(index)));
 				await sender.drain();
 				return { requests: requests.map(body => JSON.parse(body).records), reports, statuses };
 			})();
-		`, { AbortSignal } ) as {
+		`, { AbortSignal, crypto } ) as {
 			requests: { Message: string; }[][];
 			reports: string[];
 			statuses: number[];
 		};
 
-		expect( result.requests.map( batch => batch.length ) ).toEqual( [16, 16, 16, 16, 1] );
+		expect( result.requests.map( batch => batch.length ) ).toEqual( [16, 16, 16, 16, 16, 16, 1] );
 		expect( result.requests[0] ).toEqual( result.requests[1] );
 		expect( result.requests[2] ).toEqual( result.requests[3] );
-		expect( result.requests[4]![0]!.Message ).toBe( "32" );
+		expect( result.requests[4] ).toEqual( result.requests[5] );
+		expect( result.requests[6]![0]!.Message ).toBe( "48" );
 		expect( result.statuses ).toEqual( [] );
 		expect( result.reports ).toEqual( [
 			"Physics log delivery failed (HTTP 403).",
@@ -148,31 +146,72 @@ describe( "native physics project log", () => {
 		] );
 	} );
 
-	it( "reports an ambiguous transport failure without replaying the batch", async () => {
+	it( "replays an ambiguous transport failure with the identical receipt", async () => {
 		const result = await runInNewContext( `
 			${ PhysicsHostLogShell }
 			(async () => {
+				const requests = [];
 				const reports = [];
-				let requests = 0;
 				const sender = createPhysicsHostLog({
 					CSE_PHYSICS_LOG_URL: "http://127.0.0.1:9/__cse/logs",
 					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
-				}, async () => {
-					requests++;
-					throw new Error("response lost");
+				}, async (_url, init) => {
+					requests.push({ header: init.headers["X-CSE-Log-Batch"], body: init.body });
+					if (requests.length === 1) throw new TypeError("response lost");
+					return { ok: true, status: 204 };
 				}, message => reports.push(message));
-				sender.enqueue({ csePhysicsLog: {
-					Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "native failure",
+				for (let index = 0; index < 17; index++) sender.enqueue({ csePhysicsLog: {
+					Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: String(index),
 				} });
 				await sender.drain();
 				return { requests, reports };
 			})();
-		`, { AbortSignal } ) as { requests: number; reports: string[]; };
+		`, { AbortSignal, crypto } ) as {
+			requests: { header: string; body: string; }[];
+			reports: string[];
+		};
 
-		expect( result.requests ).toBe( 1 );
+		expect( result.requests ).toHaveLength( 3 );
+		expect( result.requests[0]?.header ).toMatch( /^[a-f0-9-]{36}:1$/u );
+		expect( result.requests[1] ).toEqual( result.requests[0] );
+		expect( result.requests[2]?.header )
+			.toBe( result.requests[0]?.header.replace( /:1$/u, ":2" ) );
+		expect( JSON.parse( result.requests[2]!.body ).records )
+			.toEqual( [{ Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "16" }] );
+		expect( result.reports ).toEqual( [] );
+	} );
+
+	it( "reports an exhausted ambiguous transport failure", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const reports = [];
+				const requests = [];
+				let notifyFailure;
+				const failed = new Promise(resolve => { notifyFailure = resolve; });
+				const sender = createPhysicsHostLog({
+					CSE_PHYSICS_LOG_URL: "http://127.0.0.1:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				}, async (_url, init) => {
+					requests.push({ header: init.headers["X-CSE-Log-Batch"], body: init.body });
+					throw new Error("response lost");
+				}, message => { reports.push(message); notifyFailure(); });
+				const record = { Time: "2026-12-06", Category: "Physics", Severity: "Error", Message: "native failure" };
+				sender.enqueue({ csePhysicsLog: record });
+				await failed;
+				sender.enqueue({ csePhysicsLog: { ...record, Message: "later failure" } });
+				await sender.drain();
+				return { requests, reports };
+			})();
+		`, { AbortSignal, crypto } ) as { requests: { header: string; body: string; }[]; reports: string[]; };
+
+		expect( result.requests ).toHaveLength( 2 );
+		expect( result.requests[0]?.header ).toMatch( /^[a-f0-9-]{36}:1$/u );
+		expect( result.requests[1] ).toEqual( result.requests[0] );
 		expect( result.reports ).toEqual( [
 			"Physics log delivery failed (transport error).",
-			"Physics log delivery was not fully acknowledged (1 records).",
+			"Physics log dropped 1 records.",
+			"Physics log delivery was not fully acknowledged (1 records)."
 		] );
 	} );
 
