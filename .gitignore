@@ -82,3 +82,23 @@ file-tree.txt
 
 # === Profiler traces and other per-machine output of a project (Unreal's Saved) ===
 **/Saved/
+
+# Additional publication hygiene (tracked vendor sources remain untouched)
+**/.pnpm/
+**/coverage-*/
+**/__pycache__/
+**/.vite/
+**/.cache/
+*.pyc
+*.pyo
+*.exe
+*.so
+*.dylib
+*.o
+*.a
+*.lib
+*.node
+*.msi
+*.AppImage
+*.wasm
+!src/CSEngine/Modules/Common/Build/
