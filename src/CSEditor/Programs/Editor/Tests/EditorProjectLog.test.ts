@@ -12,7 +12,7 @@ const Startup: FEditorProjectLogRecord = {
 };
 
 function Fixture() {
-	const report = vi.fn();
+	const report = vi.fn<(line: string, record?: FEditorProjectLogRecord) => void>();
 	const observer = new CSEditorProjectLog(report);
 	let result: FEditorProjectLogSnapshot | null = null;
 	let failure: Error | null = null;
@@ -64,7 +64,7 @@ it("appends the startup record once and stops when the project is cleared", asyn
 	expect(f.report).toHaveBeenCalledOnce();
 	f.Set({ server: 4, records: [{ ...Startup, Sequence: 2, Message: "Saved" }] });
 	await Tick();
-	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Saved");
+	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Saved", { ...Startup, Sequence: 2, Message: "Saved" });
 	f.observer.SetProject();
 	expect(vi.getTimerCount()).toBe(0);
 	f.Set({ server: 4, records: [Startup] });
@@ -113,7 +113,7 @@ it("reports one loss, then a new server's record, and ignores a stale read", asy
 	expect(f.report).toHaveBeenCalledOnce();
 	f.Set({ server: 1, records: [Startup] });
 	await Tick();
-	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Project server ready");
+	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Project server ready", Startup);
 	f.Set(null);
 	await Tick();
 	expect(f.report).toHaveBeenLastCalledWith("Project log unavailable: The project server is no longer available.");
@@ -121,7 +121,7 @@ it("reports one loss, then a new server's record, and ignores a stale read", asy
 	expect(f.report).toHaveBeenCalledTimes(3);
 	f.Set({ server: 8, records: [Startup] });
 	await Tick();
-	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Project server ready");
+	expect(f.report).toHaveBeenLastCalledWith("[Info] Server (Moon.cseproject): Project server ready", Startup);
 	let resolveRead!: (value: FEditorProjectLogSnapshot | null) => void;
 	const read = vi.fn(() => new Promise<FEditorProjectLogSnapshot | null>((resolve) => { resolveRead = resolve; }));
 	f.observer.SetProject("Sun", { ReadProjectLogs: read });
@@ -140,4 +140,19 @@ it("reports one loss, then a new server's record, and ignores a stale read", asy
 	await Promise.resolve();
 	expect(f.report).toHaveBeenCalledTimes(4);
 	expect(vi.getTimerCount()).toBe(0);
+});
+
+it("retains the source pair and separate stack when delivering a project record", async () => {
+	const f = Fixture();
+	const record = {
+		...Startup, Sequence: 2, Severity: "Error", Category: "Gameplay",
+		Message: "legacy text", SourceFile: "C:/Games/Moon/Source/Player.ts",
+		SourceLine: 14, Stack: "Error: fault\n    at Update",
+	};
+	f.Set({ server: 4, records: [record] });
+	f.observer.SetProject("Moon", f.host);
+	await Tick(0);
+	expect(f.report).toHaveBeenCalledOnce();
+	expect(f.report.mock.calls[0]?.[1]).toEqual(record);
+	expect(f.report.mock.calls[0]?.[0]).toContain("Error: fault");
 });

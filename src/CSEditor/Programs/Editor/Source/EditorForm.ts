@@ -58,8 +58,8 @@ import { CSEditorPreviewRun } from "./EditorPreviewRun";
 import { CSEditorPreviewPause, type FPreviewPauseRequest } from "./EditorPreviewPause";
 import { CSEditorProjectPreview } from "./EditorProjectPreview";
 import { CSEditorCompileStatus, type IEditorCompileStatusHost } from "./EditorCompileStatus";
-import { ConsoleGroupLine, ConsoleLineAt, ConsoleSourceLocation, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry } from "./EditorConsoleFilter";
-import { CSEditorProjectLog, type IEditorProjectLogHost } from "./EditorProjectLog";
+import { ConsoleGroupLine, ConsoleLineAt, ConsoleEntryAt, ConsoleEntrySource, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry } from "./EditorConsoleFilter";
+import { CSEditorProjectLog, type FEditorProjectLogRecord, type IEditorProjectLogHost } from "./EditorProjectLog";
 import { CSEditorModuleReadiness, type IEditorModuleReadinessHost } from "./EditorModuleReadiness";
 import { CSEditorScriptCatalog, type IEditorScriptCatalogHost } from "./EditorScriptCatalog";
 import { EditorTypeLibraryUrl, ProjectScriptTypeBodies } from "./EditorProjectScriptTypes";
@@ -147,7 +147,7 @@ export class CSEditorForm extends CSProgramForm {
 		(message, detail) => { this.StatusInternal(message); if (detail) this.AppendConsoleInternal(detail); },
 	);
 	private readonly _projectLog = new CSEditorProjectLog(
-		(line) => this.AppendConsoleInternal(line),
+		(line, record) => this.AppendConsoleInternal(line, record),
 	);
 	private readonly _moduleReadiness = new CSEditorModuleReadiness(
 		(options) => GetQuasarServices().Notify(options),
@@ -171,8 +171,10 @@ export class CSEditorForm extends CSProgramForm {
 		const target = event.target;
 		if (!(target instanceof HTMLTextAreaElement)) return;
 		if (!target.closest("[data-name=\"PageConsole\"]")) return;
-		const row = ConsoleLineAt(this.Widget<CSTextBoxController>("PageConsole").Value, target.selectionStart ?? 0);
-		const source = ConsoleSourceLocation(row);
+		const offset = target.selectionStart ?? 0;
+		const row = ConsoleLineAt(this.Widget<CSTextBoxController>("PageConsole").Value, offset);
+		const entry = ConsoleEntryAt(this._consoleLines, this.ConsoleFilterInternal(), offset);
+		const source = ConsoleEntrySource(entry, row, this._projectFile);
 		if (!source) {
 			this.Widget<CSStatusBarController>("Status").SetText(0, "No source location");
 			return;
@@ -2256,18 +2258,18 @@ export class CSEditorForm extends CSProgramForm {
 		this.AppendConsoleInternal(details);
 	}
 
-	private AppendConsoleInternal(text: string): void {
+	private AppendConsoleInternal(text: string, record?: FEditorProjectLogRecord): void {
 		if (!text) return;
-		RememberConsoleLine(this._consoleLines, text);
+		RememberConsoleLine(this._consoleLines, text, undefined, record);
 		this.RenderConsoleInternal();
 	}
 
+	private ConsoleFilterInternal() {
+		return { search: this._consoleSearch, severity: this._consoleSeverity, category: this._consoleCategory };
+	}
+
 	private RenderConsoleInternal(): void {
-		this.Widget<CSTextBoxController>("PageConsole").SetValue(FilterConsoleLines(this._consoleLines.map(ConsoleGroupLine), {
-			search: this._consoleSearch,
-			severity: this._consoleSeverity,
-			category: this._consoleCategory,
-		}));
+		this.Widget<CSTextBoxController>("PageConsole").SetValue(FilterConsoleLines(this._consoleLines.map(ConsoleGroupLine), this.ConsoleFilterInternal()));
 	}
 }
 

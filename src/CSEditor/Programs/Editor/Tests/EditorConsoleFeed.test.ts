@@ -218,6 +218,64 @@ it("opens a project source from a console double-click when the row has a file a
 	}
 });
 
+it("navigates by the structured caller instead of a misleading display message", async () => {
+	const message = "at C:/Games/Moon/Source/Wrong.ts:99:2 legacy text";
+	const record = {
+		...Record(1, "Error", "Gameplay", message),
+		SourceFile: "C:/Games/Moon/Source/Player.ts", SourceLine: 14,
+		Stack: "Error: fault\n    at Update",
+	};
+	vi.stubGlobal("cse", {
+		projects: { ReadProjectLogs: async () => ({ server: 1, records: [
+			record, { ...record, Sequence: 2, SourceLine: 15 },
+			{ ...record, Sequence: 3, SourceLine: 15 },
+		] }) },
+	});
+	const first = await Open();
+	try {
+		const fetchText = vi.fn(async (input: RequestInfo | URL) => {
+			if (String(input).includes("/cse-text")) return new Response("export const player = 1;\n");
+			throw new Error(`Unexpected fetch ${String(input)}`);
+		});
+		vi.stubGlobal("fetch", fetchText);
+		first.form.ToggleConsole();
+		first.form.ShowProject("Moon", [], [], "C:/Games/Moon/Moon.cseproject");
+		await flushPromises();
+		first.form.Stop();
+		await flushPromises();
+		first.doc.Controller<CSTextBoxController>("ConsoleCategory").Input("Gameplay");
+		await flushPromises();
+		const box = document.querySelector<HTMLTextAreaElement>(
+			"[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]",
+		);
+		expect(box).not.toBeNull();
+		const rows = box!.value.split("\n");
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toContain("Error: fault");
+		expect(rows[1]).toContain("(x2)");
+		box!.selectionStart = box!.value.indexOf("legacy text");
+		box!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		await vi.waitFor(() => expect(document.querySelector("[data-code-path]")?.getAttribute("data-code-path")).toBe("Source/Player.ts"));
+		expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("14");
+		first.form.ShowWorkspace("edit");
+		await flushPromises();
+		const current = document.querySelector<HTMLTextAreaElement>(
+			"[data-name=\"PageConsole\"] textarea, textarea[data-name=\"PageConsole\"]",
+		);
+		expect(current?.isConnected).toBe(true);
+		expect(current!.value.lastIndexOf("legacy text")).toBeGreaterThan(current!.value.indexOf("legacy text"));
+		current!.selectionStart = current!.value.lastIndexOf("legacy text");
+		current!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		await flushPromises();
+		await vi.waitFor(() => expect(document.querySelector("[data-code-line]")?.getAttribute("data-code-line")).toBe("15"));
+		expect(fetchText.mock.calls.some(([url]) => String(url).includes("Wrong.ts"))).toBe(false);
+	} finally {
+		first.unmount();
+		vi.unstubAllGlobals();
+	}
+});
+
 it("opens the C# caller when the runtime row also has a JavaScript call site", async () => {
 	const caller = "C:/Games/Moon/Source/Player.cs(14): careful";
 	const message = "[C#] " + caller

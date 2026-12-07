@@ -8,6 +8,11 @@ export interface FEditorProjectLogRecord {
 	Category: string;
 	Message: string;
 	Project: string;
+	Session?: string;
+	Origin?: "CSharp" | "NativePhysics";
+	SourceFile?: string;
+	SourceLine?: number;
+	Stack?: string;
 }
 
 export interface FEditorProjectLogSnapshot {
@@ -26,7 +31,13 @@ export function ProjectLogConsoleLine(record: FEditorProjectLogRecord): string {
 	for (const part of record.Project.split(/[/\\]/u)) {
 		if (part.length > 0) name = part;
 	}
-	return `[${record.Severity}] ${record.Category} (${name}): ${record.Message}`;
+	let message = record.Message;
+	if (record.SourceFile && record.SourceLine && !message.includes(record.SourceFile)) {
+		message += ` [Source: ${record.SourceFile}:${record.SourceLine}]`;
+	}
+	const stack = record.Stack?.replace(/\s+/gu, " ").trim();
+	if (stack && !message.replace(/\s+/gu, " ").includes(stack)) message += ` [Stack: ${stack}]`;
+	return `[${record.Severity}] ${record.Category} (${name}): ${message}`;
 }
 
 /** Appends each new project-server record once. It does not change the status bar. */
@@ -38,7 +49,7 @@ export class CSEditorProjectLog {
 	private _dropped = 0;
 	private _unavailable = false;
 
-	public constructor(private readonly _report: (line: string) => void) {}
+	public constructor(private readonly _report: (line: string, record?: FEditorProjectLogRecord) => void) {}
 
 	public SetProject(file?: string, host?: IEditorProjectLogHost): void {
 		const version = ++this._version;
@@ -91,7 +102,7 @@ export class CSEditorProjectLog {
 		for (const record of snapshot.records) {
 			if (!Number.isSafeInteger(record.Sequence) || record.Sequence <= this._sequence) continue;
 			this._sequence = record.Sequence;
-			this._report(ProjectLogConsoleLine(record));
+			this._report(ProjectLogConsoleLine(record), record);
 		}
 		const dropped = snapshot.dropped;
 		if (typeof dropped !== "number" || !Number.isSafeInteger(dropped)

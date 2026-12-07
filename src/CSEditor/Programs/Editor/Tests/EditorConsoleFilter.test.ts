@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import { ProjectLogConsoleLine, type FEditorProjectLogRecord } from "../Source/EditorProjectLog";
-import { ConsoleGroupLine, ConsoleLineAt, ConsoleSourceLocation, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry, type FEditorConsoleFilter } from "../Source/EditorConsoleFilter";
+import { ConsoleGroupLine, ConsoleLineAt, ConsoleEntryAt, ConsoleEntrySource, ConsoleSourceLocation, FilterConsoleLines, RememberConsoleLine, ResolveConsoleSource, type FEditorConsoleEntry, type FEditorConsoleFilter } from "../Source/EditorConsoleFilter";
 
 const Record = (severity: string, category: string, message: string): FEditorProjectLogRecord => ({
 	Sequence: 1, Time: "2026-12-05T00:00:00.000Z", Severity: severity,
@@ -150,4 +150,52 @@ it("keeps the first managed frame when a later engine frame is also present", ()
 		path: "C:/Games/Moon/Source/Scripts/CPlayerStats.cs",
 		line: 20,
 	});
+});
+
+it("keeps structured sources in filtered groups and maps only known project Vite paths", () => {
+	const project = "C:/Games/Moon/Moon.cseproject";
+	const entry = {
+		...Record("Error", "Gameplay", "same message"),
+		SourceFile: "http://127.0.0.1:5173/@fs/C:/Games/Moon/Source/Player.ts?t=123",
+		SourceLine: 14, Session: "first",
+	};
+	const entries: FEditorConsoleEntry[] = [];
+	RememberConsoleLine(entries, "status");
+	RememberConsoleLine(entries, ProjectLogConsoleLine(entry), undefined, entry);
+	RememberConsoleLine(entries, ProjectLogConsoleLine(entry), undefined, { ...entry, Sequence: 2 });
+	const next = { ...entry, Sequence: 3, SourceLine: 15 };
+	RememberConsoleLine(entries, ProjectLogConsoleLine(next), undefined, next);
+	const filter = { ...Blank, category: "Gameplay" };
+	const visible = FilterConsoleLines(entries.map(ConsoleGroupLine), filter);
+	expect(entries).toHaveLength(3);
+	expect(entries[1]?.count).toBe(2);
+	expect(ConsoleEntryAt(entries, filter, visible.indexOf("same message"))).toBe(entries[1]);
+	expect(ConsoleEntryAt(entries, filter, visible.lastIndexOf("same message"))).toBe(entries[2]);
+	expect(ConsoleEntrySource(entries[1], "", project)).toEqual({ path: "C:/Games/Moon/Source/Player.ts", line: 14 });
+	expect(ConsoleEntrySource(entries[2], "", project)).toEqual({ path: "C:/Games/Moon/Source/Player.ts", line: 15 });
+	for (const SourceFile of [
+		"https://example.com/@fs/C:/Games/Moon/Source/Player.ts",
+		"http://127.0.0.1:5173/Source/Player.ts",
+		"http://127.0.0.1:5173/@fs/C:/Games/Sun/Source/Player.ts",
+		"http://127.0.0.1:5173/@fs/C:/Games/Moon/Source/%ZZ.ts",
+		"file:///C:/Games/Moon/Source/%ZZ.ts",
+		"file://remote/C:/Games/Moon/Source/Player.ts",
+		"http://127.0.0.1:5173/@fs/C:/Games/Moon/Source/%00.ts",
+	]) {
+		expect(ConsoleEntrySource({ text: "legacy", count: 1, record: { ...entry, SourceFile } }, "at Wrong.ts:99:2", project)).toBeUndefined();
+	}
+	const same: FEditorConsoleEntry[] = [];
+	RememberConsoleLine(same, "same", undefined, entry);
+	RememberConsoleLine(same, "same", undefined, next);
+	RememberConsoleLine(same, "same", undefined, { ...next, Session: "second" });
+	expect(same.map(item => item.count)).toEqual([1, 1, 1]);
+	const managed = {
+		...Record("Error", "Runtime", "at C:/Engine/GameScripts.ts:119:8"),
+		Origin: "CSharp" as const,
+		Stack: "at Faulty.Update() in C:/Games/Moon/Source/Player.cs:line 20\n at Host.Run() in C:/Engine/Host.cs:line 100",
+	};
+	expect(ConsoleEntrySource({ text: managed.Message, count: 1, record: managed }, managed.Message, project))
+		.toEqual({ path: "C:/Games/Moon/Source/Player.cs", line: 20 });
+	expect(ConsoleEntrySource({ text: managed.Message, count: 1, record: { ...managed, Stack: "at Faulty.Update()" } }, managed.Message, project))
+		.toBeUndefined();
 });
