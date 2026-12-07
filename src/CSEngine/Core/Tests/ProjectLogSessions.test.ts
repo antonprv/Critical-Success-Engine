@@ -47,13 +47,14 @@ it( "binds accepted runtime logs to revocable project sessions", async () => {
 		Time: "2026-12-05T00:00:00Z", Severity: "Info",
 		Category: "Runtime", Message: "test session",
 	}] } );
-	const post = ( base: string, token?: string ) => fetch(
+	const post = ( base: string, token?: string, receipt?: string ) => fetch(
 		`${ base }/__cse/logs`,
 		{
 			method: "POST",
 			headers: {
 				Origin: base, "Content-Type": "application/json",
 				...( token ? { "X-CSE-Log-Session": token } : {} ),
+				...( receipt ? { "X-CSE-Log-Batch": receipt } : {} ),
 			},
 			body: batch,
 		},
@@ -70,8 +71,27 @@ it( "binds accepted runtime logs to revocable project sessions", async () => {
 		expect( opened.status ).toBe( 201 );
 		const first = await opened.json() as { id: string; token: string; };
 
-		expect( ( await post( b.base, first.token ) ).status ).toBe( 403 );
-		expect( ( await post( a.base, first.token ) ).status ).toBe( 204 );
+		const receipt = "11111111-1111-4111-8111-111111111111:1";
+		const other = await ( await control( b ) ).json() as {
+			id: string; token: string;
+		};
+
+		expect( ( await post( b.base, first.token, receipt ) ).status )
+			.toBe( 403 );
+		expect( ( await post( a.base, first.token, receipt ) ).status )
+			.toBe( 204 );
+		expect( ( await post( b.base, other.token, receipt ) ).status )
+			.toBe( 204 );
+		const otherPath = join( b.directory, "Saved/Logs/Game.log" );
+		const otherLog = readFileSync( otherPath, "utf8" );
+
+		expect( ( await post( b.base, other.token, receipt ) ).status )
+			.toBe( 204 );
+		expect( ( await post( a.base, other.token, receipt ) ).status )
+			.toBe( 403 );
+		expect( ( await post( a.base, first.token, receipt ) ).status )
+			.toBe( 204 );
+		expect( readFileSync( otherPath, "utf8" ) ).toBe( otherLog );
 		const arriving = new Promise<void>( resolve => {
 			a.http.prependOnceListener( "request", () => resolve() );
 		} );
@@ -100,7 +120,10 @@ it( "binds accepted runtime logs to revocable project sessions", async () => {
 			partial.destroy();
 			await response.catch( () => undefined );
 		}
-		expect( ( await post( a.base, first.token ) ).status ).toBe( 403 );
+		expect( ( await post( a.base, first.token, receipt ) ).status )
+			.toBe( 403 );
+		expect( ( await post( b.base, other.token, receipt ) ).status )
+			.toBe( 204 );
 		const second = await ( await control( a ) ).json() as {
 			token: string;
 		};
@@ -119,6 +142,16 @@ it( "binds accepted runtime logs to revocable project sessions", async () => {
 			.toMatchObject( { Project: a.project, Session: first.id } );
 		expect( gameLog ).toContain( first.id );
 		expect( gameLog ).not.toContain( first.token );
+		expect( gameLog ).not.toContain( other.id );
+		const otherFeed = await ( await fetch(
+			`${ b.base }/__cse/logs?after=1`,
+		) ).json();
+
+		expect( otherFeed.records ).toHaveLength( 1 );
+		expect( otherFeed.records[0] )
+			.toMatchObject( { Project: b.project, Session: other.id } );
+		expect( readFileSync( otherPath, "utf8" ) ).toBe( otherLog );
+		expect( otherLog ).not.toContain( first.id );
 		for ( let index = 1; index < 32; index++ ) {
 			const next = await control( a );
 

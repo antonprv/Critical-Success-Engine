@@ -643,6 +643,32 @@ describe( "Logger", () => {
 		} );
 
 		it(
+			"does not start a later batch after the drain deadline",
+			async () => {
+				SilenceConsole();
+				location.hostname = "localhost";
+				Logger.InitializeProjectLogSession(
+					`#cse-log-session=${ "a".repeat( 64 ) }`,
+				);
+				const deadline = new AbortController();
+				vi.spyOn( AbortSignal, "timeout" )
+					.mockReturnValue( deadline.signal );
+				const send = vi.fn<typeof fetch>( async () => {
+					deadline.abort();
+					return new Response( null, { status: 204 } );
+				} );
+				vi.stubGlobal( "fetch", send );
+				for ( let index = 0; index < 65; index += 1 ) {
+					Logger.LogInfo( `queued ${ index }` );
+				}
+				expect( await Logger.DrainProjectLog() ).toBe( false );
+				expect( send ).toHaveBeenCalledTimes( 1 );
+				expect( buffer() ).toHaveLength( 1 );
+				expect( buffer()[0] ).toMatch( /queued 64$/u );
+			},
+		);
+
+		it(
 			"bounds the authenticated queue and never advances a refused batch",
 			async () => {
 				SilenceConsole();
