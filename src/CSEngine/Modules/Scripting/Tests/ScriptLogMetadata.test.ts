@@ -3,7 +3,7 @@
 
 import { expect, it } from "vitest";
 import {
-	EScriptLogLevel, ReadResults, WriteResults,
+	EScriptLogLevel, LoadScriptsWasm, ReadResults, WriteResults,
 } from "../Source/Index.ts";
 
 it( "keeps the legacy and v1 result prefixes readable with a v2 tail", () => {
@@ -43,3 +43,37 @@ it( "keeps the legacy and v1 result prefixes readable with a v2 tail", () => {
 	const next = WriteResults( { Logs: logs.slice( 0, 1 ) }, areas );
 	expect( ReadResults( next, 2 ).LogMetadata ).toEqual( [{}] );
 } );
+
+it.each( [undefined, 1, 2, 0, 3] )(
+	"negotiates managed log metadata version %s without guessing",
+	async ( version ) => {
+		const exports = {
+			Start: () => "",
+			SlotDepths: () => 1,
+			...( version === undefined
+				? {} : { LogMetadataVersion: () => version } ),
+		};
+		const backend = await LoadScriptsWasm(
+			"file:///fixture/dotnet.js",
+			async () => ( {
+				dotnet: {
+					create: async () => ( {
+						getConfig: () => ( { mainAssemblyName: "Fixture" } ),
+						localHeapViewU8: () => new Uint8Array( 64 ),
+						setModuleImports: () => undefined,
+						getAssemblyExports: async () => ( {
+							CSEngine: { Browser: { ScriptExports: exports } },
+						} ),
+					} ),
+				},
+			} ),
+		);
+
+		if ( version === 1 || version === 2 ) {
+			expect( backend.LogMetadataVersion ).toBe( version );
+		}
+		else {
+			expect( backend ).not.toHaveProperty( "LogMetadataVersion" );
+		}
+	},
+);
