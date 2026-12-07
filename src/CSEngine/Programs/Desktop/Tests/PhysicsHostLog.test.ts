@@ -1,15 +1,48 @@
 // Created by Anton Piruev in 2026.
 // Any direct commercial use of derivative work is strictly prohibited.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { Session } from "node:inspector/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PhysicsHostLogShell } from "../Source/Main/PhysicsHostLog";
 import { WriteElectronShell } from "../Source/Main/ProjectElectronShell";
 
 describe( "native physics project log", () => {
+	const coveragePath = process.env["CSE_PHYSICS_LOG_COVERAGE"];
+	let inspector: Session | undefined;
+
+	beforeAll( async () => {
+		if ( !coveragePath ) return;
+		inspector = new Session();
+		inspector.connect();
+		await inspector.post( "Profiler.enable" );
+		await inspector.post( "Profiler.startPreciseCoverage", {
+			callCount: true, detailed: true,
+		} );
+	} );
+
+	afterAll( async () => {
+		if ( !inspector || !coveragePath ) return;
+		try {
+			const { result } = await inspector.post( "Profiler.takePreciseCoverage" );
+			const scripts = result.filter( script => script.functions.some(
+				fn => fn.functionName === "physicsLogTarget",
+			) );
+			expect( scripts.length ).toBeGreaterThan( 0 );
+			writeFileSync( coveragePath, JSON.stringify( {
+				source: PhysicsHostLogShell,
+				scripts,
+			} ) );
+		}
+		finally {
+			await inspector.post( "Profiler.stopPreciseCoverage" );
+			await inspector.post( "Profiler.disable" );
+			inspector.disconnect();
+		}
+	} );
 	it( "the parent posts a physics record with its own session", async () => {
 		const host = "ab".repeat( 32 );
 		const browser = "cd".repeat( 32 );
@@ -213,6 +246,119 @@ describe( "native physics project log", () => {
 			"Physics log dropped 1 records.",
 			"Physics log delivery was not fully acknowledged (1 records)."
 		] );
+	} );
+
+	it( "rejects invalid targets and malformed physics records before transport", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const env = { CSE_PHYSICS_LOG_URL: "http://localhost:9/__cse/logs", CSE_PHYSICS_LOG_SESSION: "ab".repeat(32) };
+				const record = { Time: "2026-12-06", Category: "Physics", Severity: "Info", Message: "valid" };
+				const calls = [];
+				const report = [];
+				const send = async (url, init) => {
+					calls.push({ url, records: JSON.parse(init.body).records });
+					return { ok: true, status: 204 };
+				};
+				for (const invalid of [{}, { ...env, CSE_PHYSICS_LOG_SESSION: 1 }, { ...env, CSE_PHYSICS_LOG_SESSION: "bad" }]) {
+					const sender = createPhysicsHostLog(invalid, send, line => report.push(line));
+					sender.enqueue({ csePhysicsLog: record });
+					await sender.drain();
+				}
+				const sender = createPhysicsHostLog(env, send, line => report.push(line));
+				for (const data of [null, {}, {csePhysicsLog: 1}, {csePhysicsLog: []},
+					{csePhysicsLog: {...record, Extra: true}}, {csePhysicsLog: {...record, Severity: "Fatal"}},
+					...[
+						{Time: 1}, {Time: ""}, {Time: "t".repeat(41)},
+						{Message: 1}, {Message: ""}, {Message: "m".repeat(1025)},
+						{Message: "bad" + String.fromCharCode(10)},
+					].map(fields => ({csePhysicsLog: {...record, ...fields}}))
+				]) sender.enqueue(data);
+				sender.enqueue({csePhysicsLog: record});
+				await sender.drain();
+				return {calls, report};
+			})();
+		`, { AbortSignal, crypto } ) as { calls: { url: string; records: unknown[]; }[]; report: string[]; };
+
+		expect( result.calls ).toEqual( [{
+			url: "http://localhost:9/__cse/logs",
+			records: [{ Time: "2026-12-06", Category: "Physics", Severity: "Info", Message: "valid" }],
+		}] );
+		expect( result.report ).toEqual( [] );
+	} );
+
+	it( "waits for concurrent drains, seals enqueue and tolerates response cleanup rejection", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const calls = [];
+				const reports = [];
+				let complete;
+				let cancelled = 0;
+				const held = new Promise(resolve => { complete = resolve; });
+				const sender = createPhysicsHostLog({
+					CSE_PHYSICS_LOG_URL: "http://localhost:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				}, (_url, init) => { calls.push(init.body); return held; }, line => reports.push(line));
+				const record = { Time: "2026-12-06", Category: "Physics", Severity: "Debug", Message: "accepted" };
+				sender.enqueue({csePhysicsLog: record});
+				await Promise.resolve();
+				let drained = 0;
+				const first = sender.drain().then(() => drained++);
+				const second = sender.drain().then(() => drained++);
+				sender.enqueue({csePhysicsLog: {...record, Message: "after seal"}});
+				await Promise.resolve();
+				const early = drained;
+				complete({ok: true, status: 204, body: {cancel: () => { cancelled++; return Promise.reject(new Error("cleanup")); }}});
+				await Promise.all([first, second]);
+				await sender.drain();
+				return {calls, reports, early, drained, cancelled};
+			})();
+		`, { AbortSignal, crypto } ) as { calls: string[]; reports: string[]; early: number; drained: number; cancelled: number; };
+
+		expect( result.early ).toBe( 0 );
+		expect( result.drained ).toBe( 2 );
+		expect( result.cancelled ).toBe( 1 );
+		expect( result.calls ).toHaveLength( 1 );
+		expect( JSON.parse( result.calls[0]! ).records ).toEqual( [
+			{ Time: "2026-12-06", Category: "Physics", Severity: "Debug", Message: "accepted" },
+		] );
+		expect( result.reports ).toEqual( [] );
+	} );
+
+	it( "flushes records arriving between the completed flush and its finalizer", async () => {
+		const result = await runInNewContext( `
+			${ PhysicsHostLogShell }
+			(async () => {
+				const calls = [];
+				const reports = [];
+				let added;
+				const arrived = new Promise(resolve => { added = resolve; });
+				const record = { Time: "2026-12-06", Category: "Physics", Severity: "Info", Message: "first" };
+				const sender = createPhysicsHostLog({
+					CSE_PHYSICS_LOG_URL: "http://localhost:9/__cse/logs",
+					CSE_PHYSICS_LOG_SESSION: "ab".repeat(32),
+				}, (_url, init) => {
+					calls.push({body: init.body, header: init.headers["X-CSE-Log-Batch"]});
+					if (calls.length === 1) {
+						Promise.resolve().then(() => Promise.resolve().then(() => {
+							sender.enqueue({csePhysicsLog: {...record, Message: "late"}});
+							added();
+						}));
+					}
+					return Promise.resolve({ok: true, status: 204});
+				}, line => reports.push(line));
+				sender.enqueue({csePhysicsLog: record});
+				await arrived;
+				await sender.drain();
+				return {calls, reports};
+			})();
+		`, { AbortSignal, crypto } ) as { calls: { body: string; header: string; }[]; reports: string[]; };
+
+		expect( result.calls ).toHaveLength( 2 );
+		expect( result.calls[1]?.header ).toBe( result.calls[0]?.header.replace( /:1$/u, ":2" ) );
+		expect( result.calls.map( call => JSON.parse( call.body ).records[0].Message ) ).toEqual( ["first", "late"] );
+		expect( result.reports ).toEqual( [] );
 	} );
 
 	it( "the generated shell strips the host session from the physics process", () => {
